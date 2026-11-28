@@ -70,7 +70,7 @@ class Decision:
     candidate: Candidate
     repo: str | None = None
     counts: dict[str, int] = field(default_factory=dict)  # the pattern figures an issue body shows
-    counted: dict[str, int | float] = field(default_factory=dict)  # runs, requests, machines of a judged friction fault
+    counted: Mapping[str, int | float] = field(default_factory=dict)  # runs, requests, machines of a judged friction fault
 
 
 def repository(finding: Mapping[str, Any], issue_repository: str) -> str | None:
