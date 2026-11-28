@@ -96,6 +96,23 @@ def test_bnd_ac11_a_404_is_told_from_another_failure() -> None:
         odd.issue(REPO, 4)
 
 
+@pytest.mark.parametrize("stderr,told", [("gh: Not Found (HTTP 404)", True), ("gh: Gone (HTTP 410 Gone)", True),
+                                         ("gh: Server Error (HTTP 500)", False)])
+def test_bnd_ac11_a_410_is_told_as_a_404(monkeypatch: pytest.MonkeyPatch, stderr: str, told: bool) -> None:
+    import subprocess
+
+    from tempergraph.improve import codehost
+
+    monkeypatch.setattr(codehost.shutil, "which", lambda _name: "/usr/bin/gh")
+    monkeypatch.setattr(codehost.subprocess, "run",
+                        lambda *a, **k: subprocess.CompletedProcess(a, 1, stdout="", stderr=stderr))
+    host = GhCodeHost()
+    for read in (lambda: host.issue(REPO, 4), lambda: host.issue_comments(REPO, 4)):
+        with pytest.raises(CodeHostError) as err:
+            read()
+        assert isinstance(err.value, NotFound) is told
+
+
 def test_bnd_ac11_the_closed_list_gives_the_comment_count() -> None:
     row = {"number": 2, "html_url": "u", "body": "", "state_reason": "duplicate", "closed_at": "t", "comments": 4}
     host = _gh_with({"/issues": _lines([row])}, [])

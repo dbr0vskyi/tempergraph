@@ -15,7 +15,7 @@ RECORD = DOCS / "adr" / "a-duplicate-close-binds-a-cause-to-the-issue-its-commen
 EARLIER = "a-close-as-a-duplicate-mutes-a-loop-issues-cause.adr.md"
 TEN = ["Context", "Current state", "Forces", "Options considered", "Decision", "Decision rationale",
        "Consequences", "Risks", "Assumptions", "Revisit when"]
-CHANGED = ("cause-bindings", "loop-issues", "local-observability-store", "overview", "security", "pull-request-read")
+CHANGED = ("cause-bindings", "cause-prebinding", "loop-issues", "local-observability-store", "overview", "security", "pull-request-read")
 
 
 def read(path) -> str:  # type: ignore[no-untyped-def]
@@ -73,6 +73,26 @@ def test_the_spec_has_its_prefix_and_depends_on_rows_for_every_spec_it_links() -
             linked.add(owner[ident])
     assert linked <= rows, linked - rows
     assert "cause-bindings.spec.md" not in rows
+
+
+def test_the_prebinding_spec_has_its_prefix_and_depends_on_rows_for_every_spec_it_links() -> None:  # AC 14
+    text = read(SPECS / "cause-prebinding.spec.md")
+    ids = re.findall(r"^### ([A-Z0-9]+)-B\d+ ", text, re.M)
+    assert ids and set(ids) == {"PBD"}
+    assert re.findall(r"^- (PBD)-AC\d+ \(", text, re.M)
+    depends = text.split("## Depends on", 1)[1].split("\n## ", 1)[0]
+    rows = set(re.findall(r"^- `([\w.-]+\.spec\.md)`", depends, re.M))
+    body = text.split("## Behaviours", 1)[1]
+    linked = set(re.findall(r"\(([\w-]+\.spec\.md)\)", body))
+    owner = {}
+    for path in SPECS.glob("*.spec.md"):
+        for ident in re.findall(r"^### ([A-Z0-9]+-B\d+) ", read(path), re.M):
+            owner[ident] = path.name
+    for ident in set(re.findall(r"\b([A-Z][A-Z0-9]{1,7}-B\d+)\b", body)):
+        if not ident.startswith("PBD-") and ident in owner:
+            linked.add(owner[ident])
+    assert linked <= rows, linked - rows
+    assert "cause-prebinding.spec.md" not in rows
 
 
 def test_the_overview_purpose_names_the_spec_and_los_b7_names_the_record() -> None:  # AC 10

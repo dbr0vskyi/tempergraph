@@ -25,7 +25,7 @@ class CodeHostError(Exception):
 
 
 class NotFound(CodeHostError):
-    """The host answered `HTTP 404`."""
+    """The host answered `HTTP 404` or `HTTP 410`."""
 
 
 class CodeHost(Protocol):
@@ -43,6 +43,11 @@ class IssueReadHost(Protocol):
 
     def issue_comments(self, repo: str, number: int) -> list[dict[str, Any]]: ...
     def issue(self, repo: str, number: int) -> dict[str, Any]: ...
+
+    def open_issues(self, repo: str) -> list[dict[str, Any]]:
+        """The open issues of the repository that do not carry the loop's label, no pull request, each with
+        `number`, `title`, `body`, `author_kind` (`person`, `bot` or `other`) and `comments` (a count)."""
+        ...
 
 
 class PullRequestHost(Protocol):
@@ -134,8 +139,9 @@ class GhCodeHost:
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise CodeHostError(type(exc).__name__) from None
         if proc.returncode != 0:
-            if "HTTP 404" in (proc.stderr or ""):
-                raise NotFound("HTTP 404")
+            err = proc.stderr or ""
+            if "HTTP 404" in err or "HTTP 410" in err:
+                raise NotFound("HTTP 404" if "HTTP 404" in err else "HTTP 410")
             raise CodeHostError(f"gh exited {proc.returncode}")
         return proc.stdout
 
@@ -158,6 +164,27 @@ class GhCodeHost:
             out.append({"number": r.get("number"), "url": r.get("html_url"), "body": r.get("body") or "",
                         "state_reason": str(r.get("state_reason") or "").lower(), "closed_at": r.get("closed_at") or "",
                         "created_at": r.get("created_at") or "",
+                        "comments": r.get("comments") if isinstance(r.get("comments"), int) else 0})
+        return out
+
+    def open_issues(self, repo: str) -> list[dict[str, Any]]:
+        """PBD-B1: every open issue without the loop's label, read page by page through the REST list endpoint, with
+        number, title, body, author kind and comment count. Pull requests are left out."""
+        text = self._run(["api", "--method", "GET", f"repos/{_check(repo)}/issues", "-f", "state=open",
+                          "-f", "per_page=100", "--paginate", "--jq", ".[]"])
+        out: list[dict[str, Any]] = []
+        for ln in text.splitlines():
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            if not isinstance(r, dict) or r.get("pull_request"):
+                continue
+            names = [str(lb.get("name")) if isinstance(lb, dict) else str(lb) for lb in r.get("labels") or []]
+            if LOOP_LABEL in names:
+                continue
+            out.append({"number": r.get("number"), "title": str(r.get("title") or ""), "body": str(r.get("body") or ""),
+                        "author_kind": _kind(r.get("user"), r.get("author_association")),
                         "comments": r.get("comments") if isinstance(r.get("comments"), int) else 0})
         return out
 
@@ -338,6 +365,7 @@ class MemoryCodeHost:
     fail_closed: int = 0
     fail_issue: int = 0
     fail_comments: int = 0
+    fail_open_issues: int = 0
     thread: list[dict[str, Any]] = field(default_factory=list)
     down: bool = False
 
@@ -374,6 +402,19 @@ class MemoryCodeHost:
         return {"number": i["number"], "state": i["state"], "state_reason": str(i.get("state_reason") or "").lower(),
                 "closed_at": i.get("closed_at") or "", "url": i["url"], "comments": self._count(repo, number),
                 "is_pull_request": bool(i.get("pull_request"))}
+
+    def open_issues(self, repo: str) -> list[dict[str, Any]]:
+        """Open issues that are no pull request and lack the loop's label (an issue with no `labels` key is a loop
+        issue, as in `loop_issues`); `fail_open_issues` fails reads on demand."""
+        if self.down:
+            raise CodeHostError("unreachable")
+        if self.fail_open_issues:
+            self.fail_open_issues -= 1
+            raise CodeHostError("open issues read failed")
+        return [{"number": i["number"], "title": str(i.get("title") or ""), "body": str(i.get("body") or ""),
+                 "author_kind": str(i.get("author_kind") or "person"), "comments": self._count(repo, i["number"])}
+                for i in self.issues if i["repo"] == repo and i["state"] == "open" and not i.get("pull_request")
+                and LOOP_LABEL not in i.get("labels", [LOOP_LABEL])]
 
     def pull_reviews(self, repo: str, number: int) -> list[dict[str, Any]]:
         if self.down:

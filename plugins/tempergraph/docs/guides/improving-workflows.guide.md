@@ -28,7 +28,7 @@ The hold wins over the argument: with `loop_autonomy` or `TEMPERGRAPH_AUTONOMY=r
  "overrides": [{"workflow": "<workflow>", "set": {"run.loop_autonomy": "record"}}]}
 ```
 
-What a hold still runs and records. The loop child still runs its judge and any session review its plan calls for, so it still spends, and `loop.jsonl` still holds the judge's answers (`loop_judged`). At `record`, from the setting or the variable, it writes a `loop_result` record with the reason `autonomy_record` for each finding it decided on, and it files nothing, comments on nothing, reads no pull request and proposes nothing. In a dry run each finding that would have filed is a `loop_result` record `would_file`, each one that would not carries the reason it was not filed, and nothing is filed, commented, read or proposed.
+What a hold still runs and records. The loop child still runs its judge and any session review its plan calls for, so it still spends, and `loop.jsonl` still holds the judge's answers (`loop_judged`). At `record`, from the setting or the variable, it writes a `loop_result` record with the reason `autonomy_record` for each finding it decided on, and it files nothing, comments on nothing, reads no pull request and proposes nothing. In a dry run nothing is filed, commented or proposed, and the loop reads the open issues and the comments of candidates; a finding that would be pre-bound to a person's open issue is a `would_bind` record, every other one that would file a `would_file` record, and each one that would not carries the reason it was not filed.
 
 A thread whose last exit was held has no later exit, so nothing hands its findings on again.
 
