@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import bindings, params
+from tempergraph.improve import bindings, params, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
@@ -339,7 +339,7 @@ def _answered(ds: Sequence[Decision]) -> list[str]:
     return rows
 
 
-def body(d: Decision | Sequence[Decision], regression_of: int | None = None) -> str:
+def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = ()) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
     one body for every unit of the cause in this filing."""
@@ -348,7 +348,9 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None) -> 
     ctx = _context(ds)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     hidden = [_marker_line(fps[0]), _cause_line(cause_key(f)), *(_marker_line(fp) for fp in fps[1:])]
-    rows = [*hidden, "", "## Summary", *_summary(ds, regression_of), "", "## Environment", *_env_rows(ctx, f), "",
+    rows = [*hidden, "", "## Summary", *_summary(ds, regression_of), "",
+            *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
+            "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
             *_figures(ds), "",
@@ -707,6 +709,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         match = _match_open(opened or [], fps, key)
         regression: int | None = None
         source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
+        has_target = False  # BND-B1: a binding to a target wins over a pre-bind
         if match is None and not failed:  # an open issue always wins; only then do closed ones count
             if (repo, "closed") not in listed:
                 listed[(repo, "closed")] = _read(host, repo, "closed")
@@ -726,6 +729,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                     if got.given_up:  # BND-B16: decided as if no target were named
                         note = f"{note} binding_given_up" if note else "binding_given_up"
                     if got.state == "bound":
+                        has_target = True
                         if got.learned:
                             results.append({"op": "bound", "cause_key": key, "repo": repo, "source": int(last["number"]),
                                             "target": int(got.number or 0)})
@@ -741,6 +745,26 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                     if reason == "completed" and last.get("number") is not None:
                         regression = int(last["number"])  # ISS-B4
         f = ds[0].candidate.finding
+        prebound: tuple[int, str] | None = None
+        related: list[int] = []
+        if match is None and not failed and not has_target:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
+            if (repo, "others") not in listed:
+                listed[(repo, "others")] = prebinding.read_open(host, repo)
+            others, ofailed = listed[(repo, "others")]
+            if ofailed:
+                note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
+            elif others:
+                found = prebinding.candidates(others, f, lambda n, r=repo: host.issue_comments(r, n))  # type: ignore[attr-defined]
+                if found.failed:
+                    note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
+                elif len(found.issues) == 1 and found.rule is not None:
+                    prebound = (int(found.issues[0]["number"]), found.rule)
+                    match = found.issues[0]
+                else:
+                    related = found.numbers
+        if prebound is not None:  # PBD-B5: one record, written also when the comment is capped or queued
+            results.append({"op": "prebound", "cause_key": key, "repo": repo, "number": prebound[0],
+                            "rule": prebound[1]})
         if match is not None:  # ISS-B13: at most the bound of "seen again" comments to one issue in one UTC day
             ident = (repo, int(match["number"]))
             if (comments_today or {}).get(ident, 0) + sent_now.get(ident, 0) >= int(
@@ -753,9 +777,13 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 text = bindings.opening_sentence(str(f.get("workflow")), str(f.get("cause")),
                                                  list(dict.fromkeys(_unit(x.candidate.finding) for x in ds)),
                                                  source) + "\n" + text
+            elif prebound is not None:  # PBD-B4: the opening sentence names workflow, cause and units
+                text = prebinding.opening_sentence(str(f.get("workflow")), str(f.get("cause")),
+                                                   list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))
+                                                   ) + "\n" + text
             p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
         else:
-            p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression),
+            p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression, related),
                  "labels": _labels(f, ds[0].candidate.issue_labels), "fingerprint": fps[0],
                  "comment": comment_body(ds),  # ISS-B16: a later delivery as a comment carries the same context
                  "workflow": str(f.get("workflow")), "cause": str(f.get("cause")),  # BND-B11: ids for the opening sentence
@@ -770,6 +798,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         if op == "commented":
             sent_now[(repo, int(p["number"]))] = sent_now.get((repo, int(p["number"])), 0) + 1
         where = {"repo": repo, **({"number": int(p["number"])} if op == "commented" else {})}  # FFD-B5
-        results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"note": note} if note else {})})
+        results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
+                        **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
     return results
