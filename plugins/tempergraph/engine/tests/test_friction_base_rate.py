@@ -8,8 +8,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import filing, params
+from tempergraph.executors.standins import answer, standin
+from tempergraph.improve import child, filing, params, record
+from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, decide
+
+from .test_loop_child import friction_ticket, judge_says, loop_rows
+from .test_run import registry
 
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 REPO = "team/notes"
@@ -167,3 +172,126 @@ def test_ffd_ac15_the_pattern_rule_leaves_out_a_recovered_earlier_line() -> None
     assert (counts["runs"], counts["requests"], met) == (3, 3, True)
     counts, met = filing._pattern(c, hist("check_fail", [2, 3]), NOW)  # no `recovered` field: counted
     assert (counts["runs"], met) == (3, True)
+
+
+# ---- through the loop child ----
+
+def _now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def _append(root: Path, task: str, *rows: dict[str, Any]) -> None:
+    path = child.loop_log(root, "demo", task)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        for row in rows:
+            fh.write(json.dumps(row) + "\n")
+
+
+def _ticket(root: Path, n: int, cause: str, recovered: bool | None = None) -> dict[str, Any]:
+    t = friction_ticket(root, n, (cause,))
+    if recovered is not None:
+        path = record.findings_path(root, "demo", f"F-{n}")
+        doc = json.loads(path.read_text())
+        for f in doc["findings"]:
+            f["recovered"] = recovered
+        path.write_text(json.dumps(doc))
+    return t
+
+
+def _seed(root: Path, n: int, cause: str, recovered: bool | None = None) -> None:
+    """Run `demo/F-<n>` as an earlier exit left it: the finding, one attributed answer and a summary."""
+    t = _ticket(root, n, cause, recovered)
+    _append(root, f"F-{n}",
+            {"ts": _now(), "kind": "loop_judged", "lens": "friction",
+             "answers": [{"fingerprint": t["fingerprints"][0], "confidence": 0.5, "attributed": True}]},
+            {"ts": _now(), "kind": "loop_summary"})
+
+
+def _fillers(root: Path, count: int) -> None:
+    """Threads that reached a final exit and recorded nothing of the cause."""
+    for i in range(count):
+        _append(root, f"S-{i}", {"ts": _now(), "kind": "loop_summary"})
+
+
+def _result(root: Path, task: str) -> dict[str, Any]:
+    (row,) = [r for r in loop_rows(root, task) if r["kind"] == "loop_result"]
+    return row
+
+
+def test_ffd_ac16_loop_result_holds_the_numbers_of_a_rate_finding(tmp_path: Path) -> None:  # FFD-AC16, AC 10
+    root = tmp_path / "a" / ".tempergraph"
+    for n in (1, 2, 3):
+        _seed(root, n, "idle_burn")
+    _fillers(root, 4)
+    out = child.process(_ticket(root, 4, "idle_burn"), registry(standin("claude", judges=[judge_says(0.5)])),
+                        MemoryCodeHost())
+    row = _result(root, "F-4")
+    assert out["results"][0]["op"] == "recorded" and row["reason"] == "base_rate"
+    assert (row["runs"], row["requests"], row["machines"]) == (4, 4, 1)
+    assert (row["threads_with"], row["threads_final"], row["share"]) == (4, 8, 0.5)
+
+    root = tmp_path / "b" / ".tempergraph"
+    _seed(root, 1, "idle_burn")
+    _fillers(root, 7)
+    child.process(_ticket(root, 2, "idle_burn"), registry(standin("claude", judges=[judge_says(0.5)])),
+                  MemoryCodeHost())
+    row = _result(root, "F-2")
+    assert row["reason"] == "below_count"
+    assert (row["threads_with"], row["threads_final"], row["share"]) == (2, 9, 0.22)  # two places
+
+    root = tmp_path / "c" / ".tempergraph"  # a dry run: the would_file row holds the reason and the numbers
+    for n in (1, 2):
+        _seed(root, n, "idle_burn")
+    _fillers(root, 4)
+    t = {**_ticket(root, 3, "idle_burn"), "dry_run": True}
+    host = MemoryCodeHost()
+    child.process(t, registry(standin("claude", judges=[judge_says(0.5)])), host)
+    row = _result(root, "F-3")
+    assert row["op"] == "would_file" and row["reason"] == "pattern_met" and not host.issues
+    assert (row["threads_with"], row["threads_final"], row["share"]) == (3, 7, 0.43)
+
+    root = tmp_path / "d" / ".tempergraph"  # a cause without the mark holds no thread figure
+    _seed(root, 1, "slow_step")
+    child.process(_ticket(root, 2, "slow_step"), registry(standin("claude", judges=[judge_says(0.5)])),
+                  MemoryCodeHost())
+    row = _result(root, "F-2")
+    assert row["reason"] == "below_count" and row["runs"] == 2
+    assert not {"threads_with", "threads_final", "share"} & set(row)
+
+
+def test_ffd_ac15_recovered_check_failures_file_nothing_and_a_pause_files_one_issue(
+        tmp_path: Path) -> None:  # FFD-AC15, AC 8
+    root = tmp_path / "a" / ".tempergraph"
+    host = MemoryCodeHost()
+    reg = registry(standin("claude", judges=[judge_says(0.5) for _ in range(3)]))
+    for n in (1, 2, 3):
+        child.process(_ticket(root, n, "check_fail:code", recovered=True), reg, host)
+    assert not host.issues and not host.comments
+
+    root = tmp_path / "b" / ".tempergraph"
+    host = MemoryCodeHost()
+    for n in (1, 2):
+        _seed(root, n, "check_fail:code", recovered=False)
+    _fillers(root, 5)
+    child.process(_ticket(root, 3, "check_fail:code", recovered=False),
+                  registry(standin("claude", judges=[judge_says(0.5)])), host)
+    assert len(host.issues) == 1
+
+
+def test_ffd_ac6_the_judge_prompt_and_session_count_do_not_change(tmp_path: Path) -> None:  # FFD-AC6, AC 12
+    root = tmp_path / ".tempergraph"
+    prompts: list[str] = []
+
+    def reply(req: Any) -> Any:
+        prompts.append(req.prompt)
+        fps = [ln.split("`")[1] for ln in req.prompt.splitlines() if ln.startswith("- `") and "cause" in ln]
+        rows = [{"fingerprint": fp, "attributed": True, "confidence": 0.5} for fp in fps]
+        return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
+
+    child.process(_ticket(root, 1, "idle_burn"), registry(standin("claude", judges=[reply])), MemoryCodeHost())
+    assert len(prompts) == 1
+    assert "can file the finding by the count whatever its confidence" in prompts[0]
+    assert not {"share", "recovered", "base_rate"} & set(prompts[0].lower().replace("`", " ").split())
+    (judged,) = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_judged"]
+    assert all(set(a) == {"fingerprint", "confidence", "attributed"} for a in judged["answers"])
