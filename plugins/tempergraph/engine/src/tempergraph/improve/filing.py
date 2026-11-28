@@ -22,6 +22,8 @@ from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
 DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue_labels`
+COUNT_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure"})
+THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
 
 
 def marker(fp: str) -> str:
@@ -156,6 +158,19 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     escape = str(f.get("cause") or "").split(":", 1)[0] == "outcome_escape"  # SIL-B34: the pattern rule alone
     if c.lens == "outcome" and not c.calibrated and not escape:
         return Decision(action="record", reason="uncalibrated", candidate=c)  # SIL-B7
+    base = str(f.get("cause") or "").split(":", 1)[0]
+    if c.lens == "friction" and base in COUNT_CAUSES:  # FFD-B7: the pattern rule alone, whatever the judge answered
+        counts, met = _pattern(c, history, now)
+        if met:
+            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
+        return Decision(action="record", reason="below_count", candidate=c, counted=counts)
+    if c.lens == "friction" and base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
+        n = int(f.get("count") or 0) + sum(
+            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
+            and h.get("thread") == f.get("thread"))
+        if n >= 2:
+            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
+        return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
     if c.lens == "friction":
         if c.confidence is None:
             return Decision(action="record", reason="not_judged", candidate=c)  # SIL-B35
@@ -291,6 +306,39 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
     return rows
 
 
+_ANSWERED_ID = re.compile(r"^[A-Za-z0-9_.:@+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
+
+
+def _counts(v: Any) -> str:
+    if not isinstance(v, Mapping):
+        return ""
+    return ", ".join(f"`{k}` {n}" for k, n in sorted(v.items(), key=lambda kv: str(kv[0]))
+                     if (_ANSWERED_ID.match(str(k)) or k == "not given") and isinstance(n, int | float) and not isinstance(n, bool))
+
+
+def _answered(ds: Sequence[Decision]) -> list[str]:
+    """ISS-B19: one line for each unit of what was answered: ids, enums and numbers only."""
+    rows = []
+    for x in ds:
+        f = x.candidate.finding
+        parts = []
+        for label, key in (("decisions", "decisions"), ("reasons", "reasons"), ("criteria", "criteria")):
+            text = _counts(f.get(key))
+            if text:
+                parts.append(f"{label} {text}")
+        for label, key in (("items", "items"), ("median wait (s)", "wait_s_median")):
+            v = f.get(key)
+            if isinstance(v, int | float) and not isinstance(v, bool):
+                parts.append(f"{label} {v}")
+        from_unit = f.get("from_unit")
+        if isinstance(from_unit, str) and _ANSWERED_ID.match(from_unit):
+            parts.append(f"from unit `{from_unit}`")
+        if x.counts:
+            parts.append("runs " + str(x.counts.get("runs", 0)))
+        rows.append(f"- `{_unit(f)}`: " + ("; ".join(parts) or "nothing recorded") + ".")
+    return rows
+
+
 def body(d: Decision | Sequence[Decision], regression_of: int | None = None) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
@@ -303,7 +351,10 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None) -> 
     rows = [*hidden, "", "## Summary", *_summary(ds, regression_of), "", "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
-            *_figures(ds), "", "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{cause_key(f)}`.", "",
+            *_figures(ds), "",
+            *(["## What was answered", *_answered(ds), ""]
+              if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else []),
+            "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{cause_key(f)}`.", "",
             "## Suggested remedy", f"{f.get('remedy')}", "",
             "An issue is evidence, not an order: a person decides (SIL-B8)."]
     return "\n".join(rows)
@@ -641,7 +692,8 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
             results.append({"op": "recorded", "reason": d.reason, "fingerprint": fp})
             continue
         if dry_run:
-            results.append({"op": "would_file", "repo": d.repo, "title": title(f), "fingerprint": fp})
+            results.append({"op": "would_file", "repo": d.repo, "title": title(f), "fingerprint": fp,
+                            "reason": d.reason})
             continue
         groups.setdefault((d.repo, cause_key(f)), []).append(d)
     for (repo, key), ds in groups.items():

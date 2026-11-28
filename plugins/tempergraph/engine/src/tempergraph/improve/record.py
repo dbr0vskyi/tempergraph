@@ -155,6 +155,9 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
             "child": str(path), "issue_repository": repo, "issue_labels": labels}
 
 
+ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit")
+
+
 def _side(code: str, executor: str | None) -> str:
     side = causemod.cause_of(code).side
     return f"executor:{executor or 'unknown'}" if side == "executor" else side
@@ -196,8 +199,9 @@ def unjudged_pause_findings(root: Path, workflow: str, task_id: str, thread: str
     (autonomy `record`, a dry run) and, for a friction fault, the loop log holds a judge answer for the fingerprint.
     Read at every final exit of the thread."""
     from tempergraph.improve import child
+    from tempergraph.improve.filing import COUNT_CAUSES, THREAD_COUNT_CAUSE
 
-    held = [f for f in read_findings(root, workflow, task_id) if f.get("segment_exit") == 3
+    held =[f for f in read_findings(root, workflow, task_id) if f.get("segment_exit") == 3
             and str(f.get("thread")) == thread]
     if not held:
         return []
@@ -213,7 +217,8 @@ def unjudged_pause_findings(root: Path, workflow: str, task_id: str, thread: str
         if fp in in_tickets:
             continue
         made = _when(f.get("at"))
-        friction = f.get("class") == "fault" and f.get("lens") not in ("outcome", "review")
+        by_count = str(f.get("cause") or "").split(":", 1)[0] in (*COUNT_CAUSES, THREAD_COUNT_CAUSE)  # SIL-B35
+        friction = f.get("class") == "fault" and f.get("lens") not in ("outcome", "review") and not by_count
         covered = any(fps and fp in fps and (made is None or ts is None or ts >= made)
                       for ts, fps in started) and (not friction or str(fp) in answered)
         if not covered:
@@ -287,6 +292,7 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
                       "at": at, "request_digest": digest,
                       **({"executor_version": f["executor_version"]} if f.get("executor_version") else {}),
                       **({"lens": f["lens"]} if f.get("lens") else {}),
+                      **{k: f[k] for k in ANSWER_FIELDS if k in f},  # FRC-B8, FRC-B9, FRC-B13: ids, enums, numbers
                       **({"rerun_of": rerun_of} if rerun_of else {})})
     final = int(row.get("exit_code") or 0) in FINAL_EXITS
     stop = int(row.get("exit_code") or 0) == 4 and row.get("reason") == "person"

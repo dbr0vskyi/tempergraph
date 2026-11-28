@@ -8,6 +8,7 @@ The `tempergraph` plugin wraps the engine CLI in skills a person uses from a con
 
 - `blueprint-and-scaffold.spec.md`: blueprint, scaffold and authoring checks
 - `caller-provenance.spec.md`: caller provenance; decider (PRV-B14); person turns (PRV-B15)
+- `decision-reasons.spec.md`: an agent's decision names its reason (CLI-B30)
 - `durability-and-resume.spec.md`: wait for the first of several threads (DUR-B16)
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `judge-calibration.spec.md`: judge calibration and acceptance
@@ -98,9 +99,9 @@ WHEN the troubleshooter runs THE troubleshooter SHALL be granted, through its `a
 
 ### SHL-B17 The operator answers only what it was handed
 
-WHEN a person has asked an agent to answer the pauses of runs THE operator skill SHALL start each run after `run --check`, mark every `run` and `resume` with `--as-agent` ([PRV](caller-provenance.spec.md)), wait on several threads with one `wait --any` ([DUR-B16](durability-and-resume.spec.md)), read a pause through `status --detail --unit` and `attention`, answer only what the repository's documents settle, hand every other question and every step that cannot be undone to the person, and never answer `proceed` after an infrastructure failure.
+WHEN a person has asked an agent to answer the pauses of runs THE operator skill SHALL start each run after `run --check`, mark every `run` and `resume` with `--as-agent` ([PRV](caller-provenance.spec.md)), give every decision its `--reason` ([CLI-B30](decision-reasons.spec.md)), wait on several threads with one `wait --any` ([DUR-B16](durability-and-resume.spec.md)), read a pause through `status --detail --unit` and `attention`, answer only what the repository's documents settle, hand every other question and every step that cannot be undone to the person, and never answer `proceed` after an infrastructure failure.
 
-- GIVEN a pause whose answer the task's criteria settle WHEN the operator answers it THEN the resume carries `--as-agent`
+- GIVEN a pause whose answer the task's criteria settle WHEN the operator answers it THEN the resume carries `--as-agent` and `--reason`
 - GIVEN a pause that asks for an owner's decision the documents do not settle WHEN the operator reads it THEN it goes to the person and no resume is run
 
 ### SHL-B13 Eval skill order
@@ -136,7 +137,7 @@ WHEN a tracker integration (issue states, autonomy levels, rollout) is wanted TH
 - SHL-AC4 (SHL-B5, SHL-B7, SHL-B12): The structure test passes on every skill, the run driver names only its verbs, and the troubleshooter's grant holds no mutating command
 - SHL-AC5 (SHL-B8): The ignore rule is added once with the file's line endings, and tracked state files are reported and not untracked
 - SHL-AC6 (SHL-B14, SHL-B15): The hooks run with a 2 s timeout, never fail the host call, and write nothing inside an engine session or with supervision off
-- SHL-AC8 (SHL-B12, SHL-B17): The troubleshooter's grant holds the reads `events`, `logs` and `attention` and no mutating command, and the operator skill's every `run` and `resume` call carries `--as-agent` and its waits on several threads use `wait --any`
+- SHL-AC8 (SHL-B12, SHL-B17): The troubleshooter's grant holds the reads `events`, `logs` and `attention` and no mutating command, and the operator skill's every `run` and `resume` call carries `--as-agent`, its every `resume` with `--decision` carries `--reason`, and its waits on several threads use `wait --any`
 - SHL-AC7 (SHL-B4, SHL-B6, SHL-B9, SHL-B10, SHL-B11, SHL-B13, SHL-B16): A rubric scenario covers each skill rule these behaviours state
 
 ## Open questions

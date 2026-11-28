@@ -1062,8 +1062,11 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             gates: dict[str, dict[str, Any]] = {n.rsplit(".", 1)[0]: (p if isinstance(p, dict) else {})
                                                 for n, p in snap.interrupts}
             if len(gates) > 1 and settings.unit is None:  # HUM-B3: each gate is answered by unit
+                from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
                 lines = [f"{u}: tempergraph resume {spec.name} {task_id} --unit {u} --decision "
-                         f"<{'|'.join(p.get('decisions') or [])}>" for u, p in gates.items()]
+                         f"<{'|'.join(p.get('decisions') or [])}> --reason <{'|'.join(OPERATOR_REASONS)}>"
+                         for u, p in gates.items()]
                 return _refuse("unit_missing", f"{tid} has {len(gates)} pending gates; name one with --unit",
                                lines, tid=tid)
             if settings.unit is not None and settings.unit not in gates:
@@ -1084,6 +1087,13 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 (dspec, dunit), dvalues = found, held
             kind = str(pause.get("kind") or "escalation")
             touch = (unit, kind, str(pause.get("reason") or ""))
+            by = str(settings.caller.get("decided_by") or settings.caller.get("kind") or "")
+            if (by == "agent" and not settings.operator_reason and not settings.apply_deadline
+                    and (d is not None or settings.answers)):  # CLI-B30, HUM-B20: an agent says why, before any change
+                from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
+                return _refuse("reason_missing", f"{tid}: an agent's decision at a pause needs --reason "
+                                                 f"<{'|'.join(OPERATOR_REASONS)}>", tid=tid)
             extra: dict[str, Any] = {}
             if settings.apply_deadline:  # FLX-B8
                 if d is not None or settings.answers:
@@ -1307,6 +1317,7 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
                   d: Decision | None, settings: RunSettings) -> dict[str, Any] | RunOutcome:
     """ASK-B8: validate and keep this resume's answers. Returns the human node's extra payload when the set
     is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3)."""
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
     tid = thread_id(spec.name, task_id)
@@ -1341,7 +1352,8 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
         asking.store(path, unit, merged, done=False)
         payload = {"kind": "input", "unit": unit, "questions": asking.shown(qs, merged), "missing": missing,
                    "check_problems": problems,
-                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value>"}
+                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value> "
+                             f"--reason <{'|'.join(OPERATOR_REASONS)}>"}
         why = f"still needs {', '.join(missing)}" if missing else f"the answers check: {'; '.join(problems)}"
         return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", payload=payload,
                           message=f"{tid}: answers kept; {unit} {why}")
@@ -1353,6 +1365,7 @@ def _deadline_answers(spec: WorkflowSpec, task_id: str, root: Path, unit: str, v
                       settings: RunSettings) -> dict[str, Any] | RunOutcome:
     """ASK-B10, ASK-B11: complete an overdue ask from its defaults and run the author's check as for a person's
     answers. A pass returns the human node's extra payload; a refusal keeps only the given answers (exit 3)."""
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
     tid = thread_id(spec.name, task_id)
@@ -1370,7 +1383,8 @@ def _deadline_answers(spec: WorkflowSpec, task_id: str, root: Path, unit: str, v
         asking.store(path, unit, given, done=False)
         payload = {"kind": "input", "unit": unit, "questions": asking.shown(qs, given), "missing": [],
                    "check_problems": problems,
-                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value>"}
+                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value> "
+                             f"--reason <{'|'.join(OPERATOR_REASONS)}>"}
         return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", payload=payload,
                           message=f"{tid}: the deadline's defaults were refused; {unit} the answers check: "
                                   f"{'; '.join(problems)}")
@@ -1403,8 +1417,50 @@ def intervention(root: Path, spec: WorkflowSpec, task_id: str, touch: tuple[str,
            "cause": "auto_reopen" if engine else reason or kind}
     if settings.operator_reason:
         row["operator_reason"] = settings.operator_reason
+    if decision is None and not engine:  # HUM-B19: a decision at a pause holds what it answered
+        item = pause.get("item") if pause and kind != "breakpoint" else None
+        row["item"] = str(item) if item else "none"
+        row["answered"] = _answered(run_dir(root, spec.name, task_id) / "run.jsonl", owner, inner, item,
+                                    lookup=kind != "breakpoint")
     Ledger(path=root / "ledger.jsonl").append(row)
     return row
+
+
+ANSWERED_FACTS = ("check", "failed", "environmental", "blockers", "gap", "guard", "claim")
+
+
+def _answered(log: Path, child: str, unit: str, item: Any, *, lookup: bool = True) -> dict[str, Any]:
+    """HUM-B19: the last `check` and `judgement` records of the unit, child and item after the unit's last
+    `unit_entered`, as ids, enums, booleans and numbers; `not recorded` for each fact the log does not hold."""
+    out: dict[str, Any] = {k: "not recorded" for k in ANSWERED_FACTS}
+    if not lookup:
+        return out
+    from tempergraph.run.events import records as log_records
+
+    def mine(r: Mapping[str, Any]) -> bool:
+        return r.get("unit") == unit and (r.get("child") or "") == child
+
+    recs = [r for r in log_records(log) if mine(r)]
+    entered = [i for i, r in enumerate(recs) if r.get("kind") == "unit_entered"]
+    visit = recs[entered[-1] + 1:] if entered else recs
+    same = [r for r in visit if (r.get("item") or None) == (item or None)]
+    check = next((r for r in reversed(same) if r.get("kind") == "check"), None)
+    judged = next((r for r in reversed(same) if r.get("kind") == "judgement"), None)
+    if check is not None:
+        out["check"] = str(check.get("result") or "not recorded")
+        if isinstance(check.get("failed"), list):
+            out["failed"] = [str(x) for x in check["failed"]]
+        if isinstance(check.get("environmental"), bool):
+            out["environmental"] = check["environmental"]
+    if judged is not None:
+        if isinstance(judged.get("blockers"), list):
+            out["blockers"] = [str(x) for x in judged["blockers"]]
+        if isinstance(judged.get("gap"), bool):
+            out["gap"] = judged["gap"]
+        if judged.get("guard") is not None:
+            out["guard"] = str(judged["guard"])
+        out["claim"] = str(judged.get("claim") or "none")
+    return out
 
 
 def _last_unit(values: Mapping[str, Any]) -> str:

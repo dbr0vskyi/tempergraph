@@ -21,11 +21,15 @@ Read the JSON the run printed (`payload`). Show, in this order:
 Then wait for the person's word. Do not recommend `proceed` for a pause that follows an infra failure: nothing
 was judged.
 
-When they decide, resume with their word and `--relayed`:
+When they decide, resume with their word, `--relayed` and why they decided as `--reason` (one of
+`engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other`; `other` when none fits):
 
 ```
-tempergraph resume <workflow> <thread> --decision <word> --relayed
+tempergraph resume <workflow> <thread> --decision <word> --reason <word> --relayed
 ```
+
+A decision the engine cannot tie to a turn of the person counts as an agent's, and an agent's decision at a
+pause with no `--reason` is refused with exit 2 (`reason_missing`) before any change.
 
 A usage-limit pause is answered with no decision: `tempergraph resume <workflow> <thread> --relayed`, once the
 person says to go on (before or after the reset instant). It runs only the session the limit ended again. No

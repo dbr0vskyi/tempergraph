@@ -230,7 +230,7 @@ Every verb is model-free unless it says otherwise, and most print JSON for skill
 | `tempergraph run <workflow> --check …` | Preflight a run without spending anything |
 | `tempergraph run <workflow> …` | Start a run |
 | `tempergraph attention` | Everything waiting on a person, oldest first |
-| `tempergraph resume <workflow> <thread> --decision <word>` | Continue a paused run with a person's decision |
+| `tempergraph resume <workflow> <thread> --decision <word>` | Continue a paused run with a person's decision (an agent that decides adds `--reason <word>`) |
 | `tempergraph status` · `events` · `logs` | What a run did, step by step |
 | `tempergraph report` · `supervision` | Cost, friction and supervision across runs |
 | `tempergraph audit <workflow>` | An advisory review of a workflow |
