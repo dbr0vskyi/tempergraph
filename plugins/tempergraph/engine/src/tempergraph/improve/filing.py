@@ -754,7 +754,12 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
             if ofailed:
                 note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
             elif others:
-                found = prebinding.candidates(others, f, lambda n, r=repo: host.issue_comments(r, n))  # type: ignore[attr-defined]
+                reader: Any = host
+
+                def read_comments(n: int, r: str = repo, h: Any = reader) -> Any:
+                    return h.issue_comments(r, n)
+
+                found = prebinding.candidates(others, f, read_comments)
                 if found.failed:
                     note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
                 elif len(found.issues) == 1 and found.rule is not None:

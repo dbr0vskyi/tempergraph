@@ -324,6 +324,7 @@ def test_pbd_ac4_a_muted_cause_and_a_failed_loop_read_comment_on_no_candidate(
 
 def test_pbd_ac6_a_prebind_leaves_one_record_with_ids_and_no_text(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PBD-AC6: a cause sent by its token leaves one `prebound` record, ids only.
     host = MemoryCodeHost()
     n = _person(host, f"slow_step {CANARY}", CANARY)
     _, root = run_one(tmp_path, monkeypatch, host)
@@ -334,6 +335,7 @@ def test_pbd_ac6_a_prebind_leaves_one_record_with_ids_and_no_text(
 
 
 def test_pbd_ac6_a_prebind_by_line_is_recorded_with_its_rule(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PBD-AC6: a cause sent by its line leaves one `prebound` record with the rule.
     host = MemoryCodeHost()
     _person(host, "x", "tempergraph:bind=demo/slow_step")
     _, root = run_one(tmp_path, monkeypatch, host)
@@ -343,6 +345,7 @@ def test_pbd_ac6_a_prebind_by_line_is_recorded_with_its_rule(tmp_path: Path, mon
 
 def test_pbd_ac6_a_pre_bind_is_not_remembered_a_second_candidate_or_a_close_opens_an_issue(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PBD-AC6: nothing remembers the pre-bind; a second candidate or a close opens a new issue.
     host = MemoryCodeHost()
     _person(host, "slow_step")
     first, _ = run_one(tmp_path, monkeypatch, host, 1)
