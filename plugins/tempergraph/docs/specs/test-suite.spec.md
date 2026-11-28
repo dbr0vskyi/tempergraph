@@ -11,6 +11,7 @@ The engine's own tests, started with `python -m pytest` in the engine folder, ar
 - `self-improvement.spec.md`: detached and best effort (SIL-B1)
 - `workflow-package.spec.md`: the `tests` folder of a package (PKG-B11)
 - `workspace-and-concurrency.spec.md`: the run lock a running thread holds (WSP-B9)
+- Outside: pytest, whose `norecursedirs` setting says which sub-folders it skips when it collects a folder
 
 ## Does not own
 
@@ -115,10 +116,11 @@ WHEN a test of the suite runs THE suite SHALL give it a user home folder that is
 
 ### TST-B14 One case for each test file of a package
 
-WHEN the suite is collected THE suite SHALL hold one case for each test file (`test_*.py` or `*_test.py`, at any depth) of the `tests` folder of each workflow package ([PKG-B11](workflow-package.spec.md)), found from the folder at that moment and named `package/file` for the package and the file's path in the folder.
+WHEN the suite is collected THE suite SHALL hold one case for each test file (`test_*.py` or `*_test.py`) of the `tests` folder of each workflow package ([PKG-B11](workflow-package.spec.md)), at any depth except under a sub-folder that pytest skips (by its `norecursedirs` setting: the package's own, or pytest's default list when the package sets none), found from the folder at that moment and named `package/file` for the package and the file's path in the folder.
 
 - GIVEN a package whose `tests` folder holds three test files WHEN the suite is collected THEN it holds three cases of that package, one for each file
 - GIVEN a fourth test file added to that folder WHEN the suite is collected THEN it holds four cases of that package, the new one named for the new file
+- GIVEN a package that sets no `norecursedirs`, a test file under a sub-folder named `build` and one under a sub-folder named `unit` WHEN the suite is collected THEN the file under `unit` has a case and the file under `build` has none
 
 ### TST-B15 A case runs one file in a process of its own
 
@@ -196,3 +198,5 @@ WHEN a line that an excused shared file did not hold before the run contains the
 - TST-AC28 (TST-B5, TST-B19): With the lock of a fixture thread held, a file written into the run folder of a thread whose lock is not held, a new file at the top level of the state root and a changed file of the repository each fail the isolation test and the session, naming the file
 - TST-AC29 (TST-B19): With the lock of a fixture thread held, a changed ledger and a file that a process other than the lock's holder wrote into the held thread's run folder fail neither the isolation test nor the session
 - TST-AC30 (TST-B20): With the lock of a fixture thread held, a row added to the machine index that names a folder under the temporary base folder fails the isolation test and the session, naming the machine index
+- TST-AC31 (TST-B14, TST-B17): On a fixture package with a test file under `build`, one under a sub-folder whose name starts with a dot and one under another sub-folder, its cases are named for exactly the files that hold the tests one collection of its whole `tests` folder yields
+- TST-AC32 (TST-B14): On a fixture package whose pytest configuration sets `norecursedirs` to the name of one sub-folder, a test file under that sub-folder gets no case and a test file under `build` gets one
