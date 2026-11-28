@@ -11,6 +11,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from .conftest import (
     ENGINE_ROOT,
     is_nested,
@@ -112,7 +114,7 @@ def test_the_conftest_and_helpers_of_the_folder_load_in_every_case(tmp_path: Pat
 
 
 def node_ids(root: Path, target: Path) -> list[str]:
-    cmd, env = package_pytest_command(root, target, "--collect-only", "--rootdir", str(root))
+    cmd, env = package_pytest_command(root, target, "--collect-only")  # the command a case uses, rootdir included
     got = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
                          check=False, timeout=300)
     assert got.returncode == 0, got.stdout[-2000:] + got.stderr[-1000:]
@@ -128,6 +130,65 @@ def test_the_cases_of_each_package_hold_the_tests_of_its_whole_folder() -> None:
         whole = node_ids(root, root / "tests")
         parts = [nid for rel in package_test_files(root) for nid in node_ids(root, root / "tests" / rel)]
         assert whole and sorted(parts) == sorted(whole), root.name
+
+
+def cases_equal_the_whole_folder(root: Path) -> list[str]:
+    """Run every case of the package and compare the node ids of its cases with the whole folder's."""
+    whole = node_ids(root, root / "tests")
+    rels = package_test_files(root)
+    for rel in rels:
+        assert_case_passed(rel, run_package_file(root, rel))
+    parts = [nid for rel in rels for nid in node_ids(root, root / "tests" / rel)]
+    assert whole and sorted(parts) == sorted(whole)
+    return whole
+
+
+def test_a_file_in_a_sub_folder_loads_the_conftest_above_it(tmp_path: Path) -> None:  # TST-AC24, AC 3
+    root = make_package(tmp_path, {
+        "conftest.py": "import pytest\n\n\n@pytest.fixture\ndef needed():\n    return 41\n",
+        "test_top.py": PASSING,
+        "sub/test_deep.py": "def test_deep(needed):\n    assert needed == 41\n"})
+    assert package_test_files(root) == ["sub/test_deep.py", "test_top.py"]
+    whole = cases_equal_the_whole_folder(root)
+    assert any("sub/test_deep.py" in nid for nid in whole)
+
+
+def test_a_sub_folder_pytest_skips_by_default_gets_no_case(tmp_path: Path) -> None:  # TST-AC31, TST-AC21, TST-AC24, AC 2, AC 3
+    files = {f"{folder}/test_in_{folder.strip('.')}.py": PASSING
+             for folder in (".hidden", "build", "dist", "node_modules", "venv", "unit")}
+    root = make_package(tmp_path, {**files, "test_top.py": PASSING})
+    assert package_test_files(root) == ["test_top.py", "unit/test_in_unit.py"]
+    assert [c.id for c in package_cases([root])] == ["fixture-pkg/test_top.py", "fixture-pkg/unit/test_in_unit.py"]
+    whole = cases_equal_the_whole_folder(root)
+    assert len(whole) == 2 and not any(skipped in nid for nid in whole
+                                       for skipped in ("hidden", "build", "dist", "node_modules", "venv"))
+
+
+def test_a_package_with_no_tests_folder_gives_no_case_and_starts_no_process(tmp_path: Path,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    # TST-AC21, AC 2
+    def refuse(*_a: object, **_k: object) -> None:
+        raise AssertionError("a process was started")
+
+    monkeypatch.setattr(subprocess, "run", refuse)
+    root = tmp_path / "bare"
+    (root / "workflow").mkdir(parents=True)
+    assert package_test_files(root) == []
+
+
+def test_the_package_own_norecursedirs_replaces_pytests_default(tmp_path: Path) -> None:  # TST-AC32, TST-AC24, AC 3
+    root = make_package(tmp_path, {"skipme/test_skipped.py": PASSING, "build/test_built.py": PASSING,
+                                   "other/test_other.py": PASSING})
+    (root / "pytest.ini").write_text("[pytest]\nnorecursedirs = skipme\n", encoding="utf-8")
+    assert package_test_files(root) == ["build/test_built.py", "other/test_other.py"]
+    whole = cases_equal_the_whole_folder(root)
+    assert not any("skipme" in nid for nid in whole) and any("build" in nid for nid in whole)
+
+
+def test_the_case_command_names_the_package_as_rootdir() -> None:  # TST-AC24, AC 3
+    cmd, _env = package_pytest_command(Path("/pkg"), Path("/pkg/tests/sub/test_a.py"), "--collect-only")
+    assert cmd[cmd.index("--rootdir") + 1] == "/pkg" and cmd.index("--rootdir") < len(cmd) - 1
+    assert cmd[-1] == "/pkg/tests/sub/test_a.py" and "--collect-only" in cmd
 
 
 def test_the_cases_use_none_of_the_engines_pytest_options() -> None:  # TST-AC22, AC 1

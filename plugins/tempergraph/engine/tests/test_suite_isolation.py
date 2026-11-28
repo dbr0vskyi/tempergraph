@@ -842,7 +842,7 @@ def test_the_specs_state_the_isolation_and_the_verb_without_naming_a_workflow() 
         assert f"### TST-B{n} " in suite
     for n in range(14, 21):  # AC 11: the one-file-per-case rule and the rules of the live-thread guard
         assert f"### TST-B{n} " in suite
-    for n in range(21, 31):
+    for n in range(21, 33):  # TST-AC31 and TST-AC32: the sub-folders that pytest skips
         assert f"TST-AC{n} " in suite
     assert len(suite.splitlines()) <= 400 and len(suite.encode("utf-8")) <= 30_720
     for n in range(17, 25):

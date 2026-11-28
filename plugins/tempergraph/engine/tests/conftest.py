@@ -157,21 +157,72 @@ SAMPLE_TEST_FILES = (
 """Five test files from different areas: the sample that the same-result and no-leak tests run on workers."""
 
 
+NORECURSEDIRS_MARK = "TEMPERGRAPH-NORECURSEDIRS "
+
+_NORECURSEDIRS_PROBE = f"""\
+import json
+import sys
+
+import pytest
+
+
+class Probe:
+    def pytest_configure(self, config):
+        print({NORECURSEDIRS_MARK!r} + json.dumps(list(config.getini("norecursedirs"))), flush=True)
+
+    def pytest_collection(self, session):
+        return True
+
+
+root = sys.argv[1]
+pytest.main(["--noconftest", "-p", "no:cacheprovider", "-o", "addopts=", "--rootdir", root, root + "/tests"],
+            plugins=[Probe()])
+"""
+
+
+def package_norecursedirs(root: Path) -> list[str]:
+    """The `norecursedirs` setting pytest takes for the package's own run: the package's, or pytest's default list
+    when it sets none (TST-B14). One probe process in the package root asks pytest and collects nothing."""
+    got = subprocess.run([sys.executable, "-c", _NORECURSEDIRS_PROBE, str(root)], cwd=root, capture_output=True,
+                         text=True, stdin=subprocess.DEVNULL, check=False, timeout=120)
+    for line in got.stdout.splitlines():
+        if line.startswith(NORECURSEDIRS_MARK):
+            import json
+
+            return [str(p) for p in json.loads(line[len(NORECURSEDIRS_MARK):])]
+    raise AssertionError(f"pytest did not report the norecursedirs of {root}:\n{(got.stdout + got.stderr)[-2000:]}")
+
+
 def package_test_files(root: Path) -> list[str]:
-    """The test files (`test_*.py` and `*_test.py`, at any depth) of `root / "tests"`, as sorted POSIX paths
-    relative to that folder, read from the folder at the moment of the call (TST-B14)."""
+    """The test files (`test_*.py` and `*_test.py`, at any depth, except under a sub-folder that pytest skips by
+    the package's `norecursedirs`) of `root / "tests"`, as sorted POSIX paths relative to that folder, read from the
+    folder at the moment of the call (TST-B14)."""
+    import fnmatch
+
     folder = root / "tests"
     if not folder.is_dir():
         return []
-    found = {p for pattern in ("test_*.py", "*_test.py") for p in folder.rglob(pattern) if p.is_file()}
-    return sorted(p.relative_to(folder).as_posix() for p in found)
+    found = sorted({p.relative_to(folder).as_posix() for pattern in ("test_*.py", "*_test.py")
+                    for p in folder.rglob(pattern) if p.is_file()})
+    if not any("/" in rel for rel in found):  # only a file in a sub-folder can be under a skipped one
+        return found
+    patterns = package_norecursedirs(root)
+
+    def skipped(directory: Path) -> bool:
+        return any(fnmatch.fnmatchcase(directory.as_posix() if "/" in pat else directory.name, pat)
+                   for pat in patterns)
+
+    return [rel for rel in found
+            if not any(skipped(folder.joinpath(*Path(rel).parts[: i + 1])) for i in range(len(Path(rel).parts) - 1))]
 
 
 def package_pytest_command(root: Path, target: Path, *args: str) -> tuple[list[str], dict[str, str]]:
     """`python -m pytest` on `target` as a package's own run (TST-B15): the package's pytest configuration and none
-    of the engine's (`-o addopts=`), the engine source and the package's `workflow` folder on the Python path. Run
-    it with `root` as the working directory."""
-    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=", *args, str(target)]
+    of the engine's (`-o addopts=`), the package root as rootdir so that a file in a sub-folder loads the
+    `conftest.py` files of the `tests` folder as the whole-folder run does (TST-B17), the engine source and the
+    package's `workflow` folder on the Python path. Run it with `root` as the working directory."""
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=", "--rootdir", str(root),
+           *args, str(target)]
     env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ENGINE_ROOT / "src"), str(root / "workflow")])}
     return cmd, env
 
