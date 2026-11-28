@@ -251,6 +251,19 @@ def test_ffd_ac16_loop_result_holds_the_numbers_of_a_rate_finding(tmp_path: Path
     assert row["op"] == "would_file" and row["reason"] == "pattern_met" and not host.issues
     assert (row["threads_with"], row["threads_final"], row["share"]) == (3, 7, 0.43)
 
+    root = tmp_path / "e" / ".tempergraph"  # a would_bind row names an issue and holds no thread figure
+    for n in (1, 2):
+        _seed(root, n, "idle_burn")
+    _fillers(root, 4)
+    host = MemoryCodeHost()
+    host.create(REPO, "idle_burn", "x", ["bug"])
+    host.add_comment(REPO, 1, "hello", "person", "2026-01-01T00:00:00Z")
+    t = {**_ticket(root, 3, "idle_burn"), "dry_run": True}
+    child.process(t, registry(standin("claude", judges=[judge_says(0.5)])), host)
+    row = _result(root, "F-3")
+    assert row["op"] == "would_bind" and len(host.issues) == 1
+    assert not {"threads_with", "threads_final", "share"} & set(row)
+
     root = tmp_path / "d" / ".tempergraph"  # a cause without the mark holds no thread figure
     _seed(root, 1, "slow_step")
     child.process(_ticket(root, 2, "slow_step"), registry(standin("claude", judges=[judge_says(0.5)])),
