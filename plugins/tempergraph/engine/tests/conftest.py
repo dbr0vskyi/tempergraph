@@ -155,6 +155,25 @@ SAMPLE_TEST_FILES = (
 """Five test files from different areas: the sample that the same-result and no-leak tests run on workers."""
 
 
+def package_test_files(root: Path) -> list[str]:
+    """The test files (`test_*.py` and `*_test.py`, at any depth) of `root / "tests"`, as sorted POSIX paths
+    relative to that folder, read from the folder at the moment of the call (TST-B14)."""
+    folder = root / "tests"
+    if not folder.is_dir():
+        return []
+    found = {p for pattern in ("test_*.py", "*_test.py") for p in folder.rglob(pattern) if p.is_file()}
+    return sorted(p.relative_to(folder).as_posix() for p in found)
+
+
+def package_pytest_command(root: Path, target: Path, *args: str) -> tuple[list[str], dict[str, str]]:
+    """`python -m pytest` on `target` as a package's own run (TST-B15): the package's pytest configuration and none
+    of the engine's (`-o addopts=`), the engine source and the package's `workflow` folder on the Python path. Run
+    it with `root` as the working directory."""
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=", *args, str(target)]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ENGINE_ROOT / "src"), str(root / "workflow")])}
+    return cmd, env
+
+
 def is_nested() -> bool:
     return os.environ.get(NESTED_VAR) == "1"
 
@@ -196,6 +215,38 @@ def outcome_counts(output: str) -> dict[str, int]:
                 counts[word.rstrip("s") if word == "errors" else word] = int(n)
             break
     return counts
+
+
+def held_thread_locks(state_root: Path) -> frozenset[tuple[str, str]]:
+    """The `(workflow, task)` of each thread whose run lock is held now, probed as `status` probes it (TST-B18,
+    DUR-B4). Only `locks/<workflow>/<task>.lock` is a thread's lock: a shared file of the list is not. A state root
+    with no `locks` folder gives the empty set and nothing is created."""
+    from tempergraph.durability.lock import is_held
+    from tempergraph.store.layout import lock_path, shared_file_in_state_root
+
+    locks = state_root / "locks"
+    if not locks.is_dir():
+        return frozenset()
+    held: set[tuple[str, str]] = set()
+    for path in sorted(locks.glob("*/*.lock")):
+        workflow, task = path.parent.name, path.name[: -len(".lock")]
+        if shared_file_in_state_root(path.relative_to(state_root).as_posix()):
+            continue
+        if is_held(lock_path(state_root, workflow, task)):
+            held.add((workflow, task))
+    return frozenset(held)
+
+
+def live_thread_owns(path: Path, state_root: Path, held: frozenset[tuple[str, str]]) -> bool:
+    """Whether `path` lies in the run folder of a held thread or is one of its lock files, the lock and the record
+    beside it (TST-B18). It reads no pid and no process: a write by any process into the folder is the thread's."""
+    from tempergraph.store.layout import lock_path, run_dir
+
+    for workflow, task in held:
+        folder, lock = run_dir(state_root, workflow, task), lock_path(state_root, workflow, task)
+        if path == folder or folder in path.parents or path in (lock, lock.with_suffix(".holder.json")):
+            return True
+    return False
 
 
 def repo_files_snapshot() -> dict[str, str]:

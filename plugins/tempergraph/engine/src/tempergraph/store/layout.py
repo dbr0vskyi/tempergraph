@@ -142,6 +142,49 @@ def lock_path(root: Path, workflow: str, task_id: str) -> Path:
     return root / "locks" / workflow / f"{task_id}.lock"
 
 
+SHARED_STATE_ROOT_FILES = (
+    "ledger.jsonl", "filing-outbox.jsonl", "filing-bindings.json", "runs/aliases.json", "checkpoints/",
+    "locks/repository.lock", "locks/pull-request-read/", "engine/", "scratch/", "improve/",
+)
+"""What every thread's runs write in the state root outside the thread's run folder and lock files (LOS-B19), as paths
+relative to the state root: an entry ending in `/` names a folder and everything under it."""
+
+SHARED_HOME_FILES = (
+    "manifest.json", "machine.json", "index.json", "stats/", "supervision/", "improve/tickets/", "hooks/tickets/",
+    "outbox/", "fleet/",
+)
+"""What every thread's runs write in the home folder (LOS-B20), as paths relative to the home folder."""
+
+
+def _shared(rel: str, entries: tuple[str, ...]) -> bool:
+    rel = rel.replace("\\", "/")
+    parent, _, name = rel.rpartition("/")
+    for entry in entries:
+        if entry.endswith("/"):
+            if rel.startswith(entry):
+                return True
+            continue
+        if rel == entry:
+            return True
+        # the lock (`<stem>.lock`, as `with_suffix` names it) and the hidden temporary file (`.<name>.<random>`)
+        # that the atomic writes leave beside a listed file
+        e_parent, _, e_name = entry.rpartition("/")
+        if parent == e_parent and (name == e_name.rpartition(".")[0] + ".lock" or name.startswith(f".{e_name}.")):
+            return True
+    return False
+
+
+def shared_file_in_state_root(rel: str) -> bool:
+    """Whether `rel`, a path relative to the state root, is a file every thread's runs share (LOS-B19): a listed
+    entry, a path under a listed folder, or the lock or temporary file beside a listed file."""
+    return _shared(rel, SHARED_STATE_ROOT_FILES)
+
+
+def shared_file_in_home(rel: str) -> bool:
+    """Whether `rel`, a path relative to the home folder, is a file every thread's runs share (LOS-B20)."""
+    return _shared(rel, SHARED_HOME_FILES)
+
+
 def session_key(unit: str, attempt: int, kind: str, item: str | None = None, n: int | None = None) -> str:
     """`<unit>[.<item>].<attempt>.<kind>[.<n>]` (EVT-B8, EVT-B9)."""
     parts = [unit] + ([item] if item else []) + [str(attempt), kind] + ([str(n)] if n is not None else [])
