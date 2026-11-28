@@ -208,9 +208,16 @@ def package_test_files(root: Path) -> list[str]:
         return found
     patterns = package_norecursedirs(root)
 
+    def matches(directory: Path, pattern: str) -> bool:
+        """As pytest's own `fnmatch_ex`: a pattern with no separator is matched with the folder's name; one with a
+        separator is matched with the folder's absolute path, and a relative one gets `*/` in front first."""
+        if "/" not in pattern:
+            return fnmatch.fnmatchcase(directory.name, pattern)
+        absolute = directory.resolve().as_posix()
+        return fnmatch.fnmatchcase(absolute, pattern if pattern.startswith("/") else "*/" + pattern)
+
     def skipped(directory: Path) -> bool:
-        return any(fnmatch.fnmatchcase(directory.as_posix() if "/" in pat else directory.name, pat)
-                   for pat in patterns)
+        return any(matches(directory, pat) for pat in patterns)
 
     return [rel for rel in found
             if not any(skipped(folder.joinpath(*Path(rel).parts[: i + 1])) for i in range(len(Path(rel).parts) - 1))]

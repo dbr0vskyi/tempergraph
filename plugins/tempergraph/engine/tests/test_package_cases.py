@@ -185,6 +185,17 @@ def test_the_package_own_norecursedirs_replaces_pytests_default(tmp_path: Path) 
     assert not any("skipme" in nid for nid in whole) and any("build" in nid for nid in whole)
 
 
+def test_a_norecursedirs_pattern_with_a_separator_skips_as_pytest_does(tmp_path: Path) -> None:
+    # TST-AC32, TST-AC24, AC 3
+    root = make_package(tmp_path, {
+        "legacy/old/test_old.py": PASSING, "legacy/new/test_new.py": PASSING, "other/old/test_other_old.py": PASSING,
+        "gen/a/test_gen_a.py": PASSING, "test_top.py": PASSING})
+    (root / "pytest.ini").write_text("[pytest]\nnorecursedirs = legacy/old gen/*\n", encoding="utf-8")
+    assert package_test_files(root) == ["legacy/new/test_new.py", "other/old/test_other_old.py", "test_top.py"]
+    whole = cases_equal_the_whole_folder(root)
+    assert len(whole) == 3 and not any("legacy/old" in nid or "gen/" in nid for nid in whole)
+
+
 def test_the_case_command_names_the_package_as_rootdir() -> None:  # TST-AC24, AC 3
     cmd, _env = package_pytest_command(Path("/pkg"), Path("/pkg/tests/sub/test_a.py"), "--collect-only")
     assert cmd[cmd.index("--rootdir") + 1] == "/pkg" and cmd.index("--rootdir") < len(cmd) - 1
