@@ -670,6 +670,39 @@ def _refresh(listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bo
                                          "state_reason": ""}], False)
 
 
+def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Sequence[str],
+               listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]]) -> list[dict[str, Any]]:
+    """PBD-B9, PBD-B10: a dry run reads the open loop issues, the other open issues and the comments it needs, never
+    the closed list, and writes nothing: `would_bind` for a cause with exactly one candidate, else `would_file` for
+    each finding, with the note when a read failed twice."""
+    f = ds[0].candidate.finding
+    note: str | None = None
+    if (repo, "open") not in listed:
+        listed[(repo, "open")] = _read(host, repo, "open")
+    opened, failed = listed[(repo, "open")]
+    if failed:
+        note = "search_failed"
+    elif _match_open(opened or [], fps, key) is None:
+        if (repo, "others") not in listed:
+            listed[(repo, "others")] = prebinding.read_open(host, repo)
+        others, ofailed = listed[(repo, "others")]
+        if ofailed:
+            note = "prebind_search_failed"
+        elif others:
+            def read_comments(n: int) -> Any:
+                return host.issue_comments(repo, n)  # type: ignore[attr-defined]
+
+            found = prebinding.candidates(others, f, read_comments)
+            if found.failed:
+                note = "prebind_search_failed"
+            elif len(found.issues) == 1 and found.rule is not None:
+                return [{"op": "would_bind", "cause_key": key, "repo": repo, "number": int(found.issues[0]["number"]),
+                         "rule": found.rule}]
+    return [{"op": "would_file", "repo": repo, "title": title(x.candidate.finding),
+             "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason,
+             **({"note": note} if note else {})} for x in ds]
+
+
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None
          ) -> list[dict[str, Any]]:
@@ -678,7 +711,8 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
     (with `comments_today`, the comments each (repo, number) got on `now`'s UTC day) is not sent and leaves one
     `comment_capped` result; ISS-B9: issues are read from the label list, once per repository and state; a dry run
-    makes no call (SIL-B6)."""
+    reads the open loop issues, the other open issues and the comments of candidates, never the closed list, and
+    writes nothing (SIL-B6, PBD-B9)."""
     results: list[dict[str, Any]] = []
     now = now or datetime.now(UTC)
     listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]] = {}
@@ -693,13 +727,12 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         if d.action != "file" or d.repo is None:
             results.append({"op": "recorded", "reason": d.reason, "fingerprint": fp})
             continue
-        if dry_run:
-            results.append({"op": "would_file", "repo": d.repo, "title": title(f), "fingerprint": fp,
-                            "reason": d.reason})
-            continue
         groups.setdefault((d.repo, cause_key(f)), []).append(d)
     for (repo, key), ds in groups.items():
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
+        if dry_run:  # PBD-B9, PBD-B10: the same reads, no write
+            results += _dry_group(host, repo, key, ds, fps, listed)
+            continue
         note = None
         if (repo, "open") not in listed:
             listed[(repo, "open")] = _read(host, repo, "open")

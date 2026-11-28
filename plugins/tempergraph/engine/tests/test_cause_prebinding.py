@@ -467,6 +467,114 @@ def test_pbd_ac1_a_filing_of_two_causes_reads_the_open_issues_once_for_a_reposit
     assert _ops(results) == ["filed", "filed"] and host.calls.count("open_issues") == 1
 
 
+# ---- the dry run (PBD-AC8) ----
+
+DRY = {"dry_run": True}
+
+
+@dataclass
+class Recorder(MemoryCodeHost):
+    calls: list[str] = field(default_factory=list)
+
+    def open_issues(self, repo: str) -> list[dict[str, Any]]:
+        self.calls.append("open_issues")
+        return super().open_issues(repo)
+
+    def loop_issues(self, repo: str, state: str) -> list[dict[str, Any]]:
+        self.calls.append(f"loop_{state}")
+        return super().loop_issues(repo, state)
+
+    def issue_comments(self, repo: str, number: int) -> list[dict[str, Any]]:
+        self.calls.append(f"comments_{number}")
+        return super().issue_comments(repo, number)
+
+    def create(self, repo: str, title: str, body: str, labels: list[str]) -> str:
+        self.calls.append("create")
+        return super().create(repo, title, body, labels)
+
+    def comment(self, repo: str, number: int, body: str) -> str:
+        self.calls.append("comment")
+        return super().comment(repo, number, body)
+
+    def reopen(self, repo: str, number: int) -> None:
+        self.calls.append("reopen")
+        super().reopen(repo, number)
+
+
+def test_pbd_ac8_a_dry_run_reads_the_lists_and_comments_and_writes_nothing(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = Recorder()
+    n = _person(host, "slow_step", "x")
+    host.add_comment(TEAM, n, "hello", "person", "2026-01-01T00:00:00Z")
+    host.calls.clear()
+    results, root = run_one(tmp_path, monkeypatch, host, ticket=DRY)
+    assert _ops(results) == ["would_bind"]
+    assert host.calls == ["loop_open", "open_issues", f"comments_{n}"]
+    assert "loop_closed" not in host.calls and len(host.issues) == 1 and not host.comments
+    (row,) = results
+    assert row["number"] == n and row["rule"] == "token" and row["repo"] == TEAM
+    assert row["cause_key"] == filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step"})
+    assert set(row) == {"op", "cause_key", "repo", "number", "rule"}
+    assert not rows_of(root, 1, "prebound")
+
+
+def test_pbd_ac8_every_other_group_gives_would_file_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = Recorder()
+    _person(host, "slow_step")
+    _person(host, "other_step")
+    _person(host, "other_step again")
+    host.calls.clear()
+    results, _ = run_one(tmp_path, monkeypatch, host, causes=("slow_step", "other_step", "third_step"), ticket=DRY)
+    assert _ops(results) == ["would_bind", "would_file", "would_file"]
+    assert results[1]["title"] == "[loop] demo: other_step" and results[2]["title"] == "[loop] demo: third_step"
+    assert all(r["fingerprint"] and r["reason"] and "note" not in r for r in results[1:])
+    assert not {"create", "comment", "reopen"} & set(host.calls)
+
+
+def test_pbd_ac8_a_cause_an_open_loop_issue_matches_stays_would_file(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = Recorder()
+    _person(host, "slow_step")
+    key = filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step"})
+    host.create(TEAM, "[loop] demo: slow_step", f"{filing._cause_line(key)}\nx", [LOOP_LABEL])
+    host.calls.clear()
+    results, _ = run_one(tmp_path, monkeypatch, host, ticket=DRY)
+    assert _ops(results) == ["would_file"] and "open_issues" not in host.calls and "comment" not in host.calls
+
+
+def test_pbd_ac8_a_read_failing_twice_gives_would_file_with_the_note(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = Recorder(fail_open_issues=2)
+    _person(host, "slow_step")
+    results, _ = run_one(tmp_path / "a", monkeypatch, host, ticket=DRY)
+    assert _ops(results) == ["would_file"] and results[0]["note"] == "prebind_search_failed"
+    host2 = Recorder(fail_comments=2)
+    n = _person(host2, "slow_step")
+    host2.add_comment(TEAM, n, "hello", "person", "2026-01-01T00:00:00Z")
+    results, _ = run_one(tmp_path / "b", monkeypatch, host2, ticket=DRY)
+    assert _ops(results) == ["would_file"] and results[0]["note"] == "prebind_search_failed"
+
+
+def test_pbd_ac8_findings_are_grouped_by_cause_and_recorded_results_keep_their_order(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = Recorder()
+    _person(host, "unrelated")
+    host.calls.clear()
+    results, _ = run_one(tmp_path, monkeypatch, host, causes=("slow_step", "other_step"), ticket=DRY)
+    assert _ops(results) == ["would_file", "would_file"] and host.calls.count("open_issues") == 1
+    assert host.calls.count("loop_open") == 1
+
+
+def test_pbd_ac8_a_host_with_no_open_issues_read_gives_would_file(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    class Old:
+        def loop_issues(self, repo: str, state: str) -> list[dict[str, Any]]:
+            return []
+
+    results, _ = run_one(tmp_path, monkeypatch, Old(), ticket=DRY)
+    assert _ops(results) == ["would_file"] and "note" not in results[0]
+
+
 # ---- the replay (PBD-AC9) ----
 
 
