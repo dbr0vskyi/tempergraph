@@ -54,6 +54,7 @@ State labels:
 - `needs: spec`: write the spec first.
 - `blocked`: the body names what it waits for.
 - `in progress`: someone has claimed it.
+- `queued: maintainers`: an issue labelled `queued: maintainers` has a maintainer run queued or in progress; ask in a comment before starting on it.
 - `help wanted`: standalone and well described. The issue has a done-when, names the files to start from and names the test files to run locally. It is not P0 or P1 and not blocked, it owes no owner decision and no spec, and it needs no live check and no change that makes a workflow package's stamp be regenerated. Its effort is XS or S, or it states a slice of something larger. CI runs the full suite.
 - `good first issue`: the `help wanted` issues that are also effort XS, touch one or two files, and whose behaviour a spec already states.
 
