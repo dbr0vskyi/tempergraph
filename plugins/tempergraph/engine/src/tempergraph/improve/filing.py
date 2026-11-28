@@ -723,6 +723,8 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                     if got.state == "unreadable":  # BND-B6: no issue, no comment
                         results.append({"op": "binding_unreadable", "cause_key": key, "repo": repo})
                         continue
+                    if got.given_up:  # BND-B16: decided as if no target were named
+                        note = f"{note} binding_given_up" if note else "binding_given_up"
                     if got.state == "bound":
                         if got.learned:
                             results.append({"op": "bound", "cause_key": key, "repo": repo, "source": int(last["number"]),
@@ -733,7 +735,8 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                             last, reason = got.issue, str(got.issue.get("state_reason") or "")
                 if match is None:
                     if reason in ("not_planned", "duplicate") and now - _closed_at(last) < timedelta(days=days):
-                        results += [{"op": "muted", "url": last.get("url"), "fingerprint": fp} for fp in fps]  # ISS-B3
+                        results += [{"op": "muted", "url": last.get("url"), "fingerprint": fp,
+                                     **({"note": note} if note else {})} for fp in fps]  # ISS-B3
                         continue
                     if reason == "completed" and last.get("number") is not None:
                         regression = int(last["number"])  # ISS-B4
