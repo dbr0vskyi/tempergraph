@@ -2,7 +2,7 @@
 
 ## Purpose
 
-When the findings of a cause would open a new issue and exactly one open issue that the loop did not open names the cause, the loop adds its "seen again" comment to that issue instead: a pre-bind. This spec states how the open issues are read, which of them are candidates (by a whole token of the cause's code or criterion id, or by a line a person wrote), when a cause is pre-bound, what its comment, its records and a new issue say, and how a failed search and a dry run behave. An open loop issue of the cause, a binding by a closed duplicate and a mute decide before it, and nothing of a pre-bind is kept: every filing decides again from the open issues it reads. Maintainers who file their own issues and the people who triage the loop's issues depend on it.
+When the findings of a cause would open a new issue and exactly one open issue that the loop did not open names the cause, the loop adds its "seen again" comment to that issue instead: a pre-bind. This spec states how the open issues are read, which of them are candidates (by a whole token of the cause's code or criterion id, or by a `tempergraph:bind=` line that names the cause), when a cause is pre-bound, what its comment, its records and a new issue say, and how a failed search and a dry run behave. An open loop issue of the cause, a binding by a closed duplicate and a mute decide before it, and nothing of a pre-bind is kept: every filing decides from the open issues it reads. Maintainers who file their own issues and the people who triage the loop's issues depend on it.
 
 ## Depends on
 
@@ -73,7 +73,7 @@ WHEN a finding would file, no open loop issue matches it, its cause binds to no 
 
 ### PBD-B8 A failed search for candidates does not stop the filing
 
-WHEN the read of the open issues without the loop's label (PBD-B1), or of the comments that PBD-B3 reads, fails twice for a finding that would file and that no open loop issue matches, whose cause binds to no target and is not muted, THE loop SHALL file it as it does with no candidate, add no comment and put the note `prebind_search_failed` on the records of its filing or, in a dry run, on its `would_file` records.
+WHEN the read of the open issues without the loop's label (PBD-B1), or of the comments that PBD-B3 reads, fails twice for a finding that would file and that no open loop issue matches, whose cause binds to no target and is not muted, THE loop SHALL file it as it does with no candidate, with the note `prebind_search_failed` on the records of its filing or, in a dry run, on its `would_file` records.
 
 - GIVEN a code host whose read of the open issues fails twice and an open issue that holds the cause code WHEN the cause files THEN a new issue opens whose `issue_filed` record carries the note `prebind_search_failed` and no comment is added
 - GIVEN that read failing once WHEN the cause files THEN the read is retried and the open issue gets the comment
@@ -82,13 +82,13 @@ WHEN the read of the open issues without the loop's label (PBD-B1), or of the co
 
 WHEN the loop runs dry (SIL-B6) and a cause's findings that would file match no open loop issue and have exactly one candidate by line or, with none by line, by token THE loop SHALL write one `loop_result` record with op `would_bind` that holds the cause key, the issue's number and the rule, `line` or `token`, in place of the `would_file` records of those findings.
 
-- GIVEN a dry run, a cause with an open issue that holds its cause code and a second cause with no candidate WHEN the loop child ends THEN the first cause has one `would_bind` record that holds the cause key, the issue's number and `token` and no `would_file` record, and the second has its `would_file` records as before
+- GIVEN a dry run, a cause with an open issue that holds its cause code and a second cause with no candidate WHEN the loop child ends THEN the first cause has one `would_bind` record that holds the cause key, the issue's number and `token` and no `would_file` record, and the second has its `would_file` records
 
 ### PBD-B10 A dry run reads the issues and writes nothing
 
 WHEN the loop runs dry THE loop SHALL read the open loop issues (ISS-B9), the open issues without the loop's label (PBD-B1) and the comments of PBD-B3 as a filing does, and write nothing to the code host.
 
-- GIVEN a dry run and a fake code host that holds an open issue with the cause code WHEN the loop child ends THEN the host has been asked for the open loop issues, the other open issues and the comments of the candidates, and it holds no new issue, comment, label or reopen
+- GIVEN a dry run and a repository with an open issue that holds the cause code WHEN the loop child ends THEN the code host has been asked for the open loop issues, the other open issues and the comments of the candidates, and no issue, comment, label or reopen has been sent to it
 
 ## Acceptance criteria
 
