@@ -1,5 +1,17 @@
 # Run order of the drafted requests (2026-11-28; trunk at `a1474dea`)
 
+## Critical: plugin and workflow versions (2026-11-28; #273, owner: critical)
+
+No plugin version has moved since it was added (engine 0.2.0, 679 commits since; temperspec 0.1.0, 328), and Claude Code updates an installed plugin only when that string changes. Run these before the list below, in this order:
+
+1. `i274` (#274) — the catch-up bump with change notes and the version policy: until it lands no installed copy can update. Needs the owner's numbers first (drafted: engine 0.3.0, temperspec 0.2.0, monitor 0.4.0, examples 0.1.1). Touches the five `plugins/*/.claude-plugin/plugin.json`, `engine/pyproject.toml`, `constants.py`, `data/release.json`, `data/changelog/`, every package's `stamp.json` and a new `changes/`, the literal `0.2.0` in 9 engine test files, `CONTRIBUTING.md`.
+2. `i275` (#275) — the CI check that stops the next silent change (VER-B6, never built). Touches `.github/check-versions.py` (new), `.github/workflows/ci.yml`, `tests/test_repository_versions.py` (new), `version-metadata.spec.md`, `CONTRIBUTING.md`. Its own pull request passes only after `i274`.
+3. `i101` (#101) — previous and current version of a workflow with the change notes between, in `upgrade --check`, `update --check` and `workflows list`. Touches `package/registry.py`, `package/changelog.py`, `package/upgrade.py`, `install/update.py`, `cli/main.py`, `author/scaffold.py`, one audit rule, four specs.
+
+Not drafted: #276 (tags and release notes per plugin version) waits on the owner (may CI push tags).
+
+Beside the live runs (`i189a`: `tests/test_workflow_packages.py`, `tests/test_suite_isolation.py`; `i270`: `improve/filing.py`, `improve/causes.py`): `i275` and `i101` share no file with either and may start now. `i274` starts after both live runs merge: it restamps every package (`stamp.json`, renumbered at each merge) and moves the engine version that their tests and stamps read. `i274` and `i275` share `CONTRIBUTING.md`; `i275` and `i101` share `version-metadata.spec.md`; `i274` and `i101` share the packages' `changes/` folders — so the three run one after another, or `i275` first if the owner's numbers are not in yet (its check then fails on the trunk's pull request until `i274` lands, which is the point).
+
 Recommended order, one line of reasoning each:
 
 1. `i189a` — first: the suite does not fit the gate beside live runs, and every later run pays for it (5 pauses, 2 hand verifications measured). Test folder only.
