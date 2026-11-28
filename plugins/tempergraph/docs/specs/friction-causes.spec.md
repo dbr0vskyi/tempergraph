@@ -156,7 +156,7 @@ WHEN the loop classifies a cause THE loop SHALL mark `context_bloat`, `idle_burn
 
 ### FRC-B17 A check failure that its retry repaired is marked `recovered`
 
-WHEN the loop makes a finding `check_fail:<unit>` from the checks of that unit in a segment that ended FAIL and were not environmental THE loop SHALL give it the field `recovered`: true when each of those checks was followed, in the same visit of the unit ([CMP-B12](compiler-and-flow.spec.md)), by a passing check of the same unit and item with no pause at that unit and item between the two, and false otherwise.
+WHEN the loop makes a finding `check_fail:<unit>` from the FAIL checks of that unit in a segment that are not environmental THE loop SHALL give it the field `recovered`: true when each of those checks was followed, in the same visit of the unit ([CMP-B12](compiler-and-flow.spec.md)), by a passing check of the same unit and item with no pause at that unit and item between the two, and false otherwise.
 
 - GIVEN a unit whose check failed once and passed on the retry of the same visit WHEN the segment exits THEN the thread's findings hold `check_fail:<unit>` with count 1 and `recovered` true
 - GIVEN a unit whose check failed and whose run then paused, and whose resumed segment passed the check WHEN the first segment exits THEN its finding holds `recovered` false
