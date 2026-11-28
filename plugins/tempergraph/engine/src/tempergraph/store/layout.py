@@ -172,6 +172,12 @@ def _shared(rel: str, entries: tuple[str, ...]) -> bool:
         stem, dot, _ = e_name.rpartition(".")  # an entry with no suffix (`request_key`) has no lock name
         if parent == e_parent and ((bool(dot) and name == stem + ".lock") or name.startswith(f".{e_name}.")):
             return True
+        # the holder record that the run lock writes beside a listed lock (`<stem>.holder.json`) and its hidden
+        # temporary file
+        if parent == e_parent and e_name.endswith(".lock"):
+            holder = stem + ".holder.json"
+            if name == holder or name.startswith(f".{holder}."):
+                return True
     return False
 
 

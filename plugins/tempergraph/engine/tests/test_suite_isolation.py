@@ -325,6 +325,19 @@ def test_the_new_folders_of_a_live_thread_and_the_shared_folders_pass(repo: Path
     assert compare(w, change) == []
 
 
+def test_the_repository_lock_a_worktree_thread_holds_and_its_holder_record_pass(repo: Path, tmp_path: Path) -> None:
+    # TST-AC29, AC 9 (a worktree-mode thread holds `locks/repository.lock`; the run lock writes the holder record
+    # `locks/repository.holder.json` beside it, and a hidden temporary file of that write)
+    w = world(repo, tmp_path)
+    repository_lock = w.root / "locks" / "repository.lock"
+    before = take(w)
+    with RunLock(w.thread), RunLock(repository_lock):
+        append(w.root / "locks" / ".repository.holder.json.k3j2h1", "{}")  # the temporary file of a write in flight
+        assert (w.root / "locks" / "repository.holder.json").is_file()
+        after = take(w)
+    assert compare_real_folders(before, after, base=w.base) == []
+
+
 def test_a_new_empty_folder_at_the_top_level_of_the_state_root_fails(repo: Path, tmp_path: Path) -> None:
     # TST-AC28, AC 9
     w = world(repo, tmp_path)

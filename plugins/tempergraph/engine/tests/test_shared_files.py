@@ -110,7 +110,8 @@ def test_the_matchers_accept_listed_files_and_the_files_beside_them() -> None:  
     for rel in ("ledger.jsonl", "ledger.lock", ".ledger.jsonl.k3j2h1", "runs/aliases.json", "runs/.aliases.json.x1",
                 "checkpoints/demo.sqlite", "checkpoints/demo.sqlite-wal", "locks/repository.lock",
                 "locks/pull-request-read/demo.lock", "engine/envs/a/bin/python", "scratch/x", "improve/y/z",
-                "filing-outbox.jsonl", "filing-bindings.json"):
+                "filing-outbox.jsonl", "filing-bindings.json", "locks/repository.holder.json",
+                "locks/.repository.holder.json.k3j2h1"):
         assert shared_file_in_state_root(rel), rel
     for rel in ("index.json", "index.lock", ".index.json.ab12", "manifest.json", "machine.json", "request_key",
                 "stats/2026-01.jsonl",
