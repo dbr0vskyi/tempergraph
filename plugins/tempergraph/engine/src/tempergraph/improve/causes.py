@@ -22,6 +22,7 @@ class Cause:
     klass: Klass
     side: str  # engine, workflow, executor, host; `executor` becomes `executor:<name>` on the finding
     remedy: str
+    rate: bool = False  # FRC-B16: a detector that fires at a fixed rate; its count is held to a share of threads
 
 
 # The base code (before any `:`) decides the class, the side and the fixed remedy text.
@@ -39,7 +40,7 @@ CAUSES: dict[str, Cause] = {
                          remedy="Three or more retries in one visit: the prompt or check of the unit misses a rule"),
     "judge_blocked": Cause(klass="fault", side="workflow",
                            remedy="The step keeps missing this criterion: state it in the prompt or add a check"),
-    "check_fail": Cause(klass="fault", side="workflow",
+    "check_fail": Cause(klass="fault", side="workflow", rate=True,
                         remedy="The step's output fails the deterministic check; say what it checks in the prompt"),
     "gap_escalation": Cause(klass="fault", side="workflow",
                             remedy="The judge could not grade a criterion: give it a reference or a check"),
@@ -76,11 +77,11 @@ CAUSES: dict[str, Cause] = {
                       remedy="A person rewound, ruled or declined: the gate let this through"),
     "tool_repeat": Cause(klass="fault", side="workflow",
                          remedy="The step repeated the same failing call: say in the prompt how to recover"),
-    "idle_burn": Cause(klass="fault", side="workflow",
+    "idle_burn": Cause(klass="fault", side="workflow", rate=True,
                        remedy="Tokens were spent for minutes with no workspace write: narrow the step or its context"),
     "shell_for_files": Cause(klass="fault", side="workflow",
                              remedy="The step used the shell for file reads: prefer the declared file tools"),
-    "context_bloat": Cause(klass="fault", side="workflow",
+    "context_bloat": Cause(klass="fault", side="workflow", rate=True,
                            remedy="The session's context grew past its usual size: split the step or trim inputs"),
     "declared_unused": Cause(klass="designed", side="workflow",
                              remedy="Recorded only: a declared skill or subagent type is never called"),
@@ -92,7 +93,7 @@ CAUSES: dict[str, Cause] = {
     "judge_partial_read": Cause(klass="fault", side="workflow",
                                 remedy="The judge graded after opening only part of the change: "
                                        "tell it what to read, or give it a stronger model"),
-    "retry_same_path": Cause(klass="fault", side="workflow",
+    "retry_same_path": Cause(klass="fault", side="workflow", rate=True,
                              remedy="The retry repeated the previous attempt: give the step what it needs to change"),
     "binding_shift": Cause(klass="fault", side="workflow",
                            remedy="Re-score the judge on its calibration cases and review the gate for the new binding"),
@@ -277,11 +278,22 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     checks: dict[tuple[str, str], Mapping[str, Any]] = {}
     trips: list[dict[str, Any]] = []  # FRC-B1: one per gate verdict `BACK`; the last one is the open trip
     finalized: Mapping[str, Any] = {}  # FRC-B3: the finalizer's recorded result
+    open_fails: dict[tuple[str, str, str], int] = {}  # FRC-B17: failing checks not yet repaired, by (child, unit, item)
+    unrepaired: set[tuple[str, str]] = set()  # (child, unit) with a failure a pause or a new visit cut off
     for r in records:
         kind = r.get("kind")
         child = str(r.get("child") or "")
         unit = str(r.get("unit") or _unit(str(r.get("session_key") or "")))
         own = (child, unit)
+        item_key = "" if r.get("item") in (None, "", "none") else str(r["item"])
+        if kind == "check" and r.get("result") == "PASS":
+            open_fails.pop((child, unit, item_key), None)
+        elif kind == "pause" and open_fails.pop((child, unit, item_key), None):
+            unrepaired.add(own)
+        elif kind == "unit_entered":
+            for k in [k for k in open_fails if k[:2] == own]:
+                del open_fails[k]
+                unrepaired.add(own)
         if kind == "gate" and r.get("verdict") == "BACK" and r.get("token") == "BACK":
             node = str(r.get("route_target") or "")
             trips.append({"child": child, "unit": unit, "to": flow.entry_unit(node) or "", "visited": set(), "count": 0})
@@ -318,6 +330,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             checks[own] = r
             if r.get("result") == "FAIL" and not r.get("environmental"):
                 add(unit, f"check_fail:{unit}")
+                open_fails[(child, unit, item_key)] = open_fails.get((child, unit, item_key), 0) + 1
         elif kind == "judgement":
             for cid in r.get("blockers") or ():
                 add(unit, f"judge_blocked:{cid}")
@@ -373,6 +386,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     for t in trips:  # FRC-B1: the finding of the gate's unit, with the sessions the trip back began
         child = t["child"]
         add(t["unit"], f"trip_back:{t['to']}", n=t["count"])
+    unrepaired |= {(k[0], k[1]) for k in open_fails}  # a failure still open at the end of the segment
     child = ""  # an intervention or a grant belongs to the run's own unit of that name
     ivs = list(interventions)
     for iv in ivs:
@@ -396,6 +410,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             else f"grant_unused:{g.get('capability') or g.get('prefix')}")
     return [{"unit": u, "cause": code, "count": n, **({"child": ch} if ch else {}),
             **({"executor": ex} if ex else {}),
+            **({"recovered": (ch, u) not in unrepaired} if code.startswith("check_fail:") else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),
             **({"executor_version": versions[(ch, u, code, ex)]} if (ch, u, code, ex) in versions else {})}
             for (ch, u, code, ex), n in out.items()] + _answers(records, ivs)

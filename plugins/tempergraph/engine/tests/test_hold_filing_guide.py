@@ -92,6 +92,15 @@ def test_the_guide_says_what_a_duplicate_close_with_a_target_does() -> None:  # 
     assert "waiting create of a bound cause is delivered as a comment" in text
 
 
+def test_ffd_ac12_the_guide_names_the_share_rule_and_its_reasons() -> None:  # FFD-AC12, AC 13
+    text = " ".join(GUIDE.read_text(encoding="utf-8").split())
+    for word in ("recovered", "base_rate_unknown", "base_rate"):
+        assert f"`{word}`" in text, word
+    assert "by the count only while fewer than half of the workflow's threads" in text
+    for name in ("base_rate.min_threads", "base_rate.max_share", "threads_with", "threads_final", "share"):
+        assert name in text, name
+
+
 def test_the_specs_of_the_change_name_no_workflow() -> None:  # FFD-AC1, ISS-AC12, PRP-AC16, ROP-AC12 (task AC 12)
     names = workflow_names()
     assert names

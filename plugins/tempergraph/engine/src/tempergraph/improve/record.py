@@ -155,7 +155,7 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
             "child": str(path), "issue_repository": repo, "issue_labels": labels}
 
 
-ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit")
+ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "recovered")
 
 
 def _side(code: str, executor: str | None) -> str:

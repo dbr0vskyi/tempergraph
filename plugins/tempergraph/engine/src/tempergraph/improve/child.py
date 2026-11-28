@@ -454,6 +454,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         earlier = filing.recorded_answers(root, wf, exclude=log)  # this thread's one answer is counted once, by decide
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         earlier = {}
+    try:  # FFD-B14: the workflow's threads that reached a final exit, read once; a failed read counts the exit's own
+        threads_final = filing.final_threads(root, wf, task)
+    except Exception:  # noqa: BLE001 - best effort (SIL-B1)
+        threads_final = 1
     try:  # SIL-B37: what answered each pause; the loop is best effort (SIL-B1), so a failed read leaves it out
         answered = pause_facts.of(root, wf, task, faults)
     except Exception:  # noqa: BLE001
@@ -519,6 +523,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         cands.append(filing.Candidate(finding=f, lens="friction", confidence=j["confidence"] if j else None,
                                       attributed=bool(j and j["attributed"]), request_digest=f.get("request_digest"),
                                       earlier_answers=earlier.get(str(f.get("fingerprint")), ()),
+                                      threads_final=threads_final,
                                       facts=answered.get(str(f.get("fingerprint")), {}),
                                       issue_labels=t.get("issue_labels"), review_categories=categories, **context))
     for f, etask in escaped:  # SIL-B34: an escape finding files by the pattern rule, not by calibration
@@ -545,8 +550,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         extra: dict[str, Any] = {}
         if d is not None and kind != "loop_result":  # FFD-B5: why the issue was filed or commented
             extra["reason"] = d.reason
-        if d is not None and d.counted and kind == "loop_result":  # FFD-B4: the figures, as numbers
-            extra.update({k: int(v) for k, v in d.counted.items()})
+        if d is not None and d.counted and kind == "loop_result":  # FFD-B4, FFD-B16: the figures, as numbers
+            extra.update({k: round(float(v), 2) if k == "share" else int(v) for k, v in d.counted.items()})
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **extra, **r})
     acted: dict[str, Any] = {}
     try:  # PRP-B11: the loop's own proposal and trial, after its judges and within the day's room

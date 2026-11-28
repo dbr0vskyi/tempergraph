@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-review](session-review.spec.md). Workflow owners, the engine's maintainers and the friction judge depend on it.
+Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-review](session-review.spec.md). It also says which four causes carry the mark `rate` and when a failing check of a unit counts as repaired by its retry. Workflow owners, the engine's maintainers and the friction judge depend on it.
 
 ## Depends on
 
@@ -10,17 +10,20 @@ Which records of a run make which friction cause, with its class, side and fixed
 - `compiler-and-flow.spec.md`: attempt cap in nodes (CMP-B5); back-edges (CMP-B12)
 - `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24)
 - `finalizer-contract.spec.md`: what it returns (FIN-B8)
+- `friction-filing-decisions.spec.md`: the share rule that reads the mark `rate` (FFD-B10)
 - `gate-and-human.spec.md`: waits, asks and breakpoints (HUM-B10); what a decision answered (HUM-B19)
 - `judge-and-verdict.spec.md`: an upstream claim (JDG-B9)
 - `runs-without-a-final-exit.spec.md`: the next gate is the paused unit's own (SIL-B41)
 - `self-improvement.spec.md`: agent rescues and supervision (SIL-B15)
 - `session-contract.spec.md`: a spent usage allowance (SSN-B11)
+- `session-review.spec.md`: the causes made from session digests (SRV-B12)
 - `supervision-metrics.spec.md`: touches (SUP-B9)
 - `worktree-mode.spec.md`: what a resume compares (WTR-B28)
 
 ## Does not own
 
 - How these findings file and what the records of that decision hold: `friction-filing-decisions.spec.md`
+- What the mark `rate` does to the filing of a finding: `friction-filing-decisions.spec.md`
 - What an issue for these findings shows: `loop-issues.spec.md`
 
 ## Behaviours
@@ -143,6 +146,22 @@ WHEN the ledger row of a decision lacks a fact that a cause of FRC-B7 to FRC-B12
 - GIVEN the row of a `proceed` over a FAIL check that holds no `answered` WHEN the segment exits THEN no finding has cause `answer_overrode` and the segment's other findings are made
 - GIVEN the row of a `retry` that holds no `item`, followed by a pause at the same unit WHEN the segment exits THEN no finding has cause `retry_same_failure`
 
+### FRC-B16 Four causes are marked `rate`
+
+WHEN the loop classifies a cause THE loop SHALL mark `context_bloat`, `idle_burn` and `retry_same_path` ([SRV-B12](session-review.spec.md)) and `check_fail` (FRC-B17) as `rate` causes, the causes whose findings [FFD-B10](friction-filing-decisions.spec.md) holds to a share of the workflow's threads, and mark no other cause `rate`.
+
+- GIVEN a finding of cause `idle_burn` WHEN its cause is classified THEN the cause is a `rate` cause and holds class `fault`, side `workflow` and its fixed remedy
+- GIVEN a finding of cause `check_fail:code` WHEN its cause is classified THEN the cause is a `rate` cause
+- GIVEN findings of cause `answer_overrode:check` and of cause `resume_no_progress` WHEN their causes are classified THEN neither cause is a `rate` cause
+
+### FRC-B17 A check failure that its retry repaired is marked `recovered`
+
+WHEN the loop makes a finding `check_fail:<unit>` from the FAIL checks of that unit in a segment that are not environmental THE loop SHALL give it the field `recovered`: true when each of those checks was followed, in the same visit of the unit ([CMP-B12](compiler-and-flow.spec.md)), by a passing check of the same unit and item with no pause at that unit and item between the two, and false otherwise.
+
+- GIVEN a unit whose check failed once and passed on the retry of the same visit WHEN the segment exits THEN the thread's findings hold `check_fail:<unit>` with count 1 and `recovered` true
+- GIVEN a unit whose check failed and whose run then paused, and whose resumed segment passed the check WHEN the first segment exits THEN its finding holds `recovered` false
+- GIVEN a unit whose check failed and whose gate sent the run back, the check passing in the next visit of the unit WHEN the segment exits THEN the finding holds `recovered` false
+
 ## Acceptance criteria
 
 - FRC-AC1 (FRC-B1): A fixture run of two units, each with one step session and one judge session, whose second gate routes `BACK` to the first once leaves a finding on the second unit with cause `trip_back:<first unit>`, count 4, class `fault`, side `workflow` and a remedy that names a gate criterion or a check and neither a prompt nor a step; a third unit after them that had not run before the trip back leaves the count at 4, and an attempt cap that stops the invocation after the trip back leaves it at 0
@@ -160,3 +179,5 @@ WHEN the ledger row of a decision lacks a fact that a cause of FRC-B7 to FRC-B12
 - FRC-AC13 (FRC-B13): A fixture finding made of decisions with known words, operator reasons and waits holds `decisions`, `reasons` with `not given` for a decision that gave none, and `wait_s_median` equal to the middle wait of an odd number of waits, to the mean of the two middle waits of an even number, and null when none was recorded
 - FRC-AC14 (FRC-B14): A fixture run started by an agent session and answered by that session at its escalation over a FAIL check leaves in one findings document `agent_decided:escalation` of class `designed` and `answer_overrode:check` of class `fault`; the same pause answered by a person leaves `answer_overrode:check` of class `fault`; a fixture segment that starts no session leaves `resume_no_progress` of class `fault` and side `engine`; each remedy names a check or a gate criterion (the engine's resume for `resume_no_progress`) and neither a prompt nor a step
 - FRC-AC15 (FRC-B15): A fixture ledger row with no `answered` over a failed check, a row with no `item` followed by a pause at the same unit, and a row whose `answered` holds `not recorded` for the fact a cause needs each leave no finding of that cause, and the segment's other findings are made
+- FRC-AC16 (FRC-B16): The cause catalog marks `context_bloat`, `idle_burn`, `retry_same_path` and `check_fail` `rate`, each keeping its class, side and remedy, and marks no other cause, and a test that compares the marked causes with the causes FRC-B16 names fails when a fifth cause is marked
+- FRC-AC17 (FRC-B17): A fixture unit whose check fails once and passes on the retry of its visit leaves `check_fail:<unit>` with `recovered` true in the thread's findings; one whose failure ends in a pause, one whose passing check is at another item, one whose passing check is in the next visit after a trip back and one with a second failure that no passing check follows each leave it false

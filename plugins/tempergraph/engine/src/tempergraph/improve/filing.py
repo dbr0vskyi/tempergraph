@@ -17,7 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import bindings, params, prebinding
+from tempergraph.improve import bindings, causes, params, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
@@ -60,6 +60,7 @@ class Candidate:
     judge_executor: str | None = None  # the loop's judge executor (ISS-B8)
     earlier_answers: Sequence[bool] = ()  # the attributed flags already recorded for the fingerprint in the window
     facts: Mapping[str, str] = field(default_factory=dict)  # what answered the finding's pause (SIL-B37), ids and enums
+    threads_final: int | None = None  # FFD-B14: the workflow's threads that reached a final exit; None counts as none
 
 
 @dataclass(kw_only=True)
@@ -69,7 +70,7 @@ class Decision:
     candidate: Candidate
     repo: str | None = None
     counts: dict[str, int] = field(default_factory=dict)  # the pattern figures an issue body shows
-    counted: dict[str, int] = field(default_factory=dict)  # runs, requests, machines of a judged friction fault
+    counted: Mapping[str, int | float] = field(default_factory=dict)  # runs, requests, machines of a judged friction fault
 
 
 def repository(finding: Mapping[str, Any], issue_repository: str) -> str | None:
@@ -91,7 +92,7 @@ def _pattern(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime |
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
     same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == "fault"
-            and str(h.get("at") or "") >= since]
+            and str(h.get("at") or "") >= since and h.get("recovered") is not True]  # FFD-B15
     runs = {str(h.get("thread")) for h in same} | {str(f.get("thread"))}
     first: dict[str, str] = {}  # SIL-B3: a thread counts its request once, by the first digest it recorded
     for h in sorted(same, key=lambda h: str(h.get("at") or "")):
@@ -143,6 +144,52 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
     return out
 
 
+def final_threads(root: Path, workflow: str, own_task: str, now: datetime | None = None) -> int:
+    """FFD-B14: the workflow's threads that reached a final exit inside `pattern_rule.window_days`, each once, by a
+    `loop_summary` record in its loop log; a thread whose every segment started as a trial, a scenario or an eval is
+    left out, and the exit's own thread is added."""
+    from tempergraph.improve.promotion import EXCLUDED_ORIGINS
+
+    now = now or datetime.now(UTC)
+    since = now - timedelta(days=int(params.value("pattern_rule.window_days")))
+    threads: set[str] = set()
+    for path in sorted((root / "runs" / workflow).glob("*/loop.jsonl")):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        inside = False
+        for ln in lines:
+            try:
+                rec = json.loads(ln)
+                if rec.get("kind") != "loop_summary":
+                    continue
+                at = datetime.fromisoformat(str(rec.get("ts")).replace("Z", "+00:00"))
+                at = at if at.tzinfo else at.replace(tzinfo=UTC)
+                inside = inside or at >= since
+            except (ValueError, TypeError, AttributeError):
+                continue
+        if not inside:
+            continue
+        origins: list[Any] = []
+        try:
+            run_lines = (path.parent / "run.jsonl").read_text(encoding="utf-8").splitlines()
+        except OSError:
+            run_lines = []
+        for ln in run_lines:
+            try:
+                rec = json.loads(ln)
+                if rec.get("kind") == "run_started":
+                    origins.append(rec.get("origin"))
+            except (ValueError, TypeError, AttributeError):
+                continue
+        if origins and all(o in EXCLUDED_ORIGINS for o in origins):
+            continue
+        threads.add(path.parent.name)
+    threads.add(own_task)
+    return len(threads)
+
+
 def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository: str,
            now: datetime | None = None) -> Decision:
     """Whether a candidate files, or is only recorded, and why (SIL-B12 to SIL-B16, B3, B7). A friction finding
@@ -179,6 +226,23 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
             return Decision(action="record", reason="not_attributed", candidate=c, counted=counts)
         answers = [*c.earlier_answers, True]
         majority = len(answers) >= 2 and 2 * sum(answers) > len(answers)  # SIL-B18: more than half, two or more
+        if causes.cause_of(base).rate:  # FFD-B10 to FFD-B13, FFD-B16: the count files only under a share of threads
+            threads = c.threads_final or 0
+            share = counts["runs"] / threads if threads else 0.0
+            counted: dict[str, int | float] = {**counts, "threads_with": counts["runs"], "threads_final": threads,
+                                               "share": share}
+            recovered = f.get("recovered") is True
+            enough = threads >= params.value("base_rate.min_threads")
+            if met and majority and not recovered and enough and share < params.value("base_rate.max_share"):
+                return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
+                                counted=counted)
+            if c.confidence >= params.value("friction.file_confidence"):
+                return Decision(action="file", reason="fault", candidate=c, repo=repo, counted=counted)
+            if met and majority:
+                reason = "recovered" if recovered else "base_rate_unknown" if not enough else "base_rate"
+                return Decision(action="record", reason=reason, candidate=c, counted=counted)
+            reason = "few_answers" if met and len(answers) == 1 else "not_attributed" if met else "below_count"
+            return Decision(action="record", reason=reason, candidate=c, counted=counted)
         if met and majority:  # the count files at any confidence
             return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
                             counted=counts)
