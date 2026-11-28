@@ -82,6 +82,22 @@ WHEN triage and the code step are briefed THE workflow SHALL tell each that a ch
 - GIVEN the prompt of triage and the rule for task notes WHEN each is read THEN each says that a task whose change removes or moves a file takes the route `plan`
 - GIVEN the prompt of the code step WHEN it is read THEN it says that a quick-lane change that needs a file removed or moved ends with `UPSTREAM triage: the task is larger than the quick lane`
 
+### FRM-B10 The removal checks each row itself before it removes a file
+
+WHEN the path of a marked removal row, read with a `./` at its start dropped and the links of its folders followed, lies under `.git/`, `.tempergraph/` or `.claude/`, or names a file that the run's base commit does not hold THE workflow SHALL remove nothing for that row and pause the run at once, naming the path and the reason, whatever the plan check said of the row.
+
+- GIVEN a marked removal row for `.git/config`, one for `.tempergraph/state.json` and one for `.claude/settings.json`, each a file that exists WHEN the session ends THEN the three files are still there and each row is refused with its path and a reason
+- GIVEN a marked removal row for `notes.txt`, a file of the workspace that no commit holds WHEN the session ends THEN `notes.txt` is still there and the row is refused as no file of the run's base commit
+- GIVEN a marked removal row for `link/config` where `link` is a link to the folder `.git` WHEN the session ends THEN `.git/config` is still there and the row is refused
+- GIVEN a marked removal row for `./src/old.py`, a file of the run's base commit WHEN the session ends THEN `src/old.py` is not in the workspace and no row is refused
+
+### FRM-B11 A removed file counts as changed by its removal row
+
+WHEN the code check or the phase check reads a marked removal row whose file is absent from the workspace and is a file of the run's base commit THE check SHALL count the row's file as changed in the run, whether or not the list of changed paths names it.
+
+- GIVEN a file of the base commit moved to a new path with the same content, so that the list of changed paths names the new path only, and a marked removal row for the old path WHEN the code check and the phase check run THEN neither fails the row
+- GIVEN a marked removal row for a path that is absent from the workspace and that the base commit does not hold WHEN the code check runs THEN it fails, naming the row
+
 ## Acceptance criteria
 
 - FRM-AC1 (FRM-B1): The tools declared for the code step and for the phase step each hold the tools that read, search, list, create and change files and run commands, and none that deletes or moves a file
@@ -94,3 +110,6 @@ WHEN triage and the code step are briefed THE workflow SHALL tell each that a ch
 - FRM-AC8 (FRM-B7): The preview of the code check lists no failure for a marked removal row whose file is in the workspace, and the code check at the gate passes the row once the file is removed and fails it, naming the row, while the file is in the workspace
 - FRM-AC9 (FRM-B8): The prompt of the code step, the prompt of a phase session and the plan rule each say to mark a removal row once no other row needs its file, and the two prompts say that the session deletes and moves no file and that the workflow removes the file after the session ends
 - FRM-AC10 (FRM-B9): The prompt of triage and the rule for task notes each say that a task whose change removes or moves a file takes the route `plan`, and the prompt of the code step says that a quick-lane change that needs one ends with `UPSTREAM triage: the task is larger than the quick lane`
+- FRM-AC11 (FRM-B10): The removal script leaves a file under `.git/`, under `.tempergraph/` and under `.claude/`, a file no commit holds and a file reached through a link to `.git` as they were and records each row as refused with its path and a reason, and removes `./src/old.py` when the base commit holds `src/old.py`
+- FRM-AC12 (FRM-B11): The code check and the phase check pass a marked removal row whose file was moved to a new path with the same content while the list of changed paths names the new path only, and the code check fails, naming the row, a marked removal row whose absent path the base commit does not hold
+- FRM-AC13 (FRM-B2, FRM-B11): A fixture run of the arm `phases` with the phase check and the code check of the package, once with a removal row for a file that is deleted and once with a removal row for the old path of a file that is moved with the same content, ends with the file absent from the run's branch and with no pause

@@ -1285,7 +1285,7 @@ def _removal_refusals(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFin
         if r.kind != "remove" or not r.file or path.startswith("/") or ".." in path.split("/"):
             continue
         if base:
-            lines = _git_lines(ctx, f"git show {base}:{path}")
+            lines = _base_object(ctx, base, path)
             if lines is None:
                 state = "file"  # a failing show means no file of the base commit
                 held = False
@@ -1313,7 +1313,30 @@ def _links_of(plan: fmt.Plan, criterion: str, place: str) -> list[CheckFinding]:
 PLANNING_COMMIT = re.compile(r"^\w+(?:\([^)]*\))?!?:\s*(?:plan|expand) for\b")
 
 
-def _git_lines(ctx: Any, cmd: str, *, reuse: bool = False) -> list[str] | None:
+def _base_object(ctx: Any, base: str, path: str) -> list[str] | None:
+    """What `git show <base>:<path>` printed; None when the commit holds nothing there. The path is one argument of
+    the command whatever it holds, so a file name with a space is read like any other."""
+    got = ctx.resolve("git show HEAD")
+    if not hasattr(got, "argv"):
+        return None
+    return _git_lines(ctx, replace(got, argv=("git", "show", f"{base}:{path}")))
+
+
+def _removed(ctx: Any, row: fmt.Row) -> bool:
+    """Whether a removal row's change is made: its file is absent from the workspace and the run's base commit holds
+    it. The list of changed paths names a moved file by its new path only, so the old path is read here."""
+    if row.kind != "remove" or not row.file:
+        return False
+    path = removal.row_path(row)
+    base = ctx.git.base if getattr(ctx, "git", None) is not None else ""
+    target = Path(ctx.workdir) / path
+    if not path or not base or target.exists() or target.is_symlink():
+        return False
+    lines = _base_object(ctx, base, path)
+    return lines is not None and not (lines and lines[0].startswith("tree "))
+
+
+def _git_lines(ctx: Any, cmd: Any, *, reuse: bool = False) -> list[str] | None:
     """The lines a read-only git command printed; None when it did not start or did not exit 0."""
     run = ctx.run(cmd, reuse=True) if reuse else ctx.run(cmd)
     if run.not_started or run.exit_code != 0:
@@ -1867,7 +1890,7 @@ def code_check(ctx: Any) -> Any:
         found += env + [_find("fail", "ts-code-changed", r.file, f"row `{r.id}` is marked completed but its file did "
                               "not change in the run", "make the row's change, or clear its mark and say why")
                         for r in plan.rows if r.file and r.file not in changed and r.id not in skip
-                        and not _pending(r)][:10] or [_ok("ts-code-changed", path)]
+                        and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
     found += verified
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree, and counted by the line below
@@ -1931,7 +1954,7 @@ def phase_check(ctx: Any) -> Any:
         found += env + [_find("fail", "ts-phs-changed", r.file, f"row `{r.id}` is marked completed but its file did "
                               "not change in the run", "make the row's change, or clear its mark and say why")
                         for r in marked if r.file and r.file not in changed and r.id not in skip
-                        ] or [_ok("ts-phs-changed", label)]
+                        and not _removed(ctx, r)] or [_ok("ts-phs-changed", label)]
     found += _proof(ctx, phase, "ts-phs-proof")[0]
     found += _test_first(ctx, phase, "ts-phs-order")
     found.append(_committed(ctx, "ts-phs-commit"))

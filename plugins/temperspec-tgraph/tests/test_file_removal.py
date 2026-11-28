@@ -245,6 +245,123 @@ def test_frm_ac8_the_gate_passes_a_removal_row_whose_file_is_gone_and_listed_as_
     assert [f.status for f in gate] == ["pass"]
 
 
+# -- FRM-B10: the script checks each row itself ----------------------------------------------------------------
+
+
+def test_frm_ac11_a_file_under_a_folder_the_workflow_keeps_is_refused_and_left(tmp_path: Path) -> None:
+    # FRM-AC11
+    repo = _repo(tmp_path, {".claude/settings.json": "{}\n", "src/old.py": "x\n"})
+    (repo / ".tempergraph").mkdir()
+    (repo / ".tempergraph/state.json").write_text("{}\n", encoding="utf-8")
+    kept = [".git/config", ".tempergraph/state.json", ".claude/settings.json", "./.git/HEAD", "src/../.git/description"]
+    _put_plan(repo, [(f"1.{n}", path, MARK) for n, path in enumerate(kept, start=1)])
+    assert removal.remove_marked(_ctx(repo)) == {}
+    for path in kept:
+        assert (repo / path).is_file(), path
+    got = _report(repo)
+    assert [r["path"] for r in got] == kept and all(r["reason"] for r in got)
+    assert "`.git/`" in got[0]["reason"] and "`.tempergraph/`" in got[1]["reason"] and "`.claude/`" in got[2]["reason"]
+
+
+def test_frm_ac11_a_file_no_commit_holds_is_refused_and_left(tmp_path: Path) -> None:
+    # FRM-AC11
+    repo = _repo(tmp_path, {})
+    (repo / "notes.txt").write_text("mine\n", encoding="utf-8")
+    _put_plan(repo, [("1.1", "notes.txt", MARK)])
+    removal.remove_marked(_ctx(repo))
+    assert (repo / "notes.txt").read_text(encoding="utf-8") == "mine\n"
+    got = _report(repo)
+    assert [(r["row"], r["path"]) for r in got] == [("1.1", "notes.txt")]
+    assert "no file of the run's base commit" in got[0]["reason"]
+
+
+def test_frm_ac11_a_file_the_run_added_after_its_base_commit_is_refused(tmp_path: Path) -> None:
+    # FRM-AC11: the base commit is the one the engine recorded for the run
+    repo = _repo(tmp_path, {"src/old.py": "x\n"})
+    base = _git(repo, "rev-parse", "HEAD").strip()
+    (repo / "src/later.py").write_text("l\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "later")
+    _put_plan(repo, [("1.1", "src/later.py", MARK), ("1.2", "src/old.py", MARK)])
+    ctx = _ctx(repo)
+    ctx.git = GitFacts(base=base)
+    removal.remove_marked(ctx)
+    assert (repo / "src/later.py").is_file() and not (repo / "src/old.py").exists()
+    assert [r["row"] for r in _report(repo)] == ["1.1"]
+
+
+def test_frm_ac11_a_path_through_a_link_to_a_kept_folder_or_out_of_the_workspace_is_refused(tmp_path: Path) -> None:
+    # FRM-AC11
+    repo = _repo(tmp_path, {})
+    (tmp_path / "far").mkdir()
+    (tmp_path / "far/outside.txt").write_text("o\n", encoding="utf-8")
+    (repo / "link").symlink_to(repo / ".git", target_is_directory=True)
+    (repo / "away").symlink_to(tmp_path / "far", target_is_directory=True)
+    _put_plan(repo, [("1.1", "link/config", MARK), ("1.2", "away/outside.txt", MARK)])
+    removal.remove_marked(_ctx(repo))
+    assert (repo / ".git/config").is_file() and (tmp_path / "far/outside.txt").is_file()
+    assert [r["row"] for r in _report(repo)] == ["1.1", "1.2"]
+
+
+def test_frm_ac11_a_path_written_with_a_leading_dot_folder_is_removed_when_the_base_holds_it(tmp_path: Path) -> None:
+    # FRM-AC11
+    repo = _repo(tmp_path, {"src/old.py": "x\n", "docs/old notes.md": "n\n"})
+    _put_plan(repo, [("1.1", "./src/old.py", MARK), ("1.2", "docs/old notes.md", MARK)])
+    removal.remove_marked(_ctx(repo))
+    assert not (repo / "src/old.py").exists() and not (repo / "docs/old notes.md").exists()
+    assert _report(repo) == []
+
+
+def test_prw_ac4_a_removal_row_for_a_file_whose_name_holds_a_space_is_read_at_the_base(tmp_path: Path) -> None:
+    # PRW-AC4: the path is one argument of the command, so the row is not refused for its space
+    checks = importlib.import_module("tgwf_temperspec.checks")
+    fmt = importlib.import_module("tgwf_temperspec.specfmt")
+    repo = _repo(tmp_path, {"docs/old notes.md": "n\n"})
+    base = _git(repo, "rev-parse", "HEAD").strip()
+    plan = fmt.parse_plan(_plan([("1.1", "docs/old notes.md", ""), ("1.2", "docs/no such.md", "")]))
+    ctx = CheckContext(unit="plan", workdir=repo, request={}, git=GitFacts(base=base), allow=SPEC.allow_commands,
+                       out_dir=tmp_path / "out", deadline_at=time.monotonic() + 60)
+    found = checks._removal_refusals(ctx, plan, "ts-plan-form")
+    assert len(found) == 1 and "`1.2`" in found[0].message and "no file of the run's base commit" in found[0].message
+
+
+# -- FRM-B11: a removed file counts as changed by its row ---------------------------------------------------------
+
+
+def _moved(tmp_path: Path) -> tuple[Path, str]:
+    """A repository whose base holds `src/old.py`, moved to `src/moved.py` with the same content after the base."""
+    repo = _repo(tmp_path, {"src/old.py": "".join(f"line {n}\n" for n in range(20))})
+    base = _git(repo, "rev-parse", "HEAD").strip()
+    (repo / "src/moved.py").write_text((repo / "src/old.py").read_text(encoding="utf-8"), encoding="utf-8")
+    (repo / "src/old.py").unlink()
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "moved")
+    return repo, base
+
+
+@pytest.mark.parametrize(("unit", "criterion"), [("code", "ts-code-changed"), ("phase", "ts-phs-changed")])
+def test_frm_ac12_a_moved_files_removal_row_passes_though_the_changed_paths_name_the_new_path_only(
+        tmp_path: Path, unit: str, criterion: str) -> None:
+    # FRM-AC12
+    from tempergraph.run.checks import git_facts
+
+    repo, base = _moved(tmp_path)
+    facts = git_facts(repo, base)
+    assert facts is not None and "src/moved.py" in facts.changed_paths and "src/old.py" not in facts.changed_paths
+    ctx = _gate_ctx(repo, unit, [("5.1", "src/old.py", MARK)], changed=(*CHANGED, *facts.changed_paths))
+    ctx.git = GitFacts(base=base, changed_paths=(*CHANGED, *facts.changed_paths))
+    failing = [f for f in _findings(ctx, criterion) if f.status == "fail"]
+    assert failing == [], [f.message for f in failing]
+
+
+def test_frm_ac12_an_absent_path_the_base_does_not_hold_fails_naming_the_row(tmp_path: Path) -> None:
+    # FRM-AC12
+    repo, base = _moved(tmp_path)
+    ctx = _gate_ctx(repo, "code", [("5.1", "src/never.py", MARK)])
+    ctx.git = GitFacts(base=base, changed_paths=CHANGED)
+    assert any(f.status == "fail" and "5.1" in f.message for f in _findings(ctx, "ts-code-changed"))
+
+
 def _said(*parts: str) -> str:
     return " ".join(ROOT.joinpath(*parts).read_text(encoding="utf-8").split()).lower()
 
@@ -287,6 +404,6 @@ def test_outcome_json_mirrors_the_three_edited_criteria_with_a_new_revision() ->
         assert found is not None and rows[cid]["text"] == found.group(1), cid
     assert ("a completed mark only on a row that kept its mark through a trip back (KMK-B1 to KMK-B4)"
             in rows["ts-plan-form"]["text"])
-    last = outcome["revisions"][-1]
-    assert last["revision"] == outcome["revision"]
-    assert all(cid in last["note"] for cid in ("ts-plan-form", "ts-exp-tests", "ts-code-previewed"))
+    entry = next(e for e in outcome["revisions"] if "issue 166" in e.get("note", ""))
+    assert outcome["revision"] == outcome["revisions"][-1]["revision"] >= entry["revision"]
+    assert all(cid in entry["note"] for cid in ("ts-plan-form", "ts-exp-tests", "ts-code-previewed"))
