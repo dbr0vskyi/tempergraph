@@ -10,7 +10,7 @@ A person who closes a loop issue as a duplicate says the cause is tracked in ano
 - `local-observability-store.spec.md`: the state root's top level (LOS-B7)
 - `pull-request-read.spec.md`: the accounts that count as a person's (OUT-B25)
 - `security.spec.md`: sanctioned launch sites of the code host client (SEC-B7)
-- `self-improvement.spec.md`: an open issue of the cause takes the comment (SIL-B2); a payload the code host refused waits in the outbox (SIL-B19)
+- `self-improvement.spec.md`: an open issue of the cause takes the comment (SIL-B2); a payload the code host refused waits in the outbox (SIL-B19); the hidden line of a finding (SIL-B18)
 - Outside: the code host's REST interface for issues and their comments
 
 ## Does not own
@@ -20,12 +20,13 @@ A person who closes a loop issue as a duplicate says the cause is tracked in ano
 - Keeping a payload the code host refused and delivering it with the next filing: `self-improvement.spec.md`
 - Who counts as a person in the reviews, review comments and commits of a pull request: `pull-request-read.spec.md`
 - The layout, the owner-only modes and the versioning of the state root: `local-observability-store.spec.md`
+- Sending a cause's findings to an open issue that no close names, and what a dry run shows of it: `cause-prebinding.spec.md`
 
 ## Behaviours
 
 ### BND-B1 A closing comment names the target
 
-WHEN a finding that would file matches no open issue and its cause's closed issue was closed as a duplicate THE loop SHALL take as the cause's target the first number written as `duplicate of #<n>`, in any letter case, in the newest comment on the closed issue by a person (BND-B14) that holds such a number, and no target when none does.
+WHEN a finding that would file matches no open issue and its cause's closed issue was closed as a duplicate THE loop SHALL take as the cause's target the first number written as `duplicate of #<n>`, in any letter case, in the newest comment on the closed issue by a person (BND-B14, BND-B15) that holds such a number, and no target when none does.
 
 - GIVEN a closing comment by a collaborator that writes `duplicate of #<n>` for one issue and, later in the comment, for a second WHEN the cause files THEN its comment goes to the first issue and the second gets none
 - GIVEN an older comment by a person that names one issue and a newer comment by a person that names another WHEN the cause files THEN its comment goes to the issue the newer comment names
@@ -33,11 +34,11 @@ WHEN a finding that would file matches no open issue and its cause's closed issu
 
 ### BND-B2 A number that cannot be a target binds nothing
 
-WHEN the number taken as a cause's target (BND-B1, BND-B9) is the number of the closed issue itself, of a pull request, or of an issue the code host does not hold THE loop SHALL bind the cause to no issue and try no other number, so that ISS-B3 decides as for a close that names no target.
+WHEN the number taken as a cause's target (BND-B1, BND-B9) is the number of the closed issue itself, of a pull request, or of an issue the code host does not hold (BND-B13) THE loop SHALL bind the cause to no issue and try no other number, so that ISS-B3 decides as for a close that names no target.
 
 - GIVEN a closing comment that names the closed issue itself, the close 10 days ago WHEN the cause files THEN no comment is added to any issue and the finding is recorded `muted`
 - GIVEN a closing comment that names a pull request and then an open issue WHEN the cause files THEN the open issue gets no comment
-- GIVEN a closing comment that names a number the host holds no issue for, the close 31 days ago WHEN the cause files THEN a new issue opens
+- GIVEN a code host that answers `HTTP 404` or `HTTP 410` for the number a closing comment names, or for the closed issue's comments, the close 31 days ago WHEN the cause files THEN a new issue opens and no `binding_unreadable` record is written
 
 ### BND-B3 A bound cause comments on its open target
 
@@ -64,7 +65,7 @@ WHEN a finding that would file matches no open issue and the target of its cause
 
 ### BND-B6 A binding that cannot be read stops the filing of its cause
 
-WHEN the read of the comments of a cause's closed issue, or of the target they name, fails twice for a reason other than that the code host holds no such issue THE loop SHALL open no issue, add no comment and write one `loop_result` record with op `binding_unreadable` that holds the cause key and no text.
+WHEN the read of the comments of a cause's closed issue, or of the target they name, fails twice for a reason other than that the code host holds no such issue (BND-B13), and BND-B16 does not apply, THE loop SHALL open no issue, add no comment and write one `loop_result` record with op `binding_unreadable` that holds the cause key and no text.
 
 - GIVEN a code host whose read of the comments fails twice WHEN the cause files THEN no issue opens, no comment is added and one `binding_unreadable` record holds the cause key and no text
 - GIVEN a code host whose read of the target fails twice WHEN the cause files THEN no issue opens, no comment is added and one `binding_unreadable` record is written
@@ -80,10 +81,11 @@ WHEN the loop learns a cause's target from the code host THE loop SHALL write on
 
 ### BND-B8 A binding is kept in a record of the state root
 
-WHEN the loop learns a cause's target from the code host THE loop SHALL keep it in `filing-bindings.json` at the top level of the state root ([LOS-B7](local-observability-store.spec.md)), owner-only, in a record keyed by repository and cause key that holds the numbers of the closed issue and of the target, times the host gave and no text.
+WHEN the loop learns a cause's target from the code host, or the read of a cause's binding fails twice, THE loop SHALL keep the target, or the day of the failure, in `filing-bindings.json` at the top level of the state root ([LOS-B7](local-observability-store.spec.md)), owner-only, in a record keyed by repository and cause key that holds the numbers of the closed issue and of the target, times the host gave, the UTC days of its failed reads in a row (BND-B16) and no text.
 
 - GIVEN a bound cause WHEN the state root is read THEN `filing-bindings.json` holds one record for the repository and the cause key with the two numbers and times and no word of any comment, and on POSIX the file is 0600
 - GIVEN the same cause key bound in two repositories WHEN the file is read THEN it holds one record for each repository
+- GIVEN a cause whose read failed twice on one UTC day and that has no record WHEN the state root is read THEN `filing-bindings.json` holds one record for the repository and the cause key with that day and no word of any comment
 
 ### BND-B9 A record that matches the host saves the read of the comments
 
@@ -116,31 +118,48 @@ WHEN the loop reads the comments of one issue THE loop SHALL read every page of 
 
 ### BND-B13 One issue is read by its number
 
-WHEN the loop reads one issue by its number THE loop SHALL read it through the code host's REST interface, whatever labels it carries, with no search and no GraphQL request, learn its state, close reason, close time, address and whether it is a pull request, and tell an issue the host does not hold (`HTTP 404`) from a read that failed.
+WHEN the loop reads one issue by its number THE loop SHALL read it through the code host's REST interface, whatever labels it carries, with no search and no GraphQL request, learn its state, close reason, close time, address and whether it is a pull request, and tell an issue the host does not hold (`HTTP 404` or `HTTP 410`) from a read that failed.
 
 - GIVEN a closed issue that carries no loop label, and a pull request WHEN each is read by its number THEN the first comes back with its state, close reason, close time and address and is not a pull request, and the second is reported as a pull request
-- GIVEN a number the host holds no issue for WHEN it is read THEN the answer is that no such issue exists, and a read that fails for another reason is an error
+- GIVEN a number the host answers `HTTP 404` or `HTTP 410` for WHEN it is read THEN the answer is that no such issue exists, and a read that fails for another reason is an error
 - GIVEN a repository that is not `owner/name`, or a number that is not a whole number WHEN an issue is read THEN no request is made and the read fails (SEC-B7)
 
-### BND-B14 A comment's author is a person, a bot or other
+### BND-B14 The author of an issue or a comment is a person, a bot or other
 
-WHEN the loop reads a comment of an issue THE loop SHALL class its author as a bot when the code host classes the account as one, else as a person when the host gives the account as an owner, member or collaborator of the repository (the accounts [OUT-B25](pull-request-read.spec.md) counts), and as other in every other case.
+WHEN the loop reads an issue or a comment of one THE loop SHALL class its author as a bot when the code host classes the account as one, else as a person when the host gives the account as an owner, member or collaborator of the repository (the accounts [OUT-B25](pull-request-read.spec.md) counts), and as other in every other case.
 
 - GIVEN a comment by an account the host gives as a collaborator and does not class as a bot WHEN the comments are read THEN its author is a person
 - GIVEN a comment by an owner whose account the host classes as a bot, and one by a contributor WHEN the comments are read THEN the first author is a bot and the second is other
 - GIVEN a comment whose author the host gives no account for WHEN the comments are read THEN its author is other
 
+### BND-B15 A comment of an agent or of the loop is not a person's
+
+WHEN the loop takes a comment of an issue as a person's THE loop SHALL do so only when its author is a person (BND-B14) and its text neither starts, blank space aside, with the marker line of the agent comment format (OUT-B25) nor holds a hidden line of the loop (SIL-B18, ISS-B7).
+
+- GIVEN a closed issue whose newest comment, by a collaborator, starts with the marker line and names an issue, and an older comment by a collaborator that names another WHEN the cause files THEN the other issue is the target
+- GIVEN a closed issue whose only `duplicate of #<n>` is in a collaborator's comment that holds a hidden line of the loop WHEN the cause files THEN no target is named and ISS-B3 decides
+
+### BND-B16 A binding that stays unreadable for three days is given up
+
+WHEN the read of the comments of a cause's closed issue, or of the target they name, fails twice on a UTC day after it failed twice on each of two earlier UTC days, with no read of the binding answered by the host between the three, THE loop SHALL bind the cause to no issue as BND-B2 says and put the note `binding_given_up` on each record of the cause's filing.
+
+- GIVEN a code host whose reads of a cause's binding fail twice at a filing on each of three UTC days, the close being 31 days old WHEN the cause files on each day THEN nothing opens and one `binding_unreadable` record is written on the first two, and a new issue opens on the third whose `issue_filed` record carries the note `binding_given_up`
+- GIVEN reads that fail twice on two UTC days, then a read the host answers, then reads that fail twice on two more WHEN the cause files on each THEN each day leaves one `binding_unreadable` record and nothing opens
+- GIVEN reads that fail twice on UTC days 1, 3 and 6 with no filing on the days between, and two failed filings on day 1 WHEN the cause files on day 6 THEN the binding is given up, the two filings on day 1 having counted as one day
+
 ## Acceptance criteria
 
 - BND-AC1 (BND-B1, BND-B3): Against a fake code host that holds a person's issue with no loop label and a loop issue of a cause closed as a duplicate by a comment of a collaborator that names that issue, a finding of the cause opens no issue and adds one comment to the person's issue when the close was 10 days ago and when it was 31 days ago, and a reopened loop issue takes the comment itself
 - BND-AC2 (BND-B1, BND-B14): Against a fake code host, a comment that writes `duplicate of #<n>` for two issues binds the cause to the first, a newer comment by a person that names another issue replaces the target, a newer comment by a person that names none changes nothing, and a comment by an author the host does not give as an owner, member or collaborator, or classes as a bot, binds nothing
-- BND-AC3 (BND-B2): Against a fake code host, a closing comment whose first `duplicate of #<n>` is for the closed issue itself, a pull request or a number the host holds no issue for binds nothing, also when the number comes from a record, so the finding is recorded `muted` while the close is under `mute.days` old and a new issue opens after it, and a later `duplicate of #<n>` in that comment is not tried
-- BND-AC4 (BND-B6): Against a fake code host whose read of the comments, or of the target, fails twice, a finding of the cause opens no issue, adds no comment and leaves one `loop_result` record with op `binding_unreadable` that holds the cause key and no text, and with one failure the read is retried and the comment is added
+- BND-AC3 (BND-B2): Against a fake code host, a closing comment whose first `duplicate of #<n>` is for the closed issue itself, a pull request or a number the host holds no issue for (`HTTP 404` or `HTTP 410`) binds nothing, also when the number comes from a record, so the finding is recorded `muted` while the close is under `mute.days` old and a new issue opens after it, and a later `duplicate of #<n>` in that comment is not tried
+- BND-AC4 (BND-B6): Against a fake code host whose read of the comments, or of the target, fails twice, a finding of the cause on the first or the second UTC day of its failures opens no issue, adds no comment and leaves one `loop_result` record with op `binding_unreadable` that holds the cause key and no text, and with one failure the read is retried and the comment is added
 - BND-AC5 (BND-B4): The comment on a target begins with one sentence that names the improvement loop, the cause, the workflow, the units and the closed issue's number and says that reopening that issue ends the comments, the sections of a "seen again" comment follow it, no `duplicate of #<n>` is in it, and a canary placed in a fixture run's free text is not in it
 - BND-AC6 (BND-B3): Against a fake code host, two causes bound to one target with an exit of each on one UTC day leave one comment on the target and one `comment_capped` record that holds its number and no text for the other, and an exit on the next UTC day adds a second comment
 - BND-AC7 (BND-B3, BND-B5): Against a fake code host, a target closed as completed gives one new issue whose `## Summary` names it as a possible regression and the next finding comments on that issue; a target closed as not planned or as a duplicate of a third issue 10 days ago mutes the cause, with the third issue not read, and a new issue that names no regression opens when the close was 31 days ago; a target closed with no reason or another reason gives a new issue that names no regression; a reopened target takes the comments
 - BND-AC8 (BND-B7, BND-B8): The first filing of a bound cause leaves one `loop_result` record with op `bound` that holds the cause key and the two numbers and no text, and one record in `filing-bindings.json`, owner-only and keyed by repository and cause key, that holds numbers and times and no text, and a later filing with a record that matches the host leaves no second `bound` record
 - BND-AC9 (BND-B9, BND-B10): A second state root with no record and the same fake host comments on the same target and writes the same record, a record whose closed issue was reopened and closed a second time is not used, a newer comment by a person that names another issue replaces the target in the record, a record file that cannot be read is rebuilt from the host with the filing going on, and a record that matches the host leaves the comments of the closed issue unread
 - BND-AC10 (BND-B11): Against a fake code host, an outbox entry that would open an issue, queued before its cause's loop issue was closed as a duplicate that names an open issue and delivered 31 days after the close, is delivered as one comment on that issue and opens no issue; with that issue's comment of the UTC day made it leaves one `comment_capped` record and no comment; the entry has left the outbox in each case
-- BND-AC11 (BND-B12, BND-B13, BND-B14): A GitHub client with a replaced `gh` reads the comments of an issue with no loop label, and an issue by its number, through read-only REST requests, makes no search and no GraphQL request, refuses a repository that is not `owner/name` and a number that is not a whole number before any request, classes comment authors as a person, a bot or other, and tells `HTTP 404` from another failure; the fake code host answers the same two reads
+- BND-AC11 (BND-B12, BND-B13, BND-B14): A GitHub client with a replaced `gh` reads the comments of an issue with no loop label, and an issue by its number, through read-only REST requests, makes no search and no GraphQL request, refuses a repository that is not `owner/name` and a number that is not a whole number before any request, classes comment authors as a person, a bot or other, and tells `HTTP 404` and `HTTP 410` from another failure; the fake code host answers the same two reads
 - BND-AC12 (BND-B1, BND-B3): Through the loop child with a scripted judge and a fake code host, a fixture workflow with one cause bound to a person's open issue and one whose loop issue was closed as a duplicate with no comment that names an issue, exiting on two UTC days, opens no issue, adds to the person's issue at most `seen_again.max_per_issue_per_day` comments a day, and records each finding of the second cause `muted` while its close is under `mute.days` old
+- BND-AC13 (BND-B15, BND-B1): Against a fake code host, a closed issue whose only `duplicate of #<n>` is in a collaborator's comment that starts with the marker line, or that holds a hidden line of the loop, binds nothing, and an older comment by a collaborator that names another issue is taken in its place
+- BND-AC14 (BND-B16, BND-B6, BND-B8): Against a fake code host whose read of a cause's binding fails twice at a filing on each of three UTC days, the first two leave one `binding_unreadable` record each and open nothing, the third decides as for a close that names no target and gives the records of the cause's filing the note `binding_given_up`, a read the host answers ends the run of days, days with no filing neither add to it nor end it, and `filing-bindings.json` holds the failed days and no text

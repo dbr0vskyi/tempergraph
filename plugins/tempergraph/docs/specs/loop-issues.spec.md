@@ -7,6 +7,7 @@ A repository manages its work as issues: one triage queue, one set of labels, an
 ## Depends on
 
 - `cause-bindings.spec.md`: a close as a duplicate that names an issue binds the cause to it (BND-B1, BND-B2, BND-B5)
+- `cause-prebinding.spec.md`: a cause's findings that go to an open issue (PBD-B4), the candidates a new issue lists (PBD-B7)
 - `friction-causes.spec.md`: the causes whose issues say what was answered (FRC-B7 to FRC-B12)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `runs-without-a-final-exit.spec.md`: the friction judge is told what answered a pause (SIL-B37)
@@ -26,7 +27,7 @@ WHEN the loop opens an issue THE loop SHALL give it the labels of `issue_labels`
 
 ### ISS-B2 Body sections
 
-WHEN the loop opens an issue THE loop SHALL write its body as the hidden line of [SIL-B18](self-improvement.spec.md), the cause line of ISS-B7 and the hidden lines of any further fingerprints, then `## Summary` (the cause, its side, the workflow and every unit), `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log` (ISS-B8, ISS-B10), `## Evidence` (ISS-B12), `## What was answered` (ISS-B19, for its causes), `## Fingerprint` and `## Suggested remedy`, in that order.
+WHEN the loop opens an issue THE loop SHALL write its body as the hidden line of SIL-B18, the cause line of ISS-B7 and the hidden lines of any further fingerprints, then `## Summary` (the cause, its side, the workflow and every unit), `## Possibly related` (PBD-B7), `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log` (ISS-B8, ISS-B10), `## Evidence` (ISS-B12), `## What was answered` (ISS-B19, for its causes), `## Fingerprint` and `## Suggested remedy`, in that order.
 
 - GIVEN a filed workflow-side finding of a cause other than those of ISS-B19 WHEN its issue body is read THEN its first line is the hidden line, its second the cause line, and its headings are `## Summary`, `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log`, `## Evidence`, `## Fingerprint` and `## Suggested remedy` in that order, each with text under it
 - GIVEN that body WHEN its `## Fingerprint` section is read THEN it shows the fingerprint of the hidden line, and its `## Suggested remedy` section shows the cause's drafted remedy
@@ -43,7 +44,7 @@ WHEN a finding that would file matches no open issue and the matching issue clos
 
 ### ISS-B4 A close as completed links a possible regression
 
-WHEN a finding that would file matches no open issue and the matching issue closed most recently was closed as completed THE loop SHALL open a new issue whose `## Summary` names the closed issue as a possible regression.
+WHEN a finding that would file matches no open issue and the matching issue closed most recently was closed as completed, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue whose `## Summary` names the closed issue as a possible regression.
 
 - GIVEN an issue of the fingerprint closed as completed and none open WHEN the finding files THEN a new issue opens with the labels of ISS-B1 and its `## Summary` names the closed issue (`#<n>`) as a possible regression, and the closed issue gets no comment
 - GIVEN that issue closed as completed 200 days ago WHEN the finding files THEN a new issue opens with the same link
@@ -51,14 +52,14 @@ WHEN a finding that would file matches no open issue and the matching issue clos
 
 ### ISS-B5 A close reason the loop does not read changes nothing
 
-WHEN a finding that would file matches no open issue and the matching issue closed most recently has no close reason, or one other than not planned, a duplicate or completed, THE loop SHALL open a new issue that names no regression and mutes nothing.
+WHEN a finding that would file matches no open issue and the matching issue closed most recently has no close reason, or one other than not planned, a duplicate or completed, and PBD-B4 does not send it to an open issue, THE loop SHALL open a new issue that names no regression and mutes nothing.
 
 - GIVEN an issue of the fingerprint closed with a reason the loop does not read and none open WHEN the finding files THEN a new issue opens whose `## Summary` names no regression and the finding is not muted
 - GIVEN an issue of the fingerprint closed with no reason WHEN the finding files THEN a new issue opens whose `## Summary` names no regression and the finding is not muted
 
 ### ISS-B6 A failed search of closed issues files anyway
 
-WHEN the read of the loop's closed issues (ISS-B9) fails twice THE loop SHALL open the new issue with no link and no mute and record why, as it does when the search for open issues fails ([SIL-B2](self-improvement.spec.md)).
+WHEN the read of the loop's closed issues (ISS-B9) fails twice and PBD-B4 does not send the finding to an open issue THE loop SHALL open the new issue with no link and no mute and record why, as it does when the search for open issues fails ([SIL-B2](self-improvement.spec.md)).
 
 - GIVEN a code host whose search of closed issues fails twice WHEN a finding that would file matches no open issue THEN a new issue opens with no link and the result records that the search failed
 - GIVEN a code host whose search of closed issues fails once WHEN the same finding files THEN the search is retried and the close reason of the matching issue applies

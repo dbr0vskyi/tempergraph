@@ -6,6 +6,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 
 ## Depends on
 
+- `cause-prebinding.spec.md`: what a dry run shows for a cause that would go to an open issue (PBD-B9)
 - `contracts.spec.md`: workflow fields (CON-B4)
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11); the operator's setting lowers the autonomy at each final exit (PRP-B31)
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52)
@@ -38,7 +39,7 @@ WHEN the loop decides at a thread's final exit whether it files, runs dry or is 
 
 - GIVEN a `dev` workflow that declares no dry run and no autonomy level WHEN a thread with a finding that meets the filing rules of [SIL-B18](self-improvement.spec.md) reaches its final exit THEN the finding is filed
 - GIVEN the same workflow declared `stable`, with room under its daily cap ([SIL-B20](self-improvement.spec.md)) WHEN a thread with that finding reaches its final exit THEN the finding is filed
-- GIVEN either mode WHEN `loop_dry_run` is `true` for the thread THEN nothing is filed and each finding that would file is a `would_file` record
+- GIVEN either mode WHEN `loop_dry_run` is `true` for the thread THEN nothing is filed and each finding that would file is a `would_file` record, except the findings of a cause that a pre-bind would take, which leave one `would_bind` record (PBD-B9)
 
 ### LFS-B3 A dry run that only the log records holds
 
