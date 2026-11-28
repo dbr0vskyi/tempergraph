@@ -8,6 +8,10 @@ A built-in program that reads every finished run's record, judges it with an ind
 
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 
+## Does not own
+
+- What decides whether an exit files, runs dry or is held, and the words that record it: `loop-filing-state.spec.md`
+
 ## Behaviours
 
 ### SIL-B8 Records on every exit
@@ -184,9 +188,9 @@ WHEN stable mode's spend for the UTC day reaches the run setting `daily_cap_usd`
 
 ### SIL-B6 Dry run files nothing
 
-WHEN the operator's dry-run switch is on THE loop SHALL show what it would file and file nothing, every step of the parent still having run and spent.
+WHEN `loop_dry_run` is `true` for a thread, or the engine started its run dry, THE loop SHALL show what it would file and file nothing, every step of the parent still having run and spent.
 
-- GIVEN `--dry-run` WHEN the child runs THEN no issue or comment is made and the would-file list is shown
+- GIVEN `loop_dry_run` `true` from an argument, a settings file or the workflow WHEN the child runs THEN no issue or comment is made and the would-file list is shown
 
 ### SIL-B5 Measurement writes nothing
 
