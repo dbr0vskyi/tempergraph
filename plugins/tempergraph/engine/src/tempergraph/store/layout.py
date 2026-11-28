@@ -144,14 +144,14 @@ def lock_path(root: Path, workflow: str, task_id: str) -> Path:
 
 SHARED_STATE_ROOT_FILES = (
     "ledger.jsonl", "filing-outbox.jsonl", "filing-bindings.json", "runs/aliases.json", "checkpoints/",
-    "locks/repository.lock", "locks/pull-request-read/", "engine/", "scratch/", "improve/",
+    "locks/repository.lock", "locks/pull-request-read/", "tickets/", "engine/", "scratch/", "improve/",
 )
 """What every thread's runs write in the state root outside the thread's run folder and lock files (LOS-B19), as paths
 relative to the state root: an entry ending in `/` names a folder and everything under it."""
 
 SHARED_HOME_FILES = (
-    "manifest.json", "machine.json", "index.json", "stats/", "supervision/", "improve/tickets/", "hooks/tickets/",
-    "outbox/", "fleet/",
+    "manifest.json", "machine.json", "request_key", "index.json", "stats/", "supervision/", "improve/tickets/",
+    "hooks/tickets/", "outbox/", "fleet/",
 )
 """What every thread's runs write in the home folder (LOS-B20), as paths relative to the home folder."""
 
@@ -169,7 +169,8 @@ def _shared(rel: str, entries: tuple[str, ...]) -> bool:
         # the lock (`<stem>.lock`, as `with_suffix` names it) and the hidden temporary file (`.<name>.<random>`)
         # that the atomic writes leave beside a listed file
         e_parent, _, e_name = entry.rpartition("/")
-        if parent == e_parent and (name == e_name.rpartition(".")[0] + ".lock" or name.startswith(f".{e_name}.")):
+        stem, dot, _ = e_name.rpartition(".")  # an entry with no suffix (`request_key`) has no lock name
+        if parent == e_parent and ((bool(dot) and name == stem + ".lock") or name.startswith(f".{e_name}.")):
             return True
     return False
 

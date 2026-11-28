@@ -28,11 +28,11 @@ def changed(before: dict[str, str], after: dict[str, str]) -> list[str]:
     return sorted(k for k in set(before) | set(after) if not k.endswith("/") and before.get(k) != after.get(k))
 
 
-def own_to_the_thread(rel: str, root: Path) -> bool:
+def own_to_the_thread(rel: str, root: Path, workflow: str = "demo", task: str = "T-1") -> bool:
     """A run folder of the thread and its lock files, which the list does not name."""
     path = root / rel
-    lock = lock_path(root, "demo", "T-1")
-    return (run_dir(root, "demo", "T-1") in path.parents or path in (lock, lock.with_suffix(".holder.json")))
+    lock = lock_path(root, workflow, task)
+    return (run_dir(root, workflow, task) in path.parents or path in (lock, lock.with_suffix(".holder.json")))
 
 
 def run_fixture(repo: Path, task: str = "T-1") -> None:
@@ -69,10 +69,41 @@ def test_a_first_run_on_an_empty_machine_writes_only_the_listed_home_files(repo:
     assert not home.exists()
     run_fixture(repo)
     written = changed({}, hash_tree(home))
-    assert {"manifest.json", "machine.json", "index.json"} <= set(written)
-    assert [rel for rel in written if rel not in ("manifest.json", "machine.json", "index.json")
+    assert {"manifest.json", "machine.json", "request_key", "index.json"} <= set(written)
+    assert [rel for rel in written if rel not in ("manifest.json", "machine.json", "request_key", "index.json")
             and not rel.startswith("stats/")] == []
     assert root.is_dir()
+
+
+def test_a_step_with_a_check_preview_writes_its_ticket_only_where_the_list_says(repo: Path) -> None:
+    # LOS-AC6, AC 6: the ticket file exists only while the attempt runs, so the tree is read from inside the session
+    from . import test_self_check as sc
+
+    root, home = ensure_state_root(state_root_path(repo)), ensure_home(home_path())
+    before_root = hash_tree(root)
+    seen: dict[str, list[str]] = {}
+
+    class Reading(sc.Previewing):
+        def run_step(self, req: object, sink: object) -> object:
+            inside = changed(before_root, hash_tree(root))
+            seen["inside"] = [rel for rel in inside if not own_to_the_thread(rel, root, "demo", "S-1")]
+            return super().run_step(req, sink)  # type: ignore[arg-type]
+
+    out = sc.go(repo, Reading(repo, calls=1))
+    assert out.exit_code == 0, out.message
+    tickets = [rel for rel in seen["inside"] if rel.startswith("tickets/")]
+    assert len(tickets) == 1 and re.fullmatch(r"tickets/[0-9a-f]{32}\.json", tickets[0])
+    assert [rel for rel in seen["inside"] if not shared_file_in_state_root(rel)] == []
+    assert not list((root / "tickets").glob("*.json"))  # the file went with the attempt
+    assert home.is_dir()
+
+
+def test_the_matchers_name_request_key_and_tickets_by_place() -> None:  # LOS-AC6, AC 6
+    assert shared_file_in_home("request_key")
+    assert not shared_file_in_home("request_key.lock")  # an entry with no suffix has no lock name
+    assert not shared_file_in_state_root("request_key")
+    assert shared_file_in_state_root("tickets/" + "a" * 32 + ".json")
+    assert not shared_file_in_home("tickets/" + "a" * 32 + ".json")
 
 
 def test_the_matchers_accept_listed_files_and_the_files_beside_them() -> None:  # LOS-AC6, AC 6
@@ -81,7 +112,8 @@ def test_the_matchers_accept_listed_files_and_the_files_beside_them() -> None:  
                 "locks/pull-request-read/demo.lock", "engine/envs/a/bin/python", "scratch/x", "improve/y/z",
                 "filing-outbox.jsonl", "filing-bindings.json"):
         assert shared_file_in_state_root(rel), rel
-    for rel in ("index.json", "index.lock", ".index.json.ab12", "manifest.json", "machine.json", "stats/2026-01.jsonl",
+    for rel in ("index.json", "index.lock", ".index.json.ab12", "manifest.json", "machine.json", "request_key",
+                "stats/2026-01.jsonl",
                 "supervision/a", "improve/tickets/t.json", "hooks/tickets/t.json", "outbox/a.jsonl", "fleet/a"):
         assert shared_file_in_home(rel), rel
 
@@ -89,10 +121,10 @@ def test_the_matchers_accept_listed_files_and_the_files_beside_them() -> None:  
 def test_the_matchers_refuse_what_is_not_on_the_list() -> None:  # LOS-AC6, AC 6
     for rel in ("stray.txt", "runs/other.json", "runs/demo/T-1/run.jsonl", "locks/demo/T-1.lock",
                 "locks/demo/T-1.holder.json", "locks/.migrate", "config/x.json", "manifest.json.bak",
-                "ledger.jsonl.bak", "locks/repository.lock.d/x", "hooks/tickets/t.json"):
+                "ledger.jsonl.bak", "locks/repository.lock.d/x", "hooks/tickets/t.json", "request_key"):
         assert not shared_file_in_state_root(rel), rel
     for rel in ("stray.txt", "runs/aliases.json", "hooks/other.json", "improve/other.json", "index.json.bak",
-                "stats", "tickets/t.json"):
+                "stats", "tickets/t.json", "request_key.lock"):
         assert not shared_file_in_home(rel), rel
 
 
