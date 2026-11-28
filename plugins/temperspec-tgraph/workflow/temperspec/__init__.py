@@ -175,6 +175,9 @@ def workflow() -> Any:
             when_to_use="A change to a repository that keeps behaviour specs; say `docs only` to stop after "
                         "the specs"),
         issue_repository="dbr0vskyi/tempergraph",
+        # The loop's filing is held as a declared dry run: at a final exit it records what it would file (`would_file`)
+        # and files nothing. `--no-dry-run` files for one thread; the README says when the declaration goes.
+        loop_dry_run=True,
         allow_commands=ALLOW,
         settings={"conversation": Setting(
             kind="choice", default="blocking", choices=["never", "blocking", "always"],
