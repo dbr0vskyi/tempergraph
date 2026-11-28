@@ -1,4 +1,4 @@
-The loop opens at most a set number of new issues in one repository in one UTC day, counted on the code host; a create over the cap is kept and reported, not lost (issue: to be filed; the owner files it and its number replaces this note)
+The loop opens at most a set number of new issues in one repository in one UTC day, counted on the code host; a create over the cap is kept and reported, not lost (issue: #271)
 
 A replay of 2026-11-28 on one machine's records gave 12 would-be creates at the first filing run after the hold (1 actionable, 5 duplicates of person-filed issues, 2 misleading, 4 noise), and the review of run i196 counted 33 creates waiting in outboxes. Nothing bounds how many issues one filing run opens. The area is the engine only (`plugins/tempergraph`): specs `loop-issues` (28.7 KB of 30 KB), `loop-filing-state`, `run-settings-and-overrides`, the guide `improving-workflows`. The engine names no workflow.
 

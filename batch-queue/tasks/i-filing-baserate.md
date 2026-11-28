@@ -1,4 +1,4 @@
-A detector that fires at a fixed rate does not file an issue on its count alone: the pattern rule reads a base rate for four causes and leaves out a check failure the retry repaired (issue: to be filed; the owner files it and its number replaces this note)
+A detector that fires at a fixed rate does not file an issue on its count alone: the pattern rule reads a base rate for four causes and leaves out a check failure the retry repaired (issue: #270)
 
 A replay of 2026-11-28 on one machine's records gave 12 would-be creates, 4 of them noise from detectors that fire in most runs: `context_bloat` and `idle_burn` were recorded in 18 runs (`batch-queue/loop-automation-gap.md`), `idle_burn` at one unit 15 times in 8 threads and at another 14 times in 13 threads (#189). Such a cause meets "three runs, three requests" in a few days whatever the runs did. The area is the engine only (`plugins/tempergraph`): specs `friction-filing-decisions` (11.6 KB), `friction-causes` (22.2 KB), `self-improvement` (30.5 KB, at its budget: it changes only where it would be false). The engine names no workflow.
 
