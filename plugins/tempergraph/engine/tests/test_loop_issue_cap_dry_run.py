@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from tempergraph.improve import filing
-from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
 from tempergraph.improve.filing import Outbox, decide
 
 from .test_filing import friction
@@ -81,3 +81,16 @@ def test_icap_ac11_a_pre_bound_cause_counts_as_no_create(tmp_path: Path) -> None
     assert [r["op"] for r in res] == ["would_bind", "would_file", "would_file"]
     assert all("capped" not in r for r in res)
     assert "create" not in host.calls and len(host.issues) == 1
+
+
+def test_icap_ac11_a_cause_that_a_filing_would_mute_takes_no_place_under_the_cap(tmp_path: Path) -> None:  # ICAP-AC11
+    host = Recorder()
+    ds = causes(3)
+    host.create(REPO, "old", filing.body([ds[0]], None, []), [LOOP_LABEL])
+    host.issues[0].update(created_at=(NOW - timedelta(days=3)).isoformat())
+    host.close(REPO, 1, "not_planned", (NOW - timedelta(days=1)).isoformat())
+    host.calls.clear()
+    res = dry(ds, host, tmp_path, 2)
+    assert [r["op"] for r in res] == ["would_file"] * 3
+    assert all("capped" not in r for r in res)  # the muted cause is not counted, so both others fit a cap of 2
+    assert not {"create", "comment", "reopen"} & set(host.calls) and len(host.issues) == 1

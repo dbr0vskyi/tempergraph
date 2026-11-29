@@ -816,7 +816,8 @@ def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps:
                listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]], issue_cap: int = 3,
                now: datetime | None = None, counts: dict[str, int] | None = None) -> list[dict[str, Any]]:
     """PBD-B9, PBD-B10, ICAP-B11: a dry run reads the open loop issues, the other open issues and the comments it
-    needs, and the closed loop issues only to count a group that would open an issue, and writes nothing: `would_bind`
+    needs, and the closed loop issues only to count a group that would open an issue (a cause that a filing would
+    mute is not counted), and writes nothing: `would_bind`
     for a cause with exactly one candidate (no create), else `would_file` for each finding, with the note when a read
     failed twice; a create over the cap, or one whose count cannot be read, adds `capped` `true` (and the note
     `count_unreadable`)."""
@@ -849,8 +850,16 @@ def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps:
                          "rule": found.rule}]
     capped = False
     if not matched:  # ICAP-B11: the group is one create, counted once
-        today = _today(host, repo, listed, now or datetime.now(UTC), counts)
-        if today is None or today >= issue_cap:
+        at = now or datetime.now(UTC)
+        today = _today(host, repo, listed, at, counts)
+        closed, cfailed = listed.get((repo, "closed"), (None, True))
+        mine = [] if cfailed else [i for i in closed or []
+                                   if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key)])]
+        last = max(mine, key=_closed_at) if mine else None
+        if (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
+                and at - _closed_at(last) < timedelta(days=float(params.value("mute.days")))):
+            pass  # ISS-B3: a filing would mute this cause and send no create, so it takes no place under the cap
+        elif today is None or today >= issue_cap:
             capped = True
             if today is None:
                 note = f"{note} count_unreadable" if note else "count_unreadable"
