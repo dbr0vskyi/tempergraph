@@ -306,16 +306,16 @@ class Added:
 
 def added_ranges(was: str, now: str) -> tuple[tuple[int, int], ...]:
     """PLC-B3: the ranges of the words of `now` that are neither in a line `was` holds exactly nor paired with an
-    equal word of `was` (letter case aside) by a longest common subsequence."""
+    equal word of `was` (letter case aside) by a longest common subsequence. The pairing runs over every word of
+    both files, so a word stays in its place in the file and an added line cannot pair with distant words."""
     held = set(was.split("\n"))
     old = [m.group().lower() for m in _WORDS.finditer(was)]
-    new: list[tuple[str, int, int]] = []
+    new: list[tuple[str, int, int, bool]] = []
     pos = 0
     for ln in now.split("\n"):
-        if ln not in held:
-            new += [(m.group().lower(), pos + m.start(), pos + m.end()) for m in _WORDS.finditer(ln)]
+        new += [(m.group().lower(), pos + m.start(), pos + m.end(), ln in held) for m in _WORDS.finditer(ln)]
         pos += len(ln) + 1
-    ws = [w for w, _, _ in new]
+    ws = [w for w, _, _, _ in new]
     lo = 0
     while lo < len(ws) and lo < len(old) and ws[lo] == old[lo]:
         lo += 1
@@ -339,7 +339,7 @@ def added_ranges(was: str, now: str) -> tuple[tuple[int, int], ...]:
             i += 1
         else:
             j += 1
-    return tuple((s, e) for k, (_, s, e) in enumerate(new) if k not in paired)
+    return tuple((s, e) for k, (_, s, e, in_held) in enumerate(new) if k not in paired and not in_held)
 
 
 @dataclass(kw_only=True)
@@ -434,14 +434,16 @@ def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
             crit_texts = [c.text for c in after.units[name].gate.criteria]
             refusal = refusal or lessonsmod.classify_change(old, new, crit_texts)
             file = f"lessons/{name}.json"
-            body = lessonsmod.path(after.package_root, name).read_text(encoding="utf-8").split("\n") \
-                if after.package_root is not None else []
-            for e in new:
-                if e not in old:
-                    etext = str(e["text"])
-                    needle = json.dumps(etext, ensure_ascii=False)[1:-1]
-                    line = next((i for i, ln in enumerate(body, 1) if needle in ln), 1)
-                    added.append(Added(file=file, text=etext, ranges=((0, len(etext)),), line=line))
+            fresh = [e for e in new if e not in old]
+            lessons_file = lessonsmod.path(after.package_root, name) if after.package_root is not None else None
+            # a patch that deletes the file leaves no entry to judge and nothing to read
+            body = lessons_file.read_text(encoding="utf-8").split("\n") \
+                if fresh and lessons_file is not None and lessons_file.is_file() else []
+            for e in fresh:
+                etext = str(e["text"])
+                needle = json.dumps(etext, ensure_ascii=False)[1:-1]
+                line = next((i for i, ln in enumerate(body, 1) if needle in ln), 1)
+                added.append(Added(file=file, text=etext, ranges=((0, len(etext)),), line=line))
     found = sorted(classes)
     return Classified(classes=found, sides=sorted({SIDE[c] for c in found}), details=details,
                       lessons_refusal=refusal, added_text=added)

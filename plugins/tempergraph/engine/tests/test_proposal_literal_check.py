@@ -118,6 +118,26 @@ def test_a_hit_is_measured_by_its_own_characters(repo: Path, pkg: Path) -> None:
     assert both(repo, pkg, {"prompts/draft.md": text(cut)})["state"] == "drafted"
 
 
+def test_words_the_file_holds_elsewhere_do_not_hide_an_added_span(repo: Path, pkg: Path) -> None:  # PLC-AC1, PLC-AC4
+    # the words of the added quote and of the added request words all stand, in order, in other lines of the file
+    rec = both(repo, pkg, {"prompts/draft.md": text([*TEMPLATE, 'Say "the plan before work" last.'])})
+    assert rec["refusal"] == "literal" and rec["literal"] == ["quote"], rec
+    ev = state_root_path(repo) / "runs" / "release-notes" / "T-1" / "evidence"
+    ev.mkdir(parents=True)
+    (ev / "record.json").write_text(json.dumps({"request": {"request": "Name the section the plan"}}))
+    rec = both(repo, pkg, {"standards/notes.md": text([*STANDARD, "Please name the section the plan first."])})
+    assert rec["refusal"] == "literal" and "request_words" in rec["literal"], rec
+
+
+def test_a_patch_that_deletes_a_lessons_file_is_refused_not_a_crash(repo: Path, pkg: Path) -> None:  # LSN-AC2
+    (pkg / "lessons").mkdir()
+    (pkg / "lessons" / "draft.json").write_text(lessons_doc(("L-1", "Read each change before its entry.")))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "lessons")
+    rec = both(repo, pkg, {"lessons/draft.json": None})
+    assert rec["refusal"] == "lessons_rewrite" and not rec.get("literal_hits"), rec
+
+
 def lessons_doc(*entries: tuple[str, str]) -> str:
     return json.dumps({"schema_version": 1, "lessons": [{"id": i, "text": t, "status": "active", "source": "person"}
                                                         for i, t in entries]}) + "\n"
