@@ -1,0 +1,194 @@
+{
+  "schema_version": 1,
+  "started_on": {
+    "engine_version": "0.3.0",
+    "engine": "0.3.0-c978e9ed158d",
+    "engine_digest": "c978e9ed158d",
+    "program": "~/.tempergraph/engines/0.3.0-c978e9ed158d/lib/python3.13/site-packages/tempergraph/__main__.py"
+  },
+  "last_on": {
+    "engine_version": "0.4.0",
+    "engine": "0.4.0-344ea4d6e589",
+    "engine_digest": "344ea4d6e589",
+    "program": "~/projects/tempergraph.worktrees/temperspec--i101/plugins/tempergraph/engine/src/tempergraph/__main__.py"
+  },
+  "pinned": null,
+  "history": [
+    {
+      "engine_version": "0.3.0",
+      "engine": "0.3.0-c978e9ed158d",
+      "engine_digest": "c978e9ed158d",
+      "program": "~/.tempergraph/engines/0.3.0-c978e9ed158d/lib/python3.13/site-packages/tempergraph/__main__.py",
+      "workflow_version": "0.2.0+b2813614bf52",
+      "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+      "checkpoint_format": 1,
+      "started_at": "2026-11-29T07:50:29.996Z"
+    },
+    {
+      "engine_version": "0.4.0",
+      "engine": "0.4.0-c9cb325a724e",
+      "engine_digest": "c9cb325a724e",
+      "program": "~/.tempergraph/engines/0.4.0-c9cb325a724e/lib/python3.13/site-packages/tempergraph/__main__.py",
+      "workflow_version": "0.2.0+b2813614bf52",
+      "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+      "checkpoint_format": 1,
+      "started_at": "2026-11-29T13:00:08.671Z"
+    },
+    {
+      "engine_version": "0.4.0",
+      "engine": "0.4.0-a0f9fa2f8ef4",
+      "engine_digest": "a0f9fa2f8ef4",
+      "program": "~/projects/tempergraph.worktrees/temperspec--i101/plugins/tempergraph/engine/src/tempergraph/__main__.py",
+      "workflow_version": "0.2.0+b2813614bf52",
+      "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+      "checkpoint_format": 1,
+      "started_at": "2026-11-29T13:34:18.118Z"
+    },
+    {
+      "engine_version": "0.4.0",
+      "engine": "0.4.0-344ea4d6e589",
+      "engine_digest": "344ea4d6e589",
+      "program": "~/projects/tempergraph.worktrees/temperspec--i101/plugins/tempergraph/engine/src/tempergraph/__main__.py",
+      "workflow_version": "0.2.0+b2813614bf52",
+      "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+      "checkpoint_format": 1,
+      "units": {
+        "prepare": {
+          "kind": "script",
+          "digest": "c17abd884d806747",
+          "produces": []
+        },
+        "setup_route": {
+          "kind": "route",
+          "digest": "0b6de87a425ef979",
+          "produces": []
+        },
+        "list_components": {
+          "kind": "script",
+          "digest": "cb61a2c897026052",
+          "produces": []
+        },
+        "read_component": {
+          "kind": "map",
+          "digest": "2740ff3a312979c9",
+          "produces": [
+            "component_finding"
+          ]
+        },
+        "setup": {
+          "kind": "step",
+          "digest": "9d59eacb7e61a481",
+          "produces": [
+            "overview",
+            "setup_note"
+          ]
+        },
+        "triage": {
+          "kind": "step",
+          "digest": "b8d6f17200d38a24",
+          "produces": [
+            "covered",
+            "gaps",
+            "route",
+            "triage_note"
+          ]
+        },
+        "discovery_short": {
+          "kind": "step",
+          "digest": "df99b4c66e5025e2",
+          "produces": [
+            "handoff",
+            "settled"
+          ]
+        },
+        "read_gap": {
+          "kind": "map",
+          "digest": "639d919654490def",
+          "produces": [
+            "gap_finding"
+          ]
+        },
+        "owner_questions": {
+          "kind": "script",
+          "digest": "ce900925f54eecee",
+          "produces": []
+        },
+        "ask_route": {
+          "kind": "route",
+          "digest": "ab05003adcbeb3ce",
+          "produces": []
+        },
+        "ask_owner": {
+          "kind": "ask",
+          "digest": "4876e98fb506829b",
+          "produces": []
+        },
+        "discovery": {
+          "kind": "step",
+          "digest": "a04cda446e00bb95",
+          "produces": [
+            "handoff"
+          ]
+        },
+        "plan": {
+          "kind": "step",
+          "digest": "ab0354837c9c2fd5",
+          "produces": [
+            "complexity",
+            "plan"
+          ]
+        },
+        "code_mode": {
+          "kind": "switch",
+          "digest": "50b77e33b77ef16b",
+          "produces": []
+        },
+        "expand": {
+          "kind": "step",
+          "digest": "93aa5f69dfff8270",
+          "produces": [
+            "phases"
+          ]
+        },
+        "phase": {
+          "kind": "map",
+          "digest": "2a5a1a11ac7f70c6",
+          "produces": [
+            "phase_note"
+          ]
+        },
+        "code": {
+          "kind": "step",
+          "digest": "edfd9c181ee45f0d",
+          "produces": [
+            "code_report",
+            "tests_passed"
+          ]
+        },
+        "regeneration": {
+          "kind": "script",
+          "digest": "1acb35e8ceaa7f25",
+          "produces": []
+        },
+        "code_join": {
+          "kind": "route",
+          "digest": "72c15fafde9763af",
+          "produces": []
+        },
+        "independent_review": {
+          "kind": "step",
+          "digest": "b0e8e22b9f986d9c",
+          "produces": [
+            "findings"
+          ]
+        },
+        "outcome": {
+          "kind": "step",
+          "digest": "07bcaee84a4fd1ce",
+          "produces": []
+        }
+      },
+      "started_at": "2026-11-29T15:32:10.178Z"
+    }
+  ]
+}

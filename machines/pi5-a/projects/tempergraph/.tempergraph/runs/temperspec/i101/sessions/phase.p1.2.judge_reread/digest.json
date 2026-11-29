@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.2.judge_reread",
+  "kind": "judge_reread",
+  "unit": "phase",
+  "attempt": 2,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 17,
+  "peak_context": 35548,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": null,
+  "files_reread": 0,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 11,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.551
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 3,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.471
+    }
+  },
+  "declared_unused": [
+    "edit",
+    "list",
+    "shell",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "reads": [
+    "0e2b35dbf31e8641",
+    "23a3f0bf70c147b0",
+    "54b68c6466ca5983",
+    "5de089fc0caba8bf",
+    "a2f2fc8a05e398e4",
+    "a652e364d5632911",
+    "a7b40b4aae5f1005",
+    "acefe4b7ab426ead",
+    "c6236e488f685713",
+    "cc91a295862615b9",
+    "d22248a38d8fa94b"
+  ],
+  "changed_total": 0,
+  "changed_read": 0,
+  "_commands": [],
+  "_wrote": []
+}

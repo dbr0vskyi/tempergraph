@@ -1,16 +1,12 @@
 {
   "schema_version": 1,
-  "on": true,
+  "on": false,
   "remote": "origin",
-  "state": "pushed",
+  "state": "finished",
   "branch": "tempergraph/state/temperspec/i206",
-  "seq": 506,
-  "commit": "cabfe5c52cea3a45eca242a7d1a209f843378219",
-  "lease": {
-    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
-    "process": 1596973,
-    "since": "2026-11-27T05:53:38.419Z"
-  },
+  "seq": 612,
+  "commit": "bca7eeab206eb81e0732ec74c577d8eea4e08cd3",
+  "lease": null,
   "error": null,
   "takeover": false
 }

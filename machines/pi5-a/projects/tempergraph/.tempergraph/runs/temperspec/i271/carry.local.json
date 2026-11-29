@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "on": true,
+  "remote": "origin",
+  "state": "pushed",
+  "branch": "tempergraph/state/temperspec/i271",
+  "seq": 576,
+  "commit": "7dfb205c689f82e97aa0946cee2018395bd2ae17",
+  "lease": null,
+  "error": null,
+  "takeover": false
+}

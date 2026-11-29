@@ -5,7 +5,7 @@
       "path": "~/projects/tempergraph/.tempergraph",
       "repository": "tempergraph",
       "first_seen": "2026-11-25T21:11:59.117Z",
-      "last_run_at": "2026-11-27T06:09:27.492Z"
+      "last_run_at": "2026-11-29T17:07:18.357Z"
     },
     {
       "path": "~/tg-runs/tmp/tg-verify-uwafq0sy/standin_run/standin-repo/.tempergraph",
@@ -258,6 +258,498 @@
       "repository": "standin-repo",
       "first_seen": "2026-11-27T06:44:21.631Z",
       "last_run_at": "2026-11-27T06:44:21.631Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-lxpl6hc2/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:28:11.122Z",
+      "last_run_at": "2026-11-27T07:28:11.841Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-mteqpb80/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:28:14.830Z",
+      "last_run_at": "2026-11-27T07:28:14.830Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-l4w1nkoj/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:28:24.824Z",
+      "last_run_at": "2026-11-27T07:28:24.824Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-zs4bujvb/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:31:41.006Z",
+      "last_run_at": "2026-11-27T07:31:41.720Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-5yge_f99/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:31:44.803Z",
+      "last_run_at": "2026-11-27T07:31:44.803Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-x31077m8/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:31:54.423Z",
+      "last_run_at": "2026-11-27T07:31:54.423Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-3ls3yun7/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:55:09.210Z",
+      "last_run_at": "2026-11-27T07:55:09.872Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-r9iktvph/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:55:12.717Z",
+      "last_run_at": "2026-11-27T07:55:12.717Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-klpe__pn/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T07:55:22.319Z",
+      "last_run_at": "2026-11-27T07:55:22.319Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-qw17bd4g/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:17:47.582Z",
+      "last_run_at": "2026-11-27T08:17:48.305Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-46j1ne6w/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:17:51.435Z",
+      "last_run_at": "2026-11-27T08:17:51.435Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-57r1nx99/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:18:01.541Z",
+      "last_run_at": "2026-11-27T08:18:01.541Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-epgj_8u4/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:35:01.375Z",
+      "last_run_at": "2026-11-27T08:35:02.008Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-0qgnfy9_/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:35:04.828Z",
+      "last_run_at": "2026-11-27T08:35:04.828Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-n18woip8/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:35:14.439Z",
+      "last_run_at": "2026-11-27T08:35:14.439Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-ymfhdnf4/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:40:05.824Z",
+      "last_run_at": "2026-11-27T08:40:06.490Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-t928t_o5/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:40:09.313Z",
+      "last_run_at": "2026-11-27T08:40:09.313Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-hrtab2pf/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T08:40:18.904Z",
+      "last_run_at": "2026-11-27T08:40:18.904Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-pvibkh39/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T14:56:09.385Z",
+      "last_run_at": "2026-11-27T14:56:10.051Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-6k9rjstu/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T14:56:13.086Z",
+      "last_run_at": "2026-11-27T14:56:13.086Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-_m17x9eb/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T14:56:26.149Z",
+      "last_run_at": "2026-11-27T14:56:26.149Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-6ygjrz1w/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T16:19:25.670Z",
+      "last_run_at": "2026-11-27T16:19:26.415Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-s1072255/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T16:19:29.694Z",
+      "last_run_at": "2026-11-27T16:19:29.694Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-d2q7v36_/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T16:19:40.020Z",
+      "last_run_at": "2026-11-27T16:19:40.020Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-4hu5fz23/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T16:55:54.949Z",
+      "last_run_at": "2026-11-27T16:55:55.612Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-7uq8txfb/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T16:55:58.510Z",
+      "last_run_at": "2026-11-27T16:55:58.510Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-3g4pg7ix/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-27T16:56:08.425Z",
+      "last_run_at": "2026-11-27T16:56:08.425Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-nzpc6z36/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T19:59:51.221Z",
+      "last_run_at": "2026-11-28T19:59:51.221Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-mfqbmt52/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T21:54:55.383Z",
+      "last_run_at": "2026-11-28T21:54:56.044Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-ajzh1iem/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T21:54:58.959Z",
+      "last_run_at": "2026-11-28T21:54:58.959Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-_jdy1fwt/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T21:55:08.576Z",
+      "last_run_at": "2026-11-28T21:55:08.576Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-25j1bl1o/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T22:23:37.221Z",
+      "last_run_at": "2026-11-28T22:23:37.864Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-uf3mffqp/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T22:23:40.787Z",
+      "last_run_at": "2026-11-28T22:23:40.787Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-kqzg50ow/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T22:23:51.115Z",
+      "last_run_at": "2026-11-28T22:23:51.115Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-q5ad84s9/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:11:16.037Z",
+      "last_run_at": "2026-11-28T23:11:16.682Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-5wi1aegn/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:11:19.554Z",
+      "last_run_at": "2026-11-28T23:11:19.554Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-d9y6utk1/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:11:29.105Z",
+      "last_run_at": "2026-11-28T23:11:29.105Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-h9moe05s/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:36:38.788Z",
+      "last_run_at": "2026-11-28T23:36:39.458Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-9qg0_5_k/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:36:42.375Z",
+      "last_run_at": "2026-11-28T23:36:42.375Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-ch15cg5x/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:36:52.240Z",
+      "last_run_at": "2026-11-28T23:36:52.240Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-2sh0x48w/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:49:08.833Z",
+      "last_run_at": "2026-11-28T23:49:09.734Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-vu9r1za6/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:49:13.674Z",
+      "last_run_at": "2026-11-28T23:49:13.674Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-bxkl_w54/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:49:25.870Z",
+      "last_run_at": "2026-11-28T23:49:25.870Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-h3_st360/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:55:47.399Z",
+      "last_run_at": "2026-11-28T23:55:48.081Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-45sm0ybh/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:55:51.053Z",
+      "last_run_at": "2026-11-28T23:55:51.053Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-bhptugpf/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-28T23:56:00.986Z",
+      "last_run_at": "2026-11-28T23:56:00.986Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-y7ia4qhz/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T02:27:39.347Z",
+      "last_run_at": "2026-11-29T02:27:41.661Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-71dwcfqx/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T02:27:50.213Z",
+      "last_run_at": "2026-11-29T02:27:50.213Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-soidr3mm/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T02:28:08.615Z",
+      "last_run_at": "2026-11-29T02:28:08.615Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-s9jir_i0/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T06:37:17.519Z",
+      "last_run_at": "2026-11-29T06:37:18.925Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-8janhgzx/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T06:37:24.136Z",
+      "last_run_at": "2026-11-29T06:37:24.136Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-c52j52_n/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T06:37:39.761Z",
+      "last_run_at": "2026-11-29T06:37:39.761Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-jrm87sag/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T09:02:53.996Z",
+      "last_run_at": "2026-11-29T09:02:56.450Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-u69dut0v/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T09:03:07.127Z",
+      "last_run_at": "2026-11-29T09:03:07.127Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-ekbi3ake/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T09:03:33.878Z",
+      "last_run_at": "2026-11-29T09:03:33.878Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-rk99_bfb/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:24:43.830Z",
+      "last_run_at": "2026-11-29T12:24:44.557Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-8z6cscui/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:24:47.770Z",
+      "last_run_at": "2026-11-29T12:24:47.770Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-aqcmznz_/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:24:59.101Z",
+      "last_run_at": "2026-11-29T12:24:59.101Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-a8rnq4ft/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:31:26.391Z",
+      "last_run_at": "2026-11-29T12:31:28.439Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-oypho819/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:31:48.102Z",
+      "last_run_at": "2026-11-29T12:31:48.102Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-jiume9qa/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:32:08.929Z",
+      "last_run_at": "2026-11-29T12:32:08.929Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-xuxq8r40/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:41:33.684Z",
+      "last_run_at": "2026-11-29T12:41:35.604Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-2l6y5mmk/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:41:41.903Z",
+      "last_run_at": "2026-11-29T12:41:41.903Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-gh5nvlxo/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T12:41:59.495Z",
+      "last_run_at": "2026-11-29T12:41:59.495Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-441w4gt5/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:00:10.415Z",
+      "last_run_at": "2026-11-29T13:00:11.102Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-kilxg73l/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:00:14.070Z",
+      "last_run_at": "2026-11-29T13:00:14.070Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-043tzyw3/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:00:24.428Z",
+      "last_run_at": "2026-11-29T13:00:24.428Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-7vl12zhs/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:43:00.778Z",
+      "last_run_at": "2026-11-29T13:43:02.475Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-s7p1zufg/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:43:08.925Z",
+      "last_run_at": "2026-11-29T13:43:08.925Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-orr6xht7/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:43:28.201Z",
+      "last_run_at": "2026-11-29T13:43:28.201Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-sj9f2zr0/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:55:32.797Z",
+      "last_run_at": "2026-11-29T13:55:35.581Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-c55epizj/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:55:44.596Z",
+      "last_run_at": "2026-11-29T13:55:44.596Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-2j990aot/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T13:56:06.138Z",
+      "last_run_at": "2026-11-29T13:56:06.138Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-bys7u1d7/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T14:04:38.647Z",
+      "last_run_at": "2026-11-29T14:04:41.185Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-08_aoi4v/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T14:04:49.833Z",
+      "last_run_at": "2026-11-29T14:04:49.833Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-gljzlydb/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T14:05:11.318Z",
+      "last_run_at": "2026-11-29T14:05:11.318Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-jw12pd07/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T14:58:20.282Z",
+      "last_run_at": "2026-11-29T14:58:21.208Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-rpo0wevm/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T14:58:25.136Z",
+      "last_run_at": "2026-11-29T14:58:25.136Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-4796eu51/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T14:58:35.655Z",
+      "last_run_at": "2026-11-29T14:58:35.655Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-bvxmmp5y/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T16:33:09.536Z",
+      "last_run_at": "2026-11-29T16:33:10.264Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-r28kbjne/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T16:33:13.551Z",
+      "last_run_at": "2026-11-29T16:33:13.551Z"
+    },
+    {
+      "path": "/var/tmp/batchruns/tg-verify-oiyi8svf/standin_run/standin-repo/.tempergraph",
+      "repository": "standin-repo",
+      "first_seen": "2026-11-29T16:33:24.101Z",
+      "last_run_at": "2026-11-29T16:33:24.101Z"
     }
   ]
 }

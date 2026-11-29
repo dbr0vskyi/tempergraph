@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "on": true,
+  "remote": "origin",
+  "state": "pushed",
+  "branch": "tempergraph/state/temperspec/i83",
+  "seq": 334,
+  "commit": "0e91f3c452d0fa522f571c84fa4e111ee98f5180",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 1734598,
+    "since": "2026-11-29T15:57:01.509Z"
+  },
+  "error": null,
+  "takeover": false
+}

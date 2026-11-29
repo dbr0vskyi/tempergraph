@@ -19,10 +19,10 @@ The path below `machines/<machine-id>/` mirrors the source path relative to the 
 
 | id | hardware | system | collected (UTC) |
 |---|---|---|---|
-| `pi5-a` | Raspberry Pi 5 Model B, 4 cores (aarch64), 16 GB memory | Linux 6.12, Python 3.13, engine 0.2.0, executor `claude` | 2026-11-27 |
+| `pi5-a` | Raspberry Pi 5 Model B, 4 cores (aarch64), 16 GB memory | Linux 6.12, Python 3.13, engine 0.2.0, executor `claude` | 2026-11-29 (first: 2026-11-27) |
 | `laptop-a` | MacBook Pro, Apple M3 Pro, 12 cores (arm64), 18 GB memory | macOS 27.2, Python 3.14, engine 0.2.0, executor `claude` | 2026-11-27 |
 
-`pi5-a` ran 21 `temperspec` threads against this repository between 2026-11-25 and 2026-11-27 (`i123` to `i206`), one `demo` thread, and several stand-in test runs. Two threads (`i196`, `i206`) were still running at collection time, so their files are snapshots.
+`pi5-a` ran 36 `temperspec` threads against this repository between 2026-11-25 and 2026-11-29 (`i21b` to `i285`), one `demo` thread, and many stand-in test runs. Its data was first collected on 2026-11-27 (21 threads) and refreshed on 2026-11-29 at 18:43 UTC. Two threads (`i83`, `i278a`) were still running at the refresh, so their files are snapshots.
 
 `laptop-a` ran 9 `temperspec` threads against this repository on 2026-11-25 (`i7` to `i148`): 514 files, 2.1 MB, 502 replacements, same layout as `pi5-a` with the state root at `~/Projects/homelab/tempergraph/.tempergraph/`. It has no operator folder. Only the 25 rows of `~/.tempergraph/stats/` with `repo` equal to `tempergraph` are real runs; the other 110 (`user` `Test`, or a `repo` such as `repo`, `r`, `a`) come from test runs of the engine's suite whose state roots no longer exist, and so do the matching rows of `stats/sessions/` and the `index.json` roots under `/private/var/folders/`. Filter them out for cost or duration figures. One file was left out by the collector's guard: `runs/temperspec/i21/carry.local.json`, whose `error` field holds multi-line command output.
 
@@ -30,7 +30,7 @@ The path below `machines/<machine-id>/` mirrors the source path relative to the 
 
 The engine specifications that define these files are on the code branches under `plugins/tempergraph/docs/specs/`: `local-observability-store`, `central-run-stats`, `run-events`, `observability-and-cost`.
 
-For `pi5-a`: 2,426 files, 5.2 MB.
+For `pi5-a`: 4,526 files, 9.5 MB (2,426 files, 5.2 MB at the first collection). The records run from 2026-11-25T15:42Z to 2026-11-29T17:19Z.
 
 ### Home folder: `~/.tempergraph/` and `~/tg-runs/verify-home/`
 
@@ -38,36 +38,49 @@ For `pi5-a`: 2,426 files, 5.2 MB.
 
 | file | rows | content |
 |---|---|---|
-| `stats/<YYYY-MM>.jsonl` | 125 + 2 | One row per run segment, metadata only. Fields: `row_id`, `kind`, `schema_version`, `machine_id`, `user`, `label`, `repo`, `state_root`, `workflow`, `workflow_version`, `thread_id`, `ticket`, `segment`, `origin`, `parent`, `schedule_id`, `alias`, `executors[]`, `models[]`, `exit_code`, `reason`, `completeness`, `ended_at`, `wall_s`, `agent_s`, `person_wait_s`, `sessions`, `reported_sessions`, `estimated_sessions`, `unmeasured_sessions`, `units_run`, `reported_cost_usd`, `estimated_cost_usd`, `tokens.{input,output,cache_read,cache_write,thinking}_tokens`, `gate_verdicts.{PROCEED,RETRY,BACK,ESCALATE}`, `repeats.{proceed,retry,back}`, `level`, `level_by`, `touches_by_decider.*`, `touches_undesigned`, `agent_own_rescues`, `callers_unknown`, `escapes`. |
-| `stats/sessions/<YYYY-MM>.jsonl` | 1,725 + 44 | One row per agent session. Fields: `row_id`, `kind`, `schema_version`, `machine_id`, `state_root`, `workflow`, `workflow_version`, `thread_id`, `segment`, `unit`, `session_kind`, `executor`, `model`, `outcome`, `ended_at`, `duration_s`, `tool_calls`, `slow_host`, `reported_cost_usd`, `estimated_cost_usd`, `tokens.*`. |
+| `stats/<YYYY-MM>.jsonl` | 279 + 2 | One row per run segment, metadata only. Fields: `row_id`, `kind`, `schema_version`, `machine_id`, `user`, `label`, `repo`, `state_root`, `workflow`, `workflow_version`, `thread_id`, `ticket`, `segment`, `origin`, `parent`, `schedule_id`, `alias`, `executors[]`, `models[]`, `exit_code`, `reason`, `completeness`, `ended_at`, `wall_s`, `agent_s`, `person_wait_s`, `sessions`, `reported_sessions`, `estimated_sessions`, `unmeasured_sessions`, `units_run`, `reported_cost_usd`, `estimated_cost_usd`, `tokens.{input,output,cache_read,cache_write,thinking}_tokens`, `gate_verdicts.{PROCEED,RETRY,BACK,ESCALATE}`, `repeats.{proceed,retry,back}`, `level`, `level_by`, `touches_by_decider.*`, `touches_undesigned`, `agent_own_rescues`, `callers_unknown`, `escapes`. |
+| `stats/sessions/<YYYY-MM>.jsonl` | 3,354 + 44 | One row per agent session. Fields: `row_id`, `kind`, `schema_version`, `machine_id`, `state_root`, `workflow`, `workflow_version`, `thread_id`, `segment`, `unit`, `session_kind`, `executor`, `model`, `outcome`, `ended_at`, `duration_s`, `tool_calls`, `slow_host`, `reported_cost_usd`, `estimated_cost_usd`, `tokens.*`. |
 | `index.json` | | The machine index of state roots: `roots[].{path, repository, first_seen, last_run_at}`. |
 | `registry.json` | | Registered workflows: `workflows[].{name, kind, path, version, workflow_version, requirements_digest, engine_pin, state, registered_at, last_checked_at}`. |
 | `machine.json`, `manifest.json` | | Machine id, label and creation time; home layout and engine version. |
 | `ledger.jsonl`, `runs/demo/T-1/...` | | The ledger and the run files of the one `demo` thread that ran with the home folder as its state root. Same schemas as below. |
 
+#### Rows of stand-in runs in the home stats files
+
+Not every row of `~/.tempergraph/stats/` is a real run. The engine's own verification command runs each workflow against a stand-in repository in a temporary folder, and it writes those runs into the home stats files like any other run ([issue #286](https://github.com/dbr0vskyi/tempergraph/issues/286)). The rows are kept here, because the raw file stays raw. Exclude them for any figure about real runs:
+
+- Field and pattern: `thread_id` contains `STANDIN` (the values are `temperspec/STANDIN-1`, `doc-refresh/STANDIN-1`, `release-notes/STANDIN-1`). Every such row also has `repo` equal to `standin-repo` and a `state_root` under `/var/tmp/` or `~/tg-runs/tmp/`.
+- `stats/2026-11.jsonl`: 137 of 279 rows (31 of 125 at the first collection).
+- `stats/sessions/2026-11.jsonl`: 1,246 of 3,354 rows.
+- `~/tg-runs/verify-home/stats/`: all rows (2 and 44).
+
+A further 14 run rows and 254 session rows are test runs of another kind: `repo` equal to `repo`, `user` `T`, thread `temperspec/O-1`, `state_root` under `~/tg-runs/tmp/rev150/`. Exclude them too. The simplest filter for real runs is `repo` equal to `tempergraph`: 128 run rows and 1,854 session rows.
+
+`MANIFEST.json` holds the same counts and the exclusion rule under `machines.pi5-a.standin_rows`; the collector writes them at each run.
+
 ### State root: `~/projects/tempergraph/.tempergraph/`
 
 | file | files | rows | content |
 |---|---|---|---|
-| `ledger.jsonl` | 1 | 178 | One row per run segment, intervention, improvement loop pass and label. `kind` is `run_segment` (83), `intervention` (53), `loop` (33) or `label` (9). A `run_segment` row has `ts`, `machine`, `repo`, `workflow`, `workflow_version`, `thread_id`, `origin`, `stage`, `exit_code`, `reason`, `settings_digest`, `overridden_keys[]`, `cost.{reported, estimated, completeness, incomplete, counters.*}`, `outcome.{verdict, revision, criteria[].{id, class, severity, status, trust, grader}, intermediate[].{id, unit, status}}`, `supervision.{level, level_by, person_wait_s, latency_s, touches.{designed,engine,rescue,steer}.<decider>, rescue_by_pause.*, relayed.*, supervisors.*}`. An `intervention` row has `id`, `decision`, `pause_kind`, `cause`, `caller.{kind, host, host_session, call_id, confidence, decided_by, relay, evidence[]}`; its `feedback` and `ruling` fields are null in every row. A `label` row has `run_id`, `label_id`, `label_kind`, `gate_verdict`, `criterion_id`, `binding.*`. |
-| `runs/<workflow>/<thread>/exit.json` | 21 | | `exit_code`, `reason`, `schema_version`. |
-| `runs/<workflow>/<thread>/engine.json` | 21 | | Engine versions the thread ran on: `started_on`, `last_on`, `pinned`, `history[].{engine, engine_version, workflow_version, checkpoint_format, shape_digest, started_at, units.<unit>.{kind, digest, produces[]}}`. |
-| `runs/<workflow>/<thread>/carry.local.json` | 21 | | State of the run-state branch: `state`, `branch`, `commit`, `seq`, `remote`, `lease.*`, `work_branch`. |
-| `runs/<workflow>/<thread>/pause-workspace.json` | 2 | | `head` commit at a pause. |
-| `runs/<workflow>/<thread>/loop.jsonl` | 19 | 3,170 | Events of the improvement loop. `kind` is `review_session`, `review_done`, `loop_result`, `review_skipped`, `loop_started`, `review_planned`, `loop_summary`, `loop_judged` or `issue_filed`. Fields: `ts`, `session_key`, `reviewed`, `executor`, `alias`, `effort`, `ok`, `cost_usd`, `reported`, `kept`, `none_found`, `fingerprint(s)`, `op`, `reason`, `observations[].{category, check, confidence, corroborated, remedy_class, turns[]}`, `answers[].*`, `targets[].*`, `top[].*`, `usage.*`, `cap_usd`, `estimate_tokens`, `url`. Categories and classes are enums; there is no review text. |
-| `runs/<workflow>/<thread>/sessions/<session>/meta.json` | 1,093 | | `session_key`, `kind`, `executor`, `alias`, `model`, `cli_version`, `session_id`, `started_at`, `ended_at`, `pgid`, `transcript.*` (the path of the session log, which is not published). |
-| `runs/<workflow>/<thread>/sessions/<session>/digest.json` | 1,083 | | Per-session measures: `turns`, `peak_context`, `turns_over_200k`, `tokens_before_first_write`, `files_reread`, `changed_read`, `changed_total`, `outside_workspace`, `shell_for_files`, `cd_before_git`, `prior_overlap`, `capture`, `end.state`, `tools.<tool>.{capability, calls, failures, refused, duration_s}`, `repeats[].{tool, target, error_class, count, first_turn, last_turn}`, `idle_spans[].*`, `declared_unused[]`. `reads[]`, `_wrote[]`, `_commands[]` and `repeats[].target` are 16-character digests, not paths or commands. |
+| `ledger.jsonl` | 1 | 281 | One row per run segment, intervention, improvement loop pass and label. `kind` is `run_segment` (132), `intervention` (86), `loop` (49) or `label` (14). A `run_segment` row has `ts`, `machine`, `repo`, `workflow`, `workflow_version`, `thread_id`, `origin`, `stage`, `exit_code`, `reason`, `settings_digest`, `overridden_keys[]`, `cost.{reported, estimated, completeness, incomplete, counters.*}`, `outcome.{verdict, revision, criteria[].{id, class, severity, status, trust, grader}, intermediate[].{id, unit, status}}`, `supervision.{level, level_by, person_wait_s, latency_s, touches.{designed,engine,rescue,steer}.<decider>, rescue_by_pause.*, relayed.*, supervisors.*}`. An `intervention` row has `id`, `decision`, `pause_kind`, `cause`, `caller.{kind, host, host_session, call_id, confidence, decided_by, relay, evidence[]}`; its `feedback` and `ruling` fields are booleans (whether a text was given), never the text. A `label` row has `run_id`, `label_id`, `label_kind`, `gate_verdict`, `criterion_id`, `binding.*`. |
+| `runs/<workflow>/<thread>/exit.json` | 36 | | `exit_code`, `reason`, `schema_version`. |
+| `runs/<workflow>/<thread>/engine.json` | 36 | | Engine versions the thread ran on: `started_on`, `last_on`, `pinned`, `history[].{engine, engine_version, workflow_version, checkpoint_format, shape_digest, started_at, units.<unit>.{kind, digest, produces[]}}`. |
+| `runs/<workflow>/<thread>/carry.local.json` | 36 | | State of the run-state branch: `state`, `branch`, `commit`, `seq`, `remote`, `lease.*`, `work_branch`. |
+| `runs/<workflow>/<thread>/pause-workspace.json` | 6 | | `head` commit at a pause. |
+| `runs/<workflow>/<thread>/loop.jsonl` | 34 | 5,483 | Events of the improvement loop. `kind` is `review_session`, `review_done`, `loop_result`, `review_skipped`, `loop_started`, `review_planned`, `loop_summary`, `loop_judged` or `issue_filed`. Fields: `ts`, `session_key`, `reviewed`, `executor`, `alias`, `effort`, `ok`, `cost_usd`, `reported`, `kept`, `none_found`, `fingerprint(s)`, `op`, `reason`, `observations[].{category, check, confidence, corroborated, remedy_class, turns[]}`, `answers[].*`, `targets[].*`, `top[].*`, `usage.*`, `cap_usd`, `estimate_tokens`, `url`. Categories and classes are enums; there is no review text. |
+| `runs/<workflow>/<thread>/sessions/<session>/meta.json` | 2,036 | | `session_key`, `kind`, `executor`, `alias`, `model`, `cli_version`, `session_id`, `started_at`, `ended_at`, `pgid`, `transcript.*` (the path of the session log, which is not published). |
+| `runs/<workflow>/<thread>/sessions/<session>/digest.json` | 1,970 | | Per-session measures: `turns`, `peak_context`, `turns_over_200k`, `tokens_before_first_write`, `files_reread`, `changed_read`, `changed_total`, `outside_workspace`, `shell_for_files`, `cd_before_git`, `prior_overlap`, `capture`, `end.state`, `tools.<tool>.{capability, calls, failures, refused, duration_s}`, `repeats[].{tool, target, error_class, count, first_turn, last_turn}`, `idle_spans[].*`, `declared_unused[]`. `reads[]`, `_wrote[]`, `_commands[]` and `repeats[].target` are 16-character digests, not paths or commands. |
 | `manifest.json` | 1 | | State root layout and engine version. |
 
 ### Stand-in state roots
 
-`machines/pi5-a/tg-runs/tmp/...` and `machines/pi5-a/_outside_home/var/tmp/...` hold the `ledger.jsonl` and `loop.jsonl` files (29 each) of the state roots that the home index lists and that still existed. They belong to stand-in test runs of the engine (`standin-repo`, thread `STANDIN-1`), not to real work. The rows of `~/.tempergraph/stats/` with `repo` equal to `standin-repo` refer to them. Filter them out for cost or duration figures of real runs.
+`machines/pi5-a/tg-runs/tmp/...` and `machines/pi5-a/_outside_home/var/tmp/...` hold the `ledger.jsonl` and `loop.jsonl` files (108 each; 29 at the first collection) of the state roots that the home index lists and that still existed. They belong to stand-in test runs of the engine (`standin-repo`, thread `STANDIN-1`), not to real work. The rows of `~/.tempergraph/stats/` with `STANDIN` in `thread_id` refer to them (see above). Filter them out for cost or duration figures of real runs.
 
 ### Operator folder: `~/tg-runs/`
 
 | file | files | content |
 |---|---|---|
-| `<thread>-<verb><n>.exit` | 82 | The exit code of one engine command the operator launched (`run`, `resume`, `stop`), as one number. The file name gives the thread and the command; the file time is not kept, so use the ledger for timing. |
+| `<thread>-<verb><n>.exit` | 130 | The exit code of one engine command the operator launched (`run`, `resume`, `stop`), as one number. The file name gives the thread and the command; the file time is not kept, so use the ledger for timing. |
 
 ## What was changed in the copies
 
@@ -77,13 +90,13 @@ The files are raw: original file names, original line format, no field dropped, 
 2. The machine host name becomes the machine id (`pi5-a`). It occurs in `machine.json` as `label`.
 3. A `.jsonl` file that was being appended to during the copy is cut at its last complete line.
 
-For `pi5-a` this was 2,643 replacements. `MANIFEST.json` records the sha256 of each file as published, after these edits.
+For `pi5-a` this was 4,547 replacements at the refresh (2,643 at the first collection). The refresh left out no file and dropped none that was published before. `MANIFEST.json` records the sha256 of each file as published, after these edits.
 
 Kept as written: `machine_id` (a random UUID made by the engine), `user` in the stats rows (the git author name of the machine, already public in this repository's commits), branch names, commit ids, issue and pull request URLs of this public repository, and repository-relative paths.
 
 ## What is not here, and why
 
-These sources exist on `pi5-a` and were left out on purpose. They hold prompt text, model output, judge prose, operator feedback or command output, and nobody has reviewed that text for publication.
+These sources exist on `pi5-a` and were left out on purpose. The file counts and sizes in the table were measured at the first collection (2026-11-27) and have grown since; the policy is the same. They hold prompt text, model output, judge prose, operator feedback or command output, and nobody has reviewed that text for publication.
 
 | source | files | size | why |
 |---|---|---|---|

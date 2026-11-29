@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "session_key": "code.1.step",
+  "kind": "step",
+  "unit": "code",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 87,
+  "peak_context": 128760,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 69546,
+  "files_reread": 0,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 15,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.758
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 26,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.75
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 6,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.258
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 10,
+      "failures": 2,
+      "refused": 2,
+      "duration_s": 76.975
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 3,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.102
+    }
+  },
+  "declared_unused": [
+    "list"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "9e6164efad58e5f6",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 46,
+      "last_turn": 50
+    },
+    {
+      "tool": "Edit",
+      "target": "9e6164efad58e5f6",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 77,
+      "last_turn": 81
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 2,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "277698da3cc3c8d4",
+    "4d1a104ccc8afa09",
+    "82f7e5ee12ed0439",
+    "83f6104ef747b0e0",
+    "a471555b40aa13ca",
+    "b3a1168e1e5ceb4c",
+    "c64b39ee1de11f87",
+    "d63caf4c3896d5da",
+    "ecf76b8e757f4e2c"
+  ],
+  "_wrote": [
+    "092e2e7b5719ee99",
+    "43dfcb41f812f556",
+    "4d1ab4326c03463c",
+    "51b7ffd45724b783",
+    "69c0a87b55303301",
+    "74f0d3dea9074cee",
+    "bd7e2d0f4888b56f",
+    "e7649d2075bbc73c"
+  ]
+}

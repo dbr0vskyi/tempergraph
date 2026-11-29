@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.judge",
+  "kind": "judge",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "~/projects/tempergraph/.tempergraph/runs/temperspec/i208/sessions/discovery.1.judge/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-11-27T10:13:43.179Z",
+  "ended_at": "2026-11-27T10:14:14.011Z",
+  "session_id": "321a67e2-ed56-43ec-98bd-12304a098bbc",
+  "model": "claude-sonnet-5-5",
+  "pgid": 3735053,
+  "cli_version": "2.1.332"
+}

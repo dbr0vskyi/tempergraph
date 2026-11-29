@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "on": false,
+  "remote": "origin",
+  "state": "finished",
+  "branch": "tempergraph/state/temperspec/i208",
+  "seq": 447,
+  "commit": "05eb895fab0197a4f80a31278345b7afc652f2bb",
+  "lease": null,
+  "error": null,
+  "takeover": false
+}

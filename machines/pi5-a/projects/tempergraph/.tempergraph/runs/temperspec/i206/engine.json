@@ -6,7 +6,7 @@
   },
   "last_on": {
     "engine_version": "0.2.0",
-    "engine": "0.2.0-40769494cb1b"
+    "engine": "0.2.0-27f1e129480f"
   },
   "pinned": null,
   "history": [
@@ -38,6 +38,30 @@
       "engine_version": "0.2.0",
       "engine": "0.2.0-40769494cb1b",
       "workflow_version": "0.1.0+010f9dbc8f72",
+      "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+      "checkpoint_format": 1,
+      "started_at": "2026-11-27T05:53:44.749Z"
+    },
+    {
+      "engine_version": "0.2.0",
+      "engine": "0.2.0-19b7f5366949",
+      "workflow_version": "0.1.0+590ff4f3b9e5",
+      "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+      "checkpoint_format": 1,
+      "started_at": "2026-11-27T07:55:07.457Z"
+    },
+    {
+      "engine_version": "0.2.0",
+      "engine": "0.2.0-19b7f5366949",
+      "workflow_version": "0.1.0+590ff4f3b9e5",
+      "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+      "checkpoint_format": 1,
+      "started_at": "2026-11-27T07:56:13.827Z"
+    },
+    {
+      "engine_version": "0.2.0",
+      "engine": "0.2.0-27f1e129480f",
+      "workflow_version": "0.1.0+590ff4f3b9e5",
       "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
       "checkpoint_format": 1,
       "units": {
@@ -172,11 +196,11 @@
         },
         "outcome": {
           "kind": "step",
-          "digest": "b304cefa6ffa8bec",
+          "digest": "07bcaee84a4fd1ce",
           "produces": []
         }
       },
-      "started_at": "2026-11-27T05:53:44.749Z"
+      "started_at": "2026-11-27T08:40:04.161Z"
     }
   ]
 }

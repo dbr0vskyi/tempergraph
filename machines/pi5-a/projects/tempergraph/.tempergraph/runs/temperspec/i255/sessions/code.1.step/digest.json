@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "session_key": "code.1.step",
+  "kind": "step",
+  "unit": "code",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 95,
+  "peak_context": 75408,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 50553,
+  "files_reread": 10,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 16,
+      "failures": 1,
+      "refused": 2,
+      "duration_s": 3.012
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 20,
+      "failures": 2,
+      "refused": 2,
+      "duration_s": 1647.414
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 5,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.462
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 5,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.338
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.095
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.154
+    }
+  },
+  "declared_unused": [],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [
+    {
+      "first_turn": 34,
+      "last_turn": 93,
+      "minutes": 47.0,
+      "tokens": 312
+    }
+  ],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 8,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "10b01d26896311d4",
+    "3bb925f1297f8c7e",
+    "3d91dbb944ad6416",
+    "8071378d6ddda733",
+    "833b1626eebd1447",
+    "c769c078970bf538",
+    "d061eb25c1e0ddf0",
+    "d7ec895615e0a19c",
+    "daca8fac0441dadd",
+    "e30efc6a1554d729",
+    "eb238d854fa923ab"
+  ],
+  "_wrote": [
+    "7840aec4effbf12d",
+    "851bf3aaec1b4852",
+    "aa1e0720afa69b0e",
+    "c5d5c407ac2dddd5",
+    "e595a2d4d62653a7"
+  ]
+}

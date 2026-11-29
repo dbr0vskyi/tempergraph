@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "on": true,
+  "remote": "origin",
+  "state": "pushed",
+  "branch": "tempergraph/state/temperspec/i278a",
+  "seq": 231,
+  "commit": "d2993b2b24fa5e981d0253d0e57dfa00865b7b11",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 1608508,
+    "since": "2026-11-29T15:45:25.142Z"
+  },
+  "error": null,
+  "takeover": false
+}

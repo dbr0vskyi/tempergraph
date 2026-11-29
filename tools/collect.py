@@ -19,6 +19,12 @@ A file is left out, and named in the report, when it fails a guard:
   - a home prefix that is still present after the substitution;
   - a size over 50 MB.
 
+Nothing is aggregated. The one count the collector adds is in MANIFEST.json,
+``machines.<id>.standin_rows``: per home stats file, how many rows belong to
+stand-in runs of the engine's verification command (``thread_id`` contains
+``STANDIN``; issue #286). Those rows stay in the raw file; exclude them by that
+pattern for figures about real runs.
+
 Example (the call that produced machines/pi5-a):
 
   python3 tools/collect.py --machine-id pi5-a --home ~ \
@@ -81,6 +87,11 @@ SECRET_PATTERNS = [
 SECRET_RE = re.compile("|".join("(?:%s)" % p for p in SECRET_PATTERNS), re.I)
 NEVER = ("credentials", "hosts.yml", ".env", "request_key", "id_rsa", "id_ed25519", ".pem", ".key")
 MAX_BYTES = 50 * 1024 * 1024
+# Rows that the engine's own verification command wrote into the home stats
+# files for its stand-in runs (issue #286). They are kept in the raw files and
+# only counted here, so a reader knows how many rows to exclude.
+STANDIN_MARK = "STANDIN"
+STANDIN_EXCLUDE = "drop rows whose thread_id contains 'STANDIN' (all of them have repo == 'standin-repo')"
 
 
 def text_problem(value, where=""):
@@ -163,7 +174,7 @@ def main(argv=None):
     sources += [(p, STORE_PATTERNS, "state-root") for p in roots]
     sources += [(os.path.realpath(os.path.expanduser(p)), OPS_PATTERNS, "ops") for p in a.ops_dir]
 
-    entries, skipped, n_subs = [], [], 0
+    entries, skipped, n_subs, standin = [], [], 0, {}
     prefix_res = [re.compile(re.escape(p.encode())) for p in prefixes] + [re.compile(rb"/home/|/Users/")]
     for root, patterns, kind in sources:
         if not os.path.isdir(root):
@@ -216,6 +227,9 @@ def main(argv=None):
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 with open(dest, "wb") as fh:
                     fh.write(data)
+            if kind == "home" and pattern.startswith("stats/"):
+                marked = sum(1 for doc in docs if STANDIN_MARK in str(doc.get("thread_id", "")))
+                standin[dest_rel] = {"rows": len(docs), "standin_rows": marked, "other_rows": len(docs) - marked}
             entries.append({
                 "path": dest_rel,
                 "bytes": len(data),
@@ -239,6 +253,15 @@ def main(argv=None):
         "bytes": sum(e["bytes"] for e in entries),
         "substitutions": n_subs,
         "left_out": [{"source": s, "reason": r} for s, r in skipped],
+        "standin_rows": {
+            "note": "Rows written by the engine's verification command for stand-in runs, not real runs. "
+                    "They are kept in the raw files.",
+            "issue": "https://github.com/dbr0vskyi/tempergraph/issues/286",
+            "exclude": STANDIN_EXCLUDE,
+            "field": "thread_id",
+            "pattern": STANDIN_MARK,
+            "files": standin,
+        },
     }
     if not a.dry_run:
         with open(manifest_path, "w") as fh:
@@ -254,6 +277,8 @@ def main(argv=None):
     for k in sorted(by):
         print("%6d files %10d bytes %8d lines  %s" % (*by[k], k))
     print("total: %d files, %d bytes, %d substitutions" % (len(entries), sum(e["bytes"] for e in entries), n_subs))
+    for k in sorted(standin):
+        print("stand-in rows (not real runs, kept): %d of %d  %s" % (standin[k]["standin_rows"], standin[k]["rows"], k))
     for s, r in skipped:
         print("LEFT OUT %s: %s" % (s, r), file=sys.stderr)
     return 0

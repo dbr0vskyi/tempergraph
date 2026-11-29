@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "on": false,
+  "remote": "origin",
+  "state": "finished",
+  "branch": "tempergraph/state/temperspec/i124a",
+  "seq": 294,
+  "commit": "ed1207f7ffc676364a8079109d7e38c9ecf5475e",
+  "lease": null,
+  "error": null,
+  "takeover": false
+}

@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.step",
+  "kind": "step",
+  "unit": "discovery",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 243,
+  "peak_context": 304873,
+  "turns_over_200k": 107,
+  "tokens_before_first_write": 215265,
+  "files_reread": 9,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 44,
+      "failures": 1,
+      "refused": 2,
+      "duration_s": 2.393
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 14,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.28
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 92,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 6.213
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 14,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.621
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.099
+    }
+  },
+  "declared_unused": [
+    "web_fetch",
+    "web_search"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "749379bd3f123647",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 141,
+      "last_turn": 150
+    },
+    {
+      "tool": "Edit",
+      "target": "749379bd3f123647",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 184,
+      "last_turn": 187
+    },
+    {
+      "tool": "Edit",
+      "target": "749379bd3f123647",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 228,
+      "last_turn": 232
+    }
+  ],
+  "idle_spans": [
+    {
+      "first_turn": 3,
+      "last_turn": 141,
+      "minutes": 13.4,
+      "tokens": 594
+    }
+  ],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 1,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [],
+  "_wrote": [
+    "9896071a7867ba9b",
+    "9e8aaad4a6ffb6dd"
+  ]
+}

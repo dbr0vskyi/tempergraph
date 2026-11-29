@@ -1,0 +1,123 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.step",
+  "kind": "step",
+  "unit": "discovery",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 315,
+  "peak_context": 542619,
+  "turns_over_200k": 237,
+  "tokens_before_first_write": 414924,
+  "files_reread": 23,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 70,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 10.795
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 8,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.627
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 84,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 11.027
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 2,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.243
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 14,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.311
+    }
+  },
+  "declared_unused": [
+    "web_fetch",
+    "web_search"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Read",
+      "target": "1561e703fca8a753",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 19,
+      "last_turn": 21
+    },
+    {
+      "tool": "Read",
+      "target": "a8f3950d18c288ae",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 41,
+      "last_turn": 48
+    },
+    {
+      "tool": "Read",
+      "target": "1dfaba6366d0a464",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 159,
+      "last_turn": 162
+    },
+    {
+      "tool": "Edit",
+      "target": "18cff584cbf8c9b2",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 212,
+      "last_turn": 220
+    },
+    {
+      "tool": "Edit",
+      "target": "18cff584cbf8c9b2",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 275,
+      "last_turn": 278
+    }
+  ],
+  "idle_spans": [
+    {
+      "first_turn": 3,
+      "last_turn": 209,
+      "minutes": 20.7,
+      "tokens": 810
+    }
+  ],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [],
+  "_wrote": [
+    "71e4100c295aa724",
+    "80387f3d9c2974bb",
+    "8b9c0a2efb05b617"
+  ]
+}

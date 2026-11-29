@@ -1,0 +1,3 @@
+{"ts": "2026-11-29T16:33:14.406Z", "kind": "loop_started", "ticket": "3e2eafbe092e4cf1", "lenses": {"friction": false, "outcome": false}, "findings": 0, "trigger": null, "fingerprints": [], "held": false}
+{"ts": "2026-11-29T16:33:14.421Z", "kind": "review_planned", "reason": "dev", "depth": "none", "targets": [], "skipped": [], "estimate_tokens": 0, "cap_usd": 0.0075, "setting": "full"}
+{"ts": "2026-11-29T16:33:14.422Z", "kind": "loop_summary", "thread": "release-notes/STANDIN-1", "recorded": 0, "filed": 0, "top": [], "review_failed": {}, "capped": 0, "issue_cap": 3, "filing": "file", "filing_source": "default"}

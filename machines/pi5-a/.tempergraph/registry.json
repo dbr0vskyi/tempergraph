@@ -3,42 +3,45 @@
   "workflows": [
     {
       "kind": "local",
-      "path": "~/projects/tempergraph.worktrees/temperspec--i204/plugins/doc-refresh-tgraph",
-      "last_checked_at": "2026-11-27T06:43:42.881Z",
-      "version": "0.1.0",
-      "workflow_version": "0.1.0+aa2fa1bddfdf",
+      "path": "~/projects/tempergraph/plugins/doc-refresh-tgraph",
+      "last_checked_at": "2026-11-29T17:17:07.358Z",
+      "version": "0.1.1",
+      "workflow_version": "0.1.1+062e5780718f",
       "requirements_digest": "e3b0c44298fc1c14",
       "state": "ok",
       "name": "doc-refresh",
-      "registered_at": "2026-11-27T05:05:53.708Z",
+      "registered_at": "2026-11-27T07:31:20.159Z",
       "engine_pin": null,
-      "installed_into": []
+      "installed_into": [],
+      "outcome_revision": 2
     },
     {
       "kind": "local",
-      "path": "~/projects/tempergraph.worktrees/temperspec--i204/plugins/release-notes-tgraph",
-      "last_checked_at": "2026-11-27T06:43:42.980Z",
-      "version": "0.1.0",
-      "workflow_version": "0.1.0+c8134f3b40f0",
+      "path": "~/projects/tempergraph/plugins/release-notes-tgraph",
+      "last_checked_at": "2026-11-29T17:17:08.955Z",
+      "version": "0.1.1",
+      "workflow_version": "0.1.1+335f13ccddc1",
       "requirements_digest": "e3b0c44298fc1c14",
       "state": "ok",
       "name": "release-notes",
-      "registered_at": "2026-11-27T05:05:57.036Z",
+      "registered_at": "2026-11-27T07:31:21.744Z",
       "engine_pin": null,
-      "installed_into": []
+      "installed_into": [],
+      "outcome_revision": 2
     },
     {
       "kind": "local",
       "path": "~/projects/tempergraph/plugins/temperspec-tgraph",
-      "last_checked_at": "2026-11-27T06:43:44.585Z",
-      "version": "0.1.0",
-      "workflow_version": "0.1.0+590ff4f3b9e5",
+      "last_checked_at": "2026-11-29T17:17:03.854Z",
+      "version": "0.2.0",
+      "workflow_version": "0.2.0+b2813614bf52",
       "requirements_digest": "e3b0c44298fc1c14",
       "state": "ok",
       "name": "temperspec",
       "registered_at": "2026-11-25T21:10:30.445Z",
       "engine_pin": null,
-      "installed_into": []
+      "installed_into": [],
+      "outcome_revision": 31
     }
   ]
 }
