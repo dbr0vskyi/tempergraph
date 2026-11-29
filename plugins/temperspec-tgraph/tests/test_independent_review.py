@@ -602,6 +602,19 @@ NOTE = ("# Triage: I-1\n\n## Task\n\nA task.\n\n## Acceptance criteria\n\n1. A t
         "## Owner decisions\n\nNone\n\n## Route\n\n- Deliver: code\n- Route: {route}\n{change}")
 QUICK_CHANGE = ("\n## Change\n\n- Files: `src/app.py`\n- Tests: `tests/test_app.py`\n- Verify: `git --version`\n"
                 "- Specs: None\n")
+
+
+def spec_path(i: int) -> str:
+    return f"docs/specs/quick-{i}.spec.md"
+
+
+def quick_change(spec_files: int = 0) -> str:
+    """The Change section of a quick note: the files, the test, the command and the `Specs:` line naming each spec
+    (with the ids its edit adds) or `None`."""
+    if not spec_files:
+        return QUICK_CHANGE
+    named = ", ".join(f"`{spec_path(i)}` (QK{i}-B1, QK{i}-AC1)" for i in range(1, spec_files + 1))
+    return QUICK_CHANGE.replace("- Specs: None", f"- Specs: {named}")
 PLAN_TEXT = "PLAN-SENTINEL a plan the reader may never see"
 HANDOFF_TEXT = "HANDOFF-SENTINEL a hand-off the reader may never see"
 REPORT_TEXT = "REPORT-SENTINEL a code report the reader may never see"
@@ -625,7 +638,8 @@ class Stand:
     """A stand-in executor that answers by the unit of the session key. `reviews` holds the lines the reader writes
     under `Findings` in each of its sessions, in order; the last holds for every session after it."""
 
-    def __init__(self, route: str = "plan", reviews: list[list[str]] | None = None, back_to_triage: bool = False) -> None:
+    def __init__(self, route: str = "plan", reviews: list[list[str]] | None = None, back_to_triage: bool = False,
+                 quick_spec_files: int = 0) -> None:
         from tempergraph.executors.standins import standin
 
         self.inner = standin("claude")
@@ -633,6 +647,7 @@ class Stand:
         self.route = route
         self.reviews = reviews if reviews is not None else [["None"]]
         self.back_to_triage = back_to_triage
+        self.quick_spec_files = quick_spec_files
         self.sessions: list[dict[str, Any]] = []
         self.readers: list[dict[str, str]] = []
 
@@ -656,7 +671,8 @@ class Stand:
         if unit == "triage":
             route = "quick" if self.back_to_triage and self.units().count("triage") == 1 else self.route
             put(f"docs/tasks/{TASK}.triage.md",
-                NOTE.replace("{route}", route).replace("{change}", QUICK_CHANGE if route == "quick" else ""))
+                NOTE.replace("{route}", route).replace(
+                    "{change}", quick_change(self.quick_spec_files) if route == "quick" else ""))
             return answer(f"Triaged.\nARTIFACT triage_note: docs/tasks/{TASK}.triage.md\n"
                           f"ARTIFACT gaps: {'none' if route == 'quick' else 'some'}\nARTIFACT route: {route}",
                           session_id=f"s-{n}")
@@ -668,7 +684,18 @@ class Stand:
             return answer(f"Planned.\nARTIFACT plan: docs/plans/{TASK}.plan.md\nARTIFACT complexity: simple",
                           session_id=f"s-{n}")
         if unit == "code":
+            if self.quick_spec_files > 2 and self.back_to_triage and self.units().count("triage") == 1 \
+                    and self.units().count("code") >= 2:  # told by the gate that the quick lane is too small for it
+                return answer("The task is larger than the quick lane.\n"
+                              "UPSTREAM triage: the task is larger than the quick lane", session_id=f"s-{n}")
             put("src/app.py", "".join(f"value_{n} = {i}\n" for i in range(1, 9)))
+            quick = self.route == "quick" or (self.back_to_triage and self.units().count("triage") == 1)
+            if quick and self.quick_spec_files:  # the quick lane's small spec edit, and the test of the change
+                put("tests/test_app.py", f"def test_app_{n}() -> None:\n    assert True\n")
+                for i in range(1, self.quick_spec_files + 1):
+                    old = (work / spec_path(i)).read_text(encoding="utf-8") if (work / spec_path(i)).is_file() else ""
+                    put(spec_path(i), old + f"\n### QK{i}-B1 Added\nWHEN asked, THE app SHALL answer\n\n"
+                        f"- QK{i}-AC1 (QK{i}-B1): the app answers\n")
             put(f"docs/tasks/{TASK}.report.md", f"# Code report\n\n{REPORT_TEXT}\n")
             return answer(f"Coded. {ACCOUNT}\nARTIFACT code_report: docs/tasks/{TASK}.report.md\n"
                           "ARTIFACT tests_passed: yes", session_id=f"s-{n}")
