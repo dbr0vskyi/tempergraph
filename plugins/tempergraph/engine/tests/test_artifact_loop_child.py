@@ -531,7 +531,7 @@ def _done(public: list[dict[str, Any]]) -> dict[str, Any]:
 def _evidence(root: Path, task: str, observations: list[dict[str, Any]]) -> None:
     from tempergraph.improve import artifact
 
-    p = artifact.evidence_path(root, "demo", task)
+    p = artifact.review_file(root, "demo", task)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps({"schema_version": 1, "thread": f"demo/{task}", "base_commit": "a", "end_commit": "b",
                              "view_chars": 10, "left_out": [], "none_found": False, "observations": observations}))

@@ -144,7 +144,7 @@ def ask(ex: Any, root: Path, wf: str, task: str, prompt: str, alias: str, effort
     return review._ask(ex, root, wf, task, "artifact", prompt, {}, alias, effort)
 
 
-def evidence_path(root: Path, workflow: str, task: str) -> Path:
+def review_file(root: Path, workflow: str, task: str) -> Path:
     return run_dir(root, workflow, task) / "evidence" / "artifact-review.json"  # ALN-B18: local only
 
 
@@ -215,7 +215,7 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
     out_of = left_out(text, diff)
     found = observations(block, held=held, standards=standards, statuses=criterion_status(root, wf, task, criteria),
                          criteria=criteria)
-    write_json(evidence_path(root, wf, task),
+    write_json(review_file(root, wf, task),
                {"schema_version": 1, "thread": str(t.get("thread") or f"{wf}/{task}"), "base_commit": base,
                 "end_commit": end, "view_chars": len(text), "left_out": out_of,
                 "none_found": bool(block.get("none_found")), "observations": found})
@@ -240,7 +240,7 @@ def shown(root: Path, workflow: str, task: str) -> dict[str, Any] | None:
     if last.get("kind") != "artifact_review_done":
         return last
     try:
-        doc = json.loads(evidence_path(root, workflow, task).read_text(encoding="utf-8"))
+        doc = json.loads(review_file(root, workflow, task).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         doc = {}
     obs = [o for o in (doc.get("observations") if isinstance(doc, dict) else None) or [] if isinstance(o, dict)]
