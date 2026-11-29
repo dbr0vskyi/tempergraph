@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Most claims check out. spec.rule.md:98 reads 'at most 400 lines and at most 30 KB (30,720 bytes)'. README.md:60 reads 'split by capability, never extended'. test_spec_budget.py:17,27,35 enforce 30*1024 bytes and 400 lines. OVR-AC2 is at overview.spec.md:262. i21b.plan.md:19 reads 'no row may edit it… must first split'. spec-migration.plan.md:53 says to split first. But i270.plan.md:49 (R…",
+      "fix": "Drop or recite the i270.plan.md:49 precedent (the plan's line 14 says the specs already held the behaviours), and keep i21b and spec-migration as the precedent."
+    }
+  ]
+}

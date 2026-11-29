@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Rows 1.2-1.5 are in their files: settings.py:213 'loop_issue_cap: Entry(RUN, _int(0, 50), 3)'; child.py:116 'issue_cap: int = 3' and :165 '\"issue_cap\": issue_cap'; runner.py:588-589 'cap = values.get(\"loop_issue_cap\")... else 3' and :616 'issue_cap=issue_cap'; test file :67/:81/:96 assert t[\"issue_cap\"] 1/3/3. Row 1.1 is partial: the test asserts the default only via resolve().values (te…",
+      "fix": "Amend plan row 1.1 to match resolve() behaviour (no row for a default key) or make config show list defaults, then align the test"
+    }
+  ]
+}
