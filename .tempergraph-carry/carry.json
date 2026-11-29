@@ -1,14 +1,18 @@
 {
   "schema_version": 1,
-  "engine_version": "0.2.0",
+  "engine_version": "0.3.0",
   "store_layout": 1,
   "checkpoint_format": 1,
   "workflow": "temperspec",
   "task_id": "i274",
   "workflow_version": "0.1.0+b8951a2b99e9",
   "seq": 280,
-  "lease": null,
-  "pushed_at": "2026-11-29T01:57:08.043Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3893601,
+    "since": "2026-11-29T02:16:23.682Z"
+  },
+  "pushed_at": "2026-11-29T02:16:25.230Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "3c0c0b2688c73fd7d42d87852505e7e4beeb17444656dc431906e6dc1be006ef",
