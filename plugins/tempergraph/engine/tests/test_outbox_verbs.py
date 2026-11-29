@@ -124,6 +124,39 @@ def test_icap_ac10_list_marks_an_entry_kept_for_the_cap_and_no_other(repo: Path)
     assert hash_tree(state_root_path(repo)) == before
 
 
+def test_icap_ac10_a_refused_delivery_puts_a_kept_create_back_and_the_listing_drops_the_mark(
+    repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # ICAP-AC10
+    from tempergraph.improve import filing
+    from tempergraph.improve.codehost import LOOP_LABEL, CodeHostError, MemoryCodeHost
+    from tempergraph.improve.filing import Outbox, decide
+
+    from .test_filing import friction
+
+    class Refusing(MemoryCodeHost):
+        refuse = False
+
+        def comment(self, repo: str, number: int, body: str) -> str:
+            if self.refuse:
+                raise CodeHostError("refused")
+            return super().comment(repo, number, body)
+
+    now = datetime.now(UTC)
+    host = Refusing(clock=lambda: now)
+    box = Outbox.at(state_root_path(repo))
+    found = [decide(friction(cause=f"cause_{i}", fingerprint=f"{i:016x}"), [], "team/notes") for i in range(2)]
+    filing.file(found, host, box, issue_cap=1, now=now)  # cause_0 is sent, cause_1 is kept for the cap
+    (kept,) = box.entries()
+    assert kept["capped"] is True
+    assert [e.get("capped") for e in entries_of(repo)] == [True]
+    lines = [ln for ln in kept["body"].splitlines() if ln.startswith("<!-- tempergraph:")]
+    host.create("team/notes", "someone's", "\n".join(lines), [LOOP_LABEL])  # the cause now has an open issue
+    host.refuse = True
+    filing.file([], host, box, issue_cap=1, now=now)
+    (back,) = entries_of(repo)
+    assert back["op"] == "create" and "capped" not in back
+
+
 def _creates(n: int, *, old: int = 0) -> list[dict]:
     rows = [{"op": "create", "repo": "acme/notes", "title": f"loop: cause {i}", "body": f"body {i}",
              "fingerprint": f"fp{i:02d}", "queued_at": _ago(1 + i / 100)} for i in range(n)]
