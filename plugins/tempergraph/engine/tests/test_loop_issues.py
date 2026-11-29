@@ -465,11 +465,12 @@ def test_a_failed_search_of_open_issues_reads_no_closed_issue(tmp_path: Path) ->
     assert len(host.issues) == 1  # ISS-B6: the create is kept, not sent
 
 
-def test_a_dry_run_and_the_outbox_are_unchanged(tmp_path: Path) -> None:  # ISS-AC6, SIL-B6, SIL-B19; AC 1, AC 3
+def test_a_dry_run_and_the_outbox_are_unchanged(tmp_path: Path) -> None:  # ISS-AC6, ICAP-AC11, SIL-B6, SIL-B19; AC 1, AC 3
     host = closed_issue(tmp_path, "not_planned", 10)
-    host.fail_closed = 9
+    host.fail_closed = 9  # a dry run reads the closed list for the count (ICAP-B11)
     (res,) = filed(host, tmp_path, dry_run=True, now=NOW)
-    assert res["op"] == "would_file" and host.fail_closed == 9 and len(host.issues) == 1
+    assert res["op"] == "would_file" and res["capped"] is True and "count_unreadable" in res["note"]
+    assert len(host.issues) == 1
     host = closed_issue(tmp_path, "completed", 10)
     box = Outbox.at(tmp_path / "box")
     flaky = FlakyCreate(issues=host.issues, fail_create=True)

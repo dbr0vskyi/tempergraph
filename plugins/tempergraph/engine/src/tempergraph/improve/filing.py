@@ -8,6 +8,7 @@ from cause codes, counts, ids, versions and the cause's fixed remedy text; no re
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import re
@@ -796,18 +797,25 @@ def _refresh(listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bo
 
 
 def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Sequence[str],
-               listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]]) -> list[dict[str, Any]]:
-    """PBD-B9, PBD-B10: a dry run reads the open loop issues, the other open issues and the comments it needs, never
-    the closed list, and writes nothing: `would_bind` for a cause with exactly one candidate, else `would_file` for
-    each finding, with the note when a read failed twice."""
+               listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]], issue_cap: int = 3,
+               now: datetime | None = None, created: dict[str, int] | None = None) -> list[dict[str, Any]]:
+    """PBD-B9, PBD-B10, ICAP-B11: a dry run reads the open loop issues, the other open issues and the comments it
+    needs, and the closed loop issues only to count a group that would open an issue, and writes nothing: `would_bind`
+    for a cause with exactly one candidate (no create), else `would_file` for each finding, with the note when a read
+    failed twice; a create over the cap, or one whose count cannot be read, adds `capped` `true` (and the note
+    `count_unreadable`)."""
     f = ds[0].candidate.finding
     note: str | None = None
+    created = created if created is not None else {}
+    matched = False
     if (repo, "open") not in listed:
         listed[(repo, "open")] = _read(host, repo, "open")
     opened, failed = listed[(repo, "open")]
     if failed:
         note = "search_failed"
-    elif _match_open(opened or [], fps, key) is None:
+    elif _match_open(opened or [], fps, key) is not None:
+        matched = True  # a comment, not a create: the cap does not bound it
+    else:
         if (repo, "others") not in listed:
             listed[(repo, "others")] = prebinding.read_open(host, repo)
         others, ofailed = listed[(repo, "others")]
@@ -823,27 +831,64 @@ def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps:
             elif len(found.issues) == 1 and found.rule is not None:
                 return [{"op": "would_bind", "cause_key": key, "repo": repo, "number": int(found.issues[0]["number"]),
                          "rule": found.rule}]
+    capped = False
+    if not matched:  # ICAP-B11: the group is one create, counted once
+        counted = _count_today(host, repo, listed, now or datetime.now(UTC))
+        today = None if counted is None else counted + created.get(repo, 0)
+        if today is None or today >= issue_cap:
+            capped = True
+            if today is None:
+                note = f"{note} count_unreadable" if note else "count_unreadable"
+        else:
+            created[repo] = created.get(repo, 0) + 1
     return [{"op": "would_file", "repo": repo, "title": title(x.candidate.finding),
              "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason,
-             **({"note": note} if note else {})} for x in ds]
+             **({"capped": True} if capped else {}), **({"note": note} if note else {})} for x in ds]
 
 
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
-         issue_cap: int = 3) -> list[dict[str, Any]]:
+         issue_cap: int = 3, home: Path | None = None) -> list[dict[str, Any]]:
+    """ICAP-B12: a filing works under one lock for each repository it may create in, kept in the engine's home
+    folder (`home`, default the engine's home) and taken in repository order before any read, so the count and the
+    creates of a repository are one step and filings on other repositories do not wait. A lock not got within its
+    wait leaves that repository's lists unread: its count cannot be read and each create is kept (ICAP-B7). A dry
+    run takes no lock. See `_file` for the rest."""
+    if dry_run:
+        return _file(decisions, host, outbox, {}, dry_run=True, now=now, comments_today=comments_today,
+                     issue_cap=issue_cap)
+    from tempergraph.durability import lock
+    from tempergraph.store.layout import home_path
+
+    folder = (home or home_path()) / "locks" / "loop-issue-cap"
+    repos = sorted({d.repo for d in decisions if d.action == "file" and d.repo}
+                   | {str(e.get("repo")) for e in outbox.entries() if e.get("op") == "create" and e.get("repo")})
+    listed: Listed = {}
+    with contextlib.ExitStack() as stack:
+        for repo in repos:
+            try:
+                stack.enter_context(lock.exclusive(folder / (re.sub(r"[^A-Za-z0-9._-]", "-", repo) + ".lock")))
+            except (lock.LockHeld, OSError):
+                listed[(repo, "open")] = (None, True)  # the count cannot be read
+        return _file(decisions, host, outbox, listed, dry_run=False, now=now, comments_today=comments_today,
+                     issue_cap=issue_cap)
+
+
+def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,
+          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
+          issue_cap: int = 3) -> list[dict[str, Any]]:
     """SIL-B2, ISS-B7: the findings of one cause key go to one issue: a comment on the open issue that holds one of
     their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate mutes, completed links a
     possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
     (with `comments_today`, the comments each (repo, number) got on `now`'s UTC day) is not sent and leaves one
     `comment_capped` result; ISS-B9: issues are read from the label list, once per repository and state; a dry run
-    reads the open loop issues, the other open issues and the comments of candidates, never the closed list, and
-    writes nothing (SIL-B6, PBD-B9). ICAP-B3 to ICAP-B7: a create is sent only while the repository's day count (the
+    reads the open loop issues, the other open issues and the comments of candidates, and the closed list to count
+    the creates it shows against the cap, and writes nothing (SIL-B6, PBD-B9, ICAP-B11). ICAP-B3 to ICAP-B7: a create is sent only while the repository's day count (the
     loop issues of the open and closed lists created on `now`'s UTC day, raised by this call's creates) is under
     `issue_cap`; otherwise, or when the count cannot be read, it goes to the outbox marked `capped` and leaves one
     `capped` result."""
     results: list[dict[str, Any]] = []
     now = now or datetime.now(UTC)
-    listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]] = {}
     sent_now: dict[tuple[str, int], int] = {}  # the comments this call has sent, by (repo, issue number)
     created: dict[str, int] = {}  # the creates this call has sent, by repository
     if not dry_run:
@@ -860,7 +905,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     for (repo, key), ds in groups.items():
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
         if dry_run:  # PBD-B9, PBD-B10: the same reads, no write
-            results += _dry_group(host, repo, key, ds, fps, listed)
+            results += _dry_group(host, repo, key, ds, fps, listed, issue_cap, now, created)
             continue
         note = None
         if (repo, "open") not in listed:
