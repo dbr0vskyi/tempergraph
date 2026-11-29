@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: 6.1: test_outbox_verbs.py:113-124 checks create['capped'] is True, 'capped' not in comment, and the hash_tree is unchanged. 6.3: line 110 asserts 'send' in the help text. 6.4: improve.py:444-445 `if e.get(\"capped\") is True: row[\"capped\"] = True`. 6.5: improve.py:124 `osub.add_parser(\"send\", help=\"deliver the waiting entries under the daily issue cap\")` and :125 `_caller(sd)`; the outbox …",
+      "fix": "Row 6.2: add an `improve outbox list` check after the send in test_icap_ac13_send_delivers_under_the_cap_the_settings_give, and a case with no old entry that asserts dropped is 0."
+    }
+  ]
+}
