@@ -98,7 +98,7 @@ def test_every_test_of_this_task_carries_the_id_of_its_criterion() -> None:  # S
         for node in ast.parse("\n".join(lines)).body:
             if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
                 head = "\n".join(lines[node.lineno - 2:node.body[0].lineno - 1])
-                if not re.search(r"\b(SRV|WFM)-AC\d+", head):
+                if not re.search(r"\b(SRV|WFM|HUM)-AC\d+", head):  # HUM-AC19: the stand-in's scripted call is also a fixture of the refused-call class
                     missing.append(f"{file}::{node.name}")
     assert missing == []
 

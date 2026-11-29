@@ -79,6 +79,17 @@ def test_a_loop_with_nothing_to_report_writes_zero_counts(tmp_path: Path) -> Non
     assert (s["recorded"], s["filed"], s["top"]) == (0, 0, [])
 
 
+def test_sil_ac64_a_summary_holds_the_capped_count_and_the_cap(tmp_path: Path) -> None:  # SIL-AC64
+    results = [{"op": "filed"}, {"op": "capped"}, {"op": "capped"}, {"op": "recorded"}]
+    s = loop_summary.build(tmp_path, "demo", "C-1", results, issue_cap=2)
+    assert (s["capped"], s["issue_cap"], s["filed"]) == (2, 2, 1)
+    s = loop_summary.build(tmp_path, "demo", "C-2", [{"op": "filed"}], issue_cap=2)
+    assert (s["capped"], s["issue_cap"]) == (0, 2)
+    s = loop_summary.build(tmp_path, "demo", "C-3", [{"op": "would_file"}, {"op": "would_file", "capped": True}],
+                           issue_cap=0)
+    assert (s["capped"], s["issue_cap"]) == (0, 0)
+
+
 def failed(key: str | None, cls: str | None) -> dict[str, Any]:
     return {"kind": "review_failed", **({} if key is None else {"session_key": key}),
             **({} if cls is None else {"error_class": cls})}

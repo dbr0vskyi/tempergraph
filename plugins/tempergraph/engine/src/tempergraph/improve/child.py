@@ -46,6 +46,14 @@ clock = time.time  # replaceable, so a test runs the wait of SIL-B25 on a fake c
 def filing_clock() -> datetime:
     """The time a ticket files at (ISS-B13 day bound, mute age); replaceable, so a test makes two UTC days."""
     return datetime.now(UTC)
+
+
+def _ticket_cap(t: Mapping[str, Any]) -> int:
+    """ICAP-B2: the ticket's `issue_cap`; 3 when it holds none or a value that is not a whole number from 0 to 50."""
+    v = t.get("issue_cap", 3)
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 50 else 3
+
+
 sleep = time.sleep
 FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.S)
 BRIEF = """You review the friction of one workflow run for a self-improvement loop.
@@ -112,7 +120,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
              dry_run: bool, judge_executor: str, home: Path | None = None, operator_review: str | None = None,
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
-             loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False) -> Path | None:
+             loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False,
+             issue_cap: int = 3) -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
     a `signals` review whose plan has no depth (a clean first-pass stable run) writes none (SIL-B1, SRV-B4)."""
@@ -161,7 +170,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "outcome_calibrated": outcome and has_score(spec, "outcome", root), "at": now_iso(),
               "review": depth, "review_reason": reason, "run_cost_usd": round(float(run_cost_usd or 0.0), 6),
               "units": unit_decls(spec) if depth != "off" else {},
-              "autonomy": level, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome) and depth == "off",
+              "autonomy": level, "issue_cap": issue_cap, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome) and depth == "off",
               "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(spec.package_root) if spec.package_root else None,
@@ -542,7 +551,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         except Exception:  # noqa: BLE001 - best effort (SIL-B1)
             today = None
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
-                              now=filed_at, comments_today=today)
+                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t))
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
         kind = {"filed": "issue_filed", "commented": "issue_commented"}.get(str(r.get("op")), "loop_result")
@@ -567,7 +576,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         from tempergraph.improve import loop_summary
 
         append_jsonl(log, loop_summary.build(root, wf, task, results, filing=t.get("filing"),
-                                                  filing_source=t.get("filing_source")))
+                                                  filing_source=t.get("filing_source"),
+                                                  issue_cap=_ticket_cap(t)))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         pass
     Ledger(path=root / "ledger.jsonl").append({"kind": "loop", "thread_id": thread, "workflow": wf,

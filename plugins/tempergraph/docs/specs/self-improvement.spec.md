@@ -7,6 +7,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 ## Depends on
 
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
+- `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 
 ## Does not own
 
@@ -155,7 +156,7 @@ WHEN the friction judge gave no answer for a friction finding other than those o
 
 ### SIL-B2 De-duplication by cause
 
-WHEN a finding's fingerprint (side, workflow, leading cause, step) matches an open issue's hidden line, or its cause matches the issue's cause line ([ISS-B7](loop-issues.spec.md)), THE loop SHALL add a "seen again" comment instead of a new issue, and retry a failed read of the issues once, then file anyway and record why.
+WHEN a finding's fingerprint (side, workflow, leading cause, step) matches an open issue's hidden line, or its cause matches the issue's cause line ([ISS-B7](loop-issues.spec.md)), THE loop SHALL add a "seen again" comment instead of a new issue, and retry a failed read of the issues once, then keep the create waiting and record why.
 
 - GIVEN an open issue with the same fingerprint WHEN the finding files THEN one comment is added and no issue is created
 

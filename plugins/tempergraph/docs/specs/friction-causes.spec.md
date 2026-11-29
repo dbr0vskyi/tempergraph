@@ -162,6 +162,13 @@ WHEN the loop makes a finding `check_fail:<unit>` from the FAIL checks of that u
 - GIVEN a unit whose check failed and whose run then paused, and whose resumed segment passed the check WHEN the first segment exits THEN its finding holds `recovered` false
 - GIVEN a unit whose check failed and whose gate sent the run back, the check passing in the next visit of the unit WHEN the segment exits THEN the finding holds `recovered` false
 
+### FRC-B18 A cause reads no text of a finding
+
+WHEN the loop makes a cause from the `check`, `judgement` and `pause` records of a run THE loop SHALL read from them only ids, words and counts, and from a `check` record's `evidence` only whether it is blank, so that no place, message or fix text of a finding reaches a cause.
+
+- GIVEN a thread paused by a check FAIL marked environmental whose failing finding holds a distinctive word in its message, its place and its fix WHEN the loop makes its findings THEN none of the words is in any of them
+- GIVEN a `check` record whose `evidence` holds a distinctive word WHEN the loop makes its findings THEN the word is in none of them
+
 ## Acceptance criteria
 
 - FRC-AC1 (FRC-B1): A fixture run of two units, each with one step session and one judge session, whose second gate routes `BACK` to the first once leaves a finding on the second unit with cause `trip_back:<first unit>`, count 4, class `fault`, side `workflow` and a remedy that names a gate criterion or a check and neither a prompt nor a step; a third unit after them that had not run before the trip back leaves the count at 4, and an attempt cap that stops the invocation after the trip back leaves it at 0
@@ -181,3 +188,4 @@ WHEN the loop makes a finding `check_fail:<unit>` from the FAIL checks of that u
 - FRC-AC15 (FRC-B15): A fixture ledger row with no `answered` over a failed check, a row with no `item` followed by a pause at the same unit, and a row whose `answered` holds `not recorded` for the fact a cause needs each leave no finding of that cause, and the segment's other findings are made
 - FRC-AC16 (FRC-B16): The cause catalog marks `context_bloat`, `idle_burn`, `retry_same_path` and `check_fail` `rate`, each keeping its class, side and remedy, and marks no other cause, and a test that compares the marked causes with the causes FRC-B16 names fails when a fifth cause is marked
 - FRC-AC17 (FRC-B17): A fixture unit whose check fails once and passes on the retry of its visit leaves `check_fail:<unit>` with `recovered` true in the thread's findings; one whose failure ends in a pause, one whose passing check is at another item, one whose passing check is in the next visit after a trip back and one with a second failure that no passing check follows each leave it false
+- FRC-AC18 (FRC-B18): A fixture thread paused by a check FAIL marked environmental whose failing finding holds one distinctive word in its message, one in its place and one in its fix, and whose check evidence holds a fourth, leaves none of the four words in any finding the loop makes or in any cause code

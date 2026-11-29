@@ -14,7 +14,7 @@ What the engine writes and emits while a run is live, so an observer (the `tempe
 - `council-unit.spec.md`: council unit
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `feedback-and-judge-reliability.spec.md`: feedback labels and judge reliability
-- `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14)
+- `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14); the guard facts and refused tools of a pause (HUM-B23 to HUM-B26)
 - `judge-and-verdict.spec.md`: the judgement record says that a re-read ran (JDG-B23)
 - `judge-calibration.spec.md`: judge calibration and acceptance
 - `judge-model-by-risk.spec.md`: judge model by risk
@@ -83,16 +83,18 @@ WHEN `run_started` has been written on start, each resume and a rerun THE engine
 
 ### EVT-B12 Units, sessions, checks and judgements
 
-WHEN a unit's step node is entered (each visit, a trip back included), an executor's `session_started` event arrives, a deterministic check finishes, or a judgement block is parsed before the gate derives the verdict THE engine SHALL write `unit_entered` (`visit`, `entered_from` one of `start`, `proceed`, `retry`, `back:<unit>`, `rewind:<unit>`, `rerun`, `resume`, and `head_commit` and `dirty` for a git workspace); `session_opened` (session kind one of step, retry, judge, judge_reask, judge_reread, grouping, member, member_reask, chair, executor, alias, bound model, `session_id`, `transcript`, `pgid` on POSIX else null); `check` (`result` `PASS`, `MAYBE` or `FAIL`, `environmental`, `untracked_only`, `duration_s`, local `output_path`, `evidence` clipped to 200 characters and scrubbed); and `judgement` (per criterion `{n, id?, status}` with no evidence text, `met`, `total`, `blockers`, `confidence` and its source, `gap`, `reread` when a re-read ran ([JDG-B23](judge-and-verdict.spec.md)), and the binding's `brief_digest` and `criteria_digest`, [FBK](feedback-and-judge-reliability.spec.md), [JCL](judge-calibration.spec.md)).
+WHEN a unit's step node is entered (each visit, a trip back included), an executor's `session_started` event arrives, a deterministic check finishes, or a judgement block is parsed before the gate derives the verdict THE engine SHALL write `unit_entered` (`visit`, `entered_from` one of `start`, `proceed`, `retry`, `back:<unit>`, `rewind:<unit>`, `rerun`, `resume`, and `head_commit` and `dirty` for a git workspace); `session_opened` (session kind one of step, retry, judge, judge_reask, judge_reread, grouping, member, member_reask, chair, executor, alias, bound model, `session_id`, `transcript`, `pgid` on POSIX else null); `check` (`result` `PASS`, `MAYBE` or `FAIL`, `environmental`, `untracked_only`, `duration_s`, local `output_path`, `evidence` as EVT-B28 gives it); and `judgement` (per criterion `{n, id?, status}` with no evidence text, `met`, `total`, `blockers`, `confidence` and its source, `gap`, `reread` when a re-read ran ([JDG-B23](judge-and-verdict.spec.md)), and the binding's `brief_digest` and `criteria_digest`, [FBK](feedback-and-judge-reliability.spec.md), [JCL](judge-calibration.spec.md)).
 
 - GIVEN a judgement with evidence text WHEN its record is written THEN it holds statuses and ids and no evidence
 - GIVEN an attempt whose judge ran a re-read for two criteria WHEN its `judgement` record is read THEN `reread` names those two criteria
 
 ### EVT-B13 Ladders, risk, budgets, pauses and scripts
 
-WHEN a gate chooses the rung of a unit's next attempt ([LAD](effort-ladder-and-model-escalation.spec.md)), a judge with a risk rule resolves its level ([JRK](judge-model-by-risk.spec.md)), a budget counter is charged ([BUD](budgets-and-failures.spec.md)), a gate interrupts for a person, a script of a script unit or hybrid step ends ([SCR](script-units-and-hybrid-steps.spec.md)), or a council round's barrier closes ([CNL](council-unit.spec.md)) THE engine SHALL write `ladder_decision` (unit, item, attempt, `rung`, `effort`, `alias`, `source`, `evidence` kind and criterion ids, `held_by`, `offered`); `judge_risk` (unit, item, attempt, `level`, `would_choose`, `signals`, `chosen_by`, `alias`, `effort`, `fault`); `budget` (counter name, used, limit, cause); `pause` (pause kind, `reason`, `question` clipped and scrubbed, artifact keys to review, decision words, resume command, and `tool_access[]` of `{name, capability, class}` for cause `tool_access`); `script` (unit, name, phase `unit`, `before` or `after`, command prefix or null for a callable, exit code, `duration_s`, `cached`, `environmental`); and `council_round` (round, members answered, spoiled, missing, `changed` count, label order).
+WHEN a gate chooses the rung of a unit's next attempt ([LAD](effort-ladder-and-model-escalation.spec.md)), a judge with a risk rule resolves its level ([JRK](judge-model-by-risk.spec.md)), a budget counter is charged ([BUD](budgets-and-failures.spec.md)), a gate interrupts for a person, a script of a script unit or hybrid step ends ([SCR](script-units-and-hybrid-steps.spec.md)), or a council round's barrier closes ([CNL](council-unit.spec.md)) THE engine SHALL write `ladder_decision` (unit, item, attempt, `rung`, `effort`, `alias`, `source`, `evidence` kind and criterion ids, `held_by`, `offered`); `judge_risk` (unit, item, attempt, `level`, `would_choose`, `signals`, `chosen_by`, `alias`, `effort`, `fault`); `budget` (counter name, used, limit, cause); `pause` (pause kind, `reason`, `question` clipped and scrubbed, artifact keys to review, decision words, resume command, `tool_access[]` of `{name, capability, class}` with `path_class` and `prefix` where they apply for cause `tool_access`, and `guard` for a reason that begins `guard:`, HUM-B23 to HUM-B26); `script` (unit, name, phase `unit`, `before` or `after`, command prefix or null for a callable, exit code, `duration_s`, `cached`, `environmental`); and `council_round` (round, members answered, spoiled, missing, `changed` count, label order).
 
-- GIVEN a pause for cause `tool_access` WHEN its record is written THEN it carries `tool_access[]` with name, capability and class
+- GIVEN a pause for cause `tool_access` WHEN its record is written THEN it carries `tool_access[]` with name, capability and class, and `path_class` or `prefix` where they apply
+- GIVEN a pause on a judgement the guard discarded WHEN its record is written THEN it carries `guard` as the payload does
+- GIVEN a pause whose blockers hold a distinctive word WHEN its record is written THEN no field of the record holds the word
 
 ### EVT-B14 Findings and outcome
 
@@ -126,6 +128,13 @@ WHEN a gate pauses for a usage limit ([HUM-B14](gate-and-human.spec.md)) THE eng
 - GIVEN a pause for a usage limit with a reported reset instant WHEN its `pause` record is read THEN `reason` is `usage_limit` and `usage_limit_resets_at` is that instant
 - GIVEN a pause for a usage limit whose executor reported no reset instant WHEN its `pause` record is read THEN `usage_limit_resets_at` is null
 - GIVEN a pause for an approval WHEN its `pause` record is read THEN it has no `usage_limit_resets_at`
+
+### EVT-B28 The evidence of a check record
+
+WHEN a deterministic check finishes THE engine SHALL write the `evidence` of its `check` record as the first line of the check's evidence, scrubbed and kept whole up to 1000 characters (a longer line is cut to 1000 characters ending in `…`), followed by the check's evidence as one scrubbed line clipped to 200 characters.
+
+- GIVEN a check whose first evidence line is 600 characters long and whose evidence holds a second line WHEN its `check` record is written THEN `evidence` begins with the 600 characters of the first line
+- GIVEN a check whose first evidence line is 1500 characters long WHEN its `check` record is written THEN `evidence` begins with 1000 characters of it, the last being `…`
 
 ### EVT-B17 Activity journal
 
@@ -232,6 +241,8 @@ WHEN the activity journal cannot be written, the ledger row or the exit file can
 - EVT-AC9 (EVT-B26): A scripted-executor run whose step session ends not ok with `usage_limit` true writes an `agent_run` record with `usage_limit` true and the reported `usage_limit_resets_at`, and the `agent_run` record of a session that ends ok has `usage_limit` false and `usage_limit_resets_at` null
 - EVT-AC10 (EVT-B27): The `pause` record of a scripted-executor run paused for a usage limit holds `usage_limit_resets_at` equal to the reported reset, null when none was reported, and the `pause` record of an approval holds no such key
 - EVT-AC11 (EVT-B10): A fixture thread of a workflow that declares `loop_dry_run` `true` holds `dry_run` on the `run_started` of its first segment and none on the one of a segment resumed with `--no-dry-run`, and a fixture thread whose value is `false` holds none on any
+- EVT-AC12 (EVT-B28, EVT-B12): A fixture check whose first evidence line is 600 characters leaves a `check` record in the run log whose `evidence` begins with that line whole, one whose first line is 1500 characters leaves a lead of 1000 characters ending in `…`, and the same holds for the check of a script unit's gate and for the joined check of a map
+- EVT-AC13 (EVT-B13): The `pause` record of a fixture session with one read refused outside the workspace holds an entry of class `outside_workspace` and `path_class` `outside` and no path, that of a fixture judge that called a tool outside its view set holds the `guard` of its payload, and no field of the record of a pause whose blockers hold a planted word holds the word
 
 ## Open questions
 

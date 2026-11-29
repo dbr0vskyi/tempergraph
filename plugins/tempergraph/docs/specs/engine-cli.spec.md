@@ -52,6 +52,10 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `workflow-upgrade.spec.md`: workflow upgrade
 - `worktree-mode.spec.md`: the worktree verb (WTR-B27)
 
+## Does not own
+
+- Delivering the filing outbox by hand, and the mark a listed entry carries when the daily issue cap kept it: `loop-issue-cap.spec.md`
+
 ## Behaviours
 
 ### CLI-B1 Check before spend
@@ -241,9 +245,9 @@ WHEN `improve outbox clear` is given neither `--all` nor `--fingerprint`, or bot
 
 ### CLI-B26 The help names the outbox actions and the reason words
 
-WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL show the actions `list` and `clear` of the outbox verb, or the option `--reason` with the six words it accepts, respectively.
+WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL show the actions `list`, `clear` and `send` of the outbox verb, or the option `--reason` with the six words it accepts, respectively.
 
-- GIVEN `improve outbox --help` WHEN it runs THEN it exits 0 and names `list` and `clear`
+- GIVEN `improve outbox --help` WHEN it runs THEN it exits 0 and names `list`, `clear` and `send`
 - GIVEN `resume --help` WHEN it runs THEN it names `--reason` and `engine_defect`, `judge_error`, `environment`, `plan`, `request` and `other`
 
 ## Acceptance criteria
@@ -264,7 +268,7 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC11 (CLI-B20): After a fixture loop child that recorded no finding and no observation and whose reviews all failed as `usage_limit` has ended, `attention` shows its thread with the failed reviews counted by error class and `--json` carries `review_failed` in its `loop[]` entry, and a fixture summary with no finding, no observation and no failed review shows nothing
 - CLI-AC12 (CLI-B21): `improve outbox list` on a fixture outbox of a payload that opens an issue, a comment and a reopen prints one entry for each, oldest first and any entry with no queue time last, with its op, repository, title or issue number, fingerprint and age in days and no body, leaves the state root's hash unchanged, and prints no entry for an absent outbox
 - CLI-AC13 (CLI-B22, CLI-B23): `improve outbox clear --fingerprint <fp>` on a fixture outbox removes the entries of that fingerprint and keeps the others, `improve outbox clear --all` removes every entry, and `improve outbox clear` with neither option or with both exits 2 and leaves the outbox as it was
-- CLI-AC15 (CLI-B26): `improve outbox --help` names `list` and `clear`, and `resume --help` names `--reason` and its six words
+- CLI-AC15 (CLI-B26): `improve outbox --help` names `list`, `clear` and `send`, and `resume --help` names `--reason` and its six words
 - CLI-AC20 (CLI-B1): A `run --check` with status `ok` on a workflow package that has N findings of an authoring-warning code carries that code's count as N in `authoring_warnings.counts` and no full text for that code in `warnings`
 - CLI-AC21 (CLI-B1): `run --check` and `run` both refuse a file request missing at the worktree base ref with code `request_missing_at_base`, naming the path and the ref
 

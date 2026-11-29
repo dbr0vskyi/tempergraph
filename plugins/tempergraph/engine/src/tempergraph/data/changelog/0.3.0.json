@@ -102,7 +102,7 @@
       "id": "E0.3.0-9",
       "audience": "workflow",
       "kind": "tightened",
-      "breaking": true,
+      "breaking": false,
       "surface": "spec_field",
       "subject": "units.*.step skills",
       "detect": [],
