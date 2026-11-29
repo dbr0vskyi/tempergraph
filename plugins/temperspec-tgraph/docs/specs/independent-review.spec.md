@@ -40,8 +40,7 @@ WHEN the reader starts THE review unit SHALL hand it the change since the run's 
 
 - GIVEN a run whose commits changed a source file and a test file, edited a spec, deleted a file and wrote a plan, a hand-off and a code report WHEN the reader starts THEN the change it is handed holds the source file, the test file, the spec's edit and the deletion and none of the three documents
 - GIVEN a commit that no step of the run made, between two commits of steps WHEN the reader starts THEN the change holds the files of the commits before it, of that commit and after it
-- GIVEN a review that follows a trip back WHEN the reader starts THEN the change holds the commits of both visits since the run's own base
-- GIVEN a run whose branch merged the head of its base branch, which had changed a file that the run did not WHEN the reader starts THEN neither the change nor the file list holds that file
+- GIVEN a review that follows a trip back, in a run whose branch merged the head of its base branch after the base branch changed a file that the run did not WHEN the reader starts THEN the change holds the commits of both visits since the run's own base, and neither it nor the file list holds that file
 
 ### IRV-B4 The reader is given the acceptance criteria
 
