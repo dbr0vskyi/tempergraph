@@ -1,6 +1,8 @@
 # The offline suite, ruff and mypy of the engine on every pull request and on main (#85).
 # The suite also runs every workflow package's own tests (tests/test_workflow_packages.py).
-# The file also runs the repository's version check on pull requests into main and on pushes to main.
+# The file also runs the repository's version check on pull requests into main and on pushes to main and, on a push to
+# main, creates the annotated tag of each plugin version (.github/tag-versions.py). A run for a pull request is
+# cancelled by a newer commit; a run for main is not, so the tag job of a push is never lost.
 name: CI
 on:
   pull_request:
@@ -11,7 +13,7 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   engine:
     runs-on: ubuntu-latest
@@ -70,3 +72,28 @@ jobs:
         env:
           BEFORE: ${{ github.event.before }}
         run: python .github/check-versions.py --base "$BEFORE" --head "$GITHUB_SHA"
+  # The tags (.github/tag-versions.py): after the version check passes on a push to main, each plugin version that has
+  # no tag gets one on the pushed commit, and a tag is never moved. Only this job may write to the repository, and only
+  # one runs at a time.
+  tags:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: tag-versions
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: |
+          git config --global user.name "tempergraph CI"
+          git config --global user.email "ci@users.noreply.github.com"
+      - run: python .github/tag-versions.py --head "$GITHUB_SHA" --remote origin
