@@ -95,8 +95,9 @@ Issues created through the API, as agents do, use the same section headings as t
    - `python -m pytest tests/<file>.py` for each test file you touched and each one that carries the id of a criterion you changed
    - `ruff check src tests`
    - `mypy`
+   - From the repository root, `python .github/check-versions.py --base "$(git merge-base origin/main HEAD)" --head HEAD` (standard library and git only). It fails a plugin whose shipped content changed without a higher version and its change notes: exit status 1 for a failing plugin, 2 for a revision git does not hold.
 
-   CI (`.github/workflows/ci.yml`) runs the full suite, ruff and mypy on Python 3.11 and 3.12 for every push to a pull request, so you don't have to run the full suite locally. To run it anyway: `python -m pytest`, on up to four workers by default (`-n 0` for one process). Workflow packages' tests run inside the engine's suite. Live checks need `TEMPERGRAPH_LIVE=1` and a signed-in `claude`, and they spend money: say which ones you ran. The pull request still says which live checks you ran.
+   The change notes of a version are `engine/src/tempergraph/data/changelog/<version>.json` for the engine plugin and `changes/<version>.json` at the plugin root for every other plugin. CI (`.github/workflows/ci.yml`) runs the full suite, ruff and mypy on Python 3.11 and 3.12 for every push to a pull request, so you don't have to run the full suite locally. It also runs the version check on every pull request into `main` and on every push to `main`. To run it anyway: `python -m pytest`, on up to four workers by default (`-n 0` for one process). Workflow packages' tests run inside the engine's suite. Live checks need `TEMPERGRAPH_LIVE=1` and a signed-in `claude`, and they spend money: say which ones you ran. The pull request still says which live checks you ran.
 6. **Commit** with [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): summary`, where the scope is a plugin name.
 7. **Open the pull request** from the template:
    - Write `Closes #<n>` for each issue it finishes.
