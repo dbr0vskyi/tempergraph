@@ -39,3 +39,5 @@ None
 - Files: `src/tool/config.py`
 - Tests: `tests/test_config.py`
 - Verify: `git --version`
+
+<!-- Fixture for AC 2 (three spec files on the Specs line are over the limit). -->

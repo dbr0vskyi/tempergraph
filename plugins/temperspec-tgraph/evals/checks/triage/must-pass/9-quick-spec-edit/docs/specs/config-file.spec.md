@@ -23,3 +23,5 @@ WHEN the tool starts and `tool.toml` does not exist THE tool SHALL exit with cod
 
 - CFG-AC1 (CFG-B1): Started in a folder with no `tool.toml`, the tool prints exactly one line to standard error and the line names `tool.toml`
 - CFG-AC2 (CFG-B2): Started in a folder with no `tool.toml`, the tool exits with code 2
+
+<!-- Fixture for AC 1: the spec file that the gap row of the triage note names. -->

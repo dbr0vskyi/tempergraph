@@ -39,3 +39,5 @@ None
 - Files: `src/tool/config.py`
 - Tests: `tests/test_config.py`
 - Verify: `git --version`
+
+<!-- Fixture for AC 1 (a quick note may carry a findable spec update) and AC 2 (its Specs line is inside the limits). -->
