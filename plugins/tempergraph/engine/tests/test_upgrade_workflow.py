@@ -47,7 +47,7 @@ def test_it_validates_and_is_found_by_its_flag() -> None:  # UWF-AC1
     assert uwf.is_upgrade(cat.specs["upgrade"])  # registered after every package
 
 
-def test_a_direct_start_is_refused(repo: Path) -> None:  # UWF-B5
+def test_a_direct_start_is_refused(repo: Path) -> None:  # UWF-B5, AC 9 (thread id from ENGINE)
     out, err = io.StringIO(), io.StringIO()
     code = main(["run", "upgrade", f"release-notes-{ENGINE}"], cwd=repo, out=out, err=err, signals=({}, True))
     assert code == 2 and "tempergraph upgrade <workflow>" in err.getvalue()
@@ -169,7 +169,7 @@ def started(repo: Path, tmp_path: Path, ex: Any) -> tuple[Path, Path, up.Report,
     return pkg, folder, rep, assist
 
 
-def test_the_owner_proceeds_and_the_model_adjusts(repo: Path, tmp_path: Path) -> None:
+def test_the_owner_proceeds_and_the_model_adjusts(repo: Path, tmp_path: Path) -> None:  # AC 9 (thread id from ENGINE)
     # WUP-AC7 (WUP-B3, WUP-B4, WUP-B15): an owner pause and an assisted edit gated by a judge
     ex = standin("claude", steps=[edits(escalate)], judges=[judge(MET)])
     pkg, folder, rep, assist = started(repo, tmp_path, ex)
