@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What refreshes the files a repository generates, once a run's code step has passed and before anything reads the change: the *regeneration unit*, a unit of the workflow with no session, runs the commands that the repository declares for its generated files (for a workflow package, its stamp, its diagram and its authoring record) when a file they read has changed in the run, and commits what they wrote. A *regeneration* is one entry of the repository's declaration: a command, the inputs it reads and the outputs it writes. A *generated file* is an output of a regeneration. A regeneration is *due* when one of its inputs has changed in the run (RGN-B6). The declaration is the repository's own, in `tempergraph.regenerations.json` at its root, beside the commands file that [repository commands](repository-commands.spec.md) owns ([the decision](../adr/the-regenerations-of-a-repository-are-declared-beside-its-commands.adr.md)). No step's session runs these commands, so no plan row builds a generated file. The independent review ([independent review](independent-review.spec.md)) and the outcome gate ([outcome gate](outcome-gate.spec.md)) read the files the unit wrote. The owner who reads a run's pull request, the maintainers of a repository's generated files and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What refreshes the files a repository generates, once a run's code step has passed and before anything reads the change: the *regeneration unit*, a unit of the workflow with no session, runs the commands that the repository declares for its generated files (for a workflow package, its stamp, its diagram and its authoring record) when a file they read has changed in the run, and commits what they wrote. A *regeneration* is one entry of the repository's declaration: a command, the inputs it reads and the outputs it writes. A *generated file* is an output of a regeneration. A regeneration is *due* when one of its inputs has changed in the run (RGN-B6). A *bookkeeping path* is a file that the declaration lists under `bookkeeping`, or a file inside a folder it lists there, because a rule of the repository changes it with other files, such as the file that holds a version number (RGN-B17). The declaration is the repository's own, in `tempergraph.regenerations.json` at its root, beside the commands file that [repository commands](repository-commands.spec.md) owns ([the decision](../adr/the-regenerations-of-a-repository-are-declared-beside-its-commands.adr.md)). No step's session runs these commands, so no plan row builds a generated file. The independent review ([independent review](independent-review.spec.md)) and the outcome gate ([outcome gate](outcome-gate.spec.md)) read the files the unit wrote. The owner who reads a run's pull request, the maintainers of a repository's generated files and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -15,6 +15,8 @@ What refreshes the files a repository generates, once a run's code step has pass
 
 - How a regeneration that fails reaches the code step, and the pauses of a failure: `regeneration-failures.spec.md`
 - The commands a step's session may run and a plan may list, and the file that declares them: `repository-commands.spec.md`
+- The limits of the quick lane and the route that a quick note takes: `triage.spec.md`
+- The code gate's measure of a quick-lane change, except for bookkeeping paths: `code.spec.md`
 
 ## Behaviours
 
@@ -24,7 +26,7 @@ WHEN a run has passed the code step THE workflow SHALL run the regeneration unit
 
 - GIVEN a run that built its plan at once and passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate
 - GIVEN a run that built its plan one phase at a time and passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate
-- GIVEN a run in the quick lane that passed the code step WHEN it goes on THEN the regeneration unit runs and the outcome gate runs after it, with no review
+- GIVEN a run in the quick lane that passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate
 
 ### RGN-B2 The regeneration unit starts no session
 
@@ -42,11 +44,11 @@ WHEN the regeneration unit starts THE workflow SHALL read the regenerations of t
 
 ### RGN-B4 A declaration that cannot be used pauses the run
 
-WHEN `tempergraph.regenerations.json` exists and is not valid JSON, has a `schema_version` other than 1, or holds a regeneration that lacks a `name`, a `command`, `inputs` or `outputs` THE regeneration unit SHALL pause the run at once, naming the file and what is wrong with it.
+WHEN `tempergraph.regenerations.json` exists and is not valid JSON, has a `schema_version` other than 1, or holds a regeneration that lacks a `name`, a `command`, `inputs` or `outputs`, or has a `bookkeeping` that is not a list of paths THE regeneration unit SHALL pause the run at once, naming the file and what is wrong with it.
 
 - GIVEN a file that is not valid JSON WHEN the unit starts THEN the run pauses, the pause names the file, and no trip back to the code step is made
-- GIVEN a file with `schema_version` 2, or a regeneration that lacks a `command` WHEN the unit starts THEN the run pauses and names what is wrong
-- GIVEN a repository with no `tempergraph.regenerations.json` WHEN the unit starts THEN the run does not pause for the file
+- GIVEN a file with `schema_version` 2, a regeneration that lacks a `command`, or a `bookkeeping` that is a string or a list that holds a number WHEN the unit starts THEN the run pauses and names what is wrong
+- GIVEN a repository with no `tempergraph.regenerations.json`, or a file with no `bookkeeping` WHEN the unit starts THEN the run does not pause for the file
 
 ### RGN-B5 Prepare declares no regeneration
 
@@ -137,12 +139,27 @@ WHEN the plan step and the expand step are briefed THE workflow SHALL tell each 
 - GIVEN the plan prompt WHEN it is read THEN it says that the outcome revision and the digests of a stamp and a diagram are written by the regeneration and never edited by hand
 - GIVEN the expand prompt WHEN it is read THEN it says the same
 
+### RGN-B17 A bookkeeping path is no code file of the quick lane
+
+WHEN a run in the quick lane changes a bookkeeping path, or its triage note names one under `Files:`, THE triage check and the code gate SHALL leave that path out of the count of code files and out of the test that the note names each changed code file.
+
+- GIVEN a declaration that lists the file `VERSION` under `bookkeeping` and a quick-lane note whose `Files:` line names two code files and `VERSION` WHEN the triage check reads the note THEN it counts two code files
+- GIVEN a declaration that lists the file `VERSION` and the folder `notes` under `bookkeeping`, and a quick-lane run that changed its two named code files, `VERSION` and `notes/entry` WHEN the code gate runs THEN it counts two code files and finds no changed file that the note does not name
+- GIVEN the same change and a declaration with no `bookkeeping` list WHEN the code gate runs THEN it counts four code files and finds two changed files that the note does not name
+
+### RGN-B18 A bookkeeping file's lines count toward the quick lane's lines
+
+WHEN the code gate counts the changed lines of a run in the quick lane THE code gate SHALL count the changed lines of a bookkeeping file as it counts those of any other file.
+
+- GIVEN a quick-lane run that changed two named code files and three bookkeeping files, with 120 changed lines in all WHEN the code gate runs THEN it does not fail for the lines
+- GIVEN the same files with 230 changed lines in all WHEN the code gate runs THEN it fails for the lines, naming 230 and the limit
+
 ## Acceptance criteria
 
-- RGN-AC1 (RGN-B1): A fixture run on each arm and one in the quick lane enter the regeneration unit after the code step and before the independent review and the outcome gate, and the quick-lane run enters no review
+- RGN-AC1 (RGN-B1): A fixture run on each arm and one in the quick lane enter the regeneration unit after the code step and before the independent review, and each enters the outcome gate after the review
 - RGN-AC2 (RGN-B2): A fixture run with a scripted executor that counts sessions holds the same count before and after the regeneration unit, for a due regeneration and for none
 - RGN-AC3 (RGN-B3): A fixture declaration of two regenerations is read with the command, the inputs and the outputs of each, in the order the file lists them
-- RGN-AC4 (RGN-B4): A fixture run pauses at the unit, naming the file, for a declaration that is not valid JSON, for one with `schema_version` 2 and for one with a regeneration that lacks a `command`, and does not pause for a repository with no such file
+- RGN-AC4 (RGN-B4): A fixture run pauses at the unit, naming the file, for a declaration that is not valid JSON, for one with `schema_version` 2, for one with a regeneration that lacks a `command` and for one whose `bookkeeping` is not a list of paths, and does not pause for a repository with no such file or for a file with no `bookkeeping`
 - RGN-AC5 (RGN-B5): Prepare writes no `tempergraph.regenerations.json` for a Python repository or for a repository that holds a stamp and a diagram, and leaves an existing one unchanged
 - RGN-AC6 (RGN-B6): A regeneration runs for a changed file inside its input folder and for its changed input file, and does not run for a changed file of another folder or for a name that only begins like its input file
 - RGN-AC7 (RGN-B7): A regeneration whose only changed path is one of its own outputs does not run, and runs when an input that is not an output changed too
@@ -155,6 +172,8 @@ WHEN the plan step and the expand step are briefed THE workflow SHALL tell each 
 - RGN-AC13 (RGN-B13): The evidence of the code gate and of a phase gate lists an output that only the unit's commits changed as written by the regeneration and not among the changed paths, and lists it among them after a step edited it, and a quick-lane run whose change is only the files the triage note names, beside such an output, is not sent back to triage
 - RGN-AC14 (RGN-B14): The plan prompt and the expand prompt each name `tempergraph.regenerations.json` and say that a file listed there as an output gets no task row
 - RGN-AC15 (RGN-B15): The plan prompt and the expand prompt each say that the outcome revision and the digests of a stamp and a diagram are never edited by hand
+- RGN-AC17 (RGN-B17): A fixture quick-lane note that names two code files and a bookkeeping file under `Files:` is counted by the triage check as two code files, a fixture run that changed those two files, a bookkeeping file and a file inside a bookkeeping folder is counted by the code gate as two code files with no unnamed file, and the same run with no `bookkeeping` list is counted as four code files with two unnamed files
+- RGN-AC18 (RGN-B18): A fixture quick-lane run whose bookkeeping files bring its changed lines over the limit fails the code gate for the lines, naming the number and the limit, and the same run under the limit does not fail for the lines
 - [ ] ts-rgn-declaration The repository's declaration of regenerations is absent or usable
 - [ ] ts-rgn-ran Every regeneration whose input the run changed ran to an end
 - [ ] ts-rgn-passed No regeneration failed
