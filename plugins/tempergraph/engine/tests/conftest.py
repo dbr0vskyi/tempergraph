@@ -3,9 +3,11 @@ from __future__ import annotations
 import os
 import re
 import site
+import stat
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -155,6 +157,83 @@ SAMPLE_TEST_FILES = (
 """Five test files from different areas: the sample that the same-result and no-leak tests run on workers."""
 
 
+NORECURSEDIRS_MARK = "TEMPERGRAPH-NORECURSEDIRS "
+
+_NORECURSEDIRS_PROBE = f"""\
+import json
+import sys
+
+import pytest
+
+
+class Probe:
+    def pytest_configure(self, config):
+        print({NORECURSEDIRS_MARK!r} + json.dumps(list(config.getini("norecursedirs"))), flush=True)
+
+    def pytest_collection(self, session):
+        return True
+
+
+root = sys.argv[1]
+pytest.main(["--noconftest", "-p", "no:cacheprovider", "-o", "addopts=", "--rootdir", root, root + "/tests"],
+            plugins=[Probe()])
+"""
+
+
+def package_norecursedirs(root: Path) -> list[str]:
+    """The `norecursedirs` setting pytest takes for the package's own run: the package's, or pytest's default list
+    when it sets none (TST-B14). One probe process in the package root asks pytest and collects nothing."""
+    got = subprocess.run([sys.executable, "-c", _NORECURSEDIRS_PROBE, str(root)], cwd=root, capture_output=True,
+                         text=True, stdin=subprocess.DEVNULL, check=False, timeout=120)
+    for line in got.stdout.splitlines():
+        if line.startswith(NORECURSEDIRS_MARK):
+            import json
+
+            return [str(p) for p in json.loads(line[len(NORECURSEDIRS_MARK):])]
+    raise AssertionError(f"pytest did not report the norecursedirs of {root}:\n{(got.stdout + got.stderr)[-2000:]}")
+
+
+def package_test_files(root: Path) -> list[str]:
+    """The test files (`test_*.py` and `*_test.py`, at any depth, except under a sub-folder that pytest skips by
+    the package's `norecursedirs`) of `root / "tests"`, as sorted POSIX paths relative to that folder, read from the
+    folder at the moment of the call (TST-B14)."""
+    import fnmatch
+
+    folder = root / "tests"
+    if not folder.is_dir():
+        return []
+    found = sorted({p.relative_to(folder).as_posix() for pattern in ("test_*.py", "*_test.py")
+                    for p in folder.rglob(pattern) if p.is_file()})
+    if not any("/" in rel for rel in found):  # only a file in a sub-folder can be under a skipped one
+        return found
+    patterns = package_norecursedirs(root)
+
+    def matches(directory: Path, pattern: str) -> bool:
+        """As pytest's own `fnmatch_ex`: a pattern with no separator is matched with the folder's name; one with a
+        separator is matched with the folder's absolute path, and a relative one gets `*/` in front first."""
+        if "/" not in pattern:
+            return fnmatch.fnmatchcase(directory.name, pattern)
+        absolute = directory.resolve().as_posix()
+        return fnmatch.fnmatchcase(absolute, pattern if pattern.startswith("/") else "*/" + pattern)
+
+    def skipped(directory: Path) -> bool:
+        return any(matches(directory, pat) for pat in patterns)
+
+    return [rel for rel in found
+            if not any(skipped(folder.joinpath(*Path(rel).parts[: i + 1])) for i in range(len(Path(rel).parts) - 1))]
+
+
+def package_pytest_command(root: Path, target: Path, *args: str) -> tuple[list[str], dict[str, str]]:
+    """`python -m pytest` on `target` as a package's own run (TST-B15): the package's pytest configuration and none
+    of the engine's (`-o addopts=`), the package root as rootdir so that a file in a sub-folder loads the
+    `conftest.py` files of the `tests` folder as the whole-folder run does (TST-B17), the engine source and the
+    package's `workflow` folder on the Python path. Run it with `root` as the working directory."""
+    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=", "--rootdir", str(root),
+           *args, str(target)]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(ENGINE_ROOT / "src"), str(root / "workflow")])}
+    return cmd, env
+
+
 def is_nested() -> bool:
     return os.environ.get(NESTED_VAR) == "1"
 
@@ -198,36 +277,115 @@ def outcome_counts(output: str) -> dict[str, int]:
     return counts
 
 
-def repo_files_snapshot() -> dict[str, str]:
+def held_thread_locks(state_root: Path) -> frozenset[tuple[str, str]]:
+    """The `(workflow, task)` of each thread whose run lock is held now, probed as `status` probes it (TST-B18,
+    DUR-B4). Only `locks/<workflow>/<task>.lock` is a thread's lock: a shared file of the list is not. A state root
+    with no `locks` folder gives the empty set and nothing is created."""
+    from tempergraph.durability.lock import is_held
+    from tempergraph.store.layout import lock_path, shared_file_in_state_root
+
+    locks = state_root / "locks"
+    if not locks.is_dir():
+        return frozenset()
+    held: set[tuple[str, str]] = set()
+    for path in sorted(locks.glob("*/*.lock")):
+        workflow, task = path.parent.name, path.name[: -len(".lock")]
+        if shared_file_in_state_root(path.relative_to(state_root).as_posix()):
+            continue
+        if is_held(lock_path(state_root, workflow, task)):
+            held.add((workflow, task))
+    return frozenset(held)
+
+
+def live_thread_owns(path: Path, state_root: Path, held: frozenset[tuple[str, str]]) -> bool:
+    """Whether `path` lies in the run folder of a held thread or is one of its lock files, the lock and the record
+    beside it (TST-B18). It reads no pid and no process: a write by any process into the folder is the thread's."""
+    from tempergraph.store.layout import lock_path, run_dir
+
+    for workflow, task in held:
+        folder, lock = run_dir(state_root, workflow, task), lock_path(state_root, workflow, task)
+        if path == folder or folder in path.parents or path in (lock, lock.with_suffix(".holder.json")):
+            return True
+    return False
+
+
+def repo_files_snapshot(repo_root: Path | None = None) -> dict[str, str]:
     """A hash of every file of the repository that git tracks or would add, outside cache folders."""
     import hashlib
 
-    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO_ROOT,
+    repo_root = repo_root or REPO_ROOT
+    listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=repo_root,
                             capture_output=True, check=False).stdout.decode("utf-8", "replace")
     out: dict[str, str] = {}
     for rel in sorted(p for p in listed.split("\0") if p):
         if CACHE_DIRS & set(Path(rel).parts):
             continue
-        path = REPO_ROOT / rel
+        path = repo_root / rel
         if path.is_file():
             out[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
     return out
 
 
-def real_folders_snapshot() -> dict[str, dict[str, str]]:
+STAT_AREAS = ("home", "state_root")
+"""The two real folders the snapshot reads by size and time; the repository is the third area, read by hash."""
+
+
+def _shared(area: str, rel: str) -> bool:
+    from tempergraph.store.layout import shared_file_in_home, shared_file_in_state_root
+
+    return (shared_file_in_home if area == "home" else shared_file_in_state_root)(rel)
+
+
+def _base_pattern(base: Path) -> re.Pattern[bytes]:
+    """A path under `base`, as the suite names it or as the file system resolves it (TST-B20): the name ends at a
+    character that cannot continue a folder name, so `pytest-1` is not found in `pytest-10`."""
+    names = sorted({os.fsencode(str(base)), os.fsencode(str(base.resolve()))})
+    return re.compile(b"(?:" + b"|".join(re.escape(n) for n in names) + rb")(?![\w\-])")
+
+
+def _lines_naming_the_base(path: Path, base: Path) -> frozenset[bytes]:
+    """The lines of a file (read as bytes, a database too) that name a path under `base`."""
+    pattern = _base_pattern(base)
+    found: set[bytes] = set()
+    try:
+        with path.open("rb") as handle:
+            found.update(line for line in handle if pattern.search(line))
+    except OSError:
+        pass
+    return frozenset(found)
+
+
+def real_folders_snapshot(
+    *, repo_root: Path | None = None, home: Path | None = None, state_root: Path | None = None,
+    driven: bool | None = None, base: Path | None = None,
+) -> dict[str, Any]:
     """The repository's files, and, when nothing else drives the engine here, the real home folder's
-    `.tempergraph` and the real state root."""
+    `.tempergraph` and the real state root, with the threads whose run lock is held now (`locks`, TST-B18).
+
+    `base` is the suite's temporary base folder when it is known before the run (a reused `--basetemp`): the lines
+    that each shared file already holds and that name it are kept, so only a line added later counts (TST-B20)."""
     from tempergraph.store.layout import state_root_path
 
-    snap = {"repo": repo_files_snapshot()}
-    if not _DRIVEN_BY_ENGINE:
-        snap["home"] = stat_tree(REAL_HOME / ".tempergraph")
-        snap["state_root"] = stat_tree(state_root_path(REPO_ROOT))
+    snap: dict[str, Any] = {"repo": repo_files_snapshot(repo_root), "locks": frozenset()}
+    if _DRIVEN_BY_ENGINE if driven is None else driven:
+        return snap
+    folders = {"home": home or REAL_HOME / ".tempergraph", "state_root": state_root or state_root_path(REPO_ROOT)}
+    snap["roots"] = folders
+    for area in STAT_AREAS:
+        snap[area] = stat_tree(folders[area])
+    snap["locks"] = held_thread_locks(folders["state_root"])
+    snap["lines"] = {}
+    if base is not None:
+        for area in STAT_AREAS:
+            kept = {key: lines for key in snap[area] if not key.endswith("/") and _shared(area, key)
+                    and (lines := _lines_naming_the_base(folders[area] / key, base))}
+            snap["lines"][area] = kept
     return snap
 
 
 def stat_tree(root: Path) -> dict[str, str]:
-    """Every path under `root` with its size and modification time (cheap, for folders that may be large)."""
+    """Every path under `root` with its size and modification time (cheap, for folders that may be large). A folder
+    is keyed with a trailing `/`, as `hash_tree` keys it, so that a folder is told from a file."""
     out: dict[str, str] = {}
     if root.is_dir():
         for p in sorted(root.rglob("*")):
@@ -235,38 +393,95 @@ def stat_tree(root: Path) -> dict[str, str]:
                 st = p.lstat()
             except OSError:
                 continue
-            out[str(p.relative_to(root))] = f"{st.st_size}:{st.st_mtime_ns}"
+            key = str(p.relative_to(root)) + ("/" if stat.S_ISDIR(st.st_mode) else "")
+            out[key] = f"{st.st_size}:{st.st_mtime_ns}"
     return out
 
 
-def changed_paths(before: dict[str, dict[str, str]], after: dict[str, dict[str, str]]) -> list[str]:
+def _differing(a: dict[str, str], b: dict[str, str]) -> list[str]:
+    return sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k))
+
+
+def changed_paths(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """Every path that differs between two snapshots, `area:path`: the plain comparison."""
     out: list[str] = []
-    for area in sorted(set(before) | set(after)):
-        a, b = before.get(area, {}), after.get(area, {})
-        out += [f"{area}:{k}" for k in sorted(set(a) | set(b)) if a.get(k) != b.get(k)]
+    for area in ("repo", *STAT_AREAS):
+        out += [f"{area}:{k}" for k in _differing(before.get(area, {}), after.get(area, {}))]
     return out
+
+
+def compare_real_folders(before: dict[str, Any], after: dict[str, Any], *, base: Path | None) -> list[str]:
+    """The changed paths that fail the suite (TST-B5, TST-B19, TST-B20): the repository in full; with no run lock
+    held at either snapshot every changed path of the home folder and the state root; with one held, only a path
+    that is neither a running thread's (TST-B18) nor a shared file (LOS-B19, LOS-B20), and a shared file that
+    gained a line naming a path under `base`."""
+    from tempergraph.store.layout import SHARED_HOME_FILES, SHARED_STATE_ROOT_FILES, lock_path, run_dir
+
+    entries_of = {"home": SHARED_HOME_FILES, "state_root": SHARED_STATE_ROOT_FILES}
+    failures = [f"repo:{k}" for k in _differing(before["repo"], after["repo"])]
+    held: frozenset[tuple[str, str]] = before.get("locks", frozenset()) | after.get("locks", frozenset())
+    for area in STAT_AREAS:
+        if area not in before and area not in after:
+            continue
+        a, b = before.get(area, {}), after.get(area, {})
+        if not held:
+            failures += [f"{area}:{k}" for k in _differing(a, b)]
+            continue
+        roots = after.get("roots") or before["roots"]
+        root, state_root = roots[area], roots["state_root"]
+        kept = before.get("lines", {}).get(area, {})
+        # the folders on the way to a held thread's run folder and lock file (`runs/<workflow>`, `locks/<workflow>`)
+        ways = {p for w, t in held for p in (*run_dir(state_root, w, t).parents, *lock_path(state_root, w, t).parents)
+                if p != state_root and state_root in p.parents}
+        for key in _differing(a, b):
+            rel, path = key.rstrip("/"), root / key.rstrip("/")
+            if live_thread_owns(path, state_root, held):
+                continue
+            if key.endswith("/"):
+                # a folder present at both moments is not compared by itself: the files under it are
+                if key in a and key in b:
+                    continue
+                # new or gone: excused on the way to a held thread's paths, or when a listed file lies under it
+                if path in ways or _shared(area, key) or any(e.startswith(key) for e in entries_of[area]):
+                    continue
+                failures.append(f"{area}:{key}")
+            elif not _shared(area, rel):
+                failures.append(f"{area}:{key}")
+            elif base is not None and _lines_naming_the_base(path, base) - kept.get(key, frozenset()):
+                failures.append(f"{area}:{key} (a line names the suite's temporary base folder)")
+    return failures
 
 
 def pytest_sessionstart(session: pytest.Session) -> None:
-    """Remember the real folders once, on the controller (never on a worker, never in a nested run) (TST-B5)."""
+    """Remember the real folders once, on the controller (never on a worker, never in a nested run) (TST-B5), and
+    the controller's temporary base folder, which holds the folders of every worker (TST-B20)."""
     if is_xdist_worker() or is_nested():
         return
-    session.config.stash[_BEFORE] = real_folders_snapshot()
+    config = session.config
+    given = getattr(config.option, "basetemp", None)
+    base = Path(given).absolute() if given else None  # named before the run: the lines it already holds count
+    snapshot = real_folders_snapshot(base=base)
+    if base is None:  # made by this run: nothing can name it before
+        factory = getattr(config, "_tmp_path_factory", None)
+        base = factory.getbasetemp() if factory is not None else None
+    config.stash[_BEFORE] = (snapshot, base)
 
 
 def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
-    """Fail the session when a test changed a file of the repository, the real home or the real state root (WSP-AC2)."""
+    """Fail the session when a test changed a file of the repository, the real home or the real state root that no
+    running thread or shared file excuses (WSP-AC2, TST-B19)."""
     before = session.config.stash.get(_BEFORE, None)
     if before is None:
         return
-    changed = changed_paths(before, real_folders_snapshot())
+    snapshot, base = before
+    changed = compare_real_folders(snapshot, real_folders_snapshot(), base=base)
     if changed:
         session.config.get_terminal_writer().line(
             "the suite changed the real folders: " + ", ".join(changed[:20]), red=True)
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 
-_BEFORE: pytest.StashKey[dict[str, dict[str, str]]] = pytest.StashKey()
+_BEFORE: pytest.StashKey[tuple[dict[str, Any], Path | None]] = pytest.StashKey()
 
 
 os.environ.setdefault("TEMPERGRAPH_LOG_LEVEL", "WARNING")

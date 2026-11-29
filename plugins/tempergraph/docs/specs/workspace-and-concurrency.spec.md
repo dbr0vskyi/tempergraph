@@ -15,6 +15,7 @@ Where a run's files live, how runs and writing units stay apart, and how many ru
 - `orchestration.spec.md`: orchestration of runs
 - `executor-interface.spec.md`: launcher-owned workspace paths (EXI-B30)
 - `run-state-on-a-branch.spec.md`: run state carried on a branch
+- `test-suite.spec.md`: what a test session excuses in the real state root beside a running thread (TST-B19)
 - `worktree-mode.spec.md`: resolving auto (WTR-B18); workflow declaration (WTR-B19); locations and names (WTR-B20); records (WTR-B24)
 
 ## Behaviours
@@ -175,7 +176,7 @@ WHEN a workflow or a verb needs git outside a repository THE engine SHALL refuse
 ## Acceptance criteria
 
 - WSP-AC1 (WSP-B8): The state root resolves to the main checkout from any worktree, by a test with nested worktrees
-- WSP-AC2 (WSP-B8): A test session fails if any test leaves state in the real state root
+- WSP-AC2 (WSP-B8): A test session fails if any test leaves state in the real state root, except the files of a running thread and the files every run shares while a run lock is held ([TST-B19](test-suite.spec.md))
 - WSP-AC3 (WSP-B11, WSP-B12): Each shape of WSP-B11 is tested with real git worktrees and scripted executors
 - WSP-AC4 (WSP-B5): No executor scratch file outlives its session on any exit path
 - WSP-AC5 (WSP-B15, WSP-B16, WSP-B17, WSP-B18): Outside git, the state root rule, the `in_place` rule, the fingerprint catching a write by a read-only session, and every `needs_git` refusal hold on fixtures in a plain folder

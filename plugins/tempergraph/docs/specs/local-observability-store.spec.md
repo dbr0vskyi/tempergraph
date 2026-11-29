@@ -142,6 +142,20 @@ WHEN the disk fills while a session log is written THE engine SHALL stop that lo
 
 - GIVEN a full disk during a session WHEN `raw.jsonl` fails THEN the session goes on and one failure record is written
 
+### LOS-B19 Files every thread's runs share in the state root
+
+WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine SHALL write in the state root, outside the thread's run folder and lock files, only `ledger.jsonl`, `filing-outbox.jsonl`, `filing-bindings.json`, `runs/aliases.json`, its workflow's checkpoint database and write-ahead log files, `locks/repository.lock`, files in `locks/pull-request-read/`, `tickets/`, `engine/`, `scratch/` and `improve/`, and the lock files and temporary files beside them.
+
+- GIVEN an existing state root and a thread that ends WHEN the top level of the state root is compared before and after THEN `ledger.jsonl` is the only file that differs there
+- GIVEN a thread started with an alias WHEN it ends THEN `runs/aliases.json` is the only file under `runs/` outside the thread's run folder that differs
+
+### LOS-B20 Files every thread's runs share in the home folder
+
+WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine SHALL write in the home folder only `manifest.json` and `machine.json` on first use, `request_key` when it makes its first request digest, `index.json`, files in `stats/`, `supervision/`, `improve/tickets/` and `hooks/tickets/`, files in `outbox/` and `fleet/` when a sink is configured, and the lock and temporary files beside them.
+
+- GIVEN an existing home folder that holds `request_key` and a thread that ends with the loop off and no sink configured WHEN the home folder is compared before and after THEN only `index.json` and files in `stats/` differ
+- GIVEN a first run on a machine with the loop off and no sink configured WHEN it ends THEN `manifest.json`, `machine.json`, `request_key`, `index.json` and files in `stats/` are the only files of the home folder it wrote
+
 ## Acceptance criteria
 
 - LOS-AC1 (LOS-B7, LOS-B8, LOS-B9, LOS-B10, LOS-B11, LOS-B1, LOS-B2): A fixture run on each executor produces exactly the stated layout, by tree comparison, with owner-only modes on POSIX
@@ -149,6 +163,7 @@ WHEN the disk fills while a session log is written THE engine SHALL stop that lo
 - LOS-AC3 (LOS-B15): `store export` of a canary run contains no canary string
 - LOS-AC4 (LOS-B18, LOS-B6): A failure injected into every write of this spec leaves the run's exit code unchanged
 - LOS-AC5 (LOS-B3, LOS-B4, LOS-B5, LOS-B12, LOS-B16, LOS-B17): Fixtures of a failing check, a repository without an ignore rule, a 40-day-old thread, a newer manifest and each lowered capture item give the stated results
+- LOS-AC6 (LOS-B19, LOS-B20): A fixture run started in a created state root and home folder changes, outside its run folder and lock files, only files that LOS-B19 and LOS-B20 name, by tree comparison before and after
 
 ## Open questions
 
