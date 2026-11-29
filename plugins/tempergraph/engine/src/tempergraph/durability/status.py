@@ -1,8 +1,9 @@
 """Classification, the status document and wait (DUR-B9, DUR-B11, DUR-B4, DUR-B5).
 
 All three are read-only and model-free: the checkpoint opens read-only, the lock is probed without
-being created, and nothing is written. A wait rebuilds a row only when a file or the lock changed. Fields the run has not recorded yet are left out, never zeroed
-(CON-B14, CON-B1, CON-B15).
+being created, and nothing is written. A wait rebuilds a row only when a file or the lock changed.
+
+Fields the run has not recorded yet are left out, never zeroed (CON-B14, CON-B1, CON-B15).
 """
 
 from __future__ import annotations
