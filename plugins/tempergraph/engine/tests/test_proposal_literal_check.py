@@ -14,8 +14,9 @@ from tempergraph.improve import proposals as prp
 from tempergraph.package.loader import load
 from tempergraph.store.layout import state_root_path
 
+from .fixtures.literal_package import LINES, LONG_STEP, SHAPE_LINES, literal_package, template_text
 from .fixtures.packages import minimal_package
-from .test_proposals import CLUSTER, RULE, patch
+from .test_proposals import CLUSTER, RULE, patch, proposer_ex
 
 TEMPLATE = [
     "Write release notes for {request} into notes.md.",
@@ -136,6 +137,78 @@ def test_a_lesson_entry_is_judged_whole(repo: Path, pkg: Path) -> None:  # PLC-A
     beside = lessons_doc(("L-1", "Cover the spring garden launch well."), ("L-2", "Read each change before its entry."))
     rec = both(repo, pkg, {"lessons/draft.json": beside})
     assert rec["state"] == "drafted", rec
+
+
+@pytest.fixture
+def measured(repo: Path) -> Path:
+    root = literal_package(repo / "workflows")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "package")
+    return root
+
+
+def test_clean_additions_to_the_measured_shapes_are_drafted(repo: Path, measured: Path) -> None:  # PLC-AC11
+    for line_no in SHAPE_LINES.values():
+        lines = with_line(LINES, line_no - 1, LINES[line_no - 1] + CLEAN)
+        edits = {"prompts/draft.md": template_text(lines)}
+        rec = both(repo, measured, edits)
+        assert rec["state"] == "drafted" and rec["classes"] == ["prompt"], (line_no, rec)
+        root = state_root_path(repo)
+        prop = prp.propose(root, load(measured), CLUSTER, proposer_ex(edits))
+        assert prop["state"] == "drafted" and prop["classes"] == ["prompt"], (line_no, prop)
+
+
+def test_every_measured_line_that_matches_a_kind_takes_a_clean_edit(repo: Path, measured: Path) -> None:  # PLC-AC11
+    from tempergraph.improve import lessons
+
+    matching = [i for i, ln in enumerate(LINES) if lessons.spans(ln)]
+    assert len(matching) > 0
+    assert len(LONG_STEP) > 700 and LONG_STEP.count("'") >= 2 and not lessons.literals(LONG_STEP)
+    for i in matching:
+        rec = both(repo, measured, {"prompts/draft.md": template_text(with_line(LINES, i, LINES[i] + CLEAN))})
+        assert rec.get("refusal") != "literal" and rec["state"] == "drafted", (i, rec)
+
+
+def finding_for(repo: Path) -> str:
+    """One fault finding of the workflow on disk; returns its cluster id."""
+    root = state_root_path(repo)
+    d = root / "runs" / "release-notes" / "T-1"
+    d.mkdir(parents=True, exist_ok=True)
+    f = {"kind": "finding", "thread": "release-notes/T-1", "workflow": "release-notes", "unit": "draft",
+         "cause": "retries_spent", "class": "fault", "side": "workflow", "fingerprint": "workflow-retries_spent",
+         "at": "2026-11-19T00:00:00+00:00", "request_digest": "T-1", "machine": "m1"}
+    (d / "findings.json").write_text(json.dumps({"findings": [f]}))
+    return str(prp.clusters(root, "release-notes")[0]["cluster_id"])
+
+
+def test_improve_propose_prints_each_hit(repo: Path, pkg: Path, tmp_path: Path) -> None:  # PLC-AC10
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+
+    cid = finding_for(repo)
+    url = "https://example.com/zebra"
+    new = [*TEMPLATE, f"See PROJ-7 and {url} now."]
+    diff = tmp_path / "change.diff"
+    diff.write_text(patch(pkg, {"prompts/draft.md": text(new)}))
+    catalog = Catalog(specs={"release-notes": load(pkg)})
+    argv = ("improve", "propose", "release-notes", cid, "--patch", str(diff), "--rule", RULE)
+    code, out, err = cli(repo, None, *argv, catalog=catalog)
+    assert code == 2, err
+    last = out.strip().splitlines()[-1]
+    assert last == f"ticket_id prompts/draft.md line 9 length 6; url prompts/draft.md line 9 length {len(url)}", out
+    code, doc, err = cli(repo, None, *argv, "--json", catalog=catalog)
+    assert code == 2 and doc["literal_hits"] == [
+        {"kind": "ticket_id", "file": "prompts/draft.md", "line": 9, "length": 6},
+        {"kind": "url", "file": "prompts/draft.md", "line": 9, "length": len(url)}], (doc, err)
+    code, shown, err = cli(repo, None, "improve", "show", doc["proposal_id"], catalog=catalog)
+    assert code == 0 and shown["literal_hits"] == doc["literal_hits"], (shown, err)
+    saved = state_root_path(repo) / "improve" / "proposals" / f"{doc['proposal_id']}.json"
+    old = json.loads(saved.read_text())
+    del old["literal_hits"]
+    saved.write_text(json.dumps(old))
+    code, shown, err = cli(repo, None, "improve", "show", doc["proposal_id"], catalog=catalog)
+    assert code == 0 and "literal_hits" not in shown, (shown, err)
 
 
 def test_a_refusal_records_where_and_keeps_no_text(repo: Path, pkg: Path) -> None:  # PLC-AC8, PLC-AC9
