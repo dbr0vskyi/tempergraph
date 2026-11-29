@@ -10,7 +10,7 @@ The loop opens at most a set number of new issues in one repository in one UTC d
 - `engine-cli.spec.md`: the listing of the filing outbox (CLI-B21); mutating verbs record their caller (CLI-B16)
 - `improvement-proposals.spec.md`: the operator's setting is read at each final exit (PRP-B31)
 - `loop-issues.spec.md`: the loop's label (ISS-B1); one issue per cause (ISS-B7); the label list (ISS-B9); the bound of comments a day (ISS-B13); waiting creates delivered as comments, dropped as muted or as too old (ISS-B16, ISS-B17, ISS-B18)
-- `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb (RST-B31); refusals before spend (RST-B32)
+- `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb (RST-B31); its rows, which are those of `settings_resolved` and exist only for keys that a layer above `engine` sets (RST-B9, RST-B27); refusals before spend (RST-B32)
 - `self-improvement.spec.md`: a dry run files nothing (SIL-B6); a payload the code host refused waits in the outbox (SIL-B19)
 - Outside: the code host's list of a repository's issues, with the time each was created
 
@@ -28,8 +28,8 @@ The loop opens at most a set number of new issues in one repository in one UTC d
 
 WHEN the settings catalog is read THE engine SHALL hold at scope `run` the key `loop_issue_cap`, a whole number from 0 to 50, default 3, which a settings file or a profile sets and the flag layer overrides like every run key ([RST-B22](run-settings-and-overrides.spec.md)).
 
-- GIVEN no layer sets `loop_issue_cap` WHEN `config show` runs ([RST-B31](run-settings-and-overrides.spec.md)) THEN the row of `run.loop_issue_cap` shows 3 and the layer `engine`
-- GIVEN a settings file whose `overrides` entry sets `run.loop_issue_cap` to 0 WHEN `config show` runs THEN the row shows 0 from that file, with the default shadowed
+- GIVEN no flag, profile or settings file sets `run.loop_issue_cap` WHEN `config show` runs ([RST-B31](run-settings-and-overrides.spec.md)) THEN it prints no row for the key, as for every key that no layer above `engine` sets ([RST-B9](run-settings-and-overrides.spec.md), [RST-B27](run-settings-and-overrides.spec.md)), and the key's value is its default, 3
+- GIVEN a settings file that sets `run.loop_issue_cap` to 0 WHEN `config show` runs THEN the row shows 0 and the layer of that file's entry
 - GIVEN `--set run.loop_issue_cap=51` WHEN `run --check`, `run` or `resume` is given it THEN each refuses it as `setting_value` in the same words before any spend ([RST-B32](run-settings-and-overrides.spec.md)), and `--set run.loop_issue_cap=50` is accepted
 
 ### ICAP-B2 The issue cap is read at each final exit
@@ -127,7 +127,7 @@ WHEN `improve outbox send` is given THE engine CLI SHALL deliver the waiting ent
 
 ## Acceptance criteria
 
-- ICAP-AC1 (ICAP-B1): `config show` on a fixture workflow prints `run.loop_issue_cap` as 3 from the `engine` layer when no file sets it and as 0 from a settings file that sets it, with the default shadowed, and `run --check`, `run` and `resume` refuse `--set run.loop_issue_cap=51` as `setting_value` in the same words before any file is created under the state root, while 50 is accepted
+- ICAP-AC1 (ICAP-B1): On a fixture workflow, `run.loop_issue_cap` has the value 3 and no row in `config show` when no flag, profile or settings file sets it, has a row of 0 with the layer of the file's entry when a settings file sets it to 0 and a row of 7 from `flag` for `--set run.loop_issue_cap=7`, and is refused at 51 as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root, while 50 is accepted
 - ICAP-AC2 (ICAP-B2): A fixture thread whose settings file gains `loop_issue_cap` 1 after its start files at its final exit under a cap of 1, one whose file value is removed before its final exit files under a cap of 3, and one whose settings file cannot be read files under a cap of 3
 - ICAP-AC3 (ICAP-B3): Against a fake code host, a filing of five causes that would each open an issue opens two under a cap of 2, a filing under a cap of 0 opens none, and three findings of one cause under a cap of 1 open one issue
 - ICAP-AC4 (ICAP-B4): Against a fake code host that lists the creation time of each issue, two loop issues created today by another state root and one created the day before leave a filing of three creates under a cap of 3 sending one, a loop issue created and closed today counts, and an issue created today without the loop's label does not
