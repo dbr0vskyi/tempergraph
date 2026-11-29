@@ -938,6 +938,17 @@ def test_irv_ac10_a_blocking_finding_on_an_untouched_file_sends_the_run_back_to_
     assert "`README.md:1`" in prompt
 
 
+@pytest.mark.parametrize("lines", [[UNTOUCHED], ["1. `src/app.py:2` blocking: wrong", "2. `README.md:1` blocking: stale"]])
+def test_irv_ac27_a_blocking_finding_on_an_untouched_file_in_the_quick_lane_goes_back_to_the_code_step(
+        repo: Path, lines: list[str]) -> None:
+    # IRV-AC27 (IRV-B27)
+    stand = Stand(route="quick", reviews=[lines, ["None"]])
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert _after(stand, "independent_review")[:2] == ["code", "independent_review"], lines
+    assert "plan" not in stand.units()
+
+
 def test_irv_ac11_the_reason_holds_the_blocking_findings_in_order_with_number_file_line_and_text(repo: Path) -> None:
     lines = ["1. `src/app.py:2` blocking: first wrong", "2. `src/app.py:5` not blocking: quiet", "3. `src/app.py:7` blocking: third wrong"]
     stand = Stand(reviews=[lines, ["None"]])
