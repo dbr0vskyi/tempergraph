@@ -74,11 +74,11 @@ WHEN the check looks for the change notes of a version THE check SHALL look for 
 
 ### VER-B29 Change notes hold an entry
 
-WHEN the change notes that VER-B20 asks for exist but are empty, are not valid JSON or have no object in their `entries` list THE check SHALL fail the plugin, naming the file.
+WHEN the change notes that VER-B20 asks for exist but have no content, are not valid JSON or hold no entry (an object in the list `entries`) THE repository check SHALL fail the plugin, naming the file.
 
-- GIVEN the engine plugin raised to a version whose changelog file has an empty `entries` list WHEN checked THEN the check exits non-zero and names the file
-- GIVEN any other plugin raised with change notes that have no content or are not JSON WHEN checked THEN the check exits non-zero and names the file
-- GIVEN change notes whose `entries` list holds one object WHEN checked THEN the plugin passes
+- GIVEN the engine plugin raised to a version whose changelog file has an empty `entries` list WHEN the repository check runs THEN it exits non-zero and names the file, though the release check of VER-B28 passes that file
+- GIVEN any other plugin raised with change notes that have no content or are not valid JSON WHEN the repository check runs THEN it exits non-zero and names the file
+- GIVEN change notes whose `entries` list holds one object WHEN the repository check runs THEN the plugin passes
 
 ### VER-B22 Versions are semantic and never fall
 
@@ -145,7 +145,7 @@ WHEN a release records changes a consumer may have to act on THE release SHALL s
 
 ### VER-B28 The engine's own changelog file
 
-WHEN the release check runs THE check SHALL fail an engine version that has no changelog file (VER-B9).
+WHEN the release check (the engine's own test of its changelog files) runs THE release check SHALL fail an engine version that has no changelog file (VER-B9).
 
 - GIVEN an engine version with no changelog file WHEN the release check runs THEN it fails
 - GIVEN the changelog file of the engine version holds no entries WHEN the release check runs THEN it passes
@@ -263,7 +263,7 @@ WHEN `release.json` is missing or unreadable in an installed engine THE engine S
 - VER-AC12 (VER-B25, VER-B26): The repository's CI workflow runs the check in a job of its own on a pull request into the main branch against its merge base, and on a push to the main branch against the commit the branch pointed to before the push
 - VER-AC13 (VER-B27): A revision the repository does not hold fails the check, naming it
 - VER-AC14 (VER-B28): An engine version with no changelog file fails the release check
-- VER-AC15 (VER-B29): A raised version whose change notes are empty, are not valid JSON or have an empty `entries` list fails the check naming the file, and the same notes with one entry pass
+- VER-AC15 (VER-B29): A raised version whose change notes have no content, are not valid JSON or hold no entry fails the repository check naming the file, and the same notes with one entry pass
 - VER-AC16 (VER-B30): The engine's suite holds a test that fails naming each of the constants, `pyproject.toml` and `release.json` whose version differs from the manifest's, with both versions, and passes when all four agree
 - VER-AC17 (VER-B31): No entry of the repository's `.claude-plugin/marketplace.json` states a version, and the engine's suite fails naming the plugin for an entry that does
 - VER-AC18 (VER-B32): Each engine changelog file's version rises over the previous file's by at least the part its entries call for
