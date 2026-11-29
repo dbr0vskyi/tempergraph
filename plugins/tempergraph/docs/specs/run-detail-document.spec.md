@@ -8,7 +8,7 @@ One versioned JSON document that describes a single thread in full: the declared
 
 - `contest-unit.spec.md`: pick by rule (CTS-B1)
 - `durability-and-resume.spec.md`: cut-off attempt (DUR-B2)
-- `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14); the pause's blockers, guard facts and refused tools (HUM-B21 to HUM-B24)
+- `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14); the lines of a visit's reason (HUM-B16); the pause's blockers, guard facts and refused tools (HUM-B21 to HUM-B25)
 - `local-observability-store.spec.md`: local observability store
 - `loop-summary-and-review-retries.spec.md`: the loop's summary (SIL-B22)
 - `run-events.spec.md`: units, sessions, checks and judgements (EVT-B12); ladders, risk, budgets, pauses and scripts (EVT-B13); councils, contests, workspaces, grants, rulings, stops and exits (EVT-B15); live progress file (EVT-B19); reset instant on the `pause` record (EVT-B27)
@@ -124,7 +124,7 @@ WHEN the detail is built for a paused thread THE engine SHALL give the `pause` b
 
 - GIVEN a thread paused by a check FAIL marked environmental with two failing findings WHEN the detail is built THEN `pause` holds `reason` `environmental`, `blockers` with the two entries and `blockers_left_out` 0
 - GIVEN a thread paused at one item of a map WHEN the detail is built THEN `pause.item` names that item
-- GIVEN a thread paused at an approval WHEN the detail is built THEN `pause` has no `tool_access`, `guard`, `repeated`, `escalation`, `winner` or `questions` key
+- GIVEN a thread paused at the approval of a step WHEN the detail is built THEN `pause` has no `tool_access`, `guard`, `repeated`, `escalation`, `winner` or `questions` key
 
 ### RDD-B23 A paused thread's block is never null
 
@@ -133,6 +133,14 @@ WHEN the detail is built for a thread whose state is `paused` THE engine SHALL g
 - GIVEN a thread paused at a gate escalation WHEN the detail is built THEN `pause` holds that gate's unit, kind `escalation`, its reason and its decisions
 - GIVEN a thread paused before a unit by an operator's breakpoint, which holds no pending payload, WHEN the detail is built THEN `pause` holds that unit, kind `breakpoint`, reason `breakpoint` and the decisions `proceed` and `stop`
 - GIVEN a thread paused inside a sub-workflow's child run ([SWF-B2](subworkflow-unit.spec.md)) WHEN the detail is built THEN `pause.unit` reads `<unit>/<child unit>`
+
+### RDD-B24 The pause block reads as lines
+
+WHEN the detail is built for a paused thread THE engine SHALL give the `pause` block `lines`: one line for each blocker, numbered from 1 and holding its criterion, place, problem and fix as [HUM-B16](gate-and-human.spec.md) shapes them, then one line with the values of `guard` and one with the name, class and, where they apply, `path_class` and `prefix` of each `tool_access` entry ([HUM-B25](gate-and-human.spec.md)), and no line when the block holds none of them.
+
+- GIVEN a pause whose blockers are a finding with a criterion, a place, a problem and a fix and a finding with a criterion and a problem only WHEN the detail is built THEN `pause.lines` holds two numbered lines, the first with all four parts and the second with its two
+- GIVEN a pause on a judgement the guard discarded because a judge called a tool outside its view set WHEN the detail is built THEN `pause.lines` holds one line with the reason, the tool's name and the subagent flag of `guard`
+- GIVEN a thread paused at the approval of a step WHEN the detail is built THEN `pause.lines` is empty
 
 ### RDD-B14 Health
 
@@ -148,7 +156,7 @@ WHEN the detail is built for a thread whose process was killed without a `run_ex
 
 ### RDD-B15 Text, paths and size
 
-WHEN text is put in the document THE engine SHALL scrub it and clip it to 200 characters (evidence and fix lines to 400, from the local evidence file and only in this local document, SEC-B9; the pause block's `blockers` are not clipped, RDD-B22), keep paths local, and cut a document over 1 MB by dropping `events_tail`, then the attempt detail of passed units, saying so in `truncated`; `--unit <name>` returns one unit in full and `--no-live` builds it without live blocks.
+WHEN text is put in the document THE engine SHALL scrub it and clip it to 200 characters (evidence and fix lines to 400, from the local evidence file and only in this local document, SEC-B9; the pause block's `blockers` and `lines` are not clipped, RDD-B22, RDD-B24), keep paths local, and cut a document over 1 MB by dropping `events_tail`, then the attempt detail of passed units, saying so in `truncated`; `--unit <name>` returns one unit in full and `--no-live` builds it without live blocks.
 
 - GIVEN a document over 1 MB WHEN built THEN `events_tail` is dropped first and `truncated` says so
 
@@ -176,4 +184,5 @@ WHEN the detail of a live run is built 100 times THE engine SHALL leave the stat
 - RDD-AC10 (RDD-B20): In the detail of that fixture `winner` is true on the slot the pick kept and false on the others, `winner` is null on every slot of a contest still running and of one whose every check failed, and each attempt of a contest under `retry_scope: all` carries a winner of its own
 - RDD-AC11 (RDD-B21): The detail of a fixture thread paused for a usage limit holds `usage_limit_resets_at` in its `pause` block equal to the reported reset, null when none was reported, and the `pause` block of a thread paused at an approval holds no such key
 - RDD-AC12 (RDD-B22): The detail of a fixture thread paused by a check FAIL marked environmental with two failing findings holds in `pause` the reason `environmental`, the two `blockers` and `blockers_left_out` 0, and the `pause` blocks of fixture threads paused for a refused read, on a discarded judgement, by a repeated check failure, at a contest unit, at an ask, at one item of a map and at an offered escalation each hold their own `tool_access`, `guard`, `repeated`, `winner`, `questions`, `item` and `escalation`
-- RDD-AC13 (RDD-B23): The detail of a fixture thread paused at a gate escalation, at an approval, at an input pause, at one item of a concurrent map, inside a sub-workflow's child run and before a unit by an operator's breakpoint holds a `pause` that is not null with `unit`, `kind`, `reason` and `decisions` set, and the detail of a fixture thread whose checkpoint holds no pending payload gives them from the pause the checkpoint's state records for the unit, or when it records none from the thread's latest `pause` record
+- RDD-AC13 (RDD-B23): The detail of a fixture thread paused at any gate escalation that holds blockers, by any check FAIL marked environmental, at an approval, at an input pause, at one item of a concurrent map, inside a sub-workflow's child run and before a unit by an operator's breakpoint holds a `pause` that is not null with `unit`, `kind`, `reason` and `decisions` set, and the detail of a fixture thread whose checkpoint holds no pending payload gives them from the pause the checkpoint's state records for the unit, or when it records none from the thread's latest `pause` record
+- RDD-AC14 (RDD-B24): The detail of a fixture thread paused with two failing findings, the first with a criterion, a place, a problem and a fix and the second with a criterion and a problem only, holds in `pause.lines` two numbered lines, the first with all four parts and the second with its two; that of a thread paused on a judgement the guard discarded holds one line with the values of its `guard`; that of a thread paused for a refused read holds one line with the entry's name, class and `path_class`; and that of a thread paused at an approval holds `lines` empty
