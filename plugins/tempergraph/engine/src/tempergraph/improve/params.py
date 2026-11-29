@@ -82,6 +82,8 @@ PARAMS = {p.name: p for p in (
     Param(name="trial.guard_check_cases", value=1, source="PRP-B18, PRP-B19, PRP-B20"),
     Param(name="trial.guard_escapes", value=1, source="PRP-B18, PRP-B19, PRP-B20"),
     Param(name="trial.cap_usd", value=200, source="PRP-B7"),
+    # CAN-B26: the size of `review.run_cap_usd.dev`, which bounds a reader's sessions in one run
+    Param(name="analysis.cap_usd", value=5, source="CAN-B26"),
     Param(name="trial.monthly_cap_usd", value=500, source="PRP-B11, release 1 default"),
     Param(name="trial.after_release_runs", value=10, source="PRP-B9"),
 )}

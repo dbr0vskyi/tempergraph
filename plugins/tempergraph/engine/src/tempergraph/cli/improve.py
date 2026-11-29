@@ -1,6 +1,7 @@
 """`evals score|bar|label` (JCL-B14, JCL-B18), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
 
-Only `evals score`, `improve propose` (without `--patch`), `improve trial` and `improve aa` start sessions;
+Only `evals score`, `improve propose` (without `--patch`), `improve analyse` (one read-only session, CAN-B1),
+`improve trial` and `improve aa` start sessions;
 every other verb here is model-free.
 """
 
@@ -87,7 +88,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     gr = lsub.add_parser("grades")
     gr.add_argument("workflow")
     gr.add_argument("--json", action="store_true")
-    im = sub.add_parser("improve", help="clusters, proposals and paired trials (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22)")
+    im = sub.add_parser("improve", help="clusters, proposals, paired trials and cause analyses (PRP-B4, PRP-B12, PRP-B18, "
+                                        "PRP-B21, PRP-B8, PRP-B22, CAN-B1)")
     isub = im.add_subparsers(dest="action", parser_class=parser_class)
     bl = isub.add_parser("backlog")
     bl.add_argument("workflow", nargs="?")
@@ -113,7 +115,13 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     op.add_argument("proposal")
     op.add_argument("--json", action="store_true")
     sh = isub.add_parser("show")
-    sh.add_argument("record", metavar="PROPOSAL|TRIAL")
+    sh.add_argument("record", metavar="PROPOSAL|TRIAL|ANALYSIS")
+    an = isub.add_parser("analyse", help="one read-only session on one cluster and a checked cause record under "
+                                         "improve/analyses/ (CAN-B1)")
+    an.add_argument("workflow")
+    an.add_argument("cluster")
+    an.add_argument("--executor")
+    an.add_argument("--json", action="store_true")
     from tempergraph.cli.improve_review import add_review_parser
 
     add_review_parser(isub)  # SRV-B23
@@ -331,6 +339,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
 
         return cmd_review(env, a)
     from tempergraph.cli.main import _emit, _root, _spec
+    from tempergraph.improve import analysis as ana
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
 
@@ -338,12 +347,22 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
     if a.action == "outbox":
         return _outbox(env, a, root)
     try:
+        if a.action == "analyse":  # CAN-B1 to CAN-B4, CAN-B21: no code host is asked for
+            spec = _spec(env, a.workflow)
+            name = a.executor or spec.default_executor
+            if name not in env.registry.available():
+                raise _usage(f"executor {name!r} is not registered in this release (not_in_release)")
+            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name))
+            _out(env, a, rec, f"analysis {rec['analysis_id']}: {rec['state']}"
+                 + (f" ({rec['refusal']})" if rec.get("refusal") else ""))
+            return 0
         if a.action == "backlog":
             specs = [_spec(env, a.workflow)] if a.workflow else list(env.catalog.specs.values())
             machine = os.environ.get("TEMPERGRAPH_AUTONOMY")
             doc: dict[str, Any] = {"schema_version": 1,
                                    "autonomy": {s.name: prp.autonomy(s, machine) for s in specs},
-                                   "clusters": [c for s in specs for c in prp.clusters(root, s.name)]}
+                                   "clusters": [{**c, "analysis": ana.summary(ana.newest(root, c["workflow"], c["cluster_id"]))}
+                                                for s in specs for c in prp.clusters(root, s.name)]}
             if a.json:
                 _emit(env, doc)
             else:
@@ -407,12 +426,15 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             try:
                 doc = prp.load_proposal(root, a.record)
             except prp.ProposalError:
-                doc = trl.load_trial(root, a.record)
+                try:
+                    doc = trl.load_trial(root, a.record)
+                except trl.TrialRefused:
+                    doc = ana.load_analysis(root, a.record)  # CAN-B23
             _emit(env, doc)
             return 0
-    except (prp.ProposalError, trl.TrialRefused) as exc:
+    except (prp.ProposalError, trl.TrialRefused, ana.AnalysisRefused) as exc:
         raise _usage(str(exc)) from exc
-    raise _usage("improve needs backlog, propose, trial, aa, open, show or outbox")
+    raise _usage("improve needs backlog, propose, analyse, trial, aa, open, show or outbox")
 
 
 def _age_days(entry: dict[str, Any], now: Any) -> float | None:

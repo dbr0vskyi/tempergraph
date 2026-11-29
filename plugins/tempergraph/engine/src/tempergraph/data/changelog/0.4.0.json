@@ -121,6 +121,18 @@
       "migrate": {"action": "none"},
       "proof": [],
       "note": "At a final exit in dev mode or probation the loop reads a run's diff against its request, standards and criteria, writes `artifact_review_*` records and `evidence/artifact-review.json`, and files nothing; `improve review show` lists it (ALN)."
+    },
+    {
+      "id": "E0.4.0-11",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "improve analyse, improve show, improve backlog",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "A new verb; nothing to change."},
+      "proof": [],
+      "note": "`improve analyse <workflow> <cluster>` starts one read-only session on a cluster and writes a checked cause record under `improve/analyses/` (CAN). `improve show` prints an analysis by id, `improve backlog --json` gives each cluster `analysis` (id and state of the newest record, or null), and the parameter `analysis.cap_usd` bounds the verb's spend."
     }
   ]
 }

@@ -4,6 +4,12 @@
 
 How the self-improvement loop reads what step and judge sessions actually did, from their local logs (`raw.jsonl`, `activity.jsonl`, [LOS-B9](local-observability-store.spec.md)), in two layers ([ADR `session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan`](../adr/session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan.adr.md)). A session digest is a model-free pass over every session at every exit, in both modes, that writes names and numbers only and turns them into cause codes for the friction lens; most of what reading session streams by hand teaches is counts. A session review is a tool-less model session that reads a scrubbed, condensed view of chosen sessions or slices, and returns observations from a fixed catalog with turn citations the engine verifies; it runs only on a review plan whose depth follows the workflow's improvement mode and the run's signals ([ADR `review-depth-follows-the-improvement-mode-and-named-signals`](../adr/review-depth-follows-the-improvement-mode-and-named-signals.adr.md)). Observations are candidates: a local report for the author, evidence for proposals and lessons, filed only when a model-free signal corroborates them ([ADR `review-observations-are-candidates-corroborated-before-they-file`](../adr/review-observations-are-candidates-corroborated-before-they-file.adr.md)). The reviewer is not a gate judge: it reads the producer's transcript, which a gate judge must never do ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)), and never runs inside the run it reads. The background is [research `reading-session-logs-for-self-improvement`](../research/reading-session-logs-for-self-improvement.rsrch.md); release notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md). Workflow authors in dev mode, the loop, the proposer and graduation depend on it.
 
+## Depends on
+
+- `improvement-data.spec.md`: evidence stays on its machine (IMD-B10)
+- `local-observability-store.spec.md`: retention rule (LOS-B16)
+- `security.spec.md`: the publish boundary (SEC-B9); readers of session logs and review evidence (SEC-B10)
+
 ## Behaviours
 
 ### SRV-B11 Session digest
@@ -158,7 +164,7 @@ WHEN the cap that the run share and the per-run cap of SRV-B21 give a plan is un
 
 ### SRV-B22 Records and readers
 
-WHEN a review runs THE engine SHALL record the plan and results in `loop.jsonl` (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`; per observation category, remedy class, confidence, check result and `corroborated`, publishing category codes and counts only), keep the view's digest, the reviewer's block with notes and conformance as review evidence at `evidence/review/<session_key>.json` (never published, following the evidence file's rules and retention, [SEC-B9](security.spec.md), [IMD-B10](improvement-data.spec.md), [LOS-B16](local-observability-store.spec.md)), and let only the reviewer writer, the review report and the proposer read it ([SEC-B10](security.spec.md)).
+WHEN a review runs THE engine SHALL record the plan and results in `loop.jsonl` (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`; per observation category, remedy class, confidence, check result and `corroborated`, publishing category codes and counts only), keep the view's digest, the reviewer's block with notes and conformance as review evidence at `evidence/review/<session_key>.json` (never published, following the evidence file's rules and retention, [SEC-B9](security.spec.md), [IMD-B10](improvement-data.spec.md), [LOS-B16](local-observability-store.spec.md)), and let only the reviewer writer, the review report, the proposer and the cause analysis read it ([SEC-B10](security.spec.md)).
 
 - GIVEN a filing module that opens the review evidence folder WHEN the source test runs THEN it fails
 

@@ -660,6 +660,18 @@ def test_ecc_ac6_plugin_files_stay_readable(tmp_path: Path) -> None:
     assert "Read(" not in (flag(argv, "--allowedTools") or "")
 
 
+def test_can_ac10_read_roots_add_one_read_rule_each(tmp_path: Path) -> None:
+    # CAN-AC10 (CAN-B20, ECC-B7): a request's read roots add one read rule each after the workspace rule, no --add-dir
+    root = tmp_path / "engine-src"
+    argv, _ = step_argv(req(tmp_path, tools=("read", "search", "list"), read_roots=(root,)), "sonnet", None, FLAGS)
+    assert flag(argv, "--allowedTools") == f"Read(./**),Read(/{root.resolve().as_posix()}/**)"
+    assert "--add-dir" not in argv
+    argv, _ = step_argv(req(tmp_path, tools=("read",)), "sonnet", None, FLAGS)
+    assert flag(argv, "--allowedTools") == "Read(./**)"
+    argv, _ = step_argv(req(tmp_path, tools=("search",), read_roots=(root,)), "sonnet", None, FLAGS)
+    assert "Read(" not in (flag(argv, "--allowedTools") or "")
+
+
 def test_ecc_ac6_host_working_dir_setting_is_kept(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # ECC-AC6 (ECC-B9): a host that sets CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=0 keeps its value for a step
     step, retry, _ = _launch_three(tmp_path, monkeypatch, {"CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR": "0"})
