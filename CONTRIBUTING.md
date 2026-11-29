@@ -23,6 +23,7 @@ Everyone is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 | Use the engine | the guides in `plugins/tempergraph/docs/guides/` |
 | Work on temperspec | [plugins/temperspec-tgraph/README.md](plugins/temperspec-tgraph/README.md) and its `docs/` |
 | Pick something to do | [open issues](https://github.com/dbr0vskyi/tempergraph/issues), filtered by label (section 2) |
+| Change the project site | `site/` (plain HTML and one stylesheet; header and footer in `site/_partials/`). `python site/build.py && python -m http.server -d _site` builds and checks it locally; the Pages workflow checks it on a pull request and deploys it from `main`. Its figures cite their source and say what is measured; a change to a fact the site states updates the site in the same pull request |
 
 ## 2. Scope lives in GitHub issues
 
