@@ -200,7 +200,7 @@ WHEN a gate pauses with a reason that begins `guard:` because the guard discarde
 
 ### HUM-B24 A refused name is classed from the session's call record
 
-WHEN the gate lists a refused name that is no undeclared tool (`undeclared_tool`, TSA-B7: a tool with a capability the step does not declare, a shell or skill call excepted) THE gate SHALL give its `tool_access` entry the `class` of the first call of that name in the session's call record (CHK-B24) that did not succeed: `outside_workspace` or `inside_workspace` for a path outside or inside the workspace, `command` for a shell call, `unclassified` for any other call or when the record holds none.
+WHEN the gate lists a refused name that is not an `undeclared_tool` (TSA-B7: a tool whose capability the step does not declare, a shell or skill call excepted) THE gate SHALL give its `tool_access` entry the `class` of the first call of that name in the session's call record (CHK-B24) that did not succeed: `outside_workspace` or `inside_workspace` for a path outside or inside the workspace, `command` for a shell call, `unclassified` for any other call or when the record holds none.
 
 - GIVEN a read refused on a path outside the workspace, whose failed call the session's record holds WHEN the gate pauses THEN the entry's `class` is `outside_workspace`
 - GIVEN a read refused on a path inside the workspace, whose failed call the record holds WHEN the gate pauses THEN the entry's `class` is `inside_workspace`

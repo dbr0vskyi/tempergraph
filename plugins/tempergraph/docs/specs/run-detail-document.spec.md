@@ -128,7 +128,7 @@ WHEN the detail is built for a paused thread THE engine SHALL give the `pause` b
 
 ### RDD-B23 A paused thread's block is never null
 
-WHEN the detail is built for a thread whose state is `paused` THE engine SHALL give `pause` a block whose `unit`, `kind`, `reason` and `decisions` are set, taken from the first source that holds the pause: the first payload the checkpoint holds pending, else the pause the checkpoint's state records for the unit, else the thread's latest `pause` record of the run log, a field the source lacks being null.
+WHEN the detail is built for a thread whose state is `paused` THE engine SHALL give `pause` a block that is never null, holding `unit`, `kind`, `reason` and `decisions` from the first source that holds the pause: the first payload the checkpoint holds pending, else the pause the checkpoint's state records for the unit, else the thread's latest `pause` record of the run log, a field that source lacks being null.
 
 - GIVEN a thread paused at a gate escalation WHEN the detail is built THEN `pause` holds that gate's unit, kind `escalation`, its reason and its decisions
 - GIVEN a thread paused before a unit by an operator's breakpoint, which holds no pending payload, WHEN the detail is built THEN `pause` holds that unit, kind `breakpoint`, reason `breakpoint` and the decisions `proceed` and `stop`
