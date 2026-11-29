@@ -651,6 +651,16 @@ def _expired(p: Mapping[str, Any], now: datetime) -> bool:
     return now - at > timedelta(days=float(params.value("outbox.max_age_days")))
 
 
+def _queue_order(p: Mapping[str, Any]) -> tuple[int, datetime]:
+    """ICAP-B8: the order waiting entries are decided in: by first queue time, an entry with none or an unreadable
+    time after every entry with one (a stable sort keeps file order among equals)."""
+    try:
+        at = datetime.fromisoformat(str(p.get("queued_at")).replace("Z", "+00:00"))
+    except ValueError:
+        return 1, datetime.min.replace(tzinfo=UTC)
+    return 0, at if at.tzinfo else at.replace(tzinfo=UTC)
+
+
 def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: CodeHost, outbox: Outbox,
                    results: list[dict[str, Any]], comments_today: Mapping[tuple[str, int], int] | None,
                    sent_now: dict[tuple[str, int], int]) -> None:
@@ -837,7 +847,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     sent_now: dict[tuple[str, int], int] = {}  # the comments this call has sent, by (repo, issue number)
     created: dict[str, int] = {}  # the creates this call has sent, by repository
     if not dry_run:
-        for p in outbox.take():
+        for p in sorted(outbox.take(), key=_queue_order):  # ICAP-B8: oldest queue time first, none last, before new creates
             _redeliver(p, host, outbox, results, now, comments_today, listed, sent_now, issue_cap, created)
     groups: dict[tuple[str, str], list[Decision]] = {}
     for d in decisions:
