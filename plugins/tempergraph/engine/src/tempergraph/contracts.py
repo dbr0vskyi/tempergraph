@@ -684,6 +684,7 @@ class SessionRequest:
     enforce_tools: bool = False
     in_engine_worktree: bool = False
     plugin_dir: Path | None = None  # PKG-B23, PKG-B24: step sessions only
+    read_roots: tuple[Path, ...] = ()  # CAN-B20: folders a `read` session may also read; executors without it ignore it
 
 
 @dataclass(frozen=True, kw_only=True)

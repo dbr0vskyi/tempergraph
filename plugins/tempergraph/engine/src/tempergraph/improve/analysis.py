@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import uuid
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -230,6 +231,197 @@ def judge_reply(reply: Reply | NoCause, *, root: Path, workflow: str, cluster: M
     if refusal == "citation_missing":
         out["missing"] = missing
     return out
+
+
+class AnalysisRefused(ValueError):
+    """The verb refuses before any session or write: an unknown cluster, no package folder, a zero cap."""
+
+
+REASK_SUFFIX = "End with the JSON block only."
+reask_suffix = REASK_SUFFIX  # CAN-B16: appended to the prompt of the one re-ask
+READ_TOOLS = ("read", "search", "list")  # CAN-B5: no tool that writes or runs a command
+_REPLY_SHAPE = (
+    '{"cause": "<one sentence>", "place": "<a package path, or engine, environment or request>", '
+    '"remedy_class": "<a change class of the package files, or the place word>", '
+    '"evidence": ["finding:<fingerprint>", "run:<run>", "file:<path>:<line>"], '
+    '"candidates": [{"files": ["<package path>"], "change": "<one sentence>", "test": "<one sentence>"}], '
+    '"confidence": <0 to 1>}'
+)
+
+
+def build_prompt(cluster: Mapping[str, Any], findings: Sequence[Mapping[str, Any]], member_runs: Sequence[str],
+                 observations: str, citable: Sequence[str]) -> str:
+    """CAN-B7: the cluster's facts, each member finding and run, the kept observations (datamarked), the citable ids."""
+    facts = (f"- cause: {cluster.get('cause')}\n- unit: {cluster.get('unit')}\n- side: {cluster.get('side')}\n"
+             f"- runs: {cluster.get('runs')}, distinct requests: {cluster.get('distinct_requests')}\n"
+             f"- findings: {len(findings)}\n")
+    lines = "\n".join(json.dumps(dict(f), sort_keys=True, default=str) for f in findings)
+    return (
+        "You find the cause of one cluster of findings the engine recorded across runs of a workflow. Your folder is "
+        "the workflow package; you may read, search and list files, and nothing else. Do not change any file.\n\n"
+        f"## Cluster\n{facts}\n## Member findings\n{lines}\n\n## Member runs\n" + "\n".join(member_runs) + "\n"
+        + observations
+        + "\n## Evidence you may cite\n" + "\n".join(citable)
+        + "\nand `file:<path>:<line>` for a line of a file you read (a path inside the package; for a cluster of the "
+        "engine or an executor, a line of the engine's source folder). Every id is checked by the engine.\n\n"
+        "## Reply\nName one cause, where it lies, and one to three candidate changes (never a ticket id, URL, number or "
+        "quotation from a run). Cite at least one id. End with one fenced JSON block (three backticks, `json`) of this "
+        f"shape:\n{_REPLY_SHAPE}\nor, when no cause can be shown, {{\"no_cause_found\": true}}. Only the last "
+        "fenced block is read.\n")
+
+
+def _covered(package: Path) -> list[Path]:
+    """The files `package_digest` covers, as paths relative to the package."""
+    out: list[Path] = []
+    for p in sorted(package.rglob("*")):
+        rel = p.relative_to(package)
+        if p.is_file() and rel.parts[0] not in ("evals", ".git") and "__pycache__" not in rel.parts:
+            out.append(rel)
+    return out
+
+
+def _guarded(package_dir: Path, session_dir: Path, run: Callable[[], Any]) -> tuple[Any, Exception | None, bool]:
+    """CAN-B6, CAN-B30: run a session with a copy of the covered files kept; whatever happens, restore them (a changed
+    file rewritten, a created one removed), and report whether the digest differed."""
+    from tempergraph.improve.proposals import package_digest
+
+    before = session_dir / "before"
+    digest = package_digest(package_dir)
+    kept = _covered(package_dir)
+    for rel in kept:
+        (before / rel).parent.mkdir(parents=True, exist_ok=True)
+        (before / rel).write_bytes((package_dir / rel).read_bytes())
+    res: Any = None
+    err: Exception | None = None
+    changed = False
+    try:
+        try:
+            res = run()
+        except Exception as exc:  # noqa: BLE001 - a failed session is a record, and the package is restored below
+            err = exc
+        changed = package_digest(package_dir) != digest
+    finally:
+        keep = set(kept)
+        for rel in _covered(package_dir):
+            if rel not in keep:
+                (package_dir / rel).unlink()
+                for parent in (package_dir / rel).parents:
+                    if parent == package_dir or any(parent.iterdir()):
+                        break
+                    parent.rmdir()
+        for rel in kept:
+            want = (before / rel).read_bytes()
+            target = package_dir / rel
+            if not target.is_file() or target.read_bytes() != want:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(want)
+        shutil.rmtree(before, ignore_errors=True)
+    return res, err, changed
+
+
+@dataclass
+class Asked:
+    """What `ask` saw: the readable reply (or none), the failure, the spend, and whether the package changed."""
+
+    reply: Reply | NoCause | None
+    failure: dict[str, Any] | None
+    spend: dict[str, Any]
+    changed: bool
+
+
+def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, analysis_id: str, cap: float,
+        read_roots: tuple[Path, ...]) -> Asked:
+    """CAN-B16, CAN-B25, CAN-B27, CAN-B31: at most two sessions; each gets what the cap leaves."""
+    from tempergraph.contracts import EventSink, SessionOptions, SessionRequest
+    from tempergraph.improve.review import ALIAS, EFFORT, TIMEOUT_S, _failure_class
+    from tempergraph.run.log import estimate
+
+    spend: dict[str, Any] = {"sessions": 0, "reported_cost_usd": 0.0, "estimated_cost_usd": 0.0}
+    takes_cap = "cost_cap_usd" in executor.capabilities().session_options
+    failure: dict[str, Any] | None = None
+    for n in (1, 2):
+        left = cap - spend["reported_cost_usd"] - spend["estimated_cost_usd"]
+        if left <= 1e-9:
+            return Asked(None, {"error_class": "cap_reached"}, spend, False)
+        sdir = session_root / f"{analysis_id}.{n}"
+        sdir.mkdir(parents=True, exist_ok=True)
+        req = SessionRequest(
+            kind="step", prompt=prompt if n == 1 else f"{prompt}\n\n{REASK_SUFFIX}", workdir=package_dir,
+            alias=ALIAS, session_key=f"analyse.{analysis_id}.{n}.step", tools=READ_TOOLS, timeout_s=TIMEOUT_S,
+            session_dir=sdir, enforce_tools=True, read_roots=read_roots,
+            options=SessionOptions(effort=EFFORT, cost_cap_usd=left if takes_cap else None))  # type: ignore[arg-type]
+        def session(r: SessionRequest = req) -> Any:
+            return executor.run_step(r, EventSink())
+
+        res, err, changed = _guarded(package_dir, sdir, session)
+        spend["sessions"] += 1
+        if res is not None:
+            if res.usage.reported_cost_usd is not None:
+                spend["reported_cost_usd"] += float(res.usage.reported_cost_usd)
+            else:
+                spend["estimated_cost_usd"] += float(res.usage.estimated_cost_usd or estimate(res.usage, res.model) or 0.0)
+        if changed:
+            return Asked(None, None, spend, True)
+        if err is not None or res is None:
+            return Asked(None, {"error_class": "error"}, spend, False)
+        if not res.ok:
+            return Asked(None, {"error_class": _failure_class(res)}, spend, False)
+        reply = read_reply(res.text or "")
+        if reply is not None:
+            return Asked(reply, None, spend, False)
+        failure = {"error_class": "unparsed"}
+    return Asked(None, failure, spend, False)
+
+
+def _empty_body() -> dict[str, Any]:
+    return {"cause": None, "place": None, "remedy_class": None, "evidence": [], "candidates": [], "confidence": None}
+
+
+def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None) -> dict[str, Any]:
+    """CAN-B1 to CAN-B31: one read-only session on one cluster and the checked record, written under `improve/analyses/`.
+    No code host is called; nothing outside the record and its session folder is written."""
+    from tempergraph.improve import params
+    from tempergraph.improve import proposals as prp
+
+    wf = spec.name
+    try:
+        cl = prp.cluster(root, wf, cluster_id)
+    except ProposalError as exc:
+        raise AnalysisRefused(str(exc)) from exc
+    pkg = spec.package_root
+    if pkg is None or not Path(pkg).is_dir():
+        raise AnalysisRefused(f"improve analyse: {wf} has no package folder")
+    pkg = Path(pkg)
+    cap = float(params.value("analysis.cap_usd"))
+    if cap <= 0:
+        raise AnalysisRefused("improve analyse: analysis.cap_usd is 0, so no session starts")
+    listed = next((c for c in prp.clusters(root, wf) if cluster_id in (c["cluster_id"], c.get("twin_of"))), cl)
+    fps = {str(x) for x in cl.get("findings") or ()}
+    findings = [f for f in prp._findings(root, wf) if str(f.get("fingerprint")) in fps]
+    runs = prp._member_runs(root, wf, cl)
+    citable = [f"finding:{fp}" for fp in sorted(fps)] + [f"run:{r}" for r in runs]
+    engine_side = _engine_side(cl)
+    src: Path | None = None
+    if engine_side:
+        src = Path(engine_source) if engine_source is not None else Path(__file__).resolve().parents[1]
+    prompt = build_prompt(cl, findings, runs, prp._observations_block(root, wf, cl), citable)
+    aid = new_analysis_id()
+    got = ask(executor=executor, prompt=prompt, package_dir=pkg, session_root=analyses_dir(root) / "sessions",
+              analysis_id=aid, cap=cap, read_roots=(src,) if src is not None else ())
+    head = {"analysis_id": aid, "workflow": wf, "cluster_id": listed["cluster_id"], "base_version": spec.version,
+            "author": "person", "spend": got.spend}
+    if got.changed:
+        rec = base_record(state="refused", refusal="changed_package", **head, **_empty_body())
+    elif got.reply is not None:
+        body = judge_reply(got.reply, root=root, workflow=wf, cluster=cl, member_runs=runs, package_dir=pkg,
+                           engine_source=src)
+        rec = base_record(**head, **body)
+    elif got.failure is not None and got.failure["error_class"] == "unparsed":
+        rec = base_record(state="refused", refusal="unparsed", **head, **_empty_body())
+    else:
+        rec = base_record(state="refused", refusal="session_failed", error_class=(got.failure or {}).get("error_class"),
+                          **head, **_empty_body())
+    return write_record(root, rec)
 
 
 def base_record(*, analysis_id: str, workflow: str, cluster_id: str | None, base_version: str, author: str,

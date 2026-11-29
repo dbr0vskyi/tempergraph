@@ -226,3 +226,222 @@ def test_newest_can_ac12(tmp_path: Path) -> None:
     assert analysis.summary(got) == {"analysis_id": "ccc", "state": "recorded"}
     assert analysis.newest(tmp_path, "wf", "nope") is None
     assert analysis.newest(tmp_path, "other-wf", "c1") is None
+
+
+# -- the read-only session (phase 3) ---------------------------------------------------------------------------------
+
+from dataclasses import replace  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+from tempergraph.contracts import SessionResult, Usage  # noqa: E402
+from tempergraph.executors.standins import answer, standin  # noqa: E402
+from tempergraph.improve import proposals as prp  # noqa: E402
+
+GOOD = {"cause": "The prompt never says to stop early.", "place": "prompts/a.md", "remedy_class": "prompt",
+        "evidence": ["finding:fp1", "run:r1", "file:prompts/a.md:3"],
+        "candidates": [{"files": ["prompts/a.md"], "change": "Add a stop rule.", "test": "Check the stop rule holds."}],
+        "confidence": 0.8}
+
+
+def _world(tmp_path: Path, side: str = "workflow") -> tuple[Path, SimpleNamespace, str]:
+    """A state root with three runs whose findings share one cause, and a package folder."""
+    state = tmp_path / "state"
+    pkg = tmp_path / "pkg"
+    (pkg / "prompts").mkdir(parents=True)
+    (pkg / "evals").mkdir()
+    (pkg / "prompts" / "a.md").write_text("\n".join(f"line {i}" for i in range(1, 41)), encoding="utf-8")
+    (pkg / "evals" / "case.json").write_text("{}", encoding="utf-8")
+    for i in (1, 2, 3):
+        d = state / "runs" / "wf" / f"r{i}"
+        d.mkdir(parents=True)
+        f = {"fingerprint": f"fp{i}", "thread": f"wf/r{i}", "class": "fault", "side": side, "workflow": "wf",
+             "unit": "draft", "cause": "planted_cause", "at": f"2026-01-0{i}T00:00:00Z"}
+        (d / "findings.json").write_text(json.dumps({"findings": [f]}), encoding="utf-8")
+    spec = SimpleNamespace(name="wf", version="1", package_root=pkg, default_executor="claude")
+    return state, spec, prp.clusters(state, "wf")[0]["cluster_id"]
+
+
+def _ex(*texts: object, **kw: object):  # type: ignore[no-untyped-def]
+    steps = [answer(t, cost=0.01) if isinstance(t, str) else t for t in texts]
+    return standin("claude", steps=steps, **kw)
+
+
+def _reply(**over: object) -> str:
+    return _text({**GOOD, **over})
+
+
+def test_session_is_read_only_can_ac3(tmp_path: Path) -> None:
+    """CAN-AC3: only read, search and list; a changed package is refused and put back; the copy is removed."""
+    state, spec, cid = _world(tmp_path)
+    pkg = spec.package_root
+    before = prp.package_digest(pkg)
+    ex = _ex(_reply())
+    rec = analysis.analyse(state, spec, cid, ex)
+    req = ex.calls[0].request
+    assert rec["state"] == "recorded"
+    assert set(req.tools) == {"read", "search", "list"} and req.enforce_tools
+    assert req.workdir == pkg
+    assert req.session_dir is not None and (state / "improve" / "analyses" / "sessions") in req.session_dir.parents
+    assert prp.package_digest(pkg) == before
+
+    def rewrite(req_: object) -> SessionResult:
+        (pkg / "prompts" / "a.md").write_text("changed", encoding="utf-8")
+        (pkg / "new.md").write_text("new", encoding="utf-8")
+        (pkg / "evals" / "case.json").write_text('{"x": 1}', encoding="utf-8")
+        return answer(_reply())
+
+    first = (pkg / "prompts" / "a.md").read_text(encoding="utf-8")
+    rec = analysis.analyse(state, spec, cid, _ex(rewrite))
+    assert rec["state"] == "refused" and rec["refusal"] == "changed_package"
+    assert (pkg / "prompts" / "a.md").read_text(encoding="utf-8") == first
+    assert not (pkg / "new.md").exists()
+    assert prp.package_digest(pkg) == before
+    assert (pkg / "evals" / "case.json").read_text(encoding="utf-8") == '{"x": 1}'  # outside the digest (CAN-B6)
+
+    def boom(req_: object) -> SessionResult:
+        (pkg / "prompts" / "a.md").write_text("changed again", encoding="utf-8")
+        raise RuntimeError("session died")
+
+    rec = analysis.analyse(state, spec, cid, _ex(boom))
+    assert rec["refusal"] == "changed_package"
+    assert (pkg / "prompts" / "a.md").read_text(encoding="utf-8") == first
+    sessions = state / "improve" / "analyses" / "sessions"
+    assert not any(p.name == "before" for p in sessions.rglob("*"))
+
+
+def test_ask_again_and_failures_can_ac8(tmp_path: Path) -> None:
+    """CAN-AC8: one re-ask on an unreadable reply; a session with no reply is not asked again."""
+    state, spec, cid = _world(tmp_path)
+    ex = _ex("no block here", _reply())
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "recorded" and rec["spend"]["sessions"] == 2
+    assert analysis.reask_suffix in ex.calls[1].request.prompt
+    rec = analysis.analyse(state, spec, cid, _ex("no block", "still none"))
+    assert rec["state"] == "refused" and rec["refusal"] == "unparsed"
+    ex = _ex(SessionResult(ok=False, timed_out=True))
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["refusal"] == "session_failed" and rec["error_class"] == "timed_out" and len(ex.calls) == 1
+    ex = _ex(_text({"no_cause_found": True}))
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "no_cause_found" and rec["refusal"] is None and len(ex.calls) == 1
+
+
+def _cap(monkeypatch: pytest.MonkeyPatch, value: float) -> None:
+    monkeypatch.setitem(params.PARAMS, "analysis.cap_usd", replace(params.PARAMS["analysis.cap_usd"], value=value))
+
+
+def test_spend_and_cap_can_ac13(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """CAN-AC13: spend is on every record; each session gets what the earlier ones left of the cap."""
+    state, spec, cid = _world(tmp_path)
+    rec = analysis.analyse(state, spec, cid, _ex(answer(_reply(), cost=0.20)))
+    assert rec["spend"]["sessions"] == 1
+    assert rec["spend"]["reported_cost_usd"] == pytest.approx(0.20)
+    assert "estimated_cost_usd" in rec["spend"]
+    _cap(monkeypatch, 1.0)
+    ex = _ex(answer("no block", cost=0.60), answer(_reply(), cost=0.1))
+    analysis.analyse(state, spec, cid, ex)
+    assert ex.calls[0].request.options.cost_cap_usd == pytest.approx(1.0)
+    assert ex.calls[1].request.options.cost_cap_usd == pytest.approx(0.40)
+    ex = _ex(answer("no block", cost=1.0), answer(_reply()))
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "refused" and rec["refusal"] == "session_failed" and rec["error_class"] == "cap_reached"
+    assert len(ex.calls) == 1 and rec["spend"]["sessions"] == 1
+    ended = SessionResult(ok=False, error_kind="cap_reached", usage=Usage(reported_cost_usd=0.5))
+    rec = analysis.analyse(state, spec, cid, _ex(ended))
+    assert rec["error_class"] == "cap_reached" and rec["spend"]["reported_cost_usd"] == pytest.approx(0.5)
+    _cap(monkeypatch, 5.0)
+    caps = replace(standin("claude").caps, session_options=frozenset({"effort"}))
+    ex = standin("claude", steps=[answer("no block", cost=5.0), answer(_reply())])
+    ex.caps = caps
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert ex.calls[0].request.options.cost_cap_usd is None
+    assert len(ex.calls) == 1 and rec["error_class"] == "cap_reached"
+
+
+def test_prompt_holds_the_cluster_can_ac4(tmp_path: Path) -> None:
+    """CAN-AC4: the prompt names the member findings, runs, facts, citable ids and the unit's kept observations."""
+    state, spec, cid = _world(tmp_path)
+    for run, unit, note in (("r1", "draft", "the writer skipped the check"), ("r2", "other", "unrelated unit note")):
+        d = state / "runs" / "wf" / run / "evidence" / "review"
+        d.mkdir(parents=True)
+        (d / "o.json").write_text(json.dumps({"session_key": f"{unit}.1.step", "observations": [
+            {"check": "kept", "category": "habit", "turns": [2], "note": note}]}), encoding="utf-8")
+    ex = _ex(_reply())
+    rec = analysis.analyse(state, spec, cid, ex)
+    p = ex.calls[0].request.prompt
+    for needle in ("fp1", "fp2", "fp3", "r1", "r2", "r3", "planted_cause", "draft", "workflow", "finding:fp1", "run:r2",
+                   "the writer skipped the check"):
+        assert needle in p
+    assert "unrelated unit note" not in p
+    assert rec["cluster_id"] == cid
+
+
+def test_engine_side_can_ac10(tmp_path: Path) -> None:
+    """CAN-AC10: an engine-side cluster reads the engine's source read-only and may name place `engine`."""
+    state, spec, cid = _world(tmp_path, side="engine")
+    src = tmp_path / "enginesrc"
+    src.mkdir()
+    (src / "m.py").write_text("a\nb\n", encoding="utf-8")
+    before = prp.package_digest(src)
+    eng = _reply(place="engine", remedy_class="engine", evidence=["finding:fp1", "file:m.py:2"],
+                 candidates=[{"files": [], "change": "Stop early.", "test": "Check it stops."}])
+    ex = _ex(eng)
+    rec = analysis.analyse(state, spec, cid, ex, engine_source=src)
+    assert rec["state"] == "recorded" and rec["place"] == "engine"
+    assert ex.calls[0].request.read_roots == (src,)
+    past = _reply(place="engine", remedy_class="engine", evidence=["file:m.py:3"],
+                  candidates=[{"files": [], "change": "Stop early.", "test": "Check it stops."}])
+    assert analysis.analyse(state, spec, cid, _ex(past), engine_source=src)["refusal"] == "citation_missing"
+    assert prp.package_digest(src) == before
+    wstate, wspec, wcid = _world(tmp_path / "w")
+    ex = _ex(eng)
+    rec = analysis.analyse(wstate, wspec, wcid, ex, engine_source=src)
+    assert rec["refusal"] == "citation_missing" and ex.calls[0].request.read_roots == ()
+
+
+def test_planted_cause_end_to_end_can_ac9(tmp_path: Path) -> None:
+    """CAN-AC9, CAN-AC5, CAN-AC8: a scripted executor, no model; the planted file is named, a stranger's id is refused."""
+    state, spec, cid = _world(tmp_path)
+    rec = analysis.analyse(state, spec, cid, _ex(_reply()))
+    assert rec["state"] == "recorded" and rec["place"] == "prompts/a.md"
+    assert rec["candidates"][0]["files"] == ["prompts/a.md"]
+    rec = analysis.analyse(state, spec, cid, _ex(_reply(evidence=["finding:otherfp"])))
+    assert rec["state"] == "refused" and rec["refusal"] == "citation_missing" and rec["missing"] == ["finding:otherfp"]
+    rec = analysis.analyse(state, spec, cid, _ex(_text({"no_cause_found": True})))
+    assert rec["state"] == "no_cause_found"
+    assert "tempergraph.json" not in {p.name for p in (tmp_path / "pkg").rglob("*")}
+
+
+def test_refused_before_any_session_can_ac2(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """CAN-AC2: an unknown cluster, a missing package folder or a zero cap refuses before a session and writes nothing."""
+    state, spec, cid = _world(tmp_path)
+
+    def snap() -> list[str]:
+        return sorted(str(p) for p in state.rglob("*"))
+
+    seen = snap()
+    ex = _ex(_reply())
+    with pytest.raises(analysis.AnalysisRefused, match="no cluster 'nope'"):
+        analysis.analyse(state, spec, "nope", ex)
+    with pytest.raises(analysis.AnalysisRefused):
+        analysis.analyse(state, SimpleNamespace(name="wf", version="1", package_root=None), cid, ex)
+    _cap(monkeypatch, 0)
+    with pytest.raises(analysis.AnalysisRefused, match="analysis.cap_usd is 0"):
+        analysis.analyse(state, spec, cid, ex)
+    assert not ex.calls and snap() == seen
+    _cap(monkeypatch, 5)
+    assert analysis.analyse(state, spec, cid, ex)["state"] == "recorded"
+
+
+def test_twin_id_is_accepted_can_ac2(tmp_path: Path) -> None:
+    """CAN-AC2: the twin of a listed cluster counts; the record keeps the id it was named by."""
+    state, spec, cid = _world(tmp_path)
+    d = state / "runs" / "wf" / "r4"
+    d.mkdir(parents=True)
+    f = {"fingerprint": "fp9", "thread": "wf/r4", "class": "fault", "side": "engine", "workflow": "wf",
+         "unit": "draft", "cause": "planted_cause", "at": "2026-02-01T00:00:00Z"}
+    (d / "findings.json").write_text(json.dumps({"findings": [f]}), encoding="utf-8")
+    listed = prp.clusters(state, "wf")
+    assert len(listed) == 1 and listed[0]["twin_of"]
+    rec = analysis.analyse(state, spec, listed[0]["twin_of"], _ex(_reply()))
+    assert rec["cluster_id"] == listed[0]["cluster_id"]
