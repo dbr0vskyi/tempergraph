@@ -1,7 +1,7 @@
 """Classification, the status document and wait (DUR-B9, DUR-B11, DUR-B4, DUR-B5).
 
 All three are read-only and model-free: the checkpoint opens read-only, the lock is probed without
-being created, and nothing is written. Fields the run has not recorded yet are left out, never zeroed
+being created, and nothing is written. A wait rebuilds a row only when a file or the lock changed. Fields the run has not recorded yet are left out, never zeroed
 (CON-B14, CON-B1, CON-B15).
 """
 
@@ -303,20 +303,27 @@ def _signature(paths: list[Path]) -> tuple[tuple[int, int], ...]:
     return tuple(sig)
 
 
+def _observed(paths: list[Path], lock: Path) -> tuple[Any, ...]:
+    """What a waiter compares between polls: the files' sizes and times and whether the run lock is held.
+
+    The release of the lock moves no watched file, so the held flag is part of the value (DUR-B18)."""
+    return (_signature(paths), is_held(lock))
+
+
 def wait(state_root: Path, spec: WorkflowSpec, tid: str, timeout_s: float, *, poll_s: float = 0.5,
          clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> WaitOutcome:
     """Block until the thread pauses, ends or records a new verdict, or the timeout passes.
 
-    Polls file sizes and times and rebuilds the row only when one moved."""
+    Polls file sizes and times and the run lock, and rebuilds the row only when a file or the lock changed."""
     _, task = split_thread(tid)
     db = engine_file.checkpoint_of(state_root, spec.name, task)
-    watched = [db, db.with_name(db.name + "-wal"), lock_path(state_root, spec.name, task),
-               run_dir(state_root, spec.name, task) / "run.jsonl"]
+    lock = lock_path(state_root, spec.name, task)
+    watched = [db, db.with_name(db.name + "-wal"), lock, run_dir(state_root, spec.name, task) / "run.jsonl"]
     start = clock()
-    sig: tuple[tuple[int, int], ...] | None = None
+    sig: tuple[Any, ...] | None = None
     first_verdict: Any = None
     while True:
-        now_sig = _signature(watched)
+        now_sig = _observed(watched, lock)
         if now_sig != sig:
             sig = now_sig
             r = row(state_root, spec, tid)
@@ -350,19 +357,20 @@ def wait_any(state_root: Path, threads: list[tuple[WorkflowSpec, str]], timeout_
     """DUR-B16: block until the first of several threads is not running (a pause or any end), or the timeout passes.
 
     A new gate verdict on a running thread does not end the wait. Each thread's row is rebuilt only when one of its
-    files moved."""
+    files or its run lock changed."""
     watched: list[list[Path]] = []
+    locks: list[Path] = []
     for spec, tid in threads:
         _, task = split_thread(tid)
         db = engine_file.checkpoint_of(state_root, spec.name, task)
-        watched.append([db, db.with_name(db.name + "-wal"), lock_path(state_root, spec.name, task),
-                        run_dir(state_root, spec.name, task) / "run.jsonl"])
-    sigs: list[tuple[tuple[int, int], ...] | None] = [None] * len(threads)
+        locks.append(lock_path(state_root, spec.name, task))
+        watched.append([db, db.with_name(db.name + "-wal"), locks[-1], run_dir(state_root, spec.name, task) / "run.jsonl"])
+    sigs: list[tuple[Any, ...] | None] = [None] * len(threads)
     states: dict[str, str] = {}
     start = clock()
     while True:
         for i, (spec, tid) in enumerate(threads):
-            now_sig = _signature(watched[i])
+            now_sig = _observed(watched[i], locks[i])
             if now_sig == sigs[i]:
                 continue
             sigs[i] = now_sig

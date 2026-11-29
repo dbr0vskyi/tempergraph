@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.3.1",
+  "entries": [
+    {
+      "id": "E0.3.1-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "wait, wait --any",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "A fix: nothing for an operator to change."},
+      "proof": [],
+      "note": "`wait` and `wait --any` now end when their thread's run lock is released, with no later write to the state root needed (DUR-B18)."
+    }
+  ]
+}
