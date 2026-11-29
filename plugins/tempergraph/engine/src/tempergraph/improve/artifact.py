@@ -9,14 +9,18 @@ It opens no code host and writes no finding (ALN-B19).
 
 from __future__ import annotations
 
+import secrets
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from tempergraph import git as gitmod
+from tempergraph.docs import append_jsonl, write_json
 from tempergraph.git import FileDiff
-from tempergraph.improve import params, review
+from tempergraph.improve import params, pr_later, record, review
+from tempergraph.package import manifest
 from tempergraph.security.scrub import clip, scrub
-from tempergraph.store.layout import run_dir
+from tempergraph.store.layout import now_iso, run_dir
 
 REQUEST_CHARS = 12_000
 STANDARD_CHARS = 20_000
@@ -137,6 +141,91 @@ def ask(ex: Any, root: Path, wf: str, task: str, prompt: str, alias: str, effort
         ) -> tuple[dict[str, Any] | None, tuple[float, float], dict[str, Any] | None]:
     """ALN-B7, ALN-B13: one tool-less session, one re-ask on an unreadable block, none after a spent allowance."""
     return review._ask(ex, root, wf, task, "artifact", prompt, {}, alias, effort)
+
+
+def evidence_path(root: Path, workflow: str, task: str) -> Path:
+    return run_dir(root, workflow, task) / "evidence" / "artifact-review.json"  # ALN-B18: local only
+
+
+def _request(root: Path, workflow: str, task: str) -> str | None:
+    """The run's request as its local evidence record holds it (each input already clipped); None when unreadable."""
+    got = record.read_evidence(root, workflow, task).get("request")
+    if isinstance(got, Mapping) and got:
+        return "\n".join(str(v) for v in got.values())
+    return None
+
+
+def _standards(t: Mapping[str, Any], patterns: Sequence[str]) -> dict[str, str | None]:
+    """The declared standard files, read from the package folder when the child runs (ALN-B3)."""
+    if not t.get("package_root") or not patterns:
+        return {}
+    found = manifest.step_files(Path(str(t["package_root"])), patterns)
+    return {p: b.decode("utf-8", errors="replace") for p, b in found.items()}
+
+
+def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -> dict[str, Any]:
+    """ALN-B1, ALN-B2, ALN-B15 to ALN-B19: decide, pay for, run and record the artifact review of one final exit.
+
+    Writes exactly one `artifact_review_skipped`, `_failed` or `_done` record to `log` and, for a readable block,
+    `evidence/artifact-review.json`. Opens no code host and writes no finding."""
+    a: Mapping[str, Any] = t.get("artifact") or {}
+    root = Path(str(t["state_root"]))
+    wf, task = str(t["workflow"]), str(t["task_id"])
+    cost = {"reported": 0.0, "estimated_only": 0.0}
+
+    def skip(reason: str) -> dict[str, Any]:
+        append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": reason})
+        return {"cost": cost, "record": "artifact_review_skipped"}
+
+    if not a.get("mode_ok"):
+        return skip("mode")
+    if a.get("setting") == "off":
+        return skip("setting_off")
+    base, end = pr_later.start_commit(root, wf, task), pr_later.end_commit(root, wf, str(t.get("thread") or f"{wf}/{task}"))
+    diff = gitmod.diff_added(root.parent, base, end) if base and end else None
+    if diff is None:
+        return skip("no_commit")
+    if not diff:
+        return skip("no_change")
+    criteria = [c for c in a.get("criteria") or [] if isinstance(c, Mapping)]
+    standards = _standards(t, [str(p) for p in a.get("step_files") or []])
+    token = secrets.token_hex(8)
+    text, held = build_view(root, wf, task, request=_request(root, wf, task), statement=str(a.get("statement") or ""),
+                            standards=standards, criteria=criteria, diff=diff, token=token)
+    digests = review._run_digests(root, wf, task)
+    spent, mean = review._spend(log)
+    est = review._estimate(text, digests[-1] if digests else {}, mean)
+    plan: dict[str, Any] = {}
+    review._cap(plan, t, str(t.get("review_reason") or "dev"), room)
+    cap = plan.get("cap_usd")
+    if (cap is not None and spent + est > float(cap)) or (room is not None and est > room):
+        return skip("budget")
+    ex = registry.get(str(t.get("executor") or "claude"))
+    block, paid, failure = ask(ex, root, wf, task, prompt_for(text, token), str(t.get("alias") or review.ALIAS),
+                               str(t.get("effort") or review.EFFORT))
+    cost["reported"], cost["estimated_only"] = paid
+    money = {"cost_usd": round(paid[0] + paid[1], 6), "reported": paid[1] == 0.0 and paid[0] > 0.0}
+    if block is None:
+        failure = failure or {"error_class": "error"}
+        append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_failed", "error_class": failure["error_class"],
+                           **({"resets_at": failure["resets_at"]} if failure.get("resets_at") is not None else {}),
+                           **money})
+        return {"cost": cost, "record": "artifact_review_failed"}
+    out_of = left_out(text, diff)
+    found = observations(block, held=held, standards=standards, statuses=criterion_status(root, wf, task, criteria),
+                         criteria=criteria)
+    write_json(evidence_path(root, wf, task),
+               {"schema_version": 1, "thread": str(t.get("thread") or f"{wf}/{task}"), "base_commit": base,
+                "end_commit": end, "view_chars": len(text), "left_out": out_of,
+                "none_found": bool(block.get("none_found")), "observations": found})
+    public = [{"category": o["category"], "remedy_class": o["remedy_class"], "confidence": o["confidence"],
+               "check": o["check"], "files": sorted({d["file"] for d in o["diff"]}
+                                                    | ({o["standard"]["file"]} if o["standard"] else set())),
+               "criterion": o["criterion"]} for o in found]
+    append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_done", "observations": public,
+                       "kept": sum(1 for o in found if o["check"] == "kept"),
+                       "none_found": bool(block.get("none_found")), **money})
+    return {"cost": cost, "record": "artifact_review_done"}
 
 
 def _line(v: Any) -> int | None:

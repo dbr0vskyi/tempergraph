@@ -718,8 +718,8 @@ def _spend(log: Path) -> tuple[float, float | None]:
     total = 0.0
     reported: list[float] = []
     for r in _jsonl(log):
-        if r.get("kind") in ("review_done", "review_failed"):
-            total += float(r.get("cost_usd") or 0.0)
+        if r.get("kind") in ("review_done", "review_failed", "artifact_review_done", "artifact_review_failed"):
+            total += float(r.get("cost_usd") or 0.0)  # ALN-B16: the artifact review's cost counts too
             if r.get("kind") == "review_done" and r.get("reported"):
                 reported.append(float(r.get("cost_usd") or 0.0))
     return total, (sum(reported) / len(reported) if reported else None)
