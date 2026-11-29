@@ -40,7 +40,8 @@ def waiting(tmp_path: Path, closing: list[tuple[str, str]], target_closed: tuple
         host.close(REPO, 1, target_closed[0], iso(then, target_closed[1]))
     box = Outbox.at(tmp_path)
     host.down = True
-    assert [r["op"] for r in filing.file([d], host, box, now=then)] == ["queued"]
+    # a host that is down cannot give the day's count, so the create is kept and reported as `capped` (ICAP-B7)
+    assert [r["op"] for r in filing.file([d], host, box, now=then)] == ["capped"]
     host.down = False
     if strip:  # an entry of an earlier version: no workflow, cause or units
         (entry,) = box.take()
