@@ -49,7 +49,7 @@ def test_it_validates_and_is_found_by_its_flag() -> None:  # UWF-AC1
 
 def test_a_direct_start_is_refused(repo: Path) -> None:  # UWF-B5
     out, err = io.StringIO(), io.StringIO()
-    code = main(["run", "upgrade", "release-notes-0.2.0"], cwd=repo, out=out, err=err, signals=({}, True))
+    code = main(["run", "upgrade", f"release-notes-{ENGINE}"], cwd=repo, out=out, err=err, signals=({}, True))
     assert code == 2 and "tempergraph upgrade <workflow>" in err.getvalue()
     assert not (repo / ".tempergraph" / "runs").exists()
 
@@ -176,7 +176,7 @@ def test_the_owner_proceeds_and_the_model_adjusts(repo: Path, tmp_path: Path) ->
     before = hash_tree(pkg)
     head = git(repo, "rev-parse", "HEAD")
     assert rep.exit_code == 3, rep.assist
-    assert rep.assist["thread_id"] == "upgrade/release-notes-0.2.0"  # the approval pause
+    assert rep.assist["thread_id"] == f"upgrade/release-notes-{ENGINE}"  # the approval pause
     first = ex.calls[0].request
     assert "choose an `escalation.to`, or none" in first.prompt and "Question for the owner" in first.prompt
     assert first.workdir == Path(rep.worktree) and "Protected paths" in first.prompt
