@@ -643,7 +643,8 @@ def test_a_quick_change_inside_its_limits_passes_the_code_gate(tmp_path: Path) -
 
 
 @pytest.mark.parametrize("changed", [
-    ("src/tool/config.py", "docs/specs/config-file.spec.md"),  # a spec was edited
+    ("src/tool/config.py", "docs/specs/config-file.spec.md"),  # a spec the note does not name was edited (AC 3)
+    ("src/tool/config.py", "docs/adr/x.adr.md"),  # a decision record was changed (AC 3)
     ("src/tool/config.py", "src/tool/main.py"),  # a file the note does not name
     ("src/tool/config.py", "src/tool/a.py", "src/tool/b.py"),  # too many code files
 ])
