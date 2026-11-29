@@ -15,6 +15,7 @@ Every value that decides how much a run may spend, how long it may take, how oft
 ## Does not own
 
 - The run key `loop_dry_run`, its values and its default: `loop-filing-state.spec.md`
+- The run key `loop_issue_cap`, its range and its default: `loop-issue-cap.spec.md`
 
 ## Behaviours
 
