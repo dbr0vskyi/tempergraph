@@ -4,8 +4,9 @@ One `loop_summary` record per ticket in the thread's `loop.jsonl`: the findings 
 child opened or commented on, and the three kept review observations with the highest confidence, as category, unit
 and confidence and never a note, and `review_failed`, the reviews that ended failed counted by error class (SIL-B24):
 a review ended failed when the latest `review_done` or `review_failed` record of its session is `review_failed`, and
-a `review_failed` record naming no session counts as one review of class `error`. `attention` and the detail document
-read it (CLI-B20, RDD-B7).
+a `review_failed` record naming no session counts as one review of class `error`. `capped` is the creates the exit kept
+for the daily issue cap (0 in a dry run) and `issue_cap` the ticket's cap (SIL-B53). `attention` and the detail
+document read it (CLI-B20, RDD-B7).
 """
 
 from __future__ import annotations
@@ -48,13 +49,19 @@ def _review_failed(records: Sequence[Mapping[str, Any]]) -> dict[str, int]:
 
 
 def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]], *,
-          filing: str | None = None, filing_source: str | None = None) -> dict[str, Any]:
-    """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52)."""
+          filing: str | None = None, filing_source: str | None = None,
+          issue_cap: int | None = None) -> dict[str, Any]:
+    """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52).
+
+    `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's value (SIL-B53)."""
     records = _jsonl(run_dir(root, workflow, task_id) / "loop.jsonl")
-    out = {"ts": now_iso(), "kind": "loop_summary", "thread": f"{workflow}/{task_id}",
-           "recorded": len(read_findings(root, workflow, task_id)),
-           "filed": sum(1 for r in results if r.get("op") in FILED_OPS), "top": _top(records),
-           "review_failed": _review_failed(records)}
+    out: dict[str, Any] = {"ts": now_iso(), "kind": "loop_summary", "thread": f"{workflow}/{task_id}",
+                           "recorded": len(read_findings(root, workflow, task_id)),
+                           "filed": sum(1 for r in results if r.get("op") in FILED_OPS), "top": _top(records),
+                           "review_failed": _review_failed(records),
+                           "capped": sum(1 for r in results if r.get("op") == "capped")}
+    if issue_cap is not None:
+        out["issue_cap"] = issue_cap
     if filing is not None:
         out["filing"] = filing
     if filing_source is not None:

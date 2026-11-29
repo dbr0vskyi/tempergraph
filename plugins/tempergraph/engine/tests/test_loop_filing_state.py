@@ -15,6 +15,7 @@ from tempergraph import detach
 from tempergraph.catalog import Catalog
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import RunOptions
+from tempergraph.docs import append_jsonl
 from tempergraph.executors.standins import standin
 from tempergraph.improve import child
 from tempergraph.improve import proposals as prp
@@ -308,6 +309,12 @@ def test_dur_ac15_status_shows_the_two_words_of_the_newest_summary(
     (row,) = [r for r in st["threads"] if r["thread_id"] == "demo/R-1"]
     assert log.read_text() == before
     assert (row["filing"], row["filing_source"]) == ("dry_run", "argument")
+    assert (row["capped"], row["issue_cap"]) == (0, 3)  # a 0 is shown; the ticket held the default cap
+    append_jsonl(log, {"ts": "9999-01-01T00:00:00+00:00", "kind": "loop_summary", "thread": "demo/R-1",
+                       "recorded": 0, "filed": 0, "top": [], "review_failed": {}})
+    code, st, _ = cli(repo, None, "status", "demo/R-1", "--json")
+    (row,) = [r for r in st["threads"] if r["thread_id"] == "demo/R-1"]
+    assert "capped" not in row and "issue_cap" not in row and "filing" not in row
 
 
 # LFS-AC4

@@ -576,7 +576,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         from tempergraph.improve import loop_summary
 
         append_jsonl(log, loop_summary.build(root, wf, task, results, filing=t.get("filing"),
-                                                  filing_source=t.get("filing_source")))
+                                                  filing_source=t.get("filing_source"),
+                                                  issue_cap=_ticket_cap(t)))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         pass
     Ledger(path=root / "ledger.jsonl").append({"kind": "loop", "thread_id": thread, "workflow": wf,
