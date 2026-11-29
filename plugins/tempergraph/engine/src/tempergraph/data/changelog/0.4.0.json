@@ -73,6 +73,18 @@
       "migrate": {"action": "none", "reason": "a reader that takes the `evidence` of a `check` record as one line reads its first line: the record holds the first evidence line whole up to 1000 characters, a newline, then the evidence as one line clipped to 200 characters"},
       "proof": [],
       "note": "The `evidence` of a `check` record begins with the check's first evidence line whole up to 1000 characters (EVT-B28); a `pause` record's `tool_access` entries hold `path_class` or `prefix` where they apply, and the record holds `guard` for a pause on a discarded judgement (EVT-B13)."
+    },
+    {
+      "id": "E0.4.0-7",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "wait, wait --any",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "A fix: nothing for an operator to change."},
+      "proof": [],
+      "note": "`wait` and `wait --any` now end when their thread's run lock is released, with no later write to the state root needed (DUR-B18)."
     }
   ]
 }
