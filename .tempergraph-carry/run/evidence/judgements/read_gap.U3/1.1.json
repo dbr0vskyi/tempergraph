@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: i83.md:15 'counted apart from the 200 lines of code'; i83.md:16 'their lines still count toward the 200'; i83.md:27 'bookkeeping files bring the changed lines over 200 fails it'. The finding says Not answered and leaves task lines 16 and 26-27 unread. Its code citations are accurate: checks.py:1703 'measured = [p for p in changed if not p.endswith(\".md\")][:20]', checks.py:1704 'if ctx.gi…",
+      "fix": "Cite i83.md lines 16 and 26-27, state that spec lines are counted apart and bookkeeping lines inside 200, and narrow the open part to how a bookkeeping .md file is counted."
+    }
+  ]
+}
