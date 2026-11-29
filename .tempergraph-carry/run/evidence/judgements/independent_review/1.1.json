@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: One finding is marked blocking. Finding 1, `plugins/tempergraph/engine/src/tempergraph/run/tool_access.py:71`, .tempergraph/review/findings.md:3: '`_classed` returns `inside_workspace` with `path_class` `inside` for every failed call that has a string target other than `<outside workspace>`. It excludes only the `search` capability and wildcard `list` targets. A refused declared `web_fetch…",
+      "fix": "In tool_access.py:71, class a call as inside or outside only for a path capability (read, edit, write, a non-wildcard list). Class every other call as unclassified, and add a test for a non-path capability."
+    }
+  ]
+}
