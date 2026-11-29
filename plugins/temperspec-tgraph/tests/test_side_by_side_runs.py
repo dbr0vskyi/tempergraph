@@ -238,14 +238,14 @@ def _ctx_of(repo: Path, facts: GitFacts) -> CheckContext:
     return ctx
 
 
-def test_sbs_ac9_a_spec_only_the_base_branch_edited_is_not_an_edited_spec(repo: Path) -> None:  # AC 7
+def test_sbs_ac9_a_spec_only_the_base_branch_edited_is_not_an_edited_spec(repo: Path) -> None:  # SBS-AC9, AC 7
     base, facts = _merged(repo)
     assert facts.own_base and facts.own_base != base
     have, _ = checks._edited_specs(_ctx_of(repo, facts))
     assert have == [A]
 
 
-def test_sbs_ac10_no_spec_finding_names_a_spec_only_the_base_branch_edited(repo: Path) -> None:  # AC 7
+def test_sbs_ac10_no_spec_finding_names_a_spec_only_the_base_branch_edited(repo: Path) -> None:  # SBS-AC10, AC 7
     _, facts = _merged(repo)
     res, _ = run_check(outcome_unit(SPEC).gate, _ctx_of(repo, facts))  # type: ignore[union-attr]
     named = {f.place.split(":")[0] for f in res.findings
@@ -254,7 +254,7 @@ def test_sbs_ac10_no_spec_finding_names_a_spec_only_the_base_branch_edited(repo:
     assert A in {f.place for f in res.findings if f.criterion == "ts-collateral"}  # the run's own edit still is
 
 
-def test_sbs_ac10_collateral_reads_the_diff_from_the_own_base(repo: Path) -> None:  # AC 7
+def test_sbs_ac10_collateral_reads_the_diff_from_the_own_base(repo: Path) -> None:  # SBS-AC10, AC 7
     base, facts = _merged(repo)
     ctx = _ctx_of(repo, facts)
     seen = []
@@ -265,7 +265,7 @@ def test_sbs_ac10_collateral_reads_the_diff_from_the_own_base(repo: Path) -> Non
     assert diffs and all(facts.own_base in c and base not in c for c in diffs)
 
 
-def test_sbs_ac10_with_an_empty_own_base_the_checks_read_the_base(repo: Path) -> None:  # AC 7
+def test_sbs_ac10_with_an_empty_own_base_the_checks_read_the_base(repo: Path) -> None:  # SBS-AC10, AC 7
     base = _base(repo)
     _write(repo, A, "# A\n\nrun prose edit\n")
     ctx = _ctx_of(repo, GitFacts(base=base, changed_paths=(A,)))
@@ -295,19 +295,19 @@ RUN_PATHS = ("tests/test_config.py", "src/tool/config.py", "README.md")
 
 
 def test_sbs_ac8_kmk_ac15_a_row_whose_file_only_the_base_branch_changed_fails_ts_code_changed(tmp_path: Path) -> None:
-    # AC 7: the paths of a merged run are the run's own; src/tool/config.py was changed by the base branch only
+    # SBS-AC8, KMK-AC15, AC 7: the paths of a merged run are the run's own; src/tool/config.py was changed by the base branch only
     own = GitFacts(base="abc123", own_base="def456", changed_paths=("tests/test_config.py", "README.md"))
     got = _code_changed(tmp_path, own)
     assert got and all(f.status == "fail" for f in got) and any("src/tool/config.py" in f.place for f in got)
 
 
-def test_sbs_ac8_kmk_ac15_a_row_whose_file_the_run_changed_passes_ts_code_changed(tmp_path: Path) -> None:  # AC 7
+def test_sbs_ac8_kmk_ac15_a_row_whose_file_the_run_changed_passes_ts_code_changed(tmp_path: Path) -> None:  # SBS-AC8, KMK-AC15, AC 7
     got = _code_changed(tmp_path, GitFacts(base="abc123", own_base="def456", changed_paths=RUN_PATHS))
     assert [f.status for f in got] == ["pass"]
     assert [f.status for f in _code_changed(tmp_path / "b", GitFacts(base="abc123", changed_paths=RUN_PATHS))] == ["pass"]
 
 
-def test_sbs_ac8_ts_code_changed_with_no_base_and_no_own_base_is_not_applicable(tmp_path: Path) -> None:  # AC 7
+def test_sbs_ac8_ts_code_changed_with_no_base_and_no_own_base_is_not_applicable(tmp_path: Path) -> None:  # SBS-AC8, KMK-AC15, AC 7
     got = _code_changed(tmp_path, GitFacts(base="", own_base="", changed_paths=RUN_PATHS))
     assert [f.status for f in got] == ["n_a"]
     got = _code_changed(tmp_path / "c", GitFacts(base="", own_base="def456", changed_paths=RUN_PATHS))
@@ -337,11 +337,13 @@ def _phase(tmp_path: Path, git: GitFacts) -> list[Any]:
 
 
 def test_sbs_ac8_phc_ac6_a_row_whose_file_only_the_base_branch_changed_fails_ts_phs_changed(tmp_path: Path) -> None:
+    # SBS-AC8, PHC-AC6, AC 7
     got = _phase(tmp_path, GitFacts(base="b" * 40, own_base="c" * 40, changed_paths=("tests/test_a.py",)))
     assert [f.status for f in got] == ["fail"] and got[0].place == "`src/a.py`".strip("`")
 
 
 def test_sbs_ac8_phc_ac6_a_row_whose_file_the_run_changed_passes_ts_phs_changed(tmp_path: Path) -> None:
+    # SBS-AC8, PHC-AC6, AC 7
     both = ("tests/test_a.py", "src/a.py")
     assert [f.status for f in _phase(tmp_path, GitFacts(base="b" * 40, own_base="c" * 40, changed_paths=both))] == ["pass"]
     assert [f.status for f in _phase(tmp_path / "e", GitFacts(base="b" * 40, changed_paths=both))] == ["pass"]
