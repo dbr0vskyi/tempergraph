@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: 3.1: test_stamp.py:61-69 checks id order, entry_problems and no breaking 'added' entry. 3.2: test_install.py:89 'assert rel[\"released_at\"] is None'. 3.4: constants.py:11 'ENGINE_VERSION = \"0.3.0\"'. 3.5: pyproject.toml:7 'version = \"0.3.0\"'. 3.6: plugin.json:3 '\"version\": \"0.3.0\"'. 3.7: release.json:3 '\"engine_version\": \"0.3.0\"', line 4 '\"workflow_api\": 1', line 19 '\"released_at\": null'. …",
+      "fix": "Give the ledger one line per commit with its short id and entry id or reason, as row 3.3 requires. The line-5 pattern grouping and the 40-commit migration range need expanding."
+    }
+  ]
+}

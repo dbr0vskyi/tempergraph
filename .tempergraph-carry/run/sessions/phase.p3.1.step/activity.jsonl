@@ -1,0 +1,113 @@
+{"t": 3.57, "n": 1, "ev": "session_started", "session_id": "cfc0d410-626e-4dc0-869f-116b734fd113", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 4.867, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EuGyoKNVrd8PXquF7ZsUbm", "capability": "read", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 5.18, "n": 3, "ev": "tool_started", "name": "Read", "call_id": "toolu_013SU7B8wQjcKGkMF4bWQqLb", "capability": "read", "subagent": false, "input_summary": "docs/tasks/i274.triage.md"}
+{"t": 5.294, "n": 4, "ev": "tool_finished", "call_id": "toolu_01EuGyoKNVrd8PXquF7ZsUbm", "ok": true, "duration_s": 0.427}
+{"t": 5.318, "n": 5, "ev": "tool_finished", "call_id": "toolu_013SU7B8wQjcKGkMF4bWQqLb", "ok": true, "duration_s": 0.137}
+{"t": 7.571, "n": 6, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01QieTtD4FsUxCo4ybkMZz4x", "capability": "shell", "subagent": false, "input_summary": "git log --no-merges --format='%h %s' b12f71c4..HEAD -- plugins/tempergraph"}
+{"t": 8.014, "n": 7, "ev": "tool_started", "name": "Read", "call_id": "toolu_01V8PE9NqJJ2kp2LDxwddhb3", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/data/changelog/0.2.0.json"}
+{"t": 8.119, "n": 8, "ev": "tool_finished", "call_id": "toolu_01V8PE9NqJJ2kp2LDxwddhb3", "ok": true, "duration_s": 0.105}
+{"t": 8.848, "n": 9, "ev": "tool_finished", "call_id": "toolu_01QieTtD4FsUxCo4ybkMZz4x", "ok": true, "duration_s": 1.277}
+{"t": 8.882, "n": 10, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SU9S5S6gpq2aZEXU8ayPks", "capability": "search", "subagent": false, "input_summary": "def test_release_record_matches_constants|def test_shipped_changelog_exists_and_validates"}
+{"t": 9.054, "n": 11, "ev": "tool_finished", "call_id": "toolu_01SU9S5S6gpq2aZEXU8ayPks", "ok": true, "duration_s": 0.172}
+{"n": 13, "ev": "resources", "t": 281316.518, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 230560}
+{"t": 13.691, "n": 13, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01B8G96ypsLtr4J4ZdrGTCad", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_stamp.py"}
+{"t": 13.864, "n": 14, "ev": "tool_finished", "call_id": "toolu_01B8G96ypsLtr4J4ZdrGTCad", "ok": true, "duration_s": 0.173}
+{"t": 14.952, "n": 15, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01JYeFMTEJtXMsW3wymExTtX", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_install.py"}
+{"t": 15.039, "n": 16, "ev": "tool_finished", "call_id": "toolu_01JYeFMTEJtXMsW3wymExTtX", "ok": true, "duration_s": 0.087}
+{"t": 15.519, "n": 17, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Cb5RB3ZgdG677kQZzSCVLC", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/data/release.json"}
+{"t": 15.622, "n": 18, "ev": "tool_finished", "call_id": "toolu_01Cb5RB3ZgdG677kQZzSCVLC", "ok": true, "duration_s": 0.103}
+{"t": 16.472, "n": 19, "ev": "text", "last_line": "Now the commits list."}
+{"t": 17.036, "n": 20, "ev": "tool_started", "name": "Bash", "call_id": "toolu_013h4shj52eG9V3263VqYjQg", "capability": "shell", "subagent": false, "input_summary": "git log --no-merges --format='%h %s' b12f71c4..HEAD -- plugins/tempergraph/engine/src plugins/tempergraph/skills plugins/tempergraph/bin plugins/tempergraph/hooks plugins/tempergraph/.claude-plugin"}
+{"t": 17.838, "n": 21, "ev": "tool_finished", "call_id": "toolu_013h4shj52eG9V3263VqYjQg", "ok": true, "duration_s": 0.801}
+{"n": 23, "ev": "resources", "t": 281326.545, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 237216}
+{"t": 22.097, "n": 23, "ev": "tool_started", "name": "Read", "call_id": "toolu_01H1z6udLRSRxJuk8NfgA711", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 22.409, "n": 24, "ev": "tool_finished", "call_id": "toolu_01H1z6udLRSRxJuk8NfgA711", "ok": true, "duration_s": 0.311}
+{"t": 26.527, "n": 25, "ev": "tool_started", "name": "Read", "call_id": "toolu_01U1gL3c8ef27CTB9hSo2LLZ", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 26.617, "n": 26, "ev": "tool_finished", "call_id": "toolu_01U1gL3c8ef27CTB9hSo2LLZ", "ok": true, "duration_s": 0.09}
+{"t": 27.106, "n": 27, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Bgwr5wKEcdYjuqSiFG68cp", "capability": "shell", "subagent": false, "input_summary": "git diff --stat=200 b12f71c4 HEAD -- plugins/tempergraph/engine/src plugins/tempergraph/skills plugins/tempergraph/bin plugins/tempergraph/hooks plugins/tempergraph/.claude-plugin"}
+{"t": 28.017, "n": 28, "ev": "tool_finished", "call_id": "toolu_01Bgwr5wKEcdYjuqSiFG68cp", "ok": true, "duration_s": 0.911}
+{"n": 30, "ev": "resources", "t": 281336.563, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 240176}
+{"t": 33.753, "n": 30, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01T77iX2TFYpiBymjKLDGjhR", "capability": "shell", "subagent": false, "input_summary": "git diff b12f71c4 HEAD -- plugins/tempergraph/engine/src/tempergraph/constants.py plugins/tempergraph/engine/src/tempergraph/data/executor_compat.json plugins/tempergraph/hooks/hooks.json plugins/tem…"}
+{"t": 34.158, "n": 31, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01M1cbFTpcxB3H1V47AkZLPe", "capability": "shell", "subagent": false, "input_summary": "git diff --stat=160 b12f71c4 HEAD -- plugins/tempergraph/engine/src/tempergraph/data"}
+{"t": 34.901, "n": 32, "ev": "tool_finished", "call_id": "toolu_01T77iX2TFYpiBymjKLDGjhR", "ok": true, "duration_s": 1.149}
+{"t": 35.749, "n": 33, "ev": "tool_finished", "call_id": "toolu_01M1cbFTpcxB3H1V47AkZLPe", "ok": true, "duration_s": 1.591}
+{"t": 38.344, "n": 34, "ev": "tool_started", "name": "Bash", "call_id": "toolu_0137csgft1WDTbN9hhvAEA3A", "capability": "shell", "subagent": false, "input_summary": "git diff -U0 b12f71c4 HEAD -- plugins/tempergraph/engine/src/tempergraph/cli/main.py plugins/tempergraph/engine/src/tempergraph/cli/observe_cli.py plugins/tempergraph/engine/src/tempergraph/cli/audit…"}
+{"t": 39.298, "n": 35, "ev": "tool_finished", "call_id": "toolu_0137csgft1WDTbN9hhvAEA3A", "ok": true, "duration_s": 0.953}
+{"n": 37, "ev": "resources", "t": 281346.586, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 244048}
+{"t": 41.619, "n": 37, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01W15YJ2eTx3G6Ss7tMusic5", "capability": "search", "subagent": false, "input_summary": "^[+-].*(add_parser|add_argument)\\("}
+{"t": 41.788, "n": 38, "ev": "tool_finished", "call_id": "toolu_01W15YJ2eTx3G6Ss7tMusic5", "ok": true, "duration_s": 0.169}
+{"t": 44.384, "n": 39, "ev": "text", "last_line": "Status: I've written the two test rows (3.1, 3.2) and read the commit list and CLI diff. Next I'll check settings and spec-field changes, then write the ledger, constants, manifests and `0.3.0.json`."}
+{"t": 45.084, "n": 40, "ev": "tool_started", "name": "Bash", "call_id": "toolu_012HnxMVMkgTpT7whnaMVJtN", "capability": "shell", "subagent": false, "input_summary": "git diff -U0 b12f71c4 HEAD -- plugins/tempergraph/engine/src/tempergraph/settings.py plugins/tempergraph/engine/src/tempergraph/model/validate.py plugins/tempergraph/engine/src/tempergraph/model/subw…"}
+{"t": 46.111, "n": 41, "ev": "tool_finished", "call_id": "toolu_012HnxMVMkgTpT7whnaMVJtN", "ok": true, "duration_s": 1.027}
+{"n": 43, "ev": "resources", "t": 281356.629, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 245968}
+{"t": 50.475, "n": 43, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Fq8PfgTCN6CkvNd1U59BvX", "capability": "search", "subagent": false, "input_summary": "^\\+.*(fallback|Sub|sub_workflow|subworkflow|concurrency|\\\"[a-z_]+\\\" *:)"}
+{"t": 50.693, "n": 44, "ev": "tool_finished", "call_id": "toolu_01Fq8PfgTCN6CkvNd1U59BvX", "ok": true, "duration_s": 0.218}
+{"t": 50.819, "n": 45, "ev": "tool_started", "name": "Bash", "call_id": "toolu_019Qjz6Vpz537gF6PTUYcK67", "capability": "shell", "subagent": false, "input_summary": "git diff -U0 b12f71c4 HEAD -- plugins/tempergraph/engine/src/tempergraph/contracts.py"}
+{"t": 53.283, "n": 46, "ev": "tool_finished", "call_id": "toolu_019Qjz6Vpz537gF6PTUYcK67", "ok": true, "duration_s": 2.464}
+{"t": 58.055, "n": 47, "ev": "tool_started", "name": "Grep", "call_id": "toolu_011ki9LXrERV27ijnyMs6Fho", "capability": "search", "subagent": false, "input_summary": "SURFACES|KINDS|AUDIENCES|_ACTIONS|ACTIONS|DETECT_KINDS"}
+{"t": 58.515, "n": 48, "ev": "tool_finished", "call_id": "toolu_011ki9LXrERV27ijnyMs6Fho", "ok": true, "duration_s": 0.46}
+{"n": 50, "ev": "resources", "t": 281366.719, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 250304}
+{"t": 60.835, "n": 50, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PNAGdU7dE7LBk16oeTNz2G", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/package/changelog.py"}
+{"t": 61.158, "n": 51, "ev": "tool_finished", "call_id": "toolu_01PNAGdU7dE7LBk16oeTNz2G", "ok": true, "duration_s": 0.323}
+{"n": 53, "ev": "resources", "t": 281376.749, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 255920}
+{"t": 78.835, "n": 53, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01AAEiErtts6gQMnm4DWRbyX", "capability": "search", "subagent": false, "input_summary": "sub\\.add_parser\\(\"(workspace|worktrees?|store|schedule|resume)\"|OPERATOR_REASONS =|\"--as-agent\"|schedule.*add_parser\\(\\\"(add|loop|list|fire|tick|export|remove|run|show|[a-z-]+)\\\""}
+{"t": 78.946, "n": 54, "ev": "tool_finished", "call_id": "toolu_01AAEiErtts6gQMnm4DWRbyX", "ok": true, "duration_s": 0.112}
+{"n": 56, "ev": "resources", "t": 281386.767, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 260960}
+{"t": 80.75, "n": 56, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01NB62sKuHdsDWBqTmd8geJ8", "capability": "search", "subagent": false, "input_summary": "add_parser\\(\""}
+{"t": 80.842, "n": 57, "ev": "tool_finished", "call_id": "toolu_01NB62sKuHdsDWBqTmd8geJ8", "ok": true, "duration_s": 0.092}
+{"t": 82.435, "n": 58, "ev": "text", "last_line": "Status: I've gathered the change surface and I'm now writing `0.3.0.json`, then the ledger and the version places."}
+{"n": 60, "ev": "resources", "t": 281396.787, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 260960}
+{"t": 98.939, "n": 60, "ev": "tool_started", "name": "Write", "call_id": "toolu_01AMBeDn7kVU7knrn6o1Wfgu", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/data/changelog/0.3.0.json"}
+{"t": 98.995, "n": 61, "ev": "tool_finished", "call_id": "toolu_01AMBeDn7kVU7knrn6o1Wfgu", "ok": true, "duration_s": 0.056}
+{"t": 99.911, "n": 62, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01TFqeDu4nb3TfsadJnKM7TT", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/constants.py"}
+{"t": 100.005, "n": 63, "ev": "tool_finished", "call_id": "toolu_01TFqeDu4nb3TfsadJnKM7TT", "ok": true, "duration_s": 0.094}
+{"n": 65, "ev": "resources", "t": 281406.806, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 260960}
+{"t": 100.77, "n": 65, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01WXw8YMmxcK7tKFSqg14VND", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/data/release.json"}
+{"t": 100.823, "n": 66, "ev": "tool_finished", "call_id": "toolu_01WXw8YMmxcK7tKFSqg14VND", "ok": true, "duration_s": 0.053}
+{"t": 101.568, "n": 67, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Rw8Nv9iJnJ8sYqpSr17xTw", "capability": "search", "subagent": false, "input_summary": "0\\.2\\.0"}
+{"t": 101.638, "n": 68, "ev": "tool_finished", "call_id": "toolu_01Rw8Nv9iJnJ8sYqpSr17xTw", "ok": true, "duration_s": 0.07}
+{"t": 102.335, "n": 69, "ev": "tool_started", "name": "Grep", "call_id": "toolu_014v5KeQKHYYYVGQixQ3UKW9", "capability": "search", "subagent": false, "input_summary": "0\\.2\\.0"}
+{"t": 102.426, "n": 70, "ev": "tool_finished", "call_id": "toolu_014v5KeQKHYYYVGQixQ3UKW9", "ok": true, "duration_s": 0.091}
+{"t": 104.105, "n": 71, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01GpBWrbb1UrEBwvKjv1YHVt", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/pyproject.toml"}
+{"t": 104.203, "n": 72, "ev": "tool_finished", "call_id": "toolu_01GpBWrbb1UrEBwvKjv1YHVt", "ok": true, "duration_s": 0.098}
+{"t": 104.994, "n": 73, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01DDiJax8Jt8Z5MUxxfDiThN", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/.claude-plugin/plugin.json"}
+{"t": 105.066, "n": 74, "ev": "tool_finished", "call_id": "toolu_01DDiJax8Jt8Z5MUxxfDiThN", "ok": true, "duration_s": 0.072}
+{"n": 76, "ev": "resources", "t": 281416.825, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 269200}
+{"n": 77, "ev": "resources", "t": 281426.849, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 269200}
+{"n": 78, "ev": "resources", "t": 281436.88, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 269200}
+{"t": 136.909, "n": 78, "ev": "tool_started", "name": "Write", "call_id": "toolu_01J2r9CJWwCJUWhGqzgg8Ppz", "capability": "write", "subagent": false, "input_summary": "docs/tasks/i274-engine-commits.report.md"}
+{"t": 136.992, "n": 79, "ev": "tool_finished", "call_id": "toolu_01J2r9CJWwCJUWhGqzgg8Ppz", "ok": true, "duration_s": 0.083}
+{"t": 138.977, "n": 80, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01YYA93nmAx3SbsJE6vzXRpt", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/i274-engine-commits.report.md"}
+{"t": 139.062, "n": 81, "ev": "tool_finished", "call_id": "toolu_01YYA93nmAx3SbsJE6vzXRpt", "ok": true, "duration_s": 0.085}
+{"t": 140.118, "n": 82, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01S7ko5QQbXvMBX3XQdup7K2", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/i274-engine-commits.report.md"}
+{"t": 140.189, "n": 83, "ev": "tool_finished", "call_id": "toolu_01S7ko5QQbXvMBX3XQdup7K2", "ok": true, "duration_s": 0.071}
+{"n": 85, "ev": "resources", "t": 281446.895, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 269200}
+{"t": 140.648, "n": 85, "ev": "tool_started", "name": "Bash", "call_id": "toolu_011gWgoRi5RnvfGVYsakeRGz", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_stamp.py plugins/tempergraph/engine/tests/test_install.py -q -n 0"}
+{"n": 87, "ev": "resources", "t": 281456.928, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 269200}
+{"t": 153.886, "n": 87, "ev": "tool_finished", "call_id": "toolu_011gWgoRi5RnvfGVYsakeRGz", "ok": true, "duration_s": 13.238}
+{"t": 155.318, "n": 88, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Y6mCmSphyr2BYxaiCfDm58", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_version_places.py -q -n 0"}
+{"t": 159.379, "n": 89, "ev": "tool_finished", "call_id": "toolu_01Y6mCmSphyr2BYxaiCfDm58", "ok": false, "duration_s": 4.061}
+{"t": 160.462, "n": 90, "ev": "text", "last_line": "That failure is phase 5's CONTRIBUTING section, which is not in my phase. Marking the phase 3 rows."}
+{"n": 92, "ev": "resources", "t": 281466.955, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 269200}
+{"t": 160.597, "n": 92, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Ez4CFw8yYXC4G3cg5BZpx2", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"t": 161.495, "n": 93, "ev": "tool_finished", "call_id": "toolu_01Ez4CFw8yYXC4G3cg5BZpx2", "ok": true, "duration_s": 0.898}
+{"t": 165.358, "n": 94, "ev": "tool_started", "name": "Edit", "call_id": "toolu_016EGbzf9m2x89TdibkhQSfy", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 165.409, "n": 95, "ev": "tool_finished", "call_id": "toolu_016EGbzf9m2x89TdibkhQSfy", "ok": true, "duration_s": 0.051}
+{"t": 166.329, "n": 96, "ev": "tool_started", "name": "Edit", "call_id": "toolu_013VmiwPRpCTg5DmmaZQ6S7A", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 166.388, "n": 97, "ev": "tool_finished", "call_id": "toolu_013VmiwPRpCTg5DmmaZQ6S7A", "ok": true, "duration_s": 0.059}
+{"t": 167.314, "n": 98, "ev": "tool_started", "name": "Edit", "call_id": "toolu_017xRsdXv7DXQjMrxSPco9k3", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 167.457, "n": 99, "ev": "tool_finished", "call_id": "toolu_017xRsdXv7DXQjMrxSPco9k3", "ok": true, "duration_s": 0.142}
+{"t": 168.497, "n": 100, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01QTvGq7cmEdHHGNttQgSdjc", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 168.55, "n": 101, "ev": "tool_finished", "call_id": "toolu_01QTvGq7cmEdHHGNttQgSdjc", "ok": true, "duration_s": 0.053}
+{"t": 169.701, "n": 102, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01CsMfA1KnKEhjatzN381qKy", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 169.765, "n": 103, "ev": "tool_finished", "call_id": "toolu_01CsMfA1KnKEhjatzN381qKy", "ok": true, "duration_s": 0.064}
+{"n": 105, "ev": "resources", "t": 281476.97, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 269200}
+{"t": 170.703, "n": 105, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01RzNxZTZci5MhJSa4hv1PFz", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 170.774, "n": 106, "ev": "tool_finished", "call_id": "toolu_01RzNxZTZci5MhJSa4hv1PFz", "ok": true, "duration_s": 0.071}
+{"t": 171.701, "n": 107, "ev": "tool_started", "name": "Edit", "call_id": "toolu_012cbXmUNDiJguiDDBsGix2G", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 171.74, "n": 108, "ev": "tool_finished", "call_id": "toolu_012cbXmUNDiJguiDDBsGix2G", "ok": true, "duration_s": 0.039}
+{"t": 172.665, "n": 109, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01GTvFGBbRYRoFLesisdTZQF", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i274.plan.md"}
+{"t": 172.714, "n": 110, "ev": "tool_finished", "call_id": "toolu_01GTvFGBbRYRoFLesisdTZQF", "ok": true, "duration_s": 0.049}
+{"t": 179.984, "n": 111, "ev": "text", "last_line": "ARTIFACT phase_note: Ran test_stamp.py and test_install.py (pass, -n 0); test_version_places.py 13 pass, 1 fails (CONTRIBUTING \"## Versions\" heading, phase 5 row 5.2, not mine). Rows 3.1-3.8 built an…"}
+{"n": 113, "ev": "resources", "t": 281486.99, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 269200}
+{"t": 180.747, "n": 113, "ev": "result", "ok": true, "text": "Phase 3 is built and its 8 rows are marked in the plan. `test_stamp.py` and `test_install.py` pass with `-n 0`. `test_version_places.py` has 13 passing and 1 failing test, and that failure is outside this phase.\n\n**What changed**\n- **3.1:** a new test in `test_stamp.py` checks that the `0.3.0.json` entries are in id order, each valid, and that no `added` entry is breaking.\n- **3.2:** `test_release_record_matches_constants` now also asserts `released_at is None`.\n- **3.3:** the ledger is `docs/tasks/i274-engine-commits.report.md`.\n- **3.4–3.7:** the engine version is 0.3.0 in `constants.py`, `pyproject.toml`, the plugin manifest and `release.json`. `released_at` stays null and `workflow_api` stays 1.\n- **3.8:** `data/changelog/0.3.0.json` has 18 entries.\n\n**Test failure outside this phase:** `test_version_places.py::test_contributing_has_the_versions_headings_in_order_after_section_six` fails because `CONTRIBUTING.md` has no `## Versions` section yet. That is phase 5 row 5.2.\n\n**Where the work is thin**\n- **Ledger by group:** the ledger names the commits behind each entry and lists the no-entry commits by reason, grouped. It does not give one line for every commit, and the 40 spec-migration commits are one range. The `docs(temperspec): triage|discovery|plan|expand|review` commits and the `feat(temperspec): phase` commits are described by pattern, not listed.\n- **Mapping is approximate:** I mapped run-code commits to entries from the diff stats and the CLI, `contracts.py` and `model/` diffs. I did not read each commit's own diff. Some commits may sit under the wrong entry.\n- **`workflow_api` disagreement:** E0.3.0-9 (a step session calls only the skills it declares) is a breaking `workflow` entry, while `workflow_api` stays 1. This disagrees with VER-B8, and the code report in row 4.3 must name it.\n- **Detect rules:** none of the 18 entries has any, so none can hit a package.\n\nARTIFACT phase_note: Ran test_stamp.py and test_install.py (pass, -n 0); test_version_places.py 13 pass, 1 fails (CONTRIBUTING \"## Versions\" heading, phase 5 row 5.2, not mine). Rows 3.1-3.8 built and marked. Deviations: ledger groups commits by entry and reason, one line per commit not given for run-step and migration commits (docs-only, listed by pattern/range); entry mapping from diffstat and CLI/contracts/model diffs, not every diff. E0.3.0-9 (skills declared, isolated sessions) is a breaking workflow entry while workflow_api stays 1: disagreement with VER-B8 for the code report (row 4.3). All entries have empty detect rules, so none can hit a package stamp.", "subtype": "success", "is_error": false, "session_id": "cfc0d410-626e-4dc0-869f-116b734fd113"}

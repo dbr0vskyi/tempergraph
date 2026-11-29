@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: test_install.py:92 `assert plugin[\"version\"] == rel[\"engine_version\"]  # VER-B7 / UPD-B16 version parity`; lines 88-90 match the claim; version-metadata.spec.md:34-38 matches; test_repository_versions.py:522 `--base\", \"HEAD\", \"--head\", \"HEAD\"` with cwd=REPO_ROOT. The pyproject search list omits test_schedule_slots.py:235, test_suite_isolation.py:482/836, test_suite_runner.py:79 and test_…",
+      "fix": "Correct the pyproject search list to include the tests that read pyproject.toml but do not compare its version."
+    },
+    {
+      "criterion": "ts-rdg-cited",
+      "evidence": "PARTIAL: Every claim names a file with lines (test_install.py:86-92, version-metadata.spec.md:34-38 and :88, test_repository_versions.py:59-65/164/522, i275 plan and handoff). The search statement for 'pyproject' lists a set of files that is incomplete, so what was searched is partly misdescribed.",
+      "fix": "State the search result accurately, listing all files that mention pyproject."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: Most behaviours state general rules, for example line 155 VER-B32 and line 115 VER-B31. VER-B28 (line 151, 'holds no entries ... THEN it passes' under 'the release check') and VER-B29 (line 79, engine plugin with an empty `entries` list, 'the check exits non-zero') use the bare word 'check' and read as contradictory for the engine plugin. Only the hand-off's U4 line separates the two che…",
+      "fix": "State in VER-B29 and VER-B28 which check each means, for example 'the repository check' versus 'the release check', so a reader cannot take them as contradictory"
+    }
+  ]
+}
