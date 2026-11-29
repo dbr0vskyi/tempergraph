@@ -37,6 +37,8 @@ def test_icap_ac1_config_show_prints_the_value_and_its_layer(repo: Path) -> None
     sp = two_step()
     opts, _ = options_snapshot(sp, {}, (), ConfigFiles())
     assert resolve(sp, opts).values[KEY] == 3  # no file: the engine default; `config show` lists set keys only
+    code, shown, _ = cli(repo, None, "config", "show", "demo")
+    assert code == 0 and not any(r["key"] == KEY for r in shown["rows"])
     write_setting(repo, loop_issue_cap=0)
     code, shown, _ = cli(repo, None, "config", "show", "demo")
     row = next(r for r in shown["rows"] if r["key"] == KEY)
