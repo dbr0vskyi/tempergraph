@@ -30,6 +30,14 @@ URL = re.compile(r"https://\S+/pull/\d+")
 PLAIN_PATH = re.compile(r"^[A-Za-z0-9._/:\\-]+$")
 
 
+def own_base(git: Any) -> str:
+    """The commit the run's own change is measured from (SBS-B5): `git.own_base`, or `git.base` when it is empty or
+    the engine gives none; empty for no git facts."""
+    if git is None:
+        return ""
+    return str(getattr(git, "own_base", "") or getattr(git, "base", "") or "")
+
+
 # -- routes ---------------------------------------------------------------------------------------
 
 

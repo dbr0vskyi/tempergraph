@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 
 from tempergraph.package.loader import load_package
-from tempergraph.run.checks import CheckContext, GitFacts, run_check
+from tempergraph.run.checks import CheckContext, GitFacts, git_facts, run_check
 from tempergraph.run.outcome import outcome_unit
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -214,6 +214,138 @@ def test_a_not_applicable_guard_fails_nothing_in_the_outcome_check(repo: Path) -
     res, _ = run_check(outcome_unit(SPEC).gate, _context(repo, base, "", ()))  # type: ignore[union-attr]
     fresh = [f for f in res.findings if f.criterion == "ts-spec-fresh"]
     assert fresh and all(f.status == "n_a" for f in fresh)
+
+
+# -- the run's own base: rows, edited specs and collateral (SBS-B5; AC 7) ---------------------------------------
+
+
+def _merged(repo: Path) -> tuple[str, GitFacts]:
+    """The run edits A; the base branch edits B (and a code file); the run merges the base branch."""
+    base = _base(repo)
+    _write(repo, A, "# A\n\nrun prose edit\n")
+    _commit(repo, "run edits A")
+    _on_main(repo, lambda r: (_write(r, B, "# B\n\nmain prose edit\n"), _write(r, "src/m.py", "m = 1\n")))
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge main", "main")
+    facts = git_facts(repo, base, "main")
+    assert facts is not None
+    return base, facts
+
+
+def _ctx_of(repo: Path, facts: GitFacts) -> CheckContext:
+    ctx = CheckContext(unit="outcome", workdir=repo, request={}, artifacts={}, values={}, git=facts,
+                       allow=SPEC.allow_commands, out_dir=repo.parent / "out", deadline_at=time.monotonic() + 60)
+    ctx.settings = {"deliverables": [], "outcome_check": SPEC.outcome.check.ref}  # type: ignore[union-attr]
+    return ctx
+
+
+def test_sbs_ac9_a_spec_only_the_base_branch_edited_is_not_an_edited_spec(repo: Path) -> None:  # AC 7
+    base, facts = _merged(repo)
+    assert facts.own_base and facts.own_base != base
+    have, _ = checks._edited_specs(_ctx_of(repo, facts))
+    assert have == [A]
+
+
+def test_sbs_ac10_no_spec_finding_names_a_spec_only_the_base_branch_edited(repo: Path) -> None:  # AC 7
+    _, facts = _merged(repo)
+    res, _ = run_check(outcome_unit(SPEC).gate, _ctx_of(repo, facts))  # type: ignore[union-attr]
+    named = {f.place.split(":")[0] for f in res.findings
+             if f.criterion in ("ts-spec-form", "ts-spec-cap", "ts-spec-links", "ts-collateral")}
+    assert B not in named
+    assert A in {f.place for f in res.findings if f.criterion == "ts-collateral"}  # the run's own edit still is
+
+
+def test_sbs_ac10_collateral_reads_the_diff_from_the_own_base(repo: Path) -> None:  # AC 7
+    base, facts = _merged(repo)
+    ctx = _ctx_of(repo, facts)
+    seen = []
+    real = ctx.run
+    ctx.run = lambda cmd, *a, **k: (seen.append(cmd), real(cmd, *a, **k))[1]  # type: ignore[method-assign]
+    checks._collateral(ctx, [A])
+    diffs = [c for c in seen if c.startswith("git diff --unified=0")]
+    assert diffs and all(facts.own_base in c and base not in c for c in diffs)
+
+
+def test_sbs_ac10_with_an_empty_own_base_the_checks_read_the_base(repo: Path) -> None:  # AC 7
+    base = _base(repo)
+    _write(repo, A, "# A\n\nrun prose edit\n")
+    ctx = _ctx_of(repo, GitFacts(base=base, changed_paths=(A,)))
+    assert [f.place for f in checks._collateral(ctx, [A])] == [A]
+    ctx_none = _ctx_of(repo, GitFacts(base="", own_base="", changed_paths=(A,)))
+    assert [f.status for f in checks._collateral(ctx_none, [A])] == ["n_a"]
+
+
+DONE = ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done"
+
+
+def _code_ctx(tmp_path: Path, git: GitFacts) -> CheckContext:
+    for f in sorted(p for p in DONE.rglob("*") if p.is_file()):
+        _write(tmp_path, f.relative_to(DONE).as_posix(), f.read_text(encoding="utf-8"))
+    artifacts = {"code": {"code_report": "code_report.md"}, "expand": {"phases": "phases.md"}}
+    return CheckContext(unit="code", workdir=tmp_path, request={}, artifacts=artifacts, git=git,
+                        values={"triage": {"route": "plan"}}, allow=SPEC.allow_commands,
+                        out_dir=tmp_path.parent / f"{tmp_path.name}.out", deadline_at=time.monotonic() + 60)
+
+
+def _code_changed(tmp_path: Path, git: GitFacts) -> list[Any]:
+    res, _ = run_check(SPEC.units["code"].gate, _code_ctx(tmp_path, git))
+    return [f for f in res.findings if f.criterion == "ts-code-changed"]
+
+
+RUN_PATHS = ("tests/test_config.py", "src/tool/config.py", "README.md")
+
+
+def test_sbs_ac8_kmk_ac15_a_row_whose_file_only_the_base_branch_changed_fails_ts_code_changed(tmp_path: Path) -> None:
+    # AC 7: the paths of a merged run are the run's own; src/tool/config.py was changed by the base branch only
+    own = GitFacts(base="abc123", own_base="def456", changed_paths=("tests/test_config.py", "README.md"))
+    got = _code_changed(tmp_path, own)
+    assert got and all(f.status == "fail" for f in got) and any("src/tool/config.py" in f.place for f in got)
+
+
+def test_sbs_ac8_kmk_ac15_a_row_whose_file_the_run_changed_passes_ts_code_changed(tmp_path: Path) -> None:  # AC 7
+    got = _code_changed(tmp_path, GitFacts(base="abc123", own_base="def456", changed_paths=RUN_PATHS))
+    assert [f.status for f in got] == ["pass"]
+    assert [f.status for f in _code_changed(tmp_path / "b", GitFacts(base="abc123", changed_paths=RUN_PATHS))] == ["pass"]
+
+
+def test_sbs_ac8_ts_code_changed_with_no_base_and_no_own_base_is_not_applicable(tmp_path: Path) -> None:  # AC 7
+    got = _code_changed(tmp_path, GitFacts(base="", own_base="", changed_paths=RUN_PATHS))
+    assert [f.status for f in got] == ["n_a"]
+    got = _code_changed(tmp_path / "c", GitFacts(base="", own_base="def456", changed_paths=RUN_PATHS))
+    assert [f.status for f in got] == ["pass"]
+
+
+PHASE_PLAN = ("---\ntask: T-1\ncomplexity: complex\nstatus: in-progress\nspecs: []\n---\n\n# Plan: a goal\n\n"
+              "## 0. Hand-off\n\n- Triage note: `triage_note.md`\n\n## 1. Requirements\n\n"
+              "| Req | Criteria | Statement | Spec ids |\n|---|---|---|---|\n| R1 | AC 1 | One | |\n\n## 2. Phases\n\n"
+              "### Phase 1: Alpha\n\nGoal: alpha.\nWeight: light\n\n"
+              "| Row | Kind | Req | File | Proves | Change | Completed |\n|---|---|---|---|---|---|---|\n"
+              "| 1.1 | test | R1 | `tests/test_a.py` | AC 1 | A | ✓ 2026-11-24 |\n"
+              "| 1.2 | code | R1 | `src/a.py` | | A | ✓ 2026-11-24 |\n\n"
+              "## 3. Verification\n\n- `git --version`\n\n| Criterion | Test | Command |\n|---|---|---|\n"
+              "| AC 1 | `tests/test_a.py` | `git --version` |\n\n## 4. Docs to update\n\n- None\n")
+
+
+def _phase(tmp_path: Path, git: GitFacts) -> list[Any]:
+    for name, body in (("plan.md", PHASE_PLAN), ("triage_note.md", "# Triage: T-1\n"),
+                       ("tests/test_a.py", "# AC 1\ndef test_a(): ...\n"), ("src/a.py", "a = 1\n")):
+        _write(tmp_path, name, body)
+    ctx = CheckContext(unit="phase", item="p1", workdir=tmp_path, request={}, values={},
+                       artifacts={"expand": {"phases": "plan.md"}, "triage": {"triage_note": "triage_note.md"}},
+                       git=git, allow=SPEC.allow_commands, out_dir=tmp_path.parent / f"{tmp_path.name}.out",
+                       deadline_at=time.monotonic() + 60)
+    return [f for f in checks.phase_check(ctx).findings if f.criterion == "ts-phs-changed"]
+
+
+def test_sbs_ac8_phc_ac6_a_row_whose_file_only_the_base_branch_changed_fails_ts_phs_changed(tmp_path: Path) -> None:
+    got = _phase(tmp_path, GitFacts(base="b" * 40, own_base="c" * 40, changed_paths=("tests/test_a.py",)))
+    assert [f.status for f in got] == ["fail"] and got[0].place == "`src/a.py`".strip("`")
+
+
+def test_sbs_ac8_phc_ac6_a_row_whose_file_the_run_changed_passes_ts_phs_changed(tmp_path: Path) -> None:
+    both = ("tests/test_a.py", "src/a.py")
+    assert [f.status for f in _phase(tmp_path, GitFacts(base="b" * 40, own_base="c" * 40, changed_paths=both))] == ["pass"]
+    assert [f.status for f in _phase(tmp_path / "e", GitFacts(base="b" * 40, changed_paths=both))] == ["pass"]
+    assert [f.status for f in _phase(tmp_path / "n", GitFacts(base="", own_base="", changed_paths=both))] == ["n_a"]
 
 
 # -- the criteria file (AC 4, AC 5, ts-spec-fresh) --------------------------------------------------------

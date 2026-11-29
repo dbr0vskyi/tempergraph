@@ -455,7 +455,7 @@ def _ownership(ctx: Any, specs: list[str], criterion: str, lead: str | None = No
         text = texts[path] or ""
         own = set(fmt.defined_ids(text))
         prefixes = {i.rsplit("-", 1)[0] for i in own}
-        base = _at_base(ctx, path) if getattr(ctx.git, "base", None) else None
+        base = _at_base(ctx, path) if routing.own_base(ctx.git) else None
         before = fmt.linking_blocks(base) if base is not None else {}
         listed: dict[str, int] = {}
         for row in fmt.spec_rows(text, fmt.DEPENDS):
@@ -516,7 +516,7 @@ def _block_only(ctx: Any, path: str) -> bool:
     now = _read_path(ctx, path)
     if now is None:
         return False
-    before = _at_base(ctx, path) if ctx.git.base else None
+    before = _at_base(ctx, path) if routing.own_base(ctx.git) else None
     def bare(text: str) -> str:
         return " ".join(_BLOCK.sub("", text).split())
     return bare(before or "") == bare(now)
@@ -525,7 +525,7 @@ def _block_only(ctx: Any, path: str) -> bool:
 def _prepared_commands(ctx: Any) -> bool:
     """Whether the commands file is the one prepare wrote and no step touched: the run's base commit has no such
     file and it now holds exactly the text prepare writes (RCM-B9). A step's later edit makes it a changed path."""
-    if not ctx.git.base or routing.COMMANDS_FILE not in ctx.git.changed_paths:
+    if not routing.own_base(ctx.git) or routing.COMMANDS_FILE not in ctx.git.changed_paths:
         return False
     return _at_base(ctx, routing.COMMANDS_FILE) is None and _read_path(
         ctx, routing.COMMANDS_FILE) == routing.commands_file_text()
@@ -1699,7 +1699,7 @@ def _spec_measure(ctx: Any, criterion: str, note: fmt.Triage, specs: list[str], 
     """The spec edits of a quick run, counted from the diff: files, files added or removed, files the note's `Specs:`
     line does not name, behaviour and criterion ids added or reworded, an id removed, and changed lines."""
     found: list[CheckFinding] = []
-    base = getattr(ctx.git, "base", None)
+    base = routing.own_base(ctx.git)
     mx = fmt.QUICK_MAX
     named = {p for p, _ in note.change_specs}
     found += [_find("fail", criterion, p, f"edited, but the triage note's `Specs:` line does not name it (limit "
@@ -1771,8 +1771,8 @@ def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
         found.append(_find("fail", criterion, "", f"{len(code)} code files changed, over "
                            f"{fmt.QUICK_MAX['code_files']}", fix))
     measured = [p for p in changed if not p.endswith(".md")][:20]
-    if ctx.git.base and measured:
-        run = ctx.run(f"git diff --shortstat {ctx.git.base} -- {' '.join(measured)}")
+    if routing.own_base(ctx.git) and measured:
+        run = ctx.run(f"git diff --shortstat {routing.own_base(ctx.git)} -- {' '.join(measured)}")
         lines = sum(int(a or b) for a, b in SHORTSTAT.findall(str(run.tail or ""))) if run.exit_code == 0 else 0
         if lines > fmt.QUICK_MAX["lines"]:
             found.append(_find("fail", criterion, "", f"{lines} changed lines, over {fmt.QUICK_MAX['lines']}", fix))
@@ -1947,7 +1947,7 @@ def code_check(ctx: Any) -> Any:
     if any(f.status == "fail" for f in found):  # the cheap return: nothing is run on an unfinished plan
         return _result(ctx, found + ([] if ctx.preview else [_committed(ctx, "ts-code-commit")]), plan)
     found.append(_ok("ts-code-rows", report_path if quick else path))
-    if quick or not ctx.git.base:
+    if quick or not routing.own_base(ctx.git):
         found.append(_find("n_a", "ts-code-changed", message="the quick lane has no plan to mark" if quick else
                            "no base commit to compare with"))
     else:
@@ -1957,8 +1957,8 @@ def code_check(ctx: Any) -> Any:
         def _pending(r: fmt.Row) -> bool:  # FRM-B7: removed after the session, so still there in a preview
             return ctx.preview and r.kind == "remove" and (Path(ctx.workdir) / r.file.strip("`")).exists()
 
-        found += env + [_find("fail", "ts-code-changed", r.file, f"row `{r.id}` is marked completed but its file did "
-                              "not change in the run", "make the row's change, or clear its mark and say why")
+        found += env + [_find("fail", "ts-code-changed", r.file, f"row `{r.id}` is marked completed but its file is "
+                              "not in the run's own change","make the row's change, or clear its mark and say why")
                         for r in plan.rows if r.file and r.file not in changed and r.id not in skip
                         and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
@@ -2013,7 +2013,7 @@ def phase_check(ctx: Any) -> Any:
                     else f"row `{r.id}` is marked `{r.completed}`; a mark is `✓ YYYY-MM-DD`",
                     "build the row, then mark it `✓ <date>` in its Completed cell") for r, m in bad if m is None]
     found += [] if any(f.status == "fail" for f in found) else [_ok("ts-phs-rows", label)]
-    base = ctx.git.base if ctx.git is not None else ""
+    base = routing.own_base(ctx.git)
     if not base:
         found.append(_find("n_a", "ts-phs-changed", message="no base commit to compare with"))
     else:
@@ -2021,8 +2021,8 @@ def phase_check(ctx: Any) -> Any:
         marked = [r for r, m in bad if m is not None]
         # KMK-B8: the paths count from the run's base commit, so a mark kept from an earlier visit stands by its file
         env, skip = _refused_removals(ctx, "ts-phs-changed")
-        found += env + [_find("fail", "ts-phs-changed", r.file, f"row `{r.id}` is marked completed but its file did "
-                              "not change in the run", "make the row's change, or clear its mark and say why")
+        found += env + [_find("fail", "ts-phs-changed", r.file, f"row `{r.id}` is marked completed but its file is "
+                              "not in the run's own change","make the row's change, or clear its mark and say why")
                         for r in marked if r.file and r.file not in changed and r.id not in skip
                         and not _removed(ctx, r)] or [_ok("ts-phs-changed", label)]
     found += _proof(ctx, phase, "ts-phs-proof")[0]
@@ -2054,7 +2054,7 @@ def _at_ref(ctx: Any, ref: str, path: str) -> str | None:
 
 def _at_base(ctx: Any, path: str) -> str | None:
     """The file as it was at the run's base commit; None with no base, or when the run created the file."""
-    return _at_ref(ctx, ctx.git.base, path)
+    return _at_ref(ctx, routing.own_base(ctx.git), path)
 
 
 def _unseen(ctx: Any, head: str, path: str) -> bool:
@@ -2132,7 +2132,7 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
 
 def _collateral(ctx: Any, specs: list[str]) -> list[CheckFinding]:
     """A warning: a spec file changed with no change to a behaviour block or a criterion row."""
-    base = ctx.git.base
+    base = routing.own_base(ctx.git)
     if not base:
         return [_find("n_a", "ts-collateral", message="no base commit to compare with")]
     found = []
