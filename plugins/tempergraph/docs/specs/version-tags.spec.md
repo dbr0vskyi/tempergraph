@@ -19,9 +19,9 @@ Each plugin version that reaches the repository's main branch is marked by one a
 
 ### VTG-B1 A plugin version without a tag gets one
 
-WHEN the remote holds no tag named `<name>--v<version>` for a plugin at the head ([VER-B6](version-metadata.spec.md)), `<name>` being the `name` and `<version>` the `version` of its manifest at the head, THE tag script SHALL create an annotated tag of that name on the head commit and push it to the remote.
+WHEN the script runs without `--dry-run` and the remote holds no tag named `<name>--v<version>` for a plugin at the head ([VER-B6](version-metadata.spec.md)), `<name>` being the `name` and `<version>` the `version` of its manifest at the head, and the script does not fail the plugin, THE tag script SHALL create an annotated tag of that name on the head commit and push it to the remote.
 
-- GIVEN a plugin named `a` at version 1.2.0 and no tag `a--v1.2.0` on the remote WHEN the script runs THEN the remote holds an annotated tag `a--v1.2.0` that points to the head commit
+- GIVEN a plugin named `a` at version 1.2.0 with change notes for it and no tag `a--v1.2.0` on the remote WHEN the script runs THEN the remote holds an annotated tag `a--v1.2.0` that points to the head commit
 - GIVEN a plugin whose folder name differs from the `name` of its manifest WHEN the script runs THEN the tag is named from the manifest's `name`
 - GIVEN two plugins whose versions have no tag and a third whose tag is on an earlier commit of the head's history WHEN the script runs THEN both new tags point to the head commit and the third plugin gets none
 
@@ -62,10 +62,11 @@ WHEN the script creates the tag of a plugin's version THE tag script SHALL give 
 
 ### VTG-B7 Change notes that cannot be read fail the plugin
 
-WHEN the change notes of a plugin's version are missing at the head, or are empty, not valid JSON or without an entry ([VER-B29](version-metadata.spec.md)), THE tag script SHALL fail that plugin with a line that names the notes file.
+WHEN a plugin's version has no tag on the remote and its change notes are missing at the head, or are empty, not valid JSON or without an entry ([VER-B29](version-metadata.spec.md)), THE tag script SHALL fail that plugin with a line that names the notes file.
 
-- GIVEN a plugin whose version has no change notes file WHEN the script runs THEN the plugin fails with a line that names the file looked for
-- GIVEN change notes whose `entries` list holds no object WHEN the script runs THEN the plugin fails with a line that names the file
+- GIVEN a plugin whose version has no tag and no change notes file WHEN the script runs THEN the plugin fails with a line that names the file looked for
+- GIVEN a plugin whose version has no tag and change notes whose `entries` list holds no object WHEN the script runs THEN the plugin fails with a line that names the file
+- GIVEN a plugin whose version has its tag in the head's history and no change notes file WHEN the script runs THEN the plugin does not fail
 
 ### VTG-B8 A failed plugin gets no tag
 
@@ -75,20 +76,20 @@ WHEN the script fails a plugin THE tag script SHALL create no tag for that plugi
 
 ### VTG-B9 One plugin's failure leaves the others
 
-WHEN the script fails a plugin THE tag script SHALL still create and push the tags of the plugins that do not fail.
+WHEN the script fails a plugin THE tag script SHALL create and push the tags that VTG-B1 calls for in the other plugins.
 
 - GIVEN three plugins, one with its tag on a commit outside the head's history and two whose versions have no tag WHEN the script runs THEN the remote holds the two new tags
 
 ### VTG-B10 A run with no failed plugin exits 0
 
-WHEN a run ends and no plugin failed THE tag script SHALL exit with status 0, whether or not it created a tag.
+WHEN a run that found the head revision and reached the remote ends and no plugin failed THE tag script SHALL exit with status 0, whether or not it created a tag.
 
 - GIVEN a run that created two tags and failed no plugin WHEN it ends THEN the exit status is 0
 - GIVEN a run in which every version already has its tag in the head's history WHEN it ends THEN the exit status is 0
 
 ### VTG-B11 A run with a failed plugin exits 1
 
-WHEN a run ends and at least one plugin failed THE tag script SHALL exit with status 1.
+WHEN a run that found the head revision and reached the remote ends and at least one plugin failed THE tag script SHALL exit with status 1.
 
 - GIVEN three plugins of which one fails and two get tags WHEN the run ends THEN the exit status is 1
 - GIVEN one plugin whose tag is on a commit outside the head's history WHEN the run ends THEN the exit status is 1
@@ -126,7 +127,7 @@ WHEN a CI run starts THE CI SHALL run the tag job in it only when a push to the 
 
 - GIVEN a push to the main branch WHEN CI runs THEN the run holds a tag job
 - GIVEN a pull request into the main branch that is opened or updated WHEN CI runs THEN the run holds no tag job
-- GIVEN a run started by hand on the main branch WHEN CI runs THEN the run holds no tag job
+- GIVEN a run started with the workflow's manual trigger on the main branch WHEN CI runs THEN the run holds no tag job
 
 ### VTG-B17 The tag job waits for the version check
 
