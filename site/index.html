@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- include: head -->
+<title>tempergraph: tempered rails for AI workflows</title>
+<meta name="description" content="tempergraph is an open-source engine for AI workflows you can trust: state the good outcome first, check every step with rules and an independent judge, and temper the workflow over repeated runs.">
+<link rel="canonical" href="{site}">
+<meta property="og:title" content="tempergraph: tempered rails for AI workflows">
+<meta property="og:description" content="State the good outcome first, check every step with rules and an independent judge, and temper the workflow over repeated runs until it holds up without you watching.">
+<meta property="og:url" content="{site}">
+</head>
+<body>
+<!-- include: header -->
+
+<main id="main">
+
+<!-- Hero -->
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">
+        <span class="pill hot">Open source · Apache-2.0</span>
+        <span class="pill">Built on LangGraph</span>
+        <span class="pill">Claude Code plugin</span>
+      </div>
+      <h1>Tempered rails for <span class="temper-text">AI workflows.</span></h1>
+      <p class="lede">Chaining model calls is easy. Trusting the result is not. tempergraph runs AI work as a fixed graph of steps: an agent does each step, <strong>a rule checks it first, an independent judge grades what rules cannot</strong>, and the verdict decides where the run goes next. Every run leaves a record that makes the next one better.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="#start">Get started</a>
+        <a class="btn btn-ghost" href="https://github.com/dbr0vskyi/tempergraph">View on GitHub</a>
+        <a class="btn btn-ghost" href="temperspec/index.html">See temperspec</a>
+      </div>
+      <p class="hero-note"><strong>Pre-release.</strong> Releases 1 and 2 are built and tested offline; release 3 is being built. Checks that need a signed-in <code>claude</code> are tracked one by one in the <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/plans/live-checks.plan.md">live-checks plan</a>.</p>
+    </div>
+
+    <figure class="hero-card">
+      <svg class="hd" viewBox="0 0 580 372" role="img" aria-labelledby="hd-t hd-d">
+        <title id="hd-t">One step of a run</title>
+        <desc id="hd-d">A step is done by an agent session. A script check runs first; if it fails, the judge is skipped. Otherwise an independent judge grades the result. The gate turns that into one verdict: go to the next step, retry with the findings, go back to an earlier step, or pause for a person.</desc>
+        <defs>
+          <marker id="h-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker>
+          <marker id="h-r" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-retry"/></marker>
+          <marker id="h-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-back"/></marker>
+          <marker id="h-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-pause"/></marker>
+        </defs>
+        <text x="20" y="34" class="tl">ONE STEP OF A RUN</text>
+        <path d="M210 150 C210 88 440 88 444 165" class="ln" stroke-dasharray="3 4" marker-end="url(#h-a)"/>
+        <text x="327" y="96" class="ts" text-anchor="middle">check failed: judge skipped</text>
+        <rect x="20" y="150" width="110" height="56" rx="12" class="node n-step"/>
+        <text x="75" y="174" class="t" text-anchor="middle">Step</text>
+        <text x="75" y="193" class="ts" text-anchor="middle">agent session</text>
+        <rect x="160" y="150" width="100" height="56" rx="12" class="node n-check"/>
+        <text x="210" y="174" class="t" text-anchor="middle">Check</text>
+        <text x="210" y="193" class="ts" text-anchor="middle">script, exact</text>
+        <rect x="290" y="150" width="100" height="56" rx="12" class="node n-judge"/>
+        <text x="340" y="174" class="t" text-anchor="middle">Judge</text>
+        <text x="340" y="193" class="ts" text-anchor="middle">independent</text>
+        <path d="M130 178 H157" class="ln" marker-end="url(#h-a)"/>
+        <path d="M260 178 H287" class="ln" marker-end="url(#h-a)"/>
+        <path d="M390 178 H425" class="ln" marker-end="url(#h-a)"/>
+        <path d="M450 156 L472 178 L450 200 L428 178 Z" class="gate"/>
+        <text x="476" y="150" class="t">Gate</text>
+        <path d="M472 178 H489" class="ln" marker-end="url(#h-a)"/>
+        <rect x="492" y="158" width="80" height="40" rx="10" class="term"/>
+        <text x="532" y="183" class="term-t" text-anchor="middle">next step</text>
+        <path d="M440 194 C410 262 110 262 78 211" class="ln retry" marker-end="url(#h-r)"/>
+        <text x="262" y="238" class="ts" text-anchor="middle">retry, with the findings</text>
+        <rect x="20" y="300" width="130" height="44" rx="10" class="node"/>
+        <text x="85" y="327" class="ts" text-anchor="middle" style="fill:#e6e8ee">earlier step</text>
+        <path d="M446 199 C420 322 300 322 153 322" class="ln back" marker-end="url(#h-b)"/>
+        <text x="300" y="306" class="ts" text-anchor="middle">back, to fix the cause</text>
+        <path d="M458 194 Q522 222 522 296" class="ln pause" marker-end="url(#h-p)"/>
+        <rect x="462" y="300" width="110" height="44" rx="10" class="node" style="stroke:#b48ce0"/>
+        <text x="517" y="327" class="ts" text-anchor="middle" style="fill:#e6e8ee">person decides</text>
+        <circle r="4.5" class="spark"><animateMotion dur="4.2s" repeatCount="indefinite" path="M75 178 H450 L532 178"/></circle>
+      </svg>
+      <figcaption class="cap">The judge grades, the gate decides: a fixed rule turns findings into one verdict, and every route has a budget.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<!-- Problem -->
+<section id="problem">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">The problem</div>
+      <h2>AI work you can't trust is work you have to redo.</h2>
+      <p>Most AI workflows check their own work with the same model that did it, retry until something looks plausible, and leave no record of what the run cost or how often a person had to step in. When they fail in someone else's hands, you usually never hear about it.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card bad reveal">
+        <div class="icon i-bronze">1</div>
+        <h3>It marks its own homework</h3>
+        <p>The model that wrote the result is asked whether the result is good. It tends to agree with itself, and nobody sees the reasoning that got it there.</p>
+      </div>
+      <div class="card bad reveal">
+        <div class="icon i-purple">2</div>
+        <h3>It retries in the dark</h3>
+        <p>A loop runs until the output looks right. How many tries it took, what failed on the way, and what that cost are lost.</p>
+      </div>
+      <div class="card bad reveal">
+        <div class="icon i-blue">3</div>
+        <h3>Feedback leaks away</h3>
+        <p>"Please report any issues" reaches the few who stop to write. Most people who hit a failure leave without a word, and the tool never gets better.</p>
+      </div>
+    </div>
+
+    <div class="grid g3" style="margin-top:56px">
+      <div class="card reveal">
+        <h3>An agent left to run freely</h3>
+        <ul class="ticks crosses">
+          <li>Grades its own work</li>
+          <li>Retries until something looks right</li>
+          <li>No record of cost or of when a person stepped in</li>
+        </ul>
+        <p>It can read, design and write. That part you want.</p>
+      </div>
+      <div class="card reveal">
+        <h3>A rigid pipeline, no agent</h3>
+        <ul class="ticks crosses">
+          <li>Cannot read a vague task and find what is missing</li>
+          <li>Cannot judge meaning, only what a rule expresses</li>
+          <li>Stops at the first surprise</li>
+        </ul>
+        <p>It does the same thing every time. That part you want.</p>
+      </div>
+      <div class="card good reveal">
+        <h3>tempergraph pairs them</h3>
+        <ul class="ticks">
+          <li>The path is fixed and checked by rules</li>
+          <li>The work inside each step is done by an agent</li>
+          <li>Only what the path cannot settle reaches a person</li>
+        </ul>
+        <p>The rigour lives in the engine, so the people who author and run workflows don't have to be AI engineers.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Principles -->
+<section class="alt" id="approach">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">How tempergraph solves it</div>
+      <h2>Five rules built into the framework, not left to good intentions.</h2>
+      <p>tempergraph is an opinionated Python engine on LangGraph. Its opinions are the practices of careful AI engineering, enforced on every workflow it runs.</p>
+    </div>
+    <div class="grid g3 principles">
+      <div class="card principle reveal">
+        <h3>Outcome first</h3>
+        <p>Every workflow starts from what a good result is, written as criteria. Each one names who verifies it: a check, a judge or a person. Anything unverified is shown as unverified.</p>
+      </div>
+      <div class="card principle reveal">
+        <h3>Rules before models</h3>
+        <p>Deterministic checks run first, exactly and for free. An independent judge, which cannot see the step's reasoning or edit its work, covers what rules cannot express.</p>
+      </div>
+      <div class="card principle reveal">
+        <h3>Verdicts drive the graph</h3>
+        <p>Retries, trips back to an earlier step and pauses for a person are edges of the graph, each with its own budget. A run never changes direction on a model's mood.</p>
+      </div>
+      <div class="card principle reveal">
+        <h3>People decide pauses</h3>
+        <p>An agent can relay a person's decision, or answer a pause it was handed and mark the answer as its own. One command lists everything waiting on a person, oldest first.</p>
+      </div>
+      <div class="card principle reveal">
+        <h3>Tempered over time</h3>
+        <p>Every run records its friction with no model call. The improvement loop groups it by cause and turns it into issues on the workflow's own repository.</p>
+      </div>
+      <div class="card principle reveal" style="background:var(--t-straw)">
+        <h3>Why "temper"</h3>
+        <p>Steel is tempered by heating and cooling it in repeated, controlled cycles until it is hard and not brittle. The logo's stripes are the colours steel turns on the way: straw, bronze, purple and blue.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How a run flows -->
+<section id="how">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">How it works</div>
+      <h2>A run, from the good outcome to done.</h2>
+      <p>A workflow is declarative data: steps, gates and flow. The engine validates it, compiles it to a durable LangGraph state graph, and runs each step as a fresh headless session. Runs survive restarts and can wait days at a pause.</p>
+    </div>
+    <figure class="figure reveal">
+      <div class="scroll-x">
+        <img class="theme-img-light" src="assets/how-it-works-light.svg" width="1110" height="500" alt="How a run flows: the good outcome, then for each step: step, deterministic checks, independent judge and gate; then the outcome gate and done. A failed check skips the judge. The gate retries the step with the findings, sends the run back to an earlier step or moves on, and pauses for a person when the judge cannot verify, the step is blocked, a budget is spent or approval is needed. The person proceeds, retries, goes back, rewinds or stops. Every finished run's record feeds the self-improvement loop, whose measured changes a person merges.">
+        <img class="theme-img-dark" src="assets/how-it-works-dark.svg" width="1110" height="500" alt="" aria-hidden="true">
+      </div>
+      <figcaption>The same diagram as the README, drawn by <code>assets/how-it-works.py</code>. A pause exits with code 3 and prints the exact <code>resume</code> command; infrastructure failures never pause, they rerun with backoff.</figcaption>
+    </figure>
+
+    <div class="split" style="margin-top:64px">
+      <figure class="figure reveal">
+        <svg class="dg" viewBox="0 0 420 380" role="img" aria-labelledby="ga-t ga-d">
+          <title id="ga-t">Anatomy of a gate</title>
+          <desc id="ga-d">The step session does the work. A script check runs first. Only if it passes does a separate judge session grade the result. A fixed gate rule turns the findings into exactly one verdict: proceed, retry, back or escalate.</desc>
+          <defs><marker id="g-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker>
+          <marker id="g-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-back"/></marker></defs>
+          <rect x="16" y="12" width="320" height="52" rx="10" class="b-bronze"/>
+          <text x="32" y="34" class="t">Step session</text><text x="32" y="52" class="ts">an agent does the work, with its tools</text>
+          <path d="M176 64 V88" class="ln" marker-end="url(#g-a)"/>
+          <rect x="16" y="92" width="320" height="52" rx="10" class="b-blue"/>
+          <text x="32" y="114" class="t">Check</text><text x="32" y="132" class="ts">a script: exact, no model cost</text>
+          <path d="M176 144 V168" class="ln" marker-end="url(#g-a)"/>
+          <text x="184" y="161" class="ts">passed</text>
+          <rect x="16" y="172" width="320" height="52" rx="10" class="b-purple"/>
+          <text x="32" y="194" class="t">Judge</text><text x="32" y="212" class="ts">a separate, read-only session</text>
+          <path d="M176 224 V248" class="ln" marker-end="url(#g-a)"/>
+          <text x="184" y="241" class="ts">findings</text>
+          <rect x="16" y="252" width="320" height="52" rx="10" class="b-straw"/>
+          <text x="32" y="274" class="t">Gate rule</text><text x="32" y="292" class="ts">turns findings into exactly one verdict</text>
+          <path d="M336 118 H378 Q392 118 392 132 V264 Q392 278 378 278 H340" class="ln back" marker-end="url(#g-b)"/>
+          <text x="406" y="198" class="ts" text-anchor="middle" transform="rotate(90 406 198)">failed: judge skipped</text>
+          <g transform="translate(16 322)">
+            <rect width="74" height="34" rx="17" class="b-blue"/><text x="37" y="22" class="chip-t" text-anchor="middle">proceed</text>
+            <rect x="82" width="64" height="34" rx="17" class="b-straw"/><text x="114" y="22" class="chip-t" text-anchor="middle">retry</text>
+            <rect x="154" width="60" height="34" rx="17" class="b-bronze"/><text x="184" y="22" class="chip-t" text-anchor="middle">back</text>
+            <rect x="222" width="110" height="34" rx="17" class="b-purple"/><text x="277" y="22" class="chip-t" text-anchor="middle">pause a person</text>
+          </g>
+        </svg>
+      </figure>
+      <div class="reveal">
+        <div class="kicker">Anatomy of a gate</div>
+        <h2 style="font-size:clamp(26px,3.4vw,36px)">The judge grades. The gate decides.</h2>
+        <p style="color:var(--ink-2)">A gate follows every step. Its check is a script: if it fails, the judge does not run and no model money is spent. The judge sees the result and its references, never the step's reasoning, and it cannot edit the work. A rule, not a model, turns its findings into the verdict.</p>
+        <p style="color:var(--ink-2)">In 21 real delivery runs on this repository, the gates gave 731 verdicts:</p>
+        <ul class="bars" aria-label="Gate verdicts in 21 runs">
+          <li><span class="lab">proceed</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">535</span></li>
+          <li><span class="lab">retry</span><span class="track"><span class="fill" style="width:26.7%"></span></span><span class="val">143</span></li>
+          <li><span class="lab">back</span><span class="track"><span class="fill" style="width:3.6%"></span></span><span class="val">19</span></li>
+          <li><span class="lab">pause a person</span><span class="track"><span class="fill" style="width:6.4%"></span></span><span class="val">34</span></li>
+        </ul>
+        <p class="source">697 of 731 verdicts were settled inside the run, with no person. Source: <a href="#measured">the measured batch below</a>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Loops -->
+<section class="alt" id="loops">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">The idea in one picture</div>
+      <h2>Loops inside loops. Each hands up only what it cannot settle.</h2>
+      <p>Inside each step, an agent does the work and a gate grades it. Around the steps, every run walks the same fixed graph. Above it, a person, or an agent they hand the batch to, answers the pauses. Around everything, the improvement loop reads what every run left behind.</p>
+    </div>
+    <figure class="figure reveal">
+      <div class="scroll-x">
+      <svg class="dg" viewBox="0 0 1000 640" role="img" aria-labelledby="lp-t lp-d">
+        <title id="lp-t">Nested loops of tempergraph</title>
+        <desc id="lp-d">Outermost, the improvement loop records every run, reviews its sessions, groups findings by cause and files issues to the workflow's repository; proposals and paired trials are built but not yet run on real work. Inside it, the supervision layer: a person, or an agent they hand pauses to, starts runs and answers pauses. Then the workflow: a fixed graph of steps and gates with retries, trips back and pauses. Innermost, one step: an agent session does the work, then a check, a judge and a verdict.</desc>
+        <defs>
+          <marker id="l-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker>
+          <marker id="l-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-back"/></marker>
+          <marker id="l-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-pause"/></marker>
+          <marker id="l-l" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-loop"/></marker>
+        </defs>
+        <rect x="8" y="8" width="984" height="624" rx="26" class="band bd-straw"/>
+        <text x="100" y="40" class="tl">IMPROVEMENT LOOP</text>
+        <text x="262" y="40" class="ts">reads every run's record and feeds causes back as work</text>
+
+        <rect x="72" y="60" width="900" height="132" rx="18" class="band bd-purple"/>
+        <text x="96" y="88" class="tl">SUPERVISION</text>
+        <text x="200" y="88" class="ts">a person, or an agent they hand the pauses to</text>
+        <rect x="96" y="112" width="132" height="36" rx="18" class="b-purple"/><text x="162" y="135" class="chip-t" text-anchor="middle">Start a run</text>
+        <rect x="262" y="112" width="132" height="36" rx="18" class="b-purple"/><text x="328" y="135" class="chip-t" text-anchor="middle">Wait</text>
+        <rect x="428" y="112" width="158" height="36" rx="18" class="b-purple"/><text x="507" y="135" class="chip-t" text-anchor="middle">Answer a pause</text>
+        <rect x="620" y="112" width="132" height="36" rx="18" class="b-purple"/><text x="686" y="135" class="chip-t" text-anchor="middle">Review result</text>
+        <path d="M228 130 H259" class="ln" marker-end="url(#l-a)"/>
+        <path d="M394 130 H425" class="ln" marker-end="url(#l-a)"/>
+        <path d="M586 130 H617" class="ln" marker-end="url(#l-a)"/>
+        <rect x="790" y="104" width="166" height="52" rx="12" class="box"/>
+        <text x="873" y="126" class="t" text-anchor="middle">attention</text>
+        <text x="873" y="144" class="ts" text-anchor="middle">what waits, oldest first</text>
+        <path d="M752 130 H787" class="ln" stroke-dasharray="3 4"/>
+        <text x="96" y="176" class="ts">Every decision records who made it.</text>
+
+        <rect x="72" y="214" width="900" height="168" rx="18" class="band bd-blue"/>
+        <text x="96" y="237" class="tl">WORKFLOW</text>
+        <text x="190" y="237" class="ts">the same fixed graph every run, durable across restarts</text>
+        <path d="M150 316 H900" class="ln" style="stroke-width:3;stroke:var(--line-2)"/>
+        <rect x="100" y="298" width="100" height="36" rx="18" class="b-blue"/><text x="150" y="321" class="chip-t" text-anchor="middle">Step A</text>
+        <path d="M240 306 l10 10 -10 10 -10 -10z" class="gate"/>
+        <rect x="280" y="298" width="100" height="36" rx="18" class="b-blue"/><text x="330" y="321" class="chip-t" text-anchor="middle">Step B</text>
+        <path d="M420 306 l10 10 -10 10 -10 -10z" class="gate"/>
+        <rect x="460" y="298" width="100" height="36" rx="18" class="b-blue"/><text x="510" y="321" class="chip-t" text-anchor="middle">Step C</text>
+        <path d="M600 306 l10 10 -10 10 -10 -10z" class="gate"/>
+        <rect x="640" y="298" width="130" height="36" rx="18" class="b-straw"/><text x="705" y="321" class="chip-t" text-anchor="middle">Outcome gate</text>
+        <rect x="810" y="298" width="90" height="36" rx="10" class="term"/><text x="855" y="321" class="term-t" text-anchor="middle">Done</text>
+        <path d="M410 300 C398 272 346 272 336 295" class="ln back" marker-end="url(#l-b)"/>
+        <text x="440" y="292" class="ts">retry</text>
+        <path d="M596 302 C576 244 170 244 154 296" class="ln back" marker-end="url(#l-b)"/>
+        <text x="375" y="256" class="ts" text-anchor="middle">back to an earlier step</text>
+        <path d="M610 314 C660 280 640 190 566 151" class="ln pause" marker-end="url(#l-p)"/>
+        <text x="652" y="207" class="ts" style="fill:var(--a-purple)">pause: exit 3</text>
+        <path d="M470 151 C470 210 500 250 506 294" class="ln pause" marker-end="url(#l-p)"/>
+        <text x="458" y="207" class="ts" text-anchor="end" style="fill:var(--a-purple)">resume with a decision</text>
+        <text x="948" y="366" class="ts" text-anchor="end">Retries, trips back and pauses are edges, each with a budget. A spent budget pauses by default.</text>
+        <path d="M330 334 V412" class="ln" stroke-dasharray="3 4" marker-end="url(#l-a)"/>
+
+        <rect x="72" y="416" width="900" height="120" rx="18" class="band bd-bronze"/>
+        <text x="96" y="444" class="tl">INSIDE ONE STEP</text>
+        <rect x="96" y="466" width="200" height="50" rx="12" class="b-bronze"/>
+        <text x="196" y="488" class="t" text-anchor="middle">Agent session</text>
+        <text x="196" y="505" class="ts" text-anchor="middle">fresh, headless, its own tools</text>
+        <rect x="346" y="466" width="150" height="50" rx="12" class="b-blue"/>
+        <text x="421" y="488" class="t" text-anchor="middle">Check</text>
+        <text x="421" y="505" class="ts" text-anchor="middle">a script, free</text>
+        <rect x="546" y="466" width="150" height="50" rx="12" class="b-purple"/>
+        <text x="621" y="488" class="t" text-anchor="middle">Judge</text>
+        <text x="621" y="505" class="ts" text-anchor="middle">separate session</text>
+        <rect x="746" y="466" width="150" height="50" rx="12" class="b-straw"/>
+        <text x="821" y="488" class="t" text-anchor="middle">Verdict</text>
+        <text x="821" y="505" class="ts" text-anchor="middle">by a fixed rule</text>
+        <path d="M296 491 H343" class="ln" marker-end="url(#l-a)"/>
+        <path d="M496 491 H543" class="ln" marker-end="url(#l-a)"/>
+        <path d="M696 491 H743" class="ln" marker-end="url(#l-a)"/>
+
+        <rect x="100" y="566" width="132" height="36" rx="18" class="b-straw"/><text x="166" y="589" class="chip-t" text-anchor="middle">Run records</text>
+        <rect x="272" y="566" width="146" height="36" rx="18" class="b-straw"/><text x="345" y="589" class="chip-t" text-anchor="middle">Session reviews</text>
+        <rect x="458" y="566" width="156" height="36" rx="18" class="b-straw"/><text x="536" y="589" class="chip-t" text-anchor="middle">Findings by cause</text>
+        <rect x="654" y="566" width="128" height="36" rx="18" class="b-straw"/><text x="718" y="589" class="chip-t" text-anchor="middle">Issue filed</text>
+        <rect x="822" y="566" width="146" height="36" rx="18" class="b-straw dash"/><text x="895" y="589" class="chip-t" text-anchor="middle">Proposal + trial</text>
+        <path d="M232 584 H269" class="ln loop" marker-end="url(#l-l)"/>
+        <path d="M418 584 H455" class="ln loop" marker-end="url(#l-l)"/>
+        <path d="M614 584 H651" class="ln loop" marker-end="url(#l-l)"/>
+        <path d="M782 584 H819" class="ln loop dash" marker-end="url(#l-l)"/>
+        <text x="895" y="620" class="ts" text-anchor="middle">built, not yet run on real work</text>
+        <path d="M166 566 V550 Q166 540 156 540 H48 Q38 540 38 530 V140 Q38 130 48 130 H93" class="ln loop" marker-end="url(#l-l)"/>
+        <text x="30" y="340" class="ts" text-anchor="middle" transform="rotate(-90 30 340)">a cause becomes the next piece of work</text>
+      </svg>
+      </div>
+      <figcaption>Solid: built and in use. Dashed: built, with its live check still open. Filing can be held per workflow as a dry run that records what it would file.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<!-- Features -->
+<section id="features">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Built in, not bolted on</div>
+      <h2>The parts you usually add later ship with the engine.</h2>
+    </div>
+    <div class="grid g2">
+      <div class="card feature reveal">
+        <div class="icon i-straw">↻</div>
+        <h3>Self-improvement</h3>
+        <ul class="ticks">
+          <li>Every run records its findings with no model call: failed gates, retries, interventions, cost.</li>
+          <li>Repeated causes become one de-duplicated issue each, with no request text in it.</li>
+          <li>The loop drafts changes and measures them in paired trials, old against new, before you see them.</li>
+          <li>Judges are calibrated against your labels; a workflow moves to <code>stable</code> only once they clear the bar.</li>
+        </ul>
+        <div class="cmds"><code>improve backlog</code><code>improve propose</code><code>improve trial</code><code>evals bar</code></div>
+      </div>
+      <div class="card feature reveal">
+        <div class="icon i-blue">◉</div>
+        <h3>Observability</h3>
+        <ul class="ticks">
+          <li>A detailed log of every step, session, check, verdict and decision, in order.</li>
+          <li>Raw session logs, check output and engine logs kept locally, with retention and export.</li>
+          <li>A live view of running and paused runs inside Claude Code, through the monitor mod.</li>
+          <li>A read-only troubleshooter that ranks likely causes when a run goes wrong.</li>
+        </ul>
+        <div class="cmds"><code>status --detail</code><code>events --follow</code><code>logs</code><code>store</code></div>
+      </div>
+      <div class="card feature reveal">
+        <div class="icon i-bronze">$</div>
+        <h3>Tracking</h3>
+        <ul class="ticks">
+          <li>Every model call is costed. Reported and estimated cost are kept apart; unmeasured cost is never shown as zero.</li>
+          <li>Every call and decision names who made it: a person, an agent relaying one, a pipeline or the engine.</li>
+          <li>Every run records how much supervision it needed and what supervising it cost.</li>
+        </ul>
+        <div class="cmds"><code>outcome show</code><code>supervision show</code><code>facts</code></div>
+      </div>
+      <div class="card feature reveal">
+        <div class="icon i-purple">▤</div>
+        <h3>Reports</h3>
+        <ul class="ticks">
+          <li>Cost and friction by step, executor, workflow version, host or supervision level, over any window.</li>
+          <li>Supervision and self-improvement reports: watch a workflow need less of you over time.</li>
+          <li>One list of everything waiting on a person, oldest first.</li>
+        </ul>
+        <div class="cmds"><code>report</code><code>report --supervision</code><code>report --loop</code><code>attention</code></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- A workflow -->
+<section class="alt" id="workflow">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">What a workflow looks like</div>
+      <h2>The good outcome is data. The steps are a few lines of Python.</h2>
+      <p>A workflow is a Claude Code plugin with a Python part, named <code>&lt;workflow&gt;-tgraph</code>. You don't have to write it by hand: the <code>author</code> skill interviews you, starting from what a good result is, then scaffolds, verifies and registers the package.</p>
+    </div>
+    <div class="grid g2">
+      <div class="code reveal">
+        <div class="bar"><span>outcome.json</span></div>
+<pre><code>{
+  <span class="p">"statement"</span>: <span class="s">"Release notes that cover every merged change since the last tag, faithfully."</span>,
+  <span class="p">"final"</span>: [{
+    <span class="p">"id"</span>: <span class="s">"rn-complete"</span>, <span class="p">"severity"</span>: <span class="s">"blocker"</span>, <span class="p">"verified_by"</span>: <span class="s">"judge"</span>,
+    <span class="p">"text"</span>: <span class="s">"Every merged change since the last tag is in the notes or listed as excluded with a reason"</span>
+  }],
+  <span class="p">"intermediate"</span>: {<span class="p">"draft"</span>: {<span class="p">"criteria"</span>: [
+    {<span class="p">"id"</span>: <span class="s">"rn-sections"</span>, <span class="p">"verified_by"</span>: <span class="s">"check"</span>, <span class="p">"text"</span>: <span class="s">"The notes have the template's four headings in order"</span>},
+    {<span class="p">"id"</span>: <span class="s">"rn-faithful"</span>, <span class="p">"verified_by"</span>: <span class="s">"judge"</span>, <span class="p">"text"</span>: <span class="s">"Every entry matches what its merged change did"</span>}
+  ]}}
+}</code></pre>
+      </div>
+      <div class="code reveal">
+        <div class="bar"><span>workflow/__init__.py</span></div>
+<pre><code><span class="k">from</span> tempergraph.api <span class="k">import</span> Gate, Judge, Routing, Step, Workflow, text
+
+<span class="k">from</span> .checks <span class="k">import</span> draft_check
+
+
+<span class="k">def</span> <span class="n">workflow</span>():
+    <span class="k">return</span> Workflow(
+        order=[<span class="s">"draft"</span>],
+        routing=Routing(description=<span class="s">"Write release notes for the changes since the last tag"</span>),
+        units={
+            <span class="s">"draft"</span>: Step(
+                prompt=text(<span class="s">"prompts/draft.md"</span>),
+                tools=[<span class="s">"read"</span>, <span class="s">"write"</span>],
+                produces={<span class="s">"notes"</span>: <span class="s">"file"</span>},
+                gate=Gate(check=draft_check,
+                          judge=Judge(file=<span class="s">"judges/draft.md"</span>, references=[<span class="s">"notes"</span>])),
+            )
+        },
+    )</code></pre>
+      </div>
+    </div>
+    <p class="source reveal">Both trimmed from the <a href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/release-notes-tgraph">release-notes-tgraph</a> example in the repository.</p>
+    <p class="reveal" style="margin-top:18px"><a class="btn btn-primary" href="build-a-workflow/index.html">Build your own workflow →</a> The nine authoring phases, the verification ladder and the ten-rung check, step by step.</p>
+  </div>
+</section>
+
+<!-- Architecture -->
+<section id="architecture">
+  <div class="wrap split rev">
+    <div class="reveal">
+      <div class="kicker">Under the hood</div>
+      <h2>One narrow door to the models. Everything else is the engine's.</h2>
+      <p style="color:var(--ink-2)">The engine is a Python package inside its own Claude plugin. Workflows are separate plugins it loads by name, and it names none of them in its own code. Model sessions start only through one small executor interface; the graph, the gates, the records and the loop belong to the engine.</p>
+      <ul class="ticks">
+        <li><strong>Executor-agnostic by design.</strong> A workflow asks for a model alias (small, medium, large) and tool capabilities, never a vendor model or a command line.</li>
+        <li><strong>A small set of building blocks.</strong> Steps, scripts, routes, switches, maps, councils and sub-workflows all compile to the same four nodes: step, judge, gate and human.</li>
+        <li><strong>Criteria are data.</strong> A check is a Python callable, and a judge is a brief.</li>
+        <li><strong>Records are open documents</strong> that the monitor and exports read without touching the engine.</li>
+      </ul>
+      <p class="source">Python 3.11+ with three runtime dependencies (langgraph, its SQLite checkpointer, tzdata). The engine was designed spec-first: 97 behaviour specs and 137 decision records in <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/README.md">its design docs</a>. Its offline suite runs on stand-in executors.</p>
+    </div>
+    <figure class="figure reveal">
+      <svg class="dg" viewBox="0 0 640 700" role="img" aria-labelledby="ar-t ar-d">
+        <title id="ar-t">Architecture in five layers</title>
+        <desc id="ar-d">Ways in: the Claude Code plugin with skills and the monitor mod, the command line, and the Python API. Workflow packages, each a Claude plugin. The engine core: compiler, run and gates, durability, records and observability, and the improvement loop. The executor interface. Executors: Claude Code built; the Agent SDK, the Messages API and the Antigravity CLI specified, not built.</desc>
+        <defs><marker id="r-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker></defs>
+        <text x="16" y="22" class="tl">WAYS IN</text>
+        <rect x="16" y="32" width="196" height="58" rx="12" class="b-purple"/><text x="114" y="56" class="t" text-anchor="middle">Claude Code plugin</text><text x="114" y="76" class="ts" text-anchor="middle">skills · monitor mod</text>
+        <rect x="222" y="32" width="196" height="58" rx="12" class="b-purple"/><text x="320" y="56" class="t" text-anchor="middle">Command line</text><text x="320" y="76" class="ts" text-anchor="middle">run · resume · attention</text>
+        <rect x="428" y="32" width="196" height="58" rx="12" class="b-purple"/><text x="526" y="56" class="t" text-anchor="middle">Python API</text><text x="526" y="76" class="ts" text-anchor="middle">Step · Gate · Judge · Map</text>
+        <path d="M320 92 V112" class="ln" marker-end="url(#r-a)"/>
+        <text x="16" y="132" class="tl">WORKFLOW PACKAGES · EACH ONE A CLAUDE PLUGIN</text>
+        <rect x="16" y="142" width="608" height="86" rx="14" class="b-straw"/>
+        <text x="32" y="166" class="tm">tempergraph.json · outcome.json · workflow/ · prompts · judges</text>
+        <rect x="32" y="186" width="118" height="28" rx="14" class="box"/><text x="91" y="205" class="chip-t" text-anchor="middle">temperspec</text>
+        <rect x="160" y="186" width="118" height="28" rx="14" class="box"/><text x="219" y="205" class="chip-t" text-anchor="middle">release-notes</text>
+        <rect x="288" y="186" width="118" height="28" rx="14" class="box"/><text x="347" y="205" class="chip-t" text-anchor="middle">doc-refresh</text>
+        <rect x="416" y="186" width="130" height="28" rx="14" class="box dash"/><text x="481" y="205" class="chip-t" text-anchor="middle">your workflow</text>
+        <path d="M320 230 V250" class="ln" marker-end="url(#r-a)"/>
+        <text x="332" y="246" class="ts">loaded by name</text>
+        <text x="16" y="270" class="tl">ENGINE CORE</text>
+        <rect x="16" y="280" width="608" height="232" rx="14" class="b-blue"/>
+        <rect x="32" y="296" width="280" height="56" rx="10" class="box"/><text x="46" y="318" class="t">Compiler</text><text x="46" y="338" class="ts">workflow → LangGraph state graph</text>
+        <rect x="328" y="296" width="280" height="56" rx="10" class="box"/><text x="342" y="318" class="t">Run and gates</text><text x="342" y="338" class="ts">check, judge, rule; budgets, pauses</text>
+        <rect x="32" y="364" width="280" height="56" rx="10" class="box"/><text x="46" y="386" class="t">Durability</text><text x="46" y="406" class="ts">SQLite checkpoints, worktrees, resume</text>
+        <rect x="328" y="364" width="280" height="56" rx="10" class="box"/><text x="342" y="386" class="t">Records</text><text x="342" y="406" class="ts">run log, ledger, per-session cost</text>
+        <rect x="32" y="432" width="576" height="64" rx="10" class="box"/><text x="46" y="456" class="t">Improvement loop</text><text x="46" y="476" class="ts">at every exit: reviews sessions, groups friction by cause, files issues</text>
+        <path d="M320 514 V534" class="ln" marker-end="url(#r-a)"/>
+        <text x="16" y="554" class="tl">EXECUTOR INTERFACE</text>
+        <rect x="16" y="564" width="608" height="44" rx="12" class="b-bronze"/>
+        <text x="32" y="591" class="tm">capabilities() · run_step() · run_judge()</text>
+        <path d="M320 610 V630" class="ln" marker-end="url(#r-a)"/>
+        <rect x="16" y="634" width="140" height="50" rx="10" class="b-steel"/><text x="86" y="655" class="t" text-anchor="middle">Claude Code</text><text x="86" y="673" class="ts" text-anchor="middle">built</text>
+        <rect x="166" y="634" width="140" height="50" rx="10" class="box dash"/><text x="236" y="655" class="t" text-anchor="middle">Agent SDK</text><text x="236" y="673" class="ts" text-anchor="middle">specified</text>
+        <rect x="316" y="634" width="140" height="50" rx="10" class="box dash"/><text x="386" y="655" class="t" text-anchor="middle">Messages API</text><text x="386" y="673" class="ts" text-anchor="middle">specified</text>
+        <rect x="466" y="634" width="158" height="50" rx="10" class="box dash"/><text x="545" y="655" class="t" text-anchor="middle">Antigravity CLI</text><text x="545" y="673" class="ts" text-anchor="middle">specified</text>
+      </svg>
+    </figure>
+  </div>
+</section>
+
+<!-- Measured -->
+<section class="alt" id="measured">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Measured, not promised</div>
+      <h2>21 real runs on one Raspberry Pi 5.</h2>
+      <p>From 25 to 27 November 2026, the temperspec delivery workflow ran 21 times on this repository's own issues, up to three at once, while one orchestrating agent answered the pauses. Every figure here is computed from the records those runs left, which are public.</p>
+    </div>
+    <div class="stats reveal">
+      <div class="stat"><div class="num">21</div><div class="what">runs of the delivery workflow in 33 hours, on a 4-core, 16 GB board</div></div>
+      <div class="stat"><div class="num">1,016</div><div class="what">agent sessions, every one costed and timed</div></div>
+      <div class="stat"><div class="num">697<small> / 731</small></div><div class="what">gate verdicts settled inside the run, with no person: 143 retries, 19 trips back</div></div>
+      <div class="stat"><div class="num">53<small> / 53</small></div><div class="what">pauses answered by the orchestrating agent, median wait 61 seconds</div></div>
+      <div class="stat"><div class="num">$404<small>.24</small></div><div class="what">reported model spend in total; $18.11 for the median run</div></div>
+      <div class="stat"><div class="num">42%</div><div class="what">of spend went to discovery, the step that reads the code and writes the specs</div></div>
+      <div class="stat"><div class="num">13%</div><div class="what">of spend went to judges: the whole independent grading layer</div></div>
+      <div class="stat"><div class="num">61%</div><div class="what">of session time sat in the code step, which waits on the test suite</div></div>
+    </div>
+    <p class="source reveal">Source: the <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats/machines/pi5-a">dbr0vskyi/stats</a> branch, <code>machines/pi5-a</code>: <code>stats/2026-11.jsonl</code> (80 run segments of the 21 threads), <code>stats/sessions/2026-11.jsonl</code> (1,016 session rows) and the project's <code>ledger.jsonl</code> (53 intervention rows). Reported cost is what the executor reported, at list price; the orchestrating agent's own sessions are not in it.</p>
+
+    <div class="grid g2" style="margin-top:40px">
+      <div class="card good reveal">
+        <h3>Shown by those records</h3>
+        <ul class="ticks">
+          <li>The workflow runs end to end on small hardware, several runs side by side.</li>
+          <li>Gates route without a person: retries and trips back happen inside the graph.</li>
+          <li>Runs pause, wait and resume with a recorded decision and who made it.</li>
+          <li>Every session carries its cost.</li>
+        </ul>
+      </div>
+      <div class="card bad reveal">
+        <h3>Not shown yet</h3>
+        <ul class="ticks crosses">
+          <li>Runs that finish alone: 1 of the 21 needed no answer at all.</li>
+          <li>The loop closing the circle on real runs: no proposal or trial has run there yet.</li>
+          <li>Executors other than Claude Code: they are specified, not built.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Start -->
+<section id="start">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Quick start</div>
+      <h2>Three steps, mostly in plain words.</h2>
+      <p>You need macOS or Linux, Python 3.11+, git and a signed-in <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a>. You work through Claude Code: the plugin's skills turn requests into engine commands and hand every decision back to you.</p>
+    </div>
+    <div class="steps">
+      <div class="step-row reveal">
+        <div>
+          <h3>Install</h3>
+          <div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div>
+<pre><code>claude plugin marketplace add dbr0vskyi/tempergraph
+claude plugin install tempergraph@tempergraph</code></pre></div>
+          <p class="prompt">Install tempergraph, and prepare this repository for it.</p>
+        </div>
+      </div>
+      <div class="step-row reveal">
+        <div>
+          <h3>Run a workflow</h3>
+          <p style="color:var(--ink-2)">Install an example from the same marketplace, then ask. Claude checks the run first, with no spend, starts it, and hands every pause back to you.</p>
+          <p class="prompt">Run the release-notes workflow for v1.2.</p>
+          <div class="code"><div class="bar"><span>or from the command line</span><button class="copy" type="button">Copy</button></div>
+<pre><code>tempergraph run release-notes --check v1.2   <span class="c"># preflight, no spend</span>
+tempergraph run release-notes v1.2
+tempergraph attention                        <span class="c"># everything waiting on you</span></code></pre></div>
+        </div>
+      </div>
+      <div class="step-row reveal">
+        <div>
+          <h3>Create your own</h3>
+          <p style="color:var(--ink-2)">Describe what you want automated and what you already have. Claude interviews you, starting from what a good result is, then scaffolds, verifies and registers the workflow package.</p>
+          <p class="prompt">Turn our release checklist into a tempergraph workflow. Here's the script we use today.</p>
+          <p style="color:var(--ink-2)">The whole path is on <a href="build-a-workflow/index.html">Build your own workflow</a>.</p>
+        </div>
+      </div>
+    </div>
+    <p class="reveal" style="margin-top:28px">Each step has a guide: <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/getting-started.guide.md">getting started</a>, <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/running-workflows.guide.md">running workflows</a>, <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/authoring-workflows.guide.md">authoring workflows</a> and <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/improving-workflows.guide.md">improving workflows</a>.</p>
+  </div>
+</section>
+
+<!-- Roadmap -->
+<section class="alt" id="roadmap">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Where it stands</div>
+      <h2>Built, in progress, and designed.</h2>
+    </div>
+    <div class="timeline">
+      <div class="card reveal"><div><h3>Release 1</h3><span class="tag built">built</span></div><p>Simple trusted workflows on one machine, workflow authoring, full local observability and supervision, and the self-improvement loop, on the Claude Code executor.</p></div>
+      <div class="card reveal"><div><h3>Release 2</h3><span class="tag built">built</span></div><p>Effort ladders and one-step model escalation on evidence, a judge raised by risk, routing by task size, eval suites, run state on a branch, engine update and workflow upgrade, ask and wait steps, parallel read-only steps, runs outside git.</p></div>
+      <div class="card reveal"><div><h3>Release 3</h3><span class="tag prog">in progress</span></div><p>Built so far: a cost cap that counts sessions in flight, steps that reach only what they declare, sub-workflows, writing steps side by side in their own worktrees, council and contest units, and scheduled runs. Still to come: runs in a pipeline, a final judged gate on a pull request, native Windows.</p></div>
+      <div class="card reveal"><div><h3>Later</h3><span class="tag designed">designed</span></div><p>More executors (the Agent SDK, the Messages API, the Antigravity CLI), refused before any spend when an executor can't enforce what a workflow asks; and orchestration of many runs as a graph of runs.</p></div>
+    </div>
+    <p class="source reveal">Scope lives in <a href="https://github.com/dbr0vskyi/tempergraph/issues">GitHub issues</a>. Live checks for releases 1 and 2 are listed with their results in the <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/plans/live-checks.plan.md">live-checks plan</a>.</p>
+
+    <div class="promo reveal" style="margin-top:64px">
+      <div>
+        <div class="kicker">Built on tempergraph</div>
+        <h2>temperspec: from a task's acceptance criteria to a draft pull request.</h2>
+        <p>A spec-driven delivery workflow where "done" is fixed before coding, every step is gated, and the specs stay true to the code. The 21 runs above were temperspec runs.</p>
+      </div>
+      <div><a class="btn btn-primary" href="temperspec/index.html">Explore temperspec →</a></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- include: footer -->
+</body>
+</html>
