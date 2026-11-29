@@ -2,14 +2,14 @@
 
 ## Purpose
 
-What reads a run's change before the outcome gate, in a session that knows nothing of the run's own reasoning, so that a defect that every gate of the run passed is found while the run can still go back and fix it. After the code step ([code join](code-join.spec.md)) a reader is given the change and the task's acceptance criteria and reads the repository; it changes no file but its findings document. It numbers what it finds and marks each finding blocking or not blocking ([review findings](review-findings.spec.md)). A blocking finding sends the run back once, to the plan step or to the code step (a run in the quick lane, which has no plan step, only to the code step); a finding that is not blocking blocks nothing and is listed in the draft pull request's description ([pull request description](pull-request-description.spec.md)). The *change* is what the run's branch changed since the run's base commit, leaving out the hand-over documents and the files that the prepare step wrote or changed ([project note](project-note.spec.md), [RCM-B9](repository-commands.spec.md)). A *hand-over document* is a document that a step of the run writes for a later step or for the owner to read about the run: the triage note, the setup note, the hand-off, the plan, the code report and the findings document. The change *touches* a file when it adds, changes or deletes it. The *scope* of a run in the quick lane is the lines of its triage note's Change section, which name the files, the tests, the verification commands and the spec edits of the change. This spec does not own what the judges of the other gates read ([judge reading](judge-reading.spec.md)), the final criteria ([outcome gate](outcome-gate.spec.md)), or the engine's trip back and the pause of a spent budget ([BUD-B4](../../../tempergraph/docs/specs/budgets-and-failures.spec.md), [HUM-B8](../../../tempergraph/docs/specs/gate-and-human.spec.md)). The reasons are in [the decision on independence](../adr/review-independence-is-held-by-inputs-and-the-session-record.adr.md) and [the decision on the quick lane](../adr/a-quick-lane-run-takes-a-bounded-spec-edit-and-the-review-unit.adr.md). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What reads a run's change before the outcome gate, in a session that knows nothing of the run's own reasoning, so that a defect that every gate of the run passed is found while the run can still go back and fix it. After the code step ([code join](code-join.spec.md)) a reader is given the change and the task's acceptance criteria and reads the repository; it changes no file but its findings document. It numbers what it finds and marks each finding blocking or not blocking ([review findings](review-findings.spec.md)). A blocking finding sends the run back once, to the plan step or to the code step (a run in the quick lane, which has no plan step, only to the code step); a finding that is not blocking blocks nothing and is listed in the draft pull request's description ([pull request description](pull-request-description.spec.md)). The *change* is what the run's branch changed since the run's own base (the run's base commit when it merged nothing), leaving out the hand-over documents and the files that the prepare step wrote or changed ([project note](project-note.spec.md), [RCM-B9](repository-commands.spec.md)). A *hand-over document* is a document that a step of the run writes for a later step or for the owner to read about the run: the triage note, the setup note, the hand-off, the plan, the code report and the findings document. The change *touches* a file when it adds, changes or deletes it. The *scope* of a run in the quick lane is the lines of its triage note's Change section, which name the files, the tests, the verification commands and the spec edits of the change. This spec does not own what the judges of the other gates read ([judge reading](judge-reading.spec.md)), the final criteria ([outcome gate](outcome-gate.spec.md)), or the engine's trip back and the pause of a spent budget ([BUD-B4](../../../tempergraph/docs/specs/budgets-and-failures.spec.md), [HUM-B8](../../../tempergraph/docs/specs/gate-and-human.spec.md)). The reasons are in [the decision on independence](../adr/review-independence-is-held-by-inputs-and-the-session-record.adr.md) and [the decision on the quick lane](../adr/a-quick-lane-run-takes-a-bounded-spec-edit-and-the-review-unit.adr.md). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
 - `regeneration.spec.md`: the regeneration unit that runs between the code step and the join; a generated file, an output of a regeneration
 - `session-record-checks.spec.md`: without a session record the criterion does not apply (SRC-B8)
-- `../../../tempergraph/docs/specs/script-units-and-hybrid-steps.spec.md`: the run's base commit a script is given (SCR-B10)
-- `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the run's base commit a check reads (CHK-B10)
+- `../../../tempergraph/docs/specs/script-units-and-hybrid-steps.spec.md`: the run's own base a script is given (SCR-B11)
+- `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the run's own base a check reads (CHK-B10)
 - Outside: git, which builds the change and the file list and whose failure fails the attempt (IRV-B18)
 
 ## Does not own
@@ -36,11 +36,12 @@ WHEN the reader starts THE review unit SHALL hand it the scope when the run is i
 
 ### IRV-B3 The reader is given the change
 
-WHEN the reader starts THE review unit SHALL hand it the change since the run's base commit ([SCR-B10](../../../tempergraph/docs/specs/script-units-and-hybrid-steps.spec.md)), whoever made each commit and whatever its subject, with no hand-over document in it and no file that the prepare step wrote or changed.
+WHEN the reader starts THE review unit SHALL hand it the change since the run's own base ([SCR-B11](../../../tempergraph/docs/specs/script-units-and-hybrid-steps.spec.md)), whoever made each commit and whatever its subject, with no hand-over document in it and no file that the prepare step wrote or changed.
 
 - GIVEN a run whose commits changed a source file and a test file, edited a spec, deleted a file and wrote a plan, a hand-off and a code report WHEN the reader starts THEN the change it is handed holds the source file, the test file, the spec's edit and the deletion and none of the three documents
 - GIVEN a commit that no step of the run made, between two commits of steps WHEN the reader starts THEN the change holds the files of the commits before it, of that commit and after it
-- GIVEN a review that follows a trip back WHEN the reader starts THEN the change holds the commits of both visits since the run's base commit
+- GIVEN a review that follows a trip back WHEN the reader starts THEN the change holds the commits of both visits since the run's own base
+- GIVEN a run whose branch merged the head of its base branch, which had changed a file that the run did not WHEN the reader starts THEN neither the change nor the file list holds that file
 
 ### IRV-B4 The reader is given the acceptance criteria
 
@@ -129,10 +130,10 @@ WHEN a review lists no blocking finding THE workflow SHALL go on to the outcome 
 
 ### IRV-B15 A change built from another base fails the check
 
-WHEN the base commit that the reader's change was built from is not the run's base commit that the review's check reads ([CHK-B10](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)) THE review unit SHALL fail its check with a finding that names both commits.
+WHEN the commit that the reader's change was built from is not the run's own base that the review's check reads ([CHK-B10](../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md)) THE review unit SHALL fail its check with a finding that names both commits.
 
-- GIVEN a change built from commit A and a check that reads commit B as the run's base commit WHEN the check runs THEN it fails with a finding that names A and B
-- GIVEN a change built from the commit that the check reads as the run's base commit WHEN the check runs THEN it does not fail for a base
+- GIVEN a change built from commit A and a check that reads commit B as the run's own base WHEN the check runs THEN it fails with a finding that names A and B
+- GIVEN a change built from the commit that the check reads as the run's own base WHEN the check runs THEN it does not fail for a base
 
 ### IRV-B16 An empty change fails the check
 
@@ -226,7 +227,7 @@ WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed
 - IRV-AC12 (IRV-B12): A fixture run that the review sent back once is sent back by its second review to neither step, whichever file the second review's blocking finding names
 - IRV-AC13 (IRV-B13): A fixture run whose second review lists blocking findings pauses, and the pause shows each of them with its number, file, line and text and shows no finding that is not blocking
 - IRV-AC14 (IRV-B14): A fixture run with a clean change passes the review with no trip back and no pause, and so does a run whose findings are all not blocking
-- IRV-AC15 (IRV-B15): The review's check fails and names both commits for a change built from one commit when the check reads another commit as the run's base commit, and does not fail for a base when the two are the same commit
+- IRV-AC15 (IRV-B15): The review's check fails and names both commits for a change built from one commit when the check reads another commit as the run's own base, and does not fail for a base when the two are the same commit
 - IRV-AC16 (IRV-B16): The review's check fails with a finding that says the reader was given no change for a run that changed a source file and an empty change, and does not fail for a run whose changed files are hand-over documents alone or for a change that holds the source file
 - IRV-AC17 (IRV-B17): The review's check fails with a finding that says the run has no base commit for a run in place, and does not fail for a run in a worktree
 - IRV-AC18 (IRV-B18): With a fixture git that exits with an error on the run's diff and with one that does not finish, the attempt fails in each case and a finding names the command that failed
@@ -239,6 +240,7 @@ WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed
 - IRV-AC25 (IRV-B25): The reader's brief says that, for a run with a scope, each edited spec line and each behaviour that the changed code relies on is stated as agreeing with the code or not, and that code that disagrees with a spec line is a blocking finding
 - IRV-AC26 (IRV-B26): The reader's brief says that, for a run with a scope, the reader reads no further than the files of the change, their tests and the specs that the change edits or that the changed code relies on
 - IRV-AC27 (IRV-B27): A fixture run in the quick lane whose review lists a blocking finding on a file the change does not touch is sent back by the review to the code step and not to the plan step, also when another blocking finding names a changed file
+- IRV-AC28 (IRV-B3, IRV-B15): In a fixture run whose branch merged the head of its base branch after the base branch changed a file the run did not, the change and the file list handed to the reader hold the run's files and not that file, and the review's check does not fail for a base because the inputs were built from the run's own base
 - [ ] ts-rev-form Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None
 - [ ] ts-rev-session The reader opened no hand-over document of the run and wrote no file but its draft
 - [ ] ts-rev-commit Every file the step left is committed, with nothing uncommitted in the workspace
