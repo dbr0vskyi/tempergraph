@@ -823,8 +823,11 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
                          "observations": kept,
                          "unsupported": sum(1 for o in doc.get("observations") or [] if o.get("check") != "kept"),
                          "conformance": doc.get("conformance") or [], "none_found": doc.get("none_found")})
+    from tempergraph.improve import artifact  # inside the function: the two modules do not import each other at load
+
     return {"schema_version": 1, "thread": f"{workflow}/{task}", "plan": planned[-1] if planned else None,
-            "sessions": sessions, "failed": [r.get("session_key") for r in failed_records(recs)]}
+            "sessions": sessions, "failed": [r.get("session_key") for r in failed_records(recs)],
+            "artifact": artifact.shown(root, workflow, task)}
 
 
 def kept_notes(root: Path, workflow: str, task: str, unit: str) -> list[dict[str, Any]]:

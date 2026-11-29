@@ -9,6 +9,7 @@ It opens no code host and writes no finding (ALN-B19).
 
 from __future__ import annotations
 
+import json
 import secrets
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -226,6 +227,26 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
                        "kept": sum(1 for o in found if o["check"] == "kept"),
                        "none_found": bool(block.get("none_found")), **money})
     return {"cost": cost, "record": "artifact_review_done"}
+
+
+def shown(root: Path, workflow: str, task: str) -> dict[str, Any] | None:
+    """ALN-B20: the latest `artifact_review_*` record of the thread, a done one joined with its kept observations
+    (citations and notes) and the `unsupported` count from the local evidence file; None when there is none."""
+    recs = [r for r in review._jsonl(review.loop_log(root, workflow, task))
+            if str(r.get("kind")).startswith("artifact_review_")]
+    if not recs:
+        return None
+    last = dict(recs[-1])
+    if last.get("kind") != "artifact_review_done":
+        return last
+    try:
+        doc = json.loads(evidence_path(root, workflow, task).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        doc = {}
+    obs = [o for o in (doc.get("observations") if isinstance(doc, dict) else None) or [] if isinstance(o, dict)]
+    last["observations"] = [o for o in obs if o.get("check") == "kept"]
+    last["unsupported"] = sum(1 for o in obs if o.get("check") != "kept")
+    return last
 
 
 def _line(v: Any) -> int | None:

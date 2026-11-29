@@ -85,6 +85,18 @@
       "migrate": {"action": "none", "reason": "A fix: nothing for an operator to change."},
       "proof": [],
       "note": "`wait` and `wait --any` now end when their thread's run lock is released, with no later write to the state root needed (DUR-B18)."
+    },
+    {
+      "id": "E0.4.0-8",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "artifact_review_done, improve review show",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "At a final exit in dev mode or probation the loop reads a run's diff against its request, standards and criteria, writes `artifact_review_*` records and `evidence/artifact-review.json`, and files nothing; `improve review show` lists it (ALN)."
     }
   ]
 }

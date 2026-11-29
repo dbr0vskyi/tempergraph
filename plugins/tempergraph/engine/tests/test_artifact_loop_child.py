@@ -500,3 +500,115 @@ def test_aln_ac11_a_none_found_answer_leaves_every_finding_in_place(tmp_path: Pa
     before = findings_path(w.root, "demo", "G-2").read_bytes()
     w.run(standin("claude", judges=[reply(none_found=True)]))
     assert findings_path(w.root, "demo", "G-2").read_bytes() == before
+
+
+# -- ALN-AC12: `improve review show` lists the artifact review ------------------------------------------------
+
+
+def _shown_thread(repo: Path, task: str) -> tuple[Path, Path]:
+    """A finished two-step run in `repo`, and the loop log of its thread."""
+    from .test_run import DRAFT, REVIEW, go, judge
+
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    assert go(repo, ex, spec=dataclasses.replace(two_step(), session_review="off"), task=task).exit_code == 0
+    root = repo / ".tempergraph"
+    return root, child.loop_log(root, "demo", task)
+
+
+def _append(path: Path, *recs: dict[str, Any]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "a") as fh:
+        for r in recs:
+            fh.write(json.dumps(r) + "\n")
+
+
+def _done(public: list[dict[str, Any]]) -> dict[str, Any]:
+    return {"ts": "2026-01-01T00:00:00Z", "kind": "artifact_review_done", "observations": public,
+            "kept": sum(1 for o in public if o["check"] == "kept"), "none_found": False, "cost_usd": 0.1,
+            "reported": True}
+
+
+def _evidence(root: Path, task: str, observations: list[dict[str, Any]]) -> None:
+    from tempergraph.improve import artifact
+
+    p = artifact.evidence_path(root, "demo", task)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"schema_version": 1, "thread": f"demo/{task}", "base_commit": "a", "end_commit": "b",
+                             "view_chars": 10, "left_out": [], "none_found": False, "observations": observations}))
+
+
+def _full(**kw: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {"category": "output_below_standard", "remedy_class": "prompt", "confidence": 0.8,
+                            "check": "kept", "diff": [{"file": "out/a.txt", "line": 2}],
+                            "standard": {"file": "docs/style.md", "line": 1}, "criterion": None,
+                            "note": f"{NOTEWORD} breaks rule one"}
+    base.update(kw)
+    return base
+
+
+def test_aln_ac12_show_lists_the_kept_observations_and_the_unsupported_count(repo: Path) -> None:
+    from tempergraph.improve import review as rv
+
+    from .test_cli import cli
+
+    root, log = _shown_thread(repo, "V-1")
+    kept2 = _full(category="criterion_met_goal_unmet", remedy_class="brief", criterion="c-file", standard=None,
+                  diff=[{"file": "out/a.txt", "line": 3}], note="second note")
+    bad = _full(check="unsupported", note="dropped note")
+    _evidence(root, "V-1", [_full(), kept2, bad])
+    _append(log, _done([{"category": o["category"], "remedy_class": o["remedy_class"], "confidence": 0.8,
+                         "check": o["check"], "files": [], "criterion": o["criterion"]}
+                        for o in (_full(), kept2, bad)]))
+    got = rv.show(root, "demo", "V-1")["artifact"]
+    assert got["kind"] == "artifact_review_done" and got["unsupported"] == 1
+    assert [o["note"] for o in got["observations"]] == [f"{NOTEWORD} breaks rule one", "second note"]
+    assert got["observations"][0]["diff"] == [{"file": "out/a.txt", "line": 2}]
+    assert got["observations"][0]["standard"] == {"file": "docs/style.md", "line": 1}
+    assert got["observations"][1]["criterion"] == "c-file"
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-1", "--json")
+    assert code == 0 and doc["artifact"]["unsupported"] == 1 and len(doc["artifact"]["observations"]) == 2
+    assert doc["sessions"] == [] and "plan" in doc
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-1")
+    assert code == 0 and "artifact review" in text and "second note" in text and "1 unsupported" in text
+    assert "output_below_standard" in text and "docs/style.md:1" in text and "c-file" in text
+    assert "out/a.txt:2" in text
+
+
+def test_aln_ac12_show_lists_a_skipped_or_a_failed_record(repo: Path) -> None:
+    from .test_cli import cli
+
+    root, log = _shown_thread(repo, "V-2")
+    _append(log, {"ts": "t", "kind": "artifact_review_skipped", "reason": "budget"})
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-2", "--json")
+    assert code == 0 and doc["artifact"]["kind"] == "artifact_review_skipped" and doc["artifact"]["reason"] == "budget"
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-2")
+    assert code == 0 and "artifact review skipped: budget" in text
+    root, log = _shown_thread(repo, "V-3")
+    _append(log, {"ts": "t", "kind": "artifact_review_failed", "error_class": "unparsed", "cost_usd": 0.0,
+                  "reported": False})
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-3", "--json")
+    assert code == 0 and doc["artifact"]["kind"] == "artifact_review_failed"
+    assert doc["artifact"]["error_class"] == "unparsed"
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-3")
+    assert code == 0 and "artifact review failed: unparsed" in text
+
+
+def test_aln_ac12_a_thread_with_no_artifact_record_lists_none(repo: Path) -> None:
+    from .test_cli import cli
+
+    _shown_thread(repo, "V-4")
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-4", "--json")
+    assert code == 0 and doc["artifact"] is None
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-4")
+    assert code == 0 and "artifact" not in text
+
+
+def test_aln_ac12_with_two_final_exits_the_latest_record_is_shown(repo: Path) -> None:
+    from tempergraph.improve import review as rv
+
+    root, log = _shown_thread(repo, "V-5")
+    _append(log, {"ts": "t1", "kind": "artifact_review_skipped", "reason": "mode"},
+            {"ts": "t2", "kind": "artifact_review_failed", "error_class": "timed_out", "cost_usd": 0.0,
+             "reported": False})
+    got = rv.show(root, "demo", "V-5")["artifact"]
+    assert got["kind"] == "artifact_review_failed" and got["error_class"] == "timed_out"
