@@ -2286,7 +2286,7 @@ def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     failed = _read_input(ctx, review.FAILED)
     if failed is not None:
         return [_find("fail", "ts-rev-form", review.FAILED, f"the reader's inputs could not be built: {failed.strip()}", fix)]
-    base = str(getattr(ctx.git, "base", "") or "") if ctx.git is not None else ""
+    base = routing.own_base(ctx.git) if ctx.git is not None else ""
     if not base:
         return [_find("fail", "ts-rev-form", review.BASE, "the run has no base commit, so the reader was given no change",
                       "run the review in a worktree of a branch, where the engine records the base commit")]
@@ -2308,7 +2308,7 @@ def review_check(ctx: Any) -> Any:
     """ts-rev-form, ts-rev-session, ts-rev-commit, ts-rev-step: the form of the findings document, the session record,
     commit state, and the step a blocking finding goes back to, as a finding the judge reads (IRV-B9, IRV-B10, IRV-B12)."""
     found: list[CheckFinding] = []
-    base = str(getattr(ctx.git, "base", "") or "") if ctx.git is not None else ""
+    base = routing.own_base(ctx.git) if ctx.git is not None else ""
     task = str((ctx.request or {}).get("task_id") or "task")
     try:
         prepared = set(review.prepared_files(Path(ctx.workdir), base, task)) if base else set()

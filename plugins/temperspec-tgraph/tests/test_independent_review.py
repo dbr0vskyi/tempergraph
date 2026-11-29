@@ -441,6 +441,31 @@ def _form_failures(ctx: CheckContext) -> list[Any]:
     return [f for f in _found(ctx, "ts-rev-form") if f.status == "fail"]
 
 
+def test_a_merged_base_branch_reaches_neither_the_inputs_nor_the_check(tmp_path: Path) -> None:
+    # AC 8, IRV-AC28 (IRV-B28)
+    work = _run(tmp_path)
+    run_branch = subprocess.run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=work, check=True,
+                                capture_output=True, text=True).stdout.strip()
+    engine_base = _base(work)
+    _git(work, "checkout", "-q", "-b", "basebr", engine_base)
+    _commit(work, "feat: base branch work", {"src/only_base.py": "b = 1\n"})
+    _git(work, "checkout", "-q", run_branch)
+    _git(work, "merge", "-q", "--no-ff", "-m", "merge basebr", "basebr")
+    own = _rev(work, "HEAD")
+    _commit(work, "feat(temperspec): code for i1", {"src/after.py": "a = 1\n"})
+    review.write_inputs(work, "i1", "docs/tasks/i1.triage.md", own)
+    assert "src/after.py" in (work / INPUTS / "change.diff").read_text()
+    for name in ("change.diff", "files.txt"):
+        text = (work / INPUTS / name).read_text()
+        assert "only_base.py" not in text and "src/new.py" not in text
+    assert "src/after.py" in (work / INPUTS / "files.txt").read_text()
+    assert (work / INPUTS / "base.txt").read_text().strip() == own
+    git = GitFacts(base=engine_base, own_base=own, changed_paths=("src/after.py",))
+    assert not [f for f in checks._change_inputs(_ctx(work, None, git), ["src/after.py"])
+                if f.status == "fail" and f.place == review.BASE]
+    assert not _form_failures(_ctx(work, None, git))
+
+
 def test_a_base_the_inputs_were_not_built_from_fails_naming_both_commits(tmp_path: Path) -> None:
     # AC 3, IRV-AC15 (IRV-B15)
     work = _run(tmp_path)
