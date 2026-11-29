@@ -98,7 +98,7 @@ Why "temper": steel is tempered by heating and cooling it in repeated, controlle
 - The loop drafts changes and measures them in paired trials (old against new) before you see them.
 - Judges are calibrated against your labels, and a workflow moves to `stable` only once they clear the bar.
 
-`improve backlog` · `improve propose` · `improve trial` · `evals bar`
+`improve backlog` · `improve propose` · `improve analyse` · `improve trial` · `evals bar`
 
 </td>
 <td width="50%" valign="top">

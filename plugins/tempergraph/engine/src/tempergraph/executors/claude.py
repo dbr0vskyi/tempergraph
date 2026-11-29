@@ -146,6 +146,8 @@ def step_argv(req: SessionRequest, model: str | None, fallback: str | None, flag
     if "read" in req.tools:
         # ECC-B7: the workflow plugin's own files, and its dependencies', stay readable; `//` marks an absolute path
         rules += [f"Read(/{d.resolve().as_posix()}/**)" for d in plugins]
+        # ECC-B7, CAN-B20: one read rule for each read root of the request, in the same form, and no `--add-dir`
+        rules += [f"Read(/{Path(d).resolve().as_posix()}/**)" for d in req.read_roots]
     if rules:
         argv += ["--allowedTools", ",".join(rules)]
     # ECC-B8, ECC-B14: every step launch names its built-in tools, so a host's tools are never offered
