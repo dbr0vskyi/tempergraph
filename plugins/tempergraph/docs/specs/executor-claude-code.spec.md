@@ -47,11 +47,12 @@ WHEN the executor declares its capabilities THE executor SHALL declare `binds_al
 
 ### ECC-B7 Tool map
 
-WHEN a capability is mapped THE executor SHALL map `read` to `Read` with the rule `Read(./**)` on a step, plus a read rule for the workflow plugin's folder when the step is given one; `search` to `Grep` and `list` to `Glob` with no rule on a step, the CLI admitting them inside the workspace only; `web_fetch` to `WebFetch` and `web_search` to `WebSearch` with rules of the same name; `edit` and `write` to `Edit` and `Write` with `Edit(./**)` and `Write(./**)` in the engine's own worktree only; `shell` to `Bash` as ECC-B1; `subagent` to `Agent` (reported as `Task` by older releases); `mcp:<s>/<t>` to `mcp__<s>__<t>`; and `skill:<p>:<n>` to `Skill` with the rule `Skill(<p>:<n>)` (other skills: ECC-B25) ([ADR `skills-are-a-declared-tool-capability`](../adr/skills-are-a-declared-tool-capability.adr.md)).
+WHEN a capability is mapped THE executor SHALL map `read` to `Read` with the rule `Read(./**)` on a step, plus a read rule for the workflow plugin's folder when the step is given one and one read rule of the same form for each read root the request names, never an `--add-dir`; `search` to `Grep` and `list` to `Glob` with no rule on a step, the CLI admitting them inside the workspace only; `web_fetch` to `WebFetch` and `web_search` to `WebSearch` with rules of the same name; `edit` and `write` to `Edit` and `Write` with `Edit(./**)` and `Write(./**)` in the engine's own worktree only; `shell` to `Bash` as ECC-B1; `subagent` to `Agent` (reported as `Task` by older releases); `mcp:<s>/<t>` to `mcp__<s>__<t>`; and `skill:<p>:<n>` to `Skill` with the rule `Skill(<p>:<n>)` (other skills: ECC-B25) ([ADR `skills-are-a-declared-tool-capability`](../adr/skills-are-a-declared-tool-capability.adr.md)).
 
 - GIVEN a step declaring `edit` that runs in place WHEN it launches THEN no `Edit(./**)` rule is sent
 - GIVEN a step declaring `read` and `search` WHEN it reads or searches a file outside its workspace THEN the call is refused
 - GIVEN a step declaring `read` that is given a workflow plugin WHEN a skill of that plugin reads its own reference file THEN the read succeeds
+- GIVEN a step declaring `read` that is given one read root WHEN it launches THEN its argv holds one more read rule for that folder and no `--add-dir`; given no read root THEN the only read rule is `Read(./**)`
 
 ### ECC-B8 Step launch
 

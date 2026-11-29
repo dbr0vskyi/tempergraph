@@ -450,3 +450,23 @@ def test_twin_id_is_accepted_can_ac2(tmp_path: Path) -> None:
     assert len(listed) == 1 and listed[0]["twin_of"]
     rec = analysis.analyse(state, spec, listed[0]["twin_of"], _ex(_reply()))
     assert rec["cluster_id"] == listed[0]["cluster_id"]
+
+
+def test_every_criterion_has_a_test_and_the_spec_fits_can_ac1_ac14(tmp_path: Path) -> None:
+    """CAN-AC1: AC 14 of the task: each CAN-AC1..13 is carried by a test of the two files; the spec fits its budget
+    and names no workflow package."""
+    import re
+
+    from .conftest import ENGINE_ROOT, REPO_ROOT, workflow_names
+
+    tests = ENGINE_ROOT / "tests"
+    text = "".join((tests / n).read_text(encoding="utf-8") for n in ("test_cause_analysis.py", "test_cause_analysis_cli.py"))
+    carried = {int(m) for m in re.findall(r"CAN-AC(\d+)|can_ac(\d+)", text, flags=0) for m in m if m}
+    for n in range(1, 14):
+        assert n in carried, f"CAN-AC{n} has no test"
+    spec = REPO_ROOT / "plugins/tempergraph/docs/specs/cause-analysis.spec.md"
+    body = spec.read_bytes()
+    assert len(body.decode("utf-8").splitlines()) <= 400 and len(body) <= 30720
+    low = body.decode("utf-8").lower()
+    for name in workflow_names():
+        assert name.lower() not in low, name
