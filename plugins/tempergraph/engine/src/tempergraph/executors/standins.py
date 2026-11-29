@@ -42,13 +42,26 @@ class ReadCall(ToolCall):
     path: str = ""
 
 
+@dataclass(frozen=True, kw_only=True)
+class ScriptedCall(ToolCall):
+    """A scripted call with a capability and a target (the journal's `input_summary`); `ok` may be false."""
+
+    capability: str = ""
+    target: str | None = None
+
+
 def answer(text: str, *, tools: Iterable[str] = (), reads: Iterable[str] = (), cost: float | None = 0.01,
-           session_id: str = "", tokens: tuple[int, int] = (100, 50), **fields: object) -> SessionResult:
-    """A successful scripted session with the given final text; each path of `reads` is a `read` call."""
+           session_id: str = "", tokens: tuple[int, int] = (100, 50), calls: Iterable[ToolCall] = (),
+           **fields: object) -> SessionResult:
+    """A successful scripted session with the given final text; each path of `reads` is a `read` call.
+
+    `calls` adds scripted calls as given (a `ScriptedCall` may fail); a refused tool is `denied=(<name>, ...)`.
+    """
     usage = Usage(input_tokens=tokens[0], output_tokens=tokens[1], reported_cost_usd=cost, turns=1)
-    calls: list[ToolCall] = [ToolCall(name=t, ok=True, call_id=f"t{i}") for i, t in enumerate(tools)]
-    calls += [ReadCall(name="Read", ok=True, call_id=f"t{len(calls) + i}", path=p) for i, p in enumerate(reads)]
-    return SessionResult(ok=True, text=text, session_id=session_id or None, usage=usage, tool_calls=calls,
+    made: list[ToolCall] = [ToolCall(name=t, ok=True, call_id=f"t{i}") for i, t in enumerate(tools)]
+    made += [ReadCall(name="Read", ok=True, call_id=f"t{len(made) + i}", path=p) for i, p in enumerate(reads)]
+    made += list(calls)
+    return SessionResult(ok=True, text=text, session_id=session_id or None, usage=usage, tool_calls=made,
                          **fields)  # type: ignore[arg-type]
 
 
@@ -92,6 +105,8 @@ class ScriptedExecutor:
             started: dict[str, object] = {"name": c.name, "call_id": c.call_id, "subagent": c.subagent}
             if isinstance(c, ReadCall):
                 started.update(capability="read", input_summary=c.path)
+            elif isinstance(c, ScriptedCall):
+                started.update(capability=c.capability, input_summary=c.target)
             sink.push(Event(kind="tool_started", data=started))
             sink.push(Event(kind="tool_finished", data={"call_id": c.call_id, "ok": c.ok}))
         sink.push(Event(kind="result", data={"ok": res.ok, "usage": res.usage}))

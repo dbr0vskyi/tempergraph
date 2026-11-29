@@ -86,6 +86,15 @@ BACKOFF_S = (10, 20, 40)
 DEFAULT_TIMEOUT_S = 600
 
 
+def check_evidence(evidence: str | None) -> str:
+    """EVT-B28: the scrubbed first line whole up to 1000 characters, a newline, then the evidence clipped to 200."""
+    whole = clip(evidence, 200)
+    if not whole:
+        return ""
+    first = next((ln for ln in (evidence or "").splitlines() if ln.strip()), "")
+    return f"{clip(first, 1000)}\n{whole}"
+
+
 def _skip_match(path: str, pattern: str) -> bool:
     """SRV-B42: a whole-path, case-sensitive match; `*` and `**` cross directories."""
     return fnmatch.fnmatchcase(path, posixpath.normpath(pattern))
@@ -704,7 +713,13 @@ class EngineNodes:
             after_failed, after_env, after_arts = self._scripts(st.after, unit, attempt, "after", state, workdir)
             hybrid.update(after_arts)
         escalate: str | None = None
-        reach = tool_access.refused(unit, st, caps, res.denied, res.tools_at_start)
+        try:
+            session_calls = read_session(session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key)) \
+                if res.denied else None
+        except Exception:  # noqa: BLE001 - a journal that cannot be read gives `unclassified` (HUM-B24)
+            session_calls = None
+        reach = tool_access.refused(unit, st, caps, res.denied, res.tools_at_start, session_calls,
+                                    (*st.commands, *self.ctx.spec.allow_commands))
         limited = bool(res.usage_limit and not res.ok)
         if limited:
             escalate = "usage_limit"  # BUD-B17: spends no retry and no infra try, whatever else the result says
@@ -1157,7 +1172,7 @@ class EngineNodes:
             record["check"] = checkmod.to_json(cres)
             self.ctx.log.write("check", unit=unit, item=None, attempt=None, result=cres.result,
                                environmental=cres.environmental, failed=checkmod.failed_ids(cres),
-                               evidence=clip(cres.evidence, 200), notes=notes)
+                               evidence=check_evidence(cres.evidence), notes=notes)
             if cres.facts:
                 writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
             if cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
@@ -1535,11 +1550,14 @@ class EngineNodes:
                                  "facts": {unit: facts} if iid and facts else {} if iid else {unit: facts or None}}
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
                            result=cres.result, environmental=cres.environmental, failed=checkmod.failed_ids(cres),
-                           evidence=clip(cres.evidence, 200), notes=notes)
+                           evidence=check_evidence(cres.evidence), notes=notes)
         if cres.result == "FAIL":
             if cres.environmental:
                 att["escalate"] = "environmental"
-                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental"}}
+                env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                                 "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
+                                              "blockers": env_blockers}}
             elif self._repeats(att, cres):  # BUD-B16: the same failure again although files changed: no retry helps
                 att["escalate"] = "check_repeat"
                 att["repeated"] = checkmod.failing(cres)
@@ -1886,6 +1904,7 @@ class EngineNodes:
                 except Unparsed:
                     judgement = None
         after = gitmod.fingerprint(workdir)
+        gkey = key  # the judge session whose calls the last guard read
         gr = guard(views, res.tool_calls, before, after, workspace_mode=(state.get("workspace") or {}).get(
             "mode", "in_place"), step_session_id=att.get("session_id"), judge_session_id=res.session_id,
             reports_actions=caps.reports_actions, launcher_owned_paths=caps.launcher_owned_paths)
@@ -1908,6 +1927,7 @@ class EngineNodes:
                 out.update(verdict=str(Verdict.ESCALATE), infra_spent=True, reason="judge_infra")
                 out["_cost"] = self._cost(state, all_results)
                 return out
+            gkey = ckey
             reread = {"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked}  # JDG-B22
             judgement = None  # JDG-B19: the verdict comes from the re-read's judgement alone
             if not res3.timed_out:
@@ -1944,8 +1964,10 @@ class EngineNodes:
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units)
+        guard_facts: dict[str, Any] | None = None
         if judgement is None and gr.status == "discarded":
             outcome.reason = f"guard:{gr.reason}"
+            guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
         self.ctx.log.write("judgement", unit=unit, item=iid, attempt=attempt, statuses=outcome.statuses, blockers=[
             b["criterion"] for b in outcome.blockers], confidence=outcome.confidence,
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
@@ -1958,10 +1980,32 @@ class EngineNodes:
         self._keep_evidence(unit, att, outcome.blockers)
         out.update(outcome.to_json())
         out["guard"] = gr.status
+        if guard_facts:
+            out["guard_facts"] = guard_facts
         out["_cost"] = self._cost(state, all_results)  # the audit judge's cost is in no counter (JDG-B7)
         if claim is None and judgement is not None and self._audit_drawn(unit, iid, attempt):
             self._audit_judgement(unit, iid, attempt, ex, req, views, g, cres, state, att, workdir)
         return out
+
+    def _guard_facts(self, gr: Any, key: str, caps: Any, step: Any, att: Mapping[str, Any]) -> dict[str, Any]:
+        """HUM-B23: what broke the guard, as ids only: the reason word and, for an outside call, the tool, whether a
+        subagent made it and, for a shell tool, the longest declared command prefix or `undeclared` (never the line)."""
+        reason = str(gr.reason or "").split(":", 1)[0]
+        if reason != "outside_call":
+            return {"reason": reason}
+        facts: dict[str, Any] = {"reason": reason, "tool": gr.tool, "subagent": bool(gr.subagent), "prefix": None}
+        if gr.tool:
+            try:
+                calls = read_session(session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, key))
+            except Exception:  # noqa: BLE001 - a journal that cannot be read gives `undeclared`
+                calls = None
+            seen = next((c for c in calls or () if c.get("name") == gr.tool), None)
+            if (seen or {}).get("capability") == "shell" or tool_access.capability_of(caps, gr.tool) == "shell":
+                line = (seen or {}).get("target")
+                prefixes = (*(step.commands if step is not None else ()), *self.ctx.spec.allow_commands)
+                facts["prefix"] = tool_access._prefix_of(line, prefixes) if isinstance(line, str) and line.strip() \
+                    else "undeclared"
+        return facts
 
     def _judge_limited(self, out: dict[str, Any], res: SessionResult, state: Mapping[str, Any],
                        results: list[SessionResult]) -> dict[str, Any]:
@@ -2091,8 +2135,10 @@ class EngineNodes:
             p = w["pause"][unit]
             self.ctx.log.write("pause", unit=unit, item=p.get("item"), pause_kind=p["kind"], decisions=p["decisions"], resume=p["resume"],
                                cost_so_far=so_far, reason=p.get("reason"), escalation=p.get("escalation"),
-                               tool_access=[{k: t.get(k) for k in ("name", "capability", "class")}
+                               tool_access=[{k: t.get(k) for k in ("name", "capability", "class", "path_class", "prefix")
+                                             if k in ("name", "capability", "class") or t.get(k) is not None}
                                             for t in p.get("tool_access") or []] or None,
+                               **({"guard": p["guard"]} if p.get("guard") else {}),
                                **({"deadline_at": p["deadline_at"], "on_deadline": p.get("on_deadline")}
                                   if p.get("deadline_at") else {}),
                                **({"usage_limit_resets_at": p["usage_limit_resets_at"]}

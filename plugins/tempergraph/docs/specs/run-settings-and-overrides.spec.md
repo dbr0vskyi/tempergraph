@@ -8,6 +8,7 @@ Every value that decides how much a run may spend, how long it may take, how oft
 
 - `contest-unit.spec.md`: contest slots (CTS)
 - `council-unit.spec.md`: council members and chair (CNL)
+- `gate-and-human.spec.md`: the class of a refused tool in a pause (HUM-B24, HUM-B25)
 - `map-unit.spec.md`: map items (MAP)
 - `run-options.spec.md`: the options that are flags only (ROP)
 - `script-units-and-hybrid-steps.spec.md`: a hybrid step's scripts (SCR)
@@ -16,6 +17,7 @@ Every value that decides how much a run may spend, how long it may take, how oft
 
 - The run key `loop_dry_run`, its values and its default: `loop-filing-state.spec.md`
 - The run key `loop_issue_cap`, its range and its default: `loop-issue-cap.spec.md`
+- The class and the fields of a refused tool in a pause: `gate-and-human.spec.md`
 
 ## Behaviours
 
@@ -156,9 +158,9 @@ WHEN `tools.add` (steps, unit, slot, chair: `ToolCapability` values of [CON-B11]
 
 ### RST-B29 Escalation for tool access
 
-WHEN an attempt failed or ended blocked and its session recorded a `denied` event or a declared tool missing from its start tool list THE gate SHALL escalate with cause `tool_access`, spending no retry ([BUD](budgets-and-failures.spec.md)), and the pause payload ([HUM-B7](gate-and-human.spec.md)) SHALL list each refused or missing name with its refusal class ([TSA-B7](tool-surface-audit.spec.md)) and its fix: for `undeclared_tool` or a missing MCP tool or skill `resume … --decision retry --grant <unit>=<capability>`, the host step first for a server not configured or a plugin not installed; for `needed_command` `resume … --decision retry --allow-command <unit>=<prefix>`; for `shell_for_read` and `dir_change_then_command` no grant, `retry` with feedback naming the permitted form; for `outside_workspace` no grant, `retry` with feedback or `stop`; for `missing_at_start` the host step then `retry`; release 1 classifying by tool name only, a refused shell call being `unclassified`.
+WHEN an attempt failed or ended blocked and its session recorded a `denied` event or a declared tool missing from its start tool list THE gate SHALL escalate with cause `tool_access`, spending no retry, and the pause payload SHALL list each refused or missing name with its class and its fix ([HUM-B24, HUM-B25](gate-and-human.spec.md)): for `undeclared_tool` or a missing MCP tool or skill `resume … --decision retry --grant <unit>=<capability>`, the host step first for a server not configured or a plugin not installed; for a `command` whose `prefix` is `undeclared` `resume … --decision retry --allow-command <unit>=<prefix>`; for `missing_at_start` the host step then `retry`; for every other class no grant, `retry` with feedback naming the permitted way, or `stop`.
 
-- GIVEN a `needed_command` refusal WHEN the pause is shown THEN it offers `--allow-command <unit>=<prefix>`
+- GIVEN a refused shell call whose command line starts with no declared prefix WHEN the pause is shown THEN its entry has class `command` and `prefix` `undeclared` and offers `--allow-command <unit>=<prefix>`
 
 ### RST-B13 Resume a run blocked on a tool
 
@@ -228,7 +230,7 @@ WHEN an override names a unit that does not exist or a scope its unit lacks THE 
 - RST-AC5 (RST-B26, RST-B27): A thread started, paused, its files edited, and resumed without `--reload-settings` resolves the same `settings_digest`; with it, the digest and `changed_keys` reflect the edit
 - RST-AC6 (RST-B26, RST-B4): Every counter rule of RST-B26 is tested on resume
 - RST-AC7 (RST-B25, RST-B7, RST-B8): No `text` setting value appears in argv, a ledger row, a stats row or a finding (canary test, [SEC-B2](security.spec.md))
-- RST-AC8 (RST-B28, RST-B29, RST-B13, RST-B14, RST-B30, RST-B15, RST-B12): Every scenario of RST-B13 holds, and a property test finds no grant that gives a judge, member or chair a non-read-only tool
+- RST-AC8 (RST-B28, RST-B29, RST-B13, RST-B14, RST-B30, RST-B15, RST-B12): Every scenario of RST-B13 holds, a refused shell call that no declared prefix starts is offered `--allow-command`, and a property test finds no grant that gives a judge, member or chair a non-read-only tool
 
 ## Open questions
 

@@ -21,6 +21,8 @@ BASE_VIEWS = ("read", "search", "list")
 class GuardResult:
     status: Literal["clean", "discarded", "warned", "unavailable"]
     reason: str | None = None
+    tool: str | None = None  # the call that tripped an `outside_call` discard; null for a call with no name
+    subagent: bool = False
 
 
 def view_set(step: StepSpec, step_calls: Sequence[ToolCall], judge_caps: Capabilities,
@@ -73,7 +75,8 @@ def guard(views: ViewSet, judge_calls: Sequence[ToolCall], before: Fingerprint, 
     allowed = set(views.tools)
     for call in judge_calls:
         if not call.name or call.name not in allowed or call.subagent:
-            return GuardResult(status="discarded", reason=f"outside_call:{call.name or '<unnamed>'}")
+            return GuardResult(status="discarded", reason=f"outside_call:{call.name or '<unnamed>'}",
+                               tool=call.name or None, subagent=bool(call.subagent))
     # EXI-B30, GRD-B3: exclude launcher-owned paths before comparing fingerprints
     before_cmp = _filter_owned(before, launcher_owned_paths)
     after_cmp = _filter_owned(after, launcher_owned_paths)

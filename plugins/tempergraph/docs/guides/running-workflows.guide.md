@@ -47,7 +47,7 @@ Useful options on `run`:
 | 5 | Retries spent, timeout, loop budget or infrastructure failure | Not a success. Read the logs, then rerun or fix the workflow |
 | 127 | Engine not installed | See [Getting started](getting-started.guide.md) |
 
-At exit 3 and exit 5 the run also prints the reads that explain it, after the resume command: `tempergraph status <thread> --detail --unit <step>` and `tempergraph attention` for a pause, `tempergraph status <thread> --detail` and `tempergraph logs <thread>` for exit 5 (as `next` with `--json`).
+At exit 3 and exit 5 the run also prints the reads that explain it, after the resume command: `tempergraph status <thread> --detail --unit <step>` and `tempergraph attention` for a pause, `tempergraph status <thread> --detail` and `tempergraph logs <thread>` for exit 5 (as `next` with `--json`). For a paused thread `tempergraph status <thread> --detail` always holds a `pause` block (the unit, the kind, the reason, each blocker, the refused tool access and the guard's facts) with a `lines` list that reads as the pause's facts, one numbered line each.
 
 ## Answer a pause
 
