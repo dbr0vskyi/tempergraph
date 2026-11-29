@@ -88,6 +88,7 @@ class Checked:
 def check_package(path: Path, caps: Mapping[str, Capabilities], entry: dict[str, Any] | None = None) -> Checked:
     """Load and validate; fill the entry's state, versions and requirement fields."""
     e = dict(entry or {})
+    last_seen = e.get("last_checked_at")
     e["last_checked_at"] = now_iso()
     if not path.exists():
         e["state"] = "missing"
@@ -105,7 +106,12 @@ def check_package(path: Path, caps: Mapping[str, Capabilities], entry: dict[str,
             and last_wv != loaded.workflow_version):
         findings.append(Finding("version-not-bumped", None, f"content changed under version {last_version}; "
                                 "the plugin cache is keyed by the version string (VER-B14, VER-B15)", "warning"))
+    if last_version and (last_version != loaded.spec.version or (last_wv and last_wv != loaded.workflow_version)):
+        e["previous"] = {"version": last_version, "workflow_version": last_wv,  # UPD-B25: the last-seen state
+                         "outcome_revision": e.get("outcome_revision"), "seen_at": last_seen}
+    outcome = loaded.spec.outcome
     e.update(version=loaded.spec.version, workflow_version=loaded.workflow_version,
+             outcome_revision=int(getattr(outcome, "revision", 0) or 0),
              requirements_digest=requirements_digest(deps))
     e.pop("reason", None)
     errors = [f for f in findings if f.severity == "error"]
@@ -132,7 +138,9 @@ def register(path: Path, caps: Mapping[str, Capabilities], *, check_only: bool =
     if not (root / ENGINE_JSON).is_file():
         raise RegistryRefusal("not-a-package", f"{root} holds no tempergraph.json, so it is not a workflow package")
     entries = read_entries(home)
-    got = check_package(root, caps, {"kind": "local", "path": str(root)})
+    kept_keys = ("version", "workflow_version", "outcome_revision", "last_checked_at", "previous")
+    seen = next((e for e in entries if Path(str(e.get("path") or "")).resolve() == root), {})
+    got = check_package(root, caps, {"kind": "local", "path": str(root), **{k: seen[k] for k in kept_keys if k in seen}})
     if got.loaded is None or not got.ok:
         raise RegistryRefusal("not-valid", f"{root} does not load and validate", got.findings)
     name = got.loaded.spec.name

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -20,7 +21,7 @@ from tempergraph.package import registry as reg
 from tempergraph.store.layout import home_path, lock_path, state_root_path
 
 from .conftest import hash_tree
-from .fixtures.packages import minimal_package, write
+from .fixtures.packages import change_notes, minimal_package, write
 from .test_scaffold import session
 
 
@@ -197,6 +198,115 @@ def test_reinstall_reports_broken_and_pending_dependencies(pkg: Path, repo: Path
     assert code == ExitCode.USAGE and row["entry"]["reason"] == "workflow_api_newer" and "update" in row["remedy"]
     code, _, err = cli(repo, "workflows", "reinstall")
     assert code == ExitCode.USAGE and "a name or --all" in err
+
+
+def _bump(root: Path, version: str, *, revision: int | None = None) -> None:
+    """Move a fixture package to `version` (its manifest, its change notes and optionally its outcome revision)."""
+    plugin = json.loads((root / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    plugin["version"] = version
+    write(root, ".claude-plugin/plugin.json", plugin)
+    write(root, f"changes/{version}.json", change_notes(version))
+    if revision is not None:
+        outcome = json.loads((root / "outcome.json").read_text(encoding="utf-8"))
+        outcome["revision"] = revision
+        write(root, "outcome.json", outcome)
+
+
+def _previous(entry: dict[str, Any]) -> dict[str, Any]:
+    return entry["previous"]
+
+
+def test_a_reconcile_keeps_the_previous_state_of_a_plugin_entry(pkg: Path, tmp_path: Path) -> None:
+    """UPD-AC10: a plugin entry moved by a reconcile keeps the last-seen state in `previous`."""
+    cache = tmp_path / "cache"
+    folder = cache / "mk" / "release-notes-tgraph" / "0.1.0"
+    shutil.copytree(pkg, folder)
+    reg.reconcile(caps(), cache=cache)
+    first = reg.read_entries()[0]
+    assert "previous" not in first and first["outcome_revision"] == 1
+    newer = cache / "mk" / "release-notes-tgraph" / "0.2.0"
+    shutil.copytree(pkg, newer)
+    _bump(newer, "0.2.0", revision=2)
+    reg.reconcile(caps(), cache=cache)
+    entry = reg.read_entries()[0]
+    assert entry["version"] == "0.2.0" and entry["outcome_revision"] == 2
+    assert _previous(entry) == {"version": "0.1.0", "workflow_version": first["workflow_version"],
+                                "outcome_revision": 1, "seen_at": first["last_checked_at"]}
+
+
+def test_a_reinstall_keeps_the_previous_state_of_a_local_entry(pkg: Path, repo: Path) -> None:
+    """UPD-AC10: a reinstall of a local entry whose package moved keeps the last-seen state in `previous`."""
+    assert cli(repo, "workflows", "register", str(pkg))[0] == 0
+    first = reg.read_entries()[0]
+    _bump(pkg, "0.2.0")
+    reg.reinstall(["release-notes"], caps())
+    entry = reg.read_entries()[0]
+    assert entry["version"] == "0.2.0"
+    assert _previous(entry) == {"version": "0.1.0", "workflow_version": first["workflow_version"],
+                                "outcome_revision": 1, "seen_at": first["last_checked_at"]}
+
+
+def test_a_registration_of_the_path_keeps_the_previous_state(pkg: Path) -> None:
+    """UPD-AC10: registering the same path again after the package moved keeps the arrow."""
+    reg.register(pkg, caps())
+    first = reg.read_entries()[0]
+    _bump(pkg, "0.2.0")
+    reg.register(pkg, caps())
+    entry = reg.read_entries()[0]
+    assert entry["version"] == "0.2.0"
+    assert _previous(entry)["version"] == "0.1.0"
+    assert _previous(entry)["workflow_version"] == first["workflow_version"]
+    assert _previous(entry)["seen_at"] == first["last_checked_at"]
+
+
+def test_an_unchanged_check_leaves_previous_as_it_is(pkg: Path, tmp_path: Path) -> None:
+    """UPD-AC11: the same version and content id leave `previous` alone, also the second check of `after_update`."""
+    cache = tmp_path / "cache"
+    shutil.copytree(pkg, cache / "mk" / "release-notes-tgraph" / "0.1.0")
+    reg.reconcile(caps(), cache=cache)
+    newer = cache / "mk" / "release-notes-tgraph" / "0.2.0"
+    shutil.copytree(pkg, newer)
+    _bump(newer, "0.2.0")
+    reg.after_update(caps(), previous=None, engine="9.9.9", cache=cache)
+    entry = reg.read_entries()[0]
+    assert _previous(entry)["version"] == "0.1.0" and entry["version"] == "0.2.0"
+    again = reg.check_package(newer, caps(), entry)
+    assert again.entry["previous"] == entry["previous"]
+
+
+def test_a_second_change_keeps_only_the_last_seen_state(pkg: Path, repo: Path) -> None:
+    """UPD-AC11: 0.1.0, then 0.2.0, then 0.3.0 gives `previous` at 0.2.0."""
+    assert cli(repo, "workflows", "register", str(pkg))[0] == 0
+    _bump(pkg, "0.2.0")
+    reg.reinstall(["release-notes"], caps())
+    _bump(pkg, "0.3.0")
+    reg.reinstall(["release-notes"], caps())
+    entry = reg.read_entries()[0]
+    assert entry["version"] == "0.3.0" and _previous(entry)["version"] == "0.2.0"
+
+
+def test_an_entry_without_previous_reads_as_having_none(pkg: Path) -> None:
+    """UPD-AC11: an entry written before this change has no `previous` and no `outcome_revision`; its first move
+    records `previous.outcome_revision` as null."""
+    first = reg.check_package(pkg, caps(), {"kind": "local", "name": "release-notes", "path": str(pkg)})
+    old = {k: v for k, v in first.entry.items() if k not in ("previous", "outcome_revision")}
+    same = reg.check_package(pkg, caps(), old)
+    assert "previous" not in same.entry
+    _bump(pkg, "0.2.0")
+    moved = reg.check_package(pkg, caps(), old)
+    assert moved.entry["previous"]["version"] == "0.1.0"
+    assert moved.entry["previous"]["outcome_revision"] is None
+
+
+def test_an_unchanged_version_with_a_new_content_id_records_previous(pkg: Path) -> None:
+    """UPD-AC12: a changed prompt under an unchanged `version` records `previous` and still warns."""
+    first = reg.check_package(pkg, caps(), {"kind": "plugin", "name": "release-notes"})
+    write(pkg, "prompts/draft.md", "A changed prompt for {request}.\n")
+    again = reg.check_package(pkg, caps(), first.entry)
+    assert "version-not-bumped" in {f.code for f in again.findings if f.severity == "warning"}
+    prev = _previous(again.entry)
+    assert prev["version"] == again.entry["version"] == "0.1.0"
+    assert prev["workflow_version"] == first.entry["workflow_version"] != again.entry["workflow_version"]
 
 
 def test_version_not_bumped_for_a_plugin_entry(pkg: Path) -> None:
