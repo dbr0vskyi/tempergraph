@@ -169,7 +169,7 @@ def test_load_failures(pkg: Path, mutate: Any, reason: str) -> None:
     assert not_loaded(pkg).reason == reason
 
 
-# -- PKG-B10 the plugin name carries the -tgraph suffix (ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`) ----------------------------------
+# -- PKG-B10, PKG-B14; PKG-AC8 the plugin name carries the -tgraph suffix (ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`) ----------------------------------
 
 
 def test_plugin_name_is_workflow_name_plus_suffix(pkg: Path) -> None:
@@ -194,7 +194,7 @@ def test_plugin_name_without_suffix_is_refused(pkg: Path, plugin: str) -> None:
     ("x" * 58, "at most 64"),
     ("Notes", "kebab-case"),
 ])
-def test_workflow_name_rules(pkg: Path, name: str, why: str) -> None:
+def test_workflow_name_rules(pkg: Path, name: str, why: str) -> None:  # PKG-AC8, PKG-B14: one case for each name rule
     write(pkg, ".claude-plugin/plugin.json", {"name": f"{name}-tgraph", "version": "0.1.0"})
     write(pkg, "tempergraph.json", {"schema_version": 1, "name": name, "entry": "release_notes:workflow",
                                     "workflow_api": 1})
