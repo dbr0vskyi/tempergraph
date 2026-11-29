@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "visit": 2,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: The rules read as general and name no workflow. The unset-key rule in ICAP-B1 is now stated as the general rule of RST-B9 and RST-B27, by link. But the scenarios copy the task's figures: 'twelve waiting creates ... cap of 3' (ICAP-B6, B8, B13, AC6, AC8, AC13), 'five causes ... cap of 2', and '31 days earlier'. Illustrative values would lose nothing.",
+      "fix": "Replace the task's fixture figures with illustrative ones, or accept them as harmless"
+    }
+  ]
+}

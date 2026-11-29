@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "visit": 2,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "PARTIAL: No requirement contradicts a spec behaviour, and most follow from one: R1 from ICAP-B1 ('holds at scope `run` the key `loop_issue_cap`'), R3 from ICAP-B3, R4 from ICAP-B4, R5 from ICAP-B5/B6, R6 from ICAP-B8, R7 from ICAP-B13, R8 from ICAP-B9, R10 from ICAP-B11, R12 from ICAP-B10, R13 from ICAP-B12. R9 and row 4.5 add that a lock not got within 60 seconds keeps each create as `count_unre…",
+      "fix": "Add the lock-timeout outcome to ICAP-B7 or ICAP-B12 in the specs, or drop the clause from R9 and row 4.5."
+    }
+  ]
+}

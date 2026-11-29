@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.4.step",
+  "kind": "step",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/i271/sessions/phase.p1.4.step/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-11-29T08:38:54.560Z",
+  "ended_at": "2026-11-29T08:39:36.161Z",
+  "session_id": "a49e36e5-3b59-4ae9-a468-8bae99241537",
+  "model": "claude-sonnet-5-5",
+  "pgid": 702367,
+  "cli_version": "2.1.332"
+}

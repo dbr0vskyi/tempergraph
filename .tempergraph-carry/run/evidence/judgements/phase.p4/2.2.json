@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Rows 4.5 and 4.6 are in filing.py. Row 4.5 is at line 878, `folder = (home or home_path()) / \"locks\" / \"loop-issue-cap\"`, with `lock.exclusive` at line 885 and no lock on the dry-run path at line 872. Row 4.6 is at lines 853-856, `if today is None or today >= issue_cap: capped = True ... note = ... \"count_unreadable\"`. Row 4.1 is in test_loop_issue_cap_lock.py:52 `test_icap_ac12_two_fili…",
+      "fix": "Add a dry-run test with the open read failing twice that asserts `would_file` with `capped` true and `count_unreadable` in the note, no write call, and the outbox untouched."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Two findings are marked blocking. In findings.md, finding 1 (line 3) is: 'plugins/tempergraph/docs/specs/loop-issue-cap.spec.md:31 blocking: the spec (ICAP-B1, ICAP-AC1) and criterion 1 say `config show` prints `run.loop_issue_cap` as 3 from the `engine` layer when no file sets it. The code does not do this. `settings.resolve` makes rows only for keys a layer sets (`settings.py:798-809`), …",
+      "fix": "Go back to the code step. Fix finding 1 (loop-issue-cap.spec.md:31, the config show row for an unset key) and finding 2 (filing.py:764, the double count after the cache is dropped)."
+    }
+  ]
+}
