@@ -44,5 +44,26 @@
       ],
       "outputs": [".claude/rules/temperspec", "docs/templates"]
     }
+  ],
+  "bookkeeping": [
+    "plugins/tempergraph/engine/pyproject.toml",
+    "plugins/tempergraph/engine/src/tempergraph/constants.py",
+    "plugins/tempergraph/engine/src/tempergraph/data/release.json",
+    "plugins/tempergraph/engine/src/tempergraph/data/changelog",
+    "plugins/doc-refresh-tgraph/.claude-plugin/plugin.json",
+    "plugins/doc-refresh-tgraph/changes",
+    "plugins/release-notes-tgraph/.claude-plugin/plugin.json",
+    "plugins/release-notes-tgraph/changes",
+    "plugins/tempergraph/.claude-plugin/plugin.json",
+    "plugins/tempergraph-monitor/.claude-plugin/plugin.json",
+    "plugins/tempergraph-monitor/changes",
+    "plugins/temperspec-tgraph/.claude-plugin/plugin.json",
+    "plugins/temperspec-tgraph/changes",
+    "plugins/doc-refresh-tgraph/stamp.json",
+    "plugins/doc-refresh-tgraph/authoring.json",
+    "plugins/release-notes-tgraph/stamp.json",
+    "plugins/release-notes-tgraph/authoring.json",
+    "plugins/temperspec-tgraph/stamp.json",
+    "plugins/temperspec-tgraph/authoring.json"
   ]
 }
