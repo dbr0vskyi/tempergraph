@@ -131,6 +131,26 @@ def test_transforms_only_no_session(repo: Path, tmp_path: Path) -> None:  # WUP-
     assert rep.baseline_errors and "model-ladder-retired" in rep.baseline_errors[0]  # known before any change
 
 
+def test_a_bump_leaves_a_draft_change_note_file_for_a_minor_or_major(repo: Path, tmp_path: Path) -> None:  # WUP-AC6, WUP-B20
+    from tempergraph.audit import AuditContext, audit
+    from tempergraph.executors.capabilities import DECLARED
+
+    pkg, folder = source(repo, tmp_path)
+    rep = run(pkg, folder, stamp=True, bump=True)
+    assert rep.exit_code == 0
+    version = rep.proposed["version"]
+    notes = branch_pkg(rep) / "changes" / f"{version}.json"
+    if rep.proposed["level"] in ("major", "minor"):
+        assert json.loads(notes.read_text())["draft"] is True
+        lp = load_package(branch_pkg(rep))
+        ctx = AuditContext(target=tmp_path, caps={"claude": DECLARED["claude"]}, probe=lambda n: "2.1.329",
+                           which=lambda p: f"/usr/bin/{p}", plugin_cache=tmp_path / "no-cache")
+        found = audit(lp.spec, {"definition"}, ctx, manifest=lp.manifests.engine)
+        assert "change-notes-incomplete" in {f.rule for f in found.findings}
+    else:
+        assert not notes.exists()
+
+
 def test_the_owner_chooses_what_no_rule_can(repo: Path, tmp_path: Path) -> None:  # WUP-AC7, WUP-B4: an owner pause
     pkg, folder = source(repo, tmp_path, model='["small", "medium", "large"]')
     rep = run(pkg, folder, stamp=True)

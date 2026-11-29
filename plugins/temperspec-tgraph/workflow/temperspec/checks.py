@@ -816,7 +816,9 @@ def triage_check(ctx: Any) -> Any:
     if note.route not in fmt.ROUTES:
         bad.append(f"the note's route is `{note.route}`, not one of {', '.join(fmt.ROUTES)}")
     elif note.route == "quick":
-        bad += fmt.quick_problems(note)
+        work = Path(ctx.workdir)
+        bad += fmt.quick_problems(note, spec_exists=lambda p: (work / p).is_file(),
+                                  bookkeeping=regeneration.declared_bookkeeping(work))
         if ctx.visit > 1:
             bad.append("a run that came back to triage takes `plan` or `discovery`, never `quick` again")
         bad += [f.message for f in _commands(ctx, fmt.Plan(commands=note.change_commands), "ts-tri-route")
@@ -1681,6 +1683,70 @@ IGNORED_BY_LANE = (".claude/", "docs/tasks/", ".tempergraph/")
 SHORTSTAT = re.compile(r"(\d+) insertion|(\d+) deletion")
 
 
+OLD_CRITERION = re.compile(r"^\s*-\s+\[[ xX]\]\s+(ts-[\w-]+)")
+
+
+def _spec_ids(line: str) -> tuple[set[str], set[str]]:
+    """(behaviour ids, criterion ids) a spec line states: a behaviour heading, or a criterion line of either layout."""
+    head = fmt.BEHAVIOUR_HEAD.match(line)
+    if head:
+        return {head.group(1)}, set()
+    crit = fmt.CRITERION_LINE.match(line) or OLD_CRITERION.match(line)
+    return (set(), {crit.group(1)}) if crit else (set(), set())
+
+
+def _spec_measure(ctx: Any, criterion: str, note: fmt.Triage, specs: list[str], fix: str) -> list[CheckFinding]:
+    """The spec edits of a quick run, counted from the diff: files, files added or removed, files the note's `Specs:`
+    line does not name, behaviour and criterion ids added or reworded, an id removed, and changed lines."""
+    found: list[CheckFinding] = []
+    base = getattr(ctx.git, "base", None)
+    mx = fmt.QUICK_MAX
+    named = {p for p, _ in note.change_specs}
+    found += [_find("fail", criterion, p, f"edited, but the triage note's `Specs:` line does not name it (limit "
+                    f"{mx['spec_files']} spec files, named ones only)", fix) for p in specs if p not in named][:4]
+    if len(specs) > mx["spec_files"]:
+        found.append(_find("fail", criterion, "", f"{len(specs)} spec files changed, over {mx['spec_files']}", fix))
+    if not base or not specs:
+        return found
+    status = _git_lines(ctx, f"git diff --name-status --no-renames {base} -- {' '.join(specs)}")
+    for ln in status or []:
+        kind, _, path = ln.partition("\t")
+        if kind in ("A", "D"):
+            found.append(_find("fail", criterion, path, f"a spec file {'added' if kind == 'A' else 'removed'}: 1 file, "
+                               "over 0, the quick lane adds and removes none", fix))
+    behaviours: set[str] = set()
+    criteria: set[str] = set()
+    gone: set[str] = set()
+    for path in specs:
+        diff = _git_lines(ctx, f"git diff --unified=0 --no-renames {base} -- {path}") or []
+        old: set[str] = set()
+        for ln in diff:
+            if ln.startswith(("+++", "---")) or ln[:1] not in ("+", "-"):
+                continue
+            b, c = _spec_ids(ln[1:])
+            if ln[0] == "+":
+                behaviours |= b
+                criteria |= c
+            else:
+                old |= b | c
+        gone |= old
+    gone -= behaviours | criteria
+    if len(behaviours) > mx["behaviours"]:
+        found.append(_find("fail", criterion, "", f"{len(behaviours)} behaviour ids added or reworded, over "
+                           f"{mx['behaviours']}", fix))
+    if len(criteria) > mx["criterion_ids"]:
+        found.append(_find("fail", criterion, "", f"{len(criteria)} criterion ids added or reworded, over "
+                           f"{mx['criterion_ids']}", fix))
+    if gone:
+        found.append(_find("fail", criterion, "", f"{len(gone)} ids removed ({', '.join(sorted(gone)[:3])}), over 0: "
+                           "the quick lane removes no id", fix))
+    count = _git_lines(ctx, f"git diff --numstat --no-renames {base} -- {' '.join(specs)}") or []
+    lines = sum(int(a) + int(b) for a, b, *_ in (ln.split("\t") for ln in count) if a.isdigit() and b.isdigit())
+    if lines > mx["spec_lines"]:
+        found.append(_find("fail", criterion, "", f"{lines} spec lines changed, over {mx['spec_lines']}", fix))
+    return found
+
+
 def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
     """The guard of the quick lane, measured on what the run changed. A run in another lane is not measured."""
     note = _quick(ctx)
@@ -1691,9 +1757,13 @@ def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
     prepared = ({routing.COMMANDS_FILE} if _prepared_commands(ctx) else set()) | set(_regenerated(ctx))
     changed = [p for p in ctx.git.changed_paths if not p.startswith(IGNORED_BY_LANE)
                and p not in ("CLAUDE.md", "AGENTS.md") and p not in described and p not in prepared]
-    found = [_find("fail", criterion, p, "the quick lane changed a spec or a decision record", fix)
-             for p in changed if p.endswith((".spec.md", ".adr.md"))][:4]
-    code = [p for p in changed if not p.endswith(".md") and not _is_test(p)]
+    listed = regeneration.declared_bookkeeping(Path(ctx.workdir))
+    specs = [p for p in changed if p.endswith(".spec.md")]
+    records = [p for p in changed if p.endswith(".adr.md")]
+    found = [_find("fail", criterion, p, f"{len(records)} decision records changed, over 0: the quick lane changes none",
+                   fix) for p in records][:4]
+    found += _spec_measure(ctx, criterion, note, specs, fix)
+    code = [p for p in changed if not p.endswith(".md") and not _is_test(p) and not regeneration.is_bookkeeping(p, listed)]
     named = set(note.change_files) | set(note.change_tests)
     found += [_find("fail", criterion, p, "changed, but the triage note's Change section does not name it", fix)
               for p in code if p not in named][:6]
@@ -2163,7 +2233,16 @@ def _read_input(ctx: Any, rel: str) -> str | None:
 
 def _review_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     """IRV-B15 to IRV-B18: `ts-rev-form` fails when the reader was not given the change of the run: a recorded git
-    failure, no base commit, inputs built from another base, or an empty change over a changed file."""
+    failure, no base commit, inputs built from another base, or an empty change over a changed file; and, for a run in
+    the quick lane, when `scope.md` is missing (IRV-B2)."""
+    fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
+    found = _change_inputs(ctx, changed)
+    if _value(ctx, "route") == "quick" and _read_input(ctx, review.SCOPE) is None:
+        found.append(_find("fail", "ts-rev-form", review.SCOPE, "the reader of a quick run was given no scope", fix))
+    return found
+
+
+def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
     failed = _read_input(ctx, review.FAILED)
     if failed is not None:
@@ -2211,11 +2290,14 @@ def review_check(ctx: Any) -> Any:
                   for place, message in problems] or [_ok("ts-rev-form", path)]
         if not problems:
             doc = review.parse_document(text)
-            step = review.choose_step(doc.findings, all_changed)
+            quick = _value(ctx, "route") == "quick"
+            step = review.choose_step(doc.findings, all_changed, quick=quick)
             if step and doc.earlier:
                 step = _first_trip(ctx) or step
             if step:
-                found.append(_find("pass", "ts-rev-step", step, f"a blocking finding goes back to the `{step}` step"))
+                message = (f"every blocking finding of a quick run must go back to the `{step}` step" if quick
+                           else f"a blocking finding goes back to the `{step}` step")
+                found.append(_find("pass", "ts-rev-step", step, message))
                 evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
             else:
                 found.append(_find("pass", "ts-rev-step", message="no finding blocks"))

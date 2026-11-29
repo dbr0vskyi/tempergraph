@@ -6,7 +6,7 @@ The authoring interview ([AUT](workflow-authoring.spec.md)) ends in three drafts
 
 ## Depends on
 
-- `audit-rule-catalog.spec.md`: audit rule catalog
+- `audit-rule-catalog.spec.md`: audit rule catalog; the change-note rule (ARC-B17)
 - `caller-provenance.spec.md`: caller provenance
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `engine-update.spec.md`: workflow registry (UPD-B20)
@@ -16,11 +16,11 @@ The authoring interview ([AUT](workflow-authoring.spec.md)) ends in three drafts
 - `lifecycle-and-evals.spec.md`: lifecycle and evals
 - `run-outcome.spec.md`: the minimal outcome (OUT-B1); coverage (OUT-B14)
 - `session-contract.spec.md`: session contract
-- `version-metadata.spec.md`: range selection and compatibility states (VER-B2); stamp record (VER-B16)
+- `version-metadata.spec.md`: range selection and compatibility states (VER-B2); stamp record (VER-B16); workflow change notes (VER-B17)
 - `workflow-audit.spec.md`: the repository's commands entry is no program (AUD-B17)
 - `workflow-authoring.spec.md`: guidance ladder (AUT-B21); approvals (AUT-B24)
 - `workflow-model.spec.md`: workflow model and validation
-- `workflow-package.spec.md`: layout (PKG-B11); names (PKG-B14); loading manifests and levels (PKG-B15); the docs half (PKG-B21); docs check (PKG-B22); the minimal package (PKG-B25)
+- `workflow-package.spec.md`: layout (PKG-B11); names (PKG-B14); loading manifests and levels (PKG-B15); the docs half (PKG-B21); docs check (PKG-B22); the minimal package (PKG-B25); change notes (PKG-B27)
 - `workflow-upgrade.spec.md`: verification (WUP-B19)
 
 ## Behaviours
@@ -181,6 +181,13 @@ WHEN rung 7 of the verify ladder (SCF-B18) runs for a package whose workflow nam
 - GIVEN a workflow `notes` registered from a folder of one repository and a package named `notes` in a folder of another repository WHEN `author verify` runs on that folder THEN rung 7 fails with `name-taken` naming the registered path, exit 2, and the entry is unchanged
 - GIVEN a workflow registered from the main checkout and a package of the same name in a linked worktree of that repository at another place in it WHEN `author verify` runs on it THEN rung 7 fails with `name-taken`
 
+### SCF-B26 A first change note
+
+WHEN `scaffold` writes a package THE scaffold SHALL write `changes/<version>.json` ([PKG-B27](workflow-package.spec.md)) for the version it writes into `plugin.json`, holding one entry of [VER-B17](version-metadata.spec.md)'s shape that is not `breaking` and no `draft` marker, so that the package has neither a `changes-version` error nor the finding `change-notes-incomplete` ([ARC-B17](audit-rule-catalog.spec.md)).
+
+- GIVEN a one-unit blueprint WHEN `scaffold` runs THEN `changes/0.1.0.json` exists, its `version` is `0.1.0`, it holds one entry and it carries no `draft` marker
+- GIVEN that package WHEN `author verify` and `audit` run with no edit THEN rungs 1 to 7 pass and the audit reports no `change-notes-incomplete`
+
 ## Acceptance criteria
 
 - SCF-AC1 (SCF-B1, SCF-B2, SCF-B9, SCF-B10, SCF-B11, SCF-B14): Every blueprint, sizing and scaffold refusal has a fixture that fails with its own code
@@ -193,6 +200,7 @@ WHEN rung 7 of the verify ladder (SCF-B18) runs for a package whose workflow nam
 - SCF-AC8 (SCF-B18): A package that passes rungs 1 to 5 and whose allow-list holds `git status` and `@repository` passes rung 6 in a repository with no `tempergraph.commands.json`
 - SCF-AC9 (SCF-B24): An engine fixture with a repository, a linked worktree of it and a package registered from the main checkout passes rung 7 of `author verify` on the worktree's package folder with the default home and leaves the registry entry unchanged, while `workflows register` on that folder exits 2 with `name-taken`
 - SCF-AC10 (SCF-B25): An engine fixture in which a different package claims a registered name, from another repository and from another place in the same repository, fails rung 7 with `name-taken`, exits 2 and leaves the registry entry unchanged
+- SCF-AC11 (SCF-B26): The scaffold's output for the minimal blueprint holds `changes/0.1.0.json` with one entry and no `draft` marker, has no `changes-version` error and no `change-notes-incomplete` finding, and passes rungs 1 to 7 of `author verify` with no edit
 
 ## Open questions
 

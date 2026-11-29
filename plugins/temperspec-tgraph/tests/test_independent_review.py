@@ -599,7 +599,22 @@ def test_a_session_that_changed_a_file_other_than_the_draft_fails_naming_it(tmp_
 TASK = "I-1"
 NOTE = ("# Triage: I-1\n\n## Task\n\nA task.\n\n## Acceptance criteria\n\n1. A thing\n\n## Existing documents\n\n- None\n\n"
         "## Gaps\n\n- G1 spec gap: idle expiry. Searched `docs/specs/` for \"idle\": nothing. Findable\n\n"
-        "## Owner decisions\n\nNone\n\n## Route\n\n- Deliver: code\n- Route: {route}\n")
+        "## Owner decisions\n\nNone\n\n## Route\n\n- Deliver: code\n- Route: {route}\n{change}")
+QUICK_CHANGE = ("\n## Change\n\n- Files: `src/app.py`\n- Tests: `tests/test_app.py`\n- Verify: `git --version`\n"
+                "- Specs: None\n")
+
+
+def spec_path(i: int) -> str:
+    return f"docs/specs/quick-{i}.spec.md"
+
+
+def quick_change(spec_files: int = 0) -> str:
+    """The Change section of a quick note: the files, the test, the command and the `Specs:` line naming each spec
+    (with the ids its edit adds) or `None`."""
+    if not spec_files:
+        return QUICK_CHANGE
+    named = ", ".join(f"`{spec_path(i)}` (QK{i}-B1, QK{i}-AC1)" for i in range(1, spec_files + 1))
+    return QUICK_CHANGE.replace("- Specs: None", f"- Specs: {named}")
 PLAN_TEXT = "PLAN-SENTINEL a plan the reader may never see"
 HANDOFF_TEXT = "HANDOFF-SENTINEL a hand-off the reader may never see"
 REPORT_TEXT = "REPORT-SENTINEL a code report the reader may never see"
@@ -623,7 +638,8 @@ class Stand:
     """A stand-in executor that answers by the unit of the session key. `reviews` holds the lines the reader writes
     under `Findings` in each of its sessions, in order; the last holds for every session after it."""
 
-    def __init__(self, route: str = "plan", reviews: list[list[str]] | None = None, back_to_triage: bool = False) -> None:
+    def __init__(self, route: str = "plan", reviews: list[list[str]] | None = None, back_to_triage: bool = False,
+                 quick_spec_files: int = 0) -> None:
         from tempergraph.executors.standins import standin
 
         self.inner = standin("claude")
@@ -631,6 +647,7 @@ class Stand:
         self.route = route
         self.reviews = reviews if reviews is not None else [["None"]]
         self.back_to_triage = back_to_triage
+        self.quick_spec_files = quick_spec_files
         self.sessions: list[dict[str, Any]] = []
         self.readers: list[dict[str, str]] = []
 
@@ -653,7 +670,9 @@ class Stand:
 
         if unit == "triage":
             route = "quick" if self.back_to_triage and self.units().count("triage") == 1 else self.route
-            put(f"docs/tasks/{TASK}.triage.md", NOTE.replace("{route}", route))
+            put(f"docs/tasks/{TASK}.triage.md",
+                NOTE.replace("{route}", route).replace(
+                    "{change}", quick_change(self.quick_spec_files) if route == "quick" else ""))
             return answer(f"Triaged.\nARTIFACT triage_note: docs/tasks/{TASK}.triage.md\n"
                           f"ARTIFACT gaps: {'none' if route == 'quick' else 'some'}\nARTIFACT route: {route}",
                           session_id=f"s-{n}")
@@ -665,14 +684,25 @@ class Stand:
             return answer(f"Planned.\nARTIFACT plan: docs/plans/{TASK}.plan.md\nARTIFACT complexity: simple",
                           session_id=f"s-{n}")
         if unit == "code":
+            if self.quick_spec_files > 2 and self.back_to_triage and self.units().count("triage") == 1 \
+                    and self.units().count("code") >= 2:  # told by the gate that the quick lane is too small for it
+                return answer("The task is larger than the quick lane.\n"
+                              "UPSTREAM triage: the task is larger than the quick lane", session_id=f"s-{n}")
             put("src/app.py", "".join(f"value_{n} = {i}\n" for i in range(1, 9)))
+            quick = self.route == "quick" or (self.back_to_triage and self.units().count("triage") == 1)
+            if quick and self.quick_spec_files:  # the quick lane's small spec edit, and the test of the change
+                put("tests/test_app.py", f"def test_app_{n}() -> None:\n    assert True\n")
+                for i in range(1, self.quick_spec_files + 1):
+                    old = (work / spec_path(i)).read_text(encoding="utf-8") if (work / spec_path(i)).is_file() else ""
+                    put(spec_path(i), old + f"\n### QK{i}-B1 Added\nWHEN asked, THE app SHALL answer\n\n"
+                        f"- QK{i}-AC1 (QK{i}-B1): the app answers\n")
             put(f"docs/tasks/{TASK}.report.md", f"# Code report\n\n{REPORT_TEXT}\n")
             return answer(f"Coded. {ACCOUNT}\nARTIFACT code_report: docs/tasks/{TASK}.report.md\n"
                           "ARTIFACT tests_passed: yes", session_id=f"s-{n}")
         if unit == "independent_review":
             folder = work / ".tempergraph" / "review"
             seen = {name: (folder / name).read_text(encoding="utf-8") if (folder / name).is_file() else ""
-                    for name in ("change.diff", "criteria.md", "files.txt")}
+                    for name in ("change.diff", "criteria.md", "files.txt", "scope.md")}
             self.readers.append({"prompt": req.prompt, **seen})
             lines = self.reviews[min(len(self.readers), len(self.reviews)) - 1]
             put(".tempergraph/review/findings.md", "## Findings\n\n" + "\n".join(lines) + "\n")
@@ -807,16 +837,24 @@ def test_irv_ac1_a_run_outside_the_quick_lane_enters_the_review_and_then_the_out
     assert steps.index("independent_review") < steps.index("outcome")
 
 
-# IRV-AC2 (IRV-B2), AC 7
-def test_irv_ac2_a_quick_lane_run_starts_no_reader_session_and_enters_the_outcome_gate_next(repo: Path) -> None:
-    """The outcome gate runs after the regeneration unit (RGN-B1)."""
+# IRV-AC2 and IRV-AC1 (IRV-B2, IRV-B1), AC 8, AC 9
+def test_irv_ac2_a_quick_lane_run_takes_the_review_with_a_scope_and_then_the_outcome_gate(repo: Path) -> None:
+    """The review follows the regeneration unit (RGN-B1) and the outcome gate follows the review; the reader of a quick
+    run sees `scope.md`, the reader of a planned run does not."""
     stand = Stand(route="quick")
     out = _go(repo, stand)
     assert out.exit_code is ExitCode.FINISHED, out.message
-    assert "independent_review" not in stand.units() and "independent_review" not in stand.units("judge")
+    assert stand.units()[-2:] == ["code", "independent_review"]
     steps = [r["unit"] for r in _records(repo, "gate")]
-    assert steps[-1] == "outcome" and "independent_review" not in steps
-    assert steps.index("regeneration") < steps.index("outcome")  # RGN-AC1: the unit's gate comes before the outcome gate
+    assert steps.index("code") < steps.index("regeneration") < steps.index("independent_review") < steps.index("outcome")
+    assert "Files: `src/app.py`" in stand.readers[0]["scope.md"] and "A thing" not in stand.readers[0]["scope.md"]
+
+
+def test_irv_ac2_a_planned_run_gives_its_reader_no_scope(repo: Path) -> None:
+    # IRV-AC2 (IRV-B2), AC 9
+    stand = Stand(route="plan")
+    assert _go(repo, stand).exit_code is ExitCode.FINISHED
+    assert stand.readers and all(r["scope.md"] == "" for r in stand.readers)
 
 
 def test_irv_ac2_a_run_sent_back_to_triage_and_routed_to_the_plan_step_takes_the_review(repo: Path) -> None:
@@ -900,6 +938,17 @@ def test_irv_ac10_a_blocking_finding_on_an_untouched_file_sends_the_run_back_to_
     assert "`README.md:1`" in prompt
 
 
+@pytest.mark.parametrize("lines", [[UNTOUCHED], ["1. `src/app.py:2` blocking: wrong", "2. `README.md:1` blocking: stale"]])
+def test_irv_ac27_a_blocking_finding_on_an_untouched_file_in_the_quick_lane_goes_back_to_the_code_step(
+        repo: Path, lines: list[str]) -> None:
+    # IRV-AC27 (IRV-B27)
+    stand = Stand(route="quick", reviews=[lines, ["None"]])
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert _after(stand, "independent_review")[:2] == ["code", "independent_review"], lines
+    assert "plan" not in stand.units()
+
+
 def test_irv_ac11_the_reason_holds_the_blocking_findings_in_order_with_number_file_line_and_text(repo: Path) -> None:
     lines = ["1. `src/app.py:2` blocking: first wrong", "2. `src/app.py:5` not blocking: quiet", "3. `src/app.py:7` blocking: third wrong"]
     stand = Stand(reviews=[lines, ["None"]])
@@ -966,7 +1015,7 @@ def _ids(spec: str, prefix: str) -> tuple[set[str], set[str]]:
 
 def test_the_specs_define_each_behaviour_with_a_criterion_and_the_documents_show_the_unit() -> None:
     # IRV-AC1, RVF-AC1 (AC 1, AC 10)
-    for spec, prefix, count in (("independent-review.spec.md", "IRV", 23), ("review-findings.spec.md", "RVF", 7),
+    for spec, prefix, count in (("independent-review.spec.md", "IRV", 27), ("review-findings.spec.md", "RVF", 7),
                                 ("pull-request-description.spec.md", "PRD", 9)):
         behaviours, criteria = _ids(spec, prefix)
         assert behaviours == {f"{prefix}-B{n}" for n in range(1, count + 1)}, spec

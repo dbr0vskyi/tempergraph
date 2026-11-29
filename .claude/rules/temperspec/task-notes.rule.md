@@ -69,10 +69,10 @@ A small fix goes from triage straight to code, with no discovery and no plan. A 
 
 | Condition | Limit |
 |---|---|
-| Gaps | `None` |
+| Gaps | `None`, or rows that are each of kind `spec update` or `existing behaviour`, sorted `Findable`, and name an existing spec |
 | Uncertainties | no row that says `Blocks` or `Shapes` |
 | Deliver | `code` |
-| Behaviours and acceptance criteria of specs that must change | none. A bug where the code disagrees with a spec qualifies: the spec is already right |
+| Specs that must change | at most 2 spec files, 2 behaviour ids and 3 criterion ids added or reworded, no id removed; the `Specs:` line of the Change section names the owner spec of each gap row. A bug where the code disagrees with a spec qualifies with no spec edit: the spec is already right |
 | Acceptance criteria of the task | at most 3 |
 | Code files to change, beside their tests | at most 2 |
 | Files removed or moved | none: a task whose change removes or moves a file takes the route `plan` |
@@ -90,10 +90,13 @@ A quick note ends with a Change section, which is the plan of the code step:
 - Files: `src/auth/session.py`
 - Tests: `tests/test_session.py`
 - Verify: `pytest tests/test_session.py`
+- Specs: `docs/specs/session.spec.md` (SES-B1, SES-AC1)
 ```
 
 - `Files` names the code files, `Tests` the test files, `Verify` the commands that run those tests, each in a code span. A command follows the plan rule's Verification section.
-- The code gate measures the change afterwards. A spec or decision record changed, a code file changed that `Files` does not name, more than 2 code files, or more than 200 changed lines sends the run back to triage, which then routes it to `plan`. A run that came back to triage never takes `quick` again.
+- `Specs` names each spec file to edit as a path in a code span with the behaviour and criterion ids to add or reword in parentheses (an id to remove is written `remove <id>` and the quick lane refuses it); it is `None` when no spec changes. It names the owner spec of every gap row.
+- A path of the repository's declared bookkeeping list (`bookkeeping` in `tempergraph.regenerations.json`) under `Files` is not counted as a code file; its changed lines still count toward the line limit.
+- The code gate measures the change afterwards. A decision record changed, a spec file added or removed, a spec edited that `Specs` does not name, more than 2 spec files, 2 behaviour ids, 3 criterion ids or 30 changed spec lines, an id removed, a code file changed that `Files` does not name, more than 2 code files, or more than 200 changed lines sends the run back to triage, which then routes it to `plan`; the message names the number measured and the limit. Spec lines do not count toward the 200. A run that came back to triage never takes `quick` again.
 - Each acceptance criterion is one row of the code report, with the id `AC <n>`, and is carried by a test in one of the `Tests` files.
 - Triage writes this note and nothing else.
 

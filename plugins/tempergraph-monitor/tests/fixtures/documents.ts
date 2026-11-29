@@ -2,7 +2,7 @@
 
 export const status = {
   "schema_version": 1,
-  "generated_at": "2026-11-21T18:29:42.959Z",
+  "generated_at": "2026-11-29T12:13:34.368Z",
   "threads": [
     {
       "thread_id": "demo/T-1",
@@ -14,7 +14,7 @@ export const status = {
           "unit": "review",
           "item": null,
           "kind": "escalation",
-          "resume": "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop>"
+          "resume": "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
         }
       ],
       "log_path": "/work/repo/.tempergraph/runs/demo/T-1/run.jsonl",
@@ -46,16 +46,16 @@ export const status = {
       },
       "exit_code": 3,
       "exit_reason": "escalation",
-      "engine": "0.0.1",
-      "engine_digest": "b739e12972d7",
-      "program": "/opt/tempergraph/bin/tempergraph"
+      "engine": "0.4.0",
+      "engine_digest": "c9cb325a724e",
+      "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py"
     }
   ]
 } as const
 
 export const detailPaused = {
   "schema_version": 1,
-  "generated_at": "2026-11-21T18:29:42.974Z",
+  "generated_at": "2026-11-29T12:13:34.387Z",
   "run": {
     "thread_id": "demo/T-1",
     "workflow": "demo",
@@ -66,7 +66,7 @@ export const detailPaused = {
         "unit": "review",
         "item": null,
         "kind": "escalation",
-        "resume": "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop>"
+        "resume": "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
       }
     ],
     "log_path": "/work/repo/.tempergraph/runs/demo/T-1/run.jsonl",
@@ -98,13 +98,13 @@ export const detailPaused = {
     },
     "exit_code": 3,
     "exit_reason": "escalation",
-    "engine": "0.0.1",
-    "engine_digest": "b739e12972d7",
-    "program": "/opt/tempergraph/bin/tempergraph",
+    "engine": "0.4.0",
+    "engine_digest": "c9cb325a724e",
+    "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py",
     "segment": 0,
     "last_seq": 59,
     "run_dir": "/work/repo/.tempergraph/runs/demo/T-1",
-    "plan_digest": "a577bffc8fe5d4dfcfca250fce4ceb2f8220963cb011a2c806d79ac62c64176b"
+    "plan_digest": "e05012381a54c0f78b60456991b3ee095760fcbdd0f96a11dbc8ee789c93afc3"
   },
   "plan": [
     {
@@ -181,8 +181,8 @@ export const detailPaused = {
             {
               "attempt": 1,
               "item": null,
-              "started_at": "2026-11-21T18:29:42.244Z",
-              "ended_at": "2026-11-21T18:29:42.403Z",
+              "started_at": "2026-11-29T12:13:33.305Z",
+              "ended_at": "2026-11-29T12:13:33.529Z",
               "step": {
                 "sessions": [
                   {
@@ -218,8 +218,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.244Z",
-                    "ended_at": "2026-11-21T18:29:42.246Z",
+                    "started_at": "2026-11-29T12:13:33.305Z",
+                    "ended_at": "2026-11-29T12:13:33.313Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.1.step/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.1.step/live.json"
                   }
@@ -230,7 +230,7 @@ export const detailPaused = {
                 "environmental": false,
                 "duration_s": null,
                 "output_path": null,
-                "evidence": "ok"
+                "evidence": "ok ok"
               },
               "judge": {
                 "sessions": [
@@ -267,8 +267,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.395Z",
-                    "ended_at": "2026-11-21T18:29:42.397Z",
+                    "started_at": "2026-11-29T12:13:33.519Z",
+                    "ended_at": "2026-11-29T12:13:33.521Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.1.judge/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.1.judge/live.json"
                   }
@@ -305,8 +305,8 @@ export const detailPaused = {
             {
               "attempt": 2,
               "item": null,
-              "started_at": "2026-11-21T18:29:42.411Z",
-              "ended_at": "2026-11-21T18:29:42.567Z",
+              "started_at": "2026-11-29T12:13:33.544Z",
+              "ended_at": "2026-11-29T12:13:33.808Z",
               "step": {
                 "sessions": [
                   {
@@ -342,8 +342,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.411Z",
-                    "ended_at": "2026-11-21T18:29:42.413Z",
+                    "started_at": "2026-11-29T12:13:33.544Z",
+                    "ended_at": "2026-11-29T12:13:33.550Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.2.retry/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.2.retry/live.json"
                   }
@@ -354,7 +354,7 @@ export const detailPaused = {
                 "environmental": false,
                 "duration_s": null,
                 "output_path": null,
-                "evidence": "ok"
+                "evidence": "ok ok"
               },
               "judge": {
                 "sessions": [
@@ -391,8 +391,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.559Z",
-                    "ended_at": "2026-11-21T18:29:42.561Z",
+                    "started_at": "2026-11-29T12:13:33.797Z",
+                    "ended_at": "2026-11-29T12:13:33.799Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.2.judge/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.2.judge/live.json"
                   }
@@ -429,8 +429,8 @@ export const detailPaused = {
             {
               "attempt": 3,
               "item": null,
-              "started_at": "2026-11-21T18:29:42.642Z",
-              "ended_at": "2026-11-21T18:29:42.818Z",
+              "started_at": "2026-11-29T12:13:33.920Z",
+              "ended_at": "2026-11-29T12:13:34.199Z",
               "step": {
                 "sessions": [
                   {
@@ -466,8 +466,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.642Z",
-                    "ended_at": "2026-11-21T18:29:42.644Z",
+                    "started_at": "2026-11-29T12:13:33.920Z",
+                    "ended_at": "2026-11-29T12:13:33.926Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.3.step/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.3.step/live.json"
                   }
@@ -478,7 +478,7 @@ export const detailPaused = {
                 "environmental": false,
                 "duration_s": null,
                 "output_path": null,
-                "evidence": "ok"
+                "evidence": "ok ok"
               },
               "judge": {
                 "sessions": [
@@ -515,8 +515,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.809Z",
-                    "ended_at": "2026-11-21T18:29:42.811Z",
+                    "started_at": "2026-11-29T12:13:34.191Z",
+                    "ended_at": "2026-11-29T12:13:34.192Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.3.judge/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/draft.3.judge/live.json"
                   }
@@ -553,7 +553,7 @@ export const detailPaused = {
         "figure": 0.06,
         "completeness": "complete"
       },
-      "duration_s": 0.491,
+      "duration_s": 0.767,
       "share": 0.6
     },
     {
@@ -567,8 +567,8 @@ export const detailPaused = {
             {
               "attempt": 1,
               "item": null,
-              "started_at": "2026-11-21T18:29:42.580Z",
-              "ended_at": "2026-11-21T18:29:42.629Z",
+              "started_at": "2026-11-29T12:13:33.828Z",
+              "ended_at": "2026-11-29T12:13:33.898Z",
               "step": {
                 "sessions": [
                   {
@@ -604,8 +604,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.580Z",
-                    "ended_at": "2026-11-21T18:29:42.583Z",
+                    "started_at": "2026-11-29T12:13:33.828Z",
+                    "ended_at": "2026-11-29T12:13:33.834Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.1.step/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.1.step/live.json"
                   }
@@ -653,8 +653,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.619Z",
-                    "ended_at": "2026-11-21T18:29:42.621Z",
+                    "started_at": "2026-11-29T12:13:33.888Z",
+                    "ended_at": "2026-11-29T12:13:33.890Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.1.judge/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.1.judge/live.json"
                   }
@@ -697,8 +697,8 @@ export const detailPaused = {
             {
               "attempt": 2,
               "item": null,
-              "started_at": "2026-11-21T18:29:42.850Z",
-              "ended_at": "2026-11-21T18:29:42.894Z",
+              "started_at": "2026-11-29T12:13:34.220Z",
+              "ended_at": "2026-11-29T12:13:34.288Z",
               "step": {
                 "sessions": [
                   {
@@ -734,8 +734,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.850Z",
-                    "ended_at": "2026-11-21T18:29:42.851Z",
+                    "started_at": "2026-11-29T12:13:34.220Z",
+                    "ended_at": "2026-11-29T12:13:34.228Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.2.step/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.2.step/live.json"
                   }
@@ -783,8 +783,8 @@ export const detailPaused = {
                       "infra_cause": null,
                       "error_kind": null
                     },
-                    "started_at": "2026-11-21T18:29:42.884Z",
-                    "ended_at": "2026-11-21T18:29:42.886Z",
+                    "started_at": "2026-11-29T12:13:34.273Z",
+                    "ended_at": "2026-11-29T12:13:34.280Z",
                     "activity_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.2.judge/activity.jsonl",
                     "live_path": "/work/repo/.tempergraph/runs/demo/T-1/sessions/review.2.judge/live.json"
                   }
@@ -827,13 +827,15 @@ export const detailPaused = {
         "figure": 0.04,
         "completeness": "complete"
       },
-      "duration_s": 0.093,
+      "duration_s": 0.138,
       "share": 0.4
     }
   ],
   "pause": {
     "unit": "review",
     "kind": "escalation",
+    "item": null,
+    "reason": "unresolved_gap",
     "question": "unresolved_gap",
     "artifacts": [
       {
@@ -841,6 +843,15 @@ export const detailPaused = {
         "path": null
       }
     ],
+    "blockers": [
+      {
+        "criterion": "c-review",
+        "place": "",
+        "problem": "UNVERIFIABLE: missing",
+        "fix": ""
+      }
+    ],
+    "blockers_left_out": 0,
     "decisions": [
       "proceed",
       "retry",
@@ -848,10 +859,13 @@ export const detailPaused = {
       "stop"
     ],
     "resume": [
-      "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop>"
+      "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
     ],
-    "waiting_since": "2026-11-21T18:29:42.894Z",
-    "waiting_s": 0.1
+    "waiting_since": "2026-11-29T12:13:34.288Z",
+    "waiting_s": 0.1,
+    "lines": [
+      "1. [c-review]: UNVERIFIABLE: missing"
+    ]
   },
   "budgets": {
     "counters": {
@@ -885,7 +899,7 @@ export const detailPaused = {
     "suspect_stall": false,
     "orphaned": false,
     "waiting_for_person_s": 0.1,
-    "burn_usd_per_h": 525.5474,
+    "burn_usd_per_h": 353.6346,
     "cap_eta_min": null
   },
   "supervision": {
@@ -951,7 +965,7 @@ export const detailPaused = {
       "level": "observer",
       "level_by": "none",
       "kind": "supervision",
-      "ts": "2026-11-21T18:29:42.902Z",
+      "ts": "2026-11-29T12:13:34.300Z",
       "seq": 57,
       "thread_id": "demo/T-1",
       "segment": 0,
@@ -968,23 +982,23 @@ export const detailPaused = {
   },
   "loop": null,
   "events_tail": [
-    "5 2026-11-21T18:29:42.229Z entered draft (visit 1, from start)",
-    "9 2026-11-21T18:29:42.380Z check draft: PASS",
-    "14 2026-11-21T18:29:42.403Z gate draft: RETRY -> draft",
-    "15 2026-11-21T18:29:42.404Z budget retries: 1/2 (blockers)",
-    "19 2026-11-21T18:29:42.544Z check draft: PASS",
-    "24 2026-11-21T18:29:42.567Z gate draft: PROCEED -> review",
-    "25 2026-11-21T18:29:42.575Z entered review (visit 1, from proceed)",
-    "29 2026-11-21T18:29:42.604Z check review: PASS",
-    "34 2026-11-21T18:29:42.629Z gate review: BACK -> draft",
-    "35 2026-11-21T18:29:42.629Z budget loops:draft: 1/1 (defect_in)",
-    "36 2026-11-21T18:29:42.636Z entered draft (visit 2, from back:review)",
-    "40 2026-11-21T18:29:42.794Z check draft: PASS",
-    "45 2026-11-21T18:29:42.818Z gate draft: PROCEED -> review",
-    "46 2026-11-21T18:29:42.843Z entered review (visit 2, from proceed)",
-    "50 2026-11-21T18:29:42.870Z check review: PASS",
-    "55 2026-11-21T18:29:42.894Z gate review: ESCALATE -> human",
-    "56 2026-11-21T18:29:42.894Z paused at review (escalation): tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop>"
+    "5 2026-11-29T12:13:33.294Z entered draft (visit 1, from start)",
+    "9 2026-11-29T12:13:33.498Z check draft: PASS",
+    "14 2026-11-29T12:13:33.529Z gate draft: RETRY -> draft",
+    "15 2026-11-29T12:13:33.529Z budget retries: 1/2 (blockers)",
+    "19 2026-11-29T12:13:33.777Z check draft: PASS",
+    "24 2026-11-29T12:13:33.808Z gate draft: PROCEED -> review",
+    "25 2026-11-29T12:13:33.816Z entered review (visit 1, from proceed)",
+    "29 2026-11-29T12:13:33.864Z check review: PASS",
+    "34 2026-11-29T12:13:33.898Z gate review: BACK -> draft",
+    "35 2026-11-29T12:13:33.898Z budget loops:draft: 1/1 (defect_in)",
+    "36 2026-11-29T12:13:33.906Z entered draft (visit 2, from back:review)",
+    "40 2026-11-29T12:13:34.166Z check draft: PASS",
+    "45 2026-11-29T12:13:34.199Z gate draft: PROCEED -> review",
+    "46 2026-11-29T12:13:34.207Z entered review (visit 2, from proceed)",
+    "50 2026-11-29T12:13:34.251Z check review: PASS",
+    "55 2026-11-29T12:13:34.288Z gate review: ESCALATE -> human",
+    "56 2026-11-29T12:13:34.288Z paused at review (escalation): tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
   ],
   "truncated": []
 } as const
@@ -994,18 +1008,18 @@ export const statsLive = {
   "source": "home",
   "machines": [
     {
-      "machine_id": "440102e7-70af-4870-a8e3-8e130f5e85a2",
+      "machine_id": "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba",
       "label": "laptop-a",
-      "at": "2026-11-21T18:29:43.646Z",
+      "at": "2026-11-29T12:13:35.394Z",
       "age_s": -0.0,
       "stale": false,
       "this_machine": true
     },
     {
-      "machine_id": "edf0f51e-c85e-4e30-b2e0-d1c6bc93bad1",
+      "machine_id": "f63f5f62-d661-4c42-82a7-036f7a1df618",
       "label": "desk-b",
-      "at": "2026-11-21T18:29:43.238Z",
-      "age_s": 0.4,
+      "at": "2026-11-29T12:13:34.761Z",
+      "age_s": 0.6,
       "stale": false,
       "this_machine": false
     }
@@ -1018,10 +1032,10 @@ export const statsLive = {
       "unit": "review",
       "attempt": 2,
       "estimated_cost_usd": null,
-      "waiting_for_person_s": 0.8,
+      "waiting_for_person_s": 1.1,
       "waiting_on": "person",
       "thread_id": "demo/T-1",
-      "machine_id": "440102e7-70af-4870-a8e3-8e130f5e85a2",
+      "machine_id": "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba",
       "label": "laptop-a",
       "stale": false
     },
@@ -1032,40 +1046,40 @@ export const statsLive = {
       "unit": "draft",
       "attempt": 1,
       "estimated_cost_usd": null,
-      "waiting_for_person_s": 0.4,
+      "waiting_for_person_s": 0.7,
       "waiting_on": "person",
       "thread_id": "demo/T-8",
-      "machine_id": "440102e7-70af-4870-a8e3-8e130f5e85a2",
+      "machine_id": "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba",
       "label": "laptop-a",
       "stale": false
     },
     {
-      "thread_hash": "36a43657dcaf06b3fabee0ade1a7480a",
-      "repo_id": "d83bf9c6dd94fe4c74d0a21888911063",
+      "thread_hash": "49ba7b84efd44b53a8f46220f7a9e735",
+      "repo_id": "c1df016dd0fc1cc0ebe086172aee8d2a",
       "workflow": "demo",
       "alias": null,
       "state": "paused",
       "unit": "review",
       "attempt": 2,
       "estimated_cost_usd": null,
-      "waiting_for_person_s": 0.7,
+      "waiting_for_person_s": 1.1,
       "waiting_on": "person",
-      "machine_id": "edf0f51e-c85e-4e30-b2e0-d1c6bc93bad1",
+      "machine_id": "f63f5f62-d661-4c42-82a7-036f7a1df618",
       "label": "desk-b",
       "stale": false
     },
     {
-      "thread_hash": "cf3d455167158545e412b94d6c534ae7",
-      "repo_id": "d83bf9c6dd94fe4c74d0a21888911063",
+      "thread_hash": "cbeb1db6b78b0e3f0f74db5316df017f",
+      "repo_id": "c1df016dd0fc1cc0ebe086172aee8d2a",
       "workflow": "demo",
       "alias": null,
       "state": "paused",
       "unit": "draft",
       "attempt": 1,
       "estimated_cost_usd": null,
-      "waiting_for_person_s": 0.4,
+      "waiting_for_person_s": 0.6,
       "waiting_on": "person",
-      "machine_id": "edf0f51e-c85e-4e30-b2e0-d1c6bc93bad1",
+      "machine_id": "f63f5f62-d661-4c42-82a7-036f7a1df618",
       "label": "desk-b",
       "stale": false
     }
@@ -1092,19 +1106,19 @@ export const statsMachine = {
   "unknown_schema": 0,
   "synced": {
     "team": {
-      "synced_at": "2026-11-21T18:29:43.573Z",
+      "synced_at": "2026-11-29T12:13:35.247Z",
       "machines": {
-        "440102e7-70af-4870-a8e3-8e130f5e85a2": {
+        "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba": {
           "label": "laptop-a",
-          "synced_at": "2026-11-21T18:29:43.573Z",
+          "synced_at": "2026-11-29T12:13:35.247Z",
           "rows": 1,
-          "ago_s": 0.1
+          "ago_s": 0.2
         },
-        "edf0f51e-c85e-4e30-b2e0-d1c6bc93bad1": {
+        "f63f5f62-d661-4c42-82a7-036f7a1df618": {
           "label": "desk-b",
-          "synced_at": "2026-11-21T18:29:43.573Z",
+          "synced_at": "2026-11-29T12:13:35.247Z",
           "rows": 1,
-          "ago_s": 0.1
+          "ago_s": 0.2
         }
       }
     }
@@ -1113,7 +1127,7 @@ export const statsMachine = {
   "by": {
     "key": "machine",
     "groups": {
-      "desk-b (edf0f51e)": {
+      "desk-b (f63f5f62)": {
         "runs": 1,
         "threads": 1,
         "reported_usd": 0.02,
@@ -1124,7 +1138,7 @@ export const statsMachine = {
           "3": 1
         }
       },
-      "laptop-a (440102e7)": {
+      "laptop-a (f4ae11e3)": {
         "runs": 1,
         "threads": 1,
         "reported_usd": 0.04,
@@ -1159,19 +1173,19 @@ export const statsProjection = {
   "unknown_schema": 0,
   "synced": {
     "team": {
-      "synced_at": "2026-11-21T18:29:43.573Z",
+      "synced_at": "2026-11-29T12:13:35.247Z",
       "machines": {
-        "440102e7-70af-4870-a8e3-8e130f5e85a2": {
+        "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba": {
           "label": "laptop-a",
-          "synced_at": "2026-11-21T18:29:43.573Z",
+          "synced_at": "2026-11-29T12:13:35.247Z",
           "rows": 1,
-          "ago_s": 0.1
+          "ago_s": 0.2
         },
-        "edf0f51e-c85e-4e30-b2e0-d1c6bc93bad1": {
+        "f63f5f62-d661-4c42-82a7-036f7a1df618": {
           "label": "desk-b",
-          "synced_at": "2026-11-21T18:29:43.573Z",
+          "synced_at": "2026-11-29T12:13:35.247Z",
           "rows": 1,
-          "ago_s": 0.1
+          "ago_s": 0.2
         }
       }
     }

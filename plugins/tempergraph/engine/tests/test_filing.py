@@ -206,9 +206,10 @@ def test_dedup_retry_dry_run_and_outbox(tmp_path: Path) -> None:  # SIL-B2, B6, 
     host.fail_search = 2
     res = filing.file([decide(friction(fingerprint="ffff0000ffff0000", cause="check_fail:draft"), [], "team/notes")],
                       host, box)
-    assert res[0]["op"] == "filed" and res[0]["note"] == "search_failed"
+    assert res[0]["op"] == "capped" and res[0]["note"] == "count_unreadable" and len(host.issues) == 2  # ISS-B6
+    assert len(box.take()) == 1  # the kept create; the next steps start from an empty outbox
     host.down = True
-    assert filing.file([d], host, box)[0]["op"] == "queued"
+    assert filing.file([d], host, box)[0]["op"] == "capped"  # the count read fails first, so the create is kept
     host.down = False
     comments, issues = len(host.comments), len(host.issues)
     res = filing.file([], host, box)  # ISS-AC15: open issues hold the fingerprint, so the create is now a comment

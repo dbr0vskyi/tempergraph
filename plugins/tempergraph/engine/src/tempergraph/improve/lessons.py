@@ -25,14 +25,79 @@ SOURCE_RE = re.compile(r"^(person|proposal:[A-Za-z0-9_.:-]+)$")
 
 # The literal floor of SCF-B13 applied to one sentence: a ticket id, a URL, an e-mail, a path, a number from a
 # run (three or more digits), a quote (four or more words in quotation marks).
-LITERALS: tuple[tuple[str, re.Pattern[str]], ...] = (
+KINDS = ("ticket_id", "url", "email", "path", "number", "quote")
+
+# Patterns with spans of their own (LSN-B7, PLC-B4): a URL and a path run to the next white space and a path has
+# no leading space.
+_SPAN_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("ticket_id", re.compile(r"\b[A-Z][A-Z0-9]+-[0-9]+\b")),
-    ("url", re.compile(r"\b(?:https?|ftp)://|\bwww\.", re.I)),
+    ("url", re.compile(r"(?:\b(?:https?|ftp)://|\bwww\.)\S*", re.I)),
     ("email", re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.-]+\b")),
-    ("path", re.compile(r"(?:^|\s)(?:/|~/|[A-Za-z]:\\)\S+")),
+    ("path", re.compile(r"(?<!\S)(?:/|~/|[A-Za-z]:\\)\S+")),
     ("number", re.compile(r"\d{3,}")),
-    ("quote", re.compile(r"[\"“”'‘’](?:\S+\s+){3,}\S+[\"“”'‘’]")),
 )
+_WORD = re.compile(r"[^\W_]+")
+_DOUBLE = "\"“”"
+_SINGLE = "'‘’"
+_APOSTROPHES = "'’"
+
+
+@dataclass(frozen=True, kw_only=True)
+class Span:
+    """One literal as a hit within one line: `line` from 1, `start` in the line, `offset` in the text."""
+
+    kind: str
+    line: int
+    start: int
+    length: int
+    offset: int
+
+
+def _alnum(c: str) -> bool:
+    return c.isalnum()
+
+
+def _quotes(line: str) -> list[tuple[int, int]]:
+    """Quotes of one line as `(start, end)`: four or more words between an opening and the next closing mark of
+    one family (LSN-B10 to LSN-B12)."""
+    out: list[tuple[int, int]] = []
+    n = len(line)
+    i = 0
+    while i < n:
+        c = line[i]
+        family = _DOUBLE if c in _DOUBLE else _SINGLE if c in _SINGLE else ""
+        opens = (family and i + 1 < n and not line[i + 1].isspace()
+                 and not (c in _APOSTROPHES and i > 0 and _alnum(line[i - 1])))
+        if not opens:
+            i += 1
+            continue
+        j = i + 1
+        while j < n:
+            d = line[j]
+            if (d in family and not line[j - 1].isspace() and j > i + 1
+                    and not (d in _APOSTROPHES and j + 1 < n and _alnum(line[j + 1]))):
+                break
+            j += 1
+        else:
+            i += 1
+            continue
+        if len(_WORD.findall(line[i + 1:j])) >= 4:
+            out.append((i, j + 1))
+        i = j + 1
+    return out
+
+
+def spans(text: str) -> list[Span]:
+    """Every literal of `text` as a hit, ordered by line and place on the line (PLC-B4)."""
+    out: list[Span] = []
+    base = 0
+    for no, line in enumerate(text.split("\n"), 1):
+        for kind, rx in _SPAN_PATTERNS:
+            out += [Span(kind=kind, line=no, start=m.start(), length=m.end() - m.start(), offset=base + m.start())
+                    for m in rx.finditer(line)]
+        out += [Span(kind="quote", line=no, start=a, length=b - a, offset=base + a) for a, b in _quotes(line)]
+        base += len(line) + 1
+    return sorted(out, key=lambda s: (s.line, s.start, KINDS.index(s.kind)))
 
 
 class LessonsError(ValueError):
@@ -51,7 +116,8 @@ def path(root: Path, unit: str) -> Path:
 
 
 def literals(text: str) -> list[str]:
-    return [name for name, rx in LITERALS if rx.search(text)]
+    found = {s.kind for s in spans(text)}
+    return [k for k in KINDS if k in found]
 
 
 def check(doc: Any, unit: str, units: Sequence[str]) -> list[tuple[str, str]]:

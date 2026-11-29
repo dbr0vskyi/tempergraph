@@ -308,8 +308,11 @@ def test_rgf_ac3_a_report_longer_than_the_tail_gives_one_finding_for_each_findin
 def test_rgf_ac3_the_repositorys_own_commands_ask_for_the_json_report() -> None:
     # RGF-AC3 (RGF-B3), AC 5: without `--json`, `author verify` prints text that holds no report to read findings from
     declared = regeneration.load_declaration(ROOT.parents[1])
-    assert declared and all(r.command.startswith("tempergraph author verify ") and r.command.endswith(" --json")
-                            for r in declared)
+    verifies = [r for r in declared if r.command.startswith("tempergraph author verify ")]
+    assert verifies and all(r.command.endswith(" --json") for r in verifies)
+    # the other entry copies the rules; it prints no report, so a failure comes back as one finding (RGF-B4)
+    assert [r.command for r in declared if r not in verifies] == [
+        "python plugins/temperspec-tgraph/skills/setup/install_rules.py --update"]
 
 
 def test_rgf_ac4_the_check_reads_the_report_the_artifact_names_and_the_fixed_path_without_one(tmp_path: Path) -> None:
