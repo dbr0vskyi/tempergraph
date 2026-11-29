@@ -3,6 +3,7 @@ Pure over the spec and the package files; no host, no history, no model (OVR-B15
 
 from __future__ import annotations
 
+import json
 import re
 from collections.abc import Callable, Iterator, Mapping
 from pathlib import Path
@@ -352,8 +353,27 @@ class Definition:
                          f"{', '.join(cov.missing_units) or 'any unit'}", item=cov.criterion, file="outcome.json",
                          evidence={"trust": cov.trust, "missing_units": cov.missing_units})
 
+    # -- change notes (ARC-B17) ---------------------------------------------------------------------------
+    def change_notes(self) -> None:
+        root = self.spec.package_root
+        if root is None or not self.spec.version:
+            return
+        rel = f"changes/{self.spec.version}.json"
+        path = Path(root) / rel
+        if not path.is_file():
+            self.add("change-notes-incomplete", None, f"the package has no {rel} for its version {self.spec.version}",
+                     file=".claude-plugin/plugin.json")
+            return
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(doc, dict) and doc.get("draft") is True:
+            self.add("change-notes-incomplete", None, f"{rel} is still marked draft", file=rel)
+
     def run(self) -> list[AuditFinding]:
-        for part in (self.c1, self.c3, self.c5, self.councils, self.c6, self.prompts, self.outcome):
+        for part in (self.c1, self.c3, self.c5, self.councils, self.c6, self.prompts, self.change_notes,
+                     self.outcome):
             part()
         return self.found
 

@@ -220,6 +220,25 @@ def _workflow_lines(rec: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def _change_lines(home: Path) -> list[dict[str, Any]]:
+    """UPD-B27: one `changes` line for each registry entry that holds a `previous`; reads only the registry and
+    the packages' files."""
+    from tempergraph.package import change_report
+    from tempergraph.package.registry import RegistryRefusal, read_entries
+
+    try:
+        entries = read_entries(home)
+    except RegistryRefusal:
+        return []
+    out = []
+    for e in entries:
+        if not e.get("previous"):
+            continue
+        rep = change_report.build(e)
+        out.append({"kind": "changes", "says": "\n".join(change_report.lines(rep)), "name": e.get("name"), **rep})
+    return out
+
+
 def _report(out: IO[str], lines: list[dict[str, Any]], as_json: bool) -> None:
     for line in lines:
         out.write((json.dumps(line) if as_json else f"{line['kind']}: {line['says']}") + "\n")
@@ -314,6 +333,8 @@ def update(argv: Sequence[str], *, home: Path | None = None, builder: envmod.Bui
     lines = _plan_lines(p)
     decision = p["decision"]
     if a.check or a.dry_run or decision in ("up_to_date", "refused_downgrade", "no_engine", "no_source"):
+        if a.check:
+            lines += _change_lines(home)
         if a.dry_run and decision in ("install", "reinstall"):
             lines.append({"kind": "summary", "says": "would write: "
                           f"engines/{p['target']['folder']}/, engines/previous.json, engines/current.json, "

@@ -18,7 +18,7 @@ You drive Claude Code's plugin commands, the updated plugin's launcher and the e
 
 ## Steps
 
-1. **Look.** Read the plugin's version from `<plugin>/.claude-plugin/plugin.json`. Run `<shim> update --check --json` and `<shim> workflows list`. Each line of the first is one JSON object with a `kind`.
+1. **Look.** Read the plugin's version from `<plugin>/.claude-plugin/plugin.json`. Run `<shim> update --check --json` and `<shim> workflows list --json`. Each line of the first is one JSON object with a `kind`.
 2. **Plan.** Show in one view what will run, in order:
    - `claude plugin marketplace update tempergraph`, and the same for the marketplace of each workflow whose registry entry has kind `plugin`
    - `claude plugin update tempergraph@tempergraph`, and the same for each such workflow plugin, at the scope it was installed with

@@ -245,6 +245,24 @@ def test_text_ref_outside_or_missing(pkg: Path) -> None:
     assert any("outside the package" in f.message for f in found)
 
 
+def test_changes_file_version_must_equal_its_name(pkg: Path) -> None:  # PKG-AC10, PKG-B27
+    from .fixtures.packages import change_notes
+
+    write(pkg, "changes/0.2.0.json", change_notes("0.3.0"))
+    found = [f for f in validate(load(pkg), caps()) if f.code == "changes-version"]
+    assert len(found) == 1 and found[0].severity == "error" and "changes/0.2.0.json" in found[0].message
+    write(pkg, "changes/0.2.0.json", change_notes("0.2.0"))
+    assert "changes-version" not in codes(validate(load(pkg), caps()))
+
+
+def test_a_changes_file_that_is_not_a_version_or_not_json_raises_nothing(pkg: Path) -> None:  # PKG-AC10
+    from .fixtures.packages import change_notes
+
+    write(pkg, "changes/1.0.json", change_notes("9.9.9"))
+    write(pkg, "changes/0.2.0.json", "{not json")
+    assert "changes-version" not in codes(validate(load(pkg), caps()))
+
+
 def test_pyproject_name_and_missing_files(pkg: Path) -> None:
     write(pkg, "workflow/pyproject.toml", '[project]\nname = "notes"\ndependencies = []\n')
     (pkg / "README.md").unlink()

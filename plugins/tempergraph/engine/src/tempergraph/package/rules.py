@@ -98,6 +98,23 @@ def text_refs(spec: WorkflowSpec, root: Path) -> list[Finding]:
     return out
 
 
+def change_files(root: Path) -> list[Finding]:
+    """PKG-B27 `changes-version`: a `changes/<version>.json` whose `version` is not its file name. A file name that
+    is not a version and a file that is not JSON are skipped here."""
+    from tempergraph.package.changelog import releases
+
+    out: list[Finding] = []
+    for _, path in releases(root / "changes"):
+        try:
+            doc = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(doc, dict) and doc.get("version") != path.stem:
+            out.append(Finding("changes-version", None, f"changes/{path.stem}.json holds version "
+                               f"{doc.get('version')!r}; it must be {path.stem!r}"))
+    return out
+
+
 def criteria_twice(spec: WorkflowSpec, inline: dict[str, set[str]]) -> list[Finding]:
     """An id given both inline on a gate and in `outcome.json` (PKG-B19, PKG-B20 `criterion-declared-twice`)."""
     if spec.outcome is None:
