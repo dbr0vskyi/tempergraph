@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: The new rules read as general rules of their capability, for example HUM-B22 (:187) and FRC-B18 (:167). Two things hold it back. RDD-AC13 (run-detail-document.spec.md:187) copies the two real pauses of the triage into its fixtures ('a gate escalation for an unresolved gap and one for an environmental check FAIL at the run's outcome gate'), and an illustrative fixture could replace them w…",
+      "fix": "Make RDD-AC13 fixtures illustrative; confirm the `lines` form with the owner"
+    },
+    {
+      "criterion": "ts-dis-uncertain",
+      "evidence": "PARTIAL: The check passed on form. In substance, handoff line 23 closes U1 as 'Assumed: the default `a`', and line 43 says the answers file could not be read. The file holds {\"answers\":{\"u1\":\"b\"}}, so the owner chose b.",
+      "fix": "Record U1 as Owner: b and drop the claim that no owner answer is applied"
+    }
+  ]
+}
