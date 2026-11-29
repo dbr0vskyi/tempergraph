@@ -816,7 +816,9 @@ def triage_check(ctx: Any) -> Any:
     if note.route not in fmt.ROUTES:
         bad.append(f"the note's route is `{note.route}`, not one of {', '.join(fmt.ROUTES)}")
     elif note.route == "quick":
-        bad += fmt.quick_problems(note)
+        work = Path(ctx.workdir)
+        bad += fmt.quick_problems(note, spec_exists=lambda p: (work / p).is_file(),
+                                  bookkeeping=regeneration.declared_bookkeeping(work))
         if ctx.visit > 1:
             bad.append("a run that came back to triage takes `plan` or `discovery`, never `quick` again")
         bad += [f.message for f in _commands(ctx, fmt.Plan(commands=note.change_commands), "ts-tri-route")
