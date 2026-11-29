@@ -1,4 +1,27 @@
-# Run order of the drafted requests (2026-11-28; trunk at `a1474dea`)
+# Order of the next runs
+
+## State at the merge of pull request 290 (2026-11-29)
+
+Landed in pull request 290: `i271` (#271), `i272` (#272), `i285` (#285), `i281` (#281), `i101` (#101), `i124a` (#124), `i278a` (#278), `i83` (#83). No run is in flight.
+
+Rules learned in this stage (apply them when starting runs):
+- At most 2 runs at once on this machine until the suite fits the gate limit beside neighbours; 3 suites at once exceed the 1800 s gate limit.
+- When a change to the suite, the gates or the versions lands, bring the base into each in-flight run's branch at its next pause; do not let a run fight the old base.
+- No request may ask a step to run a command it is not allowed to run (`tempergraph author verify`, generator scripts, `bun test`, writes under `.claude/`).
+- Change-note ids and versions are assigned at merge: next free id, no gap.
+- Default is a temperspec run. A hand finish at merge only when a run's gates are blocked by causes outside its change; a hand fix only for a defect that blocks runs in flight.
+
+Next, in order (request file exists unless marked):
+1. #291 a change merged in from the base is not the run's own; the run brings the base in itself (request to draft). Largest source of operator work: 5 runs in 3 days.
+2. #259, then #256: regeneration uses the run's own engine; a stale registry entry does not block registration (`i259.md`, `i256.md`). 4 runs paused on #259.
+3. #203 slice 2 (`i203b.md`), then #211 slice 1 (`i211a.md`): plan rows a step cannot carry out; a one-time command grant. 6 pauses.
+4. #288 fixed time limits in tests (request to draft); #189 slice 2: a killed command is recorded and re-run alone (request to draft).
+5. Self-improvement track #277: #279 second proposer run and first `improve analyse` run on cluster `822e363ced9244c3` (one command each, no request); #124 slice 2 with the prompts of the steps in the reviewer's view (to draft; owner question open: before or after filing on confirmation); #228 slice 1 (`i228a.md`); #280 (`i280.md`); #255 follow-up (`i255b.md`); #283 proposer brief, #282 refused-run handling (to draft).
+6. Filing readiness: #196 next slice (explicit bind line, judged comparison; to draft), #266, #267.
+7. Versions: #101 next slice (previous version from the package's own release record; to draft), #276 tags (by hand), #273 point: ids assigned at merge.
+8. Follow-ups of #83 (quick lane): a run can exempt its own files by editing the bookkeeping list; the line limit reads the first 20 files only (to file and draft). First live quick-lane run on a small fix, with its cost against the standard lane (baseline: 55 min, 9.58 USD).
+9. Then: `i197b.md`, `i206b.md`, `i204b.md`, #208 follow-up, #209, #210, discovery self-check, #253, #205 part 3, #172 slice 2, #285 leftovers, #287, #286.
+
 
 ## Order after the re-analysis of 2026-11-29 (trunk at `a10c502a`; owner's P0 track #277)
 
