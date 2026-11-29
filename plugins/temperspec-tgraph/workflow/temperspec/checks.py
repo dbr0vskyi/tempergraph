@@ -2104,6 +2104,7 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
     behaviour the run added or changed, is named by a test that runs. A spec edited only to add a link or a line
     elsewhere asks nothing of its old criteria (B22); with no base to compare, every criterion counts."""
     wanted: dict[str, str] = {}
+    alone: set[str] = set()  # asked only for a behaviour the run changed: the line itself is the run's no more
     described = set(_setup_specs(ctx))  # specs of existing behaviour: their tests get ids as tasks touch them
     for path in specs:
         if path in described:
@@ -2112,6 +2113,9 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
         before = _at_base(ctx, path)
         ids = set(fmt.parse_spec(now).criteria) if before is None else fmt.changed_criteria(before, now)
         wanted.update({cid: path for cid in sorted(ids)})
+        if before is not None:
+            old, new = fmt.parse_spec(before).criteria, fmt.parse_spec(now).criteria
+            alone |= {c for c in ids if c in old and (old[c].text, old[c].proves) == (new[c].text, new[c].proves)}
     if not wanted:
         return [_find("n_a", "ts-traced", message="the run added or changed no acceptance criterion and no "
                       "behaviour an old criterion proves")]
@@ -2124,10 +2128,26 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
             (skipped if fmt.carried(text, cid)[1] else seen).add(cid)
         if len(seen) == len(wanted):
             break
-    lost = sorted(set(wanted) - seen)[:12]
-    return [_find("fail", "ts-traced", wanted[c], f"{c} is named only by a skipped test" if c in skipped else
-                  f"{c} is named by no test", f"name {c} in a test that runs and proves it") for c in lost] or [
-        _ok("ts-traced")]
+    unnamed = set(wanted) - seen
+    # SBS-B7: a criterion on a line the run left alone that no test that runs names at the own base or at the head is
+    # an existing gap; one a test named at the own base fails, the run having taken its test away.
+    gap: list[str] = []
+    candidates = unnamed & alone
+    if candidates:
+        was: set[str] = set()
+        for f in ctx.git.changed_paths:
+            if not (_is_test(f) and not f.endswith(".md")) or set(Path(f).parts) & SKIP_DIRS:
+                continue
+            text = _at_ref(ctx, routing.own_base(ctx.git), f) or ""
+            was |= {c for c in fmt.linked_ids(text) & candidates if not fmt.carried(text, c)[1]}
+        gap = sorted(c for c in candidates if c not in was)
+    lost = sorted(unnamed - set(gap))[:12]
+    fails = [_find("fail", "ts-traced", wanted[c], f"{c} is named only by a skipped test" if c in skipped else
+                   f"{c} is named by no test", f"name {c} in a test that runs and proves it") for c in lost]
+    gaps = [_find("maybe", "ts-traced", wanted[c], f"{c} is an existing gap: no test that runs names it at the run's "
+                  "own base or at the head", "name it in a test that runs, or leave it: the run did not change its line")
+            for c in gap]
+    return fails + gaps or [_ok("ts-traced")]
 
 
 def _collateral(ctx: Any, specs: list[str]) -> list[CheckFinding]:
@@ -2181,7 +2201,26 @@ def outcome_check(ctx: Any) -> Any:
     action = [f"To clear ts-spec-fresh: {FIX_FRESH}."] if any(
         f.criterion == "ts-spec-fresh" and f.status == "fail" for f in found) else []
     # evidence only: a push never decides the result; a fact no step can change pauses the run (`pause`)
-    return _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True)
+    gaps = [f.message.split()[0] for f in found if f.criterion == "ts-traced" and f.status == "maybe"]
+    found = [f for f in found if not (f.criterion == "ts-traced" and f.status == "maybe")] + [
+        f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
+    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True)
+    res.facts = _gap_facts(gaps)
+    return res
+
+
+def _gap_facts(ids: list[str]) -> dict[str, str]:
+    """The existing gaps as facts `existing-gaps-1`, `existing-gaps-2`, ...: whole sorted ids, each key within 190
+    characters, at most 20 keys (the engine keeps 20 facts of 200 characters)."""
+    out: dict[str, str] = {}
+    line = ""
+    for cid in sorted(set(ids)):
+        if line and len(line) + 1 + len(cid) > 190:
+            out[f"existing-gaps-{len(out) + 1}"], line = line, ""
+        line = f"{line} {cid}".strip()
+    if line:
+        out[f"existing-gaps-{len(out) + 1}"] = line
+    return dict(list(out.items())[:20])
 
 
 # ---------------------------------------------------------------------------------------------

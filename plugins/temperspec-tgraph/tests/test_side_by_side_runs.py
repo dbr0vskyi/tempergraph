@@ -378,3 +378,102 @@ def test_ts_spec_fresh_is_a_blocker_checked_by_the_outcome_check() -> None:  # A
     served = [c for io in _outcome()["intermediate"].values() for c in io["criteria"]
               if "ts-spec-fresh" in (c.get("serves") or [])]
     assert served == []  # OUT-B16: no unit criterion serves it
+
+
+# -- `ts-traced` after a merge, and the existing gap (SBS-B6, SBS-B7; AC 6, AC 9) --------------------------------
+
+SP = "docs/specs/sp.spec.md"
+
+
+def _sp_spec(count: int = 4, words: dict[int, str] | None = None, extra: str = "",
+             reword: tuple[int, ...] = ()) -> str:
+    words = words or {}
+    out = ["# SP", "", "## Purpose", "", "Holds a few rules.", "", "## Behaviours", ""]
+    for n in range(1, count + 1):
+        out += [f"### SP-B{n} Rule {n}", "", f"WHEN a {words.get(n, 'thing')} {n} happens THE tool SHALL react.", "",
+                f"- GIVEN a {n} WHEN it happens THEN the tool reacts", ""]
+    out += ["## Acceptance criteria", ""]
+    out += [f"- SP-AC{n} (SP-B{n}): Rule {n} {'reworded ' if n in reword else ''}holds" for n in range(1, count + 1)]
+    return "\n".join(out) + "\n" + extra
+
+
+def _sp_repo(tmp_path: Path, spec: str, tests: dict[str, str]) -> tuple[Path, str]:
+    root = tmp_path / "sp"
+    root.mkdir()
+    _git(root, "init", "-q", "-b", "main")
+    _write(root, SP, spec)
+    for path, text in tests.items():
+        _write(root, path, text)
+    _commit(root, "base")
+    _git(root, "checkout", "-q", "-b", "run")
+    return root, _git(root, "rev-parse", "HEAD")
+
+
+def _traced(root: Path, base: str, merged: bool = False) -> tuple[Any, list[Any]]:
+    facts = git_facts(root, base, "main")
+    assert facts is not None
+    if merged:
+        assert facts.own_base and facts.own_base != base
+    ctx = _ctx_of(root, facts)
+    return ctx, checks._traced(ctx, [SP], checks._walk(ctx))  # type: ignore[no-any-return]
+
+
+def test_sbs_ac11_criteria_only_the_base_branch_edited_are_named_by_no_finding(tmp_path: Path) -> None:  # SBS-AC11, AC 6
+    root, base = _sp_repo(tmp_path, _sp_spec(), {"tests/test_t.py": "# SP-AC1\n# SP-AC4\n"})
+    _write(root, SP, _sp_spec(extra="- SP-AC5 (SP-B1): The run added this\n"))
+    _commit(root, "run adds a criterion")
+    _git(root, "checkout", "-q", "main")
+    _write(root, SP, _sp_spec(reword=(2, 3)))
+    _commit(root, "main rewords two criteria")
+    _git(root, "checkout", "-q", "run")
+    _git(root, "merge", "-q", "--no-ff", "-m", "merge main", "main")
+    _, got = _traced(root, base, merged=True)
+    named = " ".join(f"{f.place} {f.message}" for f in got)
+    assert "SP-AC2" not in named and "SP-AC3" not in named
+    assert [f.message.split()[0] for f in got if f.status == "fail"] == ["SP-AC5"]
+    assert not [f for f in got if f.status == "maybe"]
+
+
+def _gap_repo(tmp_path: Path, count: int = 4) -> tuple[Path, str]:
+    root, base = _sp_repo(tmp_path, _sp_spec(count), {"tests/test_a.py": "# SP-AC2\n# SP-AC4\n"})
+    return root, base
+
+
+def test_sbs_ac12_a_criterion_on_a_line_left_alone_that_no_test_names_is_an_existing_gap(tmp_path: Path) -> None:  # SBS-AC12, AC 9
+    root, base = _gap_repo(tmp_path)
+    _write(root, SP, _sp_spec(words={1: "new thing", 2: "new thing"}, extra="- SP-AC5 (SP-B3): Added\n"))
+    _write(root, "tests/test_a.py", "# SP-AC4\n")  # the run took the naming of SP-AC2 out
+    _commit(root, "run")
+    _, got = _traced(root, base)
+    gaps = [f for f in got if f.status == "maybe"]
+    assert [(f.criterion, f.place) for f in gaps] == [("ts-traced", SP)]
+    assert gaps[0].message.split()[0] == "SP-AC1" and "existing gap" in gaps[0].message
+    fails = sorted(f.message.split()[0] for f in got if f.status == "fail")
+    assert fails == ["SP-AC2", "SP-AC5"]  # one a test named at the own base, one the run added
+
+
+def test_sbs_ac12_an_existing_gap_fails_nothing_sends_no_step_and_its_ids_are_facts(tmp_path: Path) -> None:  # SBS-AC12, AC 9
+    root, base = _gap_repo(tmp_path)
+    _write(root, SP, _sp_spec(words={1: "new thing"}))
+    _commit(root, "run rewords behaviour 1")
+    facts = git_facts(root, base, "main")
+    res, _ = run_check(outcome_unit(SPEC).gate, _ctx_of(root, facts))  # type: ignore[arg-type,union-attr]
+    traced = [f for f in res.findings if f.criterion == "ts-traced"]
+    assert [f.status for f in traced] == ["maybe"] and not res.environmental
+    assert "ts-traced" not in {f.criterion for f in res.findings if f.status == "fail"}
+    assert res.facts["existing-gaps-1"] == "SP-AC1"
+
+
+def test_sbs_ac12_the_facts_carry_every_id_whole_within_the_limit_and_the_findings_are_capped(tmp_path: Path) -> None:  # SBS-AC12, AC 9
+    count = 30
+    root, base = _sp_repo(tmp_path, _sp_spec(count), {"tests/test_a.py": "# nothing\n"})
+    _write(root, SP, _sp_spec(count, words={n: "new thing" for n in range(1, count + 1)}))
+    _commit(root, "run rewords every behaviour")
+    facts = git_facts(root, base, "main")
+    res, _ = run_check(outcome_unit(SPEC).gate, _ctx_of(root, facts))  # type: ignore[arg-type,union-attr]
+    keys = sorted(k for k in res.facts if k.startswith("existing-gaps-"))
+    assert len(keys) >= 2 and len(keys) <= 20
+    assert all(len(res.facts[k]) <= 190 for k in keys)
+    ids = [i for k in keys for i in res.facts[k].split()]
+    assert sorted(ids) == sorted(f"SP-AC{n}" for n in range(1, count + 1))
+    assert len([f for f in res.findings if f.criterion == "ts-traced"]) == 12
