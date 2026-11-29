@@ -85,6 +85,18 @@
       "migrate": {"action": "none", "reason": "A fix: nothing for an operator to change."},
       "proof": [],
       "note": "`wait` and `wait --any` now end when their thread's run lock is released, with no later write to the state root needed (DUR-B18)."
+    },
+    {
+      "id": "E0.4.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "improve propose, improve show",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "A fix: a proposal refused `literal` for text it did not add can be proposed again."},
+      "proof": [],
+      "note": "The literal check of a proposal judges only the words its patch adds, and a possessive or contraction apostrophe opens no quote (PLC-B2, LSN-B10). A proposal refused `literal` records `literal_hits` (kind, file, line and length of each hit) and keeps no patch text (PLC-B7, PLC-B8)."
     }
   ]
 }
