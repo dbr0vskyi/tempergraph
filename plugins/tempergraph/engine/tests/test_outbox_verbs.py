@@ -151,8 +151,22 @@ def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, mon
     assert code == 0, err
     assert (doc["sent"], doc["stayed"], doc["dropped"]) == (3, 9, 1) and doc["caller"]
     assert len(host.issues) == 3 and len(entries_of(repo)) == 9
+    code, doc, _ = cli(repo, None, "improve", "outbox", "list")
+    assert code == 0 and len(doc["entries"]) == 9
     code, doc, _ = cli(repo, None, "improve", "outbox", "send")  # the same UTC day: none
     assert code == 0 and (doc["sent"], doc["stayed"]) == (0, 9) and len(host.issues) == 3
+
+
+def test_icap_ac13_send_of_twelve_creates_with_no_old_entry_drops_none(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    _set_cap(3)
+    write_outbox(repo, _creates(12))
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert (doc["sent"], doc["stayed"], doc["dropped"]) == (3, 9, 0)
 
 
 def test_icap_ac13_send_on_an_absent_outbox_prints_zeros_and_writes_nothing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
