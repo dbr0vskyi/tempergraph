@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 6.1: the file exists. Line 45 asserts `CANARY not in loop_text(repo, \"N-1\")` for the environmental FAIL. Lines 50, 53, 56 and 62 assert the causes `tool_access:outside_workspace`, `tool_access:command`, `tool_access:inside_workspace` and `guard:outside_call:Bash`. Line 44 asserts `(\"s\", \"environmental\")`. The row also requires test_detail.py to pass unchanged. The phase note says tes…",
+      "fix": "Find out whether the phase-5 _pause rewrite caused the slowdown. If it did, fix it. If the machine is slow, report it and rerun it on a quiet machine."
+    }
+  ]
+}

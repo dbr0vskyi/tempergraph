@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "session_key": "code.1.step",
+  "kind": "step",
+  "unit": "code",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 121,
+  "peak_context": 112661,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 73049,
+  "files_reread": 8,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 18,
+      "failures": 1,
+      "refused": 2,
+      "duration_s": 3.78
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.177
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 19,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 1099.919
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 6,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.152
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 11,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.53
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.149
+    }
+  },
+  "declared_unused": [],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [
+    {
+      "first_turn": 36,
+      "last_turn": 63,
+      "minutes": 52.2,
+      "tokens": 145
+    },
+    {
+      "first_turn": 71,
+      "last_turn": 102,
+      "minutes": 99.9,
+      "tokens": 115
+    },
+    {
+      "first_turn": 115,
+      "last_turn": 119,
+      "minutes": 30.1,
+      "tokens": 66
+    }
+  ],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 8,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "10b01d26896311d4",
+    "225b9a54322151ec",
+    "59329f32ad4fee78",
+    "5a0da9e83ac45b9f",
+    "679160a076eb00c8",
+    "8071378d6ddda733",
+    "827a068502a07d8d",
+    "8bae9e7d5c847b7b",
+    "aa5a8cbf7844f159",
+    "cd13f7541d3128e5",
+    "d062606cdf226318",
+    "dceaedb534fefd59"
+  ],
+  "_wrote": [
+    "343c6e4e942d346d",
+    "72b804184c45a2c0",
+    "7a5846e82c0bb978",
+    "98f41d67f151406b",
+    "c5e03a0d1f4949c7",
+    "cfd4fd6a31643380"
+  ]
+}

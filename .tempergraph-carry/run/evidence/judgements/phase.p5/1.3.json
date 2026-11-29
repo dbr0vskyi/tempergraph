@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-phs-scope",
+      "evidence": "PARTIAL: Row 5.4a names running-workflows.guide.md. detail.py is row 5.4. gate.py is rows 1.x and 4.5. standins.py is row 3.2. guard.py is row 4.3. nodes.py is rows 2.x, 3.7 and 4.4. tool_access.py is row 3.3. The five test files match rows of phases 1-5. detail-paused.json, documents.ts and run-paused.jsonl are rows 5.5-5.7. stats-live.json, stats-machine.json, stats-projection.json and status.j…",
+      "fix": "Add the four files to the plan's row 5.5-5.7 text, or accept them as by-products of the generator."
+    }
+  ]
+}

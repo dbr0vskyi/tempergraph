@@ -1,0 +1,43 @@
+{"t": 5.258, "n": 1, "ev": "session_started", "session_id": "9ddf8dc7-c18e-47f3-b14f-31bde985936d", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 7.745, "n": 2, "ev": "tool_started", "name": "Bash", "call_id": "toolu_011xw6XBvpUFfL7dfCwD9rPd", "capability": "shell", "subagent": false, "input_summary": "git status --short"}
+{"t": 8.473, "n": 3, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01CuUgMU2B1oqPAfbcctBwtV", "capability": "search", "subagent": false, "input_summary": "^\\| 5\\.|make_fixtures|stats-live|status\\.json"}
+{"t": 8.77, "n": 4, "ev": "tool_finished", "call_id": "toolu_01CuUgMU2B1oqPAfbcctBwtV", "ok": true, "duration_s": 0.298}
+{"t": 9.077, "n": 5, "ev": "tool_finished", "call_id": "toolu_011xw6XBvpUFfL7dfCwD9rPd", "ok": true, "duration_s": 1.333}
+{"n": 7, "ev": "resources", "t": 286347.99, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 229648}
+{"t": 11.022, "n": 7, "ev": "tool_started", "name": "Bash", "call_id": "toolu_018Pn3Sopihg3zwLeP417Nar", "capability": "shell", "subagent": false, "input_summary": "git log --stat -3 --format=%h%x20%s -- plugins/tempergraph-monitor/tests/fixtures"}
+{"t": 12.042, "n": 8, "ev": "tool_finished", "call_id": "toolu_018Pn3Sopihg3zwLeP417Nar", "ok": true, "duration_s": 1.02}
+{"t": 14.367, "n": 9, "ev": "tool_started", "name": "Bash", "call_id": "toolu_017AV45chzDaR4xDLCToJwtY", "capability": "shell", "subagent": false, "input_summary": "git show f76b2ce6 -- plugins/tempergraph-monitor/tests/fixtures/status.json plugins/tempergraph-monitor/tests/fixtures/stats-projection.json"}
+{"t": 15.471, "n": 10, "ev": "tool_finished", "call_id": "toolu_017AV45chzDaR4xDLCToJwtY", "ok": true, "duration_s": 1.104}
+{"t": 18.849, "n": 11, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Hz75kqG35QCAr35YHhbxWe", "capability": "shell", "subagent": false, "input_summary": "git show f76b2ce6^:plugins/tempergraph-monitor/tests/fixtures/status.json"}
+{"t": 19.224, "n": 12, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01TwgQD3oyjpUsTGMeUASx2u", "capability": "shell", "subagent": false, "input_summary": "git show f76b2ce6^:plugins/tempergraph-monitor/tests/fixtures/stats-projection.json"}
+{"t": 19.558, "n": 13, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01W3BL1f1BxcbAzqUwcsAquK", "capability": "shell", "subagent": false, "input_summary": "git show f76b2ce6^:plugins/tempergraph-monitor/tests/fixtures/stats-machine.json"}
+{"n": 15, "ev": "resources", "t": 286358.02, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 246496}
+{"t": 20.053, "n": 15, "ev": "tool_started", "name": "Bash", "call_id": "toolu_012JmdntKgCWxU2cMY8FvhLD", "capability": "shell", "subagent": false, "input_summary": "git show f76b2ce6^:plugins/tempergraph-monitor/tests/fixtures/stats-live.json"}
+{"t": 20.738, "n": 16, "ev": "tool_finished", "call_id": "toolu_01Hz75kqG35QCAr35YHhbxWe", "ok": true, "duration_s": 1.89}
+{"t": 20.867, "n": 17, "ev": "tool_finished", "call_id": "toolu_01TwgQD3oyjpUsTGMeUASx2u", "ok": true, "duration_s": 1.643}
+{"t": 20.936, "n": 18, "ev": "tool_finished", "call_id": "toolu_01W3BL1f1BxcbAzqUwcsAquK", "ok": true, "duration_s": 1.378}
+{"t": 21.528, "n": 19, "ev": "tool_finished", "call_id": "toolu_012JmdntKgCWxU2cMY8FvhLD", "ok": true, "duration_s": 1.475}
+{"t": 26.202, "n": 20, "ev": "text", "last_line": "Restoring the four by-product files to their pre-phase content."}
+{"t": 29.797, "n": 21, "ev": "tool_started", "name": "Write", "call_id": "toolu_016MEdAz3GhwBkqLUShasNNQ", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph-monitor/tests/fixtures/status.json"}
+{"t": 29.982, "n": 22, "ev": "tool_finished", "call_id": "toolu_016MEdAz3GhwBkqLUShasNNQ", "ok": true, "duration_s": 0.185}
+{"n": 24, "ev": "resources", "t": 286368.053, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 248096}
+{"t": 32.969, "n": 24, "ev": "tool_started", "name": "Write", "call_id": "toolu_01QqAq6eqFfzQakJmjbP4dNH", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph-monitor/tests/fixtures/stats-projection.json"}
+{"t": 33.192, "n": 25, "ev": "tool_finished", "call_id": "toolu_01QqAq6eqFfzQakJmjbP4dNH", "ok": true, "duration_s": 0.223}
+{"t": 36.246, "n": 26, "ev": "tool_started", "name": "Write", "call_id": "toolu_01DvYzf5iTN8KEAueWMdkefV", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph-monitor/tests/fixtures/stats-machine.json"}
+{"t": 36.4, "n": 27, "ev": "tool_finished", "call_id": "toolu_01DvYzf5iTN8KEAueWMdkefV", "ok": true, "duration_s": 0.154}
+{"n": 29, "ev": "resources", "t": 286378.088, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 249392}
+{"t": 41.676, "n": 29, "ev": "tool_started", "name": "Write", "call_id": "toolu_01U45MPzHq67c2E1cd3tYQa7", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph-monitor/tests/fixtures/stats-live.json"}
+{"t": 41.798, "n": 30, "ev": "tool_finished", "call_id": "toolu_01U45MPzHq67c2E1cd3tYQa7", "ok": true, "duration_s": 0.122}
+{"t": 44.119, "n": 31, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01RaXAoa4FwFYneyFBbWU9Fc", "capability": "shell", "subagent": false, "input_summary": "git diff --stat"}
+{"t": 44.393, "n": 32, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01N7QjhuhJQGZ9JxgNLZFGLj", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_detail.py -q -n 0"}
+{"t": 45.134, "n": 33, "ev": "tool_finished", "call_id": "toolu_01RaXAoa4FwFYneyFBbWU9Fc", "ok": true, "duration_s": 1.014}
+{"n": 35, "ev": "resources", "t": 286388.122, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 254048}
+{"n": 36, "ev": "resources", "t": 286398.152, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 255040}
+{"n": 37, "ev": "resources", "t": 286408.187, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 255216}
+{"n": 38, "ev": "resources", "t": 286418.224, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 255216}
+{"n": 39, "ev": "resources", "t": 286428.249, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 255216}
+{"n": 40, "ev": "resources", "t": 286438.275, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 255216}
+{"t": 103.992, "n": 40, "ev": "tool_finished", "call_id": "toolu_01N7QjhuhJQGZ9JxgNLZFGLj", "ok": true, "duration_s": 59.599}
+{"t": 108.404, "n": 41, "ev": "text", "last_line": "ARTIFACT phase_note: Ran plugins/tempergraph/engine/tests/test_detail.py (21 passed, incl. test_monitor_fixtures_match_the_engine). Rows 5.1-5.7 and 5.4a were already marked ✓ 2026-11-29; no plan edi…"}
+{"t": 109.224, "n": 42, "ev": "result", "ok": true, "text": "I put the four fixture files the plan doesn't name back to their content from before the phase. Those files are `stats-live.json`, `stats-machine.json`, `stats-projection.json` and `status.json`. The earlier run of `make_fixtures.py` had rewritten them as a side effect, and no row names them. The rewrite also put a machine-local path in `status.json`, and it changed the machine ids and timestamps.\n\nThey now differ from the committed phase, and they match the content before it. I didn't run `git diff` against the pre-phase commit, so I haven't confirmed that. The engine commits them when I end.\n\n`plugins/tempergraph/engine/tests/test_detail.py` passes (21 tests), and that includes `test_monitor_fixtures_match_the_engine`. The plan's marks for rows 5.1 to 5.7 were already in place, so I changed no plan cell. I did not redo the step-7 search of the specs outside the plan's front matter, so I can't name any behaviour this change makes false.\n\nARTIFACT phase_note: Ran plugins/tempergraph/engine/tests/test_detail.py (21 passed, incl. test_monitor_fixtures_match_the_engine). Rows 5.1-5.7 and 5.4a were already marked ✓ 2026-11-29; no plan edit this visit. Fixed the scope finding: restored stats-live.json, stats-machine.json, stats-projection.json and status.json (by-products of make_fixtures.py, named by no row) to their pre-phase content, so only the three fixtures of rows 5.5-5.7 differ from the phase start. Step 7 spec search not redone. Deviations: none.", "subtype": "success", "is_error": false, "session_id": "9ddf8dc7-c18e-47f3-b14f-31bde985936d"}
+{"n": 43, "ev": "resources", "t": 286448.306, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 255600}
