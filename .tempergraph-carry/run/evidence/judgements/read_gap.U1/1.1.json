@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: batch-queue/tasks/i291.md:17 quote: \"An existing gap: a criterion on a line the run neither added nor reworded, named by no running test at the own base and by none at the head. It is a warning of `ts-traced`, never a failure.\" rsrch.md:103 read: only \"temperspec's existing gap mechanism\" (the `existing behaviour` gap kind), so it does not define the term; the claim that no other documen…",
+      "fix": "Open U1 with a clean Answered: (definition at i291.md:17 and 29-30) and keep the any-test-file versus changed-files question as a separate Not answered:; complete the cut-off G3 text."
+    }
+  ]
+}

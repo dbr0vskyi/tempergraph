@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: The rules read as general rules of their capability. Some scenarios copy the task's fixture counts. WSP-B24 line 163 has 'two files… three other files'. SBS-B5 line 60 has 'one code file… a spec, a decision record and three code files'. SBS-B6 line 68 has 'two criteria', copied from the i101 shape. The counts could be replaced by illustrative values without loss.",
+      "fix": "Use illustrative wording such as 'some files' or 'a criterion' in these scenarios, and keep the exact counts only in the acceptance criteria that the task fixes."
+    }
+  ]
+}

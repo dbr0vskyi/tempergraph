@@ -1,0 +1,38 @@
+{"t": 1.822, "n": 1, "ev": "session_started", "session_id": "86ebe286-727c-4433-b28a-0d4ef02e626b", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 3.383, "n": 2, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EZ2Y8jGXt49vAMpyF6rKmL", "capability": "search", "subagent": false, "input_summary": "Phase 3|^\\| .*p3|3\\.\\d"}
+{"t": 3.469, "n": 3, "ev": "tool_finished", "call_id": "toolu_01EZ2Y8jGXt49vAMpyF6rKmL", "ok": true, "duration_s": 0.086}
+{"t": 4.73, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_015tCtnfHsiiEoib5Jk7xXS2", "capability": "read", "subagent": false, "input_summary": "docs/plans/i291.plan.md"}
+{"t": 4.762, "n": 5, "ev": "tool_finished", "call_id": "toolu_015tCtnfHsiiEoib5Jk7xXS2", "ok": true, "duration_s": 0.032}
+{"t": 5.229, "n": 6, "ev": "tool_started", "name": "Glob", "call_id": "toolu_017JwpPVK1zfGvSz48Va5NAL", "capability": "list", "subagent": false, "input_summary": "."}
+{"t": 5.27, "n": 7, "ev": "tool_finished", "call_id": "toolu_017JwpPVK1zfGvSz48Va5NAL", "ok": true, "duration_s": 0.041}
+{"t": 6.478, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_01YL2FuaHqEtD33aHssagirm", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/data/changelog/0.4.0.json"}
+{"t": 6.501, "n": 9, "ev": "tool_finished", "call_id": "toolu_01YL2FuaHqEtD33aHssagirm", "ok": true, "duration_s": 0.023}
+{"t": 7.443, "n": 10, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01NpLud76teqZhLww6REnWYn", "capability": "search", "subagent": false, "input_summary": "0\\.4\\.0"}
+{"t": 7.467, "n": 11, "ev": "tool_finished", "call_id": "toolu_01NpLud76teqZhLww6REnWYn", "ok": true, "duration_s": 0.024}
+{"t": 7.872, "n": 12, "ev": "tool_started", "name": "Read", "call_id": "toolu_01TLC7wE4QNyvpG4rz1nB7Nr", "capability": "read", "subagent": false, "input_summary": "docs/plans/i291.plan.md"}
+{"t": 7.896, "n": 13, "ev": "tool_finished", "call_id": "toolu_01TLC7wE4QNyvpG4rz1nB7Nr", "ok": true, "duration_s": 0.025}
+{"t": 8.677, "n": 14, "ev": "text", "last_line": "Status is already in-progress. Now the edits."}
+{"t": 9.373, "n": 15, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01X3ta8uqWccKCJfgAUCTkEQ", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/.claude-plugin/plugin.json"}
+{"t": 9.431, "n": 16, "ev": "tool_finished", "call_id": "toolu_01X3ta8uqWccKCJfgAUCTkEQ", "ok": true, "duration_s": 0.057}
+{"n": 18, "ev": "resources", "t": 351385.761, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 225184}
+{"t": 10.04, "n": 18, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01D4fGUnwmeDCY4H3T6vj4vd", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/pyproject.toml"}
+{"t": 10.101, "n": 19, "ev": "tool_finished", "call_id": "toolu_01D4fGUnwmeDCY4H3T6vj4vd", "ok": true, "duration_s": 0.061}
+{"t": 10.804, "n": 20, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01PrJGkmXUqus3A4xPsTL4ys", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/constants.py"}
+{"t": 10.844, "n": 21, "ev": "tool_finished", "call_id": "toolu_01PrJGkmXUqus3A4xPsTL4ys", "ok": true, "duration_s": 0.04}
+{"t": 11.539, "n": 22, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01AS34dfgTHKYdmRtSVvzuin", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/data/release.json"}
+{"t": 11.591, "n": 23, "ev": "tool_finished", "call_id": "toolu_01AS34dfgTHKYdmRtSVvzuin", "ok": true, "duration_s": 0.052}
+{"t": 13.029, "n": 24, "ev": "tool_started", "name": "Write", "call_id": "toolu_011jRRz3JinobN4Uij9eEYpx", "capability": "write", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/data/changelog/0.5.0.json"}
+{"t": 13.065, "n": 25, "ev": "tool_finished", "call_id": "toolu_011jRRz3JinobN4Uij9eEYpx", "ok": true, "duration_s": 0.035}
+{"t": 13.838, "n": 26, "ev": "text", "last_line": "Phase has no test rows; run the named test file."}
+{"t": 14.185, "n": 27, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01EjEjiqXHKp9ubkAhVKrkzr", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_version_places.py -q -n 0"}
+{"t": 15.921, "n": 28, "ev": "tool_finished", "call_id": "toolu_01EjEjiqXHKp9ubkAhVKrkzr", "ok": false, "duration_s": 1.736}
+{"t": 17.714, "n": 29, "ev": "text", "last_line": "The three failures are the package stamps. The plan says the regeneration writes those, so they are outside this phase. I'll mark the rows."}
+{"n": 31, "ev": "resources", "t": 351395.769, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 233024}
+{"t": 20.219, "n": 31, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Kbd5wUVqp3PEBJ2vmMMNiJ", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i291.plan.md"}
+{"t": 20.244, "n": 32, "ev": "tool_finished", "call_id": "toolu_01Kbd5wUVqp3PEBJ2vmMMNiJ", "ok": true, "duration_s": 0.025}
+{"t": 20.983, "n": 33, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0114VY5f8eYSAUfJJGQRaUqk", "capability": "search", "subagent": false, "input_summary": "^\\| 3\\.5 .*\\(WSP-B23, WSP-B24, SCR-B11\\) \\|$"}
+{"t": 21.01, "n": 34, "ev": "tool_finished", "call_id": "toolu_0114VY5f8eYSAUfJJGQRaUqk", "ok": true, "duration_s": 0.026}
+{"t": 23.231, "n": 35, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01VN26hfuvbAg8DiSTinbNTo", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i291.plan.md"}
+{"t": 23.266, "n": 36, "ev": "tool_finished", "call_id": "toolu_01VN26hfuvbAg8DiSTinbNTo", "ok": true, "duration_s": 0.035}
+{"t": 27.291, "n": 37, "ev": "text", "last_line": "ARTIFACT phase_note: Rows 3.1-3.5 built and marked. Ran tests/test_version_places.py (-n 0): 18 passed, 3 failed — test_a_package_is_stamped_on_the_new_engine for temperspec-tgraph, release-notes-tgr…"}
+{"t": 27.737, "n": 38, "ev": "result", "ok": true, "text": "Phase 3 is built and rows 3.1 to 3.5 are marked ✓ 2026-11-29. `tests/test_version_places.py` has 3 failures, so it does not pass yet.\n\n- **Version edits:** `pyproject.toml`, `constants.py`, `release.json` and the plugin's `plugin.json` now state 0.5.0.\n- **Change note:** I added `data/changelog/0.5.0.json` with entry `E0.5.0-1` (kind `added`, surface `declaration`, subject `check context git.own_base`).\n- **Test run:** the phase has no test rows. I ran `tests/test_version_places.py` with `-n 0`: 18 passed, 3 failed.\n- **The failures:** all three are `test_a_package_is_stamped_on_the_new_engine`, for `temperspec-tgraph`, `release-notes-tgraph` and `doc-refresh-tgraph`. Each stamp still says `0.4.0`. The plan assigns the stamps to the regeneration, which no row of this phase covers, so I left them.\n- **Plan table:** rows 3.1 to 3.5 had no Completed cell, so I appended it to each. The plan's status was already `in-progress`.\n\nARTIFACT phase_note: Rows 3.1-3.5 built and marked. Ran tests/test_version_places.py (-n 0): 18 passed, 3 failed — test_a_package_is_stamped_on_the_new_engine for temperspec-tgraph, release-notes-tgraph and doc-refresh-tgraph, because their stamp.json still says engine 0.4.0; the plan says the regeneration writes the stamps (no row in this phase). Deviation: the phase rows had no Completed cell in the table, so I appended it to each row. No spec check beyond that; none otherwise.", "subtype": "success", "is_error": false, "session_id": "86ebe286-727c-4433-b28a-0d4ef02e626b"}
