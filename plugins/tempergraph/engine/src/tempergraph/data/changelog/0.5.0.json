@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.5.0",
+  "entries": [
+    {
+      "id": "E0.5.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "check context git.own_base",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "A check and a script's callable read `git.own_base`, the commit the run's own change is measured from (`git.base` when no base branch was merged); `git.changed_paths` is measured from it (WSP-B23, WSP-B24, SCR-B11)."
+    }
+  ]
+}
