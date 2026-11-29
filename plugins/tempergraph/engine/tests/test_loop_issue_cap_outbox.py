@@ -152,6 +152,56 @@ class RefusingHost(MemoryCodeHost):
         raise CodeHostError("refused")
 
 
+def kept_for_cap(host: MemoryCodeHost, box: Outbox) -> tuple[dict[str, Any], list[str]]:
+    """cause_0 is sent and cause_1 is kept for the cap of 1; returns the kept entry and its marker lines."""
+    filing.file(causes(2), host, box, issue_cap=1, now=NOW)
+    (entry,) = box.entries()
+    assert entry["capped"] is True and entry["fingerprint"] == f"{1:016x}"
+    lines = [ln for ln in entry["body"].splitlines() if ln.startswith("<!-- tempergraph:")]
+    return entry, lines
+
+
+def put_back(box: Outbox, first: dict[str, Any]) -> None:
+    (kept,) = box.entries()
+    assert kept["op"] == "create" and "capped" not in kept and kept["queued_at"] == first["queued_at"]
+
+
+def test_icap_ac10_a_refused_comment_of_a_kept_create_goes_back_without_the_mark(tmp_path: Path) -> None:  # ICAP-AC10
+    host, box = RefusingHost(clock=lambda: NOW), Outbox.at(tmp_path)
+    first, lines = kept_for_cap(host, box)
+    host.create(REPO, "someone's", "\n".join(lines), [LOOP_LABEL])  # the cause now has an open issue
+    res = filing.file([], host, box, issue_cap=1, now=NOW)
+    assert not [r for r in res if r["op"] in ("capped", "commented")]
+    put_back(box, first)
+
+
+def test_icap_ac10_an_unreadable_binding_puts_a_kept_create_back_without_the_mark(tmp_path: Path) -> None:  # ICAP-AC10
+    host, box = MemoryCodeHost(clock=lambda: NOW), Outbox.at(tmp_path)
+    first, lines = kept_for_cap(host, box)
+    host.create(REPO, "old", "\n".join(lines), [LOOP_LABEL])
+    n = len(host.issues)
+    host.issues[-1]["created_at"] = (NOW - timedelta(days=40)).isoformat()
+    host.add_comment(REPO, n, "duplicate of #1", "person", (NOW - timedelta(days=39)).isoformat())
+    host.close(REPO, n, "duplicate", (NOW - timedelta(days=31)).isoformat())
+    host.fail_comments = 2
+    res = filing.file([], host, box, issue_cap=1, now=NOW)
+    assert not [r for r in res if r["op"] in ("capped", "redelivered", "commented")]
+    put_back(box, first)
+
+
+def test_icap_ac10_a_refused_comment_on_a_bound_target_puts_a_kept_create_back_without_the_mark(tmp_path: Path) -> None:  # ICAP-AC10
+    host, box = RefusingHost(clock=lambda: NOW), Outbox.at(tmp_path)
+    first, lines = kept_for_cap(host, box)
+    host.create(REPO, "old", "\n".join(lines), [LOOP_LABEL])
+    n = len(host.issues)
+    host.issues[-1]["created_at"] = (NOW - timedelta(days=40)).isoformat()
+    host.add_comment(REPO, n, "duplicate of #1", "person", (NOW - timedelta(days=39)).isoformat())
+    host.close(REPO, n, "duplicate", (NOW - timedelta(days=31)).isoformat())
+    res = filing.file([], host, box, issue_cap=1, now=NOW)
+    assert not [r for r in res if r["op"] in ("capped", "commented")]
+    put_back(box, first)
+
+
 def test_icap_ac9_a_refused_comment_goes_back_without_a_capped_mark(tmp_path: Path) -> None:  # ICAP-AC9; AC 7
     host, box = RefusingHost(clock=lambda: NOW), Outbox.at(tmp_path)
     filing.file(causes(1), host, box, issue_cap=3, now=NOW)

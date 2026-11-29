@@ -700,10 +700,15 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
     try:
         url = _deliver(host, c)
     except CodeHostError:
-        outbox.add(p)
+        outbox.add(_unmarked(p))  # ICAP-B10: a refused delivery is not a cap keep
         return
     sent_now[ident] = sent_now.get(ident, 0) + 1
     results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
+
+
+def _unmarked(p: Mapping[str, Any]) -> dict[str, Any]:
+    """ICAP-B10: the entry as it goes back when its latest attempt was not kept for the cap."""
+    return {k: v for k, v in p.items() if k != "capped"}
 
 
 def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[dict[str, Any]], now: datetime,
@@ -742,7 +747,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                 try:
                     url = _deliver(host, c)
                 except CodeHostError:
-                    outbox.add(p)
+                    outbox.add(_unmarked(p))
                     return
                 sent_now[ident] = sent_now.get(ident, 0) + 1
                 results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
@@ -758,7 +763,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                     and isinstance(last.get("number"), int)):  # BND-B11: a bound cause's waiting create
                 got = bindings.learn(host, repo, key, last, outbox.path.parent, now)
                 if got.state == "unreadable":
-                    outbox.add(p)  # back with its queue time; it expires by ISS-B18
+                    outbox.add(_unmarked(p))  # back with its queue time; it expires by ISS-B18
                     return
                 if got.state == "bound":
                     if got.learned:
