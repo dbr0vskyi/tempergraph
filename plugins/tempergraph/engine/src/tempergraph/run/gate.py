@@ -271,11 +271,11 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
     del s
     item = ((state.get("attempts") or {}).get(unit) or {}).get("item")  # a map's item in hand (MAP-B8, MAP-B9, MAP-B10)
     at = (mapping.item_in_hand(state) or {}).get("slot")  # an item of a concurrent map: its pause is addressed by slot
-    held = list(blockers or [])  # HUM-B22: at most BLOCKERS_SHOWN, each text field scrubbed and cut
+    listed = list(blockers or [])  # HUM-B22: at most BLOCKERS_SHOWN, each text field scrubbed and cut
     shown = [{k: (clip(v, BLOCKER_CHARS) if k in BLOCKER_TEXT and isinstance(v, str) else v) for k, v in dict(b).items()}
-             for b in held[:BLOCKERS_SHOWN]]
+             for b in listed[:BLOCKERS_SHOWN]]
     out = {"kind": kind, "unit": unit, "item": item, "reason": reason, "artifacts": arts, "rubric": rubric,
-           "blockers": shown, "blockers_left_out": max(0, len(held) - BLOCKERS_SHOWN), "decisions": words, "workspace": ws.get("path"),
+           "blockers": shown, "blockers_left_out": max(0, len(listed) - BLOCKERS_SHOWN), "decisions": words, "workspace": ws.get("path"),
            "resume": resume_command(spec, task_id, words, at)}
     if at:
         out["slot"] = at
