@@ -200,3 +200,10 @@ Pull request #138 is merged into `main` (`de9502d8`, stage 1). Work continues on
 - At most 3 runs at once, and at most 2 of them in the code step.
 - #196 binds a cause to the first target a closing comment names, and matches "duplicate of #N" loosely.
 - i204 is blocked by #205 part 2, reproduced live on 2026-11-27. The fix is prepared on the branch `fix/205-part2`.
+
+## Fourth session (2026-11-28)
+
+- **The hold on the loop's filing is now a declared dry run (a shadow hold).** The temperspec package no longer declares `improvement.autonomy: record` in `tempergraph.json`; its `Workflow` declares `loop_dry_run=True` (`plugins/temperspec-tgraph/workflow/temperspec/__init__.py`, the run setting of #208). A final exit of a thread files nothing (no create, no comment) and writes a `would_file` record with the title of each finding it would have filed; `status` and the loop's summary show `filing: dry_run` from the source `workflow`. `--dry-run` changes nothing, only an explicit `--no-dry-run` files for one thread, and `loop_autonomy` or `TEMPERGRAPH_AUTONOMY` at `record` still holds everything (no `would_file` record then). `plugins/temperspec-tgraph/tests/test_loop_filing_hold.py` proves each case on a code host in memory. This replaces the line of the third session that says the workflow declares `record`.
+- **The bar for turning filing on (agreed with the owner).** Over 20 or more consecutive would-be creates (`would_file` records), at least 70% are actionable and at most 10% are misleading or noise. Until the records show that, the declaration stays and nothing is filed.
+- **The two held outbox files must never be restored.** The filings they hold were refused while the hold was in force and were not deduplicated since; a filing that is not a dry run would send them all. They stay out of every state root.
+- i166e (#166) is merged into the trunk with four fix-up commits: the `ts-exp-tests` criterion as one clause, a moved file passing the code and phase gates, the removal script checking each row itself, and a fixture run through the package's own gates.
