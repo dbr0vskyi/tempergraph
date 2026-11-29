@@ -303,6 +303,10 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         out["decisions"] = ["answer:decision=<option>", "retry", "stop"]
         out["options"] = council_options(state, unit)
         out["resume"] = f"tempergraph resume {spec.name} {task_id} --decision answer:decision=<option> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    if reason.startswith("guard:"):  # HUM-B23: what broke the guard, never a command text
+        facts = ((state.get("judgements") or {}).get(unit) or {}).get("guard_facts")
+        if facts:
+            out["guard"] = dict(facts)
     if reason == "tool_access":  # each refused or missing name and what fixes it (RST-B28, RST-B29, RST-B30)
         out["tool_access"] = list((((state.get("attempts") or {}).get(unit) or {}).get("tool_access")) or [])
     if reason == "check_repeat":  # BUD-B16: the failing findings the check returned twice in a row
