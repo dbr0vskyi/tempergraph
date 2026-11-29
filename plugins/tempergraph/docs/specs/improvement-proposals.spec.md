@@ -10,6 +10,7 @@ The second half of the self-improvement loop. [SIL](self-improvement.spec.md) tu
 - `improvement-data.spec.md`: improvement data requirements
 - `lifecycle-and-evals.spec.md`: live judge scoring (LIF-B15)
 - `promotion-check.spec.md`: window (PRO-B8)
+- `proposal-literal-check.spec.md`: the literals a patch may not add and where a refusal says it hit
 - `run-outcome.spec.md`: run-level good outcome
 - `run-settings-and-overrides.spec.md`: run keys (RST-B20)
 - `self-improvement.spec.md`: measurement writes nothing (SIL-B5); final exits (SIL-B9); code host unreachable (SIL-B19)
@@ -40,7 +41,7 @@ WHEN a proposal is recorded THE engine SHALL write `improve/proposals/<id>.json`
 
 ### PRP-B14 Change classes
 
-WHEN a patch is classified THE engine SHALL load the workflow before and after it from a scratch copy and compare them by meaning, so a reformatted or reordered file is classified by what changed and a patch with no change in meaning is refused `no_change`: producer classes `prompt` (a step's template text or tools block), `standard` (a file the package declares in `step_files`, [PKG-B13](workflow-package.spec.md), whose added lines the literals check of PRP-B3 reads too; a changed file the package does not declare is no class), `lessons` ([LSN](workflow-lessons.spec.md)), `limits` (timeout, retry budget or idle limit), `model` (alias or executor), `tools` (declared tools, MCP tools, skills or command prefixes) and `flow` (a route arm, a split into passes, a new unit); grader classes `brief`, `criterion` (text, a new criterion, a method), `check` (code or declared commands), `judge_model`, `outcome` (the outcome file, a verifier moved up the ladder with its evidence, [OUT](run-outcome.spec.md)) and `weakening` (a criterion removed, a severity lowered from blocker, a verifier moved down the ladder, a check that passes on a fixture where it failed before, a judge view set widened, or a budget raised above 2×).
+WHEN a patch is classified THE engine SHALL load the workflow before and after it from a scratch copy and compare them by meaning, so a reformatted or reordered file is classified by what changed and a patch with no change in meaning is refused `no_change`: producer classes `prompt` (a step's template text or tools block), `standard` (a file the package declares in `step_files`, [PKG-B13](workflow-package.spec.md), whose added words the literals check of PRP-B3 reads too; a changed file the package does not declare is no class), `lessons` ([LSN](workflow-lessons.spec.md)), `limits` (timeout, retry budget or idle limit), `model` (alias or executor), `tools` (declared tools, MCP tools, skills or command prefixes) and `flow` (a route arm, a split into passes, a new unit); grader classes `brief`, `criterion` (text, a new criterion, a method), `check` (code or declared commands), `judge_model`, `outcome` (the outcome file, a verifier moved up the ladder with its evidence, [OUT](run-outcome.spec.md)) and `weakening` (a criterion removed, a severity lowered from blocker, a verifier moved down the ladder, a check that passes on a fixture where it failed before, a judge view set widened, or a budget raised above 2×).
 
 - GIVEN a weakening hidden in a reordered file WHEN classified THEN `weakening` is set
 - GIVEN a package that declares `standards/*.md` in `step_files` WHEN a patch adds a sentence to `standards/notes.md` THEN it is class `standard` on the producer side, and WHEN the same sentence goes to an undeclared file THEN it is refused `no_change`
@@ -65,11 +66,11 @@ WHEN a patch that lowers a criterion from blocker to warning is classified THE e
 - GIVEN a proposer patch with `criterion` and `weakening` WHEN classified THEN it is refused `weakening`
 - GIVEN a person's patch with `criterion` and `weakening` WHEN classified THEN it is drafted and labelled
 
-### PRP-B3 No request literals
+### PRP-B3 No literals in added text
 
-WHEN a patch adds a ticket id, a URL or a run's request words to a prompt or lesson THE engine SHALL fail the literals check of prompt lint ([LIF](lifecycle-and-evals.spec.md)) and refuse the proposal with `literal`.
+WHEN a patch adds a literal that the [literal check](proposal-literal-check.spec.md) finds THE engine SHALL refuse the proposal with `literal`.
 
-- GIVEN a lesson naming `PROJ-123` WHEN classified THEN it is refused `literal`
+- GIVEN a patch that adds `PROJ-123` to a template WHEN it is classified THEN the proposal is refused `literal`
 
 ### PRP-B16 Other refusals
 

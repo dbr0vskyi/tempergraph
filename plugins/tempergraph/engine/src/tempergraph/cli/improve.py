@@ -365,8 +365,12 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             else:
                 name = a.executor or spec.default_executor
                 rec = prp.propose(root, spec, cl, env.registry.get(name))
-            _out(env, a, rec, f"proposal {rec['proposal_id']}: {rec['state']}"
-                 + (f" ({rec['refusal']})" if rec.get("refusal") else "") + f", classes {rec.get('classes')}")
+            line = (f"proposal {rec['proposal_id']}: {rec['state']}"
+                    + (f" ({rec['refusal']})" if rec.get("refusal") else "") + f", classes {rec.get('classes')}")
+            if rec.get("refusal") == "literal" and rec.get("literal_hits"):  # PLC-B9: where each hit is, no text
+                line += "\n" + "; ".join(f"{h['kind']} {h['file']} line {h['line']} length {h['length']}"
+                                         for h in rec["literal_hits"])
+            _out(env, a, rec, line)
             return 0 if rec["state"] != "refused" else 2
         if a.action == "trial":
             from tempergraph.store.layout import outside_git
