@@ -445,15 +445,15 @@ def test_a_reason_the_loop_does_not_read_changes_nothing(tmp_path: Path, reason:
     assert "regression" not in host.issues[1]["body"].lower() and "note" not in res
 
 
-def test_a_failed_search_of_closed_issues_files_a_plain_issue(tmp_path: Path) -> None:  # ISS-AC6; AC 1, AC 3
+def test_a_failed_search_of_closed_issues_keeps_the_create(tmp_path: Path) -> None:  # ISS-AC6, ICAP-AC7; AC 1, AC 3
     host = closed_issue(tmp_path, "completed", 3)
     host.fail_closed = 2
     res = again(host, tmp_path)
-    assert res["op"] == "filed" and res["note"] == "closed_search_failed" and len(host.issues) == 2
-    assert "regression" not in host.issues[1]["body"].lower()
-    host = closed_issue(tmp_path, "not_planned", 10)
+    assert res["op"] == "capped" and res["note"] == "count_unreadable" and len(host.issues) == 1
+    assert len(Outbox.at(tmp_path).entries()) == 1
+    host = closed_issue(tmp_path / "once", "not_planned", 10)
     host.fail_closed = 1  # one failure: retried, then the close reason applies
-    assert again(host, tmp_path)["op"] == "muted" and len(host.issues) == 1
+    assert again(host, tmp_path / "once")["op"] == "muted" and len(host.issues) == 1
 
 
 def test_a_failed_search_of_open_issues_reads_no_closed_issue(tmp_path: Path) -> None:  # ISS-AC6, SIL-B2; AC 1, AC 3
@@ -461,14 +461,16 @@ def test_a_failed_search_of_open_issues_reads_no_closed_issue(tmp_path: Path) ->
     host.fail_search = 2
     host.fail_closed = 5  # would be consumed if the closed read ran
     res = again(host, tmp_path)
-    assert res["op"] == "filed" and res["note"] == "search_failed" and host.fail_closed == 5
+    assert res["op"] == "capped" and res["note"] == "count_unreadable" and host.fail_closed == 5
+    assert len(host.issues) == 1  # ISS-B6: the create is kept, not sent
 
 
-def test_a_dry_run_and_the_outbox_are_unchanged(tmp_path: Path) -> None:  # ISS-AC6, SIL-B6, SIL-B19; AC 1, AC 3
+def test_a_dry_run_and_the_outbox_are_unchanged(tmp_path: Path) -> None:  # ISS-AC6, ICAP-AC11, SIL-B6, SIL-B19; AC 1, AC 3
     host = closed_issue(tmp_path, "not_planned", 10)
-    host.fail_closed = 9
+    host.fail_closed = 9  # a dry run reads the closed list for the count (ICAP-B11)
     (res,) = filed(host, tmp_path, dry_run=True, now=NOW)
-    assert res["op"] == "would_file" and host.fail_closed == 9 and len(host.issues) == 1
+    assert res["op"] == "would_file" and res["capped"] is True and "count_unreadable" in res["note"]
+    assert len(host.issues) == 1
     host = closed_issue(tmp_path, "completed", 10)
     box = Outbox.at(tmp_path / "box")
     flaky = FlakyCreate(issues=host.issues, fail_create=True)

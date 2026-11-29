@@ -210,6 +210,7 @@ CATALOG: dict[str, Entry] = {
     "loop_model": Entry(RUN, _alias, "medium"),  # the alias of the loop's own sessions (SIL-B11)
     # an operator's hold: lowers the loop's autonomy, read again at each final exit, no default (PRP-B31)
     "loop_autonomy": Entry(RUN, _choice("record", "file", "propose", "trial")),
+    "loop_issue_cap": Entry(RUN, _int(0, 50), 3),  # new loop issues per repository and UTC day (ICAP-B1)
     "loop_effort": Entry(RUN, _choice("low", "medium", "high", "xhigh", "max"), "max"),  # their effort (SIL-B17)
     "auto_reopen": Entry(RUN, _int(0, 10), 0),
     "workspace": Entry(RUN, _choice("auto", "in_place", "worktree"), "auto"),

@@ -107,4 +107,118 @@ def test_cli_ac15_the_help_names_list_and_clear(repo: Path, capsys: pytest.Captu
     capsys.readouterr()
     cli(repo, None, "improve", "outbox", "--help")
     text = capsys.readouterr().out
-    assert "list" in text and "clear" in text
+    assert "list" in text and "clear" in text and "send" in text
+
+
+def test_icap_ac10_list_marks_an_entry_kept_for_the_cap_and_no_other(repo: Path) -> None:  # ICAP-AC10
+    write_outbox(repo, [
+        {"op": "create", "repo": "acme/notes", "title": "t", "body": "b", "fingerprint": "f1", "queued_at": _ago(1),
+         "capped": True},
+        {"op": "comment", "repo": "acme/notes", "number": 7, "body": "c", "fingerprint": "f2", "queued_at": _ago(2)},
+    ])
+    before = hash_tree(state_root_path(repo))
+    got = entries_of(repo)
+    create = next(e for e in got if e["op"] == "create")
+    comment = next(e for e in got if e["op"] == "comment")
+    assert create["capped"] is True and "capped" not in comment
+    assert hash_tree(state_root_path(repo)) == before
+
+
+def test_icap_ac10_a_refused_delivery_puts_a_kept_create_back_and_the_listing_drops_the_mark(
+    repo: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:  # ICAP-AC10
+    from tempergraph.improve import filing
+    from tempergraph.improve.codehost import LOOP_LABEL, CodeHostError, MemoryCodeHost
+    from tempergraph.improve.filing import Outbox, decide
+
+    from .test_filing import friction
+
+    class Refusing(MemoryCodeHost):
+        refuse = False
+
+        def comment(self, repo: str, number: int, body: str) -> str:
+            if self.refuse:
+                raise CodeHostError("refused")
+            return super().comment(repo, number, body)
+
+    now = datetime.now(UTC)
+    host = Refusing(clock=lambda: now)
+    box = Outbox.at(state_root_path(repo))
+    found = [decide(friction(cause=f"cause_{i}", fingerprint=f"{i:016x}"), [], "team/notes") for i in range(2)]
+    filing.file(found, host, box, issue_cap=1, now=now)  # cause_0 is sent, cause_1 is kept for the cap
+    (kept,) = box.entries()
+    assert kept["capped"] is True
+    assert [e.get("capped") for e in entries_of(repo)] == [True]
+    lines = [ln for ln in kept["body"].splitlines() if ln.startswith("<!-- tempergraph:")]
+    host.create("team/notes", "someone's", "\n".join(lines), [LOOP_LABEL])  # the cause now has an open issue
+    host.refuse = True
+    filing.file([], host, box, issue_cap=1, now=now)
+    (back,) = entries_of(repo)
+    assert back["op"] == "create" and "capped" not in back
+
+
+def _creates(n: int, *, old: int = 0) -> list[dict]:
+    rows = [{"op": "create", "repo": "acme/notes", "title": f"loop: cause {i}", "body": f"body {i}",
+             "fingerprint": f"fp{i:02d}", "queued_at": _ago(1 + i / 100)} for i in range(n)]
+    rows += [{"op": "create", "repo": "acme/notes", "title": f"loop: old {i}", "body": "x", "fingerprint": f"old{i}",
+              "queued_at": _ago(31)} for i in range(old)]
+    return rows
+
+
+def _set_cap(cap: int) -> None:
+    from tempergraph.store.layout import home_path
+
+    path = home_path() / "config" / "settings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.loop_issue_cap": cap}}), encoding="utf-8")
+
+
+def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    _set_cap(3)
+    write_outbox(repo, _creates(12, old=1))
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert (doc["sent"], doc["stayed"], doc["dropped"]) == (3, 9, 1) and doc["caller"]
+    assert len(host.issues) == 3 and len(entries_of(repo)) == 9
+    code, doc, _ = cli(repo, None, "improve", "outbox", "list")
+    assert code == 0 and len(doc["entries"]) == 9
+    code, doc, _ = cli(repo, None, "improve", "outbox", "send")  # the same UTC day: none
+    assert code == 0 and (doc["sent"], doc["stayed"]) == (0, 9) and len(host.issues) == 3
+
+
+def test_icap_ac13_send_of_twelve_creates_with_no_old_entry_drops_none(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    _set_cap(3)
+    write_outbox(repo, _creates(12))
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert (doc["sent"], doc["stayed"], doc["dropped"]) == (3, 9, 0)
+
+
+def test_icap_ac13_send_on_an_absent_outbox_prints_zeros_and_writes_nothing(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: MemoryCodeHost())
+    root = state_root_path(repo)
+    before = hash_tree(root)
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert (doc["sent"], doc["stayed"], doc["dropped"]) == (0, 0, 0)
+    assert hash_tree(root) == before
+
+
+def test_icap_ac13_send_with_a_down_host_exits_zero_and_keeps_every_entry(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: MemoryCodeHost(down=True))
+    write_outbox(repo, _creates(4))
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert doc["sent"] == 0 and doc["stayed"] == 4 and len(entries_of(repo)) == 4

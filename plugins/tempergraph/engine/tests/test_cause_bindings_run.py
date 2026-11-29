@@ -71,6 +71,7 @@ def seed(host: MemoryCodeHost, comments: list[tuple[str, str]], closed_days_ago:
     for k in range(people if not host.issues else 0):
         host.create(REPO, f"person's issue {k}", "body", ["bug"])
     host.create(REPO, f"[loop] demo: {cause}", f"{filing._cause_line(key_of(cause))}\nbody", [LOOP_LABEL])
+    host.issues[-1]["created_at"] = iso(40)  # opened long before the exits: it is no part of the day's count (ICAP-B4)
     n = len(host.issues)
     for i, (kind, text) in enumerate(comments):
         host.add_comment(REPO, n, text, kind, iso(40 - i))
@@ -173,11 +174,13 @@ def test_a_read_that_fails_once_is_retried(tmp_path: Path, monkeypatch: pytest.M
     assert [r["op"] for r in results] == ["commented"] and [c["number"] for c in host.comments] == [1]
 
 
-def test_a_failed_closed_read_still_opens_an_issue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # BND-AC4
+def test_a_failed_closed_read_keeps_the_create(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # BND-AC4, ISS-AC6
     host = MemoryCodeHost(fail_closed=2)
     seed(host, [("person", "duplicate of #1")], closed_days_ago=10)
+    issues = len(host.issues)
     results, _ = run_one(tmp_path, monkeypatch, host)
-    assert [r["op"] for r in results] == ["filed"] and results[0]["note"] == "closed_search_failed"
+    assert [r["op"] for r in results] == ["capped"] and results[0]["note"] == "count_unreadable"
+    assert len(host.issues) == issues
 
 
 class NoBindingReads(MemoryCodeHost):

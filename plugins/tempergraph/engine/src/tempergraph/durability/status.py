@@ -197,6 +197,7 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
 
         newest = loop_summary.thread_newest(state_root, spec.name, split_thread(tid)[1]) or {}
         r.update({k: newest[k] for k in ("filing", "filing_source") if newest.get(k)})
+        r.update({k: newest[k] for k in ("capped", "issue_cap") if newest.get(k) is not None})  # a 0 is shown
     except Exception:  # noqa: BLE001 - a status row never fails on the loop's files (DUR-B10)
         pass
     ws = (snap.values.get("workspace") or {})

@@ -117,9 +117,12 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     from tempergraph.cli.improve_review import add_review_parser
 
     add_review_parser(isub)  # SRV-B23
-    ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them (CLI-B21, CLI-B22)")
+    ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
+                                        "under the daily issue cap (CLI-B21, CLI-B22, CLI-B26)")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
     osub.add_parser("list", help="print the waiting entries, oldest first, without their text")
+    sd = osub.add_parser("send", help="deliver the waiting entries under the daily issue cap")
+    _caller(sd)
     cl = osub.add_parser("clear", help="remove every entry (--all) or those of one fingerprint (--fingerprint)")
     cl.add_argument("--all", action="store_true", help="remove every entry")
     cl.add_argument("--fingerprint", metavar="FINGERPRINT", help="remove the entries of this fingerprint")
@@ -438,6 +441,8 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
                 row["number"] = e.get("number")
             row["fingerprint"] = e.get("fingerprint")
             row["age_days"] = _age_days(e, now)
+            if e.get("capped") is True:  # ICAP-B10: kept for the cap, not put back by a refused delivery
+                row["capped"] = True
             rows.append(row)
         rows.sort(key=lambda r: (r["age_days"] is None, -(r["age_days"] or 0.0)))  # oldest first, none last
         _emit(env, {"schema_version": 1, "entries": rows})
@@ -449,7 +454,52 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
         removed = box.remove(None if a.all else a.fingerprint)
         _emit(env, {"schema_version": 1, "removed": removed, "caller": caller})
         return 0
-    raise _usage("improve outbox needs list or clear")
+    if a.outbox_action == "send":
+        from tempergraph.improve import filing
+
+        caller = env.caller(a)
+        cap = _file_issue_cap(root)
+        results = filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC)) if box.entries() else []
+        sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented"))
+        dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
+        _emit(env, {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
+                    "caller": caller})
+        return 0
+    raise _usage("improve outbox needs list, clear or send")
+
+
+def _file_issue_cap(root: Any) -> int:
+    """ICAP-B13: `run.loop_issue_cap` from the settings files with no workflow: the `defaults` and the `overrides`
+    entries for workflow `*`, ranked as RST-B22 ranks them; a value the catalog refuses, or none, gives 3."""
+    from collections.abc import Mapping
+
+    from tempergraph import settings as rst
+    from tempergraph.store.layout import home_path
+
+    try:
+        files = rst.load_files(root, home_path())
+    except Exception:
+        return 3
+    key = "run.loop_issue_cap"
+    for doc_name, section in (("project", "overrides"), ("user", "overrides"), ("project", "defaults"),
+                              ("user", "defaults")):
+        doc = getattr(files, doc_name)
+        if not isinstance(doc, Mapping):
+            continue
+        values: list[Any] = []
+        if section == "overrides":
+            for entry in doc.get("overrides") or []:
+                if isinstance(entry, Mapping) and entry.get("workflow") == "*" and isinstance(entry.get("set"), Mapping) \
+                        and key in entry["set"]:
+                    values.append(entry["set"][key])
+        elif isinstance(doc.get("defaults"), Mapping) and key in doc["defaults"]:
+            values.append(doc["defaults"][key])
+        if values:
+            try:
+                return int(rst.CATALOG["loop_issue_cap"].check(values[-1]))
+            except (rst.SettingError, KeyError, TypeError, ValueError, AttributeError):
+                return 3
+    return 3
 
 
 def _out(env: Any, a: argparse.Namespace, doc: Any, line: str) -> None:

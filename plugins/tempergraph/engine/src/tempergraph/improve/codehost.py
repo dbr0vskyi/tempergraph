@@ -12,7 +12,9 @@ import json
 import re
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any, Protocol
 from urllib.parse import quote
 
@@ -29,7 +31,11 @@ class NotFound(CodeHostError):
 
 
 class CodeHost(Protocol):
-    def loop_issues(self, repo: str, state: str) -> list[dict[str, Any]]: ...
+    def loop_issues(self, repo: str, state: str) -> list[dict[str, Any]]:
+        """The issues with the loop's label in `state`, each with `number`, `url`, `body`, `state_reason`,
+        `closed_at`, `created_at` (an ISO time, empty when unknown) and `comments` (ICAP-B4)."""
+        ...
+
     def create(self, repo: str, title: str, body: str, labels: list[str]) -> str: ...
     def comment(self, repo: str, number: int, body: str) -> str: ...
     def reopen(self, repo: str, number: int) -> None: ...
@@ -368,6 +374,7 @@ class MemoryCodeHost:
     fail_open_issues: int = 0
     thread: list[dict[str, Any]] = field(default_factory=list)
     down: bool = False
+    clock: Callable[[], datetime] = lambda: datetime.now(UTC)  # a test sets it; stamps `created_at` (ICAP-B4)
 
     def add_comment(self, repo: str, number: int, body: str, author_kind: str, at: str) -> None:
         """Seeds a comment of a given author kind (`person`, `bot` or `other`) at an ISO time."""
@@ -457,7 +464,8 @@ class MemoryCodeHost:
             self.fail_closed -= 1
             raise CodeHostError("closed search failed")
         return [{"number": i["number"], "url": i["url"], "body": i["body"], "state_reason": i.get("state_reason") or "",
-                 "closed_at": i.get("closed_at") or "", "comments": self._count(repo, i["number"])}
+                 "closed_at": i.get("closed_at") or "", "created_at": i.get("created_at") or "",
+                 "comments": self._count(repo, i["number"])}
                 for i in self.issues if i["repo"] == repo and i["state"] == state
                 and LOOP_LABEL in (i.get("labels") or [LOOP_LABEL])]
 
@@ -472,7 +480,8 @@ class MemoryCodeHost:
             raise CodeHostError("unreachable")
         n = len(self.issues) + 1
         self.issues.append({"repo": _check(repo), "number": n, "title": title, "body": body, "labels": labels,
-                            "state": "open", "url": f"https://example.test/{repo}/issues/{n}"})
+                            "state": "open", "url": f"https://example.test/{repo}/issues/{n}",
+                            "created_at": self.clock().astimezone(UTC).isoformat()})
         return self.issues[-1]["url"]
 
     def comment(self, repo: str, number: int, body: str) -> str:
