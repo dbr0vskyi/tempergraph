@@ -713,7 +713,13 @@ class EngineNodes:
             after_failed, after_env, after_arts = self._scripts(st.after, unit, attempt, "after", state, workdir)
             hybrid.update(after_arts)
         escalate: str | None = None
-        reach = tool_access.refused(unit, st, caps, res.denied, res.tools_at_start)
+        try:
+            session_calls = read_session(session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key)) \
+                if res.denied else None
+        except Exception:  # noqa: BLE001 - a journal that cannot be read gives `unclassified` (HUM-B24)
+            session_calls = None
+        reach = tool_access.refused(unit, st, caps, res.denied, res.tools_at_start, session_calls,
+                                    (*st.commands, *self.ctx.spec.allow_commands))
         limited = bool(res.usage_limit and not res.ok)
         if limited:
             escalate = "usage_limit"  # BUD-B17: spends no retry and no infra try, whatever else the result says
@@ -2103,7 +2109,8 @@ class EngineNodes:
             p = w["pause"][unit]
             self.ctx.log.write("pause", unit=unit, item=p.get("item"), pause_kind=p["kind"], decisions=p["decisions"], resume=p["resume"],
                                cost_so_far=so_far, reason=p.get("reason"), escalation=p.get("escalation"),
-                               tool_access=[{k: t.get(k) for k in ("name", "capability", "class")}
+                               tool_access=[{k: t.get(k) for k in ("name", "capability", "class", "path_class", "prefix")
+                                             if k in ("name", "capability", "class") or t.get(k) is not None}
                                             for t in p.get("tool_access") or []] or None,
                                **({"deadline_at": p["deadline_at"], "on_deadline": p.get("on_deadline")}
                                   if p.get("deadline_at") else {}),
