@@ -84,7 +84,7 @@ WHEN the findings document lists a finding marked not blocking, in either of its
 
 WHEN the last result of the outcome check reported a criterion as an existing gap ([SBS-B7](side-by-side-runs.spec.md)) THE last stage SHALL write one line that starts `Existing gaps:` and lists the id of each such criterion once.
 
-- GIVEN a last result that reported existing gaps for two criteria WHEN the description is written THEN one line starts `Existing gaps:` and names the two ids
+- GIVEN a last result that reported existing gaps for more than one criterion WHEN the description is written THEN one line starts `Existing gaps:` and names the id of each of them
 - GIVEN a criterion that an earlier result and the last result both reported as an existing gap WHEN the description is written THEN its id is on the line once
 - GIVEN a last result that reported no existing gap WHEN the description is written THEN the description has no such line
 
@@ -99,4 +99,4 @@ WHEN the last result of the outcome check reported a criterion as an existing ga
 - PRD-AC7 (PRD-B7): The draft pull request that the last stage opens is given the description the last stage wrote
 - PRD-AC8 (PRD-B8): For a branch whose pull request is open, the last stage opens no second pull request and replaces the description of the open one, and its result says that the description was not updated when the replacement is refused
 - PRD-AC9 (PRD-B9): The description built from a findings document with findings 1, blocking, and 2 and 3, not blocking, lists findings 2 and 3 with their files, lines and texts after `Read these` and not finding 1, and has no such heading for a document that says `None` and for a run with no document
-- PRD-AC10 (PRD-B10): The description built from a run whose last outcome check reported existing gaps for two criteria has one line that starts `Existing gaps:` and names the two ids, each once also when an earlier result reported one of them, and the description of a run whose last result reported none has no such line
+- PRD-AC10 (PRD-B10): The description built from a run whose last outcome check reported existing gaps for more than one criterion has one line that starts `Existing gaps:` and names the id of each of them, each once also when an earlier result reported one of them, and the description of a run whose last result reported none has no such line
