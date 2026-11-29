@@ -26,6 +26,7 @@ The engine and its workflows are released apart, so they drift. This spec owns t
 ## Does not own
 
 - Which part of a workflow package's version a change raises: `workflow-upgrade.spec.md`
+- The Git tag that marks each released plugin version, and the CI job that creates it: `version-tags.spec.md`
 
 ## Behaviours
 
