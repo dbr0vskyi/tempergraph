@@ -16,7 +16,7 @@ from tempergraph.model import flow
 from tempergraph.run import contest as contestmod
 from tempergraph.run import ladder as laddermod
 from tempergraph.run import mapping
-from tempergraph.security.scrub import clip
+from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
                              "workflow_fault", "check_repeat", "merge_conflict", "map_check", "no_decision",
@@ -272,7 +272,7 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
     item = ((state.get("attempts") or {}).get(unit) or {}).get("item")  # a map's item in hand (MAP-B8, MAP-B9, MAP-B10)
     at = (mapping.item_in_hand(state) or {}).get("slot")  # an item of a concurrent map: its pause is addressed by slot
     listed = list(blockers or [])  # HUM-B22: at most BLOCKERS_SHOWN, each text field scrubbed and cut
-    shown = [{k: (clip(v, BLOCKER_CHARS) if k in BLOCKER_TEXT and isinstance(v, str) else v) for k, v in dict(b).items()}
+    shown = [{k: (_bounded(v) if k in BLOCKER_TEXT and isinstance(v, str) else v) for k, v in dict(b).items()}
              for b in listed[:BLOCKERS_SHOWN]]
     out = {"kind": kind, "unit": unit, "item": item, "reason": reason, "artifacts": arts, "rubric": rubric,
            "blockers": shown, "blockers_left_out": max(0, len(listed) - BLOCKERS_SHOWN), "decisions": words, "workspace": ws.get("path"),
@@ -321,6 +321,12 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
     if kind == "approval" and u.extra.get("sign_off"):
         out["sign_off"] = list(u.extra["sign_off"])  # person criteria to sign (OUT-B15, OUT-B16, OUT-B17, OUT-B4)
     return out
+
+
+def _bounded(text: str) -> str:
+    """HUM-B22: scrubbed and cut to BLOCKER_CHARS with a final `…`; the lines of a fix or a problem are kept."""
+    one = scrub(text)
+    return one if len(one) <= BLOCKER_CHARS else one[:BLOCKER_CHARS - 1] + "…"
 
 
 def _finding_line(b: Mapping[str, Any]) -> str:

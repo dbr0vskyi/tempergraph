@@ -1557,7 +1557,8 @@ class EngineNodes:
                 env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
                                  "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
                 write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
-                                              "blockers": env_blockers}}
+                                              "blockers": env_blockers or [{"criterion": "check",
+                                                                            "problem": "check FAIL"}]}}
             elif self._repeats(att, cres):  # BUD-B16: the same failure again although files changed: no retry helps
                 att["escalate"] = "check_repeat"
                 att["repeated"] = checkmod.failing(cres)

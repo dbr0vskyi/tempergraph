@@ -658,7 +658,7 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
             block[key] = p[key]
     if "usage_limit_resets_at" in p:  # RDD-B21
         block["usage_limit_resets_at"] = p["usage_limit_resets_at"]
-    lines = [f"{n}. {scrub(_finding_line(b))}" for n, b in enumerate(blockers[:20], 1)]
+    lines = [f"{n}. {' '.join(scrub(_finding_line(b)).split())}" for n, b in enumerate(blockers[:20], 1)]  # one line each
     g = p.get("guard")
     if isinstance(g, Mapping) and g:
         lines.append("guard: " + " ".join(f"{k}={g[k]}" for k in ("reason", "tool", "subagent", "prefix")

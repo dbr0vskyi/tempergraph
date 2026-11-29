@@ -48,11 +48,12 @@ def test_hum_ac16_environmental_fail_at_a_step_gate_lists_failing_findings(repo:
     assert len(chk) == 1
 
 
-def test_hum_ac16_a_fail_with_no_failing_finding_gives_empty_blockers(repo: Path) -> None:  # HUM-AC16, AC 1
+def test_hum_ac16_a_fail_with_no_failing_finding_names_the_check(repo: Path) -> None:  # HUM-AC16, AC 1
     plan(fail(finding("c-ok", "fine", status="pass"), environmental=True))
     ex = standin("claude", steps=[A_DONE], judges=[judge()])
     out = go(repo, ex, fixture())
-    assert out.exit_code is ExitCode.PAUSED and out.payload["blockers"] == []
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "environmental"
+    assert out.payload["blockers"] == [{"criterion": "check", "problem": "check FAIL"}]  # as a plain check FAIL
 
 
 def test_hum_ac17_a_payload_holds_at_most_20_blockers_and_counts_the_rest(repo: Path) -> None:  # HUM-AC17, AC 2
@@ -74,6 +75,12 @@ def test_hum_ac17_each_text_field_is_scrubbed_and_cut_to_1000(repo: Path) -> Non
         assert len(got[k]) == 1000 and got[k].endswith("…") and SECRET not in got[k]
     assert got["no_change"] is True and got["defect_in"] == "a"
     assert p["blockers_left_out"] == 0
+
+
+def test_hum_ac17_a_text_field_keeps_its_lines() -> None:  # HUM-AC17, AC 2
+    fix = "run this:\n  make spec\nthen commit"
+    p = pause_payload(fixture(), "s", "escalation", "blockers", {}, "T-1", [{"criterion": "c", "problem": "p", "fix": fix}])
+    assert p["blockers"][0]["fix"] == fix
 
 
 def test_hum_ac17_three_blockers_leave_none_out_and_every_kind_holds_the_keys() -> None:  # HUM-AC17, AC 2

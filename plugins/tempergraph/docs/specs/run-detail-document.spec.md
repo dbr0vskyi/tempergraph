@@ -136,7 +136,7 @@ WHEN the detail is built for a thread whose state is `paused` THE engine SHALL g
 
 ### RDD-B24 The pause block reads as lines
 
-WHEN the detail is built for a paused thread THE engine SHALL give the `pause` block `lines`: one line for each blocker, numbered from 1 and holding its criterion, place, problem and fix as [HUM-B16](gate-and-human.spec.md) shapes them, then one line with the values of `guard` and one with the name, class and, where they apply, `path_class` and `prefix` of each `tool_access` entry ([HUM-B25](gate-and-human.spec.md)), and no line when the block holds none of them.
+WHEN the detail is built for a paused thread THE engine SHALL give the `pause` block `lines`: one line for each blocker (a text of several lines joined by spaces), numbered from 1 and holding its criterion, place, problem and fix as [HUM-B16](gate-and-human.spec.md) shapes them, then one line with the values of `guard` and one with the name, class and, where they apply, `path_class` and `prefix` of each `tool_access` entry ([HUM-B25](gate-and-human.spec.md)), and no line when the block holds none of them.
 
 - GIVEN a pause whose blockers are a finding with a criterion, a place, a problem and a fix and a finding with a criterion and a problem only WHEN the detail is built THEN `pause.lines` holds two numbered lines, the first with all four parts and the second with its two
 - GIVEN a pause on a judgement the guard discarded because a judge called a tool outside its view set WHEN the detail is built THEN `pause.lines` holds one line with the reason, the tool's name and the subagent flag of `guard`

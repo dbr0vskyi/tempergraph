@@ -177,14 +177,14 @@ WHEN the engine prints the resume command of a pause at which a decision is allo
 
 ### HUM-B21 An environmental escalation lists the failing findings
 
-WHEN a gate meets a check FAIL marked environmental THE gate SHALL list in the pause's `blockers` each finding of the check with status `fail`, in the order the check returned them, as an entry of `criterion` (`check` when the finding names none), `place`, `problem` (the finding's message) and `fix`.
+WHEN a gate meets a check FAIL marked environmental THE gate SHALL list in the pause's `blockers` each finding of the check with status `fail`, in the order the check returned them, as an entry of `criterion` (`check` when the finding names none), `place`, `problem` (the finding's message) and `fix`, and one entry of criterion `check` and problem `check FAIL` when no finding has that status.
 
 - GIVEN a check marked environmental that returns a failing finding of the criterion `a`, a passing finding and a failing finding that names no criterion WHEN the gate decides THEN the run pauses with kind `escalation` and reason `environmental`, no retry is spent, and `blockers` holds two entries, the first for `a` and the second for `check`, each with its place, problem and fix
 - GIVEN the same check on the gate of a script unit WHEN the gate decides THEN the pause lists the same two entries
 
 ### HUM-B22 A pause shows at most 20 blockers, each bounded
 
-WHEN a gate pauses a run THE gate SHALL put in the payload's `blockers` at most the first 20 blockers, each text field scrubbed ([SEC-B8](security.spec.md)) and cut to 1000 characters with a final `…` when longer, and in `blockers_left_out` the number of blockers it left out, 0 when none.
+WHEN a gate pauses a run THE gate SHALL put in the payload's `blockers` at most the first 20 blockers, each text field scrubbed ([SEC-B8](security.spec.md)), its lines kept, and cut to 1000 characters with a final `…` when longer, and in `blockers_left_out` the number of blockers it left out, 0 when none.
 
 - GIVEN a check marked environmental that returns 25 failing findings WHEN the gate decides THEN `blockers` holds the first 20 in the check's order and `blockers_left_out` is 5
 - GIVEN the same check with 20 failing findings WHEN the gate decides THEN `blockers` holds all 20 and `blockers_left_out` is 0

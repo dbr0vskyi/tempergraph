@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-11-21T18:29:42.959Z",
+  "generated_at": "2026-11-29T12:13:34.368Z",
   "threads": [
     {
       "thread_id": "demo/T-1",
@@ -12,7 +12,7 @@
           "unit": "review",
           "item": null,
           "kind": "escalation",
-          "resume": "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop>"
+          "resume": "tempergraph resume demo T-1 --decision <proceed|retry|back:draft|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
         }
       ],
       "log_path": "/work/repo/.tempergraph/runs/demo/T-1/run.jsonl",
@@ -44,9 +44,9 @@
       },
       "exit_code": 3,
       "exit_reason": "escalation",
-      "engine": "0.0.1",
-      "engine_digest": "b739e12972d7",
-      "program": "/opt/tempergraph/bin/tempergraph"
+      "engine": "0.4.0",
+      "engine_digest": "c9cb325a724e",
+      "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py"
     }
   ]
 }

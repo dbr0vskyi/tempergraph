@@ -166,6 +166,13 @@ def test_rdd_ac14_lines_one_for_each_blocker_guard_and_refusal() -> None:  # RDD
     assert not any("left" in ln and "4" in ln for ln in lines)  # no line for `blockers_left_out`
 
 
+def test_rdd_ac14_a_blocker_of_several_lines_reads_as_one_line() -> None:  # RDD-AC14
+    many = [{"criterion": "c-file", "problem": "missing", "fix": "run this:\n  make spec\nthen commit"}]
+    got = block(interrupt(payload(blockers=many)), row())
+    assert got is not None and got["lines"] == ["1. [c-file]: missing (fix: run this: make spec then commit)"]
+    assert got["blockers"][0]["fix"] == many[0]["fix"]  # the block keeps the text as the pause holds it
+
+
 def test_rdd_ac14_at_most_twenty_blocker_lines_and_none_for_an_approval() -> None:  # RDD-AC14
     many = [{"criterion": f"c{i}", "problem": "p"} for i in range(25)]
     got = block(interrupt(payload(blockers=many)), row())

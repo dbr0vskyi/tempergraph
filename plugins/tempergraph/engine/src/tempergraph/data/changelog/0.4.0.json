@@ -37,6 +37,42 @@
       "migrate": {"action": "none"},
       "proof": [],
       "note": "The `loop_summary` record holds `capped` and `issue_cap`; a `loop_result` record of op `capped` holds `repo`, `fingerprint`, `title`, `issue_cap` and `day_count` or the note `count_unreadable`."
+    },
+    {
+      "id": "E0.4.0-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "pause payload: blockers, blockers_left_out, guard, tool_access class",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "A pause for a check FAIL marked environmental lists the check's failing findings in `blockers`; every pause holds at most 20 blockers, each text field scrubbed and cut to 1000 characters, and `blockers_left_out`; a pause whose reason begins `guard:` holds `guard` (reason, tool, subagent, prefix); `status <thread> --detail` holds a `pause` block for every paused thread, with `item`, `reason`, `blockers`, `blockers_left_out`, the reason's own field and `lines` (HUM-B21 to HUM-B23, RDD-B22 to RDD-B24)."
+    },
+    {
+      "id": "E0.4.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "tool_access class of a refused call",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a reader of the class `unclassified` now meets `outside_workspace`, `inside_workspace` or `command` where the session's call record tells them apart; the loop's cause follows the class (`tool_access:outside_workspace`)"},
+      "proof": [],
+      "note": "A refused call of a declared tool or of the shell is classed from the session's call record: `outside_workspace` or `inside_workspace` with `path_class` for a path, `command` with the longest declared `prefix` or `undeclared` for a shell call, `unclassified` only where the record cannot tell; no path and no command text is written (HUM-B24 to HUM-B26, RST-B29)."
+    },
+    {
+      "id": "E0.4.0-6",
+      "audience": "integration",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "check record evidence, pause record tool_access and guard",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a reader that takes the `evidence` of a `check` record as one line reads its first line: the record holds the first evidence line whole up to 1000 characters, a newline, then the evidence as one line clipped to 200 characters"},
+      "proof": [],
+      "note": "The `evidence` of a `check` record begins with the check's first evidence line whole up to 1000 characters (EVT-B28); a `pause` record's `tool_access` entries hold `path_class` or `prefix` where they apply, and the record holds `guard` for a pause on a discarded judgement (EVT-B13)."
     }
   ]
 }
