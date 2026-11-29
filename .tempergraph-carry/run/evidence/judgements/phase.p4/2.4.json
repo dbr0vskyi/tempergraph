@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 2,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Met rows: 4.1 test_version_places.py:177 'def test_a_plugin_states_its_new_version_and_its_change_notes' and :190 'def test_the_temperspec_note_names_the_outcome_revisions'. 4.2 :199 'def test_a_package_is_stamped_on_the_new_engine'. 4.4 temperspec-tgraph plugin.json:3 '\"version\": \"0.2.0\"'. 4.5 release-notes-tgraph plugin.json:3 '\"version\": \"0.1.1\"'. 4.6 doc-refresh-tgraph plugin.json:3 …",
+      "fix": "Have a session allowed to run `tempergraph author verify <pkg> --json` and `bun test` record the rung lists and the bun result in the Baseline and Restamp sections."
+    }
+  ]
+}
