@@ -32,7 +32,7 @@ def test_the_readme_shows_the_unit_in_its_table_and_lanes() -> None:  # AC 10
     lanes = [ln for ln in text.splitlines() if re.match(r"^\| (quick|standard|full) \|", ln)]
     assert len(lanes) == 3
     for ln in lanes:
-        assert re.search(r"code → regeneration", ln) or re.search(r"code \(no review\) → regeneration", ln), ln
+        assert "code → regeneration → independent_review" in ln, ln  # RGN-AC1: each lane takes the review
 
 
 def test_the_blueprint_and_the_built_workflow_agree_on_the_unit() -> None:  # AC 10
