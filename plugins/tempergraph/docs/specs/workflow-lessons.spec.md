@@ -27,19 +27,26 @@ WHEN a lesson's text holds a literal, that is a ticket id (`ABC-12`), a URL, an 
 
 ### LSN-B10 A quote
 
-WHEN a text holds four or more words between an opening mark and the next closing mark of one family, double (`"`, `“`, `”`) or single (`'`, `‘`, `’`), THE engine SHALL count the passage, marks included, as a quote, an opening mark having no space directly after it and a closing mark none directly before it.
+WHEN a text holds four or more words (LSN-B12) between an opening mark and the next closing mark of one family, double (`"`, `“`, `”`) or single (`'`, `‘`, `’`), THE engine SHALL count the passage, marks included, as a quote, an opening mark having no white space directly after it and a closing mark none directly before it.
 
 - GIVEN a lesson text that puts `the build is green now` in straight double quotation marks WHEN it is validated THEN it holds a quote and fails `lessons-literal`
 - GIVEN a lesson text that puts `the build is green now` in single quotation marks WHEN it is validated THEN it holds a quote and fails `lessons-literal`
 - GIVEN a lesson text that puts `the build passes` in double quotation marks WHEN it is validated THEN it holds no quote
 
-### LSN-B11 An apostrophe inside a word is no quotation mark
+### LSN-B11 An apostrophe beside a letter or digit
 
-WHEN a text holds an apostrophe, `'` or `’`, THE engine SHALL let it open a quote only if no letter or digit stands directly before it and close one only if no letter or digit stands directly after it.
+WHEN a text holds an apostrophe, `'` or `’`, THE engine SHALL let it open a quote only if no letter or digit stands directly before it and let it close a quote only if no letter or digit stands directly after it.
 
-- GIVEN a lesson text with the possessives `owner's` and `runs'` and four or more words between them WHEN it is validated THEN it raises no `lessons-literal`
+- GIVEN a lesson text with the possessives `writer's` and `teams'` and four or more words between them WHEN it is validated THEN it raises no `lessons-literal`
 - GIVEN a lesson text with the contractions `don't` and `it's` WHEN it is validated THEN it raises no `lessons-literal`
 - GIVEN a lesson text that wraps four words in single quotation marks with a space before the opening mark and after the closing mark WHEN it is validated THEN it fails `lessons-literal`
+
+### LSN-B12 A word
+
+WHEN the words of a text are counted or compared for a literal THE engine SHALL read a word as a run of letters and digits, every other character ending the word.
+
+- GIVEN a lesson text that puts `plan - then work` in double quotation marks WHEN it is validated THEN it holds no quote, the dash being no word
+- GIVEN a lesson text that puts `the well-known plan` in double quotation marks WHEN it is validated THEN it holds a quote, `well-known` being two words
 
 ### LSN-B8 Rendering
 
@@ -93,6 +100,7 @@ WHEN the report runs over two runs of one workflow version whose lessons digests
 - LSN-AC5 (LSN-B10): A text of four words in straight double quotation marks, one in typographic double quotation marks (`“` and `”`) and one in single quotation marks each hold a quote, and a text of three words in each holds none
 - LSN-AC6 (LSN-B11): Over generated sentences whose only apostrophes are possessives or contractions, written with `'` and with `’` and with any number of words between them, no text holds a quote
 - LSN-AC7 (LSN-B7, LSN-B11): A lesson with two possessive apostrophes and four words between them raises no `lessons-literal`, and a lesson with a passage of four words in quotation marks raises it
+- LSN-AC8 (LSN-B12): A passage of three words and a dash between two of them, in double quotation marks, holds no quote, and a passage of a hyphenated word and two more words, in double quotation marks, holds one
 
 ## Open questions
 
