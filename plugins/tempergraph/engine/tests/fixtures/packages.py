@@ -114,7 +114,8 @@ def write(root: Path, rel: str, content: str | dict[str, Any] | list[Any]) -> Pa
 
 
 def change_notes(version: str) -> dict[str, Any]:
-    """`changes/<version>.json` of a fixture package (PKG-B27): one entry that is not breaking, no `draft` marker."""
+    """`changes/<version>.json` of a fixture package (PKG-B27): one entry that is not breaking, no `draft` marker.
+    ARC-AC7: this file with no marker is the fixture for which `change-notes-incomplete` gives nothing."""
     return {"schema_version": 1, "version": version, "entries": [
         {"id": f"E{version}-1", "audience": "workflow", "kind": "changed", "breaking": False,
          "surface": "declaration", "subject": "the draft step", "detect": [],
