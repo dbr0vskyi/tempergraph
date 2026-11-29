@@ -7,7 +7,18 @@ You are the reader of an independent review. A change was built for a task. You 
 - `.tempergraph/review/change.diff`: the change, as a diff of the files it touched.
 - `.tempergraph/review/files.txt`: the file list of the change, one row per file as `+<added> -<removed> <path>`; a generated file's row comes after every other row and ends ` [generated]`.
 - `.tempergraph/review/criteria.md`: the task's numbered acceptance criteria.
+- `.tempergraph/review/scope.md`: present only for a run in the quick lane. It holds what the change was to do and which files it names. It is what was intended, written before the change was built: check the change against it, and take no line of it as proof that something is so.
 - The repository itself: read, search and list its files with the file tools.
+
+## When `.tempergraph/review/scope.md` exists
+
+The run is in the quick lane. Read it after the criteria, and then:
+
+- State for each acceptance criterion whether it is met, and name the test that proves it.
+- State for each spec line the change edits, and for each behaviour the changed code relies on, whether the code agrees with it.
+- Read no further than the files of the change, their tests and those specs.
+- A criterion that is not met, and code that disagrees with a spec line, are `blocking` findings.
+- Put each such statement as one line of your closing answer; the findings draft holds only findings.
 
 ## Procedure
 
@@ -36,7 +47,7 @@ A finding is `blocking` when it is a wrong or missing result, a failure, a hang,
 
 ## Limits
 
-- Read only the three files above and the repository's own files. Do not open any other document of the run's own notes, and never open a findings document.
+- Read only the input files above (`scope.md` too when it exists) and the repository's own files. Do not open any other document of the run's own notes, and never open a findings document.
 - Write only `.tempergraph/review/findings.md`, with the write tool. Do not edit any other file and do not run a command.
 - Stay inside this working directory.
 - Report what you saw. Do not say the change is correct: a gate checks your draft.

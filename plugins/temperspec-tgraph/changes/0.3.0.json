@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "version": "0.3.0",
+  "entries": [
+    {
+      "id": "E0.3.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "quick lane takes a small spec edit",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a route the package takes by itself; a note without a `Specs:` line names no spec edit"},
+      "proof": [],
+      "note": "A task with gap rows of kind `spec update` or `existing behaviour` may take the quick lane. The note's Change section names the spec files and ids on a `Specs:` line; the code gate allows at most 2 spec files, 2 behaviour ids and 3 criterion ids added or reworded, no id removed, 30 changed spec lines, no spec file added or removed and no decision record changed (outcome revision 32: ts-tri-route, ts-code-lane)."
+    },
+    {
+      "id": "E0.3.0-2",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "bookkeeping list in tempergraph.regenerations.json",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the list is optional; a repository that declares none has every path counted as before"},
+      "proof": [],
+      "note": "An optional top-level list `bookkeeping` of files and folders. The quick lane's count of code files and its test that the note names a file leave these paths out; their lines still count toward the 200."
+    },
+    {
+      "id": "E0.3.0-3",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "quick lane ends with the independent review",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "no key a parent reads changed; a quick run now has one more step before the outcome gate"},
+      "proof": [],
+      "note": "A quick run goes from the code step and the regeneration to `independent_review` and then to the outcome gate. The reader also gets `.tempergraph/review/scope.md` (the note's Change section) and a shorter brief; every blocking finding sends a quick run back to the code step (ts-rev-step)."
+    },
+    {
+      "id": "E0.3.0-4",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "regeneration entry for the installed rule copies",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "applies to this repository's own declaration; another repository adds such an entry if it installs the rules"},
+      "proof": [],
+      "note": "This repository's `tempergraph.regenerations.json` gained the entry `temperspec-rules-copy`, which renews `.claude/rules/temperspec` and `docs/templates` with `install_rules.py --update` after a code step that changes a rule file."
+    }
+  ]
+}

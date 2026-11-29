@@ -80,14 +80,14 @@ def test_rgn_ac1_the_unit_is_entered_after_the_code_step_on_each_arm(repo: Path)
         assert modes._entered(repo, task)[-4:] == ["code", "regeneration", "code_join", "independent_review"], task
 
 
-def test_rgn_ac1_the_quick_lane_enters_the_unit_before_the_outcome_gate_and_no_review(repo: Path) -> None:
+def test_rgn_ac1_the_quick_lane_enters_the_unit_and_then_the_review_before_the_outcome_gate(repo: Path) -> None:
     # RGN-AC1, AC 1
     stand = irv.Stand(route="quick")
     out = irv._go(repo, stand)
     assert out.exit_code is ExitCode.FINISHED, out.message
     gates = _gate_units(repo)
-    assert gates.index("code") < gates.index("regeneration") < gates.index("outcome")
-    assert "independent_review" not in gates and "independent_review" not in stand.units()
+    assert gates.index("code") < gates.index("regeneration") < gates.index("independent_review") < gates.index("outcome")
+    assert stand.readers and "independent_review" in stand.units()
 
 
 def test_rgn_ac2_a_due_regeneration_starts_no_session_and_its_files_are_committed(repo: Path) -> None:
