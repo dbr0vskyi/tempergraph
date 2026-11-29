@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tempergraph import git as gitmod
 from tempergraph.improve import pr_later
-from tempergraph.store.layout import run_dir
+from tempergraph.store.layout import run_dir, state_root_path
 
 
 def _g(repo: Path, *args: str) -> str:
@@ -165,6 +165,25 @@ def test_aln_ac1_end_commit_is_the_latest_run_segment_pull_request_commit(tmp_pa
     assert pr_later.end_commit(root, "wf", "wf/t9") == ""
     _ledger(root, [{"kind": "run_segment", "workflow": "wf", "thread_id": "wf/t1"}])
     assert pr_later.end_commit(root, "wf", "wf/t1") == ""  # no recorded pull request: the no_commit inputs
+
+
+def test_aln_ac1_read_still_counts_the_files_of_a_run_over_the_pr_run_files_fixtures(repo: Path) -> None:
+    from .test_outcome_escape_finding import process
+    from .test_pr_later import REPO, commit, pr_host, rows
+    from .test_pr_run_files import FILE, run_that_commits
+
+    run_that_commits(repo, "W-9", tool=True)
+    root = state_root_path(repo)
+    (seg,) = rows(root, "run_segment")
+    end = seg["pull_request"]["commit"]
+    assert pr_later.start_commit(root, "demo", "W-9")
+    assert pr_later.end_commit(root, "demo", "demo/W-9") == end
+    host = pr_host()
+    host.pulls.append({"repo": REPO, "number": 7, "state": "open", "draft": True})
+    host.commits[(REPO, 7)] = [commit(end, []), commit("bbbbbbb2", [FILE])]
+    process(root, host)
+    (later,) = rows(root)
+    assert later["entry"]["files"] == 1 and later["entry"]["commits"] == 1
 
 
 def test_aln_ac1_wrote_still_reads_the_files_a_run_wrote(tmp_path: Path) -> None:
