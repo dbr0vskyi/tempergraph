@@ -166,6 +166,48 @@ def test_a_correct_rise_passes_and_the_first_file_has_no_predecessor(tmp_path: P
     assert rise_problems(files) == []
 
 
+# -- AC 4, AC 6: the change notes of the packages and the monitor ------------------------------------------------
+
+NOTED = [("temperspec-tgraph", "0.2.0"), ("release-notes-tgraph", "0.1.1"), ("doc-refresh-tgraph", "0.1.1"),
+         ("tempergraph-monitor", "0.4.0")]
+PACKAGES = ["temperspec-tgraph", "release-notes-tgraph", "doc-refresh-tgraph"]
+
+
+@pytest.mark.parametrize(("name", "version"), NOTED)
+def test_a_plugin_states_its_new_version_and_its_change_notes(name: str, version: str) -> None:
+    # VER-AC15, VER-AC7, AC 4, AC 6
+    root = REPO_ROOT / "plugins" / name
+    assert json.loads((root / ".claude-plugin" / "plugin.json").read_text())["version"] == version
+    notes = json.loads((root / "changes" / f"{version}.json").read_text())
+    assert notes["schema_version"] == 1
+    entries = notes["entries"]
+    assert entries
+    assert [e["id"] for e in entries] == [f"E{version}-{n}" for n in range(1, len(entries) + 1)]
+    for e in entries:
+        assert changelog.entry_problems(e) == [], e["id"]
+
+
+def test_the_temperspec_note_names_the_outcome_revisions() -> None:  # VER-AC15, VER-AC7, AC 4
+    notes = json.loads((REPO_ROOT / "plugins" / "temperspec-tgraph" / "changes" / "0.2.0.json").read_text())
+    assert any("outcome" in e["note"].lower() and re.search(r"\d+", e["note"]) for e in notes["entries"])
+
+
+# -- AC 5: the packages are stamped on the engine of this repository ------------------------------------------
+
+
+@pytest.mark.parametrize("name", PACKAGES)
+def test_a_package_is_stamped_on_the_new_engine(name: str) -> None:  # VER-AC7, AC 5
+    from tempergraph.constants import ENGINE_VERSION
+
+    root = REPO_ROOT / "plugins" / name
+    stamp = json.loads((root / "stamp.json").read_text())
+    manifest = json.loads((root / ".claude-plugin" / "plugin.json").read_text())["version"]
+    assert stamp["workflow_version"].split("+")[0] == manifest
+    assert stamp["engine_version"] == ENGINE_VERSION
+    known = {e["id"] for _, p in changelog.releases() for e in json.loads(p.read_text())["entries"]}
+    assert {a["id"] for a in stamp["entries_applied"]} <= known
+
+
 # -- AC 8: the "Versions" section of CONTRIBUTING.md ------------------------------------------------------------
 
 

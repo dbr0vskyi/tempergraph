@@ -1,6 +1,6 @@
 {
   "name": "release-notes-tgraph",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Example tempergraph workflow: release notes for the changes since the last tag (the minimal package)",
   "author": {
     "name": "Yevhenii Dubrovskyi"
