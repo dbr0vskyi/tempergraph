@@ -1,0 +1,48 @@
+{"t": 3.288, "n": 1, "ev": "session_started", "session_id": "a3628f77-e01a-4ffc-9451-f11b61f9651b", "model": "claude-sonnet-5-5", "tools": ["Glob", "Grep", "Read", "WebFetch", "WebSearch"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 4.73, "n": 2, "ev": "tool_started", "name": "Grep", "call_id": "toolu_019dTuD7UuAURCUAZQMBtAWp", "capability": "search", "subagent": false, "input_summary": "U10|canary"}
+{"t": 4.783, "n": 3, "ev": "tool_finished", "call_id": "toolu_019dTuD7UuAURCUAZQMBtAWp", "ok": true, "duration_s": 0.054}
+{"t": 5.284, "n": 4, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017K7nnarBEf7TVLh3btkcSz", "capability": "search", "subagent": false, "input_summary": "canary"}
+{"t": 5.342, "n": 5, "ev": "tool_finished", "call_id": "toolu_017K7nnarBEf7TVLh3btkcSz", "ok": true, "duration_s": 0.058}
+{"t": 6.07, "n": 6, "ev": "text", "last_line": "Find the loop's canary test."}
+{"t": 6.899, "n": 7, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01JincHZMA4yCHQehFLFdLk6", "capability": "search", "subagent": false, "input_summary": "canary|free text"}
+{"t": 6.931, "n": 8, "ev": "tool_finished", "call_id": "toolu_01JincHZMA4yCHQehFLFdLk6", "ok": true, "duration_s": 0.031}
+{"t": 7.663, "n": 9, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01QhXAr4zRNcJon3TVfLPeFE", "capability": "search", "subagent": false, "input_summary": "canary"}
+{"t": 7.69, "n": 10, "ev": "tool_finished", "call_id": "toolu_01QhXAr4zRNcJon3TVfLPeFE", "ok": true, "duration_s": 0.027}
+{"t": 8.495, "n": 11, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012jjWcsN1FmXtUESwk4x1HV", "capability": "search", "subagent": false, "input_summary": "canary"}
+{"t": 8.527, "n": 12, "ev": "tool_finished", "call_id": "toolu_012jjWcsN1FmXtUESwk4x1HV", "ok": true, "duration_s": 0.031}
+{"n": 14, "ev": "resources", "t": 279649.156, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 220832}
+{"t": 10.29, "n": 14, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Hsic8KbAik3M11p72S5Rrs", "capability": "search", "subagent": false, "input_summary": "canary"}
+{"t": 10.335, "n": 15, "ev": "tool_finished", "call_id": "toolu_01Hsic8KbAik3M11p72S5Rrs", "ok": true, "duration_s": 0.044}
+{"t": 11.088, "n": 16, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01MEhm5U7kFErZmTjizMH8zw", "capability": "search", "subagent": false, "input_summary": "tool_access|\\\"guard\\\"|guard"}
+{"t": 11.124, "n": 17, "ev": "tool_finished", "call_id": "toolu_01MEhm5U7kFErZmTjizMH8zw", "ok": true, "duration_s": 0.037}
+{"t": 11.939, "n": 18, "ev": "text", "last_line": "Look at the triage note context and the friction-causes canary test."}
+{"t": 12.344, "n": 19, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WVXfaemmUmhy9DaUbeMbwn", "capability": "read", "subagent": false, "input_summary": "docs/tasks/i272.triage.md"}
+{"t": 12.372, "n": 20, "ev": "tool_finished", "call_id": "toolu_01WVXfaemmUmhy9DaUbeMbwn", "ok": true, "duration_s": 0.028}
+{"t": 13.221, "n": 21, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Bb4eciMBMqwEiqXoYzusux", "capability": "search", "subagent": false, "input_summary": "canary|CANARY"}
+{"t": 13.25, "n": 22, "ev": "tool_finished", "call_id": "toolu_01Bb4eciMBMqwEiqXoYzusux", "ok": true, "duration_s": 0.029}
+{"t": 15.618, "n": 23, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012PfS7N7GtrkBHZiUJVgckh", "capability": "search", "subagent": false, "input_summary": "canary|free text|free-text"}
+{"t": 15.647, "n": 24, "ev": "tool_finished", "call_id": "toolu_012PfS7N7GtrkBHZiUJVgckh", "ok": true, "duration_s": 0.029}
+{"t": 16.386, "n": 25, "ev": "tool_started", "name": "Grep", "call_id": "toolu_013Kem6pQDYWCVnRJXVwUrCE", "capability": "search", "subagent": false, "input_summary": "tool_access"}
+{"t": 16.408, "n": 26, "ev": "tool_finished", "call_id": "toolu_013Kem6pQDYWCVnRJXVwUrCE", "ok": true, "duration_s": 0.022}
+{"t": 17.195, "n": 27, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01C1kkHtjFrpXA5PDDLrcwCe", "capability": "search", "subagent": false, "input_summary": "canary"}
+{"t": 17.226, "n": 28, "ev": "tool_finished", "call_id": "toolu_01C1kkHtjFrpXA5PDDLrcwCe", "ok": true, "duration_s": 0.031}
+{"t": 19.818, "n": 29, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01R9zbJtCrgaJzxJr6Y71eiJ", "capability": "search", "subagent": false, "input_summary": "free text|free-text|canary"}
+{"t": 19.84, "n": 30, "ev": "tool_finished", "call_id": "toolu_01R9zbJtCrgaJzxJr6Y71eiJ", "ok": true, "duration_s": 0.022}
+{"n": 32, "ev": "resources", "t": 279659.165, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 233728}
+{"t": 20.486, "n": 32, "ev": "tool_started", "name": "Read", "call_id": "toolu_012yBJaSG9wUiF3ztQRNNvmR", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/causes.py"}
+{"t": 20.508, "n": 33, "ev": "tool_finished", "call_id": "toolu_012yBJaSG9wUiF3ztQRNNvmR", "ok": true, "duration_s": 0.022}
+{"t": 21.26, "n": 34, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Q5S3BabmYnLqUCGN8Uy8cb", "capability": "search", "subagent": false, "input_summary": "canary"}
+{"t": 21.297, "n": 35, "ev": "tool_finished", "call_id": "toolu_01Q5S3BabmYnLqUCGN8Uy8cb", "ok": true, "duration_s": 0.037}
+{"t": 23.635, "n": 36, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01M5sKWFAA8Kp4P2ATxSDHbp", "capability": "search", "subagent": false, "input_summary": "SIL-AC44|SIL-B38"}
+{"t": 23.661, "n": 37, "ev": "tool_finished", "call_id": "toolu_01M5sKWFAA8Kp4P2ATxSDHbp", "ok": true, "duration_s": 0.025}
+{"t": 24.371, "n": 38, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01M2Twa2pvgyVu3WC5xkumpJ", "capability": "search", "subagent": false, "input_summary": "SIL-B38"}
+{"t": 24.397, "n": 39, "ev": "tool_finished", "call_id": "toolu_01M2Twa2pvgyVu3WC5xkumpJ", "ok": true, "duration_s": 0.026}
+{"t": 25.708, "n": 40, "ev": "tool_started", "name": "Read", "call_id": "toolu_01FfKFehb2KMbaFckQj1KRAp", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_pause_findings_at_final_exit.py"}
+{"t": 25.727, "n": 41, "ev": "tool_finished", "call_id": "toolu_01FfKFehb2KMbaFckQj1KRAp", "ok": true, "duration_s": 0.019}
+{"t": 26.377, "n": 42, "ev": "tool_started", "name": "Read", "call_id": "toolu_01F8sGRegqc899AxFNht4Y32", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/docs/specs/self-improvement.spec.md"}
+{"t": 26.406, "n": 43, "ev": "tool_finished", "call_id": "toolu_01F8sGRegqc899AxFNht4Y32", "ok": true, "duration_s": 0.028}
+{"t": 27.006, "n": 44, "ev": "tool_started", "name": "Read", "call_id": "toolu_01RMeAPY3jgsKR7db6pdnXL2", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/improve/pause_facts.py"}
+{"t": 27.06, "n": 45, "ev": "tool_finished", "call_id": "toolu_01RMeAPY3jgsKR7db6pdnXL2", "ok": true, "duration_s": 0.054}
+{"n": 47, "ev": "resources", "t": 279669.173, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 234784}
+{"t": 35.495, "n": 47, "ev": "text", "last_line": "ARTIFACT gap_finding: Not answered: no file says whether `tool_access.prefix` or a `guard` tool name counts as free text. (1) The loop's canary test is `test_no_text_of_the_run_reaches_the_judge_or_t…"}
+{"t": 35.856, "n": 48, "ev": "result", "ok": true, "text": "ARTIFACT gap_finding: Not answered: no file says whether `tool_access.prefix` or a `guard` tool name counts as free text. (1) The loop's canary test is `test_no_text_of_the_run_reaches_the_judge_or_the_loop_log` (`tests/test_pause_findings_at_final_exit.py:230-252`, SIL-AC44, SIL-B38 at `self-improvement.spec.md:133-138`, :235). Its five canaries (`:146-147`) are request, feedback, output, workspace file and ruling. It asserts none is in the friction judge's prompt or `loop.jsonl`. It has no finding-text, tool-name, prefix or `check` evidence canary, and it never scans `run.jsonl`. SIL-AC2 (`:210`) names a separate canary test on issues, comments, tickets and ledger rows. `test_friction_causes.py:172-178` and `test_cause_bindings.py:127-131` hold other canaries. No spec states a \"free text\" rule: `friction-causes.spec.md` has no match for \"canary\" or \"free text\". (2) What the loop reads from `run.jsonl` (`improve/causes.py:329-369`): from `check`, `result`, `environmental` and only whether `evidence` is blank (`:358`); from `judgement`, the `blockers` ids and `guard == \"discarded\"` (`:335-338`); from `pause`, `reason` (including `guard:` prefix matching, `:366`) and `pause_kind`. For `tool_access` it reads only `t.get('class')` (`:347-349`). It reads no `prefix`, `path_class`, tool name or `guard` field. `improve/pause_facts.py:95-114` reads `pause` `unit`, `item` and `reason`, and for the ruling only whether it was given (`:110`). (3) Not read: how the judge prompt turns blockers or tool names into text (SIL-B38's second scenario, `:138`, names criteria ids). Also not read: `improve/review.py:225`, which has a `tool_access` branch. Reach: `improve/causes.py:343-369` is used by the new `pause` fields. `improve/pause_facts.py:93-110` is used by the new `reason` and `guard` reasons. `improve/review.py:151,225` is used by the `tool_access` cause class. Cycle: none seen.", "subtype": "success", "is_error": false, "session_id": "a3628f77-e01a-4ffc-9451-f11b61f9651b"}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: run/nodes.py:1549 builds blockers with no clip. run/gate.py:270-271 `\"blockers\": blockers or []`, no cap. run/nodes.py:2049-2050 clip(scrub(..),400) is local-file only. No blockers_left_out in engine/src. But run/checks.py:302-303 `place=clip(scrub(f.place), 200), fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200)` already scrubs and clips check findings upstream, contradic…",
+      "fix": "State that check findings are already scrubbed and clipped to 200 at run/checks.py:302-303, and that only the pause payload and criterion are uncapped."
+    }
+  ]
+}
