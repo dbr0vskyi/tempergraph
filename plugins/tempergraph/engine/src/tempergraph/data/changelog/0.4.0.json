@@ -85,6 +85,18 @@
       "migrate": {"action": "none", "reason": "A fix: nothing for an operator to change."},
       "proof": [],
       "note": "`wait` and `wait --any` now end when their thread's run lock is released, with no later write to the state root needed (DUR-B18)."
+    },
+    {
+      "id": "E0.4.0-8",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "workflows list, update --check, upgrade --check: previous version and change notes",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "`workflows list` now prints one text line for each workflow and `--json` gives the document, so a reader of the list's JSON adds `--json`"},
+      "proof": [],
+      "note": "A registry entry keeps `previous`, the state seen before the latest change of its `version` or `workflow_version`; `workflows list` shows `<previous> -> <version> (<n> changes)` and, under `--json`, `previous_version` and `changes_since_previous`; `update --check` prints a `changes` line, and `upgrade --check` the key `changes` (and, under `--format text`, a text report), each with the change-note entries of the versions between and the outcome revision notes; a changed content id under an unchanged version lists nothing and says `version-not-moved` (WCR, UPD-B25 to UPD-B27, WUP-B22)."
     }
   ]
 }

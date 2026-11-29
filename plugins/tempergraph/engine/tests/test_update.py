@@ -260,7 +260,9 @@ def with_dependency(pkg: Path) -> None:
 
 
 def test_registered_workflows_survive_an_update(installed: Path, tmp_path: Path) -> None:
-    """UPD-B7 and its table."""
+    """UPD-B7 and its table; UPD-AC7 (UPD-B7, UPD-B20, UPD-B21, UPD-B23): no entry is lost, and the last-seen
+    `version`, `outcome_revision` and `previous` of an entry stay through the update (the property test over
+    fault injection of UPD-AC7 is not built)."""
     plain = minimal_package(tmp_path / "src", "plain")
     deps = minimal_package(tmp_path / "src", "with-deps")
     with_dependency(deps)
@@ -270,6 +272,13 @@ def test_registered_workflows_survive_an_update(installed: Path, tmp_path: Path)
     never = minimal_package(tmp_path / "src", "never-worked")
     for pkg in (plain, deps, tight, clash, never):
         reg.register(pkg, caps())
+    plugin = json.loads((plain / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    write(plain, ".claude-plugin/plugin.json", {**plugin, "version": "0.2.0"})
+    write(plain, "changes/0.2.0.json", change_notes("0.2.0"))
+    reg.reinstall(["plain"], caps())  # `plain` moved from 0.1.0 to 0.2.0: its entry holds `previous`
+    moved = {e["name"]: e for e in reg.read_entries()}["plain"]
+    assert moved["version"] == "0.2.0" and moved["previous"]["version"] == "0.1.0"
+    assert moved["outcome_revision"] == 1 and moved["previous"]["outcome_revision"] == 1
     (never / "prompts" / "draft.md").unlink()  # it is broken before the update
     reg.reinstall(["never-worked"], caps())
     assert {e["name"]: e["state"] for e in reg.read_entries()}["never-worked"] == "not_loaded"
@@ -282,6 +291,8 @@ def test_registered_workflows_survive_an_update(installed: Path, tmp_path: Path)
     assert set(entries) == {"plain", "with-deps", "tightened", "clashing", "never-worked"}  # none is lost
     new = Path(pointer()["path"]).name
     assert entries["plain"]["state"] == "ok" and entries["plain"]["engine_pin"] is None
+    for key in ("version", "outcome_revision", "previous"):  # UPD-AC7: the last-seen state survives the update
+        assert entries["plain"][key] == moved[key], key
     assert entries["with-deps"]["state"] == "ok" and entries["with-deps"]["installed_into"] == [new]
     assert ("with-deps", ["requests>=2"]) in b.installed
     assert entries["tightened"]["state"] == "pinned" and entries["tightened"]["engine_pin"]["engine"] == old
