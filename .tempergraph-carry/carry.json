@@ -5,10 +5,14 @@
   "checkpoint_format": 1,
   "workflow": "temperspec",
   "task_id": "i272",
-  "workflow_version": "0.1.0+b8951a2b99e9",
+  "workflow_version": "0.2.0+b2813614bf52",
   "seq": 365,
-  "lease": null,
-  "pushed_at": "2026-11-29T03:09:13.551Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 440918,
+    "since": "2026-11-29T03:11:14.309Z"
+  },
+  "pushed_at": "2026-11-29T03:11:15.997Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "145411c987d402aaf584fda50030a26947f3ecf757b9c8d3a2f1851073cb5646",
