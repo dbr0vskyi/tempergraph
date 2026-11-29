@@ -13,3 +13,5 @@ build/
 dist/
 # tempergraph state roots (each also carries its own .gitignore)
 .tempergraph/
+# Project site build output (python site/build.py)
+_site/
