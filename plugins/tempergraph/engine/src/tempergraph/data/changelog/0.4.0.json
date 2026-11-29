@@ -109,6 +109,18 @@
       "migrate": {"action": "none", "reason": "`workflows list` now prints one text line for each workflow and `--json` gives the document, so a reader of the list's JSON adds `--json`"},
       "proof": [],
       "note": "A registry entry keeps `previous`, the state seen before the latest change of its `version` or `workflow_version`; `workflows list` shows `<previous> -> <version> (<n> changes)` and, under `--json`, `previous_version` and `changes_since_previous`; `update --check` prints a `changes` line, and `upgrade --check` the key `changes` (and, under `--format text`, a text report), each with the change-note entries of the versions between and the outcome revision notes; a changed content id under an unchanged version lists nothing and says `version-not-moved` (WCR, UPD-B25 to UPD-B27, WUP-B22)."
+    },
+    {
+      "id": "E0.4.0-10",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "artifact_review_done, improve review show",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "At a final exit in dev mode or probation the loop reads a run's diff against its request, standards and criteria, writes `artifact_review_*` records and `evidence/artifact-review.json`, and files nothing; `improve review show` lists it (ALN)."
     }
   ]
 }

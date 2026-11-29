@@ -137,6 +137,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     prob = review.probation(root, spec.name, spec.version)
     depth = review.effective(spec.session_review, operator_review, spec.improvement_mode, prob, trial) \
         if final else "off"
+    setting = depth  # ALN-B1: the setting before the `signals` probe lowers the depth
     reason = "trial" if trial else "probation" if prob and spec.improvement_mode != "dev" else \
         "dev" if spec.improvement_mode == "dev" else "signal"
     if depth == "signals":  # SIL-B1, SRV-B4: a `signals` plan with no depth is no review, so it starts no child
@@ -161,6 +162,19 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     if not (friction or outcome) and depth == "off" and not watch:
         return None
     tid = uuid.uuid4().hex[:16]
+    artifact_block: dict[str, Any] | None = None
+    if final and (friction or outcome or depth != "off"):  # ALN-B1: no new trigger; a watch-only ticket carries none
+        from tempergraph.model import flow
+        from tempergraph.package.manifest import declared_step_files
+
+        criteria = [{"unit": u, "id": str(c["id"]), "text": str(c["text"])}
+                    for u, d in unit_decls(spec).items() for c in d["criteria"]]
+        if spec.outcome is not None:
+            criteria += [{"unit": flow.OUTCOME_UNIT, "id": str(c.id), "text": str(c.text)}
+                         for c in spec.outcome.final]
+        artifact_block = {"setting": setting, "mode_ok": spec.improvement_mode == "dev" or prob,
+                          "statement": spec.outcome.statement if spec.outcome is not None else "",
+                          "step_files": list(declared_step_files(spec.package_root)), "criteria": criteria}
     ticket = {"schema_version": 1, "ticket_id": tid, "thread": thread, "workflow": spec.name,
               "workflow_version": spec.version, "task_id": task_id, "state_root": str(root),
               "issue_repository": spec.issue_repository, "mode": spec.improvement_mode, "dry_run": dry_run,
@@ -175,6 +189,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(spec.package_root) if spec.package_root else None,
               "issue_labels": declared_labels(spec)}
+    if artifact_block is not None:
+        ticket["artifact"] = artifact_block
     path = tickets_dir(home or home_path()) / f"{tid}.json"
     write_json(path, ticket)
     return path
@@ -511,6 +527,17 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             append_jsonl(log, {"ts": now_iso(), "kind": "review_failed", "error_class": "error",
                                "error": type(exc).__name__})  # SRV-B29: names no session, counts as one review
         mine = _latest(read_findings(root, wf, task), judged_fps)  # SRV-B7: now corroborated
+    if t.get("artifact"):  # ALN-B1, ALN-B14, ALN-B16: after the session reviews, before the filing; files nothing
+        try:
+            from tempergraph.improve import artifact
+
+            spent = cost["reported"] + cost["estimated_only"]
+            av = artifact.run(t, registry, room=None if left is None else round(left - spent, 6), log=log)
+            cost["reported"] += av["cost"]["reported"]
+            cost["estimated_only"] += av["cost"]["estimated_only"]
+        except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
+            append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_failed", "error_class": "error",
+                               "error": type(exc).__name__})
     cands: list[filing.Candidate] = []
     context: dict[str, Any] = {"records": _records(root, wf, task), "mode": t.get("mode"),  # ISS-B8 to ISS-B10
                                "judge_executor": t.get("executor")}
