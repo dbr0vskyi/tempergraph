@@ -158,7 +158,7 @@ WHEN the cap that the run share and the per-run cap of SRV-B21 give a plan is un
 
 ### SRV-B22 Records and readers
 
-WHEN a review runs THE engine SHALL record the plan and results in `loop.jsonl` (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`; per observation category, remedy class, confidence, check result and `corroborated`, publishing category codes and counts only), keep the view's digest, the reviewer's block with notes and conformance as review evidence at `evidence/review/<session_key>.json` (never published, following the evidence file's rules and retention, [SEC-B9](security.spec.md), [IMD-B10](improvement-data.spec.md), [LOS-B16](local-observability-store.spec.md)), and let only the reviewer writer, the review report and the proposer read it ([SEC-B10](security.spec.md)).
+WHEN a review runs THE engine SHALL record the plan and results in `loop.jsonl` (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`; per observation category, remedy class, confidence, check result and `corroborated`, publishing category codes and counts only), keep the view's digest, the reviewer's block with notes and conformance as review evidence at `evidence/review/<session_key>.json` (never published, following the evidence file's rules and retention, [SEC-B9](security.spec.md), [IMD-B10](improvement-data.spec.md), [LOS-B16](local-observability-store.spec.md)), and let only the reviewer writer, the review report, the proposer and the cause analysis read it ([SEC-B10](security.spec.md)).
 
 - GIVEN a filing module that opens the review evidence folder WHEN the source test runs THEN it fails
 
