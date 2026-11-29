@@ -319,7 +319,7 @@ def listing(home: Path | None = None) -> dict[str, Any]:
 
     rows = []
     for e in read_entries(home):
-        row = {k: e.get(k) for k in ("name", "kind", "plugin", "path", "version", "workflow_version", "state",
+        row: dict[str, Any] = {k: e.get(k) for k in ("name", "kind", "plugin", "path", "version", "workflow_version", "state",
                                      "reason", "engine_pin", "dependencies", "registered_at",
                                      "last_checked_at") if k in e or k in ("state", "engine_pin")}
         prev = e.get("previous")
