@@ -4,6 +4,8 @@
 
 Live when this was written: `i101`, `i271`, `i272`. Each line: why, files touched, what it must not run beside.
 
+First: `i281` (#281, P1) — it blocks every prompt-class proposal: 1 of 1 real proposals was refused by the literal check (an apostrophe read as a quotation mark, whole changed lines read). Touches `improve/lessons.py`, `improve/proposals.py` (`classify`, `literal_hits`, `record`), `cli/improve.py` (the printed hits), two specs. Not beside `i278a` (#278 slice 1 shares `improve/proposals.py`) or `i280`.
+
 1. `i101` (#101, running) — versions and change notes in `upgrade --check`, `update --check`, `workflows list`. Touches `cli/main.py`, `package/registry.py`, `package/changelog.py`, `package/upgrade.py`, four specs. Not beside `i278a`.
 2. `i278a` (#278 slice 1, P0) — nothing names a cause before the proposer; a person's verb writes a checked cause record. Touches `cli/improve.py` (its parser is built from `cli/main.py`), `engine-cli.spec.md`, `improve/proposals.py` (`clusters`), new `improve/analysis.py` and `cause-analysis.spec.md`. After `i101` (the CLI and its spec); not beside `i280`.
 3. `i124a` (#124 slice 1, P0) — the loop reads what a run delivered; three checked categories, kept locally. Touches `improve/review.py`, `improve/child.py`, new `improve/artifact.py` and `artifact-lens.spec.md`. After `i271` (`improve/child.py`); not beside `i255b` or `i-filing-baserate`. It does not edit `improve/lenses.py`.
