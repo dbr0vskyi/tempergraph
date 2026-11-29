@@ -1276,11 +1276,16 @@ class EngineNodes:
                                      else "", sc.produces).artifacts
         elif sc.call is not None:
             try:
+                ws_state = state.get("workspace") or {}
+                call_base = ws_state.get("base_commit") or ""
                 got = sc.call.resolve()(checkmod.CheckContext(
                     unit=unit, workdir=workdir, request=state.get("request") or {},
                     artifacts=state.get("artifacts") or {}, values=state.get("values") or {},
                     settings=dict(self.ctx.settings),  # SCR-B5, RST-B25: what a check is given
-                    git=checkmod.GitFacts(base=(state.get("workspace") or {}).get("base_commit") or "")))  # SCR-B10
+                    git=checkmod.GitFacts(  # SCR-B10, SCR-B11: the own base is read at the call
+                        base=call_base,
+                        own_base=gitmod.own_base(Path(workdir), call_base, ws_state.get("base_branch") or "")
+                        if call_base else "")))
                 artifacts = {str(k): str(v) for k, v in (got or {}).items()} if isinstance(got, dict) else {}
             except Exception as exc:  # noqa: BLE001
                 ok, env = False, True
