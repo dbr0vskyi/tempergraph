@@ -305,11 +305,11 @@ def workflow() -> Any:
                 summary="Regenerate declared files that changed", produces={"regeneration_report": "file"},
                 gate=Gate(check=regeneration_check, on_fail="back", back_targets=["code"], loop_budget=1,
                           on_budget_spent="ask")),
-            # IRV-B1, IRV-B2: both arms meet here; a run in the quick lane goes on to the outcome gate, every other run
-            # to the review.
+            # IRV-B1, IRV-B2: both arms meet here; every run, the quick lane included, goes on to the review.
             "code_join": Route(select=route_code_join, targets=["independent_review", "finalizer"]),
             # IRV-B3 to IRV-B14: a reader that sees the change, the task's criteria and the repository and nothing of the
-            # run's other outputs; the `before` script writes its two inputs, the `after` script builds the committed
+            # run's other outputs; the `before` script writes its inputs (the change, the criteria and, in the quick
+            # lane, the scope), the `after` script builds the committed
             # findings document. One trip back for each target (`loop_budget` 1); the judge names the step the first trip
             # used on a second review, so the second blocking review pauses (`on_budget_spent` ask).
             "independent_review": Step(

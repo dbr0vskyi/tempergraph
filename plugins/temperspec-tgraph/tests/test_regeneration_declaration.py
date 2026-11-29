@@ -40,6 +40,47 @@ def test_ac3_this_repositorys_declaration_holds_the_stamp_diagram_and_record_of_
         assert set(entry.outputs) == {f"{folder}/{name}" for name in OUTPUTS}
 
 
+def _declare(root: Path, **extra: Any) -> None:
+    doc = {"schema_version": 1, "regenerations": [], **extra}
+    (root / "tempergraph.regenerations.json").write_text(json.dumps(doc), encoding="utf-8")
+
+
+@pytest.mark.parametrize("bad", ["stamp.json", ["a.json", 3], {"a": 1}])
+def test_rgn_ac4_a_bookkeeping_that_is_not_a_list_of_paths_is_an_unusable_declaration(tmp_path: Path, bad: Any) -> None:
+    # RGN-AC4 (RGN-B4)
+    _declare(tmp_path, bookkeeping=bad)
+    with pytest.raises(regeneration.DeclarationError):
+        regeneration.load_declaration(tmp_path)
+    assert regeneration.declared_bookkeeping(tmp_path) == []  # RGN-AC17: read as no list
+
+
+def test_rgn_ac17_a_valid_bookkeeping_list_is_read_trimmed_and_matched_as_outputs_are(tmp_path: Path) -> None:
+    # RGN-AC17 (RGN-B17)
+    _declare(tmp_path, bookkeeping=[" ./plugins/a/VERSION ", "plugins/b/", "docs/gen"])
+    assert regeneration.load_declaration(tmp_path) == []
+    listed = regeneration.load_bookkeeping(tmp_path)
+    assert listed == ["plugins/a/VERSION", "plugins/b", "docs/gen"]
+    assert regeneration.declared_bookkeeping(tmp_path) == listed
+    assert regeneration.is_bookkeeping("plugins/a/VERSION", listed)
+    assert regeneration.is_bookkeeping("plugins/b/x/y.json", listed)
+    assert regeneration.is_bookkeeping("docs/gen", listed)
+    assert not regeneration.is_bookkeeping("plugins/bar/x.json", listed)
+    assert not regeneration.is_bookkeeping("docs/generated.md", listed)
+    assert not regeneration.is_bookkeeping("src/app.py", [])
+    # a listed path that no changed path matches changes nothing
+    assert not regeneration.is_bookkeeping("src/app.py", ["nowhere/at/all"])
+
+
+def test_rgn_ac18_no_key_no_file_and_an_unusable_declaration_give_no_list(tmp_path: Path) -> None:
+    # RGN-AC17, RGN-AC18 (RGN-B18)
+    assert regeneration.declared_bookkeeping(tmp_path) == []  # no file
+    _declare(tmp_path)
+    assert regeneration.load_bookkeeping(tmp_path) == []  # no key
+    assert regeneration.declared_bookkeeping(tmp_path) == []
+    (tmp_path / "tempergraph.regenerations.json").write_text("{not json", encoding="utf-8")
+    assert regeneration.declared_bookkeeping(tmp_path) == []  # unusable
+
+
 def _git(cwd: Path, *args: str) -> str:
     return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args], cwd=cwd,
                           capture_output=True, text=True, check=True).stdout

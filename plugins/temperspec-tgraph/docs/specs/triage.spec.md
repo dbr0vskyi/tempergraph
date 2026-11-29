@@ -9,7 +9,7 @@ Part of the [overview](overview.spec.md). With any value of the conversation set
 ## 6. Acceptance criteria
 
 - [ ] ts-tri-form The triage note has each section the triage rule requires, states the task's intent (goal, in scope, out of scope, assumptions each with what it costs if wrong) and lists each open question as a row with one of the fixed categories, an impact (Blocks, Shapes or Detail) and a route (code, docs, source, owner or plan), a Detail row and no other going to plan
-- [ ] ts-tri-route The route follows the gap list and the open questions: discovery with a gap or with a question that blocks or shapes the change, plan or quick with neither, and quick only within the quick lane's limits and never on a return to triage
+- [ ] ts-tri-route The route follows the gap list and the open questions: discovery with a gap or with a question that blocks or shapes the change, plan or quick with neither, and quick also with gap rows when each is a findable `spec update` or `existing behaviour` row that names an existing spec; quick only within at most 3 acceptance criteria and the limits of `ts-code-lane` that the note's Change section shows, its `Specs:` line naming the owner spec of each gap row and no id to remove, and never on a return to triage; a note over a limit fails naming the limit
 - [ ] ts-tri-ruleread Each rule file the triage prompt names (task-notes.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session
 - [ ] ts-tri-commit Every file the triage step changed is committed
 - [ ] ts-tri-criteria Every acceptance criterion in the triage note is stated by the task

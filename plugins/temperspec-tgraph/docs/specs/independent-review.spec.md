@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What reads a run's change before the outcome gate, in a session that knows nothing of the run's own reasoning, so that a defect that every gate of the run passed is found while the run can still go back and fix it. After the code step ([code join](code-join.spec.md)) a reader is given the change and the task's acceptance criteria and reads the repository; it changes no file but its findings document. It numbers what it finds and marks each finding blocking or not blocking ([review findings](review-findings.spec.md)). A blocking finding sends the run back once, to the plan step or to the code step; a finding that is not blocking blocks nothing and is listed in the draft pull request's description ([pull request description](pull-request-description.spec.md)). The *change* is what the run's branch changed since the run's base commit, leaving out the hand-over documents and the files that the prepare step wrote or changed ([project note](project-note.spec.md), [RCM-B9](repository-commands.spec.md)). A *hand-over document* is a document that a step of the run writes for a later step or for the owner to read about the run: the triage note, the setup note, the hand-off, the plan, the code report and the findings document. The change *touches* a file when it adds, changes or deletes it. This spec does not own what the judges of the other gates read ([judge reading](judge-reading.spec.md)), the final criteria ([outcome gate](outcome-gate.spec.md)), or the engine's trip back and the pause of a spent budget ([BUD-B4](../../../tempergraph/docs/specs/budgets-and-failures.spec.md), [HUM-B8](../../../tempergraph/docs/specs/gate-and-human.spec.md)). The reasons are in [the decision on independence](../adr/review-independence-is-held-by-inputs-and-the-session-record.adr.md) and [the decision on the quick lane](../adr/a-quick-lane-run-takes-no-review.adr.md). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What reads a run's change before the outcome gate, in a session that knows nothing of the run's own reasoning, so that a defect that every gate of the run passed is found while the run can still go back and fix it. After the code step ([code join](code-join.spec.md)) a reader is given the change and the task's acceptance criteria and reads the repository; it changes no file but its findings document. It numbers what it finds and marks each finding blocking or not blocking ([review findings](review-findings.spec.md)). A blocking finding sends the run back once, to the plan step or to the code step (a run in the quick lane, which has no plan step, only to the code step); a finding that is not blocking blocks nothing and is listed in the draft pull request's description ([pull request description](pull-request-description.spec.md)). The *change* is what the run's branch changed since the run's base commit, leaving out the hand-over documents and the files that the prepare step wrote or changed ([project note](project-note.spec.md), [RCM-B9](repository-commands.spec.md)). A *hand-over document* is a document that a step of the run writes for a later step or for the owner to read about the run: the triage note, the setup note, the hand-off, the plan, the code report and the findings document. The change *touches* a file when it adds, changes or deletes it. The *scope* of a run in the quick lane is the lines of its triage note's Change section, which name the files, the tests, the verification commands and the spec edits of the change. This spec does not own what the judges of the other gates read ([judge reading](judge-reading.spec.md)), the final criteria ([outcome gate](outcome-gate.spec.md)), or the engine's trip back and the pause of a spent budget ([BUD-B4](../../../tempergraph/docs/specs/budgets-and-failures.spec.md), [HUM-B8](../../../tempergraph/docs/specs/gate-and-human.spec.md)). The reasons are in [the decision on independence](../adr/review-independence-is-held-by-inputs-and-the-session-record.adr.md) and [the decision on the quick lane](../adr/a-quick-lane-run-takes-a-bounded-spec-edit-and-the-review-unit.adr.md). The owner who reads a run's pull request and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -12,22 +12,27 @@ What reads a run's change before the outcome gate, in a session that knows nothi
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the run's base commit a check reads (CHK-B10)
 - Outside: git, which builds the change and the file list and whose failure fails the attempt (IRV-B18)
 
+## Does not own
+
+- What makes a run a quick-lane run, and the limits of that lane: `triage.spec.md`
+
 ## Behaviours
 
 ### IRV-B1 The review follows the code step
 
-WHEN a run outside the quick lane passes the code step THE workflow SHALL run the review before the outcome gate, whether the plan was built at once or one phase at a time.
+WHEN a run passes the code step THE workflow SHALL run the review before the outcome gate, in every lane, whether the plan was built at once or one phase at a time.
 
-- GIVEN a run that built its plan at once in one session and passed the code step WHEN it goes on THEN the review runs and the outcome gate runs after it
-- GIVEN a run that built its plan one phase at a time and passed the code step WHEN it goes on THEN the review runs and the outcome gate runs after it
+- GIVEN a run that built its plan at once in one session, or one phase at a time, and passed the code step WHEN it goes on THEN the review runs and the outcome gate runs after it
+- GIVEN a run in the quick lane that passed the code step WHEN it goes on THEN the regeneration unit runs, then the review, then the outcome gate ([RGN-B1](regeneration.spec.md))
 - GIVEN a run that ends after discovery with documents only WHEN it ends THEN it takes no review
 
-### IRV-B2 A quick-lane run takes no review
+### IRV-B2 The reader of a quick-lane run is given the scope
 
-WHEN a run in the quick lane passes the code step THE workflow SHALL go on to the outcome gate with no review.
+WHEN the reader starts THE review unit SHALL hand it the scope when the run is in the quick lane, and no scope when it is not.
 
-- GIVEN a run that went from triage straight to the code step and passed it WHEN it goes on THEN no reader session starts and the outcome gate runs after the regeneration unit ([RGN-B1](regeneration.spec.md))
-- GIVEN a run that the code gate sent back to triage, which then routed it to the plan step WHEN it passes the code step THEN the review runs
+- GIVEN a run in the quick lane whose triage note has a Change section of four lines WHEN the reader starts THEN it is handed those four lines as the scope
+- GIVEN a run in any other lane WHEN the reader starts THEN it is handed no scope
+- GIVEN a run that was in the quick lane at an earlier review and has left it WHEN its next review starts THEN the reader is handed no scope
 
 ### IRV-B3 The reader is given the change
 
@@ -39,9 +44,10 @@ WHEN the reader starts THE review unit SHALL hand it the change since the run's 
 
 ### IRV-B4 The reader is given the acceptance criteria
 
-WHEN the reader starts THE review unit SHALL hand it the task's acceptance criteria, numbered as the triage note numbers them, and no other part of the triage note.
+WHEN the reader starts THE review unit SHALL hand it the task's acceptance criteria, numbered as the triage note numbers them, and of the rest of the triage note nothing but the scope that IRV-B2 gives a quick-lane run.
 
 - GIVEN a triage note with three numbered criteria, two gaps and an owner decision WHEN the reader starts THEN it is handed the three criteria with their numbers and nothing of the gaps or of the owner decision
+- GIVEN the triage note of a quick-lane run with two criteria, a gap and a Change section WHEN the reader starts THEN it is handed the two criteria and, as the scope, the Change section's lines, and nothing of the gap
 
 ### IRV-B5 The reader's prompt and values hold nothing of the run's reasoning
 
@@ -82,10 +88,17 @@ WHEN a review lists blocking findings and each names a file that the change touc
 
 ### IRV-B10 A blocking finding on a file the change does not touch goes back to the plan step
 
-WHEN a review lists a blocking finding that names a file the change does not touch THE workflow SHALL send the run back to the plan step, whatever the other blocking findings name.
+WHEN a review of a run outside the quick lane lists a blocking finding that names a file the change does not touch THE workflow SHALL send the run back to the plan step, whatever the other blocking findings name.
 
-- GIVEN a review with one blocking finding on a file the change does not touch WHEN the review ends THEN the run goes back to the plan step
-- GIVEN a review with a blocking finding on a changed file and another on a file the change does not touch WHEN the review ends THEN the run goes back to the plan step
+- GIVEN a review of a run outside the quick lane with one blocking finding on a file the change does not touch WHEN the review ends THEN the run goes back to the plan step
+- GIVEN a review of a run outside the quick lane with a blocking finding on a changed file and another on a file the change does not touch WHEN the review ends THEN the run goes back to the plan step
+
+### IRV-B27 Every blocking finding of a quick-lane run goes back to the code step
+
+WHEN a review of a run in the quick lane lists a blocking finding THE workflow SHALL send the run back to the code step, whichever file the finding names.
+
+- GIVEN a review of a quick-lane run with one blocking finding on a file the change does not touch WHEN the review ends THEN the run goes back to the code step and not to the plan step
+- GIVEN a review of a quick-lane run with a blocking finding on a changed file and another on a file the change does not touch WHEN the review ends THEN the run goes back to the code step
 
 ### IRV-B11 The step the run goes back to is given the blocking findings, numbered
 
@@ -177,18 +190,38 @@ WHEN the reader is briefed THE review unit SHALL tell it to read a change that d
 
 - GIVEN the reader's brief WHEN a person reads it THEN it says that a change that does not fit one read is read page by page until its last line
 
+### IRV-B24 The brief for a run with a scope asks whether each criterion is met
+
+WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed a scope, it states for each acceptance criterion whether the change meets it and names the test that proves it, and marks a criterion that is not met blocking, as a missing result (IRV-B8).
+
+- GIVEN the reader's brief WHEN a person reads it THEN it says that, for a run with a scope, each acceptance criterion is stated as met or not met with the test that proves it
+- GIVEN the reader's brief WHEN a person reads it THEN it says that, for a run with a scope, a criterion that is not met is a blocking finding
+
+### IRV-B25 The brief for a run with a scope asks whether the code agrees with the specs
+
+WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed a scope, it states for each line of a spec that the change edits, and for each behaviour of a spec that the changed code relies on, whether the code agrees with it, and marks code that disagrees with a spec line blocking, as a wrong result (IRV-B8).
+
+- GIVEN the reader's brief WHEN a person reads it THEN it says that, for a run with a scope, each edited spec line and each behaviour that the changed code relies on is stated as agreeing with the code or not
+- GIVEN the reader's brief WHEN a person reads it THEN it says that, for a run with a scope, code that disagrees with a spec line is a blocking finding
+
+### IRV-B26 The brief for a run with a scope bounds the reading
+
+WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed a scope, it reads no further than the files of the change, their tests and the specs that the change edits or that the changed code relies on.
+
+- GIVEN the reader's brief WHEN a person reads it THEN it says that, for a run with a scope, the reading stops at the files of the change, their tests and those specs
+
 ## Acceptance criteria
 
-- IRV-AC1 (IRV-B1): A fixture run outside the quick lane that passes the code step enters the review and then the outcome gate, on the arm that builds the plan at once and on the arm that builds it one phase at a time, and a documents-only run enters no review
-- IRV-AC2 (IRV-B2): A fixture run in the quick lane that passes the code step starts no reader session and enters the outcome gate after the regeneration unit, and a fixture run that the code gate sent back to triage and the triage step routed to the plan step enters the review
+- IRV-AC1 (IRV-B1): A fixture run that passes the code step enters the review and then the outcome gate, on the arm that builds the plan at once, on the arm that builds it one phase at a time and in the quick lane, where the regeneration unit runs between the code step and the review, and a documents-only run enters no review
+- IRV-AC2 (IRV-B2): The scope handed to the reader in a fixture run in the quick lane holds the lines of the triage note's Change section, a fixture run in any other lane is handed none, and a run that has left the quick lane after a review that was handed a scope is handed none
 - IRV-AC3 (IRV-B3): The change handed to the reader in a fixture run holds the source and test files the run's commits changed, the edit of a spec and a deletion, and holds none of the hand-over documents and none of the files the prepare step wrote or changed; in a review after a trip back it holds the commits of both visits; with a commit that no step made between two commits of steps it holds the files of the commits before it, of that commit and after it
-- IRV-AC4 (IRV-B4): The criteria handed to the reader hold the numbered criteria of the triage note and nothing of its gaps or its owner decisions
+- IRV-AC4 (IRV-B4): The criteria handed to the reader hold the numbered criteria of the triage note and nothing of its gaps or its owner decisions, and the only other lines of the note that a reader is handed are the scope of a quick-lane run
 - IRV-AC5 (IRV-B5): On the loaded workflow, the reader's rendered prompt and each value it reads hold no text of the plan, the hand-off, the code report, an earlier judgement or a step's session, no path of a hand-over document and nothing of an earlier review's findings, for a state that holds all of them
 - IRV-AC6 (IRV-B6): The review's check fails and names the plan for a session record that shows the plan opened with the read tool, does not fail for a record that shows only a search, and does not apply to a run with no record
 - IRV-AC7 (IRV-B7): The review's check fails and names the file for a session record that shows a write or an edit of a file other than the findings document, and does not fail for a record that shows only the findings document
 - IRV-AC8 (IRV-B8): The reader's brief says that a wrong or missing result, a failure, a hang, a loss of data and a break of earlier behaviour are blocking and that every other finding is not blocking
 - IRV-AC9 (IRV-B9): A fixture run whose change holds a planted defect in a changed file that every other gate passes is sent back by the review to the code step
-- IRV-AC10 (IRV-B10): A fixture run whose review lists a blocking finding on a file the change does not touch is sent back by the review to the plan step, also when another blocking finding names a changed file
+- IRV-AC10 (IRV-B10): A fixture run outside the quick lane whose review lists a blocking finding on a file the change does not touch is sent back by the review to the plan step, also when another blocking finding names a changed file
 - IRV-AC11 (IRV-B11): The reason for the visit of the step the run goes back to holds each blocking finding with its number, file, line and text, in the order of the findings document, and no finding that is not blocking
 - IRV-AC12 (IRV-B12): A fixture run that the review sent back once is sent back by its second review to neither step, whichever file the second review's blocking finding names
 - IRV-AC13 (IRV-B13): A fixture run whose second review lists blocking findings pauses, and the pause shows each of them with its number, file, line and text and shows no finding that is not blocking
@@ -202,9 +235,13 @@ WHEN the reader is briefed THE review unit SHALL tell it to read a change that d
 - IRV-AC21 (IRV-B21): In a fixture run whose repository declares a regeneration, a file that it writes and a file inside a folder that it writes are listed after every other file and marked as generated, no other row is marked, and a repository with no declaration has no marked row
 - IRV-AC22 (IRV-B22): The reader's brief names the file list and says to open it before the change
 - IRV-AC23 (IRV-B23): The reader's brief says that a change that does not fit one read is read page by page until its last line
+- IRV-AC24 (IRV-B24): The reader's brief says that, for a run with a scope, each acceptance criterion is stated as met or not met with the test that proves it, and that a criterion that is not met is a blocking finding
+- IRV-AC25 (IRV-B25): The reader's brief says that, for a run with a scope, each edited spec line and each behaviour that the changed code relies on is stated as agreeing with the code or not, and that code that disagrees with a spec line is a blocking finding
+- IRV-AC26 (IRV-B26): The reader's brief says that, for a run with a scope, the reader reads no further than the files of the change, their tests and the specs that the change edits or that the changed code relies on
+- IRV-AC27 (IRV-B27): A fixture run in the quick lane whose review lists a blocking finding on a file the change does not touch is sent back by the review to the code step and not to the plan step, also when another blocking finding names a changed file
 - [ ] ts-rev-form Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None
 - [ ] ts-rev-session The reader opened no hand-over document of the run and wrote no file but its draft
 - [ ] ts-rev-commit Every file the step left is committed, with nothing uncommitted in the workspace
-- [ ] ts-rev-step A blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step
+- [ ] ts-rev-step In the quick lane every blocking finding sends the run to the code step; in any other lane a blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step
 - [ ] ts-rev-blockers No finding the reader marked blocking remains
 
