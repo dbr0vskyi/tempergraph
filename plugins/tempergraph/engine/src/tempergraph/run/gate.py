@@ -16,11 +16,15 @@ from tempergraph.model import flow
 from tempergraph.run import contest as contestmod
 from tempergraph.run import ladder as laddermod
 from tempergraph.run import mapping
+from tempergraph.security.scrub import clip
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
                              "workflow_fault", "check_repeat", "merge_conflict", "map_check", "no_decision",
                              "usage_limit"})
 HUMAN_CAP = 100
+BLOCKERS_SHOWN = 20
+BLOCKER_CHARS = 1000
+BLOCKER_TEXT = ("criterion", "place", "problem", "fix")
 REASON_OPTION = "--reason <engine_defect|judge_error|environment|plan|request|other>"  # CLI-B24, CLI-B30, HUM-B20
 
 
@@ -267,8 +271,11 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
     del s
     item = ((state.get("attempts") or {}).get(unit) or {}).get("item")  # a map's item in hand (MAP-B8, MAP-B9, MAP-B10)
     at = (mapping.item_in_hand(state) or {}).get("slot")  # an item of a concurrent map: its pause is addressed by slot
+    held = list(blockers or [])  # HUM-B22: at most BLOCKERS_SHOWN, each text field scrubbed and cut
+    shown = [{k: (clip(v, BLOCKER_CHARS) if k in BLOCKER_TEXT and isinstance(v, str) else v) for k, v in dict(b).items()}
+             for b in held[:BLOCKERS_SHOWN]]
     out = {"kind": kind, "unit": unit, "item": item, "reason": reason, "artifacts": arts, "rubric": rubric,
-           "blockers": blockers or [], "decisions": words, "workspace": ws.get("path"),
+           "blockers": shown, "blockers_left_out": max(0, len(held) - BLOCKERS_SHOWN), "decisions": words, "workspace": ws.get("path"),
            "resume": resume_command(spec, task_id, words, at)}
     if at:
         out["slot"] = at
