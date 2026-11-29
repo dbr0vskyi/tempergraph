@@ -69,6 +69,25 @@ def test_icap_ac8_twelve_waiting_creates_under_a_cap_of_three_send_the_oldest_th
     assert not [r for r in again if r["op"] == "redelivered"] and len(host.issues) == 3 and len(box.entries()) == 9
 
 
+def test_icap_ac8_a_reopen_between_creates_does_not_count_the_creates_twice(tmp_path: Path) -> None:  # ICAP-AC8; AC 5
+    host, box = host_at(), Outbox.at(tmp_path)
+    waiting(box, 3, {0: hours(5), 1: hours(3), 2: hours(2)})
+    box.add({"op": "reopen", "repo": REPO, "number": 1, "queued_at": hours(4)})  # between the first and second create
+    res = filing.file([], host, box, issue_cap=3, now=NOW)
+    assert [r["op"] for r in res] == ["redelivered", "redelivered", "redelivered", "redelivered"]
+    assert len(host.issues) == 3 and not box.entries() and not [r for r in res if r["op"] == "capped"]
+    again = filing.file(causes(1, start=9), host, box, issue_cap=3, now=NOW)
+    assert [r["op"] for r in again] == ["capped"] and again[0]["day_count"] == 3
+
+
+def test_icap_ac3_new_creates_after_a_reopen_are_counted_once(tmp_path: Path) -> None:  # ICAP-AC3; AC 2
+    host, box = host_at(), Outbox.at(tmp_path)
+    box.add({"op": "reopen", "repo": REPO, "number": 1, "queued_at": hours(4)})
+    res = filing.file(causes(5), host, box, issue_cap=3, now=NOW)
+    assert [r["op"] for r in res].count("filed") == 3 and [r["op"] for r in res].count("capped") == 2
+    assert len(host.issues) == 3
+
+
 def test_icap_ac8_a_waiting_create_is_sent_before_a_new_create(tmp_path: Path) -> None:  # ICAP-AC8; AC 5
     host, box = host_at(), Outbox.at(tmp_path)
     waiting(box, 1, {5: hours(2)}, start=5)
