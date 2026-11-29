@@ -18,6 +18,7 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 - `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
 - `schedule-ticks-and-unattended-fires.spec.md`: scheduled-run ledger (TCK-B23); what a scheduled run adds elsewhere (TCK-B24)
 - `state-and-run-migration.spec.md`: what a thread records (MIG-B8); a thread at its next resume (MIG-B12); one database per checkpoint format (MIG-B13); clearing a pin (MIG-B14)
+- `workspace-and-concurrency.spec.md`: the run lock a thread holds while it runs (WSP-B9)
 
 ## Behaviours
 
@@ -109,7 +110,7 @@ WHEN `status` prints a thread whose loop child has ended THE engine SHALL add `f
 
 ### DUR-B5 Wait
 
-WHEN `wait` names a thread THE engine SHALL exit when the run pauses, completes, fails or records a new gate verdict, or when the timeout passes, with the run's own exit code when it is recorded in the run folder's `exit.json` ([LOS-B7, LOS-B8, LOS-B9](local-observability-store.spec.md)), else 3 paused, 0 finished, 4 stopped or unfinished, 0 with the row for a new verdict on a running thread, and 5 with state `running` at the timeout, rebuilding a row only when a file's size or time moved.
+WHEN `wait` names a thread THE engine SHALL exit when the run pauses, completes, fails or records a new gate verdict, or when the timeout passes, with the run's own exit code when it is recorded in the run folder's `exit.json` ([LOS-B7, LOS-B8, LOS-B9](local-observability-store.spec.md)), else 3 paused, 0 finished, 4 stopped or unfinished, 0 with the row for a new verdict on a running thread, and 5 with state `running` at the timeout, rebuilding a row only when a file or the lock changed.
 
 - GIVEN a run that pauses WHEN `wait` is waiting on it THEN `wait` exits 3
 - GIVEN `wait --timeout 5` on a running thread with no change WHEN 5 s pass THEN it exits 5 with state `running`
@@ -121,6 +122,14 @@ WHEN `wait --any` names one or more threads THE engine SHALL exit when the first
 - GIVEN two named threads, one running and one that pauses WHEN `wait --any` is waiting THEN it exits 3 with the paused thread's row
 - GIVEN one named thread that records a new gate verdict and keeps running WHEN `wait --any --timeout 5` waits THEN it exits 5 with state `running` after 5 s
 - GIVEN two named threads WHEN `wait` runs without `--any` THEN it exits 2
+
+### DUR-B18 A wait ends when its thread's run lock is released
+
+WHEN the run lock ([WSP-B9](workspace-and-concurrency.spec.md)) of a thread that `wait` or `wait --any` names is released THE engine SHALL end that wait within 2 s with the exit code and row that DUR-B5 and DUR-B16 give for the thread's state, whether or not any file of the state root is written after the release.
+
+- GIVEN a `wait` on a running thread whose run has written its last record and ends paused WHEN the run releases its lock and no file of the state root is written afterwards THEN the `wait` exits 3 with the thread's row within 2 s
+- GIVEN `wait a b --any` on two running threads WHEN the run of `a` releases its lock while `b` keeps its lock and nothing is written THEN the `wait` exits within 2 s with the exit code and row of `a`, naming `a`
+- GIVEN a thread whose run keeps its lock and writes nothing WHEN `wait --timeout 5` has waited 5 s THEN it exits 5 with state `running`
 
 ### DUR-B6 Old checkpoints resume
 
@@ -158,3 +167,6 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC13 (DUR-B15): The `status --json` row of a fixture thread stopped by request holds a `resume` command that a plain `resume` accepts, and the rows of a fixture paused thread and a fixture running thread hold none
 - DUR-AC14 (DUR-B16): `wait --any` over a fixture finished thread and a fixture paused thread exits with the code and row of the first named thread that is not running, a running fixture thread whose verdict changes does not end it before the timeout, which exits 5 with state `running`, and `wait` naming two threads without `--any` exits 2
 - DUR-AC15 (DUR-B17): The `status --json` row of a fixture thread whose loop child ended holds `filing`, `filing_source`, `capped` and `issue_cap` equal to those of its newest `loop_summary` record, `capped` also when it is 0, and the row of a thread with no loop child holds none of the four
+- DUR-AC16 (DUR-B18, DUR-B5): A `wait` on a fixture running thread, with no file of the state root written after the release of the thread's lock, exits within 2 s of the release with 3 for a thread left paused, 0 for a thread that finished and 4 for a thread that was stopped
+- DUR-AC17 (DUR-B18, DUR-B16): A `wait --any` over two fixture running threads exits within 2 s of the release of the first lock to be released, naming that thread and giving its exit code and row, while the other thread keeps its lock and nothing is written
+- DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 5 with state `running` and leaves the state root unchanged
