@@ -222,6 +222,7 @@ def package_findings(spec: WorkflowSpec, mode: Literal["dev", "stable"] | None =
     if isinstance(py, Pyproject):
         out += rules.layout(root, got, py, inventory)
     out += rules.text_refs(spec, root)
+    out += rules.change_files(root)
     from tempergraph.package.manifest import over_budget
 
     out += [Finding("text-over-budget", None, f"{f} holds {n} characters, over its budget of {most} in "  # PKG-B26

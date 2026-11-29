@@ -113,6 +113,14 @@ def write(root: Path, rel: str, content: str | dict[str, Any] | list[Any]) -> Pa
     return path
 
 
+def change_notes(version: str) -> dict[str, Any]:
+    """`changes/<version>.json` of a fixture package (PKG-B27): one entry that is not breaking, no `draft` marker."""
+    return {"schema_version": 1, "version": version, "entries": [
+        {"id": f"E{version}-1", "audience": "workflow", "kind": "changed", "breaking": False,
+         "surface": "declaration", "subject": "the draft step", "detect": [],
+         "migrate": {"action": "none", "reason": "informational"}, "proof": [], "note": "A fixture change."}]}
+
+
 def minimal_package(parent: Path, name: str = "release-notes", version: str = "0.1.0", *,
                     declaration: str = DECLARATION, checks: str = CHECKS, inline_criteria: bool = False) -> Path:
     """The minimal package of PKG-B25. `inline_criteria` also declares the draft gate's criteria inline
@@ -123,6 +131,7 @@ def minimal_package(parent: Path, name: str = "release-notes", version: str = "0
                                                "dependencies": ["tempergraph"]})
     write(root, "tempergraph.json", {"schema_version": 1, "name": name, "entry": f"{mod}:workflow",
                                      "workflow_api": 1, "docs": "provisional"})
+    write(root, f"changes/{version}.json", change_notes(version))
     write(root, "outcome.json", OUTCOME)
     write(root, "workflow/pyproject.toml", textwrap.dedent(f'''
         [project]
