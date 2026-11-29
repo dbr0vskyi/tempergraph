@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Claims checked in files: proposals.py:521-530 (hashes rel path + bytes, [:16], skips evals/.git/__pycache__), :563 base_digest, trials.py:347-348 stale_base, git.py:97-108, GRD-B3 line 29 'discard the judgement in an engine worktree and only warn in place', proposals.py:750-759. But 'Not found: any code or spec for a session given no write/run tool' is overstated: independence-guard.spec…",
+      "fix": "Add GRD-B8 (line 61) and GRD-B7 (line 54) as the spec statement of a session with write tools withheld, for judge sessions only."
+    }
+  ]
+}

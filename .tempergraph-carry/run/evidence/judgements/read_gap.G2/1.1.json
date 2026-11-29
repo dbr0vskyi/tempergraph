@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Most claims verified, e.g. proposals.py:503-504 `return all(p and not p.startswith(\"/\") and \"..\" not in Path(p).parts ...)`, proposals.py:581 `if lessonsmod.literals(rec[\"rule\"]) ...`, improvement-proposals.spec.md:77 PRP-B16 `outside_package`. The search claim holds: only the triage note, i278a.md and NEXT-ORDER.md (not mentioned) match. But the claim that `_inside` is used at proposals…",
+      "fix": "Drop `765` from the `_inside` use list; the uses are 511-512 and 579-580."
+    }
+  ]
+}
