@@ -145,10 +145,11 @@ WHEN the cases of a package run THE suite SHALL run in them the same tests that 
 
 ### TST-B18 A running thread's paths
 
-WHEN the suite compares the real state root and the real home folder before and after a run THE suite SHALL count a changed path as a running thread's exactly when it lies in the run folder of a thread whose run lock is held at either moment, or is one of that thread's lock files (the lock and the record beside it that names the process holding it), deciding from the locks alone, each probed as `status` probes it ([DUR-B4](durability-and-resume.spec.md)).
+WHEN the suite compares the real state root and the real home folder before and after a run THE suite SHALL count a changed path as a running thread's exactly when it lies in the run folder of a thread whose run lock is held at either moment, or is one of that thread's lock files (the lock and the record beside it that names the process holding it), deciding from the locks alone, each probed as `status` probes it ([DUR-B4](durability-and-resume.spec.md)). A thread of the state root that a ticket of the improvement loop in the home folder names at either moment, waiting or claimed, counts as a thread whose run lock is held: the loop's child writes its review into the run folder after the run has ended.
 
 - GIVEN a thread whose lock is held at the start and free at the end WHEN a file of its run folder changed THEN the path is a running thread's
 - GIVEN a thread whose lock is held at neither moment WHEN a file of its run folder changed THEN the path is not a running thread's
+- GIVEN a thread whose lock is free and that a claimed ticket of the improvement loop names at the start WHEN the loop's log in its run folder changed THEN the path is a running thread's
 - GIVEN the suite run by the check of a gate, whose thread's engine holds its run lock while the check runs ([WSP-B9](workspace-and-concurrency.spec.md)) WHEN files of that thread change THEN they are a running thread's
 
 ### TST-B19 Beside a running thread only its paths and the shared files are excused

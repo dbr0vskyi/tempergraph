@@ -17,7 +17,13 @@ from tempergraph.durability.lock import RunLock
 from tempergraph.executors.standins import standin
 from tempergraph.store.layout import ensure_state_root, lock_path, run_dir, state_root_path
 
-from .conftest import held_thread_locks, live_thread_owns
+from .conftest import (
+    compare_real_folders,
+    held_thread_locks,
+    live_thread_owns,
+    real_folders_snapshot,
+    reviewed_threads,
+)
 from .fixtures.workflows import two_step
 from .test_run import DRAFT, REVIEW, go, judge
 
@@ -126,3 +132,33 @@ def test_the_thread_that_runs_a_check_is_a_live_thread(
     assert live_thread_owns(run_dir(root, "demo", "T-1") / "run.jsonl", root, held)
     assert live_thread_owns(lock_path(root, "demo", "T-1"), root, held)
     assert held_thread_locks(root) == frozenset()  # the run has ended: its lock is free again
+
+
+def test_a_thread_named_by_a_loop_ticket_is_a_running_thread(tmp_path: Path) -> None:
+    # TST-B18: the improvement loop's child reviews a thread after its run ended, with the run lock free
+    from tempergraph.improve.child import tickets_dir
+
+    repo, home = tmp_path / "repo", tmp_path / "home"
+    root = ensure_state_root(repo / ".tempergraph")
+    subprocess.run(["git", "init", "-q", str(repo)], check=True)
+    tickets = tickets_dir(home)
+    tickets.mkdir(parents=True)
+    ticket = {"workflow": "wf", "task_id": "done", "state_root": str(root)}
+    (tickets / "a.claimed").write_text(json.dumps(ticket), encoding="utf-8")
+    (tickets / "b.json").write_text(json.dumps({**ticket, "task_id": "other", "state_root": str(tmp_path / "x")}),
+                                    encoding="utf-8")
+    (tickets / "c.json").write_text("{", encoding="utf-8")
+    assert reviewed_threads(home, root) == {("wf", "done")}
+    assert reviewed_threads(tmp_path / "none", root) == frozenset()
+
+    def snap() -> dict[str, Any]:
+        return real_folders_snapshot(repo_root=repo, home=home, state_root=root, driven=False)
+
+    before = snap()
+    (tickets / "a.claimed").unlink()  # the child ends between the two moments
+    for name in ("done", "idle"):
+        log = run_dir(root, "wf", name) / "loop.jsonl"
+        log.parent.mkdir(parents=True)
+        log.write_text("{}\n", encoding="utf-8")
+    failures = compare_real_folders(before, snap(), base=None)
+    assert any("idle" in f for f in failures) and not any("done" in f for f in failures), failures

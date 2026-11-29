@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import re
 import site
@@ -297,6 +298,24 @@ def held_thread_locks(state_root: Path) -> frozenset[tuple[str, str]]:
     return frozenset(held)
 
 
+def reviewed_threads(home: Path, state_root: Path) -> frozenset[tuple[str, str]]:
+    """The `(workflow, task)` of each thread of `state_root` that a ticket of the improvement loop in `home` names,
+    waiting or claimed (TST-B18): the loop's child writes its review into the run folder of a thread whose run has
+    ended, with the run lock free. A ticket that cannot be read (claimed and removed meanwhile) names none."""
+    from tempergraph.improve.child import tickets_dir
+
+    found: set[tuple[str, str]] = set()
+    folder = tickets_dir(home)
+    for path in sorted(folder.glob("*")) if folder.is_dir() else ():
+        try:
+            t = json.loads(path.read_text(encoding="utf-8"))
+            if Path(str(t["state_root"])).resolve() == state_root.resolve():
+                found.add((str(t["workflow"]), str(t["task_id"])))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return frozenset(found)
+
+
 def live_thread_owns(path: Path, state_root: Path, held: frozenset[tuple[str, str]]) -> bool:
     """Whether `path` lies in the run folder of a held thread or is one of its lock files, the lock and the record
     beside it (TST-B18). It reads no pid and no process: a write by any process into the folder is the thread's."""
@@ -360,7 +379,8 @@ def real_folders_snapshot(
     driven: bool | None = None, base: Path | None = None,
 ) -> dict[str, Any]:
     """The repository's files, and, when nothing else drives the engine here, the real home folder's
-    `.tempergraph` and the real state root, with the threads whose run lock is held now (`locks`, TST-B18).
+    `.tempergraph` and the real state root, with the threads whose run lock is held now or that a ticket of the
+    improvement loop names (`locks`, TST-B18).
 
     `base` is the suite's temporary base folder when it is known before the run (a reused `--basetemp`): the lines
     that each shared file already holds and that name it are kept, so only a line added later counts (TST-B20)."""
@@ -373,7 +393,8 @@ def real_folders_snapshot(
     snap["roots"] = folders
     for area in STAT_AREAS:
         snap[area] = stat_tree(folders[area])
-    snap["locks"] = held_thread_locks(folders["state_root"])
+    snap["locks"] = (held_thread_locks(folders["state_root"])
+                     | reviewed_threads(folders["home"], folders["state_root"]))
     snap["lines"] = {}
     if base is not None:
         for area in STAT_AREAS:
