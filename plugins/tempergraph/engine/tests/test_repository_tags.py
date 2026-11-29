@@ -118,6 +118,21 @@ def test_a_version_without_a_tag_gets_an_annotated_tag_named_from_its_manifest(r
     assert f"tagged named--v1.2.0 {head}" in out
 
 
+def test_a_manifest_name_that_begins_with_a_dash_is_a_tag_name_git_refuses_and_fails_only_that_plugin(
+        repo: Path, remote: Path) -> None:
+    # VTG-AC1, AC 1: git refuses a tag name that begins with `-` (even after `--`), so it is read as a tag name that
+    # fails that plugin and not as an option of `git tag`; the other plugin still gets its tag.
+    plugin(repo, "folder", "1.0.0", name="-dash")
+    plugin(repo, "b", "1.0.0")
+    head = commit(repo)
+    git(repo, "push", "-q", "origin", "main")
+    code, out = run_tags(repo, head)
+    assert code == 1, out
+    line = next(line for line in out.splitlines() if "-dash--v1.0.0" in line)
+    assert line.startswith("FAIL -dash--v1.0.0") and "not a valid tag name" in line, out
+    assert remote_tags(remote) == ["b--v1.0.0"]
+
+
 def test_a_head_that_raises_two_plugins_gets_two_tags_on_one_commit(repo: Path, remote: Path) -> None:
     # VTG-AC2, AC 5
     head = raised_pair(repo)
@@ -333,6 +348,21 @@ def test_notes_that_cannot_be_read_fail_the_plugin_naming_the_file_and_give_no_t
     assert code == 1, out
     assert rel in out, out
     assert git(repo, "tag", "-l") == "" and remote_tags(remote) == []
+
+
+def test_a_tagged_version_without_a_notes_file_passes(repo: Path, remote: Path) -> None:
+    # VTG-AC9 (the notes are read only for a version with no tag), AC 6
+    plugin(repo, "a", "1.0.0")
+    put(repo, notes_rel("a", "1.0.0", False), None)
+    head = commit(repo)
+    git(repo, "push", "-q", "origin", "main")
+    tag_on_remote(repo, "a--v1.0.0", head)
+    before = refs(remote)
+    code, out = run_tags(repo, head)
+    assert code == 0, out
+    assert "FAIL" not in out
+    assert "no tags created" in out
+    assert refs(remote) == before
 
 
 @pytest.mark.parametrize("manifest", [{"version": "1.0.0"}, {"name": "a"}, {"name": "a", "version": 3}, "{not json"])

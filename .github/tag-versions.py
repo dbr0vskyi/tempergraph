@@ -166,7 +166,7 @@ def run(head_rev: str, remote: str, dry_run: bool) -> int:
             if dry_run:
                 print(f"would tag {tag} {head}")
                 continue
-            git("tag", "-a", "--cleanup=verbatim", "-F", "-", tag, head, data=text.encode("utf-8"))
+            git("tag", "-a", "--cleanup=verbatim", "-F", "-", "--", tag, head, data=text.encode("utf-8"))
             git("push", remote, f"refs/tags/{tag}:refs/tags/{tag}")
             print(f"tagged {tag} {head}")
             created += 1
