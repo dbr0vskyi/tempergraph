@@ -1,0 +1,155 @@
+"""The literal check of a proposal judges the words a patch adds, for every author, and a `literal` refusal records
+where it hit and keeps no matched text (PLC-B1 to PLC-B8, PLC-AC1 to PLC-AC9)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph.improve import proposals as prp
+from tempergraph.package.loader import load
+from tempergraph.store.layout import state_root_path
+
+from .fixtures.packages import minimal_package
+from .test_proposals import CLUSTER, RULE, patch
+
+TEMPLATE = [
+    "Write release notes for {request} into notes.md.",
+    "Keep the count at 250 entries or fewer.",
+    "Follow the guide at https://example.com/guide when unsure.",
+    "Check tickets such as ABC-12 against the changes.",
+    'Use the heading "the plan before work" in notes.md.',
+    "The owner's notes and the runs' logs and the owner's plan stay short.",
+    "Each entry names the change it describes, says what a reader can now do, and stays short.",
+    "Name the section the plan before work in each draft.",
+]
+STANDARD = [ln for ln in TEMPLATE[1:]]
+CLEAN = " Say why when you cut one."
+
+
+def text(lines: list[str]) -> str:
+    return "\n".join(lines) + "\n"
+
+
+def git(cwd: Path, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout
+
+
+@pytest.fixture
+def pkg(repo: Path) -> Path:
+    root = minimal_package(repo / "workflows")
+    (root / "prompts" / "draft.md").write_text(text(TEMPLATE))
+    (root / "standards").mkdir()
+    (root / "standards" / "notes.md").write_text(text(STANDARD))
+    manifest = root / "tempergraph.json"
+    doc = json.loads(manifest.read_text())
+    doc["step_files"] = ["standards/*.md"]
+    manifest.write_text(json.dumps(doc, indent=2) + "\n")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "package")
+    return root
+
+
+def both(repo: Path, pkg: Path, edits: dict[str, str], rule: str = RULE) -> dict[str, Any]:
+    """The record of one patch for author `person` and for author `proposer`; the two must agree (PLC-B6)."""
+    root = state_root_path(repo)
+    recs = [prp.record(root, load(pkg), CLUSTER, patch(pkg, edits), author=a, rule=rule)
+            for a in ("person", "proposer")]
+    keys = ("state", "refusal", "classes", "literal", "literal_hits")
+    assert [r.get(k) for k in keys for r in recs[:1]] == [r.get(k) for k in keys for r in recs[1:]], recs
+    return recs[0]
+
+
+def with_line(lines: list[str], i: int, new: str) -> list[str]:
+    return [*lines[:i], new, *lines[i + 1:]]
+
+
+def test_added_literals_are_refused_for_every_author(repo: Path, pkg: Path) -> None:  # PLC-AC1, PLC-AC7
+    for add, kind in [('Add a note "each entry names its change" last.', "quote"),
+                      ("See PROJ-123 first.", "ticket_id"), ("See https://example.org/x first.", "url")]:
+        rec = both(repo, pkg, {"prompts/draft.md": text([*TEMPLATE, add])})
+        assert rec["refusal"] == "literal" and kind in rec["literal"], (add, rec)
+    ev = state_root_path(repo) / "runs" / "release-notes" / "T-1" / "evidence"
+    ev.mkdir(parents=True)
+    (ev / "record.json").write_text(json.dumps({"request": {"request": "notes for the spring garden launch"}}))
+    rec = both(repo, pkg, {"standards/notes.md": text([*STANDARD, "Cover the Spring GARDEN launch well."])})
+    assert rec["refusal"] == "literal" and rec["literal"] == ["request_words"], rec
+
+
+def test_text_the_file_holds_is_never_a_reason(repo: Path, pkg: Path) -> None:  # PLC-AC2, PLC-AC3, PLC-AC7
+    for i in (1, 2, 3):
+        rec = both(repo, pkg, {"prompts/draft.md": text(with_line(TEMPLATE, i, TEMPLATE[i] + CLEAN))})
+        assert rec["state"] == "drafted", (i, rec)
+        rec = both(repo, pkg, {"standards/notes.md": text(with_line(STANDARD, i - 1, STANDARD[i - 1] + CLEAN))})
+        assert rec["state"] == "drafted" and rec["classes"] == ["standard"], (i, rec)
+    quoted = with_line(TEMPLATE, 7, 'Name the section "the plan before work" in each draft.')
+    assert both(repo, pkg, {"prompts/draft.md": text(quoted)})["state"] == "drafted"
+    inside = with_line(TEMPLATE, 4, 'Use the heading "the plan before any work" in notes.md.')
+    rec = both(repo, pkg, {"prompts/draft.md": text(inside)})
+    assert rec["refusal"] == "literal" and rec["literal"] == ["quote"], rec
+
+
+def test_only_added_words_count(repo: Path, pkg: Path) -> None:  # PLC-AC4, PLC-AC7
+    wrapped = with_line(TEMPLATE, 6, "Each entry names the change it describes,\nsays what a reader can now do,\n"
+                                     "and stays short.")
+    assert both(repo, pkg, {"prompts/draft.md": text(wrapped)})["state"] == "drafted"
+    moved = [*TEMPLATE[:1], *TEMPLATE[2:], TEMPLATE[1]]
+    assert both(repo, pkg, {"prompts/draft.md": text(moved)})["state"] == "drafted"
+    changed = with_line(TEMPLATE, 4, 'Use the heading "the plan after work" in notes.md.')
+    rec = both(repo, pkg, {"prompts/draft.md": text(changed)})
+    assert rec["refusal"] == "literal" and rec["literal"] == ["quote"], rec
+    rec = both(repo, pkg, {"standards/new.md": "Read https://example.com/a first.\n"})
+    assert rec["refusal"] == "literal" and rec["literal"] == ["url"], rec
+
+
+def test_a_hit_is_measured_by_its_own_characters(repo: Path, pkg: Path) -> None:  # PLC-AC5
+    url = "https://example.com/zebra"
+    rec = both(repo, pkg, {"prompts/draft.md": text([*TEMPLATE, f"See {url} first."])})
+    assert [h["length"] for h in rec["literal_hits"]] == [len(url)], rec
+    quote = '"the plan before any work"'
+    rec = both(repo, pkg, {"prompts/draft.md": text([*TEMPLATE, f"Say {quote} last."])})
+    assert [h["length"] for h in rec["literal_hits"]] == [len(quote)], rec
+    cut = [*TEMPLATE, 'Say "the plan before', 'any work" last.']
+    assert both(repo, pkg, {"prompts/draft.md": text(cut)})["state"] == "drafted"
+
+
+def lessons_doc(*entries: tuple[str, str]) -> str:
+    return json.dumps({"schema_version": 1, "lessons": [{"id": i, "text": t, "status": "active", "source": "person"}
+                                                        for i, t in entries]}) + "\n"
+
+
+def test_a_lesson_entry_is_judged_whole(repo: Path, pkg: Path) -> None:  # PLC-AC6
+    (pkg / "lessons").mkdir()
+    (pkg / "lessons" / "draft.json").write_text(lessons_doc(("L-1", "Cover the spring garden launch well.")))
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "lessons")
+    ev = state_root_path(repo) / "runs" / "release-notes" / "T-1" / "evidence"
+    ev.mkdir(parents=True)
+    (ev / "record.json").write_text(json.dumps({"request": {"request": "notes for the spring garden launch"}}))
+    edit = lessons_doc(("L-1", "Cover the spring garden launch fully."))
+    rec = both(repo, pkg, {"lessons/draft.json": edit})
+    assert rec["refusal"] == "literal" and rec["literal"] == ["request_words"], rec
+    beside = lessons_doc(("L-1", "Cover the spring garden launch well."), ("L-2", "Read each change before its entry."))
+    rec = both(repo, pkg, {"lessons/draft.json": beside})
+    assert rec["state"] == "drafted", rec
+
+
+def test_a_refusal_records_where_and_keeps_no_text(repo: Path, pkg: Path) -> None:  # PLC-AC8, PLC-AC9
+    url = "https://example.com/zebra"
+    new = [*TEMPLATE[:2], f"See {url} first.", *TEMPLATE[2:]]
+    rec = both(repo, pkg, {"prompts/draft.md": text(new)})
+    assert rec["literal"] == ["url"]
+    assert rec["literal_hits"] == [{"kind": "url", "file": "prompts/draft.md", "line": 3, "length": len(url)}]
+    rec = both(repo, pkg, {"prompts/draft.md": text([*TEMPLATE, f"See PROJ-7 and {url}."])})
+    assert rec["literal"] == ["ticket_id", "url"], rec
+    assert [h["kind"] for h in rec["literal_hits"]] == ["ticket_id", "url"]
+    canary = "CANARY-4821"
+    rec = both(repo, pkg, {"prompts/draft.md": text([*TEMPLATE, f"See {canary} first."])})
+    assert rec["refusal"] == "literal"
+    saved = (state_root_path(repo) / "improve" / "proposals" / f"{rec['proposal_id']}.json").read_text()
+    for blob in (saved, json.dumps(rec)):
+        assert canary not in blob and "4821" not in blob

@@ -290,20 +290,72 @@ def _step_files(before: WorkflowSpec, after: WorkflowSpec) -> dict[str, tuple[by
     return {p: (old.get(p, b""), new.get(p, b"")) for p in sorted(set(old) | set(new))}
 
 
+_WORDS = re.compile(r"[^\W_]+")  # LSN-B12: letters and digits of any alphabet
+
+
+@dataclass(frozen=True, kw_only=True)
+class Added:
+    """One file's text after a patch and the character ranges of the words the patch adds (PLC-B3); `line`
+    fixes the line of every hit, for a lesson entry judged whole."""
+
+    file: str
+    text: str
+    ranges: tuple[tuple[int, int], ...]
+    line: int | None = None
+
+
+def added_ranges(was: str, now: str) -> tuple[tuple[int, int], ...]:
+    """PLC-B3: the ranges of the words of `now` that are neither in a line `was` holds exactly nor paired with an
+    equal word of `was` (letter case aside) by a longest common subsequence."""
+    held = set(was.split("\n"))
+    old = [m.group().lower() for m in _WORDS.finditer(was)]
+    new: list[tuple[str, int, int]] = []
+    pos = 0
+    for ln in now.split("\n"):
+        if ln not in held:
+            new += [(m.group().lower(), pos + m.start(), pos + m.end()) for m in _WORDS.finditer(ln)]
+        pos += len(ln) + 1
+    ws = [w for w, _, _ in new]
+    lo = 0
+    while lo < len(ws) and lo < len(old) and ws[lo] == old[lo]:
+        lo += 1
+    hi = 0
+    while hi < len(ws) - lo and hi < len(old) - lo and ws[-1 - hi] == old[-1 - hi]:
+        hi += 1
+    a, b = old[lo:len(old) - hi], ws[lo:len(ws) - hi]
+    n, m = len(a), len(b)
+    table = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            table[i][j] = table[i + 1][j + 1] + 1 if a[i] == b[j] else max(table[i + 1][j], table[i][j + 1])
+    paired = set(range(lo)) | set(range(len(ws) - hi, len(ws)))
+    i = j = 0
+    while i < n and j < m:
+        if a[i] == b[j]:
+            paired.add(lo + j)
+            i += 1
+            j += 1
+        elif table[i + 1][j] >= table[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return tuple((s, e) for k, (_, s, e) in enumerate(new) if k not in paired)
+
+
 @dataclass(kw_only=True)
 class Classified:
     classes: list[str]
     sides: list[str]
     details: list[dict[str, Any]] = field(default_factory=list)
     lessons_refusal: str | None = None
-    added_text: list[str] = field(default_factory=list)
+    added_text: list[Added] = field(default_factory=list)
 
 
 def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
     """PRP-B14, PRP-B15 from the two parsed workflows (PRP-AC1): a reformatted or reordered file changes nothing."""
     classes: set[str] = set()
     details: list[dict[str, Any]] = []
-    added: list[str] = []
+    added: list[Added] = []
 
     def add(klass: str, where: str, what: str) -> None:
         classes.add(klass)
@@ -321,7 +373,8 @@ def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
             tb, ta = _text(before, bs.prompt), _text(after, as_.prompt)
             if tb != ta:
                 add("prompt", name, "template text")
-                added += [ln for ln in ta.splitlines() if ln.strip() and ln not in tb.splitlines()]
+                added.append(Added(file=getattr(as_.prompt, "path", None) or f"inline:{name}", text=ta,
+                                   ranges=added_ranges(tb, ta)))
             if (bs.timeout_s, bs.idle_s) != (as_.timeout_s, as_.idle_s):
                 add("limits", name, "timeout or idle limit")
             if (bs.model, bs.executor) != (as_.model, as_.executor):
@@ -370,8 +423,8 @@ def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
     for path, (was, now) in _step_files(before, after).items():
         if was != now:  # PRP-B14: a file the package declares its steps read is producer text, like a template
             add("standard", path, "step-read file")
-            was_lines = was.decode("utf-8", "replace").splitlines()
-            added += [ln for ln in now.decode("utf-8", "replace").splitlines() if ln.strip() and ln not in was_lines]
+            was_text, now_text = was.decode("utf-8", "replace"), now.decode("utf-8", "replace")
+            added.append(Added(file=path, text=now_text, ranges=added_ranges(was_text, now_text)))
     refusal = None
     for name in sorted(set(before.units) & set(after.units)):
         old = [dataclasses.asdict(x) for x in lessonsmod.load(before, name)]
@@ -380,7 +433,15 @@ def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
             add("lessons", name, "lessons entries")
             crit_texts = [c.text for c in after.units[name].gate.criteria]
             refusal = refusal or lessonsmod.classify_change(old, new, crit_texts)
-            added += [str(e["text"]) for e in new if e not in old]
+            file = f"lessons/{name}.json"
+            body = lessonsmod.path(after.package_root, name).read_text(encoding="utf-8").split("\n") \
+                if after.package_root is not None else []
+            for e in new:
+                if e not in old:
+                    etext = str(e["text"])
+                    needle = json.dumps(etext, ensure_ascii=False)[1:-1]
+                    line = next((i for i, ln in enumerate(body, 1) if needle in ln), 1)
+                    added.append(Added(file=file, text=etext, ranges=((0, len(etext)),), line=line))
     found = sorted(classes)
     return Classified(classes=found, sides=sorted({SIDE[c] for c in found}), details=details,
                       lessons_refusal=refusal, added_text=added)
@@ -395,19 +456,33 @@ def _request_shingles(root: Path, workflow: str, threads: Iterable[str]) -> set[
     for t in threads:
         ev = read_evidence(root, workflow, t.partition("/")[2])
         req = " ".join(str(v) for v in dict(ev.get("request") or {}).values())
-        words = re.findall(r"[a-z0-9]+", req.lower())
+        words = [m.group().lower() for m in _WORDS.finditer(req)]
         out |= {" ".join(words[i:i + 4]) for i in range(max(0, len(words) - 3))}
     return out
 
 
-def literal_hits(added: Sequence[str], shingles: set[str]) -> list[str]:
-    hits = []
-    for text in added:
-        hits += lessonsmod.literals(text)
-        words = re.findall(r"[a-z0-9]+", text.lower())
-        if any(" ".join(words[i:i + 4]) in shingles for i in range(max(0, len(words) - 3))):
-            hits.append("request_words")
-    return sorted(set(hits))
+def literal_hits(added: Sequence[Added], shingles: set[str]) -> list[dict[str, Any]]:
+    """PLC-B2, PLC-B4: every literal or run of request words of each file's text that holds a character of an
+    added word, as `kind`, `file`, `line` and `length`, ordered by file, line and place on the line."""
+    found: list[tuple[str, int, int, str, int]] = []
+    for a in added:
+        def touches(start: int, end: int, a: Added = a) -> bool:
+            return any(s < end and start < e for s, e in a.ranges)
+
+        for sp in lessonsmod.spans(a.text):
+            if touches(sp.offset, sp.offset + sp.length):
+                found.append((a.file, a.line or sp.line, sp.start, sp.kind, sp.length))
+        pos = 0
+        for no, ln in enumerate(a.text.split("\n"), 1):
+            ws = list(_WORDS.finditer(ln))
+            for i in range(max(0, len(ws) - 3)):
+                if " ".join(m.group().lower() for m in ws[i:i + 4]) in shingles:
+                    start, end = ws[i].start(), ws[i + 3].end()
+                    if touches(pos + start, pos + end):
+                        found.append((a.file, a.line or no, start, "request_words", end - start))
+            pos += len(ln) + 1
+    found.sort(key=lambda h: (h[0], h[1], h[2], h[3]))
+    return [{"kind": k, "file": f, "line": ln, "length": n} for f, ln, _, k, n in found]
 
 
 # -- patches -------------------------------------------------------------------------------------------------
@@ -535,8 +610,9 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
     if c.lessons_refusal:
         return refuse(c.lessons_refusal)
     hits = literal_hits(c.added_text, _request_shingles(root, spec.name, cl.get("threads") or ()))
-    if hits:
-        return refuse("literal", literal=hits)  # PRP-B3
+    if hits:  # PRP-B3, PLC-B7, PLC-B8: where each literal is, and none of its text
+        rec["patch"] = ""
+        return refuse("literal", literal=sorted({h["kind"] for h in hits}), literal_hits=hits)
     if "weakening" in c.classes:
         rec["labels"] = ["weakens-gate"]
     if "tools" in c.classes and author == "proposer":
