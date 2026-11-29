@@ -92,7 +92,7 @@ WHEN a filing sends creates to a repository THE loop SHALL send the creates wait
 
 WHEN the loop would add a comment to an open issue, a waiting create delivered as a comment included, THE loop SHALL send it whatever the day's count and the cap, within the bound of [ISS-B13](loop-issues.spec.md).
 
-- GIVEN a cap of 0 and a cause with an open issue WHEN it files THEN the issue gets one "seen again" comment
+- GIVEN a cap of 0 and a cause with an open issue WHEN it files THEN the issue gets one comment
 - GIVEN the day's count at the cap and a waiting create whose cause has an open issue WHEN the next filing delivers it THEN that issue gets one comment and the entry leaves the outbox
 
 ### ICAP-B10 A listed entry says it waits for the cap
@@ -112,10 +112,10 @@ WHEN the loop runs dry ([SIL-B6](self-improvement.spec.md)) THE loop SHALL count
 
 ### ICAP-B12 Two filings share the cap
 
-WHEN two filings on one machine send creates to one repository at the same time, whatever their state roots, THE loop SHALL keep the creates they send together within the cap, the second filing counting only after the first has sent its creates, under one lock for each repository, kept in the engine's home folder.
+WHEN a filing counts a repository's issues and sends its creates THE loop SHALL do both under one lock for that repository, kept in the engine's home folder, so that filings on one machine, whatever their state roots, together send no more creates than the cap allows.
 
-- GIVEN two filings with state roots of their own against one code host, a cap of 1 and two creates in each, started at the same time WHEN both end THEN the code host holds one new issue and three creates wait in the outboxes
-- GIVEN two filings that send to different repositories at the same time under a cap of 1 WHEN both end THEN each repository holds one new issue
+- GIVEN two filings with state roots of their own against one code host, a cap of 1 and two creates in each, the second started before the first has ended WHEN both end THEN the code host holds one new issue and three creates wait in the outboxes
+- GIVEN two filings with state roots of their own that send to different repositories under a cap of 1, the second started before the first has ended WHEN both end THEN each repository holds one new issue
 
 ### ICAP-B13 The outbox is delivered by hand under the cap
 
@@ -138,5 +138,5 @@ WHEN `improve outbox send` is given THE engine CLI SHALL deliver the waiting ent
 - ICAP-AC9 (ICAP-B9): Against a fake code host, a cause with an open issue gets its comment under a cap of 0, and a waiting create whose cause has an open issue is delivered as a comment when the day's count is at the cap
 - ICAP-AC10 (ICAP-B10): `improve outbox list` on a fixture outbox that holds a create kept for the cap and a comment that a refused delivery put back marks the create with `capped` `true` and the comment with none, and leaves the state root unchanged
 - ICAP-AC11 (ICAP-B11): Against a fake code host that records every request, a dry run of five causes under a cap of 2 leaves two `would_file` records and three with `capped` `true` and sends no write, and with a read of closed issues that fails twice each carries the note `count_unreadable`
-- ICAP-AC12 (ICAP-B12): Two filings with state roots of their own, started at the same time against one fake code host under a cap of 1 with two creates each, leave the host holding one new issue, and two filings that send to different repositories leave one new issue in each
+- ICAP-AC12 (ICAP-B12): Two filings with state roots of their own, the second started before the first has ended, against one fake code host under a cap of 1 with two creates each, leave the host holding one new issue, and two such filings that send to different repositories leave one new issue in each
 - ICAP-AC13 (ICAP-B13): `improve outbox send` on a fixture outbox of twelve creates under a cap of 3 in a settings file sends three and prints `sent` 3, `stayed` 9 and `dropped` 0 with its caller block, a second run on the same UTC day sends none, and an entry first queued 31 days earlier is counted under `dropped`

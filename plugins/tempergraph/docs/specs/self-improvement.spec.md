@@ -7,6 +7,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 ## Depends on
 
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
+- `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 
 ## Does not own
 
