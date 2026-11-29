@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: registry.py:104-107 `if (e.get(\"kind\") == \"plugin\" and last_version == loaded.spec.version and last_wv and last_wv != loaded.workflow_version)` and 108-109 `e.update(version=..., workflow_version=..., requirements_digest=...)` match the findings. But lines 291-306 are `after_update`, not `reinstall`. The real `reinstall` is at 211-232 and has no reconcile call; it calls check_package at …",
+      "fix": "Rename 295-306 to after_update, or read reinstall at 211-232. Restate the double-raise claim for after_update, where reconcile at 297 precedes check_package at 302."
+    }
+  ]
+}

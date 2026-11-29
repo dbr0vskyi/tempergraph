@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "PARTIAL: I read each cited behaviour in the specs, and every requirement follows from one except one point. R1 follows PKG-B27 (\"report the error `changes-version` naming the file when its `version` differs from the file name\"). R2 follows ARC-B17 (\"fire `change-notes-incomplete` ... warning\") and WUP-B20 (\"marked `\"draft\": true`\"). R3 follows SCF-B26 (\"one entry ... not `breaking` and no `draft`…",
+      "fix": "Either keep the text-default choice and flag it as the plan's own decision, or have discovery state the default output of `workflows list` in UPD-B26."
+    }
+  ]
+}
