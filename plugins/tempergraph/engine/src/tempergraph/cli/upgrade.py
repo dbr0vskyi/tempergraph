@@ -10,8 +10,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tempergraph.constants import ExitCode
-from tempergraph.package.stamp import check
+from tempergraph.constants import ENGINE_VERSION, ExitCode
+from tempergraph.package import change_report
+from tempergraph.package.registry import RegistryRefusal, read_entries
+from tempergraph.package.stamp import check, read_stamp
 
 
 def add_parsers(sub: Any) -> None:
@@ -44,7 +46,16 @@ def cmd_upgrade(env: Any, a: argparse.Namespace) -> int:
         rep = check(path, caps, stamp=a.stamp, fail_on_pending=getattr(a, "fail_on", "never") == "pending")
         if rep.refused:
             env.err.write(f"tempergraph: {rep.refused}\n")
-        env.out.write(json.dumps(rep.to_json(), indent=2, default=str) + "\n")
+        changes = _changes(rep.workflow)
+        if getattr(a, "format", "json") == "text":
+            prior = read_stamp(path)
+            lines = [f"upgrade {rep.workflow}: engine {(prior or {}).get('engine_version') or 'unstamped'} "
+                     f"to {ENGINE_VERSION}"]
+            lines += [f"  pending: {p['item_id']}" for p in rep.pending]
+            lines += change_report.lines(changes) if changes else []
+            env.out.write("\n".join(lines) + "\n")
+        else:
+            env.out.write(json.dumps({**rep.to_json(), "changes": changes}, indent=2, default=str) + "\n")
         return rep.exit_code
     if a.trial or a.cases:
         env.err.write("tempergraph: upgrade --trial is not_in_release; verification runs V1 to V7\n")
@@ -91,6 +102,16 @@ def text(rep: Any) -> str:
         lines.append(f"  fix what failed on the branch, then `tempergraph upgrade {rep.workflow} --continue "
                      f"{rep.upgrade_id}`")
     return "\n".join(lines)
+
+
+def _changes(workflow: str) -> dict[str, Any] | None:
+    """WUP-B22: the report of the registry entry of `workflow`; null without an entry or a `previous`."""
+    try:
+        entries = read_entries()
+    except RegistryRefusal:
+        return None
+    entry = next((e for e in entries if e.get("name") == workflow), None)
+    return change_report.build(entry) if entry and entry.get("previous") else None
 
 
 def _source(env: Any, name: str) -> Path | None:

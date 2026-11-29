@@ -21,7 +21,7 @@ from tempergraph.release import release
 from tempergraph.store import migrate
 
 from .conftest import ENGINE_ROOT, hash_tree
-from .fixtures.packages import minimal_package, write
+from .fixtures.packages import change_notes, minimal_package, write
 from .test_install import LinkBuilder, run_install
 
 KEYS = {
@@ -34,6 +34,7 @@ KEYS = {
                  "remedy"},
     "plugin": {"kind", "says", "plugin", "engine", "match"},
     "summary": {"kind", "says"},
+    "changes": {"kind", "says", "name", "previous_version", "version", "entries", "revisions", "missing", "reason"},
 }
 
 
@@ -160,6 +161,51 @@ def test_every_line_kind_has_a_fixed_key_set(installed: Path, tmp_path: Path) ->
     for ln in [*lines, *more]:
         assert set(ln) == KEYS[ln["kind"]], ln
     assert {ln["kind"] for ln in more} >= {"engine", "workflow", "plugin", "summary"}
+
+
+def _moved_workflow(tmp_path: Path, *, previous: str | None) -> Path:
+    """A registered fixture workflow now at 0.2.0 with its change notes, `previous` set by hand (or absent)."""
+    pkg = minimal_package(tmp_path / "src")
+    reg.register(pkg, caps())
+    plugin = json.loads((pkg / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    write(pkg, ".claude-plugin/plugin.json", {**plugin, "version": "0.2.0"})
+    write(pkg, "changes/0.2.0.json", change_notes("0.2.0"))
+    entries = reg.read_entries()
+    entries[0]["version"] = "0.2.0"
+    if previous is None:
+        entries[0].pop("previous", None)
+    else:
+        entries[0]["previous"] = {"version": previous, "workflow_version": "x", "outcome_revision": 1,
+                                  "seen_at": "2026-11-01T00:00:00Z"}
+    reg.write_entries(entries)
+    return pkg
+
+
+def test_check_prints_one_changes_line_for_a_moved_workflow_and_stays_read_only(
+        installed: Path, tmp_path: Path) -> None:
+    """UPD-AC14, UPD-AC3: a `changes` line before the summary; the home hashes the same; no `previous`, no line."""
+    _moved_workflow(tmp_path, previous="0.1.0")
+    before = hash_tree(installed)
+    for engine in (staged(tmp_path, "9.0.0"), ENGINE_ROOT):  # an update to offer, and an up-to-date engine
+        code, lines = run_update("--check", engine=engine, builder=UpdateBuilder("9.0.0"))
+        assert code == 0
+        (line,) = [ln for ln in lines if ln["kind"] == "changes"]
+        assert set(line) == KEYS["changes"] and line["name"] == "release-notes"
+        assert line["previous_version"] == "0.1.0" and line["version"] == "0.2.0"
+        assert [e["id"] for e in line["entries"]] == ["E0.2.0-1"]
+        assert lines.index(line) == len(lines) - 2 and lines[-1]["kind"] == "summary"
+    assert hash_tree(installed) == before
+    out = io.StringIO()
+    upd.update(["--check"], out=out, engine=ENGINE_ROOT)
+    assert any(ln.startswith("changes: 0.1.0 -> 0.2.0") for ln in out.getvalue().splitlines())
+    assert hash_tree(installed) == before
+
+
+def test_check_prints_no_changes_line_for_an_entry_without_previous(installed: Path, tmp_path: Path) -> None:
+    """UPD-AC14"""
+    _moved_workflow(tmp_path, previous=None)
+    code, lines = run_update("--check", engine=ENGINE_ROOT)
+    assert code == 0 and "changes" not in {ln["kind"] for ln in lines}
 
 
 # -- install, switch, failure (UPD-B1, B3, AC-1) -----------------------------------------------------------------
