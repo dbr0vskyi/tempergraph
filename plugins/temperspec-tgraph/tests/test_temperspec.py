@@ -917,6 +917,27 @@ def test_the_description_lists_the_findings_that_block_nothing(tmp_path: Path) -
     assert head not in summary.build(_Summary(tmp_path, {}, {}))
 
 
+def test_the_description_lists_the_existing_gaps_of_the_last_outcome_result(tmp_path: Path) -> None:
+    # PRD-AC10 (AC 10)
+    (tmp_path / "note.md").write_text("## Acceptance criteria\n\n1. One\n")
+    (tmp_path / "report.md").write_text("## Verification\n\n- `pytest`: passed\n")
+
+    def described(facts: dict[str, dict[str, str]]) -> list[str]:
+        ctx = _Summary(tmp_path, {}, {"git diff --name-only": "src/a.py\n"})
+        ctx.facts = facts
+        return summary.build(ctx).splitlines()
+
+    # the facts are the last result's: SES-AC3 is reported twice and sits on the line once, in sorted order
+    lines = described({"outcome": {"existing-gaps-1": "SES-AC3 SES-AC1", "existing-gaps-2": "SES-AC3 SES-AC2"}})
+    after = lines[lines.index("### The change"):]
+    end = next(i for i, ln in enumerate(after) if ln.startswith(("Hand-overs", "The gates")))
+    assert [ln for ln in after[:end] if ln.strip()][-1] == "Existing gaps: SES-AC1, SES-AC2, SES-AC3."
+    # an earlier result's gap that the last result no longer reports is not on the line
+    assert "SES-AC9" not in "\n".join(lines)
+    for facts in ({"outcome": {}}, {}):
+        assert not any(ln.startswith("Existing gaps") for ln in described(facts))
+
+
 # -- the plan's marks: checked first at the code gate, then verified against what changed -------------------
 
 DONE = ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done"
