@@ -577,14 +577,19 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
     if child.mode() == "off" or spec.builtin:
         return
     held: str | None = None
+    issue_cap = 3  # ICAP-B2: the cap in force at this exit; 3 when the settings cannot be resolved
     if options is not None:
         try:  # as `status` resolves a snapshot (RST-B27): a files error or any failure leaves the setting unread
             files = rst.load_files(root, (settings.home if settings else None) or home_path())
             if not files.errors:
-                got = rst.run_values(rst.resolve(spec, options, files)).get("loop_autonomy")
+                values = rst.run_values(rst.resolve(spec, options, files))
+                got = values.get("loop_autonomy")
                 held = str(got) if got else None
+                cap = values.get("loop_issue_cap")
+                issue_cap = cap if isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50 else 3
         except Exception:  # noqa: BLE001 - the hold is best effort; the loop never stops a run
             held = None
+            issue_cap = 3
     names = list(judges.values())
     executor = max(set(names), key=names.count) if names else spec.default_executor
     # LFS-B1, LFS-B3, LFS-B5: the thread's value of `run.loop_dry_run` (its snapshot, no file read), else the legacy rule
@@ -607,7 +612,8 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
                       dry_source=source, lift=lift,
                       operator_review=operator_review, run_cost_usd=run_cost_usd,
                       trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
-                      loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held) is None:
+                      loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held,
+                      issue_cap=issue_cap) is None:
         return
     if child.mode() == "inline":
         child.drain(registry=registry)
