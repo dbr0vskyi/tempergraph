@@ -196,7 +196,8 @@ def _paused_at_the_outcome(repo: Path, stand: Stand, out: Any) -> str:
     review and no outcome judge session; returns the evidence the check logged."""
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.reason == "escalation" and (out.payload or {}).get("unit") == "outcome", out.payload
-    assert stand.steps() == ["triage", "code"], stand.steps()  # no step entered after the code step
+    # the quick lane takes the review (IRV-B1); no step is entered after it
+    assert stand.steps() == ["triage", "code", "independent_review"], stand.steps()
     assert stand.judged() == 0
     checks = _rows(repo, "check")
     assert len(checks) == 1 and checks[0]["environmental"] is True, checks
@@ -264,7 +265,8 @@ def test_a_command_the_change_caused_goes_back_without_a_pause(repo: Path) -> No
                and any("ts-verify" in c.serves for c in SPEC.outcome.intermediate[u].criteria)]  # type: ignore[union-attr]
     target = next(u for u in serving if u in taken)
     at = next(i for i, s in enumerate(stand.sessions) if s["unit"] == "code")
-    after = [s for s in stand.sessions[at + 1:] if s["kind"] == "step"]
+    # the review of the quick lane comes first (IRV-B1); the step the outcome gate sent the run back to follows it
+    after = [s for s in stand.sessions[at + 1:] if s["kind"] == "step" and s["unit"] != "independent_review"]
     assert after and after[0]["unit"] == target, ([s["unit"] for s in after], target)
     reason = str(after[0]["prompt"]).split(REASON, 1)[1]
     assert "gone.txt" in reason, reason

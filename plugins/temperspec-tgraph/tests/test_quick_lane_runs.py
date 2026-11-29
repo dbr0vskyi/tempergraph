@@ -22,7 +22,7 @@ if str(HERE) not in sys.path:
 tir = importlib.import_module("test_independent_review")
 checks = importlib.import_module("tgwf_temperspec.checks")
 
-from tempergraph.constants import ExitCode  # noqa: E402
+from tempergraph.constants import ExitCode
 
 SPECS = 3
 

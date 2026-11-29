@@ -33,6 +33,16 @@
         "plugins/temperspec-tgraph/diagram/model.json",
         "plugins/temperspec-tgraph/diagram/workflow.md"
       ]
+    },
+    {
+      "name": "temperspec-rules-copy",
+      "command": "python plugins/temperspec-tgraph/skills/setup/install_rules.py --update",
+      "inputs": [
+        "plugins/temperspec-tgraph/rules",
+        "plugins/temperspec-tgraph/skills/setup/install_rules.py",
+        "plugins/temperspec-tgraph/workflow/temperspec/specfmt.py"
+      ],
+      "outputs": [".claude/rules/temperspec", "docs/templates"]
     }
   ]
 }
