@@ -14,6 +14,7 @@
 - `security.spec.md`: security posture
 - `state-and-run-migration.spec.md`: supervisor keeps its engine (MIG-B6)
 - `version-metadata.spec.md`: version metadata of the engine and of workflows
+- `workflow-change-report.spec.md`: the change report of a registered workflow (WCR-B1, WCR-B5, WCR-B6)
 - `workflow-package.spec.md`: workflow package
 - `workflow-upgrade.spec.md`: workflow upgrade
 
@@ -130,7 +131,7 @@ WHEN `<plugin>/bin/tempergraph install --add-to-path` runs on a machine with the
 
 ### UPD-B20 Workflow registry
 
-WHEN the registry `~/.tempergraph/registry.json` is written THE engine SHALL keep it outside every engine environment, one entry per workflow with `name` (unique), `kind` (`plugin`, `local` or `builtin`), `plugin` (`<plugin>@<marketplace>`), `path` (for `plugin` recomputed from Claude Code's cache at each reconcile, [research `updating-a-tool-with-long-lived-runs`](../research/updating-a-tool-with-long-lived-runs.rsrch.md) U4), `version` and `workflow_version` last seen ([VER](version-metadata.spec.md)), `requirements_digest`, `installed_into[]`, `engine_pin` (null or `{engine, reason, since}`), `state` (`ok`, `pinned`, `not_loaded` with a reason code, `missing`), `registered_at` and `last_checked_at`; keep a copy beside it and restore from it when the file is unreadable, never rebuilding it empty; and remove an entry only by `workflows unregister`, a `missing` path keeping its entry and its threads and being reported.
+WHEN the registry `~/.tempergraph/registry.json` is written THE engine SHALL keep it outside every engine environment, one entry per workflow with `name` (unique), `kind` (`plugin`, `local` or `builtin`), `plugin` (`<plugin>@<marketplace>`), `path` (for `plugin` recomputed from Claude Code's cache at each reconcile, [research `updating-a-tool-with-long-lived-runs`](../research/updating-a-tool-with-long-lived-runs.rsrch.md) U4), `version`, `workflow_version` and `outcome_revision` (the `revision` of `outcome.json`) last seen ([VER](version-metadata.spec.md)), `previous` (null, or the state seen before the latest change, UPD-B25), `requirements_digest`, `installed_into[]`, `engine_pin` (null or `{engine, reason, since}`), `state` (`ok`, `pinned`, `not_loaded` with a reason code, `missing`), `registered_at` and `last_checked_at`; keep a copy beside it and restore from it when the file is unreadable, never rebuilding it empty; and remove an entry only by `workflows unregister`, a `missing` path keeping its entry and its threads and being reported.
 
 - GIVEN an unreadable registry WHEN read THEN it is restored from the kept copy
 
@@ -173,6 +174,30 @@ WHEN `tempergraph workflows list [--json]`, `workflows register <path> [--check]
 
 - GIVEN a path under the plugin cache WHEN registered THEN it exits 2 `plugin-cache-path` and writes nothing
 
+### UPD-B25 The previous state of a workflow
+
+WHEN a reconcile, a `workflows reinstall`, an `update` or a `workflows register` of its path checks a registered workflow and finds a `version` or `workflow_version` that differs from the entry's THE engine SHALL set the entry's `previous` to the entry's last-seen `version`, `workflow_version` and `outcome_revision` and, as `seen_at`, its `last_checked_at`, before it takes the new values, and SHALL leave `previous` as it is when neither differs.
+
+- GIVEN an entry at 0.1.0 whose package holds version 0.2.0 WHEN a reconcile checks it THEN `previous` holds the `version`, `workflow_version`, `outcome_revision` and `seen_at` the entry had and the entry holds 0.2.0
+- GIVEN an entry with a `previous` WHEN a check finds the same `version` and `workflow_version` THEN `previous` is unchanged
+- GIVEN an entry whose `previous` names 0.1.0 and whose last-seen version is 0.2.0 WHEN a check finds 0.3.0 THEN `previous` names 0.2.0 and nothing of 0.1.0 is kept
+
+### UPD-B26 The list shows the previous version
+
+WHEN `workflows list` prints a registered workflow THE engine SHALL give its row `previous_version` (the `previous.version` of its entry, null without a `previous`) and `changes_since_previous` (the number of change-note entries of its change report, [WCR-B1](workflow-change-report.spec.md), 0 without one) under `--json`, and show its version in text as `0.1.0 -> 0.2.0 (3 changes)` (previous version, version, number of changes) when `previous_version` differs from `version`.
+
+- GIVEN an entry whose `previous.version` is 0.1.0, whose `version` is 0.2.0 and whose change notes between them hold three entries WHEN `workflows list --json` runs THEN its row holds `previous_version` "0.1.0" and `changes_since_previous` 3
+- GIVEN the same entry WHEN `workflows list` runs THEN its version shows as `0.1.0 -> 0.2.0 (3 changes)`
+- GIVEN an entry with no `previous`, or whose `previous.version` equals its `version` WHEN `workflows list` runs THEN its version shows alone and `changes_since_previous` is 0
+
+### UPD-B27 The update check shows what changed in a workflow
+
+WHEN `update --check` runs THE engine SHALL show the change report ([WCR-B1](workflow-change-report.spec.md)) of each registered workflow whose entry holds a `previous`, as text ([WCR-B6](workflow-change-report.spec.md)) or, under `--json`, as one line of kind `changes` that holds the workflow's `name` and the keys of [WCR-B5](workflow-change-report.spec.md), reading only the registry and the package files.
+
+- GIVEN a registered workflow whose entry holds a `previous` at 0.1.0 and a `version` of 0.2.0 WHEN `update --check --json` runs THEN one line of kind `changes` names it and holds the keys of the report
+- GIVEN a registered workflow whose entry holds no `previous` WHEN `update --check` runs THEN no change report is shown for it
+- GIVEN a workflow whose `workflow_version` changed under an unchanged `version` WHEN `update --check --json` runs THEN its `changes` line has the `reason` `version-not-moved`
+
 ## Acceptance criteria
 
 - UPD-AC1 (UPD-B1, UPD-B11, UPD-B14): A failure injected at each update step leaves `current.json` and the old environment byte-for-byte unchanged
@@ -184,6 +209,11 @@ WHEN `tempergraph workflows list [--json]`, `workflows register <path> [--check]
 - UPD-AC7 (UPD-B7, UPD-B20, UPD-B21, UPD-B23): Every scenario of UPD-B7 is a test; no update, install, reinstall or reconcile removes a registry entry, by a property test over fault injection
 - UPD-AC8 (UPD-B19, UPD-B9): `install` run twice gives the same files byte for byte, and the shell file holds the `PATH` block once
 - UPD-AC9 (UPD-B3, UPD-B4, UPD-B5, UPD-B8, UPD-B10, UPD-B12, UPD-B16, UPD-B17, UPD-B18, UPD-B22, UPD-B24): Fixtures cover a reinstall, the session check, a refused and a restoring rollback, a cleared pin, the shim's exit 127, the launcher's refusals, a dependency conflict and each registry refusal
+- UPD-AC10 (UPD-B25, UPD-B20): A fixture registry entry whose package is replaced by a copy at a later version holds `previous` with its earlier `version`, `workflow_version`, `outcome_revision` and `seen_at` after each of a reconcile, a reinstall and a registration of the path
+- UPD-AC11 (UPD-B25): A check that finds the same `version` and `workflow_version` leaves `previous` unchanged, a second change keeps only the last-seen state, and an entry written without `previous` reads as having none
+- UPD-AC12 (UPD-B25): A changed `workflow_version` under an unchanged `version` of a `plugin` entry records `previous` and still raises `version-not-bumped` ([VER-B1](version-metadata.spec.md))
+- UPD-AC13 (UPD-B26): `workflows list --json` gives each row `previous_version` and `changes_since_previous`, and the text shows `0.1.0 -> 0.2.0 (3 changes)` for a moved version and the version alone otherwise, on a fixture registry
+- UPD-AC14 (UPD-B27): `update --check --json` prints a line of kind `changes` for a workflow whose entry holds a `previous`, tested against a schema, and the hash test of UPD-AC3 holds with that workflow registered
 
 ## Open questions
 

@@ -183,7 +183,7 @@ WHEN `tempergraph.json` `surfaces` names a `SurfaceForm` for an executor (for ex
 
 ### PKG-B25 The minimal package
 
-WHEN the scaffold writes a one-step blueprint THE scaffold SHALL write the smallest valid package, which runs with defaults only ([research `design-gap-review`](../research/design-gap-review.rsrch.md) G3): `plugin.json` (`name` `<workflow>-tgraph`, `version` `0.1.0`, `description`, `author`, `license`, `dependencies: ["tempergraph"]`), `tempergraph.json` (`schema_version` 1, `name`, `entry` `<module>:workflow`, `workflow_api` 1, `docs` `provisional`), `outcome.json` with one final outcome, one intermediate outcome and three criteria, `workflow/pyproject.toml` with `name = "tgwf-<workflow>"` and no dependencies, a declaration module with routing, issue repository, one Step and one Gate with a check and a Judge, `checks.py` with the check, one prompt and one judge file, `evals/cases.json` with one case and one must-pass and one must-fail check fixture, `blueprint.json`, `authoring.json`, `diagram/`, `tests/`, `docs/` and `README.md`; relying on executor `claude`, model `medium` for the step and the judge, `retry_budget` 2, `on_fail: retry`, `on_budget_spent: ask`, no approval, workspace `auto` and `improvement_mode: dev`, the outcome gate compiled from `outcome.json` with no declaration ([OUT](run-outcome.spec.md)).
+WHEN the scaffold writes a one-step blueprint THE scaffold SHALL write the smallest valid package, which runs with defaults only ([research `design-gap-review`](../research/design-gap-review.rsrch.md) G3): `plugin.json` (`name` `<workflow>-tgraph`, `version` `0.1.0`, `description`, `author`, `license`, `dependencies: ["tempergraph"]`), `tempergraph.json` (`schema_version` 1, `name`, `entry` `<module>:workflow`, `workflow_api` 1, `docs` `provisional`), `outcome.json` with one final outcome, one intermediate outcome and three criteria, `workflow/pyproject.toml` with `name = "tgwf-<workflow>"` and no dependencies, a declaration module with routing, issue repository, one Step and one Gate with a check and a Judge, `checks.py` with the check, one prompt and one judge file, `evals/cases.json` with one case and one must-pass and one must-fail check fixture, `changes/0.1.0.json` with one entry, `blueprint.json`, `authoring.json`, `diagram/`, `tests/`, `docs/` and `README.md`; relying on executor `claude`, model `medium` for the step and the judge, `retry_budget` 2, `on_fail: retry`, `on_budget_spent: ask`, no approval, workspace `auto` and `improvement_mode: dev`, the outcome gate compiled from `outcome.json` with no declaration ([OUT](run-outcome.spec.md)).
 
 - GIVEN the minimal package WHEN `claude plugin validate --strict` runs THEN it passes
 
@@ -193,6 +193,13 @@ WHEN `validate` reads a package whose `tempergraph.json` maps a package-relative
 
 - GIVEN `text_budgets` `{"prompts/*.md": 12000}` and a 12,400-character template WHEN `validate` runs THEN it fails with `text-over-budget` naming the template
 - GIVEN no `text_budgets` WHEN `validate` runs THEN no file has a budget
+
+### PKG-B27 Change notes
+
+WHEN a package holds `changes/<version>.json`, the change notes of that version, one file for each version, THE engine SHALL read it in the shape of [VER-B17](version-metadata.spec.md) and report the error `changes-version` naming the file when its `version` differs from the file name.
+
+- GIVEN `changes/0.2.0.json` whose `version` is `0.3.0` WHEN the package is validated THEN `changes-version` is an error naming the file
+- GIVEN `changes/0.2.0.json` whose `version` is `0.2.0` WHEN the package is validated THEN no `changes-version` is reported
 
 ## Acceptance criteria
 
@@ -205,6 +212,7 @@ WHEN `validate` reads a package whose `tempergraph.json` maps a package-relative
 - PKG-AC7 (PKG-B21): The content digest changes when any of `outcome.json`, a prompt, a brief, a skill, an agent, a file declared in `step_files`, a Python source or `pyproject.toml` dependencies changes, and not when only `docs/`, `diagram/`, `evals/`, `authoring.json`, `README.md` or a file of another folder that `step_files` does not declare changes
 - PKG-AC9 (PKG-B26): A fixture package whose template is above its `text_budgets` glob's budget fails `validate` with `text-over-budget` and passes under a larger budget, and a negative budget stops the manifest
 - PKG-AC8 (PKG-B8, PKG-B10, PKG-B14): A package whose plugin name lacks the `-tgraph` suffix (or carries `.tgflow`, `-tg-graph`) fails to load with `plugin-name-suffix`; each workflow name rule has a fixture; `run <workflow>-tgraph` starts the same workflow as `run <workflow>`; the scaffold writes `<name>-tgraph`; and no engine source or test names a package
+- PKG-AC10 (PKG-B27): A fixture package whose `changes/` file names another version than its `version` fails `validate` with `changes-version` naming the file, and passes with the two equal
 
 ## Open questions
 
