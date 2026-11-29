@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""The repository check of plugin versions (version-metadata spec: VER-B6, VER-B19 to VER-B27).
+"""The repository check of plugin versions (version-metadata spec: VER-B6, VER-B19 to VER-B27, VER-B29).
 
     python .github/check-versions.py --base <revision> --head <revision>
 
 For each folder under `plugins/` that has a `.claude-plugin/plugin.json` at the head, the check fails the plugin
 when its shipped content differs between the two revisions and its version is not higher, when a higher version has
-no change notes, when its version is not `MAJOR.MINOR.PATCH` or falls, or when a version stated for it elsewhere
+no change notes, or change notes that are empty, not valid JSON or without an entry (an object in `entries`; the
+failure names the file), when its version is not `MAJOR.MINOR.PATCH` or falls, or when a version stated for it elsewhere
 (the engine's constants, `pyproject.toml` and `release.json`, a package's `stamp.json`, the catalog) differs from its
 manifest's.
 
@@ -274,6 +275,20 @@ class Plugin:
         name = doc.get("name") if isinstance(doc, dict) else None
         return name if isinstance(name, str) else self.folder
 
+    def notes_problem(self, path: str) -> str | None:
+        """What is wrong with the content of a change-notes file (VER-B29), or None when it holds an entry."""
+        text = self.head.read(path)
+        if text is None or not text.strip():
+            return "is empty"
+        try:
+            doc = json.loads(text)
+        except ValueError:
+            return "is not valid JSON"
+        entries = doc.get("entries") if isinstance(doc, dict) else None
+        if not isinstance(entries, list) or not any(isinstance(e, dict) for e in entries):
+            return "holds no entry (an object in `entries`)"
+        return None
+
     def check(self, catalog: tuple[Any, str | None]) -> list[str]:
         """The lines that say why the plugin fails; none when it passes."""
         doc, problem = self.head.json(f"{self.root}/{MANIFEST}")
@@ -294,9 +309,11 @@ class Plugin:
         if before is not None and after < before:
             out.append(f"version {version} is lower than {base_label} at the base")
         elif before is None or after > before:
-            if not self.head.has(f"{self.root}/{self.notes_path(version)}"):
-                out.append(f"version {version} (base: {base_label}) has no change notes: looked for "
-                           f"{self.root}/{self.notes_path(version)}")
+            notes = f"{self.root}/{self.notes_path(version)}"
+            if not self.head.has(notes):
+                out.append(f"version {version} (base: {base_label}) has no change notes: looked for {notes}")
+            elif (why := self.notes_problem(notes)) is not None:
+                out.append(f"version {version} (base: {base_label}) has change notes with no entry: {notes} {why}")
         else:
             paths = self.shipped()
             if paths:
