@@ -365,7 +365,8 @@ def wait_any(state_root: Path, threads: list[tuple[WorkflowSpec, str]], timeout_
         _, task = split_thread(tid)
         db = engine_file.checkpoint_of(state_root, spec.name, task)
         locks.append(lock_path(state_root, spec.name, task))
-        watched.append([db, db.with_name(db.name + "-wal"), locks[-1], run_dir(state_root, spec.name, task) / "run.jsonl"])
+        watched.append([db, db.with_name(db.name + "-wal"), locks[-1],
+                        run_dir(state_root, spec.name, task) / "run.jsonl"])
     sigs: list[tuple[Any, ...] | None] = [None] * len(threads)
     states: dict[str, str] = {}
     start = clock()

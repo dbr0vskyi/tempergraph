@@ -16,7 +16,7 @@ from .conftest import hash_tree
 from .fixtures.workflows import two_step
 from .test_durability import drive, root  # noqa: F401 - `root` is a fixture
 
-POLLS_IN_TWO_SECONDS = 4
+SLEEPS_AFTER_THE_RELEASE = 0  # the wait ends at the poll that follows the release, with no further sleep
 
 
 class Clock:
@@ -54,7 +54,7 @@ SCRIPTS = [
 @pytest.mark.parametrize(("script", "code", "state"), SCRIPTS)
 def test_wait_ends_when_the_lock_is_released(root: Path, script: dict[str, list[str]], code: int,  # noqa: F811
                                             state: str) -> None:
-    # DUR-AC16, AC 1: the release writes no watched file; the wait still ends within 2 s, and writes nothing
+    # DUR-AC16, AC 1: the release writes no watched file; the wait still ends at its next poll, and writes nothing
     spec = two_step()
     drive(root, "t", script)
     lock = RunLock(lock_path(root, spec.name, "t")).acquire()
@@ -72,7 +72,7 @@ def test_wait_ends_when_the_lock_is_released(root: Path, script: dict[str, list[
     assert out.reason == "state"
     assert out.state == state
     assert out.exit_code == ExitCode(code)
-    assert fake.after_release <= POLLS_IN_TWO_SECONDS
+    assert fake.after_release == SLEEPS_AFTER_THE_RELEASE
     assert hash_tree(root) == taken["hash"]
 
 
@@ -102,7 +102,7 @@ def test_wait_any_names_the_first_thread_whose_lock_is_released(root: Path) -> N
     assert out.row["thread_id"] == "demo/pause"
     assert out.exit_code == ExitCode.PAUSED
     assert still_held
-    assert fake.after_release <= POLLS_IN_TWO_SECONDS
+    assert fake.after_release == SLEEPS_AFTER_THE_RELEASE
     assert after == taken["hash"]
 
 

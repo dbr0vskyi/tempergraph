@@ -69,28 +69,18 @@ def test_the_current_release_changelog_holds_ordered_valid_entries() -> None:
         assert not (e["kind"] == "added" and e["breaking"]), e["id"]
 
 
-def test_the_engine_is_at_least_0_3_1_with_one_behaviour_note_and_every_place_agrees() -> None:
-    # AC 3 (VER-B32, VER-B24, VER-B28): the fix of a waiting `wait` is a patch raise with one note of kind behaviour
-    import tomllib
-
-    import tempergraph
-    from tempergraph.package.changelog import semver
-
+def test_the_current_release_notes_the_wait_fix_as_a_change_that_raises_no_more_than_the_patch_part() -> None:
+    # AC 3 (VER-B32, VER-AC14): the changelog file of this engine's version holds the note of the fix of a waiting
+    # `wait` (DUR-B18), a `behaviour` entry that is not breaking; that the four version places agree is VER-AC16
+    # (`test_version_places.py`), and the order and validity of the file's ids is the test above
     files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
-    assert "0.3.1" in files
-    doc = json.loads(files["0.3.1"].read_text())
-    assert [e["id"] for e in doc["entries"]] == ["E0.3.1-1"]
-    (note,) = doc["entries"]
+    entries = json.loads(files[ENGINE_VERSION].read_text())["entries"]
+    (note,) = [e for e in entries if e["subject"] == "wait, wait --any"]
+    assert note["id"].startswith(f"E{ENGINE_VERSION}-")
     assert changelog.entry_problems(note) == []
     assert not note["breaking"]
-    assert note["kind"] not in ("added", "deprecated")
-    package = Path(tempergraph.__file__).resolve().parents[2]
-    pyproject = tomllib.loads((package / "pyproject.toml").read_text())["project"]["version"]
-    manifest = json.loads((package.parent / ".claude-plugin" / "plugin.json").read_text())["version"]
-    from tempergraph.release import release
-
-    assert ENGINE_VERSION == pyproject == manifest == release()["engine_version"]
-    assert semver(ENGINE_VERSION) >= (0, 3, 1)
+    assert note["kind"] == "behaviour"
+    assert "DUR-B18" in note["note"]
 
 
 def test_the_release_retires_the_model_list_with_its_transform() -> None:  # LAD-AC6

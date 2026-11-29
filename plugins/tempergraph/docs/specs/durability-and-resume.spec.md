@@ -125,10 +125,10 @@ WHEN `wait --any` names one or more threads THE engine SHALL exit when the first
 
 ### DUR-B18 A wait ends when its thread's run lock is released
 
-WHEN the run lock ([WSP-B9](workspace-and-concurrency.spec.md)) of a thread that `wait` or `wait --any` names is released THE engine SHALL end that wait within 2 s with the exit code and row that DUR-B5 and DUR-B16 give for the thread's state, whether or not any file of the state root is written after the release.
+WHEN the run lock ([WSP-B9](workspace-and-concurrency.spec.md)) of a thread that `wait` or `wait --any` names is released THE engine SHALL end that wait at its next poll with the exit code and row that DUR-B5 and DUR-B16 give for the thread's state, whether or not any file of the state root is written after the release.
 
-- GIVEN a `wait` on a running thread whose run has written its last record and ends paused WHEN the run releases its lock and no file of the state root is written afterwards THEN the `wait` exits 3 with the thread's row within 2 s
-- GIVEN `wait a b --any` on two running threads WHEN the run of `a` releases its lock while `b` keeps its lock and nothing is written THEN the `wait` exits within 2 s with the exit code and row of `a`, naming `a`
+- GIVEN a `wait` on a running thread whose run has written its last record and ends paused WHEN the run releases its lock and no file of the state root is written afterwards THEN the `wait` exits 3 with the thread's row at its next poll
+- GIVEN `wait a b --any` on two running threads WHEN the run of `a` releases its lock while `b` keeps its lock and nothing is written THEN the `wait` exits at its next poll with the exit code and row of `a`, naming `a`
 - GIVEN a thread whose run keeps its lock and writes nothing WHEN `wait --timeout 5` has waited 5 s THEN it exits 5 with state `running`
 
 ### DUR-B6 Old checkpoints resume
@@ -167,6 +167,6 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC13 (DUR-B15): The `status --json` row of a fixture thread stopped by request holds a `resume` command that a plain `resume` accepts, and the rows of a fixture paused thread and a fixture running thread hold none
 - DUR-AC14 (DUR-B16): `wait --any` over a fixture finished thread and a fixture paused thread exits with the code and row of the first named thread that is not running, a running fixture thread whose verdict changes does not end it before the timeout, which exits 5 with state `running`, and `wait` naming two threads without `--any` exits 2
 - DUR-AC15 (DUR-B17): The `status --json` row of a fixture thread whose loop child ended holds `filing`, `filing_source`, `capped` and `issue_cap` equal to those of its newest `loop_summary` record, `capped` also when it is 0, and the row of a thread with no loop child holds none of the four
-- DUR-AC16 (DUR-B18, DUR-B5): A `wait` on a fixture running thread, with no file of the state root written after the release of the thread's lock, exits within 2 s of the release with 3 for a thread left paused, 0 for a thread that finished and 4 for a thread that was stopped
-- DUR-AC17 (DUR-B18, DUR-B16): A `wait --any` over two fixture running threads exits within 2 s of the release of the first lock to be released, naming that thread and giving its exit code and row, while the other thread keeps its lock and nothing is written
+- DUR-AC16 (DUR-B18, DUR-B5): A `wait` on a fixture running thread, with no file of the state root written after the release of the thread's lock, exits at its next poll after the release with 3 for a thread left paused, 0 for a thread that finished, 5 for a run that ended in an infrastructure failure and 4 for a thread that was stopped
+- DUR-AC17 (DUR-B18, DUR-B16): A `wait --any` over two fixture running threads exits at its next poll after the release of the first lock to be released, naming that thread and giving its exit code and row, while the other thread keeps its lock and nothing is written
 - DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 5 with state `running` and leaves the state root unchanged
