@@ -86,6 +86,15 @@ BACKOFF_S = (10, 20, 40)
 DEFAULT_TIMEOUT_S = 600
 
 
+def check_evidence(evidence: str | None) -> str:
+    """EVT-B28: the scrubbed first line whole up to 1000 characters, a newline, then the evidence clipped to 200."""
+    whole = clip(evidence, 200)
+    if not whole:
+        return ""
+    first = next((ln for ln in (evidence or "").splitlines() if ln.strip()), "")
+    return f"{clip(first, 1000)}\n{whole}"
+
+
 def _skip_match(path: str, pattern: str) -> bool:
     """SRV-B42: a whole-path, case-sensitive match; `*` and `**` cross directories."""
     return fnmatch.fnmatchcase(path, posixpath.normpath(pattern))
@@ -1157,7 +1166,7 @@ class EngineNodes:
             record["check"] = checkmod.to_json(cres)
             self.ctx.log.write("check", unit=unit, item=None, attempt=None, result=cres.result,
                                environmental=cres.environmental, failed=checkmod.failed_ids(cres),
-                               evidence=clip(cres.evidence, 200), notes=notes)
+                               evidence=check_evidence(cres.evidence), notes=notes)
             if cres.facts:
                 writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
             if cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
@@ -1535,7 +1544,7 @@ class EngineNodes:
                                  "facts": {unit: facts} if iid and facts else {} if iid else {unit: facts or None}}
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
                            result=cres.result, environmental=cres.environmental, failed=checkmod.failed_ids(cres),
-                           evidence=clip(cres.evidence, 200), notes=notes)
+                           evidence=check_evidence(cres.evidence), notes=notes)
         if cres.result == "FAIL":
             if cres.environmental:
                 att["escalate"] = "environmental"
