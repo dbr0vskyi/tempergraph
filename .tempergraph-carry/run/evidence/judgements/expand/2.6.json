@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "expand",
+  "visit": 2,
+  "attempt": 6,
+  "blockers": [
+    {
+      "criterion": "ts-exp-design",
+      "evidence": "PARTIAL: Every row names a requirement. Examples: 1.4 names R13, 2.1 names R2, 3.8 names R3, 4.8 names R6, and 5.2 names R10. Rows 4.3 and 4.12 name R7. Sections 0, 1 and 4 read as a coherent design. Two problems remain. (1) Row 4.3 (plan line 107) says to record the rung baseline 'as it stands on engine 0.2.0' and 'before rows 4.4 to 4.11 change any manifest or note'. Rows 3.4 to 3.8 and 4.4 to …",
+      "fix": "Rewrite row 4.3 so it can run now. For example, take the baseline from the committed stamps and the last-passing rungs at `HEAD`'s parent, or drop the 'before' ordering. Alternatively, as the step's account suggests, give the restamp and baseline to the regeneration unit and change R7 and the hand-off to match."
+    }
+  ]
+}

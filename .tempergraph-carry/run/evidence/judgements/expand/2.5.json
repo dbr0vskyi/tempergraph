@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "expand",
+  "visit": 2,
+  "attempt": 5,
+  "blockers": [
+    {
+      "criterion": "ts-exp-design",
+      "evidence": "PARTIAL: Every row names a requirement. Examples: 1.4 implements R13 (:63), 2.1 R2 (:73), 3.8 R3 (:96), 4.8 R6 (:112), 5.2 R10 (:125). Row 4.3 (:107) names R7 but does not implement it. R7 (:41) says each package is restamped by `tempergraph author verify` and each rung that passed before still passes. Row 4.3 says no row edits the stamps, a later regeneration unit renews them, and the rungs were…",
+      "fix": "Change row 4.3 so it implements R7. It should record the rung baseline before the package changes and then restamp each package. If the code step cannot run the verb, change R7 and the hand-off to say the regeneration unit does it."
+    }
+  ]
+}
