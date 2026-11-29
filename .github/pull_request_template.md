@@ -18,7 +18,7 @@ Closes #
 
 ## Verification
 
-<!-- Commands run from plugins/tempergraph/engine/ and their result. CI runs these three on every pull request; tick them when its checks pass. -->
+<!-- Commands run from plugins/tempergraph/engine/ and their result. CI runs these three on every pull request; tick them when its checks pass. A fourth check, the version check, runs on pull requests into main; run it locally with the command in CONTRIBUTING.md section 3. -->
 
 - [ ] `python -m pytest`
 - [ ] `ruff check src tests`

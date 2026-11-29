@@ -52,7 +52,7 @@ def changelogs(folder: Path, files: dict[str, list[dict[str, Any]]]) -> Path:
 
 def test_shipped_changelog_exists_and_validates() -> None:
     files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
-    assert ENGINE_VERSION in files  # VER-AC6: a release ships its changelog file
+    assert ENGINE_VERSION in files  # VER-AC14: a release ships its changelog file
     for p in files.values():
         for e in json.loads(p.read_text())["entries"]:
             assert changelog.entry_problems(e) == [], e["id"]
