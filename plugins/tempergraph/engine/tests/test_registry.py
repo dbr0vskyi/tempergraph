@@ -309,6 +309,55 @@ def test_an_unchanged_version_with_a_new_content_id_records_previous(pkg: Path) 
     assert prev["workflow_version"] == first.entry["workflow_version"] != again.entry["workflow_version"]
 
 
+def _text_list(cwd: Path) -> str:
+    out = io.StringIO()
+    code = main(["workflows", "list"], registry=default_registry(), cwd=cwd, out=out, err=io.StringIO())
+    assert code == 0
+    return out.getvalue()
+
+
+def _moved_entry(pkg: Path, repo: Path, *, notes: int, previous: str | None) -> None:
+    """Register `pkg` at 0.2.0 holding `notes` change-note entries, with `previous` as the last-seen version."""
+    assert cli(repo, "workflows", "register", str(pkg))[0] == 0
+    doc = change_notes("0.2.0")
+    doc["entries"] = [{**doc["entries"][0], "id": f"E0.2.0-{i}"} for i in range(1, notes + 1)]
+    plugin = json.loads((pkg / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
+    plugin["version"] = "0.2.0"
+    write(pkg, ".claude-plugin/plugin.json", plugin)
+    write(pkg, "changes/0.2.0.json", doc)
+    entries = reg.read_entries()
+    entries[0]["version"] = "0.2.0"
+    if previous is None:
+        entries[0].pop("previous", None)
+    else:
+        entries[0]["previous"] = {"version": previous, "workflow_version": "x", "outcome_revision": 1,
+                                  "seen_at": "2026-11-01T00:00:00Z"}
+    reg.write_entries(entries)
+
+
+def test_list_shows_the_previous_version_and_the_change_count(pkg: Path, repo: Path) -> None:
+    """UPD-AC13: `previous_version` and `changes_since_previous` in the JSON, the arrow form in the text."""
+    _moved_entry(pkg, repo, notes=3, previous="0.1.0")
+    row = cli(repo, "workflows", "list", "--json")[1]["workflows"][0]
+    assert row["previous_version"] == "0.1.0" and row["changes_since_previous"] == 3
+    assert "0.1.0 -> 0.2.0 (3 changes)" in _text_list(repo)
+
+
+def test_list_reads_one_change_and_shows_the_version_alone_otherwise(pkg: Path, repo: Path) -> None:
+    """UPD-AC13"""
+    _moved_entry(pkg, repo, notes=1, previous="0.1.0")
+    assert "0.1.0 -> 0.2.0 (1 change)" in _text_list(repo)
+    _moved_entry(pkg, repo, notes=1, previous=None)
+    row = cli(repo, "workflows", "list", "--json")[1]["workflows"][0]
+    assert row["previous_version"] is None and row["changes_since_previous"] == 0
+    text = _text_list(repo)
+    assert "0.2.0" in text and "->" not in text
+    _moved_entry(pkg, repo, notes=1, previous="0.2.0")
+    row = cli(repo, "workflows", "list", "--json")[1]["workflows"][0]
+    assert row["previous_version"] in (None, "0.2.0") and row["changes_since_previous"] == 0
+    assert "->" not in _text_list(repo)
+
+
 def test_version_not_bumped_for_a_plugin_entry(pkg: Path) -> None:
     first = reg.check_package(pkg, caps(), {"kind": "plugin", "name": "release-notes"})
     write(pkg, "prompts/draft.md", "A changed prompt for {request}.\n")

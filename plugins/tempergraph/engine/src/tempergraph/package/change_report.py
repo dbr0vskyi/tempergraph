@@ -65,6 +65,30 @@ def _revisions(root: Path, lo: int | None, hi: int | None) -> list[dict[str, Any
     return sorted(rows, key=lambda r: r["revision"])
 
 
+def count(report: Mapping[str, Any]) -> int:
+    """The number of change-note entries of a report; revision notes are not counted."""
+    return len(report.get("entries") or [])
+
+
+_REASONS = {"version-not-moved": "the version did not move", "version-lowered": "the version went down"}
+
+
+def lines(report: Mapping[str, Any]) -> list[str]:
+    """WCR-B6: the text form of a report; no lines when the entry has no previous version."""
+    if not report.get("previous_version"):
+        return []
+    out = [f"{report['previous_version']} -> {report.get('version')}"]
+    for e in report.get("entries") or []:
+        out.append(f"  {e['id']} {e['kind']} {'breaking' if e['breaking'] else 'not breaking'}: {e['subject']}")
+    for r in report.get("revisions") or []:
+        out.append(f"  revision {r['revision']}: {r['note']}")
+    for m in report.get("missing") or []:
+        out.append(f"  missing: {m}")
+    if report.get("reason") in _REASONS:
+        out.append(f"  no change notes are listed because {_REASONS[report['reason']]}")
+    return out
+
+
 def build(entry: Mapping[str, Any]) -> dict[str, Any]:
     """WCR-B1 to WCR-B4: the report of one registry entry; the empty form when it holds no `previous`."""
     version = entry.get("version")

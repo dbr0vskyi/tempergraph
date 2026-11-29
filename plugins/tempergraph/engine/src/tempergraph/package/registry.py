@@ -315,11 +315,17 @@ def after_update(caps: Mapping[str, Capabilities], *, previous: str | None, engi
 
 
 def listing(home: Path | None = None) -> dict[str, Any]:
+    from tempergraph.package import change_report
+
     rows = []
     for e in read_entries(home):
-        rows.append({k: e.get(k) for k in ("name", "kind", "plugin", "path", "version", "workflow_version", "state",
-                                           "reason", "engine_pin", "dependencies", "registered_at",
-                                           "last_checked_at") if k in e or k in ("state", "engine_pin")})
+        row = {k: e.get(k) for k in ("name", "kind", "plugin", "path", "version", "workflow_version", "state",
+                                     "reason", "engine_pin", "dependencies", "registered_at",
+                                     "last_checked_at") if k in e or k in ("state", "engine_pin")}
+        prev = e.get("previous")
+        row["previous_version"] = prev.get("version") if isinstance(prev, Mapping) else None
+        row["changes_since_previous"] = change_report.count(change_report.build(e)) if prev else 0
+        rows.append(row)
     return {"schema_version": SCHEMA_VERSION, "workflows": rows}
 
 

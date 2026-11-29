@@ -112,3 +112,27 @@ def test_an_unchanged_or_lowered_version_gives_a_reason_and_lists_nothing(tmp_pa
     lowered = change_report.build(entry_for(root, "0.4.0", "0.3.0"))
     assert lowered["reason"] == "version-lowered" and lowered["entries"] == [] and lowered["revisions"] == []
     assert change_report.build(entry_for(root, "0.2.0", "0.3.0"))["reason"] is None
+
+
+def test_json_and_text_forms_of_a_report(tmp_path: Path) -> None:
+    """WCR-AC5: fixed JSON keys, and the text form of WCR-B6."""
+    root = minimal_package(tmp_path, version="0.1.0")
+    notes(root, "0.2.0")
+    write(root, "outcome.json", {"revision": 3, "revisions": [
+        {"revision": 2, "at": "2026-11-02T00:00:00Z", "origin": "improve", "note": "tightened"},
+        {"revision": 3, "at": "2026-11-03T00:00:00Z", "origin": "owner", "note": None}]})
+    rep = change_report.build(entry_for(root, "0.1.0", "0.3.0", prev_rev=1, rev=3))
+    assert set(rep) == {"previous_version", "version", "entries", "revisions", "missing", "reason"}
+    assert all(set(r) == {"revision", "at", "origin", "note"} for r in rep["revisions"])
+    assert change_report.count(rep) == 1 and rep["reason"] is None
+    lines = change_report.lines(rep)
+    assert lines[0] == "0.1.0 -> 0.3.0"
+    e = rep["entries"][0]
+    assert f"  {e['id']} {e['kind']} not breaking: {e['subject']}" in lines
+    assert "  revision 2: tightened" in lines
+    assert "  missing: changes/0.3.0.json" in lines
+    moved = change_report.build(entry_for(root, "0.2.0", "0.2.0"))
+    assert change_report.lines(moved) == ["0.2.0 -> 0.2.0",
+                                          "  no change notes are listed because the version did not move"]
+    down = change_report.build(entry_for(root, "0.3.0", "0.2.0"))
+    assert change_report.lines(down)[-1] == "  no change notes are listed because the version went down"
