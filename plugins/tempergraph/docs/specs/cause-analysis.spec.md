@@ -8,7 +8,7 @@ A cluster of findings says that something repeats, not why. A cause analysis ask
 
 - `contracts.spec.md`: tool capabilities (CON-B11); exit codes (CON-B13)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
-- `improvement-proposals.spec.md`: clusters and the backlog (PRP-B12); engine side (PRP-B10); change classes (PRP-B14); the digest of a package (PRP-B16); show a record (PRP-B22); the operator's hold (PRP-B31)
+- `improvement-proposals.spec.md`: clusters and the backlog (PRP-B12); engine side (PRP-B10); change classes (PRP-B14); the digest of a package (PRP-B16); show a record (PRP-B22); the operator's setting that lowers the autonomy (PRP-B31)
 - `loop-filing-state.spec.md`: the dry run setting (LFS-B1)
 - `proposal-literal-check.spec.md`: literals and request words (PLC-B1)
 - `security.spec.md`: readers of review evidence (SEC-B10)
@@ -40,10 +40,10 @@ WHEN `improve analyse` ends with a record THE engine SHALL print the record with
 
 ### CAN-B3 An unknown cluster is refused
 
-WHEN `improve analyse` names a cluster that is not in the workflow's backlog, a folded twin of a listed cluster counting as listed ([PRP-B12](improvement-proposals.spec.md)), THE engine SHALL exit 2 ([CON-B13](contracts.spec.md)) before any session or write, with the message `improve propose` gives for the same cluster, which names the cluster and the workflow and points to `improve backlog <workflow>`.
+WHEN `improve analyse` names a cluster that is not in the workflow's backlog, the twin that a listed cluster links in `twin_of` counting as listed ([PRP-B12](improvement-proposals.spec.md)), THE engine SHALL exit 2 ([CON-B13](contracts.spec.md)) before any session or write, with the message `improve propose` gives for the same cluster, which names the cluster and the workflow and points to `improve backlog <workflow>`.
 
 - GIVEN an id that no cluster of the workflow has WHEN `improve analyse` runs THEN it exits 2 with that message, no session starts and the state root is unchanged
-- GIVEN the id of a twin that the backlog folded into another cluster WHEN `improve analyse` runs THEN the analysis starts
+- GIVEN the id that a listed cluster holds in `twin_of` WHEN `improve analyse` runs THEN the analysis starts
 
 ### CAN-B4 The help lists the verb
 
@@ -57,13 +57,19 @@ WHEN the session starts THE engine SHALL give it the tools `read`, `search` and 
 
 - GIVEN an analysis WHEN its session starts THEN its tools are `read`, `search` and `list` and none of `edit`, `write` or `shell`
 
-### CAN-B6 A changed package is refused and put back
+### CAN-B6 A changed package is refused
 
-WHEN the package's digest after the session differs from its digest before it (the digest of [PRP-B16](improvement-proposals.spec.md), which leaves `evals/` out) THE engine SHALL record the analysis `refused` with `changed_package` and put back every file the digest covers as it was before the session, removing a file the session created.
+WHEN the package's digest after the session differs from its digest before it (the digest of [PRP-B16](improvement-proposals.spec.md), which leaves `evals/` out) THE engine SHALL record the analysis `refused` with `changed_package`.
 
-- GIVEN a session that rewrote a package file WHEN it ends THEN the record is `refused` with `changed_package` and the file holds what it held before
-- GIVEN a session that created a package file WHEN it ends THEN the file is gone
+- GIVEN a session that rewrote a package file WHEN it ends THEN the record is `refused` with `changed_package`
 - GIVEN a session that wrote nothing WHEN it ends THEN the digest is as before and no `changed_package` refusal is made
+
+### CAN-B30 A changed package is put back
+
+WHEN the package's digest after the session differs from its digest before it THE engine SHALL put back every file the digest covers as it was before the session, removing a file the session created.
+
+- GIVEN a session that rewrote a package file WHEN it ends THEN the file holds what it held before
+- GIVEN a session that created a package file WHEN it ends THEN the file is gone
 
 ### CAN-B7 What the session is given
 
@@ -128,9 +134,9 @@ WHEN a reply says that no cause was found THE engine SHALL record the state `no_
 
 - GIVEN a reply that says no cause was found WHEN it is recorded THEN `state` is `no_cause_found`, `refusal` is null and `candidates` is empty
 
-### CAN-B16 A reply that cannot be read is asked for once more
+### CAN-B16 A reply that cannot be read is re-asked once
 
-WHEN a session's reply holds no fenced JSON block that the engine can read as an analysis (CAN-B29, CAN-B18) or as no cause found THE engine SHALL ask once more in a new session ([SRV-B20](session-review.spec.md)) and, when that reply cannot be read either, record `refused` with `unparsed`.
+WHEN a session's reply holds no fenced JSON block that the engine can read as an analysis (CAN-B29, CAN-B18) or as no cause found THE engine SHALL re-ask once, in a new session ([SRV-B20](session-review.spec.md)), and when that reply cannot be read either, record `refused` with `unparsed`.
 
 - GIVEN a first reply with no block and a second with a valid one WHEN the verb ends THEN the record is `recorded` and `spend` counts two sessions
 - GIVEN two replies with no block WHEN the verb ends THEN the record is `refused` with `unparsed`
@@ -166,7 +172,7 @@ WHEN the cluster's side is `engine` or `executor:<name>` THE engine SHALL analys
 
 ### CAN-B20 The engine's source is citable for an engine-side cluster
 
-WHEN the cluster's side is `engine` or `executor:<name>` THE engine SHALL let the session read the engine's own source files, read-only, and accept as a `file:` id a path relative to the folder that holds that source and an existing line of the file; for a cluster of any other side such an id fails the check of CAN-B8.
+WHEN the cluster's side is `engine` or `executor:<name>` THE engine SHALL let the session read the engine's own source files, read-only, besides the package folder, and accept as a `file:` id a path relative to the root of that source and an existing line of the file; for a cluster of any other side such an id fails the check of CAN-B8.
 
 - GIVEN an engine-side cluster and a `file:` id of an existing line of the engine's source WHEN the reply is checked THEN the id holds
 - GIVEN an engine-side cluster and a line that the file does not have WHEN the reply is checked THEN the id fails
@@ -174,10 +180,10 @@ WHEN the cluster's side is `engine` or `executor:<name>` THE engine SHALL let th
 
 ### CAN-B21 No code host is called
 
-WHEN `improve analyse` runs THE engine SHALL make no call to a code host and write the same record at every autonomy level, with the operator's hold at `record` ([PRP-B31](improvement-proposals.spec.md)) and with `loop_dry_run` true ([LFS-B1](loop-filing-state.spec.md)) as without them.
+WHEN `improve analyse` runs THE engine SHALL make no call to a code host and write a record with the same state, refusal, cause, place, remedy class, evidence and candidates whether the operator's setting lowers the autonomy to `record` ([PRP-B31](improvement-proposals.spec.md)) or not, and whether `loop_dry_run` is true ([LFS-B1](loop-filing-state.spec.md)) or not.
 
-- GIVEN a code host that records its calls and no hold WHEN an analysis runs THEN the host records no call
-- GIVEN the hold `record`, set by `TEMPERGRAPH_AUTONOMY` or `loop_autonomy` WHEN the same analysis runs THEN the host records no call and the record's state, refusal, cause, place, remedy class, evidence and candidates are the same
+- GIVEN a code host that records its calls and an autonomy that nothing lowers WHEN an analysis runs THEN the host records no call
+- GIVEN `TEMPERGRAPH_AUTONOMY` or `loop_autonomy` at `record` WHEN the same analysis runs THEN the host records no call and the record's state, refusal, cause, place, remedy class, evidence and candidates are the same
 - GIVEN `loop_dry_run` true WHEN the same analysis runs THEN the host records no call and those fields are the same
 
 ### CAN-B22 Only the analyses folder is written
@@ -208,9 +214,15 @@ WHEN an analysis ends in any state THE engine SHALL record in `spend` the number
 
 ### CAN-B26 The cap limits the sessions of a verb
 
-WHEN a session of `improve analyse` is about to start THE engine SHALL give it as its spend limit what `analysis.cap_usd` ([IMD-B23](improvement-data.spec.md); provenance `default_no_data`) leaves after the verb's earlier sessions, and start none, recording `refused` with `session_failed` and `error_class` `cap_reached`, when nothing is left.
+WHEN a session of `improve analyse` is about to start THE engine SHALL give it as its spend limit what `analysis.cap_usd` ([IMD-B23](improvement-data.spec.md); provenance `default_no_data`) leaves after the verb's earlier sessions.
 
+- GIVEN a cap of 1.00 USD and no earlier session WHEN the first session is about to start THEN its spend limit is 1.00 USD
 - GIVEN a cap of 1.00 USD and a first session that reported 0.60 USD WHEN a second session is about to start THEN its spend limit is 0.40 USD
+
+### CAN-B31 A spent cap starts no session
+
+WHEN a session of `improve analyse` is about to start after an earlier session of the verb and `analysis.cap_usd` leaves nothing THE engine SHALL start none and record `refused` with `session_failed` and `error_class` `cap_reached`.
+
 - GIVEN a first reply that cannot be read, from a session that reported the whole cap WHEN a re-ask would follow THEN none starts and the record is `refused` with `session_failed` and `error_class` `cap_reached`
 
 ### CAN-B27 A session that gives no reply
@@ -230,7 +242,7 @@ WHEN `analysis.cap_usd` is zero THE engine SHALL exit 2 before any session, spen
 
 - CAN-AC1 (CAN-B1, CAN-B2, CAN-B4): A fixture cluster analysed with a scripted executor writes one record under `improve/analyses/`, `--json` prints that record, a second run writes a second record with another `analysis_id`, and `improve --help` names `analyse`
 - CAN-AC2 (CAN-B3, CAN-B28): An id that no fixture cluster has, and a run with `analysis.cap_usd` at zero, each exit 2 with no session started and the state root unchanged, the first with a message that names the cluster and `improve backlog`
-- CAN-AC3 (CAN-B5, CAN-B6): The request a scripted session receives names the tools `read`, `search` and `list` and no other; a session scripted to rewrite a package file gives `refused` with `changed_package` and leaves the file as it was, one scripted to create a file leaves none, and the package's digest after each of them equals its digest before
+- CAN-AC3 (CAN-B5, CAN-B6, CAN-B30): The request a scripted session receives names the tools `read`, `search` and `list` and no other; a session scripted to rewrite a package file gives `refused` with `changed_package` and leaves the file as it was, one scripted to create a file leaves none, and the package's digest after each of them equals its digest before
 - CAN-AC4 (CAN-B7): The prompt a scripted session receives names each member finding and each member run of a fixture cluster of three runs and holds the unit's kept observation datamarked and none of another unit
 - CAN-AC5 (CAN-B8, CAN-B9): A fixture reply that cites a fingerprint of another cluster, a run that is no member and a line past the end of a file is `refused` with `citation_missing` and `missing[]` holds exactly those ids, while a reply that cites a member finding, a member run and the last line of a file is not refused
 - CAN-AC6 (CAN-B10, CAN-B11, CAN-B12, CAN-B13): Fixture replies with no evidence, with four candidates, with a candidate file that leaves the package folder and with a ticket id in the cause sentence are `refused` with `uncited`, `candidates`, `outside_package` and `literal` in turn, and a reply with place `request` and a candidate that names no file is not refused for it
@@ -238,6 +250,6 @@ WHEN `analysis.cap_usd` is zero THE engine SHALL exit 2 before any session, spen
 - CAN-AC8 (CAN-B15, CAN-B16): A fixture reply that says no cause was found gives state `no_cause_found` with no candidate and no refusal, a first reply with no block and a second with one is `recorded` with two sessions in `spend`, and two replies with no block are `refused` with `unparsed`
 - CAN-AC9 (CAN-B17, CAN-B29, CAN-B18): A fixture cluster of three runs whose findings share one planted cause, with a valid reply that names the planted file as its place, gives a `recorded` record with every field of CAN-B17 and CAN-B29, a refused record holds the fields of CAN-B17 with `refusal` set, and a place and remedy class that CAN-B18 does not pair give no `recorded` record
 - CAN-AC10 (CAN-B19, CAN-B20): An engine-side fixture cluster is analysed and a reply with place `engine` is `recorded`; a `file:` id of an existing line of the engine's source holds for it and fails for a workflow-side cluster; no file of the engine's source changes
-- CAN-AC11 (CAN-B21, CAN-B22): A fixture analysis against a code host that records its calls leaves it none, and gives the same state, cause, place, remedy class, evidence and candidates with no hold, with the hold `record` and with `loop_dry_run` true, and every file new or changed in the state root lies under `improve/analyses/`
+- CAN-AC11 (CAN-B21, CAN-B22): A fixture analysis against a code host that records its calls leaves it none, and gives the same state, cause, place, remedy class, evidence and candidates with the autonomy unlowered, with `record` set by `TEMPERGRAPH_AUTONOMY` or `loop_autonomy` and with `loop_dry_run` true, and every file new or changed in the state root lies under `improve/analyses/`
 - CAN-AC12 (CAN-B23, CAN-B24): `improve show` prints a fixture analysis record by its id and writes nothing, and `improve backlog --json` gives each fixture cluster the id and state of its newest analysis record, or null
-- CAN-AC13 (CAN-B25, CAN-B26, CAN-B27): A fixture session that reported 0.20 USD leaves one session and 0.20 USD reported in `spend`; a second session's spend limit is what `analysis.cap_usd` leaves after the first, and none starts when nothing is left; a session that times out gives `refused` with `session_failed` and `error_class` `timed_out` and no second session
+- CAN-AC13 (CAN-B25, CAN-B26, CAN-B31, CAN-B27): A fixture session that reported 0.20 USD leaves one session and 0.20 USD reported in `spend`; a second session's spend limit is what `analysis.cap_usd` leaves after the first, and none starts when nothing is left; a session that times out gives `refused` with `session_failed` and `error_class` `timed_out` and no second session
