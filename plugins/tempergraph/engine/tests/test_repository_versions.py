@@ -70,7 +70,7 @@ def seed_engine(root: Path, name: str = "eng", version: str = "1.0.0", notes: bo
     put(root, f"{base}/docs/a.md", "doc\n")
     if notes:
         put(root, f"{base}/engine/src/tempergraph/data/changelog/{version}.json",
-            {"schema_version": 1, "engine_version": version, "entries": []})
+            {"schema_version": 1, "engine_version": version, "entries": [{"id": f"E{version}-1"}]})
 
 
 def seed_package(root: Path, name: str = "pkg", version: str = "1.0.0", notes: bool = True) -> None:
@@ -87,7 +87,7 @@ def seed_package(root: Path, name: str = "pkg", version: str = "1.0.0", notes: b
     put(root, f"{base}/evals/e.json", {"case": 1})
     put(root, f"{base}/tests/t.py", "def test_x(): ...\n")
     if notes:
-        put(root, f"{base}/changes/{version}.json", {"schema_version": 1, "entries": []})
+        put(root, f"{base}/changes/{version}.json", {"schema_version": 1, "entries": [{"id": f"E{version}-1"}]})
 
 
 def seed_other(root: Path, name: str = "oth", version: str = "1.0.0", notes: bool = True) -> None:
@@ -97,7 +97,7 @@ def seed_other(root: Path, name: str = "oth", version: str = "1.0.0", notes: boo
     put(root, f"{base}/docs/a.md", "doc\n")
     put(root, f"{base}/tests/t.ts", "export {}\n")
     if notes:
-        put(root, f"{base}/changes/{version}.json", {"schema_version": 1, "entries": []})
+        put(root, f"{base}/changes/{version}.json", {"schema_version": 1, "entries": [{"id": f"E{version}-1"}]})
 
 
 SEEDS = {"eng": seed_engine, "pkg": seed_package, "oth": seed_other}
@@ -116,7 +116,8 @@ def bump(root: Path, kind: str, version: str, notes: bool = True) -> None:
     if kind == "pkg":
         put(root, f"{base}/stamp.json", {"workflow_version": f"{version}+{TOKEN}"})
     if notes:
-        put(root, f"{base}/{notes_file(kind).format(v=version)}", {"schema_version": 1, "entries": []})
+        put(root, f"{base}/{notes_file(kind).format(v=version)}",
+            {"schema_version": 1, "entries": [{"id": f"E{version}-1"}]})
 
 
 def scratch(root: Path, *kinds: str, **versions: str) -> str:
@@ -281,9 +282,46 @@ def test_a_raised_version_needs_its_change_notes(repo: Path, kind: str) -> None:
     bump(repo, kind, "1.1.0", notes=False)
     code, out = check(repo, base, commit(repo))
     assert code == 1 and notes_file(kind).format(v="1.1.0") in out, out
-    put(repo, f"plugins/{kind}/{notes_file(kind).format(v='1.1.0')}", {"schema_version": 1, "entries": []})
+    put(repo, f"plugins/{kind}/{notes_file(kind).format(v='1.1.0')}",
+        {"schema_version": 1, "entries": [{"id": "E1.1.0-1"}]})
     fixed = commit(repo)
     assert check(repo, base, fixed)[0] == 0
+
+
+# -- VER-AC15: change notes that hold no entry (AC 11) ---------------------------------------------------------------
+
+EMPTY_NOTES: dict[str, str | dict[str, Any]] = {
+    "empty text": "",
+    "whitespace": "  \n",
+    "not json": "{not json",
+    "no entries list": {"schema_version": 1},
+    "entries not a list": {"schema_version": 1, "entries": {"id": "x"}},
+    "empty entries": {"schema_version": 1, "entries": []},
+    "entries without an object": {"schema_version": 1, "entries": ["x"]},
+}
+
+
+@pytest.mark.parametrize("kind", ["eng", "pkg", "oth"])
+@pytest.mark.parametrize("case", sorted(EMPTY_NOTES))
+def test_a_raised_version_whose_notes_hold_no_entry_fails_naming_the_file(repo: Path, kind: str, case: str) -> None:
+    # VER-AC15, AC 11
+    base = scratch(repo, kind)
+    bump(repo, kind, "1.1.0", notes=False)
+    rel = notes_file(kind).format(v="1.1.0")
+    put(repo, f"plugins/{kind}/{rel}", EMPTY_NOTES[case])
+    code, out = check(repo, base, commit(repo))
+    assert code == 1 and f"plugins/{kind}/{rel}" in out, out
+
+
+@pytest.mark.parametrize("kind", ["eng", "pkg", "oth"])
+def test_a_raised_version_whose_notes_hold_one_object_passes(repo: Path, kind: str) -> None:
+    # VER-AC15, AC 11
+    base = scratch(repo, kind)
+    bump(repo, kind, "1.1.0", notes=False)
+    put(repo, f"plugins/{kind}/{notes_file(kind).format(v='1.1.0')}",
+        {"schema_version": 1, "entries": [{"id": "E1.1.0-1"}]})
+    code, out = check(repo, base, commit(repo))
+    assert code == 0, out
 
 
 def test_a_version_that_falls_fails(repo: Path) -> None:
@@ -354,7 +392,7 @@ def test_a_plugin_added_at_the_head_fails_without_its_notes(repo: Path) -> None:
 def test_a_base_whose_manifest_has_no_valid_version_is_read_as_no_earlier_version(repo: Path) -> None:
     # AC 5, AC 7, VER-AC10
     base = scratch(repo, "oth", oth="1.0")
-    put(repo, "plugins/oth/changes/1.0.0.json", {"schema_version": 1, "entries": []})
+    put(repo, "plugins/oth/changes/1.0.0.json", {"schema_version": 1, "entries": [{"id": "E1.0.0-1"}]})
     manifest(repo, "oth", "1.0.0")
     code, out = check(repo, base, commit(repo))
     assert code == 0, out
@@ -543,6 +581,8 @@ def test_the_spec_states_the_release_parity_for_every_plugin_within_its_budget()
     section = text[start:text.index("\n### ", start + 1)]
     assert "a folder under `plugins/` with a `.claude-plugin/plugin.json` at the head" in section
     assert "engine" not in section
+    for number in ("VER-B29", "VER-B30", "VER-B31", "VER-B32"):  # AC 10
+        assert f"### {number} " in text, number
     assert len(text.splitlines()) <= 400 and len(text.encode("utf-8")) <= 30_720
     for name in workflow_names():
         assert not re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", text), name

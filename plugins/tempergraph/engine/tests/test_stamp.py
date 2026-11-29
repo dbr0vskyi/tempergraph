@@ -58,13 +58,25 @@ def test_shipped_changelog_exists_and_validates() -> None:
             assert changelog.entry_problems(e) == [], e["id"]
 
 
-def test_the_release_retires_the_model_list_with_its_transform() -> None:  # LAD-AC6
+def test_the_current_release_changelog_holds_ordered_valid_entries() -> None:
+    """VER-AC2, VER-AC14, AC 2: the file of this engine's version holds at least one entry, in order, each valid."""
     files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
     entries = json.loads(files[ENGINE_VERSION].read_text())["entries"]
+    assert entries, "the release ships at least one entry"
+    assert [e["id"] for e in entries] == [f"E{ENGINE_VERSION}-{n}" for n in range(1, len(entries) + 1)]
+    for e in entries:
+        assert changelog.entry_problems(e) == [], e["id"]
+        assert not (e["kind"] == "added" and e["breaking"]), e["id"]
+
+
+def test_the_release_retires_the_model_list_with_its_transform() -> None:  # LAD-AC6
+    files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
+    # AC 9: "0.2.0" is the release that retired the model list, a past release and not the current engine
+    entries = json.loads(files["0.2.0"].read_text())["entries"]
     (retired,) = [e for e in entries if "model-ladder-retired" in e["proof"]]
     assert retired["breaking"] and retired["kind"] == "tightened"
     assert retired["migrate"] == {"action": "transform", "transform": "model_list_to_escalation"}
-    assert [e["id"] for e in entries] == [f"E{ENGINE_VERSION}-{n}" for n in range(1, len(entries) + 1)]
+    assert [e["id"] for e in entries] == [f"E0.2.0-{n}" for n in range(1, len(entries) + 1)]
 
 
 def test_renamed_entry_must_carry_its_transform() -> None:

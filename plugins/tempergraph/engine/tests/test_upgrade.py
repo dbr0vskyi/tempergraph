@@ -24,7 +24,7 @@ from .conftest import hash_tree
 from .fixtures.packages import DECLARATION, minimal_package, write
 from .test_stamp import caps, changelogs, cli
 
-ENGINE = "0.2.0"
+ENGINE = ENGINE_VERSION  # AC 9: the engine the upgrade runs on is the current one; fixture releases keep their literals
 MODEL_LIST = {"id": "E0.2.0-1", "audience": "workflow", "kind": "tightened", "breaking": True,
               "surface": "spec_field", "subject": "units.*.model",
               "detect": [{"id": "model-list", "kind": "finding", "match": "model-ladder-retired"}],
@@ -115,12 +115,12 @@ def test_transforms_only_no_session(repo: Path, tmp_path: Path) -> None:  # WUP-
     assert "Use View first." in (new / "prompts" / "draft.md").read_text()
     assert git(Path(rep.worktree), "status", "--porcelain") == ""
     log = git(repo, "log", "--format=%s", rep.branch).splitlines()
-    assert log[-3] == "upgrade(release-notes): E0.1.0-1 Read" and "stamp for engine 0.2.0" in log[0]
+    assert log[-3] == "upgrade(release-notes): E0.1.0-1 Read" and f"stamp for engine {ENGINE}" in log[0]
     stamp = json.loads((new / "stamp.json").read_text())
     assert stamp["engine_version"] == ENGINE and stamp["upgrade_id"] == rep.upgrade_id
     assert {e["id"]: e["by"] for e in stamp["entries_applied"]} == {
         "E0.1.0-1": "transform", "E0.1.0-2": "none", "E0.2.0-1": "transform"}
-    assert rep.proposed["requires_engine"] == ">=0.2.0,<1" and rep.proposed["level"] in ("patch", "minor")
+    assert rep.proposed["requires_engine"] == f">={ENGINE},<1" and rep.proposed["level"] in ("patch", "minor")
     assert json.loads((new / ".claude-plugin" / "plugin.json").read_text())["version"] == rep.proposed["version"]
     assert load_package(new).spec.units["draft"].step.escalation.to == "medium"
     record = repo / ".tempergraph" / "upgrades" / rep.upgrade_id
@@ -240,7 +240,7 @@ def test_refusals_write_nothing(repo: Path, tmp_path: Path, monkeypatch: pytest.
     assert not (repo / ".tempergraph" / "upgrades").exists()
     git(repo, "branch", f"tempergraph/upgrade/release-notes/{ENGINE}")
     taken = run(pkg, folder)
-    assert taken.exit_code == 2 and "--continue release-notes-0.2.0" in taken.refused
+    assert taken.exit_code == 2 and f"--continue release-notes-{ENGINE}" in taken.refused
 
 
 def test_a_transform_never_leaves_the_package(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -277,7 +277,7 @@ def test_assisted_items_go_to_the_assist_step(repo: Path, tmp_path: Path) -> Non
         return {"exit_code": 3, "thread_id": f"upgrade/{a.upgrade_id}", "cost_usd": 0.4, "items": {}}
 
     rep = run(pkg, folder, assist=paused, cap_usd=3.0, executor="claude")
-    assert rep.exit_code == 3 and rep.checks == [] and rep.assist["thread_id"] == "upgrade/release-notes-0.2.0"
+    assert rep.exit_code == 3 and rep.checks == [] and rep.assist["thread_id"] == f"upgrade/release-notes-{ENGINE}"
     a = seen[0]
     assert sorted(i.item_id for i in a.items) == ["E0.2.0-1/owner-1", "E0.2.0-2"] and a.cap_usd == 3.0
     assert a.package == branch_pkg(rep) and (a.record / "plan.json").is_file()
