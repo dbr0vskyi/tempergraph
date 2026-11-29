@@ -204,9 +204,9 @@ def test_the_code_brief_never_marks_a_file_beyond_the_budget_unread() -> None:  
 
 def test_the_outcome_record_takes_revision_30_for_issue_204() -> None:  # AC 9
     outcome = json.loads((ROOT / "outcome.json").read_text())
-    assert outcome["revision"] == 30
-    last = outcome["revisions"][-1]
-    assert last["revision"] == 30 and "204" in last["note"]
+    entry = next(e for e in outcome["revisions"] if e["revision"] == 30)
+    assert "204" in entry["note"]
+    assert outcome["revision"] == outcome["revisions"][-1]["revision"] >= 30
 
 
 @pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])

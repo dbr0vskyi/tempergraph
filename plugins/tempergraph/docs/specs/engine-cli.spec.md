@@ -13,6 +13,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `check-contract-and-command-runs.spec.md`: the check preview (CHK-B17)
 - `complexity-routing.spec.md`: records and report (CXR-B13)
 - `contracts.spec.md`: thread states and decisions (CON-B12); exit codes (CON-B13)
+- `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24); an agent's decision names its reason (CLI-B30)
 - `durability-and-resume.spec.md`: durability and resume; wait (DUR-B5); wait for the first of several threads (DUR-B16)
 - `effort-ladder-and-model-escalation.spec.md`: escalation conditions (LAD-B12)
 - `engine-update.spec.md`: engine install and update
@@ -134,7 +135,7 @@ WHEN `run <workflow> <request…> [options]` is given THE engine CLI SHALL resol
 
 ### CLI-B10 Resume
 
-WHEN `resume <workflow> <thread> [--decision …] [--feedback …|--feedback-file <path>] [--ruling] [--ruling-for <units>] [--revoke-ruling <id>] [--accept-external] [--set k=v] [--unset k] [--profile p] [--reload-settings] [--input k=v] [--answers <file>] [--apply-deadline] [--unit <name>] [--escalate] [--unpin]` is given THE engine CLI SHALL continue the thread by its state ([DUR](durability-and-resume.spec.md)), taking feedback, rulings and `rewind:` per [RRN](reruns-and-feedback.spec.md), settings per [RST-B26](run-settings-and-overrides.spec.md), answers for an ask ([ASK](ask-unit.spec.md)), a deadline per [FLX-B8](flow-extensions.spec.md) and an offered model escalation per [LAD-B12](effort-ladder-and-model-escalation.spec.md).
+WHEN `resume <workflow> <thread> [--decision …] [--feedback …|--feedback-file <path>] [--ruling] [--ruling-for <units>] [--revoke-ruling <id>] [--accept-external] [--set k=v] [--unset k] [--profile p] [--reload-settings] [--input k=v] [--answers <file>] [--apply-deadline] [--unit <name>] [--reason <word>] [--escalate] [--unpin]` is given THE engine CLI SHALL continue the thread by its state ([DUR](durability-and-resume.spec.md)), taking feedback, rulings and `rewind:` per [RRN](reruns-and-feedback.spec.md), settings per [RST-B26](run-settings-and-overrides.spec.md), answers for an ask ([ASK](ask-unit.spec.md)), a deadline per [FLX-B8](flow-extensions.spec.md), an offered model escalation per [LAD-B12](effort-ladder-and-model-escalation.spec.md) and the reason of a decision per [CLI-B24, CLI-B30](decision-reasons.spec.md).
 
 - GIVEN a parallel block with two pending gates WHEN `resume --decision proceed` runs without `--unit` THEN it is refused and names both units ([HUM-B3](gate-and-human.spec.md))
 - GIVEN a thread paused with an offered escalation WHEN `resume --escalate` runs THEN the next attempt runs on the offered model
@@ -238,20 +239,6 @@ WHEN `improve outbox clear` is given neither `--all` nor `--fingerprint`, or bot
 - GIVEN an outbox of three entries WHEN `improve outbox clear` runs with no option THEN it exits 2 naming `--all` and `--fingerprint` and the three entries stay
 - GIVEN the same outbox WHEN `improve outbox clear --all --fingerprint f1` runs THEN it exits 2 and the three entries stay
 
-### CLI-B24 A decision's operator reason is recorded
-
-WHEN `resume` is given `--reason` with one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` and `other` THE engine CLI SHALL record that word as the `operator_reason` of the ledger row of the resume ([HUM-B6](gate-and-human.spec.md)).
-
-- GIVEN a thread paused at a gate WHEN `resume --decision proceed --reason engine_defect` runs THEN the ledger row of the resume holds the `operator_reason` `engine_defect`
-- GIVEN the same pause WHEN `resume --decision retry` runs with no `--reason` THEN the ledger row holds no `operator_reason`
-
-### CLI-B25 Any other operator reason is refused
-
-WHEN `resume` is given `--reason` with a value outside `engine_defect`, `judge_error`, `environment`, `plan`, `request` and `other` THE engine CLI SHALL refuse with exit 2 naming those six words, before any write.
-
-- GIVEN `--reason "the check was wrong"` WHEN `resume` runs THEN it exits 2 naming the six words, and the ledger and the run log are as they were
-- GIVEN `--reason flaky` WHEN `resume` runs THEN it exits 2 and the thread is still paused
-
 ### CLI-B26 The help names the outbox actions and the reason words
 
 WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL show the actions `list` and `clear` of the outbox verb, or the option `--reason` with the six words it accepts, respectively.
@@ -277,7 +264,6 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC11 (CLI-B20): After a fixture loop child that recorded no finding and no observation and whose reviews all failed as `usage_limit` has ended, `attention` shows its thread with the failed reviews counted by error class and `--json` carries `review_failed` in its `loop[]` entry, and a fixture summary with no finding, no observation and no failed review shows nothing
 - CLI-AC12 (CLI-B21): `improve outbox list` on a fixture outbox of a payload that opens an issue, a comment and a reopen prints one entry for each, oldest first and any entry with no queue time last, with its op, repository, title or issue number, fingerprint and age in days and no body, leaves the state root's hash unchanged, and prints no entry for an absent outbox
 - CLI-AC13 (CLI-B22, CLI-B23): `improve outbox clear --fingerprint <fp>` on a fixture outbox removes the entries of that fingerprint and keeps the others, `improve outbox clear --all` removes every entry, and `improve outbox clear` with neither option or with both exits 2 and leaves the outbox as it was
-- CLI-AC14 (CLI-B24, CLI-B25): `resume --reason` with each of the six words leaves that word on the ledger row of the resume, a resume with no `--reason` leaves none, and any other value, a sentence among them, exits 2 naming the six words and leaves the ledger and the run log as they were
 - CLI-AC15 (CLI-B26): `improve outbox --help` names `list` and `clear`, and `resume --help` names `--reason` and its six words
 - CLI-AC20 (CLI-B1): A `run --check` with status `ok` on a workflow package that has N findings of an authoring-warning code carries that code's count as N in `authoring_warnings.counts` and no full text for that code in `warnings`
 - CLI-AC21 (CLI-B1): `run --check` and `run` both refuse a file request missing at the worktree base ref with code `request_missing_at_base`, naming the path and the ref

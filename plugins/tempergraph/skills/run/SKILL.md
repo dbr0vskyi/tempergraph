@@ -35,7 +35,10 @@ catalog.
    retry in advance, add `--auto-reopen N`; never add it unasked.
 4. **Report by exit code** (table below). At exit 3, follow [references/pauses.md](references/pauses.md).
 5. **Resume** only with the person's decision, and always with `--relayed`, because the decision is theirs:
-   `tempergraph resume <workflow> <thread> --decision <word> --relayed [--feedback '…']`.
+   `tempergraph resume <workflow> <thread> --decision <word> --reason <word> --relayed [--feedback '…']`.
+   `--reason` is why the person decided, one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other` (`other` when
+   none fits). The engine refuses a decision it cannot tie to a person's turn when it has no `--reason`
+   (exit 2, `reason_missing`, before any change).
 
 ## Exit codes
 

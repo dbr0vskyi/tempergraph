@@ -44,7 +44,7 @@ from tempergraph.model.diagram import diagram_model
 from tempergraph.model.validate import Finding
 from tempergraph.run import gate as gatemod
 from tempergraph.run import outcome_record, subrun, supervision
-from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record
+from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
 from tempergraph.run.nodes import Drain, EngineNodes, RunContext
 from tempergraph.run.outcome import with_outcome
 from tempergraph.security.scrub import clip, scrub
@@ -368,6 +368,28 @@ def _observer_warnings(root: Path, settings: RunSettings) -> list[Finding]:
     return observer_warnings(sorted(set(cap.observers) - installed))
 
 
+def _dry_segment(settings: RunSettings, meta: Mapping[str, Any], settled: Settled, log_path: Path) -> bool:
+    """LFS-B1, LFS-B3, EVT-B10: is the value in force for this segment a dry run, from any source?
+
+    The engine's own flag or a resolved `run.loop_dry_run` of `true` is one. A thread whose meta holds `dry_run` and
+    that has never had a value of the setting (no row now, none in its log) stays dry: that is a thread the engine
+    started dry or one written before the setting."""
+    if settings.dry_run or settled.run.get("loop_dry_run") is True:
+        return True
+    if not meta.get("dry_run"):
+        return False
+    if any(r.key == "run.loop_dry_run" for r in settled.resolved.rows):
+        return False
+    try:
+        with open(log_path, encoding="utf-8") as fh:
+            for line in fh:
+                if '"settings_resolved"' in line and '"run.loop_dry_run"' in line:
+                    return False
+    except OSError:
+        pass
+    return True
+
+
 def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, settings: RunSettings,
            judges: Mapping[str, str], first_input: Any, settled: Settled, *,
            before: Callable[[Any], None] | None = None, executors: Mapping[str, str] | None = None,
@@ -414,7 +436,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                   executors={"steps": dict(executors or {}), "judges": dict(judges)},
                   settings_digest=settled.resolved.digest, profiles=list(settled.options.profiles),
                   **({"rerun_of": dict(rerun_of)} if rerun_of else {}),
-                  **({"dry_run": True} if settings.dry_run or meta.get("dry_run") else {}),
+                  **({"dry_run": True} if _dry_segment(settings, meta, settled, log.path) else {}),
                   overridden_keys=rst.overridden_keys(settled.resolved),
                   **({"capture_lowered": cap.lowered()} if cap.lowered() else {}),
                   **({"observers": list(cap.observers), "observers_missing": missing} if cap.observers else {}))
@@ -565,10 +587,24 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
             held = None
     names = list(judges.values())
     executor = max(set(names), key=names.count) if names else spec.default_executor
-    # `--dry-run` holds for the thread: any segment that started with it
-    dry = (settings is not None and settings.dry_run) or last_record(
-        run_dir(root, spec.name, task_id) / "run.jsonl", "run_started", dry_run=True) is not None
+    # LFS-B1, LFS-B3, LFS-B5: the thread's value of `run.loop_dry_run` (its snapshot, no file read), else the legacy rule
+    value, layer = False, ""
+    if options is not None:
+        try:
+            res = rst.resolve(spec, options)
+            value = res.values.get("run.loop_dry_run") is True
+            layer = next((r.layer for r in res.rows if r.key == "run.loop_dry_run"), "")
+        except Exception:  # noqa: BLE001 - best effort: an unreadable snapshot leaves the setting unread
+            value, layer = False, ""
+    legacy = (settings is not None and settings.dry_run) or legacy_dry_run(run_dir(root, spec.name, task_id) / "run.jsonl")
+    dry = value or legacy
+    source = ("argument" if layer in ("flag",) else "settings" if layer in rst.OPERATOR_LAYERS
+              else "workflow" if layer.startswith("workflow:") else "default")
+    if dry and not value:
+        source = "argument"  # the engine's own flag or a log written before the setting
+    lift = layer == "flag" and not value
     if child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,
+                      dry_source=source, lift=lift,
                       operator_review=operator_review, run_cost_usd=run_cost_usd,
                       trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
                       loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held) is None:
@@ -1062,8 +1098,11 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             gates: dict[str, dict[str, Any]] = {n.rsplit(".", 1)[0]: (p if isinstance(p, dict) else {})
                                                 for n, p in snap.interrupts}
             if len(gates) > 1 and settings.unit is None:  # HUM-B3: each gate is answered by unit
+                from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
                 lines = [f"{u}: tempergraph resume {spec.name} {task_id} --unit {u} --decision "
-                         f"<{'|'.join(p.get('decisions') or [])}>" for u, p in gates.items()]
+                         f"<{'|'.join(p.get('decisions') or [])}> --reason <{'|'.join(OPERATOR_REASONS)}>"
+                         for u, p in gates.items()]
                 return _refuse("unit_missing", f"{tid} has {len(gates)} pending gates; name one with --unit",
                                lines, tid=tid)
             if settings.unit is not None and settings.unit not in gates:
@@ -1084,6 +1123,13 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 (dspec, dunit), dvalues = found, held
             kind = str(pause.get("kind") or "escalation")
             touch = (unit, kind, str(pause.get("reason") or ""))
+            by = str(settings.caller.get("decided_by") or settings.caller.get("kind") or "")
+            if (by == "agent" and not settings.operator_reason and not settings.apply_deadline
+                    and (d is not None or settings.answers)):  # CLI-B30, HUM-B20: an agent says why, before any change
+                from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
+                return _refuse("reason_missing", f"{tid}: an agent's decision at a pause needs --reason "
+                                                 f"<{'|'.join(OPERATOR_REASONS)}>", tid=tid)
             extra: dict[str, Any] = {}
             if settings.apply_deadline:  # FLX-B8
                 if d is not None or settings.answers:
@@ -1307,6 +1353,7 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
                   d: Decision | None, settings: RunSettings) -> dict[str, Any] | RunOutcome:
     """ASK-B8: validate and keep this resume's answers. Returns the human node's extra payload when the set
     is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3)."""
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
     tid = thread_id(spec.name, task_id)
@@ -1341,7 +1388,8 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
         asking.store(path, unit, merged, done=False)
         payload = {"kind": "input", "unit": unit, "questions": asking.shown(qs, merged), "missing": missing,
                    "check_problems": problems,
-                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value>"}
+                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value> "
+                             f"--reason <{'|'.join(OPERATOR_REASONS)}>"}
         why = f"still needs {', '.join(missing)}" if missing else f"the answers check: {'; '.join(problems)}"
         return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", payload=payload,
                           message=f"{tid}: answers kept; {unit} {why}")
@@ -1353,6 +1401,7 @@ def _deadline_answers(spec: WorkflowSpec, task_id: str, root: Path, unit: str, v
                       settings: RunSettings) -> dict[str, Any] | RunOutcome:
     """ASK-B10, ASK-B11: complete an overdue ask from its defaults and run the author's check as for a person's
     answers. A pass returns the human node's extra payload; a refusal keeps only the given answers (exit 3)."""
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
     tid = thread_id(spec.name, task_id)
@@ -1370,7 +1419,8 @@ def _deadline_answers(spec: WorkflowSpec, task_id: str, root: Path, unit: str, v
         asking.store(path, unit, given, done=False)
         payload = {"kind": "input", "unit": unit, "questions": asking.shown(qs, given), "missing": [],
                    "check_problems": problems,
-                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value>"}
+                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value> "
+                             f"--reason <{'|'.join(OPERATOR_REASONS)}>"}
         return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", payload=payload,
                           message=f"{tid}: the deadline's defaults were refused; {unit} the answers check: "
                                   f"{'; '.join(problems)}")
@@ -1403,8 +1453,50 @@ def intervention(root: Path, spec: WorkflowSpec, task_id: str, touch: tuple[str,
            "cause": "auto_reopen" if engine else reason or kind}
     if settings.operator_reason:
         row["operator_reason"] = settings.operator_reason
+    if decision is None and not engine:  # HUM-B19: a decision at a pause holds what it answered
+        item = pause.get("item") if pause and kind != "breakpoint" else None
+        row["item"] = str(item) if item else "none"
+        row["answered"] = _answered(run_dir(root, spec.name, task_id) / "run.jsonl", owner, inner, item,
+                                    lookup=kind != "breakpoint")
     Ledger(path=root / "ledger.jsonl").append(row)
     return row
+
+
+ANSWERED_FACTS = ("check", "failed", "environmental", "blockers", "gap", "guard", "claim")
+
+
+def _answered(log: Path, child: str, unit: str, item: Any, *, lookup: bool = True) -> dict[str, Any]:
+    """HUM-B19: the last `check` and `judgement` records of the unit, child and item after the unit's last
+    `unit_entered`, as ids, enums, booleans and numbers; `not recorded` for each fact the log does not hold."""
+    out: dict[str, Any] = {k: "not recorded" for k in ANSWERED_FACTS}
+    if not lookup:
+        return out
+    from tempergraph.run.events import records as log_records
+
+    def mine(r: Mapping[str, Any]) -> bool:
+        return r.get("unit") == unit and (r.get("child") or "") == child
+
+    recs = [r for r in log_records(log) if mine(r)]
+    entered = [i for i, r in enumerate(recs) if r.get("kind") == "unit_entered"]
+    visit = recs[entered[-1] + 1:] if entered else recs
+    same = [r for r in visit if (r.get("item") or None) == (item or None)]
+    check = next((r for r in reversed(same) if r.get("kind") == "check"), None)
+    judged = next((r for r in reversed(same) if r.get("kind") == "judgement"), None)
+    if check is not None:
+        out["check"] = str(check.get("result") or "not recorded")
+        if isinstance(check.get("failed"), list):
+            out["failed"] = [str(x) for x in check["failed"]]
+        if isinstance(check.get("environmental"), bool):
+            out["environmental"] = check["environmental"]
+    if judged is not None:
+        if isinstance(judged.get("blockers"), list):
+            out["blockers"] = [str(x) for x in judged["blockers"]]
+        if isinstance(judged.get("gap"), bool):
+            out["gap"] = judged["gap"]
+        if judged.get("guard") is not None:
+            out["guard"] = str(judged["guard"])
+        out["claim"] = str(judged.get("claim") or "none")
+    return out
 
 
 def _last_unit(values: Mapping[str, Any]) -> str:

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.1.1",
+  "entries": [
+    {
+      "id": "E0.1.1-1",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "check of unchanged sections and judge evidence",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "nothing a parent declares or reads changed"},
+      "proof": [],
+      "note": "The check names the sections that stayed byte-for-byte the same; judges get the change list and changed sections as evidence; every step and judge states its model, effort and why."
+    }
+  ]
+}

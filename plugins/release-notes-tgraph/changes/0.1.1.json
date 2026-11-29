@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.1.1",
+  "entries": [
+    {
+      "id": "E0.1.1-1",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "judge evidence and model statements",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "nothing a parent declares or reads changed"},
+      "proof": [],
+      "note": "Judges get the change list and the changed sections as check evidence; every step and judge states its model, effort and why."
+    }
+  ]
+}

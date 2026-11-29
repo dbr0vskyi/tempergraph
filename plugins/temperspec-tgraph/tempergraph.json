@@ -7,9 +7,6 @@
   "step_files": [
     "rules/*.rule.md"
   ],
-  "improvement": {
-    "autonomy": "record"
-  },
   "audit": {
     "ignore": [
       {

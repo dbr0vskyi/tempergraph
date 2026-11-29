@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "version": "0.4.0",
+  "entries": [
+    {
+      "id": "E0.4.0-1",
+      "audience": "integration",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "read-only schedule and evals subcommands",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the monitor allows them by name; nothing to change"},
+      "proof": [],
+      "note": "The monitor allows the read-only schedule and evals subcommands by name."
+    },
+    {
+      "id": "E0.4.0-2",
+      "audience": "integration",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "status rows: sign of life, question counts, other roots",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "display only"},
+      "proof": [],
+      "note": "A live run's row shows a sign of life during a long session; a run waiting at an ask shows its question counts; rows of other roots name their repository and ended or missing ones fold."
+    }
+  ]
+}

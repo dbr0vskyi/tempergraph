@@ -36,7 +36,7 @@ WHEN a person types a deciding command in a plain shell THE engine SHALL record 
 
 WHEN a Claude Code tool child calls a deciding verb without `--as-agent` THE engine SHALL record the caller `agent` with confidence `marked` and host `claude-code`, `decided_by: agent`, the intervention row counting as an agent's.
 
-- GIVEN a Claude Code Bash tool that runs `tempergraph resume fix 42 --decision proceed` WHEN it is applied THEN the caller is `agent` (`marked`) and `decided_by` is `agent`
+- GIVEN a Claude Code Bash tool that runs `tempergraph resume fix 42 --decision proceed --reason plan` WHEN it is applied THEN the caller is `agent` (`marked`) and `decided_by` is `agent`
 
 ### PRV-B3 A person in an IDE terminal
 

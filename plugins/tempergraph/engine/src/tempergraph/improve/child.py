@@ -112,7 +112,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
              dry_run: bool, judge_executor: str, home: Path | None = None, operator_review: str | None = None,
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
-             loop_autonomy: str | None = None) -> Path | None:
+             loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False) -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
     a `signals` review whose plan has no depth (a clean first-pass stable run) writes none (SIL-B1, SRV-B4)."""
@@ -141,7 +141,11 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
                 depth = "off"
         except Exception:  # noqa: BLE001 - the loop is best effort: when the plan cannot be made, keep the setting
             pass
-    level = prp.autonomy(spec, os.environ.get("TEMPERGRAPH_AUTONOMY"), loop_autonomy)
+    # LFS-B2, LFS-B4, LFS-B6: the level, the dry run and the hold decide the filing; the improvement mode has no part
+    level, why = prp.filing_level(spec, os.environ.get("TEMPERGRAPH_AUTONOMY"), loop_autonomy, lift)
+    held = level == "record"
+    filing = "held" if held else "dry_run" if dry_run else "file"
+    filing_source = (why if why in ("machine_hold", "declared_record") else "declared_record") if held else dry_source
     # PRP-B26: a final exit of a workflow with a proposal to watch reads its pull request, a clean exit included
     watch = final and not dry_run and not trial and level != "record" and (
         prp.watching(root, spec.name) or bool(pr_later.pending(root, spec.name)))  # OUT-B23: a recorded pull request too
@@ -157,7 +161,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "outcome_calibrated": outcome and has_score(spec, "outcome", root), "at": now_iso(),
               "review": depth, "review_reason": reason, "run_cost_usd": round(float(run_cost_usd or 0.0), 6),
               "units": unit_decls(spec) if depth != "off" else {},
-              "autonomy": level, "watch_only": not (friction or outcome) and depth == "off",
+              "autonomy": level, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome) and depth == "off",
               "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(spec.package_root) if spec.package_root else None,
@@ -450,6 +454,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         earlier = filing.recorded_answers(root, wf, exclude=log)  # this thread's one answer is counted once, by decide
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         earlier = {}
+    try:  # FFD-B14: the workflow's threads that reached a final exit, read once; a failed read counts the exit's own
+        threads_final = filing.final_threads(root, wf, task)
+    except Exception:  # noqa: BLE001 - best effort (SIL-B1)
+        threads_final = 1
     try:  # SIL-B37: what answered each pause; the loop is best effort (SIL-B1), so a failed read leaves it out
         answered = pause_facts.of(root, wf, task, faults)
     except Exception:  # noqa: BLE001
@@ -497,6 +505,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     cands: list[filing.Candidate] = []
     context: dict[str, Any] = {"records": _records(root, wf, task), "mode": t.get("mode"),  # ISS-B8 to ISS-B10
                                "judge_executor": t.get("executor")}
+    thread_findings = read_findings(root, wf, task)
     for f in mine:
         if f.get("lens") == "review":  # SRV-B28: a finding made of review observations never files, in any run
             continue
@@ -508,9 +517,13 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         if not (t.get("lenses") or {}).get("friction"):  # a review-only ticket files no friction finding
             continue
         j = judged.get(str(f.get("fingerprint")))
+        if str(f.get("cause") or "").split(":", 1)[0] == filing.THREAD_COUNT_CAUSE:  # FFD-B8: the thread's count, all segments
+            f = {**f, "count": sum(int(g.get("count") or 0) for g in thread_findings
+                                   if g.get("fingerprint") == f.get("fingerprint"))}
         cands.append(filing.Candidate(finding=f, lens="friction", confidence=j["confidence"] if j else None,
                                       attributed=bool(j and j["attributed"]), request_digest=f.get("request_digest"),
                                       earlier_answers=earlier.get(str(f.get("fingerprint")), ()),
+                                      threads_final=threads_final,
                                       facts=answered.get(str(f.get("fingerprint")), {}),
                                       issue_labels=t.get("issue_labels"), review_categories=categories, **context))
     for f, etask in escaped:  # SIL-B34: an escape finding files by the pattern rule, not by calibration
@@ -537,8 +550,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         extra: dict[str, Any] = {}
         if d is not None and kind != "loop_result":  # FFD-B5: why the issue was filed or commented
             extra["reason"] = d.reason
-        if d is not None and d.counted and kind == "loop_result":  # FFD-B4: the figures, as numbers
-            extra.update({k: int(v) for k, v in d.counted.items()})
+        if d is not None and d.counted and kind == "loop_result":  # FFD-B4, FFD-B16: the figures, as numbers
+            extra.update({k: round(float(v), 2) if k == "share" else int(v) for k, v in d.counted.items()})
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **extra, **r})
     acted: dict[str, Any] = {}
     try:  # PRP-B11: the loop's own proposal and trial, after its judges and within the day's room
@@ -553,7 +566,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     try:  # SIL-B22: one summary per ticket for `attention` and the detail document; never stops the loop
         from tempergraph.improve import loop_summary
 
-        append_jsonl(log, loop_summary.build(root, wf, task, results))
+        append_jsonl(log, loop_summary.build(root, wf, task, results, filing=t.get("filing"),
+                                                  filing_source=t.get("filing_source")))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         pass
     Ledger(path=root / "ledger.jsonl").append({"kind": "loop", "thread_id": thread, "workflow": wf,

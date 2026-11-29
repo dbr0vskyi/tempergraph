@@ -17,11 +17,13 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import bindings, params
+from tempergraph.improve import bindings, causes, params, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
 DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue_labels`
+COUNT_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure"})
+THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
 
 
 def marker(fp: str) -> str:
@@ -58,6 +60,7 @@ class Candidate:
     judge_executor: str | None = None  # the loop's judge executor (ISS-B8)
     earlier_answers: Sequence[bool] = ()  # the attributed flags already recorded for the fingerprint in the window
     facts: Mapping[str, str] = field(default_factory=dict)  # what answered the finding's pause (SIL-B37), ids and enums
+    threads_final: int | None = None  # FFD-B14: the workflow's threads that reached a final exit; None counts as none
 
 
 @dataclass(kw_only=True)
@@ -67,7 +70,7 @@ class Decision:
     candidate: Candidate
     repo: str | None = None
     counts: dict[str, int] = field(default_factory=dict)  # the pattern figures an issue body shows
-    counted: dict[str, int] = field(default_factory=dict)  # runs, requests, machines of a judged friction fault
+    counted: Mapping[str, int | float] = field(default_factory=dict)  # runs, requests, machines of a judged friction fault
 
 
 def repository(finding: Mapping[str, Any], issue_repository: str) -> str | None:
@@ -89,7 +92,7 @@ def _pattern(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime |
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
     same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == "fault"
-            and str(h.get("at") or "") >= since]
+            and str(h.get("at") or "") >= since and h.get("recovered") is not True]  # FFD-B15
     runs = {str(h.get("thread")) for h in same} | {str(f.get("thread"))}
     first: dict[str, str] = {}  # SIL-B3: a thread counts its request once, by the first digest it recorded
     for h in sorted(same, key=lambda h: str(h.get("at") or "")):
@@ -141,6 +144,52 @@ def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
     return out
 
 
+def final_threads(root: Path, workflow: str, own_task: str, now: datetime | None = None) -> int:
+    """FFD-B14: the workflow's threads that reached a final exit inside `pattern_rule.window_days`, each once, by a
+    `loop_summary` record in its loop log; a thread whose every segment started as a trial, a scenario or an eval is
+    left out, and the exit's own thread is added."""
+    from tempergraph.improve.promotion import EXCLUDED_ORIGINS
+
+    now = now or datetime.now(UTC)
+    since = now - timedelta(days=int(params.value("pattern_rule.window_days")))
+    threads: set[str] = set()
+    for path in sorted((root / "runs" / workflow).glob("*/loop.jsonl")):
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            continue
+        inside = False
+        for ln in lines:
+            try:
+                rec = json.loads(ln)
+                if rec.get("kind") != "loop_summary":
+                    continue
+                at = datetime.fromisoformat(str(rec.get("ts")).replace("Z", "+00:00"))
+                at = at if at.tzinfo else at.replace(tzinfo=UTC)
+                inside = inside or at >= since
+            except (ValueError, TypeError, AttributeError):
+                continue
+        if not inside:
+            continue
+        origins: list[Any] = []
+        try:
+            run_lines = (path.parent / "run.jsonl").read_text(encoding="utf-8").splitlines()
+        except OSError:
+            run_lines = []
+        for ln in run_lines:
+            try:
+                rec = json.loads(ln)
+                if rec.get("kind") == "run_started":
+                    origins.append(rec.get("origin"))
+            except (ValueError, TypeError, AttributeError):
+                continue
+        if origins and all(o in EXCLUDED_ORIGINS for o in origins):
+            continue
+        threads.add(path.parent.name)
+    threads.add(own_task)
+    return len(threads)
+
+
 def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository: str,
            now: datetime | None = None) -> Decision:
     """Whether a candidate files, or is only recorded, and why (SIL-B12 to SIL-B16, B3, B7). A friction finding
@@ -156,6 +205,19 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     escape = str(f.get("cause") or "").split(":", 1)[0] == "outcome_escape"  # SIL-B34: the pattern rule alone
     if c.lens == "outcome" and not c.calibrated and not escape:
         return Decision(action="record", reason="uncalibrated", candidate=c)  # SIL-B7
+    base = str(f.get("cause") or "").split(":", 1)[0]
+    if c.lens == "friction" and base in COUNT_CAUSES:  # FFD-B7: the pattern rule alone, whatever the judge answered
+        counts, met = _pattern(c, history, now)
+        if met:
+            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
+        return Decision(action="record", reason="below_count", candidate=c, counted=counts)
+    if c.lens == "friction" and base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
+        n = int(f.get("count") or 0) + sum(
+            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
+            and h.get("thread") == f.get("thread"))
+        if n >= 2:
+            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
+        return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
     if c.lens == "friction":
         if c.confidence is None:
             return Decision(action="record", reason="not_judged", candidate=c)  # SIL-B35
@@ -164,6 +226,23 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
             return Decision(action="record", reason="not_attributed", candidate=c, counted=counts)
         answers = [*c.earlier_answers, True]
         majority = len(answers) >= 2 and 2 * sum(answers) > len(answers)  # SIL-B18: more than half, two or more
+        if causes.cause_of(base).rate:  # FFD-B10 to FFD-B13, FFD-B16: the count files only under a share of threads
+            threads = c.threads_final or 0
+            share = counts["runs"] / threads if threads else 0.0
+            counted: dict[str, int | float] = {**counts, "threads_with": counts["runs"], "threads_final": threads,
+                                               "share": share}
+            recovered = f.get("recovered") is True
+            enough = threads >= params.value("base_rate.min_threads")
+            if met and majority and not recovered and enough and share < params.value("base_rate.max_share"):
+                return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
+                                counted=counted)
+            if c.confidence >= params.value("friction.file_confidence"):
+                return Decision(action="file", reason="fault", candidate=c, repo=repo, counted=counted)
+            if met and majority:
+                reason = "recovered" if recovered else "base_rate_unknown" if not enough else "base_rate"
+                return Decision(action="record", reason=reason, candidate=c, counted=counted)
+            reason = "few_answers" if met and len(answers) == 1 else "not_attributed" if met else "below_count"
+            return Decision(action="record", reason=reason, candidate=c, counted=counted)
         if met and majority:  # the count files at any confidence
             return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
                             counted=counts)
@@ -291,7 +370,40 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
     return rows
 
 
-def body(d: Decision | Sequence[Decision], regression_of: int | None = None) -> str:
+_ANSWERED_ID = re.compile(r"^[A-Za-z0-9_.:@+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
+
+
+def _counts(v: Any) -> str:
+    if not isinstance(v, Mapping):
+        return ""
+    return ", ".join(f"`{k}` {n}" for k, n in sorted(v.items(), key=lambda kv: str(kv[0]))
+                     if (_ANSWERED_ID.match(str(k)) or k == "not given") and isinstance(n, int | float) and not isinstance(n, bool))
+
+
+def _answered(ds: Sequence[Decision]) -> list[str]:
+    """ISS-B19: one line for each unit of what was answered: ids, enums and numbers only."""
+    rows = []
+    for x in ds:
+        f = x.candidate.finding
+        parts = []
+        for label, key in (("decisions", "decisions"), ("reasons", "reasons"), ("criteria", "criteria")):
+            text = _counts(f.get(key))
+            if text:
+                parts.append(f"{label} {text}")
+        for label, key in (("items", "items"), ("median wait (s)", "wait_s_median")):
+            v = f.get(key)
+            if isinstance(v, int | float) and not isinstance(v, bool):
+                parts.append(f"{label} {v}")
+        from_unit = f.get("from_unit")
+        if isinstance(from_unit, str) and _ANSWERED_ID.match(from_unit):
+            parts.append(f"from unit `{from_unit}`")
+        if x.counts:
+            parts.append("runs " + str(x.counts.get("runs", 0)))
+        rows.append(f"- `{_unit(f)}`: " + ("; ".join(parts) or "nothing recorded") + ".")
+    return rows
+
+
+def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = ()) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
     one body for every unit of the cause in this filing."""
@@ -300,10 +412,15 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None) -> 
     ctx = _context(ds)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     hidden = [_marker_line(fps[0]), _cause_line(cause_key(f)), *(_marker_line(fp) for fp in fps[1:])]
-    rows = [*hidden, "", "## Summary", *_summary(ds, regression_of), "", "## Environment", *_env_rows(ctx, f), "",
+    rows = [*hidden, "", "## Summary", *_summary(ds, regression_of), "",
+            *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
+            "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
-            *_figures(ds), "", "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{cause_key(f)}`.", "",
+            *_figures(ds), "",
+            *(["## What was answered", *_answered(ds), ""]
+              if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else []),
+            "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{cause_key(f)}`.", "",
             "## Suggested remedy", f"{f.get('remedy')}", "",
             "An issue is evidence, not an order: a person decides (SIL-B8)."]
     return "\n".join(rows)
@@ -617,6 +734,39 @@ def _refresh(listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bo
                                          "state_reason": ""}], False)
 
 
+def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Sequence[str],
+               listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]]) -> list[dict[str, Any]]:
+    """PBD-B9, PBD-B10: a dry run reads the open loop issues, the other open issues and the comments it needs, never
+    the closed list, and writes nothing: `would_bind` for a cause with exactly one candidate, else `would_file` for
+    each finding, with the note when a read failed twice."""
+    f = ds[0].candidate.finding
+    note: str | None = None
+    if (repo, "open") not in listed:
+        listed[(repo, "open")] = _read(host, repo, "open")
+    opened, failed = listed[(repo, "open")]
+    if failed:
+        note = "search_failed"
+    elif _match_open(opened or [], fps, key) is None:
+        if (repo, "others") not in listed:
+            listed[(repo, "others")] = prebinding.read_open(host, repo)
+        others, ofailed = listed[(repo, "others")]
+        if ofailed:
+            note = "prebind_search_failed"
+        elif others:
+            def read_comments(n: int) -> Any:
+                return host.issue_comments(repo, n)  # type: ignore[attr-defined]
+
+            found = prebinding.candidates(others, f, read_comments)
+            if found.failed:
+                note = "prebind_search_failed"
+            elif len(found.issues) == 1 and found.rule is not None:
+                return [{"op": "would_bind", "cause_key": key, "repo": repo, "number": int(found.issues[0]["number"]),
+                         "rule": found.rule}]
+    return [{"op": "would_file", "repo": repo, "title": title(x.candidate.finding),
+             "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason,
+             **({"note": note} if note else {})} for x in ds]
+
+
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None
          ) -> list[dict[str, Any]]:
@@ -625,7 +775,8 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
     (with `comments_today`, the comments each (repo, number) got on `now`'s UTC day) is not sent and leaves one
     `comment_capped` result; ISS-B9: issues are read from the label list, once per repository and state; a dry run
-    makes no call (SIL-B6)."""
+    reads the open loop issues, the other open issues and the comments of candidates, never the closed list, and
+    writes nothing (SIL-B6, PBD-B9)."""
     results: list[dict[str, Any]] = []
     now = now or datetime.now(UTC)
     listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]] = {}
@@ -640,12 +791,12 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         if d.action != "file" or d.repo is None:
             results.append({"op": "recorded", "reason": d.reason, "fingerprint": fp})
             continue
-        if dry_run:
-            results.append({"op": "would_file", "repo": d.repo, "title": title(f), "fingerprint": fp})
-            continue
         groups.setdefault((d.repo, cause_key(f)), []).append(d)
     for (repo, key), ds in groups.items():
         fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
+        if dry_run:  # PBD-B9, PBD-B10: the same reads, no write
+            results += _dry_group(host, repo, key, ds, fps, listed)
+            continue
         note = None
         if (repo, "open") not in listed:
             listed[(repo, "open")] = _read(host, repo, "open")
@@ -655,6 +806,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         match = _match_open(opened or [], fps, key)
         regression: int | None = None
         source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
+        has_target = False  # BND-B1: a binding to a target wins over a pre-bind
         if match is None and not failed:  # an open issue always wins; only then do closed ones count
             if (repo, "closed") not in listed:
                 listed[(repo, "closed")] = _read(host, repo, "closed")
@@ -671,7 +823,10 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                     if got.state == "unreadable":  # BND-B6: no issue, no comment
                         results.append({"op": "binding_unreadable", "cause_key": key, "repo": repo})
                         continue
+                    if got.given_up:  # BND-B16: decided as if no target were named
+                        note = f"{note} binding_given_up" if note else "binding_given_up"
                     if got.state == "bound":
+                        has_target = True
                         if got.learned:
                             results.append({"op": "bound", "cause_key": key, "repo": repo, "source": int(last["number"]),
                                             "target": int(got.number or 0)})
@@ -681,11 +836,37 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                             last, reason = got.issue, str(got.issue.get("state_reason") or "")
                 if match is None:
                     if reason in ("not_planned", "duplicate") and now - _closed_at(last) < timedelta(days=days):
-                        results += [{"op": "muted", "url": last.get("url"), "fingerprint": fp} for fp in fps]  # ISS-B3
+                        results += [{"op": "muted", "url": last.get("url"), "fingerprint": fp,
+                                     **({"note": note} if note else {})} for fp in fps]  # ISS-B3
                         continue
                     if reason == "completed" and last.get("number") is not None:
                         regression = int(last["number"])  # ISS-B4
         f = ds[0].candidate.finding
+        prebound: tuple[int, str] | None = None
+        related: list[int] = []
+        if match is None and not failed and not has_target:  # PBD-B4, PBD-B7, PBD-B8: look for a person's open issue
+            if (repo, "others") not in listed:
+                listed[(repo, "others")] = prebinding.read_open(host, repo)
+            others, ofailed = listed[(repo, "others")]
+            if ofailed:
+                note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
+            elif others:
+                reader: Any = host
+
+                def read_comments(n: int, r: str = repo, h: Any = reader) -> Any:
+                    return h.issue_comments(r, n)
+
+                found = prebinding.candidates(others, f, read_comments)
+                if found.failed:
+                    note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
+                elif len(found.issues) == 1 and found.rule is not None:
+                    prebound = (int(found.issues[0]["number"]), found.rule)
+                    match = found.issues[0]
+                else:
+                    related = found.numbers
+        if prebound is not None:  # PBD-B5: one record, written also when the comment is capped or queued
+            results.append({"op": "prebound", "cause_key": key, "repo": repo, "number": prebound[0],
+                            "rule": prebound[1]})
         if match is not None:  # ISS-B13: at most the bound of "seen again" comments to one issue in one UTC day
             ident = (repo, int(match["number"]))
             if (comments_today or {}).get(ident, 0) + sent_now.get(ident, 0) >= int(
@@ -698,9 +879,13 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 text = bindings.opening_sentence(str(f.get("workflow")), str(f.get("cause")),
                                                  list(dict.fromkeys(_unit(x.candidate.finding) for x in ds)),
                                                  source) + "\n" + text
+            elif prebound is not None:  # PBD-B4: the opening sentence names workflow, cause and units
+                text = prebinding.opening_sentence(str(f.get("workflow")), str(f.get("cause")),
+                                                   list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))
+                                                   ) + "\n" + text
             p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
         else:
-            p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression),
+            p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression, related),
                  "labels": _labels(f, ds[0].candidate.issue_labels), "fingerprint": fps[0],
                  "comment": comment_body(ds),  # ISS-B16: a later delivery as a comment carries the same context
                  "workflow": str(f.get("workflow")), "cause": str(f.get("cause")),  # BND-B11: ids for the opening sentence
@@ -715,6 +900,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
         if op == "commented":
             sent_now[(repo, int(p["number"]))] = sent_now.get((repo, int(p["number"])), 0) + 1
         where = {"repo": repo, **({"number": int(p["number"])} if op == "commented" else {})}  # FFD-B5
-        results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"note": note} if note else {})})
+        results.append({"op": op, "url": url, "fingerprint": fps[0], **where, **({"related": related} if op == "filed" else {}),
+                        **({"note": note} if note else {})})
         results += [{"op": "grouped", "url": url, "fingerprint": fp, "with": fps[0]} for fp in fps[1:]]
     return results

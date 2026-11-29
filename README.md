@@ -230,7 +230,7 @@ Every verb is model-free unless it says otherwise, and most print JSON for skill
 | `tempergraph run <workflow> --check …` | Preflight a run without spending anything |
 | `tempergraph run <workflow> …` | Start a run |
 | `tempergraph attention` | Everything waiting on a person, oldest first |
-| `tempergraph resume <workflow> <thread> --decision <word>` | Continue a paused run with a person's decision |
+| `tempergraph resume <workflow> <thread> --decision <word>` | Continue a paused run with a person's decision (an agent that decides adds `--reason <word>`) |
 | `tempergraph status` · `events` · `logs` | What a run did, step by step |
 | `tempergraph report` · `supervision` | Cost, friction and supervision across runs |
 | `tempergraph audit <workflow>` | An advisory review of a workflow |
@@ -259,7 +259,7 @@ The project is designed spec-first: acceptance criteria rank above specs and dec
 
 **Release 1** (built, live checks pending): simple trusted workflows on one machine, workflow authoring, full local observability and supervision, and the self-improvement loop, on the Claude Code executor ([scope](plugins/tempergraph/docs/adr/first-release-is-simple-trusted-workflows-on-one-machine.adr.md), [plan](plugins/tempergraph/docs/plans/first-release.plan.md)).
 
-**Release 2** (built, live checks pending; engine `0.2.0`): effort ladders and one-step model escalation on evidence, a judge raised by risk, routing by task size, eval suites, promotion to `local-stable`, run state carried on a branch, engine `update` and workflow `upgrade`, ask and wait steps, parallel read-only steps, breakpoints, lifecycle hooks, and runs outside git ([plan](plugins/tempergraph/docs/plans/second-release.plan.md)).
+**Release 2** (built, live checks pending; engine `0.3.0`): effort ladders and one-step model escalation on evidence, a judge raised by risk, routing by task size, eval suites, promotion to `local-stable`, run state carried on a branch, engine `update` and workflow `upgrade`, ask and wait steps, parallel read-only steps, breakpoints, lifecycle hooks, and runs outside git ([plan](plugins/tempergraph/docs/plans/second-release.plan.md)).
 
 **Release 3** (in progress): built so far are a cost cap that counts sessions in flight, steps that reach only what they declare, sub-workflows, writing steps side by side in their own worktrees with a concurrent map, council and contest units, and scheduled runs (once or recurring, through the operating system's own scheduler). Still to come are runs in a pipeline, a final judged gate on a pull request, native Windows, and the release itself ([plan](plugins/tempergraph/docs/plans/third-release.plan.md), [issues labelled `release: 3`](https://github.com/dbr0vskyi/tempergraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22release%3A+3%22)).
 

@@ -111,6 +111,8 @@ def test_operator_marks_its_answers_and_waits_once() -> None:
     calls = CALL.findall(text)
     starts = [c for c in calls if c.split()[0] in ("run", "resume") and "--check" not in c]
     assert starts and all("--as-agent" in c for c in starts), starts
+    decided = [c for c in starts if c.startswith("resume") and "--decision" in c]
+    assert decided and all("--reason" in c for c in decided), decided  # CLI-B30
     assert any(c.startswith("wait ") and "--any" in c for c in calls)
     grant = re.search(r"^allowed-tools: (.+)$",
                       (PLUGIN / "skills" / "troubleshoot" / "SKILL.md").read_text(encoding="utf-8"), re.M)
