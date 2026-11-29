@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "engine_version": "0.2.0",
+  "engine_version": "0.3.0",
   "workflow_api": 1,
-  "workflow_version": "0.1.0+b8951a2b99e9",
+  "workflow_version": "0.2.0+b2813614bf52",
   "docs_digest": "c312ab165f1ccd4d11be340d1923a07bace22429ce0742699b169f6b15b2c012",
   "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
   "entries_applied": [
@@ -40,6 +40,50 @@
     },
     {
       "id": "E0.2.0-9",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-1",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-2",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-3",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-4",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-5",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-6",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-7",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-8",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-9",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-10",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-11",
       "by": "none"
     }
   ],
@@ -105,5 +149,5 @@
     "error": 0,
     "warning": 39
   },
-  "stamped_at": "2026-11-28T23:49:38.060Z"
+  "stamped_at": "2026-11-29T02:28:21.121Z"
 }
