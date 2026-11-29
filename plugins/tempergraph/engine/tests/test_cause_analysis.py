@@ -425,6 +425,11 @@ def test_refused_before_any_session_can_ac2(tmp_path: Path, monkeypatch: pytest.
         analysis.analyse(state, spec, "nope", ex)
     with pytest.raises(analysis.AnalysisRefused):
         analysis.analyse(state, SimpleNamespace(name="wf", version="1", package_root=None), cid, ex)
+    inner = _ex(_reply())
+    stranger = SimpleNamespace(name="nope", capabilities=inner.capabilities, run_step=inner.run_step)
+    with pytest.raises(analysis.AnalysisRefused, match="unknown executor 'nope'"):
+        analysis.analyse(state, spec, cid, stranger)
+    assert not inner.calls
     _cap(monkeypatch, 0)
     with pytest.raises(analysis.AnalysisRefused, match="analysis.cap_usd is 0"):
         analysis.analyse(state, spec, cid, ex)

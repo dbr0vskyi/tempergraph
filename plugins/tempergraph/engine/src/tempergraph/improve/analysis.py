@@ -380,10 +380,14 @@ def _empty_body() -> dict[str, Any]:
 def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None) -> dict[str, Any]:
     """CAN-B1 to CAN-B31: one read-only session on one cluster and the checked record, written under `improve/analyses/`.
     No code host is called; nothing outside the record and its session folder is written."""
+    from tempergraph.constants import EXECUTOR_NAMES
     from tempergraph.improve import params
     from tempergraph.improve import proposals as prp
 
     wf = spec.name
+    ex_name = getattr(executor, "name", None)
+    if ex_name not in EXECUTOR_NAMES:
+        raise AnalysisRefused(f"improve analyse: unknown executor {ex_name!r}")
     try:
         cl = prp.cluster(root, wf, cluster_id)
     except ProposalError as exc:
