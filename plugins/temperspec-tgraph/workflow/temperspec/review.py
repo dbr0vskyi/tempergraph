@@ -19,9 +19,11 @@ DRAFT = (REVIEW_DIR / "findings.md").as_posix()
 CHANGE = (REVIEW_DIR / "change.diff").as_posix()
 CRITERIA = (REVIEW_DIR / "criteria.md").as_posix()
 CHANGE_NAME = "change.diff"
+SCOPE_NAME = "scope.md"
 FILES_NAME = "files.txt"
 BASE_NAME = "base.txt"
 FAILED_NAME = "failed.txt"
+SCOPE = (REVIEW_DIR / SCOPE_NAME).as_posix()
 FILES = (REVIEW_DIR / FILES_NAME).as_posix()
 BASE = (REVIEW_DIR / BASE_NAME).as_posix()
 FAILED = (REVIEW_DIR / FAILED_NAME).as_posix()
@@ -236,7 +238,7 @@ def _generated(path: str, outputs: list[str]) -> bool:
 
 
 def _clear_inputs(folder: Path) -> None:
-    for name in (CHANGE_NAME, FILES_NAME, BASE_NAME, FAILED_NAME):
+    for name in (CHANGE_NAME, FILES_NAME, BASE_NAME, FAILED_NAME, SCOPE_NAME):
         (folder / name).unlink(missing_ok=True)
 
 
@@ -291,12 +293,31 @@ def write_inputs(workdir: Path, task: str, triage: str, base: str) -> list[str]:
 # -- the step a blocking finding goes back to (IRV-B9 to IRV-B11) ---------------------------------------------------
 
 
-def choose_step(findings: list[Finding], changed: list[str]) -> str:
+def write_scope(workdir: Path, triage: str, quick: bool) -> None:
+    """For a run in the quick lane, write `.tempergraph/review/scope.md`: the lines of the triage note's `Change`
+    section and nothing else of the note (IRV-B2). Any other run gets no file, and a file an earlier review left is
+    removed."""
+    target = workdir / SCOPE
+    target.unlink(missing_ok=True)
+    if not quick:
+        return
+    try:
+        note = (workdir / triage).read_text(encoding="utf-8")
+    except OSError:
+        note = ""
+    lines = [ln.rstrip() for ln in fmt.sections(note).get("Change", []) if ln.strip()]
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("# Scope of the change\n\n" + "\n".join(lines) + "\n", encoding="utf-8")
+
+
+def choose_step(findings: list[Finding], changed: list[str], quick: bool = False) -> str:
     """`code` when every blocking finding names a file the change touches, `plan` when any names another, `""` when no
-    finding blocks."""
+    finding blocks. In the quick lane every blocking finding goes to `code`, whichever file it names (IRV-B27)."""
     blocking = [f for f in findings if f.blocking]
     if not blocking:
         return ""
+    if quick:
+        return "code"
     touched = set(changed)
     return "code" if all(f.file in touched for f in blocking) else "plan"
 

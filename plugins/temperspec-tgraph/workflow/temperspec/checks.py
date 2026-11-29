@@ -2233,7 +2233,16 @@ def _read_input(ctx: Any, rel: str) -> str | None:
 
 def _review_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     """IRV-B15 to IRV-B18: `ts-rev-form` fails when the reader was not given the change of the run: a recorded git
-    failure, no base commit, inputs built from another base, or an empty change over a changed file."""
+    failure, no base commit, inputs built from another base, or an empty change over a changed file; and, for a run in
+    the quick lane, when `scope.md` is missing (IRV-B2)."""
+    fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
+    found = _change_inputs(ctx, changed)
+    if _value(ctx, "route") == "quick" and _read_input(ctx, review.SCOPE) is None:
+        found.append(_find("fail", "ts-rev-form", review.SCOPE, "the reader of a quick run was given no scope", fix))
+    return found
+
+
+def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
     failed = _read_input(ctx, review.FAILED)
     if failed is not None:
@@ -2281,11 +2290,14 @@ def review_check(ctx: Any) -> Any:
                   for place, message in problems] or [_ok("ts-rev-form", path)]
         if not problems:
             doc = review.parse_document(text)
-            step = review.choose_step(doc.findings, all_changed)
+            quick = _value(ctx, "route") == "quick"
+            step = review.choose_step(doc.findings, all_changed, quick=quick)
             if step and doc.earlier:
                 step = _first_trip(ctx) or step
             if step:
-                found.append(_find("pass", "ts-rev-step", step, f"a blocking finding goes back to the `{step}` step"))
+                message = (f"every blocking finding of a quick run must go back to the `{step}` step" if quick
+                           else f"a blocking finding goes back to the `{step}` step")
+                found.append(_find("pass", "ts-rev-step", step, message))
                 evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
             else:
                 found.append(_find("pass", "ts-rev-step", message="no finding blocks"))
