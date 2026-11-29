@@ -87,6 +87,18 @@ def test_calls_with_no_path_or_command_are_unclassified(repo: Path) -> None:  # 
         assert entry(payload, c.name)["class"] == "unclassified", c.name
 
 
+def test_a_declared_call_that_names_no_path_is_unclassified(repo: Path) -> None:  # HUM-AC19
+    cases = [("WebFetch", "web_fetch", "web_fetch", "https://example.com/page"),
+             ("WebSearch", "web_search", "web_search", "how to fix it"),
+             ("Agent", "subagent", "subagent", "review the change"),
+             ("mcp__srv__tool", "mcp", "mcp:srv/tool", "srv/tool")]
+    for i, (name, capability, declared, target) in enumerate(cases):
+        tools = ("read", "write", "shell", "list", "search", declared)
+        payload, _ = fixture(repo, f"C-12{i}", [call(name, capability, target)], (name,), tools=tools)
+        e = entry(payload, name)
+        assert e["class"] == "unclassified" and "path_class" not in e, name
+
+
 def test_a_name_with_no_failed_call_is_unclassified(repo: Path) -> None:  # HUM-AC19
     payload, _ = fixture(repo, "C-7", [call("Read", "read", OUT, ok=True)], ("Read",))
     assert entry(payload, "Read")["class"] == "unclassified"

@@ -33,6 +33,9 @@ def capability_of(caps: Capabilities, name: str) -> str | None:
     return None
 
 
+_PATH_CAPABILITIES = ("read", "edit", "write", "list")  # a call of any other capability names no path
+
+
 def _prefix_of(line: str, prefixes: Sequence[str]) -> str:
     """The longest declared prefix the command line starts with at whole words, else `undeclared`."""
     words = line.split()
@@ -61,7 +64,7 @@ def _classed(name: str, cap: str | None, calls: Sequence[dict[str, Any]] | None,
         fix = ("retry with --feedback to use a declared command, or stop" if prefix != "undeclared"
                else "--decision retry --allow-command <unit>=<command prefix> (or retry with --feedback)")
         return {"class": "command", "prefix": prefix, "fix": fix}
-    if capability == "search" or not isinstance(target, str) or not target:
+    if capability not in _PATH_CAPABILITIES or not isinstance(target, str) or not target:
         return unclassified
     if capability == "list" and any(ch in target for ch in "*?["):
         return unclassified
