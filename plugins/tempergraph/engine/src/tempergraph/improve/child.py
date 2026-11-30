@@ -121,7 +121,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
              loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False,
-             issue_cap: int = 3) -> Path | None:
+             issue_cap: int = 3, base_branch: str = "") -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
     a `signals` review whose plan has no depth (a clean first-pass stable run) writes none (SIL-B1, SRV-B4)."""
@@ -174,7 +174,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
                          for c in spec.outcome.final]
         artifact_block = {"setting": setting, "mode_ok": spec.improvement_mode == "dev" or prob,
                           "statement": spec.outcome.statement if spec.outcome is not None else "",
-                          "step_files": list(declared_step_files(spec.package_root)), "criteria": criteria}
+                          "step_files": list(declared_step_files(spec.package_root)), "criteria": criteria,
+                          "base_branch": base_branch}
     ticket = {"schema_version": 1, "ticket_id": tid, "thread": thread, "workflow": spec.name,
               "workflow_version": spec.version, "task_id": task_id, "state_root": str(root),
               "issue_repository": spec.issue_repository, "mode": spec.improvement_mode, "dry_run": dry_run,

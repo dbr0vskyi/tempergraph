@@ -68,6 +68,15 @@ def test_wsp_ac30_ac31_ac33_a_merged_run_is_measured_from_the_merged_commit(repo
     assert gitmod.own_base(work, base, "main") == moved
 
 
+def test_aln_ac17_own_base_takes_the_end_commit_as_head(repo: Path, tmp_path: Path) -> None:
+    # ALN-AC17: the repository's own HEAD need not be the run's branch
+    work, base, moved = _merged(repo, tmp_path)
+    end = _git(work, "rev-parse", "HEAD")
+    assert _git(repo, "rev-parse", "HEAD") != end
+    assert gitmod.own_base(repo, base, "main", head=end) == moved
+    assert gitmod.own_base(repo, base, "main") == base  # HEAD is not the run's branch, the start commit stays
+
+
 def test_wsp_ac32_the_start_commit_is_the_own_base_when_nothing_was_merged(repo: Path, tmp_path: Path) -> None:
     # WSP-AC32, AC 2
     work, base = _run_branch(repo, tmp_path)

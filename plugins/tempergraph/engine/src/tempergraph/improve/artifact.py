@@ -183,6 +183,8 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
     if a.get("setting") == "off":
         return skip("setting_off")
     base, end = pr_later.start_commit(root, wf, task), pr_later.end_commit(root, wf, str(t.get("thread") or f"{wf}/{task}"))
+    if base and end:
+        base = gitmod.own_base(root.parent, base, str(a.get("base_branch") or ""), head=end)
     diff = gitmod.diff_added(root.parent, base, end) if base and end else None
     if diff is None:
         return skip("no_commit")

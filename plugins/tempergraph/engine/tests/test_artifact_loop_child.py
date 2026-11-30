@@ -156,13 +156,69 @@ def test_aln_ac1_a_final_exit_ticket_carries_the_artifact_block(tmp_path: Path) 
                           judge_executor="claude", home=tmp_path / "home")
     t = _ticket_of(path)
     a = t["artifact"]
-    assert set(a) == {"setting", "mode_ok", "statement", "step_files", "criteria"}
+    assert set(a) == {"setting", "mode_ok", "statement", "step_files", "criteria", "base_branch"}
+    assert a["base_branch"] == ""
     assert a["setting"] == "full" and a["mode_ok"] is True and a["statement"] == spec.outcome.statement
     assert a["step_files"] == []
     units = {c["unit"] for c in a["criteria"]}
     assert {"draft", "review", "outcome"} <= units
     assert {"unit", "id", "text"} == set(a["criteria"][0])
     assert "request" not in json.dumps(a).lower() or "request" not in set(a)
+
+
+def test_aln_ac17_the_runs_base_branch_reaches_the_artifact_block(tmp_path: Path,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    from tempergraph.run import runner
+
+    spec = _outcome_spec()
+    path = child.hand_off(tmp_path / ".tempergraph", spec, "T-7", "demo/T-7", _final(), dry_run=False,
+                          judge_executor="claude", home=tmp_path / "home", base_branch="main")
+    assert _ticket_of(path)["artifact"]["base_branch"] == "main"
+    seen: dict[str, Any] = {}
+
+    def capture(*args: Any, **kw: Any) -> None:
+        seen.update(kw)
+
+    monkeypatch.setattr(child, "hand_off", capture)
+    runner.hand_to_loop(tmp_path / ".tempergraph", two_step(), "T-8", "demo/T-8", _final(), None, registry(standin("claude")),
+                        {}, base_branch="main")
+    assert seen["base_branch"] == "main"
+
+
+def test_aln_ac17_the_diff_starts_at_the_own_base_when_the_base_branch_was_merged(tmp_path: Path) -> None:
+    w = World(tmp_path, "M-1")
+    repo = tmp_path / "repo"
+    run_branch = _g(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    _g(repo, "checkout", "-q", "-b", "basebr", w.base)
+    (repo / "basefile.txt").write_text("BASEFILE-CONTENT\n")
+    _g(repo, "add", "-A")
+    _g(repo, "commit", "-q", "-m", "base moved")
+    moved = _g(repo, "rev-parse", "HEAD")
+    _g(repo, "checkout", "-q", run_branch)
+    _g(repo, "merge", "-q", "--no-ff", "-m", "merge base", "basebr")
+    merged = _g(repo, "rev-parse", "HEAD")
+    _g(repo, "checkout", "-q", "basebr")  # the repository's own HEAD is not the run's branch
+    (w.root / "ledger.jsonl").write_text(json.dumps({
+        "kind": "run_segment", "workflow": "demo", "thread_id": "demo/M-1", "workflow_version": "1.0.0",
+        "exit_code": 0, "pull_request": {"commit": merged}}) + "\n")
+    w.ticket["artifact"]["base_branch"] = "basebr"
+    ex = standin("claude", judges=[reply(kept_obs())])
+    w.run(ex)
+    prompt = ex.calls[0].request.prompt
+    assert "basefile.txt" not in prompt and "BASEFILE-CONTENT" not in prompt and "out/a.txt" in prompt
+    doc = json.loads(w.evidence.read_text())
+    assert doc["base_commit"] == moved != w.base and doc["end_commit"] == merged
+
+
+def test_aln_ac17_with_nothing_merged_the_diff_and_base_commit_are_the_start_commits(tmp_path: Path) -> None:
+    w = World(tmp_path, "M-2")
+    _g(tmp_path / "repo", "branch", "basebr", w.base)  # the base branch exists, nothing merged
+    w.ticket["artifact"]["base_branch"] = "basebr"
+    ex = standin("claude", judges=[reply(kept_obs())])
+    w.run(ex)
+    assert "out/a.txt" in ex.calls[0].request.prompt
+    doc = json.loads(w.evidence.read_text())
+    assert doc["base_commit"] == w.base and doc["end_commit"] == w.end
 
 
 def test_aln_ac1_a_non_final_exit_and_a_watch_only_ticket_carry_none(tmp_path: Path,
