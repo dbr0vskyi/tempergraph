@@ -10,6 +10,12 @@ Added to the rules below:
 
 Next, changed from the list below: #295 (delivery levels and skippable units, request to draft) and #296 (out of file entries, request to draft) join the top group after #259 and #256; #291 slice 2 (the run merges the base in itself; generated spec list in the overview) waits on #207.
 
+Requests drafted since (2026-11-30):
+- #288 fixed time limits in tests: request ready, `i288.md` (the two tests that stopped runs; shaped for the quick lane).
+- #295 (slice 1) delivery levels of the end step: request ready, `i295a.md`; skippable units are slice 2, not drafted.
+- #296 out of file entries: request ready, `i296.md`; start it after the live run on #259 merges (shared engine files).
+- First real quick-lane run: `i288`; record lane chosen, cost, wall time, operator answers against the standard-lane baseline (55 min, 9.58 USD, 1 answer)
+
 ## State at the merge of pull request 290 (2026-11-29)
 
 Landed in pull request 290: `i271` (#271), `i272` (#272), `i285` (#285), `i281` (#281), `i101` (#101), `i124a` (#124), `i278a` (#278), `i83` (#83). No run is in flight.
