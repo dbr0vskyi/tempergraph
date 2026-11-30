@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.6.0",
+  "entries": [
+    {
+      "id": "E0.6.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "FinalizerContext.settings",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "A finalizer reads `ctx.settings`, the workflow's resolved settings as a check's context holds them (an empty map for a workflow that declares none), at the value the run started with or the value a resume set (FIN-B12)."
+    },
+    {
+      "id": "E0.6.0-2",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "option --delivery",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "`run` and `resume` take `--delivery <level>`, the spelling of `settings.delivery` on a workflow that declares that setting; a workflow that declares none refuses it before spend (ROP-B16 to ROP-B19)."
+    },
+    {
+      "id": "E0.6.0-3",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "status key delivery",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "The status row of a workflow that declares the setting `delivery` holds `delivery.level` from the first segment on and `delivery.outcome` and `delivery.reason` once the finalizer has returned (DUR-B19, DUR-B20)."
+    }
+  ]
+}

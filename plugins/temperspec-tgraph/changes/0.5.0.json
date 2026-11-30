@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.5.0",
+  "entries": [
+    {
+      "id": "E0.5.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "setting delivery",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the default `pull_request` keeps today's behaviour; a run that names no level ends as before"},
+      "proof": [],
+      "note": "The setting `delivery` (`pull_request`, `push`, `commit`, `none`) chooses where the last stage ends, and the finalizer outcomes `committed` and `left` are new (DLV-B1 to DLV-B15)."
+    }
+  ]
+}

@@ -381,3 +381,43 @@ def test_the_engine_records_the_outcome_as_returned_at_each_level(
     got = run_finalizer(ctx, state)  # type: ignore[arg-type]
     assert got["outcome"] == outcome, got
     assert "tg/task-7" in got["reason"]
+
+
+# -- documents and versions (AC 14, AC 15) -----------------------------------------------------------------
+
+PLUGINS = ROOT.parent
+ENGINE_PLUGIN = PLUGINS / "tempergraph"
+
+
+def test_the_readme_states_the_levels_and_never_says_the_last_stage_always_opens_a_pull_request() -> None:  # AC 14
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "\n### Where a run ends\n" in text
+    section = text.split("\n### Where a run ends\n", 1)[1].split("\n## ", 1)[0].split("\n### ", 1)[0]
+    for level in LEVELS:
+        assert f"`{level}`" in section, level
+    for outcome in ("opened", "pushed", "committed", "left"):
+        assert outcome in section, outcome
+    assert "run.worktree.cleanup" in section and "on_finish" in section
+    assert "shared branch" in section
+    for line in text.splitlines():
+        low = line.lower()
+        if "last stage" in low:
+            assert "always" not in low or "pull request" not in low, line
+    assert "Pushes the branch and opens a draft pull request, or reuses" not in text
+
+
+def test_both_versions_and_their_change_notes_agree() -> None:  # AC 15
+    import json
+    import re
+    engine = ENGINE_PLUGIN / "engine"
+    assert json.loads((ENGINE_PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"] == "0.6.0"
+    assert re.search(r'^version = "0\.6\.0"', (engine / "pyproject.toml").read_text(), re.M)
+    assert 'ENGINE_VERSION = "0.6.0"' in (engine / "src/tempergraph/constants.py").read_text()
+    data = engine / "src/tempergraph/data"
+    assert json.loads((data / "release.json").read_text())["engine_version"] == "0.6.0"
+    note = json.loads((data / "changelog/0.6.0.json").read_text())
+    assert note["engine_version"] == "0.6.0"
+    assert any(e["kind"] == "added" for e in note["entries"])
+    assert json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"] == "0.5.0"
+    pkg = json.loads((ROOT / "changes/0.5.0.json").read_text())
+    assert pkg["version"] == "0.5.0" and pkg["entries"]
