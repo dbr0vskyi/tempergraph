@@ -238,6 +238,9 @@ def test_aln_ac1_a_non_final_exit_and_a_watch_only_ticket_carry_none(tmp_path: P
                           judge_executor="claude", home=tmp_path / "home")
     t = _ticket_of(path)
     assert t["watch_only"] is True and "artifact" not in t
+    # ALN-AC15: hand_off writes no skipped record for a ticket, a watch-only one included
+    for task in ("T-2", "T-3"):
+        assert not child.loop_log(tmp_path / ".tempergraph", "demo", task).exists()
 
 
 def test_aln_ac1_a_signals_plan_with_no_depth_and_no_other_lens_writes_no_ticket(
@@ -248,6 +251,47 @@ def test_aln_ac1_a_signals_plan_with_no_depth_and_no_other_lens_writes_no_ticket
     assert child.hand_off(tmp_path / ".tempergraph", spec, "T-4", "demo/T-4", _final(), dry_run=False,
                           judge_executor="claude", home=tmp_path / "home") is None
     assert not (tmp_path / "home" / "improve" / "tickets").exists()
+    # ALN-AC15: one skipped record with the reason no_ticket
+    recs = _jsonl(child.loop_log(tmp_path / ".tempergraph", "demo", "T-4"))
+    assert [(r["kind"], r["reason"]) for r in recs] == [("artifact_review_skipped", "no_ticket")]
+
+
+def test_aln_ac15_a_pause_leaves_no_skipped_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(review, "probation", lambda *a, **k: False)
+    monkeypatch.setattr(review, "plan_for", lambda *a, **k: {"depth": "none"})
+    spec = dataclasses.replace(two_step(), improvement_mode="stable", version="1.0.0")
+    pause = {"fingerprints": [], "fault_fingerprints": []}  # no `lenses` key: a pause, not a final exit
+    assert child.hand_off(tmp_path / ".tempergraph", spec, "T-5", "demo/T-5", pause, dry_run=False,
+                          judge_executor="claude", home=tmp_path / "home") is None
+    assert not child.loop_log(tmp_path / ".tempergraph", "demo", "T-5").exists()
+
+
+def test_aln_ac15_a_watch_only_ticket_leaves_one_skipped_record_and_starts_no_session(tmp_path: Path) -> None:
+    w = World(tmp_path, "W-1")
+    w.ticket.update(watch_only=True, autonomy="record")
+    ex = standin("claude")
+    w.run(ex)
+    assert ex.calls == []
+    assert [(r["kind"], r["reason"]) for r in w.records("artifact_review_skipped")] == [
+        ("artifact_review_skipped", "watch_only")]
+
+
+def test_aln_ac15_a_watch_only_ticket_whose_read_recorded_an_escape_leaves_one_skipped_record(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tempergraph.improve import escape, pr_later
+
+    w = World(tmp_path, "W-2")
+    w.ticket.update(watch_only=True)
+    monkeypatch.setattr(pr_later, "read", lambda root, wf, host: [
+        {"thread_id": "demo/E-0", "number": 1, "changed": [], "task": "E-0"}])
+    monkeypatch.setattr(escape, "record", lambda root, wf, thread, changed: [{"class": "fault", "lens": "escape"}])
+    ex = standin("claude")
+    try:
+        w.run(ex)
+    except Exception:  # noqa: BLE001 - the later judge steps of the stand-in are not under test
+        pass
+    assert [r["reason"] for r in w.records("artifact_review_skipped")] == ["watch_only"]
+    assert not w.records("artifact_review_done")
 
 
 # -- decided and skipped (ALN-AC1) ---------------------------------------------------------------------------
@@ -655,7 +699,10 @@ def test_aln_ac12_show_lists_a_skipped_or_a_failed_record(repo: Path) -> None:
 def test_aln_ac12_a_thread_with_no_artifact_record_lists_none(repo: Path) -> None:
     from .test_cli import cli
 
-    _shown_thread(repo, "V-4")
+    root, log = _shown_thread(repo, "V-4")
+    # ALN-AC15: the final exit made no ticket, so it left one skipped record; with that record removed, none is listed
+    assert [r["reason"] for r in _jsonl(log) if r.get("kind") == "artifact_review_skipped"] == ["no_ticket"]
+    log.unlink()
     code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-4", "--json")
     assert code == 0 and doc["artifact"] is None
     code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-4")

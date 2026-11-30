@@ -160,6 +160,9 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     watch = final and not dry_run and not trial and level != "record" and (
         prp.watching(root, spec.name) or bool(pr_later.pending(root, spec.name)))  # OUT-B23: a recorded pull request too
     if not (friction or outcome) and depth == "off" and not watch:
+        if final:  # ALN-B24: a final exit that makes no ticket leaves one record; a pause leaves none
+            append_jsonl(loop_log(root, spec.name, task_id),
+                         {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": "no_ticket"})
         return None
     tid = uuid.uuid4().hex[:16]
     artifact_block: dict[str, Any] | None = None
@@ -466,6 +469,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         except Exception as exc:  # noqa: BLE001
             append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "release", "reason": "error",
                                "error": type(exc).__name__})
+    if t.get("watch_only"):  # ALN-B24: a watch-only ticket makes no artifact review, an escape or not
+        append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": "watch_only"})
     if t.get("watch_only") and not escaped:  # a read of the pull request and nothing else: no judge, review, filing or ledger row
         return {"ticket": t.get("ticket_id"), "thread": thread, "results": [], "cost": {"reported": 0.0,
                                                                                       "estimated_only": 0.0},
