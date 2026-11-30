@@ -124,7 +124,7 @@ WHEN an artifact review ends with a readable block THE loop child SHALL write on
 
 ### ALN-B18 The block and its notes stay in the run's local evidence
 
-WHEN an artifact review ends with a readable block THE engine SHALL keep the block with its notes, the two commits its diff is taken between and the parts the view left out, each under a list for its kind ([ALN-B6](artifact-review-view.spec.md)), in `evidence/artifact-review.json` of the run, never published, under the rules and the retention of review evidence (SRV-B22, SEC-B9, IMD-B10, LOS-B16), and let only the artifact review's writer and the review report read it.
+WHEN an artifact review ends with a readable block THE engine SHALL keep the block with its notes, the two commits its diff is taken between and the parts the view left out or cut short, each under a list for its kind ([ALN-B28](artifact-review-view.spec.md)), in `evidence/artifact-review.json` of the run, never published, under the rules and the retention of review evidence (SRV-B22, SEC-B9, IMD-B10, LOS-B16), and let only the artifact review's writer and the review report read it.
 
 - GIVEN an observation whose note holds a distinct word WHEN the review ends THEN the word is in the evidence file and in no loop record, ledger row or finding
 - GIVEN a filing module that opens the artifact review evidence file WHEN the source test runs THEN it fails

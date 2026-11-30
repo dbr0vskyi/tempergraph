@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the artifact reviewer reads: one view of a run's request, outcome statement, declared standard files, the prompt of each unit that wrote the run's output, gate criteria and diff. It is built with no model, scrubbed, datamarked and fenced like the untrusted parts of a session review's view, cut a whole part at a time to the review's input cap, and its diff is taken from the run's own base.
+What the artifact reviewer reads: one view of a run's request, outcome statement, declared standard files, the prompt of each unit that wrote the run's output, gate criteria and diff. It is built with no model, scrubbed, datamarked and fenced like the untrusted parts of a session review's view, cut to the review's input cap with the diff giving way last, and its diff is taken from the run's own base.
 
 ## Depends on
 
@@ -46,14 +46,6 @@ WHEN the view lists a criterion THE engine SHALL show the status that the last j
 - GIVEN a gate whose first judgement graded criterion `a` as `UNMET` and whose last graded it as `MET` WHEN the view lists `a` THEN its status is `MET`
 - GIVEN a gate that no judgement of the run reached WHEN the view lists its criteria THEN each shows `not_judged`
 
-### ALN-B6 The view is cut a whole part at a time
-
-WHEN the view would pass `review.max_input_tokens` (SRV-B17) THE engine SHALL leave out whole parts until the view fits or no part is left to leave out, the diff files first, then the writers' prompts, then the declared standard files, the part that takes the most characters of the view first within each kind, and name each part left out in the view under a list for its kind.
-
-- GIVEN a diff of three files, one of which alone brings the view over the cap WHEN the view is built THEN that file is left out and named under the diff files, and the other two files, every prompt and every standard file are in
-- GIVEN a view with no diff file and two writers' prompts that fits once the longer prompt is left out WHEN the view is built THEN that prompt is left out and named under the prompts and the other prompt is in
-- GIVEN a view whose one declared standard file alone is over the cap and that holds no diff file and no prompt WHEN the view is built THEN that file is left out and named under the standard files and the view fits
-
 ### ALN-B25 A writer's prompt is in the view
 
 WHEN the view is built THE engine SHALL hold, for each writer, a unit whose step sessions, retries included, wrote a file of the diff (SIL-B33), one part that names the unit and holds its prompt text as the workflow declares it (PKG-B19), with line numbers, and no part for a unit that is not a writer.
@@ -75,9 +67,20 @@ WHEN the view takes the diff of a run THE engine SHALL take the files that diffe
 - GIVEN a run whose branch merged the head of its base branch, which had changed a file the run never touched WHEN the view is built THEN the diff holds no line of that file
 - GIVEN a run that merged nothing WHEN the view is built THEN the diff holds the files that differ between the commit its branch started from and its end commit
 
+### ALN-B28 A view over the cap gives way with the diff last
+
+WHEN the view would pass `review.max_input_tokens` (SRV-B17) THE engine SHALL, until the view fits, first cut short each writer's prompt whose text is over one quarter of the cap to the whole lines that fit in that quarter, the longest first, and then leave out whole parts, the part that takes the most characters of the view first within each kind: the writers' prompts, then the diff files while more than one is in the view, then the declared standard files, then the last diff file; put back each part left out that fits once the others are out, diff files first, then standard files, then prompts; and name each part left out, and each prompt cut short with the number of lines shown, in the view under a list for its kind.
+
+- GIVEN a writer's prompt of 300,000 characters, a diff of four small files and a cap of 240,000 characters WHEN the view is built THEN the prompt is cut short to at most 60,000 characters of whole lines and named under the prompts cut short, and every diff file is in
+- GIVEN a view over the cap whose prompts are each under one quarter of the cap WHEN the view is built THEN the longest prompt is left out and named under the prompts before any diff file is
+- GIVEN a view with two diff files that fits only once the larger is out, whatever else is left out WHEN the view is built THEN that file is left out and named under the diff files, and the other file, every prompt and every standard file are in
+- GIVEN one diff file that fits and standard files that together are over the cap WHEN the view is built THEN standard files are left out and the diff file is in
+- GIVEN one diff file that alone is over the cap WHEN the view is built THEN that file is left out and named, and the prompts and standard files that fit are in
+- GIVEN a view whose one declared standard file alone is over the cap and that holds no diff file and no prompt WHEN the view is built THEN that file is left out and named under the standard files and the view fits
+
 ## Acceptance criteria
 
 - ALN-AC2 (ALN-B3, ALN-B4, ALN-B5): The view of a fixture run holds the request with line numbers, the outcome statement, each declared standard file with line numbers, the prompt of each writer with its unit's name and line numbers, each gate criterion with its id, statement and recorded status (`not_judged` for a gate no judgement of the run reached) and the diff with file names and new line numbers, a string that matches an API key pattern in any of them is replaced, and every part is datamarked and fenced
-- ALN-AC3 (ALN-B6): A fixture view over `review.max_input_tokens` leaves out whole diff files, the one that takes up the most of the view first, then whole prompts and then whole standard files in the same order, until it fits, and names each part left out in the view under a list for its kind; a fixture whose one standard file alone is over the cap gives a view within the cap that names that file, and a view that fits leaves out and names none
 - ALN-AC16 (ALN-B25, ALN-B26): A fixture run of three step units, two of which wrote a file of the diff, gives a view with two prompt parts, each with its unit's name and line numbers, and none for the third; a writer whose prompt is the default and a writer whose prompt file is not in the package folder are each named in the view with no prompt text
 - ALN-AC17 (ALN-B27): A fixture run whose branch merged the head of its base branch, after the base branch changed a file the run did not touch, gives a view whose diff holds no line of that file, and a fixture run that merged nothing gives the diff of the files that differ between the commit its branch started from and its end commit
+- ALN-AC18 (ALN-B28): A fixture view over `review.max_input_tokens` leaves out whole prompts, the one that takes up the most of the view first, then whole diff files down to one, then whole standard files, then the last diff file, puts back a part that fits again, and names each part left out in the view under a list for its kind; a fixture prompt of 300,000 characters under the default cap is cut short to whole lines within one quarter of the cap and named, a line past the cut is not in the view, and every diff file stays; a fixture with one diff file that fits never gives a view with no diff; a fixture whose one standard file alone is over the cap gives a view within the cap that names that file; and a view that fits cuts and names none

@@ -1,4 +1,4 @@
-"""The artifact review's view, answer and checks (ALN-B3 to ALN-B12; the view ALN-B3, ALN-B4, ALN-B5).
+"""The artifact review's view, answer and checks (ALN-B3 to ALN-B12; the view ALN-B3, ALN-B4, ALN-B5, ALN-B28).
 
 At a final exit one tool-less reviewer reads the run's request, outcome statement, declared standard files, gate
 criteria with their recorded status and the diff of the files the run wrote, and the engine checks each observation
@@ -31,6 +31,8 @@ NOTE_CHARS = 400
 LEFT_OUT = "## Diff files left out"
 LEFT_OUT_PROMPTS = "## Prompt parts left out"
 LEFT_OUT_STANDARDS = "## Standard files left out"
+CUT_PROMPTS = "## Prompt parts cut short"
+PROMPT_SHARE = 4  # ALN-B28: a prompt that takes more than one part in four of the cap is cut short to it
 NOT_JUDGED = "not_judged"
 CATEGORIES: dict[str, frozenset[str]] = {  # category -> remedy classes allowed (ALN-B9)
     "output_below_standard": frozenset({"prompt", "lessons", "standard"}),
@@ -120,10 +122,11 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
                standards: Mapping[str, str | None], criteria: Sequence[Mapping[str, Any]],
                diff: Sequence[FileDiff], token: str, writers: Sequence[str] = (),
                prompts: Mapping[str, Mapping[str, Any]] | None = None) -> View:
-    """ALN-B3, ALN-B4, ALN-B6, ALN-B25, ALN-B26: the scrubbed, datamarked and fenced view and what it holds.
-    A part is left out whole, the largest first (equal sizes: first in the view first), until the view fits
-    `review.max_input_tokens`: diff files, then prompt parts, then standard files; each is named under a list of
-    its kind. A prompt named with no text and an unreadable standard are never cut."""
+    """ALN-B3, ALN-B4, ALN-B25, ALN-B26, ALN-B28: the scrubbed, datamarked and fenced view and what it holds.
+    A view over `review.max_input_tokens` gives way in the order of ALN-B28, the diff last: a prompt over its
+    share of the cap is cut short, then whole parts are left out, the largest first (equal sizes: first in the view
+    first): prompt parts, diff files down to one, standard files, the last diff file. A part that fits again after
+    a later cut comes back. Each part cut is named under a list of its kind."""
     declared = prompts or {}
     req = _cut(request, REQUEST_CHARS) if request is not None else None
     top = ["## Request", *(_fenced(token, _numbered(req)) if req is not None else ["(the request is not readable)"]),
@@ -153,47 +156,85 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
              for c in criteria]
     crit = ["## Criteria", *_fenced(token, "\n".join(lines))]
     cap_chars = int(params.value("review.max_input_tokens")) * 4
-    held = list(diff)
-    gone_prompts: set[str] = set()
-    gone_standards: set[str] = set()
+    share = cap_chars // PROMPT_SHARE
+    gone: dict[str, set[Any]] = {"diff": set(), "prompts": set(), "standards": set()}  # diff: indexes into `diff`
+    short: list[str] = []  # the prompts cut short, in the order they were cut
 
     def render() -> str:
         parts = list(top)
         for path, part in std_parts.items():
-            if path not in gone_standards:
+            if path not in gone["standards"]:
                 parts += part
         for unit, part in prompt_parts.items():
-            if unit not in gone_prompts:
+            if unit not in gone["prompts"]:
                 parts += part
-        parts += [*crit, "## Diff", *(ln for d in held for ln in _diff_part(token, d))]
-        out = [d.path for d in diff if d not in held]
-        if out:
-            parts += [LEFT_OUT, *(f"- {scrub(p)}" for p in out)]
-        if gone_prompts:
-            parts += [LEFT_OUT_PROMPTS, *(f"- {scrub(u)}" for u in prompt_parts if u in gone_prompts)]
-        if gone_standards:
-            parts += [LEFT_OUT_STANDARDS, *(f"- {scrub(p)}" for p in std_parts if p in gone_standards)]
+        parts += [*crit, "## Diff",
+                  *(ln for i, d in enumerate(diff) if i not in gone["diff"] for ln in _diff_part(token, d))]
+        if gone["diff"]:
+            parts += [LEFT_OUT, *(f"- {scrub(d.path)}" for i, d in enumerate(diff) if i in gone["diff"])]
+        if gone["prompts"]:
+            parts += [LEFT_OUT_PROMPTS, *(f"- {scrub(u)}" for u in prompt_parts if u in gone["prompts"])]
+        cut = [u for u in prompt_parts if u in short and u not in gone["prompts"]]
+        if cut:
+            parts += [CUT_PROMPTS, *(f"- {scrub(u)}" for u in cut)]
+        if gone["standards"]:
+            parts += [LEFT_OUT_STANDARDS, *(f"- {scrub(p)}" for p in std_parts if p in gone["standards"])]
         return "\n".join(parts) + "\n"
 
-    while len(render()) > cap_chars:
-        if held:
-            held.remove(max(held, key=lambda d: _size(_diff_part(token, d))))
+    def over() -> bool:
+        return len(render()) > cap_chars
+
+    def largest(kind: str) -> Any:
+        """The part of `kind` still in the view that takes the most of it (equal sizes: first in the view), or None.
+        A prompt named with no text and an unreadable standard are never cut."""
+        sizes: dict[Any, int]
+        if kind == "diff":
+            sizes = {i: _size(_diff_part(token, d)) for i, d in enumerate(diff)}
+        elif kind == "prompts":
+            sizes = {u: _size(part) for u, part in prompt_parts.items() if prompt_text[u] is not None}
+        else:
+            sizes = {p: _size(part) for p, part in std_parts.items() if standards[p] is not None}
+        left = [k for k in sizes if k not in gone[kind]]
+        return max(left, key=lambda k: sizes[k]) if left else None
+
+    for unit in sorted(prompt_parts, key=lambda u: -len(prompt_text[u] or "")):  # ALN-B28: prompts give way first
+        body = prompt_text[unit]
+        if body is None or len(body) <= share or not over():
             continue
-        units = [u for u in prompt_parts if prompt_text[u] is not None and u not in gone_prompts]
-        if units:
-            gone_prompts.add(max(units, key=lambda u: _size(prompt_parts[u])))
-            continue
-        paths = [p for p in std_parts if standards[p] is not None and p not in gone_standards]
-        if not paths:
+        kept: list[str] = []
+        for ln in body.splitlines():
+            if len("\n".join([*kept, ln])) > share:
+                break
+            kept.append(ln)
+        prompt_text[unit] = "\n".join(kept)
+        prompt_parts[unit] = [prompt_parts[unit][0], *_fenced(token, _numbered("\n".join(kept))),
+                              f"(cut here: the first {len(kept)} of {len(body.splitlines())} lines)"]
+        short.append(unit)
+    dropped: list[tuple[str, Any]] = []
+    while over():
+        kind = "prompts"
+        if largest(kind) is None:  # the last diff file goes only when nothing else is left to leave out
+            kind = "diff" if len(diff) - len(gone["diff"]) > 1 or largest("standards") is None else "standards"
+        name = largest(kind)
+        if name is None:
             break
-        gone_standards.add(max(paths, key=lambda p: _size(std_parts[p])))
+        gone[kind].add(name)
+        dropped.append((kind, name))
+    for want in ("diff", "standards", "prompts"):  # a part a later cut made room for comes back, the diff first
+        for kind, name in reversed(dropped):
+            if kind == want:
+                gone[kind].discard(name)
+                if over():
+                    gone[kind].add(name)
+    held = [d for i, d in enumerate(diff) if i not in gone["diff"]]
     return View(
         text=render(), held=held,
-        prompts={u: (None if u in gone_prompts else t) for u, t in prompt_text.items()},
-        standards={p: c for p, c in standards.items() if p not in gone_standards}, request=req,
-        left_out={"diff": [d.path for d in diff if d not in held],
-                  "prompts": [u for u in prompt_parts if u in gone_prompts],
-                  "standards": [p for p in std_parts if p in gone_standards]})
+        prompts={u: (None if u in gone["prompts"] else t) for u, t in prompt_text.items()},
+        standards={p: c for p, c in standards.items() if p not in gone["standards"]}, request=req,
+        left_out={"diff": [d.path for i, d in enumerate(diff) if i in gone["diff"]],
+                  "prompts": [u for u in prompt_parts if u in gone["prompts"]],
+                  "prompts_cut": [u for u in prompt_parts if u in short and u not in gone["prompts"]],
+                  "standards": [p for p in std_parts if p in gone["standards"]]})
 
 
 def prompt_for(view_text: str, token: str) -> str:

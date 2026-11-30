@@ -201,3 +201,20 @@ def test_scr_b5_a_hybrid_before_and_after_script_gets_the_same(repo: Path) -> No
         assert seen["artifacts"]["first"]["first_file"] == "first.md", phase
         assert seen["values"]["marker"]["mark"] == "yes", phase
         assert seen["settings"]["depth"] == 5, phase
+
+
+def raising_script(ctx: Any) -> dict[str, str]:
+    raise TypeError("SECRET-WORD in the message of the exception")
+
+
+def test_scr_ac8_a_script_unit_whose_callable_raises_pauses_naming_the_exception_type(repo: Path) -> None:
+    # SCR-AC8: the pause is not left with nothing to read
+    wf = named(Workflow(order=["boom"], issue_repository="acme/x", routing=Routing(description="Context"), units={
+        "boom": Script(call=raising_script, produces={}, side_effects="none", gate=Gate())}))
+    out = start(wf, "T-1", {"request": "notes"}, repo, registry(standin("claude")), NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    pause = out.payload or {}
+    assert pause["reason"] == "environmental"
+    assert pause["blockers"] == [{"criterion": "script", "place": "boom",
+                                  "problem": "the unit's callable raised TypeError"}]
+    assert "SECRET-WORD" not in str(pause)

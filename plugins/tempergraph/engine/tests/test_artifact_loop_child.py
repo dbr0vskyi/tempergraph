@@ -525,7 +525,7 @@ def test_aln_ac9_the_record_holds_no_note_and_the_evidence_file_holds_it(tmp_pat
     doc = json.loads(w.evidence.read_text())
     assert doc["schema_version"] == 1 and doc["thread"] == "demo/E-1"
     assert doc["base_commit"] == w.base and doc["end_commit"] == w.end
-    assert doc["view_chars"] > 0 and doc["left_out"] == {"diff": [], "prompts": [], "standards": []}
+    assert doc["view_chars"] > 0 and doc["left_out"] == {"diff": [], "prompts": [], "prompts_cut": [], "standards": []}
     assert doc["none_found"] is False
     assert doc["observations"][0]["note"].startswith(NOTEWORD) and doc["observations"][0]["diff"] == [
         {"file": "out/a.txt", "line": 2}]
@@ -542,9 +542,10 @@ def _wrote(w: World, unit: str = "draft", paths: tuple[str, ...] = ("out/a.txt",
                              "wrote_paths": list(paths)}) + "\n")
 
 
-def test_aln_ac3_the_writers_are_found_over_the_whole_diff_and_each_part_left_out_is_named(
+def test_aln_ac18_the_writers_are_found_over_the_whole_diff_and_each_part_left_out_is_named(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # ALN-AC3, ALN-AC2: the writer of a diff file left out of the view still has its prompt part
+    # ALN-AC18, ALN-AC2: a prompt gives way before the diff, and the writer of a diff file that is left out is
+    # still named among the prompts
     from tempergraph.improve import params
 
     w = World(tmp_path, "P-1")
@@ -555,21 +556,22 @@ def test_aln_ac3_the_writers_are_found_over_the_whole_diff_and_each_part_left_ou
     prompt = ex.calls[0].request.prompt
     assert "## Prompt of unit `draft`" in prompt and "1: write the notes" in prompt and "2: be brief" in prompt
     full = json.loads(w.evidence.read_text())
-    assert full["left_out"] == {"diff": [], "prompts": [], "standards": []}
+    assert full["left_out"] == {"diff": [], "prompts": [], "prompts_cut": [], "standards": []}
     real = params.value
     tokens = (full["view_chars"] - 40) // 4
     monkeypatch.setattr(params, "value", lambda n: tokens if n == "review.max_input_tokens" else real(n))
     w.run(ex)
     prompt = ex.calls[1].request.prompt
-    assert "## Prompt of unit `draft`" in prompt and "1: write the notes" in prompt
+    assert "## Prompt of unit `draft`" not in prompt and "## Prompt parts left out" in prompt
     doc = json.loads(w.evidence.read_text())
-    assert doc["left_out"] == {"diff": ["out/a.txt"], "prompts": [], "standards": []}
-    assert "## Diff files left out" in prompt
+    assert doc["left_out"] == {"diff": [], "prompts": ["draft"], "prompts_cut": [], "standards": []}
+    assert "## Diff files left out" not in prompt and "out/a.txt" in prompt
     monkeypatch.setattr(params, "value", lambda n: 10 if n == "review.max_input_tokens" else real(n))
     ex2 = standin("claude", judges=[reply(kept_obs())])
     w.run(ex2)
     doc = json.loads(w.evidence.read_text())
-    assert doc["left_out"] == {"diff": ["out/a.txt"], "prompts": ["draft"], "standards": ["docs/style.md"]}
+    assert doc["left_out"] == {"diff": ["out/a.txt"], "prompts": ["draft"], "prompts_cut": [],
+                               "standards": ["docs/style.md"]}
 
 
 def gap_obs(**kw: Any) -> dict[str, Any]:

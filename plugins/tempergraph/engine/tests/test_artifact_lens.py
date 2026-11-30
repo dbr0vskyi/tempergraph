@@ -287,13 +287,13 @@ def test_aln_ac2_no_standards_missing_standard_and_unreadable_request(tmp_path: 
     assert "request" in text.lower()
 
 
-# ALN-AC3: the cut.
+# ALN-AC18: the cut.
 def _cap(monkeypatch: pytest.MonkeyPatch, tokens: int) -> None:
     real = params.value
     monkeypatch.setattr(params, "value", lambda n: tokens if n == "review.max_input_tokens" else real(n))
 
 
-def test_aln_ac3_the_longest_diff_file_is_left_out_and_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_aln_ac18_the_longest_diff_file_is_left_out_and_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / ".tempergraph"
     diff = [gitmod.FileDiff("small1.txt", "added", ((1, "x"),)),
             gitmod.FileDiff("huge.txt", "added", tuple((i, "y" * 80) for i in range(1, 400))),
@@ -303,17 +303,17 @@ def test_aln_ac3_the_longest_diff_file_is_left_out_and_named(tmp_path: Path, mon
     text, held = v.text, v.held
     assert [d.path for d in held] == ["small1.txt", "small2.txt"]
     assert "## Diff files left out" in text and text.count("huge.txt") == 1
-    assert v.left_out == {"diff": ["huge.txt"], "prompts": [], "standards": []}
+    assert v.left_out == {"diff": ["huge.txt"], "prompts": [], "prompts_cut": [], "standards": []}
 
 
-def test_aln_ac3_a_view_that_fits_leaves_out_none(tmp_path: Path) -> None:
+def test_aln_ac18_a_view_that_fits_leaves_out_none(tmp_path: Path) -> None:
     root = tmp_path / ".tempergraph"
     v = _view(root)
     assert "## Diff files left out" not in v.text and len(v.held) == 4
-    assert v.left_out == {"diff": [], "prompts": [], "standards": []}
+    assert v.left_out == {"diff": [], "prompts": [], "prompts_cut": [], "standards": []}
 
 
-def test_aln_ac3_every_file_left_out_still_returns_the_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_aln_ac18_every_file_left_out_still_returns_the_view(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / ".tempergraph"
     _cap(monkeypatch, 10)
     v = _view(root)
@@ -368,42 +368,104 @@ def test_aln_ac16_a_prompt_named_with_no_text_is_never_cut(tmp_path: Path, monke
     assert v.left_out["prompts"] == ["txt"] and v.prompts == {"dflt": None, "txt": None}
 
 
-# ALN-AC3: the cut order diff files, prompt parts, standard files, each whole and the largest first.
-def test_aln_ac3_diff_files_go_first_then_prompts_then_standards(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+# ALN-AC18: the order in which a view over the cap gives way, the diff last.
+def _lines(ch: str, n: int = 30) -> str:
+    return "\n".join(ch * 60 for _ in range(n))
+
+
+def test_aln_ac18_prompts_go_first_then_diff_files_down_to_one_then_standards(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / ".tempergraph"
     diff = [gitmod.FileDiff("d1.txt", "added", tuple((i, "d" * 60) for i in range(1, 30))),
             gitmod.FileDiff("d2.txt", "added", ((1, "tiny"),))]
-    prompts = {"u1": _text("\n".join("p" * 60 for _ in range(30))), "u2": _text("small")}
-    stds: dict[str, str | None] = {"big.md": "\n".join("s" * 60 for _ in range(30)), "little.md": "ok\n"}
-    full = _view(root, diff=diff, writers=["u1", "u2"], prompts=prompts, standards=stds)
-    assert full.left_out == {"diff": [], "prompts": [], "standards": []}
+    prompts = {"u1": _text(_lines("p", 8)), "u2": _text("small")}
+    stds: dict[str, str | None] = {"big.md": _lines("s"), "little.md": "ok\n"}
+
+    def view() -> artifact.View:
+        return _view(root, diff=diff, writers=["u1", "u2"], prompts=prompts, standards=stds)
+
+    full = view()
+    assert full.left_out == {"diff": [], "prompts": [], "prompts_cut": [], "standards": []}
     sizes = len(full.text)
+    _cap(monkeypatch, (sizes - 300) // 4)
+    one = view()  # the larger prompt goes, whole: it is under its share of the cap
+    assert one.left_out == {"diff": [], "prompts": ["u1"], "prompts_cut": [], "standards": []}
+    assert "## Prompt parts left out" in one.text and "- u1" in one.text and one.prompts == {"u1": None, "u2": "small"}
     _cap(monkeypatch, (sizes - 1500) // 4)
-    one = _view(root, diff=diff, writers=["u1", "u2"], prompts=prompts, standards=stds)
-    assert one.left_out == {"diff": ["d1.txt"], "prompts": [], "standards": []}
-    assert "## Diff files left out" in one.text and "- d1.txt" in one.text
-    _cap(monkeypatch, (sizes - 3200) // 4)
-    two = _view(root, diff=diff, writers=["u1", "u2"], prompts=prompts, standards=stds)
-    assert two.left_out["diff"] == ["d1.txt", "d2.txt"] and two.left_out["prompts"] == ["u1"]
-    assert two.left_out["standards"] == [] and "## Prompt parts left out" in two.text
-    assert "- u1" in two.text and two.prompts == {"u1": None, "u2": "small"}
-    _cap(monkeypatch, 400)
-    three = _view(root, diff=diff, writers=["u1", "u2"], prompts=prompts, standards=stds)
-    assert three.left_out["standards"][0] == "big.md" and three.left_out["prompts"] == ["u1", "u2"]
-    assert "## Standard files left out" in three.text and "- big.md" in three.text
-    assert "big.md" not in three.standards and len(three.text) <= 400 * 4
+    two = view()  # both prompts are not enough: the larger diff file goes, and the prompts fit again and come back
+    assert two.left_out == {"diff": ["d1.txt"], "prompts": [], "prompts_cut": [], "standards": []}
+    assert [d.path for d in two.held] == ["d2.txt"] and "- d1.txt" in two.text
+    _cap(monkeypatch, (sizes - 4200) // 4)
+    three = view()  # then the larger standard, and the last diff file stays
+    assert three.left_out["diff"] == ["d1.txt"] and three.left_out["standards"] == ["big.md"]
+    assert "## Standard files left out" in three.text and "big.md" not in three.standards
+    assert [d.path for d in three.held] == ["d2.txt"] and len(three.text) <= (sizes - 4200)
 
 
-def test_aln_ac3_equal_sizes_go_first_in_the_view_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_aln_ac18_a_huge_prompt_is_cut_short_and_the_diff_stays(tmp_path: Path) -> None:
+    # the probe of the hand verification: a prompt of 300,000 characters once pushed every diff file out
     root = tmp_path / ".tempergraph"
-    same = _text("\n".join("q" * 50 for _ in range(20)))
+    cap = int(params.value("review.max_input_tokens")) * 4
+    huge = "\n".join("p" * 99 for _ in range(3000))
+    v = _view(root, writers=["big", "ok"], prompts={"big": _text(huge), "ok": _text("be brief")})
+    assert len(v.text) <= cap and [d.path for d in v.held] == [d.path for d in _diffs()]
+    assert v.left_out == {"diff": [], "prompts": [], "prompts_cut": ["big"], "standards": []}
+    assert "## Prompt parts cut short" in v.text and "- big" in v.text
+    shown = (v.prompts["big"] or "").splitlines()
+    assert 0 < len(shown) < 3000 and len(v.prompts["big"] or "") <= cap // artifact.PROMPT_SHARE
+    assert f"(cut here: the first {len(shown)} of 3000 lines)" in v.text and f"{len(shown)}: ppp" in v.text
+    assert f"{len(shown) + 1}: ppp" not in v.text and v.prompts["ok"] == "be brief"
+    got = artifact.observations(
+        {"observations": [_gap(prompt={"unit": "big", "line": len(shown)}),
+                          _gap(prompt={"unit": "big", "line": len(shown) + 1})]},
+        held=v.held, standards=v.standards, statuses={}, criteria=[], prompts=v.prompts, request_lines=1)
+    assert [o["check"] for o in got] == ["kept", "unsupported"]  # a line past the cut is not in the view
+
+
+def test_aln_ac18_a_prompt_over_its_share_is_whole_in_a_view_that_fits(tmp_path: Path) -> None:
+    root = tmp_path / ".tempergraph"
+    cap = int(params.value("review.max_input_tokens")) * 4
+    body = "\n".join("p" * 99 for _ in range(cap // artifact.PROMPT_SHARE // 100 + 50))
+    v = _view(root, writers=["u"], prompts={"u": _text(body)})
+    assert len(body) > cap // artifact.PROMPT_SHARE and v.prompts == {"u": body} and v.left_out["prompts_cut"] == []
+
+
+def test_aln_ac18_a_diff_alone_over_the_cap_loses_its_largest_files_and_keeps_the_rest_of_the_view(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / ".tempergraph"
+    diff = [gitmod.FileDiff("huge.txt", "added", tuple((i, "y" * 80) for i in range(1, 400))),
+            gitmod.FileDiff("small.txt", "added", ((1, "z"),))]
+    _cap(monkeypatch, 3000)
+    v = _view(root, diff=diff, standards={"s.md": "one\n"}, writers=["u"], prompts={"u": _text("hi")})
+    assert v.left_out == {"diff": ["huge.txt"], "prompts": [], "prompts_cut": [], "standards": []}
+    one = _view(root, diff=diff[:1], standards={"s.md": "one\n"}, writers=["u"], prompts={"u": _text("hi")})
+    # the one diff file cannot fit: it is named, and the prompt and the standard that gave way for it come back
+    assert one.left_out == {"diff": ["huge.txt"], "prompts": [], "prompts_cut": [], "standards": []}
+    assert one.held == [] and one.prompts == {"u": "hi"} and one.standards == {"s.md": "one\n"}
+
+
+def test_aln_ac18_no_view_is_left_with_no_diff_while_a_diff_file_fits(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / ".tempergraph"
+    diff = [gitmod.FileDiff("a.txt", "added", ((1, "kept line"),))]
+    stds: dict[str, str | None] = {f"s{i}.md": _lines("s") for i in range(4)}
+    _cap(monkeypatch, 600)
+    v = _view(root, diff=diff, standards=stds, writers=["u"], prompts={"u": _text(_lines("p"))})
+    assert [d.path for d in v.held] == ["a.txt"] and "1: kept line" in v.text and len(v.text) <= 600 * 4
+    assert v.left_out["diff"] == [] and v.left_out["standards"]
+    assert v.left_out["prompts"] == ["u"] or v.left_out["prompts_cut"] == ["u"]
+
+
+def test_aln_ac18_equal_sizes_go_first_in_the_view_first(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / ".tempergraph"
+    same = _text("\n".join("q" * 10 for _ in range(8)))
     full = _view(root, writers=["a", "b"], prompts={"a": same, "b": same}, diff=[], standards={})
-    _cap(monkeypatch, (len(full.text) - 100) // 4)
+    _cap(monkeypatch, (len(full.text) - 60) // 4)
     v = _view(root, writers=["a", "b"], prompts={"a": same, "b": same}, diff=[], standards={})
     assert v.left_out["prompts"] == ["a"] and v.prompts["b"] == same["text"]
 
 
-def test_aln_ac3_one_standard_over_the_cap_gives_a_view_within_it_that_names_it(
+def test_aln_ac18_one_standard_over_the_cap_gives_a_view_within_it_that_names_it(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / ".tempergraph"
     _cap(monkeypatch, 500)
@@ -412,7 +474,7 @@ def test_aln_ac3_one_standard_over_the_cap_gives_a_view_within_it_that_names_it(
     assert "- huge.md" in v.text and v.standards == {}
 
 
-def test_aln_ac3_a_request_that_alone_is_over_the_cap_leaves_nothing_else_held(
+def test_aln_ac18_a_request_that_alone_is_over_the_cap_leaves_nothing_else_held(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = tmp_path / ".tempergraph"
     _cap(monkeypatch, 50)
@@ -690,9 +752,9 @@ def test_aln_ac6_a_cited_line_of_a_diff_file_a_prompt_part_or_a_standard_the_vie
     diff = [gitmod.FileDiff("d1.txt", "added", tuple((i, "d" * 60) for i in range(1, 30)))]
     prompts = {"u1": _text("\n".join("p" * 60 for _ in range(30)))}
     stds: dict[str, str | None] = {"big.md": "\n".join("s" * 60 for _ in range(30))}
-    _cap(monkeypatch, 300)
+    _cap(monkeypatch, 60)
     v = _view(root, diff=diff, writers=["u1"], prompts=prompts, standards=stds)
-    assert v.left_out == {"diff": ["d1.txt"], "prompts": ["u1"], "standards": ["big.md"]}
+    assert v.left_out == {"diff": ["d1.txt"], "prompts": ["u1"], "prompts_cut": [], "standards": ["big.md"]}
     got = artifact.observations(
         {"observations": [_obs(diff=[{"file": "d1.txt", "line": 1}], standard=None, remedy_class="prompt"),
                           _gap(prompt={"unit": "u1", "line": 1}, standard={"file": "big.md", "line": 1})]},

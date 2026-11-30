@@ -37,6 +37,30 @@
       "migrate": {"action": "none"},
       "proof": [],
       "note": "The artifact review reads the prompts the writers were given and can name a `prompt_gap`, a finding whose remedy is a change to a prompt (ALN-B9)."
+    },
+    {
+      "id": "E0.6.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "artifact review view: the order in which a view over the cap gives way",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the view is built by the engine; nothing in a workflow names the order"},
+      "proof": [],
+      "note": "The order of the artifact review's fallback view, the one pasted into the reviewer's prompt: a view over `review.max_input_tokens` first cuts short a writer's prompt that is over one quarter of the cap, then leaves out whole prompts, diff files down to one, standard files and the last diff file, and puts back a part that fits again, so a large prompt no longer pushes the diff out. `left_out` of `evidence/artifact-review.json` gains `prompts_cut` (ALN-B28)."
+    },
+    {
+      "id": "E0.6.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "pause payload: a script unit whose callable raised",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the pause gains a blocker; no declaration changes"},
+      "proof": [],
+      "note": "A script unit whose callable raises pauses with one blocker of criterion `script` that names the unit and the exception type, where the pause held no blocker (SCR-B12)."
     }
   ]
 }
