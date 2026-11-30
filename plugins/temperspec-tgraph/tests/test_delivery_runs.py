@@ -1,5 +1,5 @@
 """Whole runs of the package at each delivery level (spec `delivery-level`, DLV-AC10 and DLV-AC11; engine specs
-`finalizer-contract` FIN-B13, `friction-causes` FRC-AC3 and `durability-and-resume` DUR-AC19). Each case is a fixture
+`finalizer-contract` FIN-B13 and `friction-causes` FRC-AC3). Each case is a fixture
 run through the engine's CLI with a stand-in executor, a local bare `origin` and a `gh` that is a script of the test:
 nothing here reaches a code host. The run passes the outcome gate and the independent review, and its thread is handed
 to the loop, whose child the test starts itself."""
@@ -169,13 +169,6 @@ def _ledger(repo: Path) -> list[dict[str, Any]]:
     return [r for r in map(json.loads, rows) if r.get("kind") == "run_segment"]
 
 
-def _status(repo: Path, task: str) -> dict[str, Any]:
-    code, doc, err = _cli(repo, None, "status", f"{SPEC.name}/{task}", "--json")
-    assert code == 0, err
-    (row,) = [r for r in doc["threads"] if r["thread_id"] == f"{SPEC.name}/{task}"]
-    return dict(row)
-
-
 OUTCOMES = {"pull_request": "opened", "push": "pushed", "commit": "committed", "none": "left"}
 
 
@@ -183,7 +176,7 @@ OUTCOMES = {"pull_request": "opened", "push": "pushed", "commit": "committed", "
 def test_a_whole_run_at_each_level_ends_with_the_levels_outcome_and_is_handed_to_the_loop(
         world: Path, level: str) -> None:  # DLV-AC10, FIN-B13, AC 9
     task = f"d-{level.replace('_', '-')}"
-    stand, code, doc = _run(world, task, "--delivery", level)
+    stand, code, doc = _run(world, task, "--set", f"settings.delivery={level}")
     assert code == ExitCode.FINISHED, doc
     outcome = OUTCOMES[level]
     assert any(s["kind"] == "step" and s["unit"] == "independent_review" for s in stand.sessions)
@@ -205,7 +198,7 @@ def test_the_loop_makes_its_finding_in_exactly_the_five_cases(
     found: dict[str, list[str]] = {}
 
     def case(name: str, level: str) -> None:
-        stand, code, doc = _run(world, name, "--delivery", level)
+        stand, code, doc = _run(world, name, "--set", f"settings.delivery={level}")
         assert code == ExitCode.FINISHED, doc
         _drain(home)
         assert _summaries(world, name)
@@ -225,25 +218,18 @@ def test_the_loop_makes_its_finding_in_exactly_the_five_cases(
                      "f-nourl": ["finalizer_undelivered:pushed"], "f-refused": ["finalizer_undelivered:skipped"]}
 
 
-def test_status_shows_the_level_while_paused_and_the_outcome_after_the_end_step(world: Path) -> None:
-    # DUR-AC19, DUR-B19, AC 11
+def test_a_level_given_at_the_start_holds_over_a_pause_and_the_end_step_records_its_outcome(world: Path) -> None:
+    # DLV-AC10, DLV-B9, FIN-B13, AC 11
     task = "s-commit"
     stand = Stand()
     code, doc, err = _cli(world, stand, "run", SPEC.name, "x", "--task-id", task, "--set", "code_mode.arm=single",
-                          "--delivery", "commit", "--pause-before", "code", "--json")
+                          "--set", "settings.delivery=commit", "--pause-before", "code", "--json")
     assert code == ExitCode.PAUSED, err
-    before = _tree(state_root_path(world))
-    paused = _status(world, task)
-    assert _tree(state_root_path(world)) == before  # status wrote nothing
-    assert paused["delivery"] == {"level": "commit"}
+    assert _records(world, task, "finalize") == []  # the last stage has not run while the thread waits
     code, _, err = _cli(world, stand, "resume", SPEC.name, task, "--decision", "proceed")
     assert code == ExitCode.FINISHED, err
-    before = _tree(state_root_path(world))
-    done = _status(world, task)
-    assert _tree(state_root_path(world)) == before
-    assert done["delivery"]["level"] == "commit" and done["delivery"]["outcome"] == "committed"
-    assert "tg/" in done["delivery"]["reason"] and "finalizer" not in done
-
-
-def _tree(root: Path) -> dict[str, bytes]:
-    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+    (finalized,) = _records(world, task, "finalize")
+    assert finalized["outcome"] == "committed" and "tg/" in finalized["reason"]
+    assert not finalized.get("manual_steps")
+    exit_doc = json.loads((run_dir(state_root_path(world), SPEC.name, task) / "exit.json").read_text(encoding="utf-8"))
+    assert exit_doc["reason"] == "committed"

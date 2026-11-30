@@ -48,7 +48,7 @@ At level `pull_request` the last stage writes the description with no model: the
 
 ### Where a run ends
 
-The setting `delivery` chooses how far the last stage goes; give it with `--delivery <level>` or `--set settings.delivery=<level>` on `run` or `resume`. A value outside the four levels is refused before the run starts. The steps' own commits are the same at every level.
+The setting `delivery` chooses how far the last stage goes; give it with `--set settings.delivery=<level>` on `run` or `resume`. A value outside the four levels is refused before the run starts. The steps' own commits are the same at every level.
 
 | Level | The last stage | Outcome | Where the change is afterwards |
 |---|---|---|---|

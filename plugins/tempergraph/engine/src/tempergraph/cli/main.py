@@ -308,8 +308,6 @@ def _run_options(p: argparse.ArgumentParser, start: bool = True) -> None:
                    help="self-improvement files nothing; every step runs (the flag run.loop_dry_run true)")
     p.add_argument("--no-dry-run", action="store_true",
                    help="self-improvement files; ends a dry run (the flag run.loop_dry_run false)")
-    p.add_argument("--delivery", metavar="LEVEL",
-                   help="the spelling of settings.delivery on a workflow that declares that setting (ROP-B16)")
     if start:
         p.add_argument("--alias")
         p.add_argument("--label")
@@ -381,7 +379,7 @@ def _inputs(pairs: Sequence[str]) -> dict[str, str]:
     return out
 
 
-def _flags(env: Env, a: argparse.Namespace, spec: WorkflowSpec | None = None) -> dict[str, Any]:
+def _flags(env: Env, a: argparse.Namespace) -> dict[str, Any]:
     """`--settings`, then `--set`, then the named spellings: every one lands on the flag layer (RST-B22, RST-B23)."""
     from tempergraph.settings import parse_value
 
@@ -409,15 +407,6 @@ def _flags(env: Env, a: argparse.Namespace, spec: WorkflowSpec | None = None) ->
         flags["run.loop_dry_run"] = True
     elif getattr(a, "no_dry_run", False):
         flags["run.loop_dry_run"] = False
-    delivery = getattr(a, "delivery", None)
-    if delivery is not None:  # ROP-B16 to ROP-B18: the spelling of `settings.delivery`, on any workflow that declares it
-        if spec is not None and "delivery" not in spec.settings:
-            raise UsageError(f"--delivery: the workflow {spec.name!r} declares no setting `delivery`")
-        key = "settings.delivery"
-        if key in flags and parse_value(delivery) != flags[key]:
-            raise UsageError(f"argument --delivery: not allowed with a different value of {key} "
-                             f"from --set or --settings ({flags[key]!r})")
-        flags[key] = parse_value(delivery)
     for dest, name in PER_UNIT.items():
         for pair in getattr(a, dest, None) or []:
             unit, sep, v = pair.partition("=")
@@ -446,11 +435,11 @@ def _flags(env: Env, a: argparse.Namespace, spec: WorkflowSpec | None = None) ->
     return flags
 
 
-def _settings(env: Env, a: argparse.Namespace, mutating: bool = True, spec: WorkflowSpec | None = None) -> Any:
+def _settings(env: Env, a: argparse.Namespace, mutating: bool = True) -> Any:
     from tempergraph.run.runner import RunSettings
 
     caller = env.caller(a) if mutating else {}
-    fields: dict[str, Any] = {"flags": {**(getattr(a, "ticket_flags", None) or {}), **_flags(env, a, spec)},
+    fields: dict[str, Any] = {"flags": {**(getattr(a, "ticket_flags", None) or {}), **_flags(env, a)},
                               "caller": caller,
                               "relayed": bool(getattr(a, "relayed", False)),
                               "profiles": tuple(a.profile) if getattr(a, "profile", None) is not None else None}
@@ -555,8 +544,7 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
         if res.status == "ok":
             doc.update(task_id=res.task_id, thread_id=thread_id(spec.name, res.task_id))
             try:
-                settled = settle_start(spec, _settings(env, a, mutating=False, spec=spec),
-                                       _root_or_none(env))
+                settled = settle_start(spec, _settings(env, a, mutating=False), _root_or_none(env))
             except SettingsRefused as exc:  # the same refusals `run` gives (CLI-AC2, RST-B9)
                 doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message}
                                                      for f in exc.findings], warnings=[])
@@ -609,7 +597,7 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             doc["message"] = res.message
         _emit(env, doc)
         return int(CHECK_EXIT[doc["status"]])
-    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, _settings(env, a, spec=spec))
+    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, _settings(env, a))
     return _report(env, out, a.json)
 
 
@@ -646,7 +634,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
             words.append(text)
     if len(words) > 1:
         raise UsageError("one --decision a resume; only answer:<name>=<value> repeats")
-    settings = dataclasses.replace(_settings(env, a, spec=spec), answers=answers, apply_deadline=bool(a.apply_deadline),
+    settings = dataclasses.replace(_settings(env, a), answers=answers, apply_deadline=bool(a.apply_deadline),
                                    unit=a.unit, operator_reason=a.operator_reason)
     out = resume(spec, task, env.cwd, env.registry, decision=words[0] if words else None, feedback=feedback,
                  settings=settings)
