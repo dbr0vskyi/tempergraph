@@ -1,5 +1,39 @@
 # Order of the next runs
 
+## State at the merge of the stage 6 pull request (2026-11-30)
+
+Landed in this pull request (#298): `i288` (#288, load-proof time tests), `i259` (#259, regeneration on the run's own engine), `i124b` (#124 slice 2, prompts in the artifact review), `i295a` (#295 slice 1, delivery levels). No run is in flight.
+
+Rules added in this stage:
+1. One standard-lane run at a time, with at most a quick-lane run beside it, until #189 slice 2 lands. The engine suite takes 36–43 minutes when anything else runs on the machine, against the gates' 1800 s limit.
+2. Launch runs with `--delivery push`. The `gh` wrapper is no longer needed to stop pull-request creation; keep it only as a guard against other writes.
+3. An issue is assigned and `in progress` only while a run works on it. At landing use `~/tg-runs/release.sh <issue> <queued|free> …` (unassign, label, status comment).
+4. A quick-lane request must give its Verify commands with their folder.
+5. Do not resume a run with a different engine source on the Python path than the installed workflow package expects. After #259 the regeneration declares its own engine source.
+
+Next, in order:
+1. `i189b` (#189 slice 2: a killed command is recorded and re-run alone): FIRST and alone.
+2. `i300` (#300, judges' read reach, P0 security).
+3. `i304` (#304, quick lane).
+4. `i303` (#303).
+5. `i301a` (#301).
+6. #302.
+7. `i83b` (quick lane), `i83c`.
+8. `i296`, `i256`.
+9. `i203b`, `i211a`.
+10. `i283`, `i282`.
+11. `i228a`, `i280`, `i255b`.
+12. `i196c`.
+
+To draft:
+- #278 slice 2 (sub-causes with shares, dated evidence).
+- The plan-edits-per-phase check proposed by the first cause record (analysis `7a2a59595994`, candidate 3).
+- #295 slice 2 (skippable units).
+- #276 release slice.
+- #101 next slice.
+- #124 next slice (filing on a person's confirmation; sampling).
+- #272 follow-up.
+
 ## Owner P0 family of 2026-11-30: how loop sessions and judges read
 
 Owner's direction: these sessions are given the tools to read what they need, and no character cut decides what they see. #299 is done: pull request #305 is merged, and the trunk holds `main` since `ff452d9f`. Decision record `loop-sessions-read-a-scrubbed-reading-folder-with-confined-read-tools` (it replaces `the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view`); research note `how-loop-sessions-and-judges-get-their-material`.
