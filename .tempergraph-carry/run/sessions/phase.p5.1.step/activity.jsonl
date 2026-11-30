@@ -1,0 +1,91 @@
+{"t": 3.526, "n": 1, "ev": "session_started", "session_id": "11f75941-4467-49b2-a606-977dbeab9143", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 5.028, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01FLSkpbY4sAvzbav3Tae4fy", "capability": "read", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 5.458, "n": 3, "ev": "tool_finished", "call_id": "toolu_01FLSkpbY4sAvzbav3Tae4fy", "ok": true, "duration_s": 0.43}
+{"t": 7.217, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01UQLRAr6zZfDooWNQukJATR", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_outcome_routing_run.py"}
+{"t": 7.293, "n": 5, "ev": "tool_finished", "call_id": "toolu_01UQLRAr6zZfDooWNQukJATR", "ok": true, "duration_s": 0.076}
+{"t": 7.448, "n": 6, "ev": "tool_started", "name": "Glob", "call_id": "toolu_015ZfWTEPVFQUtqXfCpXMhjU", "capability": "list", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/*.py"}
+{"t": 7.57, "n": 7, "ev": "tool_finished", "call_id": "toolu_015ZfWTEPVFQUtqXfCpXMhjU", "ok": true, "duration_s": 0.122}
+{"n": 9, "ev": "resources", "t": 409202.136, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 219424}
+{"t": 10.04, "n": 9, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012eMa1WWRxwfTSUqBCD8THL", "capability": "search", "subagent": false, "input_summary": "finalized|finalizer|loop_summary|summary\\.json"}
+{"t": 10.107, "n": 10, "ev": "tool_finished", "call_id": "toolu_012eMa1WWRxwfTSUqBCD8THL", "ok": true, "duration_s": 0.067}
+{"t": 10.644, "n": 11, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01W7VLziAK7sjcRQU6qtgScB", "capability": "search", "subagent": false, "input_summary": "finalizer_undelivered"}
+{"t": 10.76, "n": 12, "ev": "tool_finished", "call_id": "toolu_01W7VLziAK7sjcRQU6qtgScB", "ok": true, "duration_s": 0.116}
+{"t": 12.385, "n": 13, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0174sVYR3uwaviXcf19yuLes", "capability": "search", "subagent": false, "input_summary": "finalizer_undelivered|finalized|def summarize|def .*loop|^def |^from|^import"}
+{"t": 12.473, "n": 14, "ev": "tool_finished", "call_id": "toolu_0174sVYR3uwaviXcf19yuLes", "ok": true, "duration_s": 0.089}
+{"t": 13.313, "n": 15, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SQT8hUGXjjxGLw6RNdJNGX", "capability": "search", "subagent": false, "input_summary": "finalizer_undelivered"}
+{"t": 13.352, "n": 16, "ev": "tool_finished", "call_id": "toolu_01SQT8hUGXjjxGLw6RNdJNGX", "ok": true, "duration_s": 0.038}
+{"t": 13.756, "n": 17, "ev": "tool_started", "name": "Read", "call_id": "toolu_01VcVrfD1CuG6pXPzBWMcA9Z", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_loop_filing_hold.py"}
+{"t": 13.839, "n": 18, "ev": "tool_finished", "call_id": "toolu_01VcVrfD1CuG6pXPzBWMcA9Z", "ok": true, "duration_s": 0.082}
+{"t": 15.852, "n": 19, "ev": "tool_started", "name": "Read", "call_id": "toolu_017sUZvcasUfuctA93wpFFMh", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_phase_coding.py"}
+{"t": 15.964, "n": 20, "ev": "tool_finished", "call_id": "toolu_017sUZvcasUfuctA93wpFFMh", "ok": true, "duration_s": 0.112}
+{"t": 16.678, "n": 21, "ev": "tool_started", "name": "Read", "call_id": "toolu_01LHw61mZ1ypsSorG6xMc43n", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_delivery_level.py"}
+{"t": 16.771, "n": 22, "ev": "tool_finished", "call_id": "toolu_01LHw61mZ1ypsSorG6xMc43n", "ok": true, "duration_s": 0.093}
+{"t": 18.504, "n": 23, "ev": "text", "last_line": "Reading the phase-coding fixture (its `_spec` and `Stand`) so the whole-run test can reuse them."}
+{"t": 19.763, "n": 24, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Ly2H4nTAYGEEkcJ48konZR", "capability": "search", "subagent": false, "input_summary": "^def _spec|^class Stand|^def repo|^def _go|finalizer|    def |^def"}
+{"t": 19.859, "n": 25, "ev": "tool_finished", "call_id": "toolu_01Ly2H4nTAYGEEkcJ48konZR", "ok": true, "duration_s": 0.096}
+{"n": 27, "ev": "resources", "t": 409212.152, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 233856}
+{"t": 21.583, "n": 27, "ev": "tool_started", "name": "Grep", "call_id": "toolu_019e8AWNGvAELQ4bKDBxWfSE", "capability": "search", "subagent": false, "input_summary": "^def _spec|^class Stand|^def repo|^def _go|finalizer|^    def"}
+{"t": 21.675, "n": 28, "ev": "tool_finished", "call_id": "toolu_019e8AWNGvAELQ4bKDBxWfSE", "ok": true, "duration_s": 0.092}
+{"t": 23.307, "n": 29, "ev": "tool_started", "name": "Read", "call_id": "toolu_01HVpEtEAS7swZF1X4FhXvrT", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_phase_coding.py"}
+{"t": 23.407, "n": 30, "ev": "tool_finished", "call_id": "toolu_01HVpEtEAS7swZF1X4FhXvrT", "ok": true, "duration_s": 0.1}
+{"t": 27.276, "n": 31, "ev": "tool_started", "name": "Read", "call_id": "toolu_019PemdxvarnWaRfedXM6PPu", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/workflow/temperspec/routing.py"}
+{"t": 27.332, "n": 32, "ev": "tool_finished", "call_id": "toolu_019PemdxvarnWaRfedXM6PPu", "ok": true, "duration_s": 0.056}
+{"t": 28.212, "n": 33, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01W2aX3SVjuNUQica4efJ6VX", "capability": "search", "subagent": false, "input_summary": "PATH|environ|env="}
+{"t": 28.326, "n": 34, "ev": "tool_finished", "call_id": "toolu_01W2aX3SVjuNUQica4efJ6VX", "ok": true, "duration_s": 0.114}
+{"n": 36, "ev": "resources", "t": 409222.167, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 233984}
+{"t": 31.166, "n": 36, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Dxs2hU2KEtgqgY75rQay9V", "capability": "search", "subagent": false, "input_summary": "subprocess\\.(run|Popen)|env=|def run_command|shutil.which"}
+{"t": 31.237, "n": 37, "ev": "tool_finished", "call_id": "toolu_01Dxs2hU2KEtgqgY75rQay9V", "ok": true, "duration_s": 0.071}
+{"t": 32.144, "n": 38, "ev": "tool_started", "name": "Grep", "call_id": "toolu_014k3HJMHMDw3vAhozWFN141", "capability": "search", "subagent": false, "input_summary": "remote|origin|push"}
+{"t": 32.262, "n": 39, "ev": "tool_finished", "call_id": "toolu_014k3HJMHMDw3vAhozWFN141", "ok": true, "duration_s": 0.119}
+{"t": 34.124, "n": 40, "ev": "tool_started", "name": "Grep", "call_id": "toolu_016pq2JejKnYCto61kNYBhyj", "capability": "search", "subagent": false, "input_summary": "def command_env"}
+{"t": 34.213, "n": 41, "ev": "tool_finished", "call_id": "toolu_016pq2JejKnYCto61kNYBhyj", "ok": true, "duration_s": 0.089}
+{"t": 37.143, "n": 42, "ev": "tool_started", "name": "Read", "call_id": "toolu_0165ek941ABb4yPbd2wix3xq", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_friction_causes.py"}
+{"t": 37.224, "n": 43, "ev": "tool_finished", "call_id": "toolu_0165ek941ABb4yPbd2wix3xq", "ok": true, "duration_s": 0.081}
+{"t": 38.04, "n": 44, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Ux3wFNVSHB9cZekvV1URFd", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_friction_causes.py"}
+{"t": 38.119, "n": 45, "ev": "tool_finished", "call_id": "toolu_01Ux3wFNVSHB9cZekvV1URFd", "ok": true, "duration_s": 0.079}
+{"n": 47, "ev": "resources", "t": 409232.184, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 236560}
+{"t": 48.216, "n": 47, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Hc5hWs4rhwxQqZSrHoyApQ", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_finalizer_settings.py"}
+{"t": 48.265, "n": 48, "ev": "tool_finished", "call_id": "toolu_01Hc5hWs4rhwxQqZSrHoyApQ", "ok": true, "duration_s": 0.049}
+{"t": 48.75, "n": 49, "ev": "tool_started", "name": "Read", "call_id": "toolu_01HBmpHvLrhWhT9464dUYCbv", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_status_finalizer.py"}
+{"t": 48.822, "n": 50, "ev": "tool_finished", "call_id": "toolu_01HBmpHvLrhWhT9464dUYCbv", "ok": true, "duration_s": 0.072}
+{"n": 52, "ev": "resources", "t": 409242.21, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 239552}
+{"t": 56.925, "n": 52, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01H4cvz2N9ct7MBgMdwn1UyR", "capability": "search", "subagent": false, "input_summary": "def ledger"}
+{"t": 56.999, "n": 53, "ev": "tool_finished", "call_id": "toolu_01H4cvz2N9ct7MBgMdwn1UyR", "ok": true, "duration_s": 0.074}
+{"t": 57.929, "n": 54, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01AXCS39bUUcFapQJiPm3RTc", "capability": "search", "subagent": false, "input_summary": "def drain|def loop_log|def tickets_dir"}
+{"t": 58.002, "n": 55, "ev": "tool_finished", "call_id": "toolu_01AXCS39bUUcFapQJiPm3RTc", "ok": true, "duration_s": 0.073}
+{"n": 57, "ev": "resources", "t": 409252.222, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 241840}
+{"t": 62.889, "n": 57, "ev": "tool_started", "name": "Grep", "call_id": "toolu_018KRLxrZNBZjvWVRu9HAsBa", "capability": "search", "subagent": false, "input_summary": "stop-at|stop_at|\"--pause|--until"}
+{"t": 62.966, "n": 58, "ev": "tool_finished", "call_id": "toolu_018KRLxrZNBZjvWVRu9HAsBa", "ok": true, "duration_s": 0.077}
+{"t": 65.668, "n": 59, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01D1VSYfqMVgeGiS3pXPTU7N", "capability": "search", "subagent": false, "input_summary": "pause-before"}
+{"t": 65.702, "n": 60, "ev": "tool_finished", "call_id": "toolu_01D1VSYfqMVgeGiS3pXPTU7N", "ok": true, "duration_s": 0.034}
+{"t": 67.618, "n": 61, "ev": "text", "last_line": "Writing `test_delivery_runs.py` now. It runs whole stand-in runs through the CLI against a local bare `origin`, with a fake `gh` on `PATH`."}
+{"n": 63, "ev": "resources", "t": 409262.249, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 251712}
+{"n": 64, "ev": "resources", "t": 409272.269, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 251712}
+{"n": 65, "ev": "resources", "t": 409282.281, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 251712}
+{"t": 91.282, "n": 65, "ev": "tool_started", "name": "Write", "call_id": "toolu_019YAsX2LACMjQowa4gVZ9Nj", "capability": "write", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_delivery_runs.py"}
+{"t": 91.337, "n": 66, "ev": "tool_finished", "call_id": "toolu_019YAsX2LACMjQowa4gVZ9Nj", "ok": true, "duration_s": 0.054}
+{"t": 95.798, "n": 67, "ev": "tool_started", "name": "Bash", "call_id": "toolu_017tvPuDLgNtQYzgjKP1Yq1E", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/temperspec-tgraph/tests/test_delivery_runs.py -x -q -n 0"}
+{"n": 69, "ev": "resources", "t": 409292.29, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 251712}
+{"n": 70, "ev": "resources", "t": 409302.302, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 251712}
+{"n": 71, "ev": "resources", "t": 409312.316, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 251712}
+{"n": 72, "ev": "resources", "t": 409322.326, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 252224}
+{"n": 73, "ev": "resources", "t": 409332.336, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 252224}
+{"n": 74, "ev": "resources", "t": 409342.348, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 252224}
+{"n": 75, "ev": "resources", "t": 409352.358, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 252224}
+{"n": 76, "ev": "resources", "t": 409362.368, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 252224}
+{"n": 77, "ev": "resources", "t": 409372.378, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 252224}
+{"n": 78, "ev": "resources", "t": 409382.388, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 252224}
+{"n": 79, "ev": "resources", "t": 409392.401, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 252224}
+{"t": 206.637, "n": 79, "ev": "tool_finished", "call_id": "toolu_017tvPuDLgNtQYzgjKP1Yq1E", "ok": true, "duration_s": 110.839}
+{"t": 207.748, "n": 80, "ev": "text", "last_line": "All six pass. Marking the three rows in the plan."}
+{"t": 207.892, "n": 81, "ev": "tool_started", "name": "Bash", "call_id": "toolu_017zV1XEajBsBFKEC38umcQk", "capability": "shell", "subagent": false, "input_summary": "git diff --stat"}
+{"t": 208.317, "n": 82, "ev": "tool_finished", "call_id": "toolu_017zV1XEajBsBFKEC38umcQk", "ok": true, "duration_s": 0.425}
+{"n": 84, "ev": "resources", "t": 409402.409, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 252224}
+{"t": 210.834, "n": 84, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01L4nbApYyboiQpSyDMKwmjn", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 210.897, "n": 85, "ev": "tool_finished", "call_id": "toolu_01L4nbApYyboiQpSyDMKwmjn", "ok": true, "duration_s": 0.062}
+{"t": 211.894, "n": 86, "ev": "tool_started", "name": "Edit", "call_id": "toolu_012X6Jcwx8s2Cvt9QJnYjoog", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 211.919, "n": 87, "ev": "tool_finished", "call_id": "toolu_012X6Jcwx8s2Cvt9QJnYjoog", "ok": true, "duration_s": 0.026}
+{"t": 212.823, "n": 88, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01X4d3DcENiY8TJG1eASQ3dQ", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 212.9, "n": 89, "ev": "tool_finished", "call_id": "toolu_01X4d3DcENiY8TJG1eASQ3dQ", "ok": true, "duration_s": 0.077}
+{"t": 217.602, "n": 90, "ev": "text", "last_line": "ARTIFACT phase_note: Ran plugins/temperspec-tgraph/tests/test_delivery_runs.py (6 passed, covering rows 5.1 to 5.3, including DLV-AC10, DLV-AC11/FRC-AC3 and DUR-AC19); rows 5.1 to 5.3 marked in the p…"}
+{"t": 218.001, "n": 91, "ev": "result", "ok": true, "text": "I built rows 5.1 to 5.3 in `plugins/temperspec-tgraph/tests/test_delivery_runs.py` and marked them in the plan. I ran only that file with `python -m pytest plugins/temperspec-tgraph/tests/test_delivery_runs.py -n 0`, and all 6 tests passed. The run took about 108 seconds.\n\n- **5.1 (DLV-AC10):** one whole run for each of the four levels. Each run passes the outcome gate and the independent review, exits 0 and writes one `finalized` record. That record's outcome (`opened`, `pushed`, `committed` or `left`) is also the `reason` in `exit.json` and in the ledger row, and the thread gets a loop summary.\n- **5.2 (DLV-AC11, FRC-AC3):** five runs read by the loop. `pushed` at level `push`, `committed` and `left` give no `finalizer_undelivered` finding. `pushed` with a manual step at level `pull_request` gives `finalizer_undelivered:pushed`, and a refused push gives `finalizer_undelivered:skipped`.\n- **5.3 (DUR-AC19):** the level-`commit` run is paused with `--pause-before code`. `status` shows `delivery.level` `commit` while it is paused. After `resume` it shows `delivery.outcome` `committed`, a reason naming the branch, and no `finalizer` key. `status` leaves the state root unchanged both times.\n\nI did not run the other phases' tests, the full suite or the verification commands. I changed no source file and no spec. I did not run the search for specs touched by this change that the plan doesn't name, because no source file changed in this phase.\n\nARTIFACT phase_note: Ran plugins/temperspec-tgraph/tests/test_delivery_runs.py (6 passed, covering rows 5.1 to 5.3, including DLV-AC10, DLV-AC11/FRC-AC3 and DUR-AC19); rows 5.1 to 5.3 marked in the plan; no deviation from the plan (none).", "subtype": "success", "is_error": false, "session_id": "11f75941-4467-49b2-a606-977dbeab9143"}

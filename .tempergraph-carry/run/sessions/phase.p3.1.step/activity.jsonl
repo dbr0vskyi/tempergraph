@@ -1,0 +1,47 @@
+{"t": 2.205, "n": 1, "ev": "session_started", "session_id": "be7acb54-4e0f-4f79-af67-c9136695a2e8", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 4.127, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CnxSVGtcUbwpotSUiET88n", "capability": "read", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 4.405, "n": 3, "ev": "tool_finished", "call_id": "toolu_01CnxSVGtcUbwpotSUiET88n", "ok": true, "duration_s": 0.278}
+{"t": 5.823, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01ReBLdw3RBr6aGjr32KcjKT", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_status_finalizer.py"}
+{"t": 5.848, "n": 5, "ev": "tool_finished", "call_id": "toolu_01ReBLdw3RBr6aGjr32KcjKT", "ok": true, "duration_s": 0.026}
+{"t": 6.201, "n": 6, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Diou72t38hgJhcUdvCrZUr", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/status.py"}
+{"t": 6.265, "n": 7, "ev": "tool_finished", "call_id": "toolu_01Diou72t38hgJhcUdvCrZUr", "ok": true, "duration_s": 0.064}
+{"t": 8.642, "n": 8, "ev": "tool_started", "name": "Grep", "call_id": "toolu_0141y1tCyX9gCrsJVeoqAqYd", "capability": "search", "subagent": false, "input_summary": "^def spec_with|^def happy|^def skips|^def raises|^PR\\b"}
+{"t": 8.675, "n": 9, "ev": "tool_finished", "call_id": "toolu_0141y1tCyX9gCrsJVeoqAqYd", "ok": true, "duration_s": 0.033}
+{"t": 9.41, "n": 10, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01PvVTV7g2k6KijvKrLgVgH6", "capability": "search", "subagent": false, "input_summary": "^def |^class |^    def |^@dataclass"}
+{"t": 9.439, "n": 11, "ev": "tool_finished", "call_id": "toolu_01PvVTV7g2k6KijvKrLgVgH6", "ok": true, "duration_s": 0.029}
+{"t": 9.841, "n": 12, "ev": "tool_started", "name": "Read", "call_id": "toolu_01P7TAvJEm4UwjqMaHmaxLR8", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_finalizer_settings.py"}
+{"t": 9.879, "n": 13, "ev": "tool_finished", "call_id": "toolu_01P7TAvJEm4UwjqMaHmaxLR8", "ok": true, "duration_s": 0.038}
+{"n": 15, "ev": "resources", "t": 408847.311, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 228544}
+{"t": 12.008, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01GjjV6LQLyLSq1WQu5YBECZ", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/settings.py"}
+{"t": 12.033, "n": 16, "ev": "tool_finished", "call_id": "toolu_01GjjV6LQLyLSq1WQu5YBECZ", "ok": true, "duration_s": 0.025}
+{"t": 12.913, "n": 17, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SjHRsKwrQL4vtAufGDZvKn", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/settings.py"}
+{"t": 12.949, "n": 18, "ev": "tool_finished", "call_id": "toolu_01SjHRsKwrQL4vtAufGDZvKn", "ok": true, "duration_s": 0.036}
+{"n": 20, "ev": "resources", "t": 408857.319, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 231920}
+{"t": 23.534, "n": 20, "ev": "tool_started", "name": "Edit", "call_id": "toolu_013WLNuK5r1P6GVCMb2EpZ1q", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_status_finalizer.py"}
+{"t": 23.573, "n": 21, "ev": "tool_finished", "call_id": "toolu_013WLNuK5r1P6GVCMb2EpZ1q", "ok": true, "duration_s": 0.039}
+{"t": 24.766, "n": 22, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01H2WNWAE3SncMg2Ypx8weG9", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_status_finalizer.py"}
+{"t": 24.804, "n": 23, "ev": "tool_finished", "call_id": "toolu_01H2WNWAE3SncMg2Ypx8weG9", "ok": true, "duration_s": 0.038}
+{"t": 25.866, "n": 24, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01CvbStsJT3mJyP84Vu8UhEu", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_status_finalizer.py"}
+{"t": 25.909, "n": 25, "ev": "tool_finished", "call_id": "toolu_01CvbStsJT3mJyP84Vu8UhEu", "ok": true, "duration_s": 0.043}
+{"t": 27.027, "n": 26, "ev": "text", "last_line": "Tests are written; I'll run them to confirm they fail for the right reason before changing `status.py`."}
+{"t": 27.352, "n": 27, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01BpUJMvQFcStsMSjmSZtKjo", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_status_finalizer.py -n 0 -q"}
+{"n": 29, "ev": "resources", "t": 408867.328, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 235728}
+{"t": 34.733, "n": 29, "ev": "tool_finished", "call_id": "toolu_01BpUJMvQFcStsMSjmSZtKjo", "ok": false, "duration_s": 7.38}
+{"t": 38.355, "n": 30, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Nk5Qe35GDPzsEGPSQCGsqh", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/status.py"}
+{"t": 38.388, "n": 31, "ev": "tool_finished", "call_id": "toolu_01Nk5Qe35GDPzsEGPSQCGsqh", "ok": true, "duration_s": 0.034}
+{"n": 33, "ev": "resources", "t": 408877.336, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 238752}
+{"t": 40.865, "n": 33, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01Efmy228RW9M3gT4TsWWSVP", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/durability/status.py"}
+{"t": 40.896, "n": 34, "ev": "tool_finished", "call_id": "toolu_01Efmy228RW9M3gT4TsWWSVP", "ok": true, "duration_s": 0.031}
+{"t": 41.934, "n": 35, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01BcVBbcSTyVvqH9qDoebWnK", "capability": "shell", "subagent": false, "input_summary": "cd plugins/tempergraph/engine && python -m pytest tests/test_status_finalizer.py -n 0 -q"}
+{"n": 37, "ev": "resources", "t": 408887.345, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 239904}
+{"t": 51.285, "n": 37, "ev": "tool_finished", "call_id": "toolu_01BcVBbcSTyVvqH9qDoebWnK", "ok": true, "duration_s": 9.351}
+{"t": 52.361, "n": 38, "ev": "text", "last_line": "Pass. Marking the rows."}
+{"t": 53.393, "n": 39, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01DTQUEuwcq5EJnPpq6DBTBe", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 53.474, "n": 40, "ev": "tool_finished", "call_id": "toolu_01DTQUEuwcq5EJnPpq6DBTBe", "ok": true, "duration_s": 0.081}
+{"t": 54.459, "n": 41, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01JYA5zr9CZDRMF91Q6vJSns", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 54.48, "n": 42, "ev": "tool_finished", "call_id": "toolu_01JYA5zr9CZDRMF91Q6vJSns", "ok": true, "duration_s": 0.021}
+{"t": 55.429, "n": 43, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01G32TsrWDxT2mYbMpFTTukF", "capability": "edit", "subagent": false, "input_summary": "docs/plans/i295a.plan.md"}
+{"t": 55.464, "n": 44, "ev": "tool_finished", "call_id": "toolu_01G32TsrWDxT2mYbMpFTTukF", "ok": true, "duration_s": 0.035}
+{"n": 46, "ev": "resources", "t": 408897.353, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 244272}
+{"t": 60.182, "n": 46, "ev": "text", "last_line": "ARTIFACT phase_note: Ran plugins/tempergraph/engine/tests/test_status_finalizer.py (5 passed; the 3 new tests first failed with KeyError 'delivery'). Rows 3.1-3.3 built and marked 2026-11-30. Deviati…"}
+{"t": 60.542, "n": 47, "ev": "result", "ok": true, "text": "Phase 3 is built and its three rows (3.1 to 3.3) are marked in the plan. `tests/test_status_finalizer.py` ran with 5 passed, 0 failed. Before the code change, the three new tests failed with `KeyError: 'delivery'`, the expected reason.\n\n- **Tests (3.1, 3.2):** I added four tests to `test_status_finalizer.py`.\n  - A paused run shows `delivery.level`: the default `alpha`, then `beta` from `--set`. It has no `outcome`.\n  - A finished run shows `delivery.level`, `outcome` and `reason` for `opened`, `skipped` and `error`.\n  - A workflow with no `delivery` setting shows no `delivery` key.\n  - `finalizer` keeps its rule beside `delivery`: present for `skipped` with steps and for `error`, absent for `opened` and for `skipped` with no steps.\n  - Each test checks that the state root hash is unchanged after `status`.\n- **Code (3.3):** In `durability/status.py` I added `_delivery_level`, which resolves `settings.delivery` from the thread's snapshot, and `row` now adds `delivery` from it. It returns nothing when the workflow declares no such setting or the snapshot can't be read.\n- **Plan check:** I did not look for specs outside the plan's front matter that this change could make false.\n\nARTIFACT phase_note: Ran plugins/tempergraph/engine/tests/test_status_finalizer.py (5 passed; the 3 new tests first failed with KeyError 'delivery'). Rows 3.1-3.3 built and marked 2026-11-30. Deviation: none. The delivery level is resolved in a new helper `_delivery_level` in status.py, with a default-only RunOptions when the snapshot holds no settings, so the level shows from the first segment even with no override. Specs outside the plan's front matter were not searched.", "subtype": "success", "is_error": false, "session_id": "be7acb54-4e0f-4f79-af67-c9136695a2e8"}
