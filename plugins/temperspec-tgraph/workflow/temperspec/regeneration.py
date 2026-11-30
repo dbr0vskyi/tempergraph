@@ -349,9 +349,11 @@ def regeneration_check(ctx: Any) -> CheckResult:
         for r in broken:
             if r.get("state") == "foreign_source":
                 declared = (r.get("python_path") or [""])[0]
-                message = (f"{r.get('name')} failed with exit code {r.get('exit_code')} on build "
-                           f"{r.get('engine') or NOT_REPORTED} from source {r.get('source') or NOT_REPORTED}, not "
-                           f"the declared {_folder(str(declared))}; head commit {head}")
+                # the engine clips a finding's message to 200 characters: the commit and the build come before
+                # the folder names, which can be long
+                message = (f"head commit {head[:12]}, build {r.get('engine') or NOT_REPORTED}: {r.get('name')} "
+                           f"failed with exit code {r.get('exit_code')} from source "
+                           f"{r.get('source') or NOT_REPORTED}, not the declared {_folder(str(declared))}")
                 texts.append(message)
                 found.append(CheckFinding(status="fail", criterion=PASSED, place=_place(r, str(r["command"])),
                                           message=message))

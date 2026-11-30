@@ -369,7 +369,7 @@ def test_rgf_ac12_a_failure_on_another_source_pauses_at_once_and_names_what_ran(
     assert stand.units().count("code") == 1
     record = (run_dir(state_root_path(repo), irv.SPEC.name, TASK) / "run.jsonl").read_text(encoding="utf-8")
     head = irv._git_out(_work(repo), "rev-parse", "HEAD").strip()
-    for part in ("1.2.3-0123456789ab", "installed", "lib/src", head):
+    for part in ("1.2.3-0123456789ab", "installed", "lib/src", head[:12]):
         assert part in record, part
 
 

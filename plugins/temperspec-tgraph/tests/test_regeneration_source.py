@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from tempergraph.package.loader import load_package
-from tempergraph.run.checks import CheckContext, GitFacts
+from tempergraph.run.checks import CheckContext, GitFacts, normalise
 
 ROOT = Path(__file__).resolve().parents[1]
 load_package(ROOT)
@@ -82,7 +82,7 @@ def test_rgf_ac12_a_failure_on_another_source_is_environmental_and_names_what_ra
     assert not (repo / "other-ran.txt").exists()
     (finding,) = result.findings
     text = f"{finding.place} {finding.message}"
-    for part in ("diagram", BUILD, "installed", "lib/src", head):
+    for part in ("diagram", BUILD, "installed", "lib/src", head[:12]):
         assert part in text
     assert finding.place.startswith("diagram")
 
@@ -101,6 +101,23 @@ def test_rgf_ac12_a_failure_on_the_declared_source_or_with_no_source_is_a_plain_
     repo = _repo(tmp_path, _entry("diagram", command, python_path))
     result = _check(repo)
     assert result.result == "FAIL" and not result.environmental
+
+
+def test_rgf_b13_a_long_source_name_leaves_the_head_commit_and_build_in_the_finding_the_engine_keeps(
+        tmp_path: Path) -> None:
+    # RGF-AC12 (RGF-B13): the engine clips a finding's message to 200 characters; the commit and the build come first
+    long = "deep/" * 60 + "src"
+    repo = _repo(tmp_path, _failing(long))
+    head = _git(repo, "rev-parse", "HEAD").strip()
+    raw = _check(repo, GitFacts(head=head))
+    assert raw.environmental
+    kept, _ = normalise(raw)
+    (finding,) = kept.findings
+    assert len(raw.findings[0].message) > 200
+    assert len(finding.message) <= 200
+    assert head[:12] in finding.message and BUILD in finding.message
+    assert finding.message.index(head[:12]) < finding.message.index(long[:20])
+    assert "diagram" in finding.place
 
 
 def test_rgf_b13_a_check_context_without_git_reads_unknown_for_the_commit(tmp_path: Path) -> None:
