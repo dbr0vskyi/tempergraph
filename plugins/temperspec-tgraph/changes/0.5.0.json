@@ -24,7 +24,7 @@
       "detect": [],
       "migrate": {"action": "none", "reason": "the default `pull_request` keeps today's behaviour; a run that names no level ends as before"},
       "proof": [],
-      "note": "The setting `delivery` (`pull_request`, `push`, `commit`, `none`) chooses where the last stage ends, and the finalizer outcomes `committed` and `left` are new (DLV-B1 to DLV-B15)."
+      "note": "The setting `delivery` (`pull_request`, `push`, `commit`, `none`) chooses where the last stage ends; the level is chosen with `--set settings.delivery=<level>` on `run` or `resume`, and the finalizer outcomes `committed` and `left` are new (DLV-B1 to DLV-B15)."
     }
   ]
 }

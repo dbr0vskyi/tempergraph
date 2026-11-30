@@ -48,7 +48,7 @@ At level `pull_request` the last stage writes the description with no model: the
 
 ### Where a run ends
 
-The setting `delivery` chooses how far the last stage goes; give it with `--delivery <level>` or `--set settings.delivery=<level>` on `run` or `resume`. A value outside the four levels is refused before the run starts. The steps' own commits are the same at every level.
+The setting `delivery` chooses how far the last stage goes; give it with `--set settings.delivery=<level>` on `run` or `resume`. A value outside the four levels is refused before the run starts. The steps' own commits are the same at every level.
 
 | Level | The last stage | Outcome | Where the change is afterwards |
 |---|---|---|---|
@@ -102,6 +102,7 @@ Six skills serve the person outside a run; no step of a run loads one. The `task
 
 - Verification commands come from the repository's own `tempergraph.commands.json` (the engine's `@repository` commands; [spec](docs/specs/repository-commands.spec.md)). `prepare` writes it for a Python repository that has none, with `pytest`, `python -m pytest`, `python3 -m pytest`, `ruff check`, `ruff format --check` and `mypy`, and leaves an existing file as it is; a repository of another language declares its own commands there. Read-only `git` is always allowed. A command may be written `cd <folder> && <command>`, as a repository's `CLAUDE.md` often writes it, and runs in that folder.
 - No release step and no start from a work tracker.
+- A short argument of the workflow's own for a declared setting, and the chosen level in `status`, wait on a general engine capability (a declared setting carries its own option; `status` shows every declared setting's value); the need is written here first (engine ADR `the-engine-names-no-workflow`). Until then the level is chosen with `--set` and read on the run's `finalized` record.
 - The quick lane's limits are first values with no run behind them. A test carries its criterion as text; the check does not prove that the named test is the one the command ran.
 - The writing sessions of discovery and setup are briefed with what the reading sessions found through the engine's [VAL-B9](../tempergraph/docs/specs/step-values-and-template-keys.spec.md): a later template that names a key a map's step produces gets one line for each item, in list order. The need is written here first (engine ADR `the-engine-names-no-workflow`). Two subjects before reading sessions start, and three at a time, are first values with no measured run behind them. Each reading session has a judge session of its own, because the engine asks every model step for a judge; the judges of one gate stay one, and the open question is in [parallel-reading.spec.md](docs/specs/parallel-reading.spec.md).
 - At level `pull_request` the last stage needs a remote named `origin` and the `gh` command, at `push` the remote only, and at `commit` and `none` neither; without what its level needs the run still ends, with the branch and the steps to take by hand.
