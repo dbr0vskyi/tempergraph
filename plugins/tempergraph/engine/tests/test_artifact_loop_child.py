@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 import subprocess
@@ -314,10 +315,8 @@ def test_aln_ac15_a_watch_only_ticket_whose_read_recorded_an_escape_leaves_one_s
         {"thread_id": "demo/E-0", "number": 1, "changed": [], "task": "E-0"}])
     monkeypatch.setattr(escape, "record", lambda root, wf, thread, changed: [{"class": "fault", "lens": "escape"}])
     ex = standin("claude")
-    try:
+    with contextlib.suppress(Exception):  # the later judge steps of the stand-in are not under test
         w.run(ex)
-    except Exception:  # noqa: BLE001 - the later judge steps of the stand-in are not under test
-        pass
     assert [r["reason"] for r in w.records("artifact_review_skipped")] == ["watch_only"]
     assert not w.records("artifact_review_done")
 
