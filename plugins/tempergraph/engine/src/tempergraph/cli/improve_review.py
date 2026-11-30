@@ -64,6 +64,12 @@ def _text(doc: dict[str, Any]) -> str:
                 std = o.get("standard")
                 if isinstance(std, dict):
                     cites.append(f"{std.get('file')}:{std.get('line')}")
+                pr = o.get("prompt")
+                if isinstance(pr, dict):
+                    cites.append(f"{pr.get('unit')}:{pr.get('line')}")
+                rq = o.get("request")
+                if isinstance(rq, dict):
+                    cites.append(f"request:{rq.get('line')}")
                 lines.append(f"  {o.get('category')} remedy {o.get('remedy_class')} cites {', '.join(cites)}"
                              f" criterion {o.get('criterion')}: {o.get('note') or ''}")
     for r in doc.get("rows") or []:

@@ -520,7 +520,8 @@ def test_aln_ac9_the_record_holds_no_note_and_the_evidence_file_holds_it(tmp_pat
     assert rec["cost_usd"] == pytest.approx(0.07) and rec["reported"] is True
     assert [o["check"] for o in rec["observations"]] == ["kept", "unsupported"]
     for o in rec["observations"]:
-        assert set(o) == {"category", "remedy_class", "confidence", "check", "files", "criterion"}
+        assert set(o) == {"category", "remedy_class", "confidence", "check", "files", "criterion", "unit"}
+        assert o["unit"] is None
     assert rec["observations"][0]["files"] == ["docs/style.md", "out/a.txt"]
     doc = json.loads(w.evidence.read_text())
     assert doc["schema_version"] == 1 and doc["thread"] == "demo/E-1"
@@ -530,6 +531,7 @@ def test_aln_ac9_the_record_holds_no_note_and_the_evidence_file_holds_it(tmp_pat
     assert doc["observations"][0]["note"].startswith(NOTEWORD) and doc["observations"][0]["diff"] == [
         {"file": "out/a.txt", "line": 2}]
     assert doc["observations"][0]["standard"] == {"file": "docs/style.md", "line": 1}
+    assert doc["observations"][0]["prompt"] is None and doc["observations"][0]["request"] is None
     for f in (w.loop, w.root / "ledger.jsonl", findings_path(w.root, "demo", "E-1")):
         assert not f.exists() or NOTEWORD not in f.read_text()
     assert NOTEWORD not in json.dumps(w.loop_row())
@@ -569,6 +571,42 @@ def test_aln_ac3_the_writers_are_found_over_the_whole_diff_and_each_part_left_ou
     w.run(ex2)
     doc = json.loads(w.evidence.read_text())
     assert doc["left_out"] == {"diff": ["out/a.txt"], "prompts": ["draft"], "standards": ["docs/style.md"]}
+
+
+def gap_obs(**kw: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {"category": "prompt_gap", "remedy_class": "prompt", "confidence": 0.7, "diff": [],
+                            "prompt": {"unit": "draft", "line": 2},
+                            "standard": {"file": "docs/style.md", "line": 2}, "request": None, "criterion": None,
+                            "note": f"{NOTEWORD} the prompt never asks for rule two"}
+    base.update(kw)
+    return base
+
+
+def test_aln_ac14_a_prompt_gap_is_kept_once_and_the_bad_ones_are_unsupported_and_nothing_is_filed(
+        tmp_path: Path) -> None:
+    # ALN-AC14, ALN-AC9 (the record), ALN-AC11 (files nothing), ALN-AC8 (one session)
+    w = World(tmp_path, "P-2")
+    _wrote(w)
+    w.ticket["artifact"]["prompts"] = {"draft": {"kind": "text", "text": "write the notes\nbe brief\nsign off"}}
+    scripted = [gap_obs(), gap_obs(prompt={"unit": "draft", "line": 4}), gap_obs(prompt={"unit": "ghost", "line": 1}),
+                gap_obs(remedy_class="lessons"), gap_obs(standard=None, request={"line": 1})]
+    host = Recording()
+    ex = standin("claude", judges=[reply(*scripted)])
+    w.run(ex, host)
+    assert len(ex.calls) == 1
+    (rec,) = w.artifact_records()
+    assert rec["kind"] == "artifact_review_done" and rec["kept"] == 2
+    assert [o["check"] for o in rec["observations"]] == ["kept", "unsupported", "unsupported", "unsupported", "kept"]
+    first = rec["observations"][0]
+    assert first["category"] == "prompt_gap" and first["remedy_class"] == "prompt" and first["unit"] == "draft"
+    assert first["files"] == ["docs/style.md"] and "note" not in first
+    assert rec["observations"][2]["unit"] == "ghost"
+    doc = json.loads(w.evidence.read_text())
+    assert doc["observations"][0]["note"].startswith(NOTEWORD)
+    assert doc["observations"][0]["prompt"] == {"unit": "draft", "line": 2} and doc["observations"][0]["request"] is None
+    assert doc["observations"][4]["request"] == {"line": 1}
+    assert NOTEWORD not in w.loop.read_text()
+    assert not {"create", "comment", "reopen", "create_draft_pr"} & set(host.calls)
 
 
 def test_aln_ac9_a_canary_in_the_request_a_standard_and_a_diff_stays_out_of_the_four_files(tmp_path: Path) -> None:
@@ -740,6 +778,23 @@ def test_aln_ac12_show_lists_the_kept_observations_and_the_unsupported_count(rep
     assert code == 0 and "artifact review" in text and "second note" in text and "1 unsupported" in text
     assert "output_below_standard" in text and "docs/style.md:1" in text and "c-file" in text
     assert "out/a.txt:2" in text
+
+
+def test_aln_ac12_show_prints_a_kept_prompt_gaps_unit_and_lines_with_the_other_citations(repo: Path) -> None:
+    from .test_cli import cli
+
+    root, log = _shown_thread(repo, "V-6")
+    gap = _full(category="prompt_gap", diff=[], prompt={"unit": "draft", "line": 2}, request={"line": 1},
+                note="gap note")
+    _evidence(root, "V-6", [gap])
+    _append(log, _done([{"category": "prompt_gap", "remedy_class": "prompt", "confidence": 0.8, "check": "kept",
+                         "files": ["docs/style.md"], "criterion": None, "unit": "draft"}]))
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-6", "--json")
+    (o,) = doc["artifact"]["observations"]
+    assert code == 0 and o["prompt"] == {"unit": "draft", "line": 2} and o["request"] == {"line": 1}
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-6")
+    assert code == 0 and "prompt_gap" in text and "draft:2" in text and "request:1" in text
+    assert "docs/style.md:1" in text and "gap note" in text
 
 
 def test_aln_ac12_show_lists_a_skipped_or_a_failed_record(repo: Path) -> None:
