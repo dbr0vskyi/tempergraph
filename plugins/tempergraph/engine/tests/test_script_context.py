@@ -60,7 +60,7 @@ def merge_script(ctx: Any) -> dict[str, str]:
     (repo / "from-base.txt").write_text("base\n", encoding="utf-8")
     for args in (["add", "from-base.txt"], ["commit", "-q", "-m", "base moves"]):
         subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
-    subprocess.run(["git", "merge", "-q", "--no-edit", "main"], cwd=ctx.workdir, check=True, capture_output=True)
+    subprocess.run(["git", "merge", "-q", "--no-ff", "--no-edit", "main"], cwd=ctx.workdir, check=True, capture_output=True)
     return {}
 
 
