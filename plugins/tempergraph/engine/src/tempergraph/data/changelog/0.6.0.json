@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.6.0",
+  "entries": [
+    {
+      "id": "E0.6.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "artifact review reads the writers' prompts and names a prompt_gap",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "The artifact review reads the prompts the writers were given and can name a `prompt_gap`, a finding whose remedy is a change to a prompt (ALN-B9)."
+    }
+  ]
+}
