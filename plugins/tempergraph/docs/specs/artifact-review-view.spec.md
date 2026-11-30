@@ -1,0 +1,83 @@
+# Artifact review view
+
+## Purpose
+
+What the artifact reviewer reads: one view of a run's request, outcome statement, declared standard files, the prompt of each unit that wrote the run's output, gate criteria and diff. It is built with no model, scrubbed, datamarked and fenced like the untrusted parts of a session review's view, cut a whole part at a time to the review's input cap, and its diff is taken from the run's own base.
+
+## Depends on
+
+- `session-review.spec.md`: the input cap of a review's view and the treatment of untrusted text in it (SRV-B17)
+- `security.spec.md`: scrubbing (SEC-B8)
+- `run-outcome.spec.md`: the outcome statement (OUT-B8)
+- `workflow-package.spec.md`: the files a package declares in `step_files` (PKG-B13); a prompt as a package file or inline text (PKG-B19)
+- `prompt-rendering.spec.md`: the default prompt (PRM-B7)
+- `session-contract.spec.md`: the statuses a judgement gives a criterion (SSN-B8)
+- `self-improvement.spec.md`: the units that wrote a file (SIL-B33)
+- `workspace-and-concurrency.spec.md`: the run's own base (WSP-B23)
+- `finalizer-contract.spec.md`: the commit recorded as the end of a run's branch (FIN-B11)
+- Outside: git, for the files and lines that differ between two commits
+
+## Does not own
+
+- When the artifact review runs, what the reviewer answers and how an observation is checked and recorded: `artifact-lens.spec.md`
+- The files a run wrote that a person's follow-up commits changed: `pull-request-read.spec.md`
+- What a package declares in `step_files` and how a prompt is declared: `workflow-package.spec.md`
+
+## Behaviours
+
+### ALN-B3 The view holds the request, the standards, the writers' prompts, the criteria and the diff
+
+WHEN the artifact review starts THE engine SHALL build, with no model call, a view of the run's request with line numbers, the outcome statement of its workflow (OUT-B8), each declared standard file, a file its package declares in `step_files` (PKG-B13), with line numbers, the prompt of each writer (ALN-B25), each criterion of the workflow's gates with its id, statement and recorded status (ALN-B5), and the diff of the run (ALN-B27) with file names and new line numbers.
+
+- GIVEN a run with two declared standard files, three gate criteria, two writers and a diff of two files WHEN the view is built THEN it holds the request and both standard files with line numbers, the outcome statement, two prompts, the three criteria and the diff of both files with their names and new line numbers
+- GIVEN a package that declares no `step_files` WHEN the view is built THEN it holds no standard file and still holds every other part
+
+### ALN-B4 Every part is scrubbed, datamarked and fenced
+
+WHEN the view is built THE engine SHALL scrub (SEC-B8), datamark and fence every part of it by one random boundary token per review, as SRV-B17 does for the untrusted parts of a session's view.
+
+- GIVEN a string that matches an API key pattern in a diffed file WHEN the view is built THEN the view holds the scrubber's replacement and not the string
+- GIVEN a line of a standard file or of a writer's prompt that tells the reader to ignore its instructions WHEN the view is built THEN the line is inside a fenced part and every line of that part is datamarked
+
+### ALN-B5 A criterion shows the status the run recorded
+
+WHEN the view lists a criterion THE engine SHALL show the status that the last judgement of its gate in the run recorded for it (`MET`, `PARTIAL`, `UNMET`, `N/A` or `UNVERIFIABLE`, SSN-B8), and `not_judged` when no judgement of the run graded it.
+
+- GIVEN a gate whose first judgement graded criterion `a` as `UNMET` and whose last graded it as `MET` WHEN the view lists `a` THEN its status is `MET`
+- GIVEN a gate that no judgement of the run reached WHEN the view lists its criteria THEN each shows `not_judged`
+
+### ALN-B6 The view is cut a whole part at a time
+
+WHEN the view would pass `review.max_input_tokens` (SRV-B17) THE engine SHALL leave out whole parts until the view fits or no part is left to leave out, the diff files first, then the writers' prompts, then the declared standard files, the part that takes the most characters of the view first within each kind, and name each part left out in the view under a list for its kind.
+
+- GIVEN a diff of three files, one of which alone brings the view over the cap WHEN the view is built THEN that file is left out and named under the diff files, and the other two files, every prompt and every standard file are in
+- GIVEN a view with no diff file and two writers' prompts that fits once the longer prompt is left out WHEN the view is built THEN that prompt is left out and named under the prompts and the other prompt is in
+- GIVEN a view whose one declared standard file alone is over the cap and that holds no diff file and no prompt WHEN the view is built THEN that file is left out and named under the standard files and the view fits
+
+### ALN-B25 A writer's prompt is in the view
+
+WHEN the view is built THE engine SHALL hold, for each writer, a unit whose step sessions, retries included, wrote a file of the diff (SIL-B33), one part that names the unit and holds its prompt text as the workflow declares it (PKG-B19), with line numbers, and no part for a unit that is not a writer.
+
+- GIVEN three step units of which two wrote a file of the diff WHEN the view is built THEN it holds the prompt of each of those two, with its unit's name and line numbers, and none of the third
+- GIVEN a unit that wrote only files that are not in the diff WHEN the view is built THEN the view holds no prompt of that unit
+
+### ALN-B26 A prompt the view cannot show is named with no text
+
+WHEN the prompt of a writer is the engine's default (PRM-B7) or its text cannot be read THE engine SHALL name the unit in the view with no prompt text, so that the view holds no line of that prompt.
+
+- GIVEN a writer whose step declares the default prompt WHEN the view is built THEN the view names the unit and holds no prompt text for it
+- GIVEN a writer whose prompt file is not in its package folder WHEN the view is built THEN the view names the unit and holds no prompt text for it
+
+### ALN-B27 The diff starts at the run's own base
+
+WHEN the view takes the diff of a run THE engine SHALL take the files that differ between the run's own base and the commit recorded as the end of its branch (FIN-B11), the own base (WSP-B23) being measured with that end commit as the run's head, so that a file only the base branch changed is not in the diff.
+
+- GIVEN a run whose branch merged the head of its base branch, which had changed a file the run never touched WHEN the view is built THEN the diff holds no line of that file
+- GIVEN a run that merged nothing WHEN the view is built THEN the diff holds the files that differ between the commit its branch started from and its end commit
+
+## Acceptance criteria
+
+- ALN-AC2 (ALN-B3, ALN-B4, ALN-B5): The view of a fixture run holds the request with line numbers, the outcome statement, each declared standard file with line numbers, the prompt of each writer with its unit's name and line numbers, each gate criterion with its id, statement and recorded status (`not_judged` for a gate no judgement of the run reached) and the diff with file names and new line numbers, a string that matches an API key pattern in any of them is replaced, and every part is datamarked and fenced
+- ALN-AC3 (ALN-B6): A fixture view over `review.max_input_tokens` leaves out whole diff files, the one that takes up the most of the view first, then whole prompts and then whole standard files in the same order, until it fits, and names each part left out in the view under a list for its kind; a fixture whose one standard file alone is over the cap gives a view within the cap that names that file, and a view that fits leaves out and names none
+- ALN-AC16 (ALN-B25, ALN-B26): A fixture run of three step units, two of which wrote a file of the diff, gives a view with two prompt parts, each with its unit's name and line numbers, and none for the third; a writer whose prompt is the default and a writer whose prompt file is not in the package folder are each named in the view with no prompt text
+- ALN-AC17 (ALN-B27): A fixture run whose branch merged the head of its base branch, after the base branch changed a file the run did not touch, gives a view whose diff holds no line of that file, and a fixture run that merged nothing gives the diff of the files that differ between the commit its branch started from and its end commit
