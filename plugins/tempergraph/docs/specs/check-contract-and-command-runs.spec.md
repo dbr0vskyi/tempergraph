@@ -87,7 +87,7 @@ WHEN `run` is called with `at_base=True` and the run has no base commit, or the 
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base from the same visit of the same unit with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, the base commit, the unit and the visit and never of the workspace's head, status or files, and SHALL never store a run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`.
+WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base from the same visit of the same unit with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path`, the base commit, the unit and the visit and never of the workspace's head, status or files, and SHALL never store a run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`.
 
 - GIVEN a run at the base in attempt 1 of a visit WHEN attempt 2 of the same visit asks for the same command at the base after a file of the workspace changed THEN no process starts and the run is `reused: true`
 - GIVEN the same command asked for at the base in the next visit of the unit WHEN the check runs THEN it starts again
