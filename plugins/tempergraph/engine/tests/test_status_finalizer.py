@@ -7,13 +7,15 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.constants import ExitCode
+from tempergraph.contracts import SettingDecl
+from tempergraph.executors.standins import standin
 from tempergraph.durability.status import status
 from tempergraph.run.finalize import FinalizerResult
 from tempergraph.store.layout import state_root_path
 
 from .conftest import hash_tree
 from .test_finalizer_outcomes import PR, happy, raises, skips, skips_quietly, spec_with
-from .test_run import go, records
+from .test_run import DRAFT, REVIEW, go, judge, records, verdict_block
 
 
 def opens(ctx: Any) -> FinalizerResult:
@@ -58,3 +60,57 @@ def test_dur_ac7_status_rows_carry_the_finalizer_only_when_steps_remain(repo: Pa
         for key in FIELDS:
             assert key in row, (row["thread_id"], key)
         assert row["workflow"] == "demo" and row["exit_code"] == 0
+
+
+LEVELS = SettingDecl(kind="choice", default="alpha", choices=("alpha", "beta"), meaning="A level of the fixture")
+
+
+def delivery_spec(fn: Any, *, declared: bool = True) -> Any:
+    return spec_with(fn, **({"settings": {"delivery": LEVELS}} if declared else {}))
+
+
+def one_row(repo: Path, spec: Any, task: str) -> dict[str, Any]:
+    root = state_root_path(repo)
+    before = hash_tree(root)
+    rows = status(root, {"demo": spec})["threads"]
+    assert hash_tree(root) == before  # status wrote nothing
+    return next(r for r in rows if r["thread_id"] == f"demo/{task}")
+
+
+def test_dur_ac19_a_paused_run_shows_its_level_and_no_outcome(repo: Path) -> None:  # DUR-AC19, DUR-B19, AC 11
+    spec = delivery_spec(opens)
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, ex, spec, task="D-1").exit_code is ExitCode.PAUSED
+    row = one_row(repo, spec, "D-1")
+    assert row["state"] == "paused" and row["delivery"] == {"level": "alpha"}
+
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, ex, spec, task="D-2", flags={"settings.delivery": "beta"}).exit_code is ExitCode.PAUSED
+    assert one_row(repo, spec, "D-2")["delivery"] == {"level": "beta"}
+
+
+def test_dur_ac19_a_finished_run_shows_level_outcome_and_reason(repo: Path) -> None:  # DUR-AC19, DUR-B19, AC 11
+    for task, fn, outcome, reason in (("F-1", opens, "opened", "published"), ("F-2", skips, "skipped", "no origin"),
+                                      ("F-3", raises, "error", None)):
+        out = go(repo, happy(), delivery_spec(fn), task=task, flags={"settings.delivery": "beta"})
+        assert out.exit_code is ExitCode.FINISHED, out.message
+        d = one_row(repo, delivery_spec(fn), task)["delivery"]
+        assert d["level"] == "beta" and d["outcome"] == outcome and "reason" in d
+        if reason:
+            assert d["reason"] == reason
+    assert "finalizer" not in one_row(repo, delivery_spec(opens), "F-1")
+
+
+def test_dur_ac19_a_workflow_without_the_setting_shows_no_delivery(repo: Path) -> None:  # DUR-AC19, DUR-B20, AC 11
+    assert go(repo, happy(), delivery_spec(opens, declared=False), task="N-1").exit_code is ExitCode.FINISHED
+    assert "delivery" not in one_row(repo, delivery_spec(opens, declared=False), "N-1")
+
+
+def test_dur_ac20_finalizer_keeps_its_rule_beside_delivery(repo: Path) -> None:  # DUR-AC20, DUR-B20, AC 11
+    cases = {"A-1": (skips, True), "A-2": (raises, True), "A-3": (opens, False), "A-4": (skips_quietly, False)}
+    for task, (fn, _) in cases.items():
+        assert go(repo, happy(), delivery_spec(fn), task=task).exit_code is ExitCode.FINISHED
+    for task, (fn, has_finalizer) in cases.items():
+        row = one_row(repo, delivery_spec(fn), task)
+        assert ("finalizer" in row) is has_finalizer, task
+        assert row["delivery"]["level"] == "alpha" and row["delivery"]["outcome"] and "reason" in row["delivery"]
