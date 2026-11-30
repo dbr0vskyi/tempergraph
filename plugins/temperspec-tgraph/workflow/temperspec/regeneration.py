@@ -26,6 +26,7 @@ RAN = "ts-rgn-ran"
 PASSED = "ts-rgn-passed"
 TIMEOUT_S =600.0  # RGF-B8: a command that has not finished by then is ended
 TAIL_LINES = 40
+NOT_REPORTED = "not reported"  # RGN-B20: what a row holds for an engine or source the command did not report
 
 
 class DeclarationError(Exception):
@@ -182,11 +183,12 @@ def _run_one(ctx: Any, r: Regeneration) -> dict[str, Any]:
     """Start one command through the engine's command runner, which the context gives (SEC-B5): its words as a list,
     no shell, refused for a shell metacharacter, an absolute path or a parent path. The command is its own allow-list,
     so nothing but the declaration names a command (RGN-B16)."""
-    row: dict[str, Any] = {"name": r.name, "command": r.command, "state": "passed", "exit_code": None, "tail": ""}
+    row: dict[str, Any] = {"name": r.name, "command": r.command, "state": "passed", "exit_code": None, "tail": "",
+                           "engine": NOT_REPORTED, "source": NOT_REPORTED, "python_path": list(r.python_path)}
     ctx.allow = (r.command,)
     ctx.out_dir = Path(ctx.workdir) / STATE
     ctx.deadline_at = time.monotonic() + TIMEOUT_S
-    done = ctx.run(r.command, timeout_s=TIMEOUT_S)
+    done = ctx.run(r.command, timeout_s=TIMEOUT_S, python_path=list(r.python_path))
     refused = (done.extra or {}).get("refused")
     if refused:
         return {**row, "state": "refused", "tail": str(refused)}
@@ -195,13 +197,18 @@ def _run_one(ctx: Any, r: Regeneration) -> dict[str, Any]:
         row["state"] = "timeout"
     elif done.not_started or done.exit_code is None:
         row["state"] = "not_started"
-    elif done.exit_code < 0:
-        row["state"] = "signal"
-    elif done.exit_code != 0:
-        row["state"] = "failed"
+    else:
         report = _report_of(_output(done))  # the tail keeps 40 lines; an engine report is longer (RGF-B3)
         if report is not None:
-            row["report"] = report
+            for key in ("engine", "source"):
+                if isinstance(report.get(key), str) and report[key]:
+                    row[key] = report[key]
+        if done.exit_code < 0:
+            row["state"] = "signal"
+        elif done.exit_code != 0:
+            row["state"] = "failed"
+            if report is not None:
+                row["report"] = report
     return row
 
 
