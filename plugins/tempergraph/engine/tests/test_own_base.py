@@ -101,6 +101,52 @@ def test_wsp_ac32_a_start_commit_that_is_not_an_ancestor_of_the_merge_base(repo:
     assert list(facts.changed_paths) == gitmod.changed_paths(work, tip)
 
 
+def test_wsp_ac35_a_base_branch_that_holds_the_runs_work_is_not_the_own_base(repo: Path, tmp_path: Path) -> None:
+    # WSP-AC35: the measure never leaves out a commit of the run
+    work, base = _run_branch(repo, tmp_path)
+    _commit(work, "r1.txt")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "merge the run", "tg/run")  # the base branch takes the run's work
+    held = git_facts(work, base, "main")
+    assert held is not None and held.own_base == base and "r1.txt" in held.changed_paths
+    _commit(repo, "b1.txt")
+    _commit(work, "r2.txt")
+    _merge(work)  # the merge base is now a commit that holds r1.txt
+    facts = git_facts(work, base, "main")
+    assert facts is not None and facts.own_base == base
+    assert {"r1.txt", "r2.txt"} <= set(facts.changed_paths)
+
+
+def test_wsp_ac35_a_base_branch_moved_to_the_runs_head_is_not_the_own_base(repo: Path, tmp_path: Path) -> None:
+    # WSP-AC35
+    work, base = _run_branch(repo, tmp_path)
+    _commit(work, "r1.txt")
+    _git(repo, "checkout", "-q", "--detach")
+    _git(repo, "branch", "-f", "main", "tg/run")
+    facts = git_facts(work, base, "main")
+    assert facts is not None and facts.own_base == base and "r1.txt" in facts.changed_paths
+
+
+def test_wsp_ac35_a_rebased_run_is_measured_from_its_start_commit(repo: Path, tmp_path: Path) -> None:
+    # WSP-AC35: after a rebase the run's line passes through the base branch's commits
+    work, base = _run_branch(repo, tmp_path)
+    _commit(work, "r1.txt")
+    _commit(repo, "b1.txt")
+    _git(work, "rebase", "-q", "main")
+    facts = git_facts(work, base, "main")
+    assert facts is not None and facts.own_base == base and "r1.txt" in facts.changed_paths
+
+
+def test_wsp_ac35_a_second_merge_moves_the_own_base_to_the_head_merged_last(repo: Path, tmp_path: Path) -> None:
+    # WSP-AC35
+    work, base, _first = _merged(repo, tmp_path)
+    second = _commit(repo, "b4.txt")
+    _commit(work, "r3.txt")
+    _merge(work)
+    facts = git_facts(work, base, "main")
+    assert facts is not None and facts.own_base == second
+    assert sorted(facts.changed_paths) == ["r1.txt", "r2.txt", "r3.txt"]
+
+
 def test_wsp_ac32_a_merge_base_git_cannot_compute_gives_the_start_commit(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # WSP-AC32, AC 2

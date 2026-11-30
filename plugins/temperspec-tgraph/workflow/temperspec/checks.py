@@ -2135,10 +2135,13 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
     candidates = unnamed & alone
     if candidates:
         was: set[str] = set()
-        for f in ctx.git.changed_paths:
+        own = routing.own_base(ctx.git)
+        # without rename detection, so a test file the run renamed is read under the name it had at the own base
+        named = _git_lines(ctx, f"git diff --name-only --no-renames {own}") or []
+        for f in dict.fromkeys([*ctx.git.changed_paths, *named]):
             if not (_is_test(f) and not f.endswith(".md")) or set(Path(f).parts) & SKIP_DIRS:
                 continue
-            text = _at_ref(ctx, routing.own_base(ctx.git), f) or ""
+            text = _at_ref(ctx, own, f) or ""
             was |= {c for c in fmt.linked_ids(text) & candidates if not fmt.carried(text, c)[1]}
         gap = sorted(c for c in candidates if c not in was)
     lost = sorted(unnamed - set(gap))[:12]

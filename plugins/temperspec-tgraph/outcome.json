@@ -2008,7 +2008,7 @@
     "The triage check given no conversation value reads no sort: the engine's fixture rung gives a check no settings, so ts-tri-owner is not applicable to each triage fixture, and the cases of `never`, `blocking` and `always` are proved by the package's tests.",
     "Two subjects start reading sessions and three run at a time; both are first values with no measured run behind them, and the judges of one gate stay one, each reading gate having a judge of its own (spec parallel-reading, its open questions).",
     "The eleven categories of the uncertainty scan, the three impacts and the five routes are first values with no measured run behind them; ts-tri-uncertain is a warning until runs show how often its judge and the owner agree (research note spec-decision-and-discovery-formats).",
-    "The run's own base is the merge base of the branch head and the base branch's head when the start commit is that merge base or an ancestor of it, and the start commit otherwise; the engine gives it as `git.own_base`, and an engine that gives none leaves the checks reading `git.base`, so a run that merged its base branch is measured as before."
+    "The run's own base is the merge base of the branch head and the base branch's head when the start commit is that merge base or an ancestor of it and the merge base holds no commit of the run's own line, and the start commit otherwise; the engine gives it as `git.own_base`, and an engine that gives none leaves the checks reading `git.base`, so a run that merged its base branch is measured as before."
   ],
   "revisions": [
     {

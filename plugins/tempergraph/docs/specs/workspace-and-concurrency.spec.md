@@ -150,11 +150,12 @@ WHEN a run outside git needs a workspace fingerprint THE engine SHALL take the f
 
 ### WSP-B23 The run's own base
 
-WHEN a check's context is built in a git repository THE engine SHALL set `git.own_base`, the commit from which what the run itself changed is measured, to the merge base of `git.head` and `git.base_head` ([CHK-B22](check-contract-and-command-runs.spec.md)) when `git.base` is that merge base or an ancestor of it, and to `git.base` in every other case.
+WHEN a check's context is built in a git repository THE engine SHALL set `git.own_base`, the commit from which what the run itself changed is measured, to the merge base of `git.head` and `git.base_head` ([CHK-B22](check-contract-and-command-runs.spec.md)) when `git.base` is that merge base or an ancestor of it and the merge base holds no commit of the run's own line (the first-parent line from `git.head` back to `git.base`), and to `git.base` in every other case, so that no commit of the run is left out of the measure.
 
 - GIVEN a run whose branch merged the head of its base branch, commit M, and a base branch that has since gained commit N WHEN a check runs THEN `git.own_base` is M, `git.base_head` is N and `git.base` is the run's base commit
 - GIVEN a run that merged nothing, whether its base branch has gained commits or not WHEN a check runs THEN `git.own_base` equals `git.base`
 - GIVEN a run whose base commit is not an ancestor of the merge base of its head and its base branch's head WHEN a check runs THEN `git.own_base` equals `git.base`
+- GIVEN a base branch that took the run's commits, by a merge of the run's branch into it, a rebase of the run's branch onto it or a moved ref WHEN a check runs THEN `git.own_base` equals `git.base`
 
 ### WSP-B24 Changed paths are measured from the run's own base
 
@@ -231,3 +232,4 @@ WHEN a workflow or a verb needs git outside a repository THE engine SHALL refuse
 - WSP-AC32 (WSP-B23, WSP-B17): `git.own_base` equals `git.base` for a run that merged nothing, for a run with no base branch, for a base branch that no ref names and for a base commit that is not an ancestor of the merge base of the run's head and the base branch's head; outside git a check's `git` is none and its `changed_paths` are the manifest's
 - WSP-AC33 (WSP-B24): After the merge of WSP-AC30, `git.changed_paths` holds the paths of the files the run changed and none of the paths of the files that only the base branch changed
 - WSP-AC34 (WSP-B24): After a merge, a file that the run and the base branch both changed is in `git.changed_paths` when the workspace's file differs from the file at `git.own_base` and is not when the two are the same; an uncommitted edit and an untracked file of the run are in it; and with no merge it holds the paths that differ from `git.base`
+- WSP-AC35 (WSP-B23): `git.own_base` equals `git.base`, and `git.changed_paths` holds the run's committed files, when the base branch merged the run's branch (also after the run then merged the base branch), when the base branch's ref was moved to the run's head, and after a rebase of the run's branch onto the base branch; after two merges of the base branch into the run's branch `git.own_base` is the head merged last

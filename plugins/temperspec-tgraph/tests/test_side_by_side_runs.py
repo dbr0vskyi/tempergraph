@@ -477,3 +477,15 @@ def test_sbs_ac12_the_facts_carry_every_id_whole_within_the_limit_and_the_findin
     ids = [i for k in keys for i in res.facts[k].split()]
     assert sorted(ids) == sorted(f"SP-AC{n}" for n in range(1, count + 1))
     assert len([f for f in res.findings if f.criterion == "ts-traced"]) == 12
+
+
+def test_sbs_ac12_a_test_file_the_run_renamed_while_dropping_the_id_still_fails(tmp_path: Path) -> None:  # SBS-AC12, AC 9
+    body = "".join(f"def test_{n}(): ...\n" for n in range(30))
+    root, base = _sp_repo(tmp_path, _sp_spec(), {"tests/test_a.py": "# SP-AC2\n# SP-AC4\n" + body})
+    _write(root, SP, _sp_spec(words={2: "new thing"}))
+    _git(root, "mv", "tests/test_a.py", "tests/test_b.py")
+    _write(root, "tests/test_b.py", "# SP-AC4\n" + body)  # the naming of SP-AC2 went with the old name
+    _commit(root, "run")
+    _, got = _traced(root, base)
+    assert [f.message.split()[0] for f in got if f.status == "fail"] == ["SP-AC2"]
+    assert not [f for f in got if f.status == "maybe"]
