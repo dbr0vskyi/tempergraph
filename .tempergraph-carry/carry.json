@@ -6,24 +6,20 @@
   "workflow": "temperspec",
   "task_id": "i124b",
   "workflow_version": "0.5.0+9c351558e562",
-  "seq": 273,
-  "lease": {
-    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
-    "process": 3738104,
-    "since": "2026-11-30T18:45:47.812Z"
-  },
-  "pushed_at": "2026-11-30T18:45:49.295Z",
+  "seq": 285,
+  "lease": null,
+  "pushed_at": "2026-11-30T18:45:55.883Z",
   "scrubbed": {},
   "files": {
-    "checkpoint.sqlite": "30ec5f36be1b20b92a2e50ea107fd0bf5da275040c3b1927af61fdde91cd3618",
-    "ledger.jsonl": "5825ce8d620bdd5c0ccef4fcd21cc7c1a132ad129efd63d7d37f0d9eb9a70367",
+    "checkpoint.sqlite": "c77f8d88f8fab0ff8a2a539ebeaef7754d6075489c71bfffdbc724d10cc36cad",
+    "ledger.jsonl": "27507a7cc2de189b5bac48a4c7fbe7ba0132da38de9e2eb90e6bca8fd00748bd",
     "run/command_runs.jsonl": "1df18f6acfbd54d034b8c69029bed60c2e8112d99e71e93e68154c4ac1b4512f",
-    "run/engine.json": "c28c8cd73d450ece95c3145855382d33f4b89485c7550592a742b93e0ed3a144",
+    "run/engine.json": "e0c11e80beed2f1354df2fb08fd03f61669655819b50ce80e8e689d0793331a0",
     "run/evidence/record.json": "eb991bfc38279fd85b263df1e82125dbaaf7d558181223adcb58e9acdd9c555a",
-    "run/exit.json": "1173a272e01382d33b5289cbac3870bac0ed976e0deeae165e502e062bd9bfc3",
-    "run/findings.json": "1b38f38db098d10211c12dbc348bdce2b40bb630a604a69e53507855e438f966",
+    "run/exit.json": "805aef8f5b03f365fbe70f5243b8ef3c49e2f7ccabcd5acd5386abc5d7643f7d",
+    "run/findings.json": "d50ab5315948c1acbb4a3da8ba5d9125d825e7a482492369934635869576cfd8",
     "run/pause-workspace.json": "223e716338fdb1aedcf353b11903353d237f7f21ee70a082c4d6ff2b46f06654",
-    "run/run.jsonl": "af2d5d0cd20abe03b2bb52fe517eac664d93485b7f5c5e5a1a73ec14b47992bd",
+    "run/run.jsonl": "d7ca746f3b76faea107f0e0cc75d3cc758ddc7d3e603bc0c8a67b40ed1af9355",
     "run/sessions/code.1.step/activity.jsonl": "989337280dc29440a73711ed70426c0b0c9a932eb19a0ba276dca801e6cdc26d",
     "run/sessions/code.1.step/digest.json": "265be72e99d2dcc28a687f9ab1935f1ac2b386458bbefeafa4ab6401ff3a3c8a",
     "run/sessions/code.1.step/meta.json": "8d382f41cd9ad99eb5212395049bdfaea7c96a40c2d13e05a44dbeb9c6eb8d8e",
@@ -162,6 +158,6 @@
     "run/sessions/triage.1.step/activity.jsonl": "aecedf5ea30f623108f819cbdab50283f95a12339914f58d39445486221201be",
     "run/sessions/triage.1.step/digest.json": "824fabd8b5c9dd0b2b5b0eeab4425558d38f415c736cf2488afc033e861ffe65",
     "run/sessions/triage.1.step/meta.json": "a16fa754b9ec9db9afd0f107f7f4625dfd273a8154f9cae9fc52d0d7550a8d9c",
-    "workspace.json": "6b22e25c141ce04eb3023de9dafce5753bea2f7823fc85a095de9e04d6e05224"
+    "workspace.json": "5f27caa2bbbb08c27a7dc49ec0721621aa5ec222f2a8fbdd699248cabd098c13"
   }
 }
