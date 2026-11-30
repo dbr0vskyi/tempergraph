@@ -267,7 +267,7 @@ def _criteria_of(node: Any) -> list[dict[str, Any]]:
 def test_ac17_the_outcome_record_holds_revision_32_and_the_spec_texts() -> None:
     o = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
     entry = next(r for r in o["revisions"] if r["revision"] == 32)
-    assert o["revision"] == 32 and entry["origin"] == "authored" and "issue 83" in entry["note"]
+    assert o["revision"] >= 32 and entry["origin"] == "authored" and "issue 83" in entry["note"]
     assert entry["at"] > next(r for r in o["revisions"] if r["revision"] == 31)["at"]
     criteria = _criteria_of(o)
     ids = [c["id"] for c in criteria]
@@ -917,6 +917,27 @@ def test_the_description_lists_the_findings_that_block_nothing(tmp_path: Path) -
     assert head not in summary.build(_Summary(tmp_path, {}, {}))
 
 
+def test_the_description_lists_the_existing_gaps_of_the_last_outcome_result(tmp_path: Path) -> None:
+    # PRD-AC10 (AC 10)
+    (tmp_path / "note.md").write_text("## Acceptance criteria\n\n1. One\n")
+    (tmp_path / "report.md").write_text("## Verification\n\n- `pytest`: passed\n")
+
+    def described(facts: dict[str, dict[str, str]]) -> list[str]:
+        ctx = _Summary(tmp_path, {}, {"git diff --name-only": "src/a.py\n"})
+        ctx.facts = facts
+        return summary.build(ctx).splitlines()
+
+    # the facts are the last result's: SES-AC3 is reported twice and sits on the line once, in sorted order
+    lines = described({"outcome": {"existing-gaps-1": "SES-AC3 SES-AC1", "existing-gaps-2": "SES-AC3 SES-AC2"}})
+    after = lines[lines.index("### The change"):]
+    end = next(i for i, ln in enumerate(after) if ln.startswith(("Hand-overs", "The gates")))
+    assert [ln for ln in after[:end] if ln.strip()][-1] == "Existing gaps: SES-AC1, SES-AC2, SES-AC3."
+    # an earlier result's gap that the last result no longer reports is not on the line
+    assert "SES-AC9" not in "\n".join(lines)
+    for facts in ({"outcome": {}}, {}):
+        assert not any(ln.startswith("Existing gaps") for ln in described(facts))
+
+
 # -- the plan's marks: checked first at the code gate, then verified against what changed -------------------
 
 DONE = ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done"
@@ -1360,7 +1381,10 @@ def test_the_outcome_gate_asks_tests_of_added_reworded_and_re_behaved_criteria(r
         t = t.replace("exit with code 2.", "exit with code 3.")  # CFG-B2 changed, so CFG-AC2 is asked again
         return t + "- CFG-AC3 (CFG-B1): The line goes to standard error\n"
     got = _edited(repo, change)
-    assert sorted(f.message.split()[0] for f in got if f.status == "fail") == ["CFG-AC2", "CFG-AC3"], got
+    # SBS-AC12: CFG-AC3 is added and fails; CFG-AC2 is a line the run left alone, so it is an existing gap (a warning)
+    assert sorted(f.message.split()[0] for f in got if f.status == "fail") == ["CFG-AC3"], got
+    assert sorted(f.message.split()[0] for f in got if f.status == "maybe") == ["CFG-AC2"], got
+    assert all("existing gap" in f.message for f in got if f.status == "maybe"), got
 
 
 def test_without_a_base_every_criterion_of_an_edited_spec_is_asked(tmp_path: Path) -> None:  # B22

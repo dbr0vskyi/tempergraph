@@ -30,6 +30,14 @@ URL = re.compile(r"https://\S+/pull/\d+")
 PLAIN_PATH = re.compile(r"^[A-Za-z0-9._/:\\-]+$")
 
 
+def own_base(git: Any) -> str:
+    """The commit the run's own change is measured from (SBS-B5): `git.own_base`, or `git.base` when it is empty or
+    the engine gives none; empty for no git facts."""
+    if git is None:
+        return ""
+    return str(getattr(git, "own_base", "") or getattr(git, "base", "") or "")
+
+
 # -- routes ---------------------------------------------------------------------------------------
 
 
@@ -324,7 +332,7 @@ def review_before(ctx: Any) -> dict[str, str]:
     it also writes `scope.md` (the note's Change section); any other run gets no such file. It returns no key, so the
     reader's prompt holds nothing of the run (IRV-B2 to IRV-B5)."""
     workdir = Path(ctx.workdir)
-    base = str(getattr(getattr(ctx, "git", None), "base", "") or "")
+    base = own_base(getattr(ctx, "git", None))
     review.write_inputs(workdir, _task_slug(ctx), _triage_path(ctx), base)
     route = next((str(v["route"]) for v in (getattr(ctx, "values", None) or {}).values()
                   if isinstance(v, dict) and "route" in v), None)

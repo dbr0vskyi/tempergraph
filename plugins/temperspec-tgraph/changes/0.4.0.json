@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.4.0",
+  "entries": [
+    {
+      "id": "E0.4.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "ts-traced existing-gap warning, own base",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "no key a parent reads changed; the checks read a new engine fact and fall back to the base when it is empty"},
+      "proof": [],
+      "note": "The checks measure the run's own change from the run's own base, so the merge of the base branch is not counted. ts-traced warns of an existing gap, a criterion the run did not change that no test names, instead of failing, and the pull request description lists the existing gaps on the last line of its change section (SBS-B5 to SBS-B7, PRD-B10)."
+    }
+  ]
+}

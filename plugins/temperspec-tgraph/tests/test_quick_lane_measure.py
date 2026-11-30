@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from tempergraph.package.loader import load_package
-from tempergraph.run.checks import CheckContext, GitFacts
+from tempergraph.run.checks import CheckContext, GitFacts, git_facts
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
@@ -362,6 +362,47 @@ def test_ac7_rgn_ac18_a_sixth_undeclared_file_fails(tmp_path: Path) -> None:
     base = _repo(tmp_path, declaration=DECLARED)
     failed = _failed(_measure(tmp_path, base, _all(_grow(CODE_A, 1), _grow(CODE_B, 1), _bump(*BOOK, "pkg/f.json"))))
     assert "pkg/f.json" in {f.place for f in failed} and "UPSTREAM triage" in failed[0].fix
+
+
+def _merged_run(work: Path, run_edit: Callable[[Path], None]) -> tuple[str, Any]:
+    """SBS-AC7 (AC 7): the base branch `main` changes a spec, a decision record and 3 code files (over 200 lines in all)
+    that the run does not touch; the run makes its own edit and merges `main`. Returns the base and the git facts."""
+    base = _repo(work)
+    _git(work, "branch", "-M", "main")
+    _git(work, "checkout", "-q", "-b", "run")
+    _git(work, "checkout", "-q", "main")
+    for new in ("src/tool/x1.py", "src/tool/x2.py"):
+        _write(work, new, "x = 1\n")
+    _all(_append(SPEC_A, "base branch prose"), _append(ADR, "base branch words"), _grow(CODE_C, 100),
+         _grow("src/tool/x1.py", 100), _grow("src/tool/x2.py", 100))(work)
+    _git(work, "add", "-A")
+    _git(work, "commit", "-q", "-m", "main moves")
+    _git(work, "checkout", "-q", "run")
+    run_edit(work)
+    _git(work, "add", "-A")
+    _git(work, "commit", "-q", "-m", "run change")
+    _git(work, "merge", "-q", "--no-ff", "-m", "merge main", "main")
+    return base, git_facts(work, base, "main")
+
+
+def _merged_ctx(work: Path, facts: Any) -> CheckContext:
+    return CheckContext(unit="code", workdir=work, request={}, artifacts={"triage": {"triage_note": "triage_note.md"}},
+                        values={"triage": {"route": "quick", "gaps": "none"}}, git=facts, allow=SPEC.allow_commands,
+                        out_dir=work.parent / f"{work.name}.out", deadline_at=time.monotonic() + 60)
+
+
+def test_sbs_ac7_the_lane_counts_nothing_that_only_the_base_branch_changed(tmp_path: Path) -> None:
+    base, facts = _merged_run(tmp_path, _grow(CODE_A, 3))
+    assert facts.own_base and facts.own_base != base
+    assert set(facts.changed_paths) == {CODE_A}
+    found = checks._lane(_merged_ctx(tmp_path, facts), "ts-code-lane")
+    assert [f.status for f in found] == ["pass"], [(f.place, f.message) for f in found]
+
+
+def test_sbs_ac7_the_lane_still_fails_a_run_over_its_limit_after_a_merge(tmp_path: Path) -> None:
+    _, facts = _merged_run(tmp_path, _grow(CODE_A, 201))
+    failed = _failed(checks._lane(_merged_ctx(tmp_path, facts), "ts-code-lane"))
+    assert f"201 changed lines, over {fmt.QUICK_MAX['lines']}" in " | ".join(f.message for f in failed)
 
 
 def test_ac7_rgn_ac18_bookkeeping_lines_still_count_toward_the_two_hundred(tmp_path: Path) -> None:

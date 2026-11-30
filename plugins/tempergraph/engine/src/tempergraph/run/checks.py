@@ -35,6 +35,7 @@ class GitFacts:
     base: str = ""
     head: str = ""
     base_head: str = ""
+    own_base: str = ""  # WSP-B23: the commit the run's own change is measured from; `base` when nothing was merged
     clean: bool = True
     pushed: bool = False
     changed_paths: tuple[str, ...] = ()
@@ -49,9 +50,10 @@ def git_facts(workdir: Path, base: str = "", base_branch: str = "") -> GitFacts 
         return None
     fp = gitmod.fingerprint(workdir)
     name = gitmod.branch(workdir)
+    own = gitmod.own_base(workdir, base, base_branch)
     return GitFacts(branch=name, base=base, head=fp.head, base_head=gitmod.branch_commit(workdir, base_branch),
-                    clean=not fp.status, pushed=gitmod.pushed(workdir, name),
-                    changed_paths=tuple(gitmod.changed_paths(workdir, base or None)))
+                    own_base=own, clean=not fp.status, pushed=gitmod.pushed(workdir, name),
+                    changed_paths=tuple(gitmod.changed_paths(workdir, own or None)))
 
 
 def changed_paths(workdir: Path, facts: GitFacts | None, baseline: Path | None) -> tuple[str, ...]:

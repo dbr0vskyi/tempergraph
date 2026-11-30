@@ -142,6 +142,30 @@ def branch_commit(workdir: Path, name: str) -> str:
     return ""
 
 
+def own_base(workdir: Path, base: str, base_branch: str) -> str:
+    """WSP-B23: the commit the run's own change is measured from. After the base branch's head was merged into the
+    run's branch it is the merge base of `HEAD` and that head; otherwise `base`, the start commit. An empty `base`,
+    no base branch head, an unsafe ref, a start commit that is not an ancestor of the merge base and any git failure
+    give `base`, silently."""
+    if not base or not is_safe_ref(base):
+        return base
+    try:
+        tip = branch_commit(workdir, base_branch)
+        if not tip:
+            return base
+        merge_base = git(["merge-base", "HEAD", tip], workdir, check=False).strip()
+        if not merge_base:
+            return base
+        common = git(["merge-base", base, merge_base], workdir, check=False).strip()
+    except GitError:
+        return base
+    return merge_base if common and common == _full(workdir, base) else base
+
+
+def _full(workdir: Path, ref: str) -> str:
+    return git(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], workdir, check=False).strip()
+
+
 def head(workdir: Path) -> str:
     """The commit `HEAD` names in `workdir`; empty when there is none."""
     return git(["rev-parse", "--verify", "--quiet", "HEAD"], workdir, check=False).strip()

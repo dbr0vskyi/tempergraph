@@ -38,7 +38,7 @@ Beside the units: [judge reading](judge-reading.spec.md), what each judge is tol
 - [ ] ts-spec-moved An acceptance criterion that a split left in a spec may name a behaviour the split moved to another spec, where it keeps its id: the spec rule's structure check reads the id as defined in the spec it moved to, in the run that made the split and in any later run
 - [ ] ts-spec-parent An acceptance criterion of a spec split from another may name an id of the spec it was split from: the spec rule's structure check reads the id as defined there, in the run that made the split and in any later run
 - [ ] ts-spec-fresh No spec the run edited has changed on the base branch since the run started
-- [ ] ts-traced Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped
+- [ ] ts-traced Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped, except an existing gap, which is reported as a warning (SBS-B7)
 - [ ] ts-verify Every verification command the plan lists exits 0 on the branch head
 - [ ] ts-collateral No spec file is edited without a change to a behaviour or an acceptance criterion
 - [ ] ts-spec-sync No behaviour in a spec the run edited contradicts a behaviour in a spec it links to
