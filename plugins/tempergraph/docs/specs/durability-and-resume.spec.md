@@ -13,6 +13,7 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52) and how many creates the cap kept (SIL-B53)
 - `orchestration.spec.md`: orchestration of runs
 - `reruns-and-feedback.spec.md`: rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18); thread state against action (RRN-B19)
+- `run-options.spec.md`: the option that spells the delivery setting (ROP-B16)
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); effective settings record (RST-B27)
 - `run-state-on-a-branch.spec.md`: run state carried on a branch
 - `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
@@ -108,6 +109,22 @@ WHEN `status` prints a thread whose loop child has ended THE engine SHALL add `f
 - GIVEN a thread whose final exit started no loop child WHEN `status --json` runs THEN its row holds none of the four keys
 - GIVEN a thread whose two final exits each ended a loop child WHEN `status --json` runs THEN its row holds the values of the later summary
 
+### DUR-B19 The status row shows the delivery setting
+
+WHEN `status` prints a thread of a workflow that declares a setting `delivery` ([ROP-B16](run-options.spec.md)) THE engine SHALL add `delivery` to its row with `level`, the value of that setting in the thread's recorded settings, from the thread's first segment on.
+
+- GIVEN a thread of such a workflow started with `--delivery a` WHEN `status --json` runs while it runs, after it paused and after it finished THEN its row holds `delivery` with `level` `a`
+- GIVEN that thread resumed with `--delivery b` WHEN `status --json` runs THEN `level` is `b`
+- GIVEN a thread of a workflow that declares no setting `delivery` WHEN `status --json` runs THEN its row holds no `delivery`
+
+### DUR-B20 The status row shows the last stage's outcome at every outcome
+
+WHEN `status` prints a thread of a workflow that declares a setting `delivery` whose finalizer has returned THE engine SHALL add the `outcome` and `reason` of the `finalize` event ([FIN-B8](finalizer-contract.spec.md)) to the row's `delivery`, whether or not the finalizer returned manual steps.
+
+- GIVEN a finalizer that returned the outcome `a` with no manual step WHEN `status --json` runs THEN `delivery` holds `level`, `outcome` `a` and its reason, and the row holds no `finalizer`
+- GIVEN a finalizer that returned manual steps or raised WHEN `status --json` runs THEN `delivery` holds the outcome and the reason, and `finalizer` holds them with the steps as DUR-B11 says
+- GIVEN a thread whose finalizer has not returned WHEN `status --json` runs THEN `delivery` holds `level` only
+
 ### DUR-B5 Wait
 
 WHEN `wait` names a thread THE engine SHALL exit when the run pauses, completes, fails or records a new gate verdict, or when the timeout passes, with the run's own exit code when it is recorded in the run folder's `exit.json` ([LOS-B7, LOS-B8, LOS-B9](local-observability-store.spec.md)), else 3 paused, 0 finished, 4 stopped or unfinished, 0 with the row for a new verdict on a running thread, and 5 with state `running` at the timeout, rebuilding a row only when a file or the lock changed.
@@ -170,3 +187,5 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC16 (DUR-B18, DUR-B5): A `wait` on a fixture running thread, with no file of the state root written after the release of the thread's lock, exits at its next poll after the release with 3 for a thread left paused, 0 for a thread that finished, 5 for a run that ended in an infrastructure failure and 4 for a thread that was stopped
 - DUR-AC17 (DUR-B18, DUR-B16): A `wait --any` over two fixture running threads exits at its next poll after the release of the first lock to be released, naming that thread and giving its exit code and row, while the other thread keeps its lock and nothing is written
 - DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 5 with state `running` and leaves the state root unchanged
+- DUR-AC19 (DUR-B19): The `status --json` row of a fixture thread of a workflow that declares a setting `delivery` holds `delivery.level` equal to the value the thread started with, from its first segment on, and equal to the value of a later resume that gave one; the row of a fixture thread of a workflow that declares no such setting holds no `delivery`; and `status` leaves the state root unchanged
+- DUR-AC20 (DUR-B20): The `status --json` row of a fixture thread of such a workflow whose finalizer returned an outcome with no manual step holds `delivery.outcome` and `delivery.reason` equal to those of the `finalize` event and holds no `finalizer`; that of one whose finalizer returned manual steps or raised holds the outcome and the reason in `delivery` and the steps in `finalizer`; and that of one whose finalizer has not returned holds `delivery.level` only
