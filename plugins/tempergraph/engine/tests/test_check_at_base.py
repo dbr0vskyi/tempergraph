@@ -173,8 +173,8 @@ def test_a_run_at_the_base_holds_and_reuses_by_its_python_path(base_repo: tuple[
     repo, base = base_repo
     store = tmp_path / "runs.jsonl"
     cmd = "git show HEAD:README.md"
-    (repo / "a").mkdir()
-    (repo / "b").mkdir()
+    commit(repo, "a/keep.txt", "a\n")
+    base = commit(repo, "b/keep.txt", "b\n")  # the folders of a run at the base are the base commit's (CRE-B7)
     first = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b1", tag="1")
     a = first.run(cmd, reuse=True, at_base=True, python_path=["a"])
     assert a.at_base and not a.reused and a.python_path == ["a"]
@@ -187,6 +187,32 @@ def test_a_run_at_the_base_holds_and_reuses_by_its_python_path(base_repo: tuple[
     bad = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b4", tag="4")
     r = bad.run(cmd, reuse=True, at_base=True, python_path=["../x"])
     assert r.not_started and r.extra["refused"] == "python path outside the workspace"
+
+
+def test_cre_ac6_a_run_at_the_base_imports_from_the_base_checkouts_own_folders(repo: Path, tmp_path: Path,
+                                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRE-AC6 (CRE-B7)
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    commit(repo, "imp.py", "import marker_mod\nprint('VALUE=' + marker_mod.VALUE)\n")
+    commit(repo, "gone/keep.txt", "only at the base\n")
+    base = commit(repo, "lib/marker_mod.py", "VALUE = 'base'\n")
+    commit(repo, "lib/marker_mod.py", "VALUE = 'head'\n")
+    commit(repo, "new/keep.txt", "only at the head\n")
+    g(repo, "rm", "-q", "-r", "gone")
+    g(repo, "commit", "-q", "-m", "remove gone")
+    ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases")
+    ctx.allow = ("python imp.py",)
+    here = ctx.run("python imp.py", python_path=["lib"])
+    there = ctx.run("python imp.py", at_base=True, python_path=["lib"])
+    assert "VALUE=head" in Path(here.output_path).read_text()
+    assert there.at_base and there.exit_code == 0 and "VALUE=base" in Path(there.output_path).read_text()
+    kept = ctx.run("python imp.py", at_base=True, python_path=["lib", "gone"])  # a folder only the base commit holds
+    assert kept.exit_code == 0 and "VALUE=base" in Path(kept.output_path).read_text()
+    before = len(ctx.runs)
+    late = ctx.run("python imp.py", at_base=True, python_path=["new"])  # a folder only the head holds
+    assert late.not_started and late.at_base and late.extra["refused"] == "python path outside the workspace"
+    assert len(ctx.runs) == before
+    ctx.cleanup()
 
 
 # --- nothing is left behind ----------------------------------------------------------------------------------

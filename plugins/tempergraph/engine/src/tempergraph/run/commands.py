@@ -96,8 +96,9 @@ class CommandRun:
                 "tail": self.tail, "python_path": list(self.python_path)}
 
 
-def python_path_outside(python_path: object, workdir: Path) -> bool:
-    """CRE-B4: True unless `python_path` is a list of relative folders that exist inside `workdir`."""
+def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:
+    """CRE-B4: True unless `python_path` is a list of relative folders that exist inside `workdir`; with `exists`
+    False a folder need not exist, for a run at the base, whose folders are checked in the base checkout."""
     if not isinstance(python_path, (list, tuple)):
         return True
     root = workdir.resolve()
@@ -106,7 +107,7 @@ def python_path_outside(python_path: object, workdir: Path) -> bool:
                 or ".." in Path(p).parts:
             return True
         target = (workdir / p).resolve()
-        if not target.is_dir() or not target.is_relative_to(root):
+        if (exists and not target.is_dir()) or not target.is_relative_to(root):
             return True
     return False
 
@@ -164,8 +165,7 @@ def _placeholders(text: str, workdir: Path, main: Path | None) -> str:
 
 def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: float, *,
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
-                env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
-                python_root: Path | None = None) -> CommandRun:
+                env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = ()) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
@@ -173,7 +173,7 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
                      python_path=list(python_path))
     env = {**command_env(), **(env_extra or {})}
     if python_path:
-        env["PYTHONPATH"] = python_path_value(python_path, python_root or workdir, env.get("PYTHONPATH"))
+        env["PYTHONPATH"] = python_path_value(python_path, workdir, env.get("PYTHONPATH"))
     with open(out_path, "wb") as fh:
         try:
             proc = subprocess.Popen(  # noqa: S603 - resolved list argv (CHK-B12, CHK-B13)

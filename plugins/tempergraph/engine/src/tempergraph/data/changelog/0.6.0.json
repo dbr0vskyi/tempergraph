@@ -12,7 +12,7 @@
       "detect": [],
       "migrate": {"action": "none"},
       "proof": [],
-      "note": "`run` of a check and of a script's callable takes `python_path`, workspace folders put first on `PYTHONPATH` for the command; a path outside the workspace refuses the command, and the list is part of the run record and of both reuse keys (CRE-B3 to CRE-B6)."
+      "note": "`run` of a check and of a script's callable takes `python_path`, workspace folders put first on `PYTHONPATH` for the command; a path outside the workspace refuses the command, and the list is part of the run record and of both reuse keys; a run at the base takes the folders of the base checkout (CRE-B3 to CRE-B7)."
     },
     {
       "id": "E0.6.0-2",

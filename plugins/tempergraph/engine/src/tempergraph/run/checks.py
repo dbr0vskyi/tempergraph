@@ -134,7 +134,7 @@ class CheckContext:
                 return CommandRun(argv=(clip(scrub(cmd), 200),), not_started=True, at_base=at_base,
                                   extra={"refused": got.reason})
             cmd = got
-        if python_path_outside(python_path, self.workdir):
+        if python_path_outside(python_path, self.workdir, exists=not at_base):
             listed = [python_path] if isinstance(python_path, str) else [str(p) for p in python_path]
             return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
                               extra={"refused": "python path outside the workspace"})
@@ -182,10 +182,13 @@ class CheckContext:
             where = self._checkout(base)
         except (gitmod.GitError, OSError):
             return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
+        if python_path_outside(pp, where):  # CRE-B7: the folders are the base checkout's own, never the workspace's
+            return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
+                              extra={"refused": "python path outside the workspace"})
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
         limit = min(timeout_s, left) if timeout_s else left
         r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
-                        python_path=pp, python_root=self.workdir)
+                        python_path=pp)
         r.at_base = True
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")

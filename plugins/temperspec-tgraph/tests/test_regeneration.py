@@ -105,7 +105,7 @@ def test_rgn_ac3_an_entry_with_python_path_is_read_with_it_trimmed(tmp_path: Pat
     assert got[1].python_path == ()
 
 
-@pytest.mark.parametrize("bad", ["lib/src", ["lib", 3], ["/abs/src"], ["../x"], ["a/../b"]])
+@pytest.mark.parametrize("bad", ["lib/src", ["lib", 3], ["/abs/src"], ["../x"], ["a/../b"], [""], ["lib", "  "]])
 def test_rgn_ac4_an_unusable_python_path_fails_the_check_environmentally(tmp_path: Path, bad: Any) -> None:
     # RGN-AC4
     repo = _repo(tmp_path, _declaration({**_entry("one", "python3 tools/gen.py"), "python_path": bad}))
@@ -113,6 +113,7 @@ def test_rgn_ac4_an_unusable_python_path_fails_the_check_environmentally(tmp_pat
     regeneration.regenerate(ctx)
     result = regeneration.regeneration_check(ctx)
     assert result.result == "FAIL" and result.environmental and FILE in result.evidence
+    assert [f.criterion for f in result.findings] == [regeneration.DECLARED]  # at the declaration, before any run
     assert _status(repo) == ""
 
 

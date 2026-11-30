@@ -50,6 +50,8 @@ def _python_path(entry: dict[str, Any], where: str) -> tuple[str, ...]:
     if not isinstance(got, list) or not all(isinstance(p, str) for p in got):
         raise DeclarationError(f"{DECLARATION}: {where} has a `python_path` that is not a list of folders")
     for p in got:
+        if not p.strip().strip("/"):
+            raise DeclarationError(f"{DECLARATION}: {where} has a `python_path` with an empty folder")
         if p.strip().startswith(("/", "\\")) or Path(p.strip()).is_absolute() or ".." in p.replace("\\", "/").split("/"):
             raise DeclarationError(f"{DECLARATION}: {where} has a `python_path` outside the workspace: {p}")
     return tuple(p.strip().strip("/").removeprefix("./") for p in got)

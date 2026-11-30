@@ -63,6 +63,14 @@ WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run on
 - GIVEN the same earlier run WHEN the same command is called with `reuse=True` and no `python_path`, or with `["a", "b"]` THEN the command starts
 - GIVEN a finished run made with no `python_path` WHEN the same command is called with `reuse=True` and `["a"]` THEN the command starts
 
+### CRE-B7 A run at the base takes its python path from the base checkout
+
+WHEN `run` is called with `at_base=True` ([CHK-B18](check-contract-and-command-runs.spec.md)) and a `python_path` THE engine SHALL put on `PYTHONPATH` the folders of that name in the base checkout and never those of the workspace, and SHALL refuse the command as CRE-B4 says when the base checkout does not hold one of them as a folder, whether or not the workspace holds it.
+
+- GIVEN a module in folder `lib` that reads `base` at the base commit and `head` in the workspace WHEN a Python command that prints it runs at the base with `python_path` `["lib"]` THEN it prints `base`
+- GIVEN a folder that the workspace holds and the base commit does not WHEN a command runs at the base with that folder as `python_path` THEN no process starts and the run reads `not_started` with the reason `python path outside the workspace`
+- GIVEN a folder that the base commit holds and the workspace no longer does WHEN a command runs at the base with that folder as `python_path` THEN the command starts
+
 ## Acceptance criteria
 
 - CRE-AC1 (CRE-B1, CRE-B2): In an offline test whose engine environment holds variables named with `TOKEN`, `SECRET` and `PASSWORD` in two letter cases and one variable whose name holds none of the words of CRE-B1, a command that lists its environment lists that one variable and none of the others, and lists `GIT_TERMINAL_PROMPT` as `0` and `GH_PROMPT_DISABLED` as `1` whatever values the engine's environment held for them
@@ -70,3 +78,4 @@ WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run on
 - CRE-AC3 (CRE-B4): A call with a `python_path` that holds an absolute path, one that holds a parent path, one that names a folder the workspace does not hold and one that names a symbolic link that leads out of the workspace each start no process and read `not_started` with the reason `python path outside the workspace`, and a call that names an existing folder of the workspace starts
 - CRE-AC4 (CRE-B5): The run returned for a call with `python_path`, for one without and for one that reused an earlier run holds the list the call gave, an empty list when it gave none, and the `runs` of the check's record hold the same lists
 - CRE-AC5 (CRE-B6): In a scratch repository, with a finished run made with `python_path` `["a"]`, a call with `["a"]` and `reuse=True` is reused and a call with none, one with `["a", "b"]` and one with `["b", "a"]` each start the command, and a call with `["a"]` after a run made with none starts it
+- CRE-AC6 (CRE-B7): In a scratch git repository whose folder `lib` holds a module that reads `base` at the base commit and `head` in the workspace, a Python command run at the base with `python_path` `["lib"]` prints `base` and the same command run in the workspace prints `head`; a run at the base that names a folder only the workspace holds starts no process and reads `not_started` with the reason `python path outside the workspace`, and one that names a folder only the base commit holds starts
