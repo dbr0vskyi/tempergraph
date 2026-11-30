@@ -148,6 +148,18 @@ def _unblocking(ctx: Any, note_path: str) -> list[str]:
     return [f"- `{f.file}:{f.line}`: {f.text}" for f in [*doc.findings, *doc.earlier] if f.mark == "not blocking"]
 
 
+def _existing_gaps(ctx: Any) -> list[str]:
+    """PRD-B10: the ids the last outcome result reports as existing gaps (its facts `existing-gaps-<n>`), sorted, once."""
+    facts = (getattr(ctx, "facts", None) or {}).get("outcome")
+    if not isinstance(facts, dict):
+        return []
+    ids: set[str] = set()
+    for key, value in facts.items():
+        if re.fullmatch(r"existing-gaps-\d+", str(key)):
+            ids.update(str(value).split())
+    return sorted(ids)
+
+
 def build(ctx: Any) -> str:
     """The description, as Markdown."""
     note_text, note_path = _text(ctx, "triage_note")
@@ -187,6 +199,8 @@ def build(ctx: Any) -> str:
     out += ["", "### The change", "", f"- {len(code)} code and test files, {len(specs)} specs, "
             f"{len(records)} decision records."]
     out += [ln for ln in _section(report, "Verification")[:6]]
+    if gaps := _existing_gaps(ctx):
+        out.append("Existing gaps: " + ", ".join(gaps) + ".")
     notes = [p for p in (note_path, handoff_path, checks.artifact_path(ctx, "phases")
                          or checks.artifact_path(ctx, "plan"), report_path) if p]
     if notes:

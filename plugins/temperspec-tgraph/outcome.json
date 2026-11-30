@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 32,
+  "revision": 33,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -117,8 +117,8 @@
       "id": "ts-traced",
       "severity": "blocker",
       "verified_by": "check",
-      "text": "Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped",
-      "check_method": "Compare each edited spec with its version at the run's base: the criteria added or reworded, and those proving a behaviour block that changed; search the test folders for each id and read the lines above it for a skip mark; every criterion when there is no base; N/A when the run delivers documents only",
+      "text": "Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped, except an existing gap, which is reported as a warning (SBS-B7)",
+      "check_method": "Compare each edited spec with its version at the run's own base (the merge of the base branch is not counted): the criteria added or reworded, and those proving a behaviour block that changed; search the test folders for each id and read the lines above it for a skip mark; every criterion when there is no base; N/A when the run delivers documents only",
       "source": "created",
       "verifier": {
         "check": "tgwf_temperspec.checks:outcome_check"
@@ -140,7 +140,7 @@
       "severity": "warning",
       "verified_by": "check",
       "text": "No spec file is edited without a change to a behaviour or an acceptance criterion",
-      "check_method": "Diff each edited spec against the run's base commit; report each file whose diff touches no behaviour block and no criterion row",
+      "check_method": "Diff each edited spec against the run's own base (the merge of the base branch is not counted); report each file whose diff touches no behaviour block and no criterion row",
       "source": "created",
       "verifier": {
         "check": "tgwf_temperspec.checks:outcome_check"
@@ -1352,7 +1352,7 @@
           "severity": "blocker",
           "verified_by": "check",
           "text": "The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)",
-          "check_method": "Compare each marked row's file with the paths the run changed since its base commit; N/A without a base commit",
+          "check_method": "Compare each marked row's file with the paths the run changed since its own base (the merge of the base branch is not counted); N/A without a base commit",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:phase_check"
@@ -1479,7 +1479,7 @@
           "severity": "blocker",
           "verified_by": "check",
           "text": "The file of every task row marked completed changed in the run, whichever visit of the code step changed it (KMK-B8)",
-          "check_method": "Compare each marked row's file with the paths the run changed since its base commit; N/A without a base commit or in the quick lane",
+          "check_method": "Compare each marked row's file with the paths the run changed since its own base (the merge of the base branch is not counted); N/A without a base commit or in the quick lane",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
@@ -1523,7 +1523,7 @@
           "severity": "blocker",
           "verified_by": "check",
           "text": "A change in the quick lane edits only the files its triage note names, with at most 2 code files, a bookkeeping path not counting as one (RGN-B17), and at most 200 changed lines, the lines of a bookkeeping file counting (RGN-B18), with spec edits that are in at most 2 spec files that the note's `Specs:` line names, add or reword at most 2 behaviour ids and 3 criterion ids, remove no id, change at most 30 spec lines, which do not count toward the 200, add or remove no spec file and change no decision record, where a run over a limit fails naming the number measured and the limit, and goes back to triage",
-          "check_method": "Read the changed paths from the git facts and the size of the diff against the run's base; N/A outside the quick lane",
+          "check_method": "Read the changed paths from the git facts and the size of the diff against the run's own base (the merge of the base branch is not counted); N/A outside the quick lane",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
@@ -2007,7 +2007,8 @@
     "No unit criterion serves ts-spec-fresh (OUT-B16), so a failed guard is not sent back to discovery: the outcome gate pauses with kind escalation for a failing ts-spec-fresh, for an environmental ts-verify and for either beside a failure a step could repair; a person brings the head of the base branch into the run's branch and answers retry.",
     "The triage check given no conversation value reads no sort: the engine's fixture rung gives a check no settings, so ts-tri-owner is not applicable to each triage fixture, and the cases of `never`, `blocking` and `always` are proved by the package's tests.",
     "Two subjects start reading sessions and three run at a time; both are first values with no measured run behind them, and the judges of one gate stay one, each reading gate having a judge of its own (spec parallel-reading, its open questions).",
-    "The eleven categories of the uncertainty scan, the three impacts and the five routes are first values with no measured run behind them; ts-tri-uncertain is a warning until runs show how often its judge and the owner agree (research note spec-decision-and-discovery-formats)."
+    "The eleven categories of the uncertainty scan, the three impacts and the five routes are first values with no measured run behind them; ts-tri-uncertain is a warning until runs show how often its judge and the owner agree (research note spec-decision-and-discovery-formats).",
+    "The run's own base is the merge base of the branch head and the base branch's head when the start commit is that merge base or an ancestor of it and the merge base holds no commit of the run's own line, and the start commit otherwise; the engine gives it as `git.own_base`, and an engine that gives none leaves the checks reading `git.base`, so a run that merged its base branch is measured as before."
   ],
   "revisions": [
     {
@@ -2200,6 +2201,12 @@
       "origin": "authored",
       "at": "2026-11-29T09:00:00.000Z",
       "note": "issue 83: the quick lane takes a small spec edit, leaves declared bookkeeping files out of its count and gets the review (ts-tri-route, ts-code-lane, ts-rev-step; specs triage, code, regeneration, independent-review, code-join)"
+    },
+    {
+      "revision": 33,
+      "origin": "authored",
+      "at": "2026-11-29T12:00:00.000Z",
+      "note": "issue 291: the checks measure the run's change from its own base, so the merge of the base branch is not counted (ts-traced, ts-collateral, ts-code-lane, ts-code-changed, ts-phs-changed), and ts-traced reports an existing gap as a warning (specs side-by-side-runs, overview)"
     }
   ]
 }

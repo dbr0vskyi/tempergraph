@@ -45,8 +45,8 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "no_reuse_exit_codes": {k: list(v) for k, v in ctx.no_reuse_exit_codes.items()},
             "changed_paths": list(ctx.changed_paths),
             "git": None if g is None else {
-                "branch": g.branch, "base": g.base, "head": g.head, "base_head": g.base_head, "clean": g.clean,
-                "pushed": g.pushed, "changed_paths": list(g.changed_paths),
+                "branch": g.branch, "base": g.base, "head": g.head, "base_head": g.base_head, "own_base": g.own_base,
+                "clean": g.clean, "pushed": g.pushed, "changed_paths": list(g.changed_paths),
                 "commits_since_base": list(g.commits_since_base)},
         },
     }
@@ -72,7 +72,7 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         no_reuse_exit_codes={k: tuple(v) for k, v in (c.get("no_reuse_exit_codes") or {}).items()},
         git=None if g is None else checkmod.GitFacts(
             branch=g.get("branch", ""), base=g.get("base", ""), head=g.get("head", ""),
-            base_head=g.get("base_head", ""), clean=bool(g.get("clean", True)), pushed=bool(g.get("pushed")),
+            base_head=g.get("base_head", ""), own_base=g.get("own_base", ""), clean=bool(g.get("clean", True)), pushed=bool(g.get("pushed")),
             changed_paths=tuple(g.get("changed_paths") or ()),
             commits_since_base=tuple(g.get("commits_since_base") or ())))
 

@@ -79,6 +79,7 @@ The component specs, each owning what follows its name:
 - [decision-revisit.spec.md](decision-revisit.spec.md) DRV: decision records whose revisit trigger has fired.
 - [engine-update.spec.md](engine-update.spec.md) UPD: the `install` and `update` verbs and the workflow registry.
 - [version-metadata.spec.md](version-metadata.spec.md) VER: release record, changelog, transforms, stamps, compatibility states.
+- [version-tags.spec.md](version-tags.spec.md) VTG: the tag that marks each plugin version and the CI job that creates it.
 - [state-and-run-migration.spec.md](state-and-run-migration.spec.md) MIG: store layout migration and threads across releases.
 - [workflow-upgrade.spec.md](workflow-upgrade.spec.md) WUP: the `upgrade` verb from baseline to stamp.
 - [upgrade-workflow.spec.md](upgrade-workflow.spec.md) UWF: the gated workflow that makes model-assisted upgrade edits.

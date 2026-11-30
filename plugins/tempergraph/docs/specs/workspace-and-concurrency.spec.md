@@ -7,7 +7,7 @@ Where a run's files live, how runs and writing units stay apart, and how many ru
 ## Depends on
 
 - `budgets-and-failures.spec.md`: trip back clears (BUD-B4)
-- `check-contract-and-command-runs.spec.md`: the context a check receives (CHK-B10)
+- `check-contract-and-command-runs.spec.md`: the context a check receives (CHK-B10); the base branch's head (CHK-B22)
 - `complexity-routing.spec.md`: complexity routing between decompositions
 - `contest-unit.spec.md`: writer contest (CTS-B5)
 - `judge-model-by-risk.spec.md`: judge model by risk
@@ -17,6 +17,12 @@ Where a run's files live, how runs and writing units stay apart, and how many ru
 - `run-state-on-a-branch.spec.md`: run state carried on a branch
 - `test-suite.spec.md`: what a test session excuses in the real state root beside a running thread (TST-B19)
 - `worktree-mode.spec.md`: resolving auto (WTR-B18); workflow declaration (WTR-B19); locations and names (WTR-B20); records (WTR-B24)
+- Outside: git, which names the merge base of two commits
+
+## Does not own
+
+- The other git facts a check receives (`git.base`, `git.base_head`, `git.head`, `git.clean`, `git.pushed`) and the cap on `git.changed_paths`: `check-contract-and-command-runs.spec.md`
+- How a run's base commit and base branch are chosen: `worktree-mode.spec.md`
 
 ## Behaviours
 
@@ -142,6 +148,23 @@ WHEN a run outside git needs a workspace fingerprint THE engine SHALL take the f
 - GIVEN a read-only judge that writes a file outside git WHEN the guard compares fingerprints THEN the write is caught
 - GIVEN 25,000 files and a workflow with a judge WHEN the run starts THEN it is refused `workspace_too_large`
 
+### WSP-B23 The run's own base
+
+WHEN a check's context is built in a git repository THE engine SHALL set `git.own_base`, the commit from which what the run itself changed is measured, to the merge base of `git.head` and `git.base_head` ([CHK-B22](check-contract-and-command-runs.spec.md)) when `git.base` is that merge base or an ancestor of it and the merge base holds no commit of the run's own line (the first-parent line from `git.head` back to `git.base`), and to `git.base` in every other case, so that no commit of the run is left out of the measure.
+
+- GIVEN a run whose branch merged the head of its base branch, commit M, and a base branch that has since gained commit N WHEN a check runs THEN `git.own_base` is M, `git.base_head` is N and `git.base` is the run's base commit
+- GIVEN a run that merged nothing, whether its base branch has gained commits or not WHEN a check runs THEN `git.own_base` equals `git.base`
+- GIVEN a run whose base commit is not an ancestor of the merge base of its head and its base branch's head WHEN a check runs THEN `git.own_base` equals `git.base`
+- GIVEN a base branch that took the run's commits, by a merge of the run's branch into it, a rebase of the run's branch onto it or a moved ref WHEN a check runs THEN `git.own_base` equals `git.base`
+
+### WSP-B24 Changed paths are measured from the run's own base
+
+WHEN a check's context is built in a git repository THE engine SHALL set `git.changed_paths` to the paths that are uncommitted or untracked outside the state root together with, when `git.own_base` is not empty, the paths whose content in the workspace differs from their content at `git.own_base`, so that a file that only the base branch changed is not among them.
+
+- GIVEN a run that changed file `a`, a base branch that then changed file `b` and a merge of the base branch's head into the run's branch WHEN a check runs THEN `git.changed_paths` holds the path of `a` and not the path of `b`
+- GIVEN a file that the run and the base branch both changed, after the merge WHEN a check runs THEN it is in `git.changed_paths` when the workspace's file differs from the file at `git.own_base` and is not when the two are the same
+- GIVEN a run that merged its base branch and then edited a tracked file and created an untracked file WHEN a check runs THEN both are in `git.changed_paths`
+
 ### WSP-B20 Each pass of a writing unit has writers of its own
 
 WHEN a writing unit (a concurrent map whose step declares `write` or `edit`, or a contest with `writes: true`) runs a pass after its first, on a retry or a new entry ([BUD-B4](budgets-and-failures.spec.md)), THE engine SHALL run each item or slot of that pass in a worktree and on a branch cut for the pass from the run branch's head after the checkpoint commit (WSP-B19), under names that no earlier pass holds ([WTR-B20](worktree-mode.spec.md)).
@@ -204,3 +227,9 @@ WHEN a workflow or a verb needs git outside a repository THE engine SHALL refuse
 - WSP-AC27 (WSP-B20): Under `retry_scope: all` every slot of a writing contest's retry, and after a BACK to the unit before it every slot of its next attempt, runs in a worktree and on a branch that no earlier attempt made, and the run records no `workspace_refused`
 - WSP-AC28 (WSP-B21): After a later pass of a writing map or a writing contest, every branch of the earlier pass is at the commit it held when that pass ended, every worktree of it is still present and the run's workspace record lists the worktrees of both passes
 - WSP-AC29 (WSP-B22): After a later pass whose writers each write one file, the run branch has gained one merge commit per item of that pass's list in its order, or one for the contest's winner of that attempt, each with that pass's branch as second parent, and none whose second parent is a branch of an earlier pass
+- WSP-AC30 (WSP-B23): In a scratch git repository where a worktree run's branch changed files, the base branch then changed other files and its head was merged into the run's branch, a check reads `git.own_base` as the head that was merged, `git.base` as the commit the run started from and `git.base_head` as the base branch's head
+- WSP-AC31 (WSP-B23): After the merge of WSP-AC30, a commit added to the base branch makes `git.base_head` that commit and leaves `git.own_base` at the head that was merged
+- WSP-AC32 (WSP-B23, WSP-B17): `git.own_base` equals `git.base` for a run that merged nothing, for a run with no base branch, for a base branch that no ref names and for a base commit that is not an ancestor of the merge base of the run's head and the base branch's head; outside git a check's `git` is none and its `changed_paths` are the manifest's
+- WSP-AC33 (WSP-B24): After the merge of WSP-AC30, `git.changed_paths` holds the paths of the files the run changed and none of the paths of the files that only the base branch changed
+- WSP-AC34 (WSP-B24): After a merge, a file that the run and the base branch both changed is in `git.changed_paths` when the workspace's file differs from the file at `git.own_base` and is not when the two are the same; an uncommitted edit and an untracked file of the run are in it; and with no merge it holds the paths that differ from `git.base`
+- WSP-AC35 (WSP-B23): `git.own_base` equals `git.base`, and `git.changed_paths` holds the run's committed files, when the base branch merged the run's branch (also after the run then merged the base branch), when the base branch's ref was moved to the run's head, and after a rebase of the run's branch onto the base branch; after two merges of the base branch into the run's branch `git.own_base` is the head merged last

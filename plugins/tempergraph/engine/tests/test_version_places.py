@@ -168,14 +168,14 @@ def test_a_correct_rise_passes_and_the_first_file_has_no_predecessor(tmp_path: P
 
 # -- AC 4, AC 6: the change notes of the packages and the monitor ------------------------------------------------
 
-NOTED = [("temperspec-tgraph", "0.3.0"), ("release-notes-tgraph", "0.1.1"), ("doc-refresh-tgraph", "0.1.1"),
+NOTED = [("temperspec-tgraph", "0.4.0"), ("release-notes-tgraph", "0.1.1"), ("doc-refresh-tgraph", "0.1.1"),
          ("tempergraph-monitor", "0.4.0")]
 PACKAGES = ["temperspec-tgraph", "release-notes-tgraph", "doc-refresh-tgraph"]
 
 
 @pytest.mark.parametrize(("name", "version"), NOTED)
 def test_a_plugin_states_its_new_version_and_its_change_notes(name: str, version: str) -> None:
-    # VER-AC15, VER-AC7, AC 4, AC 6
+    # VER-AC15, VER-AC7, AC 4, AC 6, AC 13, VER-B32
     root = REPO_ROOT / "plugins" / name
     assert json.loads((root / ".claude-plugin" / "plugin.json").read_text())["version"] == version
     notes = json.loads((root / "changes" / f"{version}.json").read_text())

@@ -211,6 +211,10 @@ Every plugin has one semantic version, `MAJOR.MINOR.PATCH`, in the `version` of 
 
 A raised version has change notes with at least one entry (an informational entry with migrate action `none` and a reason when there is nothing to act on). For the engine they are `plugins/tempergraph/engine/src/tempergraph/data/changelog/<version>.json`; for every other plugin they are `changes/<version>.json` at the plugin root. `python .github/check-versions.py` refuses notes that are missing, empty, not valid JSON or without an entry, and names the file.
 
+### Version tags
+
+Each plugin version that reaches `main` is marked by an annotated tag `<plugin>--v<version>` on the commit that raised it, `<plugin>` being the `name` of the plugin's manifest. CI creates the tag: the job `tags` runs on a push to `main`, after the version check passes, and tags each plugin version that has no tag yet. A tag is never moved, replaced or deleted, so a version found on another commit is reported as a failure and fixed by a person. To see which tags a push would create, run `python .github/tag-versions.py --head HEAD --remote origin --dry-run`; it prints them and writes none. The rule is `plugins/tempergraph/docs/specs/version-tags.spec.md`.
+
 ### The build digest stays a suffix
 
 The digest the engine adds to a version, as `<engine_version>-<digest12>` for the engine build and `<version>+<digest>` for a workflow package, is never part of the version a person chooses or writes in a manifest.

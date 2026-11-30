@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -46,31 +47,53 @@ def _base_of(ctx: Any) -> Any:
     return getattr(ctx.git, "base", None)
 
 
+def _own_base_of(ctx: Any) -> Any:
+    return getattr(ctx.git, "own_base", None)
+
+
+MERGE: dict[str, Path] = {}
+
+
+def merge_script(ctx: Any) -> dict[str, str]:
+    """Moves the base branch in the main checkout, then merges it into the run's worktree."""
+    repo = MERGE["repo"]
+    (repo / "from-base.txt").write_text("base\n", encoding="utf-8")
+    for args in (["add", "from-base.txt"], ["commit", "-q", "-m", "base moves"]):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "merge", "-q", "--no-ff", "--no-edit", "main"], cwd=ctx.workdir, check=True, capture_output=True)
+    return {}
+
+
 def base_unit_script(ctx: Any) -> dict[str, str]:
-    SEEN["base"] = {**SEEN.get("base", {}), "unit": _base_of(ctx)}
+    SEEN["base"] = {**SEEN.get("base", {}), "unit": _base_of(ctx), "unit_own": _own_base_of(ctx)}
     return {}
 
 
 def base_before_script(ctx: Any) -> dict[str, str]:
-    SEEN["base"] = {**SEEN.get("base", {}), "before": _base_of(ctx)}
+    SEEN["base"] = {**SEEN.get("base", {}), "before": _base_of(ctx), "before_own": _own_base_of(ctx)}
     return {}
 
 
 def base_after_script(ctx: Any) -> dict[str, str]:
-    SEEN["base"] = {**SEEN.get("base", {}), "after": _base_of(ctx)}
+    SEEN["base"] = {**SEEN.get("base", {}), "after": _base_of(ctx), "after_own": _own_base_of(ctx)}
     return {}
 
 
 def base_check(ctx: Any) -> CheckResult:
     # a check runs in a worker, so it reports through a file, not through SEEN
     value = _base_of(ctx) if ctx.git is not None else ""
+    own = (_own_base_of(ctx) if ctx.git is not None else "") or ""
     Path(os.environ["TEMPERGRAPH_TEST_CHECK_BASE"]).write_text(value or "", encoding="utf-8")
+    Path(os.environ["TEMPERGRAPH_TEST_CHECK_BASE"] + ".own").write_text(own, encoding="utf-8")
     return CheckResult(result="PASS", evidence="seen")
 
 
-def base_spec() -> Any:
+def base_spec(merge: bool = False) -> Any:
     """A script unit, a step with `before` and `after` scripts, and a check, each recording `git.base`."""
-    units: dict[str, Any] = {
+    units: dict[str, Any] = {}
+    if merge:
+        units["merger"] = Script(call=merge_script, produces={}, side_effects="workspace", gate=Gate())
+    units |= {
         "probe": Script(call=base_unit_script, produces={}, side_effects="none", gate=Gate()),
         "writer": Step(prompt="Write for {request}", tools=["read", "write"], produces={"again": "file"},
                        gate=Gate(check=base_check, judge=Judge(stance="Verify.", brief="Read first.md"),
@@ -78,18 +101,19 @@ def base_spec() -> Any:
                        before=[Script(call=base_before_script, produces={}, side_effects="none")],
                        after=[Script(call=base_after_script, produces={}, side_effects="none")]),
     }
-    return named(Workflow(order=["probe", "writer"], units=units, issue_repository="acme/x",
-                          routing=Routing(description="Context")))
+    return named(Workflow(order=(["merger"] if merge else []) + ["probe", "writer"], units=units,
+                          issue_repository="acme/x", routing=Routing(description="Context")))
 
 
-def _base_run(folder: Path, report: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, Any]:
+def _base_run(folder: Path, report: Path, monkeypatch: pytest.MonkeyPatch, merge: bool = False) -> dict[str, Any]:
     SEEN.clear()
     monkeypatch.setenv("TEMPERGRAPH_TEST_CHECK_BASE", str(report))
     ex = standin("claude", steps=[answer("Wrote\nARTIFACT again: first.md", session_id="s-1")], judges=[judge()])
-    out = start(base_spec(), "T-1", {"request": "notes"}, folder, registry(ex), NO_SLEEP)
+    out = start(base_spec(merge), "T-1", {"request": "notes"}, folder, registry(ex), NO_SLEEP)
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert report.is_file(), "the check did not run"
-    return {**SEEN["base"], "check": report.read_text(encoding="utf-8")}
+    own = Path(str(report) + ".own").read_text(encoding="utf-8")
+    return {**SEEN["base"], "check": report.read_text(encoding="utf-8"), "check_own": own}
 
 
 def test_scr_ac6_a_script_and_a_check_of_one_run_read_the_same_base_commit(
@@ -105,7 +129,18 @@ def test_scr_ac6_a_run_in_place_gives_a_script_and_a_check_the_empty_base(
     folder.mkdir()
     (folder / "first.md").write_text("no git here\n")
     got = _base_run(folder, tmp_path / "check-base.txt", monkeypatch)
-    assert got == {"unit": "", "before": "", "after": "", "check": ""}, got
+    assert got == {"unit": "", "before": "", "after": "", "check": "", "unit_own": "", "before_own": "",
+                   "after_own": "", "check_own": ""}, got  # SCR-AC7: an empty own base in a run in place
+
+
+def test_scr_ac7_a_callable_reads_the_own_base_a_check_reads_after_a_merge(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SCR-AC7, AC 4
+    MERGE["repo"] = repo
+    got = _base_run(repo, tmp_path / "check-base.txt", monkeypatch, merge=True)
+    merged = subprocess.run(["git", "rev-parse", "main"], cwd=repo, check=True, capture_output=True,
+                            text=True).stdout.strip()
+    assert got["unit_own"] == got["before_own"] == got["after_own"] == got["check_own"] == merged, got
+    assert got["unit"] != merged  # `git.base` is still the start commit
 
 
 def spec(hybrid: bool = False) -> Any:

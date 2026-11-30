@@ -10,6 +10,7 @@ How a plan that took the arm `phases` of the switch `code_mode` ([code mode](cod
 - `../../../tempergraph/docs/specs/map-unit.spec.md`: trip back reruns every item (MAP-B3); item budgets, pauses and the join (MAP-B10); what is refused (MAP-B11)
 - `kept-marks.spec.md`: the code step is told to build only the rows without a mark (KMK-B7); a kept row's file need not change again (KMK-B8); a phase's marks are written in one edit after its tests pass (KMK-B9)
 - `session-record-checks.spec.md`: a phase's source changed before its tests fails the code check (SRC-B6); without a session record the criterion does not apply (SRC-B8)
+- `side-by-side-runs.spec.md`: what the run itself changed is measured from its own base (SBS-B5)
 
 ## Behaviours
 
@@ -53,12 +54,12 @@ WHEN a phase attempt ends THE workflow SHALL commit the files the attempt change
 
 ### PHC-B6 The phase check reads the rows of the phase only
 
-WHEN a phase attempt ends and a row of that phase has no completed mark with its date, or has one while its file does not differ from the run's base commit, THE phase check SHALL fail the attempt, naming the row.
+WHEN a phase attempt ends and a row of that phase has no completed mark with its date, or has one while its file does not differ from the run's own base ([SBS-B5](side-by-side-runs.spec.md)), THE phase check SHALL fail the attempt, naming the row.
 
 - GIVEN phase 2 with rows 2.1 and 2.2 and a session that marks only row 2.1 WHEN the phase check runs THEN it fails, naming row 2.2
 - GIVEN phase 2 whose rows are all marked with their files changed, and phase 3 whose rows are not marked yet WHEN the check of phase 2 runs THEN it passes and names no row of phase 3
-- GIVEN row 2.1 marked `✓ 2026-11-24` and its file the same as at the run's base commit WHEN the phase check runs THEN it fails, naming row 2.1
-- GIVEN row 1.2 marked by an earlier visit with its file different from the run's base commit, and a visit that changes no file WHEN the check of its phase runs THEN it makes no finding about row 1.2 ([KMK-B8](kept-marks.spec.md))
+- GIVEN row 2.1 marked `✓ 2026-11-24` and its file the same as at the run's own base WHEN the phase check runs THEN it fails, naming row 2.1
+- GIVEN row 1.2 marked by an earlier visit with its file different from the run's own base, and a visit that changes no file WHEN the check of its phase runs THEN it makes no finding about row 1.2 ([KMK-B8](kept-marks.spec.md))
 
 ### PHC-B7 A criterion a test row proves is carried by a test that runs
 
@@ -167,7 +168,7 @@ WHEN the code step ends after the phase items THE code gate SHALL hand its judge
 - PHC-AC3 (PHC-B3): The brief of a phase session tells it to build only the rows of its phase whose Completed cell is empty and to leave every other mark as it is, to write the phase's tests first and see them fail, to run after the phase only the test files its rows name and never the plan's verification commands, to change no file that no row of the phase names but the plan's marks and status, to mark each row it built with `✓` and the day's date in one edit of the plan after the test files of the phase pass, and to run no `git commit`
 - PHC-AC4 (PHC-B4): The brief of a phase session asks for one line of at most 1,500 characters that names the test files run and each deviation from the plan with its reason, or `none`, and a phase session that ends with no note runs again, alone
 - PHC-AC5 (PHC-B5): In a stand-in run of three phases that each write one file, the branch holds after the commit of the expand step one commit for each phase in plan order with that phase's files and the marks of its rows, the session of phase 2 starts with the files of phase 1 committed and no change in the working tree, and a phase attempt that changes no file makes no commit
-- PHC-AC6 (PHC-B6): The phase check fails naming row 2.2 for a phase whose session marked only row 2.1, fails naming a marked row whose file is the same as at the run's base commit, makes no finding about the rows of another phase, and makes no finding about a marked row of an earlier visit whose file differs from the run's base commit
+- PHC-AC6 (PHC-B6): The phase check fails naming row 2.2 for a phase whose session marked only row 2.1, fails naming a marked row whose file is the same as at the run's own base, makes no finding about the rows of another phase, and makes no finding about a marked row of an earlier visit whose file differs from the run's own base
 - PHC-AC7 (PHC-B7): The phase check fails naming the row for a test row whose file has no test that carries the criterion it proves and for one whose only such test is skipped, and makes no finding for a test that carries the criterion and runs
 - PHC-AC8 (PHC-B8): The phase check fails naming phase 2 for a record that edits the phase's source file and then writes its test file, makes no finding about the order for the reverse order, and records the order criterion not applicable when the engine gives it no session record
 - PHC-AC9 (PHC-B9): A stand-in run of three phases that pass holds three judge sessions for them besides the judge session of the code step, and a phase attempt whose check fails starts no judge session
