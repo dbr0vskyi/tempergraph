@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.1.step",
+  "kind": "step",
+  "unit": "phase",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 56,
+  "peak_context": 71457,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 36409,
+  "files_reread": 1,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 7,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 2.239
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 7,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.577
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 22,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 3.133
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 5,
+      "failures": 2,
+      "refused": 2,
+      "duration_s": 61.418
+    }
+  },
+  "declared_unused": [
+    "list",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "102ba7d3b73b4474",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 25,
+      "last_turn": 27
+    },
+    {
+      "tool": "Edit",
+      "target": "c06903ac01f82a17",
+      "error_class": null,
+      "count": 4,
+      "first_turn": 29,
+      "last_turn": 32
+    },
+    {
+      "tool": "Edit",
+      "target": "1c7bc309f1a37e18",
+      "error_class": null,
+      "count": 7,
+      "first_turn": 46,
+      "last_turn": 53
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "24b2db9f6f5fdf30",
+    "b38003479afeef86",
+    "ce767670ca57f544",
+    "d18ef277603f32ed",
+    "ea5f1fc045600751"
+  ],
+  "_wrote": [
+    "14f1cb08564434f1",
+    "42886f7fd8809946",
+    "92b012cfb6b582f1",
+    "a7e4e022b2867d69",
+    "b99939618cd8fe94",
+    "c9ed82c64e964c13",
+    "f2516f62e64771e9"
+  ]
+}
