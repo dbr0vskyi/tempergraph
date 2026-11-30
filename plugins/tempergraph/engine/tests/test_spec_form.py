@@ -87,6 +87,20 @@ def test_the_overview_names_every_spec() -> None:
     assert missing == [], missing
 
 
+def test_ac13_the_new_specs_are_named_and_the_budget_holds() -> None:
+    """AC 13: the two new specs exist, the overview names them, none names a workflow, the check spec fits its budget."""
+    names = ("command-run-environment.spec.md", "engine-identity.spec.md")
+    overview = (DOCS / "specs" / "overview.spec.md").read_text().split("## Behaviours", 1)[0]
+    for name in names:
+        path = DOCS / "specs" / name
+        assert path.is_file(), name
+        assert f"({name})" in overview, name
+        text = path.read_text().lower()
+        for workflow in ("temperspec", "release-notes", "doc-refresh"):
+            assert workflow not in text, (name, workflow)
+    assert (DOCS / "specs" / "check-contract-and-command-runs.spec.md").stat().st_size <= 30720
+
+
 def _scanned() -> list[Path]:
     skip = ("/node_modules/", "/.git/", "spec-migration.plan.md", "rationale-carried-from-the-engine-specs")
     out = []

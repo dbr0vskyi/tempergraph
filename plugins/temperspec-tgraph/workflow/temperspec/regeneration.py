@@ -26,6 +26,7 @@ RAN = "ts-rgn-ran"
 PASSED = "ts-rgn-passed"
 TIMEOUT_S =600.0  # RGF-B8: a command that has not finished by then is ended
 TAIL_LINES = 40
+NOT_REPORTED = "not reported"  # RGN-B20: what a row holds for an engine or source the command did not report
 
 
 class DeclarationError(Exception):
@@ -38,6 +39,20 @@ class Regeneration:
     command: str
     inputs: tuple[str, ...]
     outputs: tuple[str, ...]
+    python_path: tuple[str, ...] = ()
+
+
+def _python_path(entry: dict[str, Any], where: str) -> tuple[str, ...]:
+    """RGN-B3: the optional `python_path`, a list of workspace-relative folders, trimmed as `inputs` are."""
+    if "python_path" not in entry:
+        return ()
+    got = entry["python_path"]
+    if not isinstance(got, list) or not all(isinstance(p, str) for p in got):
+        raise DeclarationError(f"{DECLARATION}: {where} has a `python_path` that is not a list of folders")
+    for p in got:
+        if p.strip().startswith(("/", "\\")) or Path(p.strip()).is_absolute() or ".." in p.replace("\\", "/").split("/"):
+            raise DeclarationError(f"{DECLARATION}: {where} has a `python_path` outside the workspace: {p}")
+    return tuple(p.strip().strip("/").removeprefix("./") for p in got)
 
 
 def _paths(entry: dict[str, Any], key: str, where: str) -> tuple[str, ...]:
@@ -102,7 +117,8 @@ def load_declaration(workdir: Path) -> list[Regeneration]:
             if not isinstance(entry.get(key), str) or not entry[key].strip():
                 raise DeclarationError(f"{DECLARATION}: {where} lacks a `{key}`")
         out.append(Regeneration(name=entry["name"].strip(), command=" ".join(entry["command"].split()),
-                                inputs=_paths(entry, "inputs", where), outputs=_paths(entry, "outputs", where)))
+                                inputs=_paths(entry, "inputs", where), outputs=_paths(entry, "outputs", where),
+                                python_path=_python_path(entry, where)))
     return out
 
 
@@ -167,11 +183,12 @@ def _run_one(ctx: Any, r: Regeneration) -> dict[str, Any]:
     """Start one command through the engine's command runner, which the context gives (SEC-B5): its words as a list,
     no shell, refused for a shell metacharacter, an absolute path or a parent path. The command is its own allow-list,
     so nothing but the declaration names a command (RGN-B16)."""
-    row: dict[str, Any] = {"name": r.name, "command": r.command, "state": "passed", "exit_code": None, "tail": ""}
+    row: dict[str, Any] = {"name": r.name, "command": r.command, "state": "passed", "exit_code": None, "tail": "",
+                           "engine": NOT_REPORTED, "source": NOT_REPORTED, "python_path": list(r.python_path)}
     ctx.allow = (r.command,)
     ctx.out_dir = Path(ctx.workdir) / STATE
     ctx.deadline_at = time.monotonic() + TIMEOUT_S
-    done = ctx.run(r.command, timeout_s=TIMEOUT_S)
+    done = ctx.run(r.command, timeout_s=TIMEOUT_S, python_path=list(r.python_path))
     refused = (done.extra or {}).get("refused")
     if refused:
         return {**row, "state": "refused", "tail": str(refused)}
@@ -180,14 +197,27 @@ def _run_one(ctx: Any, r: Regeneration) -> dict[str, Any]:
         row["state"] = "timeout"
     elif done.not_started or done.exit_code is None:
         row["state"] = "not_started"
-    elif done.exit_code < 0:
-        row["state"] = "signal"
-    elif done.exit_code != 0:
-        row["state"] = "failed"
+    else:
         report = _report_of(_output(done))  # the tail keeps 40 lines; an engine report is longer (RGF-B3)
         if report is not None:
-            row["report"] = report
+            for key in ("engine", "source"):
+                if isinstance(report.get(key), str) and report[key]:
+                    row[key] = report[key]
+        if done.exit_code < 0:
+            row["state"] = "signal"
+        elif done.exit_code != 0:
+            row["state"] = "failed"
+            if report is not None:
+                row["report"] = report
+            declared = r.python_path[0] if r.python_path else ""
+            if declared and row["source"] != NOT_REPORTED and _folder(row["source"]) != _folder(declared):
+                row["state"] = "foreign_source"  # RGF-B12: it ran on another source than the declared one
     return row
+
+
+def _folder(path: str) -> str:
+    """A folder as `source` writes it: relative, with no leading `./` and no trailing `/`."""
+    return path.strip().removeprefix("./").strip("/")
 
 
 def _output(done: Any) -> str:
@@ -198,7 +228,7 @@ def _output(done: Any) -> str:
         return str(done.tail or "")
 
 
-ENVIRONMENT = {"refused", "not_started", "signal", "timeout"}
+ENVIRONMENT = {"refused", "not_started", "signal", "timeout", "foreign_source"}
 
 
 def regenerate(ctx: Any) -> dict[str, str]:
@@ -230,10 +260,21 @@ def regenerate(ctx: Any) -> dict[str, str]:
 
 
 def _finding(row: dict[str, Any]) -> CheckFinding:
-    """RGF-B4: one finding for a failed command, holding the command, its exit code and the last lines of its output."""
+    """RGF-B4: one finding for a failed command, holding its exit code, the build and the last lines of its output."""
     tail = "\n".join(str(row.get("tail") or "").splitlines()[-TAIL_LINES:])
-    return CheckFinding(status="fail", criterion=str(row["command"]), place=str(row["command"]),
-                        message=f"exit code {row.get('exit_code')}\n{tail}".rstrip())
+    return CheckFinding(status="fail", criterion=str(row["command"]), place=_place(row, str(row["command"])),
+                        message=f"{_lead(row)}\n{tail}".rstrip())
+
+
+def _place(row: dict[str, Any], where: str) -> str:
+    """RGF-B9: the regeneration's name first, then the unit or, where there is none, the command."""
+    return f"{row.get('name') or ''} {where}".strip()
+
+
+def _lead(row: dict[str, Any], *parts: str) -> str:
+    """RGF-B10: the exit code, the rung or check and the code where given, then the build of the row."""
+    return ", ".join([f"exit code {row.get('exit_code')}", *[p for p in parts if p],
+                      f"build {row.get('engine') or NOT_REPORTED}"])
 
 
 def _report_of(text: str) -> dict[str, Any] | None:
@@ -249,26 +290,31 @@ def _report_of(text: str) -> dict[str, Any] | None:
     return None
 
 
-def _reported(doc: dict[str, Any]) -> list[CheckFinding]:
+def _reported(doc: dict[str, Any], row: dict[str, Any]) -> list[CheckFinding]:
     """RGF-B3: one finding for each finding of a failed rung of `author verify`, one for each failed check of
-    `upgrade-check` and one for each of its error findings."""
+    `upgrade-check` and one for each of its error findings; each begins as RGF-B9 and RGF-B10 say."""
+    command = str(row.get("command") or "")
     out: list[CheckFinding] = []
     for rung in doc.get("rungs") or []:
         if not isinstance(rung, dict) or rung.get("state") not in ("failed", "refused"):
             continue
+        name = str(rung.get("name") or rung.get("rung"))
         for f in rung.get("findings") or []:
             if isinstance(f, dict):
-                out.append(CheckFinding(status="fail", criterion=str(rung.get("name") or rung.get("rung")),
-                                        place=str(f.get("unit") or ""), fix=str(f.get("remedy") or ""),
-                                        message=f"{f.get('code')}: {f.get('message')}"))
+                out.append(CheckFinding(status="fail", criterion=name,
+                                        place=_place(row, str(f.get("unit") or command)),
+                                        fix=str(f.get("remedy") or ""),
+                                        message=f"{_lead(row, name, str(f.get('code') or ''))}: {f.get('message')}"))
     for check in doc.get("verification") or []:
         if isinstance(check, dict) and check.get("state") == "failed":
-            out.append(CheckFinding(status="fail", criterion=str(check.get("check")),
-                                    message=str(check.get("evidence") or "")))
+            name = str(check.get("check"))
+            out.append(CheckFinding(status="fail", criterion=name, place=_place(row, command),
+                                    message=f"{_lead(row, name)}: {check.get('evidence') or ''}"))
     for f in doc.get("findings") or []:
         if "rungs" not in doc and isinstance(f, dict) and f.get("severity") == "error":
-            out.append(CheckFinding(status="fail", criterion=str(f.get("code")), place=str(f.get("unit") or ""),
-                                    message=str(f.get("message") or "")))
+            code = str(f.get("code"))
+            out.append(CheckFinding(status="fail", criterion=code, place=_place(row, str(f.get("unit") or command)),
+                                    message=f"{_lead(row, code)}: {f.get('message') or ''}"))
     return out
 
 
@@ -276,7 +322,7 @@ def findings_of(row: dict[str, Any]) -> list[CheckFinding]:
     """The findings of one failed command, in the order it reported them (RGF-B3); one for the command when its
     output holds no report of the engine's two commands or the report lists no failure (RGF-B4)."""
     doc = row.get("report") if isinstance(row.get("report"), dict) else _report_of(str(row.get("tail") or ""))
-    return (_reported(doc) if doc else []) or [_finding(row)]
+    return (_reported(doc, row) if doc else []) or [_finding(row)]
 
 
 def regeneration_check(ctx: Any) -> CheckResult:
@@ -297,18 +343,36 @@ def regeneration_check(ctx: Any) -> CheckResult:
     runs = [r for r in report.get("runs", []) if isinstance(r, dict)]
     broken = [r for r in runs if r.get("state") in ENVIRONMENT]
     if broken:
-        text = "; ".join(f"`{r['command']}` {str(r['state']).replace('_', ' ')}"
-                         + (f" ({r['tail']})" if r.get("tail") else "") for r in broken)
-        found = [CheckFinding(status="fail", criterion=RAN, place=str(r["command"]),
-                              message=str(r["state"]).replace("_", " ") + (f": {r['tail']}" if r.get("tail") else ""))
-                 for r in broken]
-        return CheckResult(result="FAIL", environmental=True, evidence=f"a regeneration could not run: {text}",
-                           findings=found)
+        head = str(getattr(getattr(ctx, "git", None), "head", "") or "") or "unknown"
+        texts: list[str] = []
+        found: list[CheckFinding] = []
+        for r in broken:
+            if r.get("state") == "foreign_source":
+                declared = (r.get("python_path") or [""])[0]
+                # the engine clips a finding's message to 200 characters: the commit and the build come before
+                # the folder names, which can be long
+                message = (f"head commit {head[:12]}, build {r.get('engine') or NOT_REPORTED}: {r.get('name')} "
+                           f"failed with exit code {r.get('exit_code')} from source "
+                           f"{r.get('source') or NOT_REPORTED}, not the declared {_folder(str(declared))}")
+                texts.append(message)
+                found.append(CheckFinding(status="fail", criterion=PASSED, place=_place(r, str(r["command"])),
+                                          message=message))
+                continue
+            texts.append(f"`{r['command']}` {str(r['state']).replace('_', ' ')}"
+                         + (f" ({r['tail']})" if r.get("tail") else ""))
+            found.append(CheckFinding(status="fail", criterion=RAN, place=_place(r, str(r["command"])),
+                                      message=str(r["state"]).replace("_", " ")
+                                      + (f": {r['tail']}" if r.get("tail") else "")))
+        return CheckResult(result="FAIL", environmental=True,
+                           evidence=f"a regeneration could not run: {'; '.join(texts)}", findings=found)
     failed = [r for r in runs if r.get("state") == "failed"]
     if failed:
-        found = [CheckFinding(status="fail", criterion=PASSED, place=f.place, fix=f.fix,
-                              message=f"{f.criterion}: {f.message}") for r in failed for f in findings_of(r)]
-        return CheckResult(result="FAIL", evidence=f"{len(failed)} regeneration(s) failed", findings=found)
+        listed = [(r, findings_of(r)) for r in failed]
+        found = [CheckFinding(status="fail", criterion=PASSED, place=f.place, fix=f.fix, message=f.message)
+                 for _, fs in listed for f in fs]
+        evidence = "; ".join(f"{r.get('name')}: exit code {r.get('exit_code')}, {len(fs)} finding(s)"
+                             for r, fs in listed)
+        return CheckResult(result="FAIL", evidence=evidence, findings=found)
     passes = [CheckFinding(status="pass", criterion=name, message=text) for name, text in (
         (DECLARED, "the declaration is usable"), (RAN, "every due regeneration ran to an end"),
         (PASSED, "no regeneration failed"))]

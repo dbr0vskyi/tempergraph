@@ -87,12 +87,36 @@ class CommandRun:
     output_path: str = ""
     tail: str = ""
     extra: dict[str, object] = field(default_factory=dict)
+    python_path: list[str] = field(default_factory=list)  # CRE-B5: the workspace folders first on PYTHONPATH
 
     def to_json(self) -> dict[str, object]:
         return {"argv": list(self.argv), "program_path": self.program_path, "exit_code": self.exit_code,
                 "finished": self.finished, "timed_out": self.timed_out, "not_started": self.not_started,
                 "reused": self.reused, "at_base": self.at_base, "duration_s": round(self.duration_s, 3), "output_path": self.output_path,
-                "tail": self.tail}
+                "tail": self.tail, "python_path": list(self.python_path)}
+
+
+def python_path_outside(python_path: object, workdir: Path) -> bool:
+    """CRE-B4: True unless `python_path` is a list of relative folders that exist inside `workdir`."""
+    if not isinstance(python_path, (list, tuple)):
+        return True
+    root = workdir.resolve()
+    for p in python_path:
+        if not isinstance(p, str) or not p or p.startswith("/") or Path(p).is_absolute() \
+                or ".." in Path(p).parts:
+            return True
+        target = (workdir / p).resolve()
+        if not target.is_dir() or not target.is_relative_to(root):
+            return True
+    return False
+
+
+def python_path_value(python_path: Sequence[str], workdir: Path, existing: str | None) -> str:
+    """CRE-B3: the absolute folders in order, then the engine environment's own `PYTHONPATH` entries."""
+    parts = [str(workdir.resolve() / p) for p in python_path]
+    if existing:
+        parts.append(existing)
+    return os.pathsep.join(parts)
 
 
 def resolve_command(allow: Sequence[str], text: str, workdir: Path) -> ResolvedCommand | CommandRefusal:
@@ -140,16 +164,21 @@ def _placeholders(text: str, workdir: Path, main: Path | None) -> str:
 
 def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: float, *,
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
-                env_extra: Mapping[str, str] | None = None) -> CommandRun:
+                env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
+                python_root: Path | None = None) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
-    run = CommandRun(argv=tuple(scrub(a) for a in cmd.argv), output_path=str(out_path))
+    run = CommandRun(argv=tuple(scrub(a) for a in cmd.argv), output_path=str(out_path),
+                     python_path=list(python_path))
+    env = {**command_env(), **(env_extra or {})}
+    if python_path:
+        env["PYTHONPATH"] = python_path_value(python_path, python_root or workdir, env.get("PYTHONPATH"))
     with open(out_path, "wb") as fh:
         try:
             proc = subprocess.Popen(  # noqa: S603 - resolved list argv (CHK-B12, CHK-B13)
                 list(cmd.argv), cwd=cwd, stdin=subprocess.DEVNULL, stdout=fh, stderr=subprocess.STDOUT,
-                env={**command_env(), **(env_extra or {})}, start_new_session=(os.name == "posix"))
+                env=env, start_new_session=(os.name == "posix"))
         except OSError as exc:
             run.extra["error"] = type(exc).__name__
             run.duration_s = time.monotonic() - t0

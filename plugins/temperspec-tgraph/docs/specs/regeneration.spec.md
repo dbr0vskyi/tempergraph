@@ -2,12 +2,14 @@
 
 ## Purpose
 
-What refreshes the files a repository generates, once a run's code step has passed and before anything reads the change: the *regeneration unit*, a unit of the workflow with no session, runs the commands that the repository declares for its generated files (for a workflow package, its stamp, its diagram and its authoring record) when a file they read has changed in the run, and commits what they wrote. A *regeneration* is one entry of the repository's declaration: a command, the inputs it reads and the outputs it writes. A *generated file* is an output of a regeneration. A regeneration is *due* when one of its inputs has changed in the run (RGN-B6). A *bookkeeping path* is a file that the declaration lists under `bookkeeping`, or a file inside a folder it lists there, because a rule of the repository changes it with other files, such as the file that holds a version number (RGN-B17). The declaration is the repository's own, in `tempergraph.regenerations.json` at its root, beside the commands file that [repository commands](repository-commands.spec.md) owns ([the decision](../adr/the-regenerations-of-a-repository-are-declared-beside-its-commands.adr.md)). No step's session runs these commands, so no plan row builds a generated file. The independent review ([independent review](independent-review.spec.md)) and the outcome gate ([outcome gate](outcome-gate.spec.md)) read the files the unit wrote. The owner who reads a run's pull request, the maintainers of a repository's generated files and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
+What refreshes the files a repository generates, once a run's code step has passed and before anything reads the change: the *regeneration unit*, a unit of the workflow with no session, runs the commands that the repository declares for its generated files (for a workflow package, its stamp, its diagram and its authoring record) when a file they read has changed in the run, and commits what they wrote. A *regeneration* is one entry of the repository's declaration: a command, the inputs it reads and the outputs it writes. A *generated file* is an output of a regeneration. The *regeneration report* is the unit's record of a pass: one row for each due regeneration the pass reached. A regeneration is *due* when one of its inputs has changed in the run (RGN-B6). A *bookkeeping path* is a file that the declaration lists under `bookkeeping`, or a file inside a folder it lists there, because a rule of the repository changes it with other files, such as the file that holds a version number (RGN-B17). The declaration is the repository's own, in `tempergraph.regenerations.json` at its root, beside the commands file that [repository commands](repository-commands.spec.md) owns ([the decision](../adr/the-regenerations-of-a-repository-are-declared-beside-its-commands.adr.md)). No step's session runs these commands, so no plan row builds a generated file. The independent review ([independent review](independent-review.spec.md)) and the outcome gate ([outcome gate](outcome-gate.spec.md)) read the files the unit wrote. The owner who reads a run's pull request, the maintainers of a repository's generated files and the maintainers of the workflow depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
 - `regeneration-failures.spec.md`: what the run does with a command the unit refuses (RGF-B8)
 - `../../../tempergraph/docs/specs/security.spec.md`: how the engine starts a command, its words as a list with no shell (SEC-B5)
+- `../../../tempergraph/docs/specs/command-run-environment.spec.md`: the folders a command run puts first on the Python import path, and when the engine refuses them (CRE-B3, CRE-B4)
+- `../../../tempergraph/docs/specs/engine-identity.spec.md`: the engine build and source that the reports of the engine's verification commands name (EID-B3)
 - Outside: git, for the paths a run changed since its base commit and for the unit's commit
 - Outside: the commands a repository declares, which the unit starts
 
@@ -37,18 +39,19 @@ WHEN the regeneration unit runs THE workflow SHALL start no model session for it
 
 ### RGN-B3 A regeneration is a command with its inputs and outputs
 
-WHEN the regeneration unit starts THE workflow SHALL read the regenerations of the repository from the list `regenerations` of `tempergraph.regenerations.json` at its root, each with a `name`, a `command`, `inputs` and `outputs`, the inputs and the outputs each a list of files and folders of the repository.
+WHEN the regeneration unit starts THE workflow SHALL read the regenerations of the repository from the list `regenerations` of `tempergraph.regenerations.json` at its root, each with a `name`, a `command`, `inputs` and `outputs` and, optionally, a `python_path`, the inputs and the outputs each a list of files and folders of the repository and the `python_path` a list of folders of the repository.
 
 - GIVEN a file with `schema_version` 1 and one regeneration named `diagram` whose command is `make diagram`, whose input is `src` and whose output is `docs/diagram.md` WHEN the unit starts THEN it holds that one regeneration with that command, that input and that output
 - GIVEN a file that lists two regenerations WHEN the unit starts THEN it holds both, in the order the file lists them
+- GIVEN a regeneration whose `python_path` is `["lib/src"]` and one with no `python_path` WHEN the unit starts THEN the first holds that folder and the second holds none
 
 ### RGN-B4 A declaration that cannot be used pauses the run
 
-WHEN `tempergraph.regenerations.json` exists and is not valid JSON, has a `schema_version` other than 1, or holds a regeneration that lacks a `name`, a `command`, `inputs` or `outputs`, or has a `bookkeeping` that is not a list of paths THE regeneration unit SHALL pause the run at once, naming the file and what is wrong with it.
+WHEN `tempergraph.regenerations.json` exists and is not valid JSON, has a `schema_version` other than 1, or holds a regeneration that lacks a `name`, a `command`, `inputs` or `outputs`, or has a `bookkeeping` that is not a list of paths, or holds a regeneration whose `python_path` is not a list of folders of the repository or lists an absolute path or a parent path THE regeneration unit SHALL pause the run at once, naming the file and what is wrong with it.
 
 - GIVEN a file that is not valid JSON WHEN the unit starts THEN the run pauses, the pause names the file, and no trip back to the code step is made
-- GIVEN a file with `schema_version` 2, a regeneration that lacks a `command`, or a `bookkeeping` that is a string or a list that holds a number WHEN the unit starts THEN the run pauses and names what is wrong
-- GIVEN a repository with no `tempergraph.regenerations.json`, or a file with no `bookkeeping` WHEN the unit starts THEN the run does not pause for the file
+- GIVEN a file with `schema_version` 2, a regeneration that lacks a `command`, a `bookkeeping` that is a string or a list that holds a number, or a regeneration whose `python_path` is a string, lists `/usr/lib` or lists `../lib` WHEN the unit starts THEN the run pauses and names what is wrong
+- GIVEN a repository with no `tempergraph.regenerations.json`, a file with no `bookkeeping`, or a regeneration with no `python_path`, an empty one or one that lists `lib/src` WHEN the unit starts THEN the run does not pause for the file
 
 ### RGN-B5 Prepare declares no regeneration
 
@@ -154,12 +157,28 @@ WHEN the code gate counts the changed lines of a run in the quick lane THE code 
 - GIVEN a quick-lane run that changed two named code files and three bookkeeping files, with 120 changed lines in all WHEN the code gate runs THEN it does not fail for the lines
 - GIVEN the same files with 230 changed lines in all WHEN the code gate runs THEN it fails for the lines, naming 230 and the limit
 
+### RGN-B19 A regeneration with a python path starts its command on those folders
+
+WHEN the regeneration unit runs a due regeneration whose entry holds a `python_path` THE workflow SHALL run its command with that `python_path` as the engine's command run takes it ([CRE-B3](../../../tempergraph/docs/specs/command-run-environment.spec.md), [CRE-B4](../../../tempergraph/docs/specs/command-run-environment.spec.md)).
+
+- GIVEN a due regeneration whose `python_path` is `["tools/lib"]` and whose command prints the folder a module was imported from, a module that `tools/lib` of the workspace and a copy installed elsewhere both hold WHEN the unit runs it THEN the command prints the folder in the workspace
+- GIVEN the same regeneration with no `python_path` WHEN the unit runs it THEN the command prints the folder of the copy installed elsewhere
+- GIVEN a due regeneration whose `python_path` names a folder that the workspace does not hold WHEN the unit is to run it THEN nothing starts and the regeneration is refused ([RGF-B8](regeneration-failures.spec.md) says what the run does)
+
+### RGN-B20 A row of the regeneration report names the engine and its source
+
+WHEN the regeneration unit has run a due regeneration THE workflow SHALL record in its row of the regeneration report the `engine` and the `source` that the command's own JSON report gave ([EID-B3](../../../tempergraph/docs/specs/engine-identity.spec.md)), and `not reported` for each that the command did not give.
+
+- GIVEN a due regeneration that passes and whose command prints an `author verify` report holding `engine` and `source` WHEN the unit has run it THEN its row holds both as the report gave them
+- GIVEN a due regeneration whose command prints no JSON report WHEN the unit has run it THEN its row holds `not reported` as `engine` and as `source`
+- GIVEN a command whose report holds `engine` and no `source` WHEN the unit has run it THEN its row holds that `engine` and `not reported` as `source`
+
 ## Acceptance criteria
 
 - RGN-AC1 (RGN-B1): A fixture run on each arm and one in the quick lane enter the regeneration unit after the code step and before the independent review, and each enters the outcome gate after the review
 - RGN-AC2 (RGN-B2): A fixture run with a scripted executor that counts sessions holds the same count before and after the regeneration unit, for a due regeneration and for none
-- RGN-AC3 (RGN-B3): A fixture declaration of two regenerations is read with the command, the inputs and the outputs of each, in the order the file lists them
-- RGN-AC4 (RGN-B4): A fixture run pauses at the unit, naming the file, for a declaration that is not valid JSON, for one with `schema_version` 2, for one with a regeneration that lacks a `command` and for one whose `bookkeeping` is not a list of paths, and does not pause for a repository with no such file or for a file with no `bookkeeping`
+- RGN-AC3 (RGN-B3): A fixture declaration of two regenerations is read with the command, the inputs and the outputs of each, in the order the file lists them, and with the `python_path` of the one that has one and none for the other
+- RGN-AC4 (RGN-B4): A fixture run pauses at the unit, naming the file, for a declaration that is not valid JSON, for one with `schema_version` 2, for one with a regeneration that lacks a `command`, for one whose `bookkeeping` is not a list of paths and for one whose `python_path` is not a list, lists an absolute path or lists a parent path, and does not pause for a repository with no such file, for a file with no `bookkeeping` or for a regeneration with no `python_path`, an empty one or one that lists a folder of the repository
 - RGN-AC5 (RGN-B5): Prepare writes no `tempergraph.regenerations.json` for a Python repository or for a repository that holds a stamp and a diagram, and leaves an existing one unchanged
 - RGN-AC6 (RGN-B6): A regeneration runs for a changed file inside its input folder and for its changed input file, and does not run for a changed file of another folder or for a name that only begins like its input file
 - RGN-AC7 (RGN-B7): A regeneration whose only changed path is one of its own outputs does not run, and runs when an input that is not an output changed too
@@ -174,6 +193,8 @@ WHEN the code gate counts the changed lines of a run in the quick lane THE code 
 - RGN-AC15 (RGN-B15): The plan prompt and the expand prompt each say that the outcome revision and the digests of a stamp and a diagram are never edited by hand
 - RGN-AC17 (RGN-B17): A fixture quick-lane note that names two code files and a bookkeeping file under `Files:` is counted by the triage check as two code files, a fixture run that changed those two files, a bookkeeping file and a file inside a bookkeeping folder is counted by the code gate as two code files with no unnamed file, and the same run with no `bookkeeping` list is counted as four code files with two unnamed files
 - RGN-AC18 (RGN-B18): A fixture quick-lane run whose bookkeeping files bring its changed lines over the limit fails the code gate for the lines, naming the number and the limit, and the same run under the limit does not fail for the lines
+- RGN-AC19 (RGN-B19): In a stand-in run in a fixture repository whose engine source differs from the installed one in one self-test, a due regeneration whose `python_path` names the folder of that source passes, the same repository with the field removed fails the regeneration, and a `python_path` that names a folder the workspace does not hold starts nothing and refuses the regeneration
+- RGN-AC20 (RGN-B20): A fixture regeneration whose command prints a report with `engine` and `source` leaves a row that holds both, and one whose command prints no JSON report, one that is refused and one whose report names no `source` leave `not reported` for each field the command did not give
 - [ ] ts-rgn-declaration The repository's declaration of regenerations is absent or usable
 - [ ] ts-rgn-ran Every regeneration whose input the run changed ran to an end
 - [ ] ts-rgn-passed No regeneration failed
