@@ -128,7 +128,7 @@ WHEN supervision data is kept or sent THE engine SHALL keep no prompt, command l
 - SCO-AC1 (SCO-B1, SCO-B2, SCO-B3, SCO-B4, SCO-B7, SCO-B8, SCO-B9, SCO-B13, SCO-B14, SCO-B15): Fixture transcripts and journals reproduce the SCO-B1 categories and both figures by one attribution function, used by `supervision show`, `report --supervision` and the closer
 - SCO-AC2 (SCO-B15, SCO-B16): Every read-only verb leaves the home store's journal and ledger unchanged (hash test, CLI-AC1)
 - SCO-AC3 (SCO-B10, SCO-B17): A canary prompt, command and tool output appear in no journal entry, ledger line or sink row
-- SCO-AC4 (SCO-B11): A hook failure injected at each entry kind leaves the host call's result and duration (within 2 s) unchanged
+- SCO-AC4 (SCO-B11): A hook failure injected at each entry kind leaves the host call's result unchanged and its duration within a fixed multiple of the same calls with no failure injected, timed in the same process
 - SCO-AC5 (SCO-B5, SCO-B6, SCO-B12): Sessions with `TEMPERGRAPH_SESSION_KEY` write no journal entry, and `unknown` and unprobed hosts close `incomplete` with null cost
 - SCO-AC6 (SCO-B3, SCO-B12): P-SUP-3 (`PostToolUse` input for `Bash` carries the command and the response size, and `Stop` and `SubagentStop` give a transcript path whose assistant lines carry usage) has a recorded result with date, machine and Claude Code version before the Claude Code row leaves `projected`, and on a live orchestration of three or more runs the share of [OSK](orchestrator-skill.spec.md) is computed by this spec
 - SCO-AC7 (SCO-B17): `store prune` removes a journal and its offsets file whose last entry is 90 or more days old, keeps one with a newer entry, and with `--dry-run` lists them and removes nothing

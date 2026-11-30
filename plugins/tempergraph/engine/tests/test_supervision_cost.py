@@ -6,7 +6,6 @@ from __future__ import annotations
 import io
 import json
 import sys
-import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -18,7 +17,7 @@ from tempergraph.observe import supervision_cost as sco
 from tempergraph.observe import supervision_report as sup
 from tempergraph.store.layout import home_path, state_root_path
 
-from .conftest import hash_tree
+from .conftest import CEILING_S, hash_tree, scripted_timer, within_calibration
 from .test_cli import cli
 from .test_run import DRAFT, REVIEW, go, judge
 
@@ -225,14 +224,44 @@ def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind
             raise OSError("disk full")
         return real(home, host, session, entries)
 
-    monkeypatch.setattr(sco, "append", broken)
-    for event, payload in [*_payloads(repo, transcript), ("PostToolUse", "not an object"), ("Bogus", {})]:
-        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
-        t = time.monotonic()
-        code, out, err = cli(repo, None, "supervision", "hook", event)
-        assert code == 0 and out is None and err == "" and time.monotonic() - t < 2.0
-    monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
-    assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
+    def hooks() -> None:
+        for event, payload in [*_payloads(repo, transcript), ("PostToolUse", "not an object"), ("Bogus", {})]:
+            monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+            code, out, err = cli(repo, None, "supervision", "hook", event)
+            assert code == 0 and out is None and err == ""
+
+    def healthy_hooks() -> None:  # the calibration: the same calls with nothing injected, timed beside the work
+        hooks()
+
+    def failing_hooks() -> None:
+        monkeypatch.setattr(sco, "append", broken)
+        hooks()
+        monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
+        assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
+
+    within_calibration(failing_hooks, healthy_hooks, k=HOOK_K)
+
+
+HOOK_K = 5.0
+"""How many times the time of the healthy hook calls the same calls with a failure injected may take; a quiet
+machine takes about once."""
+QUIET_CALIBRATION_S, QUIET_WORK_S = 0.05, 0.05
+"""The two times on a quiet machine, as the scripted timers below report them."""
+
+
+def test_a_machine_ten_times_slower_passes_the_hook_timing() -> None:  # SCO-AC4, AC 1
+    within_calibration(lambda: None, lambda: None, k=HOOK_K, timer=scripted_timer(QUIET_CALIBRATION_S, QUIET_WORK_S))
+    within_calibration(lambda: None, lambda: None, k=HOOK_K,
+                       timer=scripted_timer(10 * QUIET_CALIBRATION_S, 10 * QUIET_WORK_S))
+
+
+def test_slow_hooks_fail_the_hook_timing() -> None:  # SCO-AC4, AC 2
+    with pytest.raises(AssertionError) as slow:
+        within_calibration(lambda: None, lambda: None, k=HOOK_K,
+                           timer=scripted_timer(QUIET_CALIBRATION_S, 10 * QUIET_WORK_S))
+    assert "0.500 s" in str(slow.value) and "0.050 s" in str(slow.value) and f"K {HOOK_K:g}" in str(slow.value)
+    with pytest.raises(AssertionError, match="ceiling"):  # whatever the calibration
+        within_calibration(lambda: None, lambda: None, k=HOOK_K, timer=scripted_timer(10_000.0, CEILING_S))
 
 
 def test_read_only_verbs_leave_the_journal(repo: Path, monkeypatch: Any) -> None:  # SCO-AC2, CLI-AC1

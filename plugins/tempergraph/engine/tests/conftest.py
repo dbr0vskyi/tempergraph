@@ -7,10 +7,14 @@ import site
 import stat
 import subprocess
 import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 import pytest
+
+T = TypeVar("T")
 
 ENGINE_ROOT = Path(__file__).resolve().parents[1]
 SRC = ENGINE_ROOT / "src" / "tempergraph"
@@ -134,6 +138,61 @@ def hash_tree(root: Path) -> dict[str, str]:
         else:
             out[str(p.relative_to(root)) + "/"] = "dir"
     return out
+
+
+CEILING_S = 60.0
+"""The one fixed number of seconds a timing test keeps: work that takes this long fails whatever the machine does."""
+
+
+def within_calibration(work: Callable[[], T], calibration: Callable[[], object], *, k: float,
+                       ceiling_s: float = CEILING_S, timer: Callable[[], float] = time.perf_counter) -> T:
+    """Run `calibration`, then `work`, each timed with `timer` in this process, and fail unless the work took less
+    than `ceiling_s` and at most `k` times the calibration. A machine that is busy slows the two together, so the
+    ratio holds; code under test that gets slow fails it. Returns what `work` returned. A test hands a scripted
+    timer (`scripted_timer`) to prove the helper without loading the machine."""
+    started = timer()
+    calibration()
+    calibrated = timer() - started
+    started = timer()
+    result = work()
+    took = timer() - started
+    assert took < ceiling_s, (f"the work took {took:.3f} s, over the {ceiling_s:g} s ceiling "
+                              f"(calibration {calibrated:.3f} s, K {k:g})")
+    assert took <= k * calibrated, (f"the work took {took:.3f} s and the calibration {calibrated:.3f} s: "
+                                    f"{took / calibrated if calibrated else float('inf'):.1f} times, over K {k:g}")
+    return result
+
+
+def scripted_timer(calibration_s: float, work_s: float) -> Callable[[], float]:
+    """A timer for `within_calibration` that reports the calibration as `calibration_s` and the work as `work_s`
+    seconds, whatever the machine does: it answers the helper's four reads of the clock from a script."""
+    clock = iter([100.0, 100.0 + calibration_s, 200.0, 200.0 + work_s])
+    return lambda: next(clock)
+
+
+# The tests of the helper sit here, beside it; `test_detail.py` imports them so that the suite collects them (pytest
+# collects no test from a conftest itself).
+
+
+def test_ten_times_slower_machine_passes_within_calibration() -> None:  # AC 1 (task i288)
+    for factor in (1, 10):
+        within_calibration(lambda: None, lambda: None, k=4.0, timer=scripted_timer(0.05 * factor, 0.05 * factor))
+
+
+def test_ten_times_slower_work_fails_within_calibration() -> None:  # AC 2 (task i288)
+    with pytest.raises(AssertionError) as slow:
+        within_calibration(lambda: None, lambda: None, k=4.0, timer=scripted_timer(0.05, 0.5))
+    assert "0.500 s" in str(slow.value) and "0.050 s" in str(slow.value) and "K 4" in str(slow.value)
+    with pytest.raises(AssertionError, match="ceiling"):
+        within_calibration(lambda: None, lambda: None, k=4.0, timer=scripted_timer(10_000.0, CEILING_S))
+
+
+def test_the_two_criteria_state_a_multiple_and_no_seconds() -> None:  # AC 3 (task i288)
+    for spec, criterion in (("run-detail-document.spec.md", "RDD-AC2"), ("supervision-cost.spec.md", "SCO-AC4")):
+        [line] = [ln for ln in (DOCS / "specs" / spec).read_text(encoding="utf-8").splitlines()
+                  if ln.startswith(f"- {criterion} ")]
+        assert "multiple" in line and "same process" in line
+        assert not re.search(r"\b\d+\s?(?:ms|s)\b", line), line
 
 
 # --- nested runs and the guard of the real folders (TST-B4, TST-B5) --------------------------------------------
