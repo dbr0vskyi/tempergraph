@@ -1,5 +1,35 @@
 # Order of the next runs
 
+## Owner P0 family of 2026-11-30: how loop sessions and judges read
+
+Owner's direction: these sessions are given the tools to read what they need, and no character cut decides what they see. Design: draft pull request #305 (research note and a proposed decision record that replaces `the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view`). Read on the trunk at `611e6724`.
+
+| Issue | Wanted | Status | Waits on |
+|---|---|---|---|
+| #299 | Research note and decision record | Claimed by `thread:loop-session-reading`; built in draft pull request #305. Not ours | The owner accepting and merging #305 |
+| #300 | No judge launch sends a pathless read rule (security) | Request ready: `i300.md` (9 criteria, standard lane) | A free slot; nothing else |
+| #304 | Reviewer sees the whole prompt, the lens the whole request | Request ready: `i304.md` (3 criteria, shaped for the quick lane) | The merge of `i124b` (same functions) |
+| #303 | Gate judge: cut parts written whole, evidence folder as a root | Unclaimed; no request | `i300` merged (the reach is stated first); draft it then, with #287 in view |
+| #301 | The reading folder and the confined launch | Unclaimed; no request (`needs: spec`) | #305 accepted (spec wording, SEC-B11 restated); `i300` merged |
+| #302 | Session reviewer reads from the reading folder | Unclaimed; no request | #301 built; the cost report of `i304` |
+
+Order: `i300` in the next free slot, ahead of everything queued (live defect, see below) → `i304` when `i124b` has merged → #303 → #301 once #305 is accepted → #302, then the rows added to #124, #278 and #283. Three runs are live (`i259`, `i295a`, `i124b`), one over the rule of 2: start nothing until one ends.
+
+Security triage of #300 (confirmed in the code):
+- `executors/claude.py:240` and `:241-243`: both branches of `judge_argv` send the bare tool names as allow rules under `dontAsk`. Affected: the gate judge (`run/nodes.py:424`), the calibration judge (`improve/calibration.py:484`), the proposal judge (`improve/proposals.py:778`), the friction judge (`improve/child.py:499`, working folder = the state root). Not affected: the session reviewer and the artifact review (`--tools ""`), steps and the cause analysis (`Read(./**)` plus named roots).
+- Reach: any file the user can read: other runs' unscrubbed `raw.jsonl`, the engine home, `~/.claude/.credentials.json`, `~/.config/gh/hosts.yml`, `~/.ssh`. Nothing limits it: `--bare` or `--setting-sources ""` drops the operator's own deny rules, the working folder is no limit, and the `gh` shim guards commands, not reads. The launch has no shell, write or network tool, so what is read leaves only through the model provider, `raw.jsonl` and the judgement text (which reaches gate records and pull request text).
+- Use today, from 6,839 recorded gate judge tool calls on this machine: 5 outside the workspace (4 reads of `answers/ask_owner.json` in the state root, 1 search in another checkout). 49 friction judge sessions: 0 tool calls.
+- Fix in `i300`: path rules as `step_argv` writes them; the friction judge gets no tools (owner's choice, flagged in the request; the other option makes the unscrubbed run folder a root). It breaks one thing: a gate judge can no longer open the owner's answer file (#287, #303); such a read is refused and recorded.
+- Left open: a run in place whose state root is inside its workspace is still readable by a step and a judge (a later slice in `i300`).
+
+Conflicts:
+- `i124b` (live, in discovery): let it finish, no amendment. The writer-to-prompt mapping, `prompt_gap` and its citation check, the own-base diff and the skipped records all survive the new direction. Its pasted prompt parts and cut order (criterion 3) are later replaced by the reading folder for executors that confine reads and stay as the fallback view #301 asks for. It keeps `REQUEST_CHARS` (`improve/artifact.py:94`); `i304` removes it after the merge.
+- `i300` and `i124b` share `improve/child.py` (one line at `:499` against the ticket and the skipped record): merge `i300` first, bring the base into `i124b` at its next pause.
+- `i283`: hold and redraft. Criterion 10 (notes cut at 40,000 characters) is a character cut, and criteria 3 and 4 paste what items 7 and 8 of #283 now want as files with an index in a reading folder. Criteria 1, 2, 5, 6, 7, 8, 9 (criterion counts, no drafted remedy, versions, member runs, the cause record block and the `CANDIDATE` line) survive: split them out as a slice that can run now, and leave the notes to #301. `i282` still follows it.
+- `i196c`, `i255b`: not beside `i300` (`improve/child.py`). `i189b`, `i211a`, `i197b`, `i206b`: not beside `i300` or #303 (`run/nodes.py`). `i228a`: not beside `i304` (`improve/review.py`).
+- `i296` edits `improve/calibration.py` and `improve/proposals.py` for temp folders only; `i300` edits neither. `i280`, `i282`, `i256`, `i83b`, `i83c`, `i203b`: no shared file with the family.
+- Spec room: `executor-claude-code.spec.md` has 14 bytes left and `self-improvement.spec.md` 72, so the judge's reach goes into `independence-guard.spec.md` (`i300`, criterion 7), not into ECC-B10 as #300 words it.
+
 ## State at the merge of the stage 5 pull request (2026-11-30)
 
 Landed since pull request 290: `i276` (#276, CI creates version tags) and `i291` (#291 slice 1, what a run changed is measured from its own base). No run is in flight. The owner asked to stop after these two.
