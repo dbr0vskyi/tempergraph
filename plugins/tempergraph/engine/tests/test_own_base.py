@@ -180,6 +180,7 @@ def test_wsp_ac34_a_file_both_changed_counts_only_when_it_differs_from_the_own_b
     work, base = _run_branch(repo, tmp_path)
     _commit(work, "same.txt", body.replace("line 1\n", "run\n"))
     _commit(work, "both.txt", body.replace("line 1\n", "run\n"))
+    _commit(repo, "other.txt")  # so the base's commit of the same edit is not the run's commit under another name
     _commit(repo, "same.txt", body.replace("line 1\n", "run\n"))  # the base made the same edit
     _commit(repo, "both.txt", body.replace("line 10\n", "base\n"))  # a different hunk
     _merge(work)
