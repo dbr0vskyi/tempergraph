@@ -155,8 +155,8 @@ def test_log_refuses_free_text(repo: Path, monkeypatch: Any) -> None:  # SCO-B16
     assert not (home_path() / "supervision").exists()
 
 
-def _payloads(repo: Path, transcript: Path) -> list[tuple[str, dict[str, Any]]]:
-    base = {"session_id": "S9", "cwd": str(repo), "transcript_path": str(transcript)}
+def _payloads(repo: Path, transcript: Path, session: str = "S9") -> list[tuple[str, dict[str, Any]]]:
+    base = {"session_id": session, "cwd": str(repo), "transcript_path": str(transcript)}
     return [
         ("SessionStart", {**base, "model": MODEL}),
         ("UserPromptSubmit", {**base, "prompt": f"proceed please, {CANARY}"}),
@@ -217,29 +217,34 @@ def test_hook_failure_is_safe(repo: Path, tmp_path: Path, monkeypatch: Any, kind
     transcript = tmp_path / "t.jsonl"
     _transcript(transcript)
     real = sco.append
+    injected: list[str] = []
 
     def broken(home: Path, host: str, session: str, entries: Any) -> int:
         entries = list(entries)
         if any(e.get("entry") == kind for e in entries):
+            injected.append(session)
             raise OSError("disk full")
         return real(home, host, session, entries)
 
-    def hooks() -> None:
-        for event, payload in [*_payloads(repo, transcript), ("PostToolUse", "not an object"), ("Bogus", {})]:
+    def hooks(session: str) -> None:
+        for event, payload in [*_payloads(repo, transcript, session), ("PostToolUse", "not an object"), ("Bogus", {})]:
             monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
             code, out, err = cli(repo, None, "supervision", "hook", event)
             assert code == 0 and out is None and err == ""
 
-    def healthy_hooks() -> None:  # the calibration: the same calls with nothing injected, timed beside the work
-        hooks()
+    def healthy_hooks() -> None:
+        # The calibration: the same calls with nothing injected, timed beside the work. It has its own session, so its
+        # journal and its saved transcript offset (the `Stop` hook writes one) are not the failing run's.
+        hooks("S8")
 
     def failing_hooks() -> None:
         monkeypatch.setattr(sco, "append", broken)
-        hooks()
+        hooks("S9")
         monkeypatch.setattr(sys, "stdin", io.StringIO("{not json"))
         assert cli(repo, None, "supervision", "hook", "Stop")[0] == 0
 
     within_calibration(failing_hooks, healthy_hooks, k=HOOK_K)
+    assert injected and set(injected) == {"S9"}, f"no {kind} entry was written in the failing run"
 
 
 HOOK_K = 5.0
