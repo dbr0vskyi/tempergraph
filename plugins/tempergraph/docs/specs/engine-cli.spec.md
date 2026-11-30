@@ -9,6 +9,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `ask-unit.spec.md`: ask unit
 - `blueprint-and-scaffold.spec.md`: verbs (SCF-B23)
 - `caller-provenance.spec.md`: caller provenance
+- `cause-analysis.spec.md`: the analyse verb (CAN-B1)
 - `central-run-stats.spec.md`: machine index (CST-B8); sinks configured (CST-B10); delivery through the outbox (CST-B12); sync to the home folder (CST-B13); aggregate reader (CST-B14); projection (CST-B15); live view (CST-B16)
 - `check-contract-and-command-runs.spec.md`: the check preview (CHK-B17)
 - `complexity-routing.spec.md`: records and report (CXR-B13)
@@ -51,6 +52,10 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `workflow-authoring.spec.md`: authoring verbs (AUT-B11); skill modes and sessions (AUT-B12); intake limits (AUT-B15); criteria lint (AUT-B19); approvals (AUT-B24); revise mode (AUT-B25)
 - `workflow-upgrade.spec.md`: workflow upgrade
 - `worktree-mode.spec.md`: the worktree verb (WTR-B27)
+
+## Does not own
+
+- Delivering the filing outbox by hand, and the mark a listed entry carries when the daily issue cap kept it: `loop-issue-cap.spec.md`
 
 ## Behaviours
 
@@ -169,7 +174,7 @@ WHEN `list`, `graph <workflow> [--format mermaid|svg|md] [--overlay <thread>]`, 
 
 ### CLI-B14 Verbs owned by other specs
 
-WHEN a verb owned by another spec is given THE engine CLI SHALL take the synopsis that spec states and write and spend only what it states: `config` ([RST-B31](run-settings-and-overrides.spec.md)), `audit` ([AUD](workflow-audit.spec.md)), `batch` ([ADR `batch-is-a-one-node-orchestration`](../adr/batch-is-a-one-node-orchestration.adr.md)), `orchestrate` ([ORC-B24, ORC-B2, ORC-B6, ORC-B10, ORC-B14](orchestration.spec.md)), `schedule` ([SCH-B27](schedules.spec.md), [TCK](schedule-ticks-and-unattended-fires.spec.md)), `stop` ([RCT](run-control.spec.md)), `worktree` ([WTR-B27](worktree-mode.spec.md)), `update` and `install` and `workflows` ([UPD](engine-update.spec.md)), `upgrade` and `upgrade-check` ([WUP](workflow-upgrade.spec.md)), `stats` ([OBS-B15](observability-and-cost.spec.md), [CST-B10, CST-B12, CST-B13, CST-B14, CST-B15, CST-B16](central-run-stats.spec.md)), `store` ([LOS-B14, LOS-B15](local-observability-store.spec.md)), `hooks` ([HOK](lifecycle-hooks.spec.md)), `improve` ([PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22](improvement-proposals.spec.md), [SRV-B23](session-review.spec.md)), `label` and `labels` ([FBK](feedback-and-judge-reliability.spec.md)), `evals` ([EVS](eval-suites.spec.md), [JCL-B14, JCL-B18](judge-calibration.spec.md), [LIF-B7 to LIF-B16](lifecycle-and-evals.spec.md)), `promote-check` ([PRO](promotion-check.spec.md)), `carry` ([CAR](run-state-on-a-branch.spec.md)), `supervision` ([SHL-B14, SHL-B15](plugin-shell.spec.md), [SCO-B16](supervision-cost.spec.md)), `author` ([AUT-B11, AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md), [SCF-B23](blueprint-and-scaffold.spec.md)), `blueprint`, `literals` and `scaffold` ([SCF-B23](blueprint-and-scaffold.spec.md)), `outcome` ([OUT-B18, OUT-B19, OUT-B20, OUT-B21](run-outcome.spec.md)) and `self-check` ([CHK-B17](check-contract-and-command-runs.spec.md)).
+WHEN a verb owned by another spec is given THE engine CLI SHALL take the synopsis that spec states and write and spend only what it states: `config` ([RST-B31](run-settings-and-overrides.spec.md)), `audit` ([AUD](workflow-audit.spec.md)), `batch` ([ADR `batch-is-a-one-node-orchestration`](../adr/batch-is-a-one-node-orchestration.adr.md)), `orchestrate` ([ORC-B24, ORC-B2, ORC-B6, ORC-B10, ORC-B14](orchestration.spec.md)), `schedule` ([SCH-B27](schedules.spec.md), [TCK](schedule-ticks-and-unattended-fires.spec.md)), `stop` ([RCT](run-control.spec.md)), `worktree` ([WTR-B27](worktree-mode.spec.md)), `update` and `install` and `workflows` ([UPD](engine-update.spec.md)), `upgrade` and `upgrade-check` ([WUP](workflow-upgrade.spec.md)), `stats` ([OBS-B15](observability-and-cost.spec.md), [CST-B10, CST-B12, CST-B13, CST-B14, CST-B15, CST-B16](central-run-stats.spec.md)), `store` ([LOS-B14, LOS-B15](local-observability-store.spec.md)), `hooks` ([HOK](lifecycle-hooks.spec.md)), `improve` ([PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22](improvement-proposals.spec.md), [SRV-B23](session-review.spec.md), [CAN-B1](cause-analysis.spec.md)), `label` and `labels` ([FBK](feedback-and-judge-reliability.spec.md)), `evals` ([EVS](eval-suites.spec.md), [JCL-B14, JCL-B18](judge-calibration.spec.md), [LIF-B7 to LIF-B16](lifecycle-and-evals.spec.md)), `promote-check` ([PRO](promotion-check.spec.md)), `carry` ([CAR](run-state-on-a-branch.spec.md)), `supervision` ([SHL-B14, SHL-B15](plugin-shell.spec.md), [SCO-B16](supervision-cost.spec.md)), `author` ([AUT-B11, AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md), [SCF-B23](blueprint-and-scaffold.spec.md)), `blueprint`, `literals` and `scaffold` ([SCF-B23](blueprint-and-scaffold.spec.md)), `outcome` ([OUT-B18, OUT-B19, OUT-B20, OUT-B21](run-outcome.spec.md)) and `self-check` ([CHK-B17](check-contract-and-command-runs.spec.md)).
 
 - GIVEN `upgrade-check <workflow>` WHEN it runs THEN it does what `upgrade <workflow> --check` does
 - GIVEN `supervision hook <event>` with an event's JSON on standard input WHEN it runs THEN it appends to the journal and exits 0 whatever happens
@@ -241,9 +246,9 @@ WHEN `improve outbox clear` is given neither `--all` nor `--fingerprint`, or bot
 
 ### CLI-B26 The help names the outbox actions and the reason words
 
-WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL show the actions `list` and `clear` of the outbox verb, or the option `--reason` with the six words it accepts, respectively.
+WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL show the actions `list`, `clear` and `send` of the outbox verb, or the option `--reason` with the six words it accepts, respectively.
 
-- GIVEN `improve outbox --help` WHEN it runs THEN it exits 0 and names `list` and `clear`
+- GIVEN `improve outbox --help` WHEN it runs THEN it exits 0 and names `list`, `clear` and `send`
 - GIVEN `resume --help` WHEN it runs THEN it names `--reason` and `engine_defect`, `judge_error`, `environment`, `plan`, `request` and `other`
 
 ## Acceptance criteria
@@ -264,7 +269,7 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC11 (CLI-B20): After a fixture loop child that recorded no finding and no observation and whose reviews all failed as `usage_limit` has ended, `attention` shows its thread with the failed reviews counted by error class and `--json` carries `review_failed` in its `loop[]` entry, and a fixture summary with no finding, no observation and no failed review shows nothing
 - CLI-AC12 (CLI-B21): `improve outbox list` on a fixture outbox of a payload that opens an issue, a comment and a reopen prints one entry for each, oldest first and any entry with no queue time last, with its op, repository, title or issue number, fingerprint and age in days and no body, leaves the state root's hash unchanged, and prints no entry for an absent outbox
 - CLI-AC13 (CLI-B22, CLI-B23): `improve outbox clear --fingerprint <fp>` on a fixture outbox removes the entries of that fingerprint and keeps the others, `improve outbox clear --all` removes every entry, and `improve outbox clear` with neither option or with both exits 2 and leaves the outbox as it was
-- CLI-AC15 (CLI-B26): `improve outbox --help` names `list` and `clear`, and `resume --help` names `--reason` and its six words
+- CLI-AC15 (CLI-B26): `improve outbox --help` names `list`, `clear` and `send`, and `resume --help` names `--reason` and its six words
 - CLI-AC20 (CLI-B1): A `run --check` with status `ok` on a workflow package that has N findings of an authoring-warning code carries that code's count as N in `authoring_warnings.counts` and no full text for that code in `warnings`
 - CLI-AC21 (CLI-B1): `run --check` and `run` both refuse a file request missing at the worktree base ref with code `request_missing_at_base`, naming the path and the ref
 

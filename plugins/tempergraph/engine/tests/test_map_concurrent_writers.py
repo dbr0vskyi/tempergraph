@@ -111,7 +111,7 @@ def test_each_item_works_in_its_own_sibling_worktree(repo: Path) -> None:  # WSP
         mine = worktrees_root(repo) / f"demo--M-1--i-{item}"
         assert ex.workdirs[("step", item)] == mine and ex.workdirs[("judge", item)] == mine  # step and judge
         assert git(repo, "rev-parse", f"{RUN}--i-{item}").strip()  # its own branch
-    seen = {r["evidence"] for r in recs_of(repo, "check") if r["item"]}
+    seen = {r["evidence"].split("\n")[0] for r in recs_of(repo, "check") if r["item"]}  # the lead line (EVT-B28)
     assert seen == {f"p1@{worktrees_root(repo) / 'demo--M-1--i-p1'}", f"p2@{worktrees_root(repo) / 'demo--M-1--i-p2'}"}
     assert all(had == [] for had in ex.run_had)  # until the merge the run's worktree held none of the items' files
 
@@ -169,8 +169,8 @@ def test_the_joined_result_is_checked_once_on_the_run_worktree_after_the_merge(r
     checks = [r for r in recs_of(repo, "check") if r["unit"] == "phase"]
     joined = [r for r in checks if r["item"] is None]
     assert len(joined) == 1  # once, with no item
-    assert joined[0]["evidence"] == f"None|one.txt,two.txt|{run_path}"  # on the run's worktree, over both items' files
-    mine = {r["item"]: r["evidence"] for r in checks if r["item"]}  # besides one call per item attempt, in its own worktree
+    assert joined[0]["evidence"].split("\n")[0] == f"None|one.txt,two.txt|{run_path}"  # on the run's worktree, over both items' files (the lead line, EVT-B28)
+    mine = {r["item"]: r["evidence"].split("\n")[0] for r in checks if r["item"]}  # besides one call per item attempt, in its own worktree
     assert mine == {"p1": f"p1|one.txt|{worktrees_root(repo) / 'demo--M-1--i-p1'}",
                     "p2": f"p2|two.txt|{worktrees_root(repo) / 'demo--M-1--i-p2'}"}
     rows = recs_of(repo, "attempt_start")

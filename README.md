@@ -98,7 +98,7 @@ Why "temper": steel is tempered by heating and cooling it in repeated, controlle
 - The loop drafts changes and measures them in paired trials (old against new) before you see them.
 - Judges are calibrated against your labels, and a workflow moves to `stable` only once they clear the bar.
 
-`improve backlog` · `improve propose` · `improve trial` · `evals bar`
+`improve backlog` · `improve propose` · `improve analyse` · `improve trial` · `evals bar`
 
 </td>
 <td width="50%" valign="top">
@@ -260,7 +260,7 @@ The project is designed spec-first: acceptance criteria rank above specs and dec
 
 **Release 1** (built, live checks pending): simple trusted workflows on one machine, workflow authoring, full local observability and supervision, and the self-improvement loop, on the Claude Code executor ([scope](plugins/tempergraph/docs/adr/first-release-is-simple-trusted-workflows-on-one-machine.adr.md), [plan](plugins/tempergraph/docs/plans/first-release.plan.md)).
 
-**Release 2** (built, live checks pending; engine `0.3.0`): effort ladders and one-step model escalation on evidence, a judge raised by risk, routing by task size, eval suites, promotion to `local-stable`, run state carried on a branch, engine `update` and workflow `upgrade`, ask and wait steps, parallel read-only steps, breakpoints, lifecycle hooks, and runs outside git ([plan](plugins/tempergraph/docs/plans/second-release.plan.md)).
+**Release 2** (built, live checks pending; engine `0.4.0`): effort ladders and one-step model escalation on evidence, a judge raised by risk, routing by task size, eval suites, promotion to `local-stable`, run state carried on a branch, engine `update` and workflow `upgrade`, ask and wait steps, parallel read-only steps, breakpoints, lifecycle hooks, and runs outside git ([plan](plugins/tempergraph/docs/plans/second-release.plan.md)).
 
 **Release 3** (in progress): built so far are a cost cap that counts sessions in flight, steps that reach only what they declare, sub-workflows, writing steps side by side in their own worktrees with a concurrent map, council and contest units, and scheduled runs (once or recurring, through the operating system's own scheduler). Still to come are runs in a pipeline, a final judged gate on a pull request, native Windows, and the release itself ([plan](plugins/tempergraph/docs/plans/third-release.plan.md), [issues labelled `release: 3`](https://github.com/dbr0vskyi/tempergraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22release%3A+3%22)).
 

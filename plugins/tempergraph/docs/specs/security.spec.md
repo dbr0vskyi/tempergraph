@@ -61,7 +61,7 @@ WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL
 
 ### SEC-B10 Session logs are evidence-class
 
-WHEN session logs or review evidence are read for improvement THE engine SHALL let only the recorder (building the model-free digest), the session reviewer, its local report and the proposer read `raw.jsonl`, `activity.jsonl` and `evidence/review/` ([SRV-B22](session-review.spec.md)), passing on only digest causes, category codes and counts.
+WHEN session logs or review evidence are read for improvement THE engine SHALL let only the recorder (building the model-free digest), the session reviewer, its local report, the proposer and, for the kept observations of `evidence/review/` only, the cause analysis read `raw.jsonl`, `activity.jsonl` and `evidence/review/` ([SRV-B22](session-review.spec.md)), passing on only digest causes, category codes and counts.
 
 - GIVEN a source test of readers WHEN a new module opens `raw.jsonl` THEN the test fails
 

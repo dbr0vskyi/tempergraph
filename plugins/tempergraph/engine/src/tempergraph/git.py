@@ -11,6 +11,7 @@ import re
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 _REF_RE = re.compile(r"^(?!.*\.\.)(?!/)(?!.*//)[A-Za-z0-9._/-]{1,200}(?<!\.lock)(?<!/)$")
 
@@ -141,6 +142,37 @@ def branch_commit(workdir: Path, name: str) -> str:
     return ""
 
 
+def own_base(workdir: Path, base: str, base_branch: str) -> str:
+    """WSP-B23: the commit the run's own change is measured from. After the base branch's head was merged into the
+    run's branch it is the merge base of `HEAD` and that head; otherwise `base`, the start commit. An empty `base`,
+    no base branch head, an unsafe ref, a start commit that is not an ancestor of the merge base and any git failure
+    give `base`, silently. So does a merge base that holds a commit of the run's own line (the first-parent line
+    from `HEAD` back to `base`): the base branch then holds work of the run, by a merge of the run's branch into it,
+    a rebase or a moved ref, and measuring from it would leave that work out."""
+    if not base or not is_safe_ref(base):
+        return base
+    try:
+        tip = branch_commit(workdir, base_branch)
+        if not tip:
+            return base
+        merge_base = git(["merge-base", "HEAD", tip], workdir, check=False).strip()
+        if not merge_base:
+            return base
+        common = git(["merge-base", base, merge_base], workdir, check=False).strip()
+        if not common or common != _full(workdir, base):
+            return base
+        line = git(["rev-list", "--first-parent", "--reverse", f"{base}..HEAD"], workdir, check=False).split()
+        if line and git(["merge-base", line[0], merge_base], workdir, check=False).strip() == line[0]:
+            return base  # the run's first commit is in the merge base's history: never measure from past it
+    except GitError:
+        return base
+    return merge_base
+
+
+def _full(workdir: Path, ref: str) -> str:
+    return git(["rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}"], workdir, check=False).strip()
+
+
 def head(workdir: Path) -> str:
     """The commit `HEAD` names in `workdir`; empty when there is none."""
     return git(["rev-parse", "--verify", "--quiet", "HEAD"], workdir, check=False).strip()
@@ -249,6 +281,63 @@ def changed_between(workdir: Path, base: str, end: str, limit: int = 500) -> lis
     except GitError:
         return []
     return sorted(p for p in out.splitlines() if p and not p.startswith(".tempergraph/"))[:limit]
+
+
+@dataclass(frozen=True)
+class FileDiff:
+    """One file of a diff: `status` is `added`, `modified`, `deleted` or `binary`; `added` holds `(line, text)` of the
+    lines the end commit adds, with their new line numbers."""
+
+    path: str
+    status: str
+    added: tuple[tuple[int, str], ...] = ()
+
+
+_HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@")
+
+
+def diff_added(workdir: Path, base: str, end: str, limit: int = 500) -> list[FileDiff] | None:
+    """ALN-B3: the files that differ between the commits `base` and `end`, in path order, each with the lines `end`
+    adds and their new line numbers. A rename is a deleted file and an added one; a deleted or binary file has no
+    line; paths under `.tempergraph/` are dropped; at most `limit` files. `None` when either is not a full commit id
+    or git fails, so a failed read is told from an empty list."""
+    if not is_commit_id(base) or not is_commit_id(end):
+        return None
+    try:
+        out = git(["-c", "core.quotepath=off", "diff", "--no-renames", "--unified=0", "--no-color", "--no-ext-diff",
+                   "--src-prefix=a/", "--dst-prefix=b/", base, end, "--"], workdir)
+    except GitError:
+        return None
+    files: dict[str, dict[str, Any]] = {}
+    cur: dict[str, Any] | None = None
+    in_hunk = False
+    new_no = 0
+    for ln in out.split("\n"):
+        if ln.startswith("diff --git "):  # a line of a hunk starts with `+`, `-` or a space, never `diff`
+            m = re.match(r"diff --git a/(.*) b/(.*)$", ln)
+            if m is None or m.group(2).startswith(".tempergraph/"):
+                cur = None
+            else:
+                cur = {"status": "modified", "added": []}
+                files[m.group(2)] = cur
+            in_hunk = False
+        elif cur is None:
+            continue
+        elif ln.startswith("@@"):
+            m2 = _HUNK.match(ln)
+            new_no = int(m2.group(1)) if m2 else 0
+            in_hunk = True
+        elif in_hunk:
+            if ln.startswith("+"):
+                cur["added"].append((new_no, ln[1:]))
+                new_no += 1
+        elif ln.startswith("new file mode"):
+            cur["status"] = "added"
+        elif ln.startswith("deleted file mode"):
+            cur["status"] = "deleted"
+        elif ln.startswith("Binary files "):
+            cur["status"] = "binary"
+    return [FileDiff(p, str(f["status"]), tuple(f["added"])) for p, f in sorted(files.items())][:limit]
 
 
 def base_problem(workdir: Path, base: str) -> str | None:

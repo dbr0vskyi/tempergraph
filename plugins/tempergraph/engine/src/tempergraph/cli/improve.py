@@ -1,6 +1,7 @@
 """`evals score|bar|label` (JCL-B14, JCL-B18), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
 
-Only `evals score`, `improve propose` (without `--patch`), `improve trial` and `improve aa` start sessions;
+Only `evals score`, `improve propose` (without `--patch`), `improve analyse` (one read-only session, CAN-B1),
+`improve trial` and `improve aa` start sessions;
 every other verb here is model-free.
 """
 
@@ -87,7 +88,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     gr = lsub.add_parser("grades")
     gr.add_argument("workflow")
     gr.add_argument("--json", action="store_true")
-    im = sub.add_parser("improve", help="clusters, proposals and paired trials (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22)")
+    im = sub.add_parser("improve", help="clusters, proposals, paired trials and cause analyses (PRP-B4, PRP-B12, PRP-B18, "
+                                        "PRP-B21, PRP-B8, PRP-B22, CAN-B1)")
     isub = im.add_subparsers(dest="action", parser_class=parser_class)
     bl = isub.add_parser("backlog")
     bl.add_argument("workflow", nargs="?")
@@ -113,13 +115,22 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     op.add_argument("proposal")
     op.add_argument("--json", action="store_true")
     sh = isub.add_parser("show")
-    sh.add_argument("record", metavar="PROPOSAL|TRIAL")
+    sh.add_argument("record", metavar="PROPOSAL|TRIAL|ANALYSIS")
+    an = isub.add_parser("analyse", help="one read-only session on one cluster and a checked cause record under "
+                                         "improve/analyses/ (CAN-B1)")
+    an.add_argument("workflow")
+    an.add_argument("cluster")
+    an.add_argument("--executor")
+    an.add_argument("--json", action="store_true")
     from tempergraph.cli.improve_review import add_review_parser
 
     add_review_parser(isub)  # SRV-B23
-    ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them (CLI-B21, CLI-B22)")
+    ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
+                                        "under the daily issue cap (CLI-B21, CLI-B22, CLI-B26)")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
     osub.add_parser("list", help="print the waiting entries, oldest first, without their text")
+    sd = osub.add_parser("send", help="deliver the waiting entries under the daily issue cap")
+    _caller(sd)
     cl = osub.add_parser("clear", help="remove every entry (--all) or those of one fingerprint (--fingerprint)")
     cl.add_argument("--all", action="store_true", help="remove every entry")
     cl.add_argument("--fingerprint", metavar="FINGERPRINT", help="remove the entries of this fingerprint")
@@ -328,6 +339,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
 
         return cmd_review(env, a)
     from tempergraph.cli.main import _emit, _root, _spec
+    from tempergraph.improve import analysis as ana
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
 
@@ -335,12 +347,22 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
     if a.action == "outbox":
         return _outbox(env, a, root)
     try:
+        if a.action == "analyse":  # CAN-B1 to CAN-B4, CAN-B21: no code host is asked for
+            spec = _spec(env, a.workflow)
+            name = a.executor or spec.default_executor
+            if name not in env.registry.available():
+                raise _usage(f"executor {name!r} is not registered in this release (not_in_release)")
+            rec = ana.analyse(root, spec, a.cluster, env.registry.get(name))
+            _out(env, a, rec, f"analysis {rec['analysis_id']}: {rec['state']}"
+                 + (f" ({rec['refusal']})" if rec.get("refusal") else ""))
+            return 0
         if a.action == "backlog":
             specs = [_spec(env, a.workflow)] if a.workflow else list(env.catalog.specs.values())
             machine = os.environ.get("TEMPERGRAPH_AUTONOMY")
             doc: dict[str, Any] = {"schema_version": 1,
                                    "autonomy": {s.name: prp.autonomy(s, machine) for s in specs},
-                                   "clusters": [c for s in specs for c in prp.clusters(root, s.name)]}
+                                   "clusters": [{**c, "analysis": ana.summary(ana.newest(root, c["workflow"], c["cluster_id"]))}
+                                                for s in specs for c in prp.clusters(root, s.name)]}
             if a.json:
                 _emit(env, doc)
             else:
@@ -362,8 +384,12 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             else:
                 name = a.executor or spec.default_executor
                 rec = prp.propose(root, spec, cl, env.registry.get(name))
-            _out(env, a, rec, f"proposal {rec['proposal_id']}: {rec['state']}"
-                 + (f" ({rec['refusal']})" if rec.get("refusal") else "") + f", classes {rec.get('classes')}")
+            line = (f"proposal {rec['proposal_id']}: {rec['state']}"
+                    + (f" ({rec['refusal']})" if rec.get("refusal") else "") + f", classes {rec.get('classes')}")
+            if rec.get("refusal") == "literal" and rec.get("literal_hits"):  # PLC-B9: where each hit is, no text
+                line += "\n" + "; ".join(f"{h['kind']} {h['file']} line {h['line']} length {h['length']}"
+                                         for h in rec["literal_hits"])
+            _out(env, a, rec, line)
             return 0 if rec["state"] != "refused" else 2
         if a.action == "trial":
             from tempergraph.store.layout import outside_git
@@ -400,12 +426,15 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             try:
                 doc = prp.load_proposal(root, a.record)
             except prp.ProposalError:
-                doc = trl.load_trial(root, a.record)
+                try:
+                    doc = trl.load_trial(root, a.record)
+                except trl.TrialRefused:
+                    doc = ana.load_analysis(root, a.record)  # CAN-B23
             _emit(env, doc)
             return 0
-    except (prp.ProposalError, trl.TrialRefused) as exc:
+    except (prp.ProposalError, trl.TrialRefused, ana.AnalysisRefused) as exc:
         raise _usage(str(exc)) from exc
-    raise _usage("improve needs backlog, propose, trial, aa, open, show or outbox")
+    raise _usage("improve needs backlog, propose, analyse, trial, aa, open, show or outbox")
 
 
 def _age_days(entry: dict[str, Any], now: Any) -> float | None:
@@ -438,6 +467,8 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
                 row["number"] = e.get("number")
             row["fingerprint"] = e.get("fingerprint")
             row["age_days"] = _age_days(e, now)
+            if e.get("capped") is True:  # ICAP-B10: kept for the cap, not put back by a refused delivery
+                row["capped"] = True
             rows.append(row)
         rows.sort(key=lambda r: (r["age_days"] is None, -(r["age_days"] or 0.0)))  # oldest first, none last
         _emit(env, {"schema_version": 1, "entries": rows})
@@ -449,7 +480,52 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
         removed = box.remove(None if a.all else a.fingerprint)
         _emit(env, {"schema_version": 1, "removed": removed, "caller": caller})
         return 0
-    raise _usage("improve outbox needs list or clear")
+    if a.outbox_action == "send":
+        from tempergraph.improve import filing
+
+        caller = env.caller(a)
+        cap = _file_issue_cap(root)
+        results = filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC)) if box.entries() else []
+        sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented"))
+        dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
+        _emit(env, {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
+                    "caller": caller})
+        return 0
+    raise _usage("improve outbox needs list, clear or send")
+
+
+def _file_issue_cap(root: Any) -> int:
+    """ICAP-B13: `run.loop_issue_cap` from the settings files with no workflow: the `defaults` and the `overrides`
+    entries for workflow `*`, ranked as RST-B22 ranks them; a value the catalog refuses, or none, gives 3."""
+    from collections.abc import Mapping
+
+    from tempergraph import settings as rst
+    from tempergraph.store.layout import home_path
+
+    try:
+        files = rst.load_files(root, home_path())
+    except Exception:
+        return 3
+    key = "run.loop_issue_cap"
+    for doc_name, section in (("project", "overrides"), ("user", "overrides"), ("project", "defaults"),
+                              ("user", "defaults")):
+        doc = getattr(files, doc_name)
+        if not isinstance(doc, Mapping):
+            continue
+        values: list[Any] = []
+        if section == "overrides":
+            for entry in doc.get("overrides") or []:
+                if isinstance(entry, Mapping) and entry.get("workflow") == "*" and isinstance(entry.get("set"), Mapping) \
+                        and key in entry["set"]:
+                    values.append(entry["set"][key])
+        elif isinstance(doc.get("defaults"), Mapping) and key in doc["defaults"]:
+            values.append(doc["defaults"][key])
+        if values:
+            try:
+                return int(rst.CATALOG["loop_issue_cap"].check(values[-1]))
+            except (rst.SettingError, KeyError, TypeError, ValueError, AttributeError):
+                return 3
+    return 3
 
 
 def _out(env: Any, a: argparse.Namespace, doc: Any, line: str) -> None:

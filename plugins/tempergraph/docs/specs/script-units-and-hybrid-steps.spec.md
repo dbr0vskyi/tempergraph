@@ -16,6 +16,7 @@ Model-free work in a workflow: a script unit runs a declared command or a workfl
 - `run-detail-document.spec.md`: run detail document
 - `run-events.spec.md`: run events for observers
 - `security.spec.md`: launch rules (SEC-B5)
+- `workspace-and-concurrency.spec.md`: the run's own base a check reads as `git.own_base` (WSP-B23)
 
 ## Behaviours
 
@@ -85,6 +86,14 @@ WHEN the engine calls the callable of a script, whether of a script unit or of a
 - GIVEN a hybrid step in the same run WHEN the callables of its `before` and `after` scripts read `git.base` THEN each reads A
 - GIVEN a run in place or outside git WHEN a callable reads `git.base` THEN it reads the empty string
 
+### SCR-B11 A callable is given the run's own base
+
+WHEN the engine calls the callable of a script, whether of a script unit or of a `before` or `after` script of a step, THE engine SHALL give it `git.own_base`, set as for a check ([WSP-B23](workspace-and-concurrency.spec.md)) from the workspace as it is when the callable is called, and the empty string when the run has no base commit.
+
+- GIVEN a worktree run whose branch merged the head of its base branch WHEN the callable of a `before` script and the check of the step's gate each read `git.own_base` THEN both read the merged commit
+- GIVEN a run that merged nothing WHEN a callable reads `git.own_base` THEN it reads the commit it reads as `git.base`
+- GIVEN a run in place or outside git WHEN a callable reads `git.own_base` THEN it reads the empty string
+
 ## Acceptance criteria
 
 - SCR-AC1 (SCR-B6, SCR-B5): Every refusal of SCR-B6 has a fixture workflow that fails validation with its own finding code
@@ -93,3 +102,4 @@ WHEN the engine calls the callable of a script, whether of a script unit or of a
 - SCR-AC4 (SCR-B9, SCR-B3): A cache hit and a miss are told apart in the run log, and a changed input always misses
 - SCR-AC5 (SCR-B7): The run detail document shows each script with phase, exit code, duration and `cached` ([RDD](run-detail-document.spec.md))
 - SCR-AC6 (SCR-B10): In an engine fixture run on a git repository, the callable of a script unit, the callables of a step's `before` and `after` scripts and a gate's check each read the same `git.base`, the commit the run's worktree started from, and in a run in place a callable reads an empty `git.base`
+- SCR-AC7 (SCR-B11): In an engine fixture run on a git repository whose branch merged the head of its base branch before a step's `before` script ran, the callable of that script and the check of the step's gate read the same `git.own_base`, the merged commit, while `git.base` is still the commit the run's worktree started from; in a run that merged nothing a callable reads a `git.own_base` equal to `git.base`, and in a run in place an empty one

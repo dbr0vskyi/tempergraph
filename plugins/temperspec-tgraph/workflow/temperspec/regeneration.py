@@ -47,17 +47,49 @@ def _paths(entry: dict[str, Any], key: str, where: str) -> tuple[str, ...]:
     return tuple(p.strip().strip("/").removeprefix("./") for p in got)
 
 
-def load_declaration(workdir: Path) -> list[Regeneration]:
-    """RGN-B3, RGN-B4: the regenerations of the repository, in file order; none when the file is absent."""
+def _read(workdir: Path) -> dict[str, Any] | None:
+    """The declaration's document, validated as far as its top level and `bookkeeping`; None when the file is absent."""
     path = Path(workdir) / DECLARATION
     if not path.is_file():
-        return []
+        return None
     try:
         doc = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise DeclarationError(f"{DECLARATION} is not valid JSON ({type(exc).__name__})") from exc
     if not isinstance(doc, dict) or doc.get("schema_version") != 1:
         raise DeclarationError(f"{DECLARATION} has a `schema_version` other than 1")
+    book = doc.get("bookkeeping", [])
+    if not isinstance(book, list) or not all(isinstance(p, str) for p in book):
+        raise DeclarationError(f"{DECLARATION}: `bookkeeping` is not a list of paths")
+    return doc
+
+
+def load_bookkeeping(workdir: Path) -> list[str]:
+    """RGN-B17: the paths the repository declares as bookkeeping, trimmed as outputs are; none when there is no key."""
+    doc = _read(workdir)
+    if doc is None:
+        return []
+    return [p.strip().strip("/").removeprefix("./") for p in doc.get("bookkeeping", [])]
+
+
+def declared_bookkeeping(workdir: Path) -> list[str]:
+    """RGN-B18: as `load_bookkeeping`; none when the declaration is unusable."""
+    try:
+        return load_bookkeeping(workdir)
+    except DeclarationError:
+        return []
+
+
+def is_bookkeeping(path: str, listed: list[str] | tuple[str, ...]) -> bool:
+    """RGN-B17: a path is bookkeeping when it is a listed path or inside a listed folder."""
+    return any(_under(path, b) for b in listed)
+
+
+def load_declaration(workdir: Path) -> list[Regeneration]:
+    """RGN-B3, RGN-B4: the regenerations of the repository, in file order; none when the file is absent."""
+    doc = _read(workdir)
+    if doc is None:
+        return []
     listed = doc.get("regenerations", [])
     if not isinstance(listed, list):
         raise DeclarationError(f"{DECLARATION}: `regenerations` is not a list")

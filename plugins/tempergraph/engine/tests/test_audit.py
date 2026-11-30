@@ -277,6 +277,40 @@ def test_skill_frontmatter_only_when_portable(tmp_path: Path) -> None:
     assert f.evidence["fields"] == ["model"] and f.location["file"] == "skills/notes/SKILL.md"
 
 
+def _notes_audit(tmp_path: Path, root: Path) -> list[AuditFinding]:
+    from tempergraph.package.loader import load_package
+
+    lp = load_package(root)
+    rep = audit(lp.spec, {"definition"}, ctx(tmp_path), manifest=lp.manifests.engine)
+    return [f for f in rep.findings if f.rule == "change-notes-incomplete"]
+
+
+def test_change_notes_incomplete_in_the_catalog() -> None:  # ARC-AC7
+    (rec,) = [r for r in cat.RULES if r.id == "change-notes-incomplete"]
+    assert rec.family == "C7" and rec.layer == "definition" and rec.remedy and rec.severity == "warning"
+
+
+def test_change_notes_incomplete_fires_for_a_missing_file(tmp_path: Path) -> None:  # ARC-AC7
+    root = minimal_package(tmp_path)
+    assert _notes_audit(tmp_path, root) == []  # a file with no marker: quiet
+    (root / "changes" / "0.1.0.json").unlink()
+    (f,) = _notes_audit(tmp_path, root)
+    assert f.severity == "warning" and f.location["file"] == ".claude-plugin/plugin.json"
+
+
+def test_change_notes_incomplete_fires_for_a_draft_file(tmp_path: Path) -> None:  # ARC-AC7, WUP-AC6
+    root = minimal_package(tmp_path)
+    notes = json.loads((root / "changes" / "0.1.0.json").read_text())
+    write(root, "changes/0.1.0.json", {**notes, "draft": True})
+    (f,) = _notes_audit(tmp_path, root)
+    assert f.severity == "warning" and f.location["file"] == "changes/0.1.0.json"
+
+
+def test_change_notes_incomplete_is_quiet_without_a_package_root(tmp_path: Path) -> None:  # ARC-AC7
+    rep = run(wf({"draft": clean_step()}, allow_commands=["git status"]), tmp_path)
+    assert "change-notes-incomplete" not in rules(rep)
+
+
 # -- host rules ---------------------------------------------------------------------------------------------------
 
 

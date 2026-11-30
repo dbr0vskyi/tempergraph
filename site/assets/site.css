@@ -417,3 +417,7 @@ figcaption { font-size: 14px; color: var(--ink-3); margin-top: 14px; }
   .nav-links .gh span { display: none; }
   .nav-links .gh { padding: 6px 8px; }
 }
+@media (max-width: 480px) {
+  .site-header .brand span { display: none; }
+  .nav-links a { padding: 6px 8px; }
+}

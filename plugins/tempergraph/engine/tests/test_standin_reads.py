@@ -34,6 +34,24 @@ def test_a_scripted_judge_that_opens_a_path_reports_a_read_call(repo: Path) -> N
     assert judge_run(repo, "R-1", "build.1.judge")["session_key"] == "build.1.judge"
 
 
+def test_a_scripted_call_carries_a_capability_a_target_and_a_failure(repo: Path) -> None:  # HUM-AC19
+    from tempergraph.executors.standins import ScriptedCall
+
+    failed = ScriptedCall(name="Bash", ok=False, call_id="t0", capability="shell", target="git status")
+
+    def step(req: Any) -> Any:
+        (req.workdir / "notes.md").write_text("x\n")
+        return answer("Built.", session_id="s", calls=[failed])
+
+    ex = standin("claude", steps=[step], judges=[judge()])
+    assert go(repo, ex, one_unit(), task="R-3").exit_code is ExitCode.FINISHED
+    rows = journal(repo, "R-3", "build.1.step")
+    started = [r for r in rows if r.get("ev") == "tool_started"]
+    assert [(r["name"], r["capability"], r["input_summary"]) for r in started] == [("Bash", "shell", "git status")]
+    finished = [r for r in rows if r.get("ev") == "tool_finished"]
+    assert [(r["call_id"], r["ok"]) for r in finished] == [("t0", False)]
+
+
 def test_a_stand_in_reply_with_no_reads_pushes_the_same_events_as_before(repo: Path) -> None:  # SRV-AC47, AC 6
     ex = standin("claude", steps=[writes("a.md")], judges=[judge()])
     assert go(repo, ex, one_unit(), task="R-2").exit_code is ExitCode.FINISHED

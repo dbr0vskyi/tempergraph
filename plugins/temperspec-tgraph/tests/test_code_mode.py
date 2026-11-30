@@ -522,9 +522,10 @@ def test_the_report_divides_a_cells_cost_by_the_sum_of_its_phases(repo: Path) ->
 
 def test_a_quick_lane_run_takes_no_arm_and_enters_no_expand_step(repo: Path) -> None:
     # AC 1, CDM-AC15 (CDM-B9)
-    out = _run(repo, [_triage("quick"), _coder])
+    out = _run(repo, [_triage("quick"), _coder, _reader])
     assert out.exit_code is ExitCode.FINISHED, out.message
-    assert _entered(repo) == ["triage", "code", "regeneration", "code_join"]  # IRV-AC2 (IRV-B2): the quick lane takes no review
+    # IRV-AC1 (IRV-B1): the quick lane takes the review; it takes no arm and no expand step
+    assert _entered(repo) == ["triage", "code", "regeneration", "code_join", "independent_review"]
     assert _routes(repo) == []
 
 

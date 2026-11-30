@@ -230,7 +230,7 @@ def test_a_writer_branchs_session_judge_check_and_script_run_in_its_worktree(rep
     assert ex.workdirs[("step", "security")] == writer and ex.workdirs[("judge", "security")] == writer
     assert SEEN.get("script") == str(writer) and list(SEEN) == ["script"]
     (check,) = [r for r in recs(repo, "check", "W-7") if r["unit"] == "security"]
-    assert check["evidence"] == str(writer)
+    assert check["evidence"].split("\n")[0] == str(writer)  # the lead line of the record (EVT-B28)
     assert ex.workdirs[("step", "perf")] == run_path and ex.workdirs[("judge", "perf")] == run_path
     assert [g["token"] for g in recs(repo, "gate", "W-7") if g["unit"] == "security"][-1] == "PROCEED"
     assert (writer / "sec.txt").exists() and not (run_path / "perf.txt").exists()

@@ -176,6 +176,105 @@ def test_the_task_notes_rule_examples_match_the_parsers() -> None:
     assert f"| Acceptance criteria of the task | at most {fmt.QUICK_MAX['criteria']} |" in rule
     assert f"| Code files to change, beside their tests | at most {fmt.QUICK_MAX['code_files']} |" in rule
     assert f"more than {fmt.QUICK_MAX['lines']} changed lines" in rule
+    # AC 5: the table and the sentence carry the spec limits, and the Change example has a `Specs:` line
+    assert f"| at most {fmt.QUICK_MAX['spec_files']} spec files" in rule
+    assert f"{fmt.QUICK_MAX['behaviours']} behaviour ids" in rule and f"{fmt.QUICK_MAX['criterion_ids']} criterion ids" in rule
+    assert f"{fmt.QUICK_MAX['spec_lines']} changed spec lines" in rule
+    with_specs = _example(rule, "## Route")
+    assert "- Specs: " in with_specs
+    parsed = fmt.parse_triage("## Acceptance criteria\n\n1. One\n\n## Gaps\n\nNone\n\n" + with_specs)
+    assert parsed.change_specs and all(path for path, _ in parsed.change_specs)
+
+
+# AC 15: each integer a document states next to a limit word equals the value of `fmt.QUICK_MAX`.
+LIMIT_WORDS = (("changed spec lines", "spec_lines"), ("spec lines", "spec_lines"), ("changed lines", "lines"),
+               ("code files", "code_files"), ("spec files", "spec_files"), ("behaviour ids", "behaviours"),
+               ("criterion ids", "criterion_ids"), ("acceptance criteria", "criteria"))
+LIMIT_PATTERN = re.compile(r"\b(\d+)\s+(" + "|".join(re.escape(w) for w, _ in LIMIT_WORDS) + r")\b")
+LIMIT_FILES = ("README.md", "rules/task-notes.rule.md", "prompts/triage.md", "prompts/code.md")
+
+
+def _limit_numbers(text: str) -> list[tuple[str, int, int]]:
+    """Each (key, stated, held) of the integers `text` states next to a limit word."""
+    keys = dict(LIMIT_WORDS)
+    return [(keys[m.group(2)], int(m.group(1)), fmt.QUICK_MAX[keys[m.group(2)]]) for m in LIMIT_PATTERN.finditer(text)]
+
+
+def test_ac15_every_limit_the_documents_state_equals_quick_max() -> None:
+    for name in LIMIT_FILES:
+        found = _limit_numbers((ROOT / name).read_text(encoding="utf-8"))
+        assert found, name
+        assert all(stated == held for _, stated, held in found), (name, found)
+        assert {"code_files", "spec_files"} <= {k for k, _, _ in found}, (name, found)
+
+
+def test_ac15_the_reader_fails_when_one_number_differs() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert all(s == h for _, s, h in _limit_numbers(text))
+    changed = text.replace(f"{fmt.QUICK_MAX['spec_files']} spec files", "9 spec files", 1)
+    assert changed != text and any(s != h for _, s, h in _limit_numbers(changed))
+
+
+# AC 16: a test names each criterion the outcome gate's `ts-traced` asks, and none is skipped.
+TRACED_IDS = ("IRV-AC1", "IRV-AC2", "IRV-AC4", "IRV-AC10", "IRV-AC24", "IRV-AC25", "IRV-AC26", "IRV-AC27",
+              "RGN-AC1", "RGN-AC4", "RGN-AC17", "RGN-AC18")
+
+
+def _unskipped_test_texts() -> list[str]:
+    import ast
+
+    out = []
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        source = path.read_text(encoding="utf-8")
+        lines = source.splitlines()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+                if any("skip" in ast.dump(d) for d in node.decorator_list):
+                    continue
+                out.append("\n".join(lines[max(node.lineno - 2, 0):node.end_lineno]).lower().replace("-", "_"))
+    return out
+
+
+def test_ac16_a_test_names_each_criterion_the_outcome_gate_asks() -> None:
+    texts = _unskipped_test_texts()
+    for cid in TRACED_IDS:
+        pattern = re.compile(cid.lower().replace("-", "_") + r"(?!\d)")
+        assert any(pattern.search(t) for t in texts), cid
+
+
+# AC 17: revision 32 of the outcome record and the texts of the three criteria it changes.
+def _spec_line_text(spec: str, cid: str) -> str:
+    for line in (ROOT / "docs" / "specs" / spec).read_text(encoding="utf-8").splitlines():
+        m = re.match(rf"^- \[[ x]\] {re.escape(cid)} (.*)$", line)
+        if m:
+            return m.group(1)
+    raise AssertionError(f"{cid} has no line in {spec}")
+
+
+def _criteria_of(node: Any) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    if isinstance(node, dict):
+        if "id" in node and "text" in node and "verified_by" in node:
+            found.append(node)
+        for v in node.values():
+            found += _criteria_of(v)
+    elif isinstance(node, list):
+        for v in node:
+            found += _criteria_of(v)
+    return found
+
+
+def test_ac17_the_outcome_record_holds_revision_32_and_the_spec_texts() -> None:
+    o = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    entry = next(r for r in o["revisions"] if r["revision"] == 32)
+    assert o["revision"] >= 32 and entry["origin"] == "authored" and "issue 83" in entry["note"]
+    assert entry["at"] > next(r for r in o["revisions"] if r["revision"] == 31)["at"]
+    criteria = _criteria_of(o)
+    ids = [c["id"] for c in criteria]
+    for cid, spec in (("ts-tri-route", "triage.spec.md"), ("ts-code-lane", "code.spec.md"),
+                      ("ts-rev-step", "independent-review.spec.md")):
+        assert ids.count(cid) == 1, cid
+        assert next(c for c in criteria if c["id"] == cid)["text"] == _spec_line_text(spec, cid), cid
 
 
 # A sentence several prompts or briefs carry is one rule; a copy edited alone is two rules. Each entry is the words
@@ -643,7 +742,8 @@ def test_a_quick_change_inside_its_limits_passes_the_code_gate(tmp_path: Path) -
 
 
 @pytest.mark.parametrize("changed", [
-    ("src/tool/config.py", "docs/specs/config-file.spec.md"),  # a spec was edited
+    ("src/tool/config.py", "docs/specs/config-file.spec.md"),  # a spec the note does not name was edited (AC 3)
+    ("src/tool/config.py", "docs/adr/x.adr.md"),  # a decision record was changed (AC 3)
     ("src/tool/config.py", "src/tool/main.py"),  # a file the note does not name
     ("src/tool/config.py", "src/tool/a.py", "src/tool/b.py"),  # too many code files
 ])
@@ -815,6 +915,27 @@ def test_the_description_lists_the_findings_that_block_nothing(tmp_path: Path) -
     assert head not in summary.build(_Summary(tmp_path, {}, {}))
     (tmp_path / "TASK-7.review.md").unlink()
     assert head not in summary.build(_Summary(tmp_path, {}, {}))
+
+
+def test_the_description_lists_the_existing_gaps_of_the_last_outcome_result(tmp_path: Path) -> None:
+    # PRD-AC10 (AC 10)
+    (tmp_path / "note.md").write_text("## Acceptance criteria\n\n1. One\n")
+    (tmp_path / "report.md").write_text("## Verification\n\n- `pytest`: passed\n")
+
+    def described(facts: dict[str, dict[str, str]]) -> list[str]:
+        ctx = _Summary(tmp_path, {}, {"git diff --name-only": "src/a.py\n"})
+        ctx.facts = facts
+        return summary.build(ctx).splitlines()
+
+    # the facts are the last result's: SES-AC3 is reported twice and sits on the line once, in sorted order
+    lines = described({"outcome": {"existing-gaps-1": "SES-AC3 SES-AC1", "existing-gaps-2": "SES-AC3 SES-AC2"}})
+    after = lines[lines.index("### The change"):]
+    end = next(i for i, ln in enumerate(after) if ln.startswith(("Hand-overs", "The gates")))
+    assert [ln for ln in after[:end] if ln.strip()][-1] == "Existing gaps: SES-AC1, SES-AC2, SES-AC3."
+    # an earlier result's gap that the last result no longer reports is not on the line
+    assert "SES-AC9" not in "\n".join(lines)
+    for facts in ({"outcome": {}}, {}):
+        assert not any(ln.startswith("Existing gaps") for ln in described(facts))
 
 
 # -- the plan's marks: checked first at the code gate, then verified against what changed -------------------
@@ -1260,7 +1381,10 @@ def test_the_outcome_gate_asks_tests_of_added_reworded_and_re_behaved_criteria(r
         t = t.replace("exit with code 2.", "exit with code 3.")  # CFG-B2 changed, so CFG-AC2 is asked again
         return t + "- CFG-AC3 (CFG-B1): The line goes to standard error\n"
     got = _edited(repo, change)
-    assert sorted(f.message.split()[0] for f in got if f.status == "fail") == ["CFG-AC2", "CFG-AC3"], got
+    # SBS-AC12: CFG-AC3 is added and fails; CFG-AC2 is a line the run left alone, so it is an existing gap (a warning)
+    assert sorted(f.message.split()[0] for f in got if f.status == "fail") == ["CFG-AC3"], got
+    assert sorted(f.message.split()[0] for f in got if f.status == "maybe") == ["CFG-AC2"], got
+    assert all("existing gap" in f.message for f in got if f.status == "maybe"), got
 
 
 def test_without_a_base_every_criterion_of_an_edited_spec_is_asked(tmp_path: Path) -> None:  # B22

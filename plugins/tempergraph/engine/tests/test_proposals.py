@@ -80,7 +80,7 @@ PROMPT = "Write release notes for {request} into notes.md. Write each entry from
     ("person", {"outcome.json": "WEAKEN"}, "drafted", ["outcome", "weakening"]),
 ])
 def test_classes_and_refusals(repo: Path, pkg: Path, author: str, edits: dict[str, str], state: str,
-                              want: list[str] | None) -> None:  # PRP-AC1, PRP-B1, PRP-B2
+                              want: list[str] | None) -> None:  # PRP-AC1, PRP-B1, PRP-B2, OUT-AC5
     root = state_root_path(repo)
     for k, v in list(edits.items()):
         if v == "WEAKEN":
@@ -104,11 +104,40 @@ def test_a_reformatted_file_changes_nothing(repo: Path, pkg: Path) -> None:  # P
     assert rec["refusal"] == "no_change"
 
 
-def test_a_verifier_moved_down_the_ladder_is_weakening(repo: Path, pkg: Path) -> None:  # PRP-B14, PRP-B15, OUT-B20, OUT-B21
+def test_a_verifier_moved_down_the_ladder_is_weakening(repo: Path, pkg: Path) -> None:  # PRP-B14, PRP-B15, OUT-B20, OUT-B21, OUT-AC5
     rec = prp.record(state_root_path(repo), load(pkg), CLUSTER,
                      patch(pkg, {"outcome.json": outcome_with(pkg, verified_by="person")}), author="proposer",
                      rule=RULE)
     assert rec["refusal"] == "weakening"
+
+
+def with_revision(pkg: Path, note: str | None, **change: Any) -> str:
+    """The package's outcome with one more revision (bumped, `note` only when given) and `change` on a criterion."""
+    doc = json.loads(outcome_with(pkg, **change))
+    n = int(doc.get("revision") or 0) + 1
+    rev: dict[str, Any] = {"revision": n, "at": "2026-11-29T00:00:00Z", "origin": "authored", "changes": []}
+    if note is not None:
+        rev["note"] = note
+    doc["revision"] = n
+    doc["revisions"] = [*(doc.get("revisions") or []), rev]
+    return json.dumps(doc, indent=2, sort_keys=True) + "\n"
+
+
+def test_the_optional_note_of_a_revision_changes_no_class(repo: Path, pkg: Path) -> None:  # OUT-AC5, OUT-B20
+    """The note says why an outcome changed; the classifier reads parsed criteria only, so a note adds no class,
+    leaves a weakening refused whether or not a note is given, and a note alone is no change."""
+    root = state_root_path(repo)
+    weak = {"verified_by": "person"}
+    refusals = [
+        prp.record(root, load(pkg), CLUSTER, patch(pkg, {"outcome.json": with_revision(pkg, note, **weak)}),
+                   author="proposer", rule=RULE)["refusal"]
+        for note in (None, "The judge was moved down because no run ever sampled it.")
+    ]
+    assert refusals == ["weakening", "weakening"]
+    kept = prp.record(root, load(pkg), CLUSTER,
+                      patch(pkg, {"outcome.json": with_revision(pkg, "A note on a revision of no criterion.")}),
+                      author="proposer", rule=RULE)
+    assert kept["refusal"] == "no_change" and not kept.get("classes")
 
 
 def test_literals_are_refused(repo: Path, pkg: Path) -> None:  # PRP-B3

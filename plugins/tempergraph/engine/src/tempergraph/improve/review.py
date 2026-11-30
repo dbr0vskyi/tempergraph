@@ -718,8 +718,8 @@ def _spend(log: Path) -> tuple[float, float | None]:
     total = 0.0
     reported: list[float] = []
     for r in _jsonl(log):
-        if r.get("kind") in ("review_done", "review_failed"):
-            total += float(r.get("cost_usd") or 0.0)
+        if r.get("kind") in ("review_done", "review_failed", "artifact_review_done", "artifact_review_failed"):
+            total += float(r.get("cost_usd") or 0.0)  # ALN-B16: the artifact review's cost counts too
             if r.get("kind") == "review_done" and r.get("reported"):
                 reported.append(float(r.get("cost_usd") or 0.0))
     return total, (sum(reported) / len(reported) if reported else None)
@@ -823,8 +823,12 @@ def show(root: Path, workflow: str, task: str) -> dict[str, Any]:
                          "observations": kept,
                          "unsupported": sum(1 for o in doc.get("observations") or [] if o.get("check") != "kept"),
                          "conformance": doc.get("conformance") or [], "none_found": doc.get("none_found")})
+    # inside the function: the two modules do not import each other at load
+    from tempergraph.improve import artifact
+
     return {"schema_version": 1, "thread": f"{workflow}/{task}", "plan": planned[-1] if planned else None,
-            "sessions": sessions, "failed": [r.get("session_key") for r in failed_records(recs)]}
+            "sessions": sessions, "failed": [r.get("session_key") for r in failed_records(recs)],
+            "artifact": artifact.shown(root, workflow, task)}
 
 
 def kept_notes(root: Path, workflow: str, task: str, unit: str) -> list[dict[str, Any]]:

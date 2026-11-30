@@ -49,6 +49,23 @@ def _text(doc: dict[str, Any]) -> str:
         for o in s.get("observations") or []:
             lines.append(f"  {o.get('category')} turns {o.get('turns')} remedy {o.get('remedy_class')}: "
                          f"{o.get('note') or ''}")
+    art = doc.get("artifact")
+    if isinstance(art, dict):
+        kind = str(art.get("kind"))
+        if kind == "artifact_review_skipped":
+            lines.append(f"artifact review skipped: {art.get('reason')}")
+        elif kind == "artifact_review_failed":
+            lines.append(f"artifact review failed: {art.get('error_class')}")
+        else:
+            lines.append(f"artifact review: {len(art.get('observations') or [])} kept, "
+                         f"{art.get('unsupported')} unsupported")
+            for o in art.get("observations") or []:
+                cites = [f"{d.get('file')}:{d.get('line')}" for d in o.get("diff") or []]
+                std = o.get("standard")
+                if isinstance(std, dict):
+                    cites.append(f"{std.get('file')}:{std.get('line')}")
+                lines.append(f"  {o.get('category')} remedy {o.get('remedy_class')} cites {', '.join(cites)}"
+                             f" criterion {o.get('criterion')}: {o.get('note') or ''}")
     for r in doc.get("rows") or []:
         lines.append(f"{r['workflow']} {r['unit']} {r['category']} {r['check']}: {r['count']}")
     return "\n".join(lines) + "\n"

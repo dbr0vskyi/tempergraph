@@ -19,6 +19,29 @@ def test_the_specs_of_the_attempt_cap_and_stop_change_stay_within_budget_and_nam
         assert [n for n in names if n.lower() in text] == [], stem
 
 
+CHANGE_REPORT_SPECS = ("workflow-change-report", "engine-update", "workflow-upgrade", "audit-rule-catalog",
+                       "blueprint-and-scaffold", "workflow-package", "run-outcome", "overview")
+
+
+def _behaviour_text(text: str, ids: tuple[str, ...]) -> str:
+    """The lines of a spec that state the behaviours or criteria `ids`."""
+    return "\n".join(ln for ln in text.splitlines() if any(i in ln for i in ids))
+
+
+def test_the_specs_of_the_change_report_stay_within_budget_and_name_no_workflow() -> None:
+    # AC 10 (OVR-AC2): the earlier text of workflow-package names packages, so only its changed behaviours are read
+    names = workflow_names()
+    assert names, "no workflow package found: the check would prove nothing"
+    for stem in CHANGE_REPORT_SPECS:
+        data = (DOCS / "specs" / f"{stem}.spec.md").read_bytes()
+        assert len(data) <= 30 * 1024 and data.count(b"\n") <= 400, (stem, len(data), data.count(b"\n"))
+        text = data.decode("utf-8")
+        if stem == "workflow-package":
+            text = _behaviour_text(text, ("PKG-B25", "PKG-B27", "PKG-AC10"))
+            assert text, "PKG-B25, PKG-B27 and PKG-AC10 are not in the spec"
+        assert [n for n in names if n.lower() in text.lower()] == [], stem
+
+
 def test_every_spec_within_budget() -> None:
     over = []
     for p in sorted((DOCS / "specs").glob("*.spec.md")):

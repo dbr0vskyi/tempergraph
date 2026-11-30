@@ -455,7 +455,7 @@ def _ownership(ctx: Any, specs: list[str], criterion: str, lead: str | None = No
         text = texts[path] or ""
         own = set(fmt.defined_ids(text))
         prefixes = {i.rsplit("-", 1)[0] for i in own}
-        base = _at_base(ctx, path) if getattr(ctx.git, "base", None) else None
+        base = _at_base(ctx, path) if routing.own_base(ctx.git) else None
         before = fmt.linking_blocks(base) if base is not None else {}
         listed: dict[str, int] = {}
         for row in fmt.spec_rows(text, fmt.DEPENDS):
@@ -516,7 +516,7 @@ def _block_only(ctx: Any, path: str) -> bool:
     now = _read_path(ctx, path)
     if now is None:
         return False
-    before = _at_base(ctx, path) if ctx.git.base else None
+    before = _at_base(ctx, path) if routing.own_base(ctx.git) else None
     def bare(text: str) -> str:
         return " ".join(_BLOCK.sub("", text).split())
     return bare(before or "") == bare(now)
@@ -525,7 +525,7 @@ def _block_only(ctx: Any, path: str) -> bool:
 def _prepared_commands(ctx: Any) -> bool:
     """Whether the commands file is the one prepare wrote and no step touched: the run's base commit has no such
     file and it now holds exactly the text prepare writes (RCM-B9). A step's later edit makes it a changed path."""
-    if not ctx.git.base or routing.COMMANDS_FILE not in ctx.git.changed_paths:
+    if not routing.own_base(ctx.git) or routing.COMMANDS_FILE not in ctx.git.changed_paths:
         return False
     return _at_base(ctx, routing.COMMANDS_FILE) is None and _read_path(
         ctx, routing.COMMANDS_FILE) == routing.commands_file_text()
@@ -816,7 +816,9 @@ def triage_check(ctx: Any) -> Any:
     if note.route not in fmt.ROUTES:
         bad.append(f"the note's route is `{note.route}`, not one of {', '.join(fmt.ROUTES)}")
     elif note.route == "quick":
-        bad += fmt.quick_problems(note)
+        work = Path(ctx.workdir)
+        bad += fmt.quick_problems(note, spec_exists=lambda p: (work / p).is_file(),
+                                  bookkeeping=regeneration.declared_bookkeeping(work))
         if ctx.visit > 1:
             bad.append("a run that came back to triage takes `plan` or `discovery`, never `quick` again")
         bad += [f.message for f in _commands(ctx, fmt.Plan(commands=note.change_commands), "ts-tri-route")
@@ -1681,6 +1683,70 @@ IGNORED_BY_LANE = (".claude/", "docs/tasks/", ".tempergraph/")
 SHORTSTAT = re.compile(r"(\d+) insertion|(\d+) deletion")
 
 
+OLD_CRITERION = re.compile(r"^\s*-\s+\[[ xX]\]\s+(ts-[\w-]+)")
+
+
+def _spec_ids(line: str) -> tuple[set[str], set[str]]:
+    """(behaviour ids, criterion ids) a spec line states: a behaviour heading, or a criterion line of either layout."""
+    head = fmt.BEHAVIOUR_HEAD.match(line)
+    if head:
+        return {head.group(1)}, set()
+    crit = fmt.CRITERION_LINE.match(line) or OLD_CRITERION.match(line)
+    return (set(), {crit.group(1)}) if crit else (set(), set())
+
+
+def _spec_measure(ctx: Any, criterion: str, note: fmt.Triage, specs: list[str], fix: str) -> list[CheckFinding]:
+    """The spec edits of a quick run, counted from the diff: files, files added or removed, files the note's `Specs:`
+    line does not name, behaviour and criterion ids added or reworded, an id removed, and changed lines."""
+    found: list[CheckFinding] = []
+    base = routing.own_base(ctx.git)
+    mx = fmt.QUICK_MAX
+    named = {p for p, _ in note.change_specs}
+    found += [_find("fail", criterion, p, f"edited, but the triage note's `Specs:` line does not name it (limit "
+                    f"{mx['spec_files']} spec files, named ones only)", fix) for p in specs if p not in named][:4]
+    if len(specs) > mx["spec_files"]:
+        found.append(_find("fail", criterion, "", f"{len(specs)} spec files changed, over {mx['spec_files']}", fix))
+    if not base or not specs:
+        return found
+    status = _git_lines(ctx, f"git diff --name-status --no-renames {base} -- {' '.join(specs)}")
+    for ln in status or []:
+        kind, _, path = ln.partition("\t")
+        if kind in ("A", "D"):
+            found.append(_find("fail", criterion, path, f"a spec file {'added' if kind == 'A' else 'removed'}: 1 file, "
+                               "over 0, the quick lane adds and removes none", fix))
+    behaviours: set[str] = set()
+    criteria: set[str] = set()
+    gone: set[str] = set()
+    for path in specs:
+        diff = _git_lines(ctx, f"git diff --unified=0 --no-renames {base} -- {path}") or []
+        old: set[str] = set()
+        for ln in diff:
+            if ln.startswith(("+++", "---")) or ln[:1] not in ("+", "-"):
+                continue
+            b, c = _spec_ids(ln[1:])
+            if ln[0] == "+":
+                behaviours |= b
+                criteria |= c
+            else:
+                old |= b | c
+        gone |= old
+    gone -= behaviours | criteria
+    if len(behaviours) > mx["behaviours"]:
+        found.append(_find("fail", criterion, "", f"{len(behaviours)} behaviour ids added or reworded, over "
+                           f"{mx['behaviours']}", fix))
+    if len(criteria) > mx["criterion_ids"]:
+        found.append(_find("fail", criterion, "", f"{len(criteria)} criterion ids added or reworded, over "
+                           f"{mx['criterion_ids']}", fix))
+    if gone:
+        found.append(_find("fail", criterion, "", f"{len(gone)} ids removed ({', '.join(sorted(gone)[:3])}), over 0: "
+                           "the quick lane removes no id", fix))
+    count = _git_lines(ctx, f"git diff --numstat --no-renames {base} -- {' '.join(specs)}") or []
+    lines = sum(int(a) + int(b) for a, b, *_ in (ln.split("\t") for ln in count) if a.isdigit() and b.isdigit())
+    if lines > mx["spec_lines"]:
+        found.append(_find("fail", criterion, "", f"{lines} spec lines changed, over {mx['spec_lines']}", fix))
+    return found
+
+
 def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
     """The guard of the quick lane, measured on what the run changed. A run in another lane is not measured."""
     note = _quick(ctx)
@@ -1691,9 +1757,13 @@ def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
     prepared = ({routing.COMMANDS_FILE} if _prepared_commands(ctx) else set()) | set(_regenerated(ctx))
     changed = [p for p in ctx.git.changed_paths if not p.startswith(IGNORED_BY_LANE)
                and p not in ("CLAUDE.md", "AGENTS.md") and p not in described and p not in prepared]
-    found = [_find("fail", criterion, p, "the quick lane changed a spec or a decision record", fix)
-             for p in changed if p.endswith((".spec.md", ".adr.md"))][:4]
-    code = [p for p in changed if not p.endswith(".md") and not _is_test(p)]
+    listed = regeneration.declared_bookkeeping(Path(ctx.workdir))
+    specs = [p for p in changed if p.endswith(".spec.md")]
+    records = [p for p in changed if p.endswith(".adr.md")]
+    found = [_find("fail", criterion, p, f"{len(records)} decision records changed, over 0: the quick lane changes none",
+                   fix) for p in records][:4]
+    found += _spec_measure(ctx, criterion, note, specs, fix)
+    code = [p for p in changed if not p.endswith(".md") and not _is_test(p) and not regeneration.is_bookkeeping(p, listed)]
     named = set(note.change_files) | set(note.change_tests)
     found += [_find("fail", criterion, p, "changed, but the triage note's Change section does not name it", fix)
               for p in code if p not in named][:6]
@@ -1701,8 +1771,8 @@ def _lane(ctx: Any, criterion: str) -> list[CheckFinding]:
         found.append(_find("fail", criterion, "", f"{len(code)} code files changed, over "
                            f"{fmt.QUICK_MAX['code_files']}", fix))
     measured = [p for p in changed if not p.endswith(".md")][:20]
-    if ctx.git.base and measured:
-        run = ctx.run(f"git diff --shortstat {ctx.git.base} -- {' '.join(measured)}")
+    if routing.own_base(ctx.git) and measured:
+        run = ctx.run(f"git diff --shortstat {routing.own_base(ctx.git)} -- {' '.join(measured)}")
         lines = sum(int(a or b) for a, b in SHORTSTAT.findall(str(run.tail or ""))) if run.exit_code == 0 else 0
         if lines > fmt.QUICK_MAX["lines"]:
             found.append(_find("fail", criterion, "", f"{lines} changed lines, over {fmt.QUICK_MAX['lines']}", fix))
@@ -1877,7 +1947,7 @@ def code_check(ctx: Any) -> Any:
     if any(f.status == "fail" for f in found):  # the cheap return: nothing is run on an unfinished plan
         return _result(ctx, found + ([] if ctx.preview else [_committed(ctx, "ts-code-commit")]), plan)
     found.append(_ok("ts-code-rows", report_path if quick else path))
-    if quick or not ctx.git.base:
+    if quick or not routing.own_base(ctx.git):
         found.append(_find("n_a", "ts-code-changed", message="the quick lane has no plan to mark" if quick else
                            "no base commit to compare with"))
     else:
@@ -1887,8 +1957,8 @@ def code_check(ctx: Any) -> Any:
         def _pending(r: fmt.Row) -> bool:  # FRM-B7: removed after the session, so still there in a preview
             return ctx.preview and r.kind == "remove" and (Path(ctx.workdir) / r.file.strip("`")).exists()
 
-        found += env + [_find("fail", "ts-code-changed", r.file, f"row `{r.id}` is marked completed but its file did "
-                              "not change in the run", "make the row's change, or clear its mark and say why")
+        found += env + [_find("fail", "ts-code-changed", r.file, f"row `{r.id}` is marked completed but its file is "
+                              "not in the run's own change","make the row's change, or clear its mark and say why")
                         for r in plan.rows if r.file and r.file not in changed and r.id not in skip
                         and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
@@ -1943,7 +2013,7 @@ def phase_check(ctx: Any) -> Any:
                     else f"row `{r.id}` is marked `{r.completed}`; a mark is `✓ YYYY-MM-DD`",
                     "build the row, then mark it `✓ <date>` in its Completed cell") for r, m in bad if m is None]
     found += [] if any(f.status == "fail" for f in found) else [_ok("ts-phs-rows", label)]
-    base = ctx.git.base if ctx.git is not None else ""
+    base = routing.own_base(ctx.git)
     if not base:
         found.append(_find("n_a", "ts-phs-changed", message="no base commit to compare with"))
     else:
@@ -1951,8 +2021,8 @@ def phase_check(ctx: Any) -> Any:
         marked = [r for r, m in bad if m is not None]
         # KMK-B8: the paths count from the run's base commit, so a mark kept from an earlier visit stands by its file
         env, skip = _refused_removals(ctx, "ts-phs-changed")
-        found += env + [_find("fail", "ts-phs-changed", r.file, f"row `{r.id}` is marked completed but its file did "
-                              "not change in the run", "make the row's change, or clear its mark and say why")
+        found += env + [_find("fail", "ts-phs-changed", r.file, f"row `{r.id}` is marked completed but its file is "
+                              "not in the run's own change","make the row's change, or clear its mark and say why")
                         for r in marked if r.file and r.file not in changed and r.id not in skip
                         and not _removed(ctx, r)] or [_ok("ts-phs-changed", label)]
     found += _proof(ctx, phase, "ts-phs-proof")[0]
@@ -1984,7 +2054,7 @@ def _at_ref(ctx: Any, ref: str, path: str) -> str | None:
 
 def _at_base(ctx: Any, path: str) -> str | None:
     """The file as it was at the run's base commit; None with no base, or when the run created the file."""
-    return _at_ref(ctx, ctx.git.base, path)
+    return _at_ref(ctx, routing.own_base(ctx.git), path)
 
 
 def _unseen(ctx: Any, head: str, path: str) -> bool:
@@ -2034,6 +2104,7 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
     behaviour the run added or changed, is named by a test that runs. A spec edited only to add a link or a line
     elsewhere asks nothing of its old criteria (B22); with no base to compare, every criterion counts."""
     wanted: dict[str, str] = {}
+    alone: set[str] = set()  # asked only for a behaviour the run changed: the line itself is the run's no more
     described = set(_setup_specs(ctx))  # specs of existing behaviour: their tests get ids as tasks touch them
     for path in specs:
         if path in described:
@@ -2042,6 +2113,9 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
         before = _at_base(ctx, path)
         ids = set(fmt.parse_spec(now).criteria) if before is None else fmt.changed_criteria(before, now)
         wanted.update({cid: path for cid in sorted(ids)})
+        if before is not None:
+            old, new = fmt.parse_spec(before).criteria, fmt.parse_spec(now).criteria
+            alone |= {c for c in ids if c in old and (old[c].text, old[c].proves) == (new[c].text, new[c].proves)}
     if not wanted:
         return [_find("n_a", "ts-traced", message="the run added or changed no acceptance criterion and no "
                       "behaviour an old criterion proves")]
@@ -2054,15 +2128,34 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
             (skipped if fmt.carried(text, cid)[1] else seen).add(cid)
         if len(seen) == len(wanted):
             break
-    lost = sorted(set(wanted) - seen)[:12]
-    return [_find("fail", "ts-traced", wanted[c], f"{c} is named only by a skipped test" if c in skipped else
-                  f"{c} is named by no test", f"name {c} in a test that runs and proves it") for c in lost] or [
-        _ok("ts-traced")]
+    unnamed = set(wanted) - seen
+    # SBS-B7: a criterion on a line the run left alone that no test that runs names at the own base or at the head is
+    # an existing gap; one a test named at the own base fails, the run having taken its test away.
+    gap: list[str] = []
+    candidates = unnamed & alone
+    if candidates:
+        was: set[str] = set()
+        own = routing.own_base(ctx.git)
+        # without rename detection, so a test file the run renamed is read under the name it had at the own base
+        named = _git_lines(ctx, f"git diff --name-only --no-renames {own}") or []
+        for f in dict.fromkeys([*ctx.git.changed_paths, *named]):
+            if not (_is_test(f) and not f.endswith(".md")) or set(Path(f).parts) & SKIP_DIRS:
+                continue
+            text = _at_ref(ctx, own, f) or ""
+            was |= {c for c in fmt.linked_ids(text) & candidates if not fmt.carried(text, c)[1]}
+        gap = sorted(c for c in candidates if c not in was)
+    lost = sorted(unnamed - set(gap))[:12]
+    fails = [_find("fail", "ts-traced", wanted[c], f"{c} is named only by a skipped test" if c in skipped else
+                   f"{c} is named by no test", f"name {c} in a test that runs and proves it") for c in lost]
+    gaps = [_find("maybe", "ts-traced", wanted[c], f"{c} is an existing gap: no test that runs names it at the run's "
+                  "own base or at the head", "name it in a test that runs, or leave it: the run did not change its line")
+            for c in gap]
+    return fails + gaps or [_ok("ts-traced")]
 
 
 def _collateral(ctx: Any, specs: list[str]) -> list[CheckFinding]:
     """A warning: a spec file changed with no change to a behaviour block or a criterion row."""
-    base = ctx.git.base
+    base = routing.own_base(ctx.git)
     if not base:
         return [_find("n_a", "ts-collateral", message="no base commit to compare with")]
     found = []
@@ -2111,7 +2204,26 @@ def outcome_check(ctx: Any) -> Any:
     action = [f"To clear ts-spec-fresh: {FIX_FRESH}."] if any(
         f.criterion == "ts-spec-fresh" and f.status == "fail" for f in found) else []
     # evidence only: a push never decides the result; a fact no step can change pauses the run (`pause`)
-    return _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True)
+    gaps = [f.message.split()[0] for f in found if f.criterion == "ts-traced" and f.status == "maybe"]
+    found = [f for f in found if not (f.criterion == "ts-traced" and f.status == "maybe")] + [
+        f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
+    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True)
+    res.facts = _gap_facts(gaps)
+    return res
+
+
+def _gap_facts(ids: list[str]) -> dict[str, str]:
+    """The existing gaps as facts `existing-gaps-1`, `existing-gaps-2`, ...: whole sorted ids, each key within 190
+    characters, at most 20 keys (the engine keeps 20 facts of 200 characters)."""
+    out: dict[str, str] = {}
+    line = ""
+    for cid in sorted(set(ids)):
+        if line and len(line) + 1 + len(cid) > 190:
+            out[f"existing-gaps-{len(out) + 1}"], line = line, ""
+        line = f"{line} {cid}".strip()
+    if line:
+        out[f"existing-gaps-{len(out) + 1}"] = line
+    return dict(list(out.items())[:20])
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2163,12 +2275,21 @@ def _read_input(ctx: Any, rel: str) -> str | None:
 
 def _review_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     """IRV-B15 to IRV-B18: `ts-rev-form` fails when the reader was not given the change of the run: a recorded git
-    failure, no base commit, inputs built from another base, or an empty change over a changed file."""
+    failure, no base commit, inputs built from another base, or an empty change over a changed file; and, for a run in
+    the quick lane, when `scope.md` is missing (IRV-B2)."""
+    fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
+    found = _change_inputs(ctx, changed)
+    if _value(ctx, "route") == "quick" and _read_input(ctx, review.SCOPE) is None:
+        found.append(_find("fail", "ts-rev-form", review.SCOPE, "the reader of a quick run was given no scope", fix))
+    return found
+
+
+def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
     fix = "the inputs are rebuilt at the start of the reader's attempt; retry the review"
     failed = _read_input(ctx, review.FAILED)
     if failed is not None:
         return [_find("fail", "ts-rev-form", review.FAILED, f"the reader's inputs could not be built: {failed.strip()}", fix)]
-    base = str(getattr(ctx.git, "base", "") or "") if ctx.git is not None else ""
+    base = routing.own_base(ctx.git) if ctx.git is not None else ""
     if not base:
         return [_find("fail", "ts-rev-form", review.BASE, "the run has no base commit, so the reader was given no change",
                       "run the review in a worktree of a branch, where the engine records the base commit")]
@@ -2190,7 +2311,7 @@ def review_check(ctx: Any) -> Any:
     """ts-rev-form, ts-rev-session, ts-rev-commit, ts-rev-step: the form of the findings document, the session record,
     commit state, and the step a blocking finding goes back to, as a finding the judge reads (IRV-B9, IRV-B10, IRV-B12)."""
     found: list[CheckFinding] = []
-    base = str(getattr(ctx.git, "base", "") or "") if ctx.git is not None else ""
+    base = routing.own_base(ctx.git) if ctx.git is not None else ""
     task = str((ctx.request or {}).get("task_id") or "task")
     try:
         prepared = set(review.prepared_files(Path(ctx.workdir), base, task)) if base else set()
@@ -2211,11 +2332,14 @@ def review_check(ctx: Any) -> Any:
                   for place, message in problems] or [_ok("ts-rev-form", path)]
         if not problems:
             doc = review.parse_document(text)
-            step = review.choose_step(doc.findings, all_changed)
+            quick = _value(ctx, "route") == "quick"
+            step = review.choose_step(doc.findings, all_changed, quick=quick)
             if step and doc.earlier:
                 step = _first_trip(ctx) or step
             if step:
-                found.append(_find("pass", "ts-rev-step", step, f"a blocking finding goes back to the `{step}` step"))
+                message = (f"every blocking finding of a quick run must go back to the `{step}` step" if quick
+                           else f"a blocking finding goes back to the `{step}` step")
+                found.append(_find("pass", "ts-rev-step", step, message))
                 evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
             else:
                 found.append(_find("pass", "ts-rev-step", message="no finding blocks"))

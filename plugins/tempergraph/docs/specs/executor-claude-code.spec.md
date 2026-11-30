@@ -47,11 +47,12 @@ WHEN the executor declares its capabilities THE executor SHALL declare `binds_al
 
 ### ECC-B7 Tool map
 
-WHEN a capability is mapped THE executor SHALL map `read` to `Read` with the rule `Read(./**)` on a step, plus a read rule for the workflow plugin's folder when the step is given one; `search` to `Grep` and `list` to `Glob` with no rule on a step, the CLI admitting them inside the workspace only; `web_fetch` to `WebFetch` and `web_search` to `WebSearch` with rules of the same name; `edit` and `write` to `Edit` and `Write` with `Edit(./**)` and `Write(./**)` in the engine's own worktree only; `shell` to `Bash` as ECC-B1; `subagent` to `Agent` (reported as `Task` by older releases); `mcp:<s>/<t>` to `mcp__<s>__<t>`; and `skill:<p>:<n>` to `Skill` with the rule `Skill(<p>:<n>)` (other skills: ECC-B25) ([ADR `skills-are-a-declared-tool-capability`](../adr/skills-are-a-declared-tool-capability.adr.md)).
+WHEN a capability is mapped THE executor SHALL map `read` to `Read` with the rule `Read(./**)` on a step, plus a read rule for the workflow plugin's folder when the step is given one and one such rule for each read root the request names, never an `--add-dir`; `search` to `Grep` and `list` to `Glob` with no rule on a step, the CLI admitting them inside the workspace only; `web_fetch` to `WebFetch` and `web_search` to `WebSearch` with rules of the same name; `edit` and `write` to `Edit` and `Write` with `Edit(./**)` and `Write(./**)` in the engine's own worktree only; `shell` to `Bash` as ECC-B1; `subagent` to `Agent` (reported as `Task` by older releases); `mcp:<s>/<t>` to `mcp__<s>__<t>`; and `skill:<p>:<n>` to `Skill` with the rule `Skill(<p>:<n>)` (other skills: ECC-B25) ([ADR `skills-are-a-declared-tool-capability`](../adr/skills-are-a-declared-tool-capability.adr.md)).
 
 - GIVEN a step declaring `edit` that runs in place WHEN it launches THEN no `Edit(./**)` rule is sent
 - GIVEN a step declaring `read` and `search` WHEN it reads or searches a file outside its workspace THEN the call is refused
 - GIVEN a step declaring `read` that is given a workflow plugin WHEN a skill of that plugin reads its own reference file THEN the read succeeds
+- GIVEN a step declaring `read` and one read root WHEN it launches THEN argv holds a read rule for it and no `--add-dir`
 
 ### ECC-B8 Step launch
 
@@ -219,4 +220,4 @@ WHEN a step launches THE executor SHALL deny each skill that `system/init` lists
 - Use `--input-format stream-json` for the prompt instead of plain stdin, to share framing with the Antigravity executor? Until answered: plain UTF-8 on stdin, then stdin closes; decided after P-CC-5. Owner: executor implementer.
 - Not built yet: probes P-CC-1 to P-CC-12 have not been confirmed on the owner's machine. Owner: engine owner.
 - Does a rejected `rate_limit_event` carry `resetsAt` in epoch seconds, as the `allowed` events of the recorded 2.1.330 streams do? Until answered: read as seconds, from the Agent SDK reference and those recordings, since no recorded stream holds a rejection ([the research note](../research/what-a-claude-session-reports-when-its-usage-allowance-is-spent.rsrch.md)); a value that is really milliseconds then reads as a reset far ahead, which the loop does not wait for. Owner: engine owner.
-- Not built yet: the filtering proxy of ECC-B3 has run live on 2.1.330 only against the suite's stand-in server (live row L-33: only the viewed tool listed, a proxied call ran under `dontAsk` with no prompt, a server that cannot start or is missing deferred before the launch); no live run against a real tracker or wiki server and no whole workflow run grading the deferred criterion has been made. Owner: engine owner.
+- Not built yet: the ECC-B3 proxy ran live on 2.1.330 only against a stand-in (L-33: a call ran under `dontAsk`); no real tracker or wiki server, no workflow run grading a deferred criterion. Owner: engine owner.

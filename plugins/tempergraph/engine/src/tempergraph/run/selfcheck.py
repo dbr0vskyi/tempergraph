@@ -82,8 +82,8 @@ def run(state_root: Path, ticket: str, out: IO[str]) -> int:
     workdir = Path(c["workdir"])
     g = checkmod.git_facts(workdir, str((c.get("git") or {}).get("base") or ""), str(t.get("base_branch") or ""))
     c["git"] = None if g is None else {
-        "branch": g.branch, "base": g.base, "head": g.head, "base_head": g.base_head, "clean": g.clean,
-        "pushed": g.pushed, "changed_paths": list(g.changed_paths),
+        "branch": g.branch, "base": g.base, "head": g.head, "base_head": g.base_head, "own_base": g.own_base,
+        "clean": g.clean, "pushed": g.pushed, "changed_paths": list(g.changed_paths),
         "commits_since_base": list(g.commits_since_base)}
     if g is not None:
         c["changed_paths"] = list(g.changed_paths)

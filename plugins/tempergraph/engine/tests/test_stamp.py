@@ -69,6 +69,21 @@ def test_the_current_release_changelog_holds_ordered_valid_entries() -> None:
         assert not (e["kind"] == "added" and e["breaking"]), e["id"]
 
 
+def test_the_current_release_notes_the_wait_fix_as_a_change_that_raises_no_more_than_the_patch_part() -> None:
+    # AC 3 (VER-B32, VER-AC14): the changelog file of the release that fixed a waiting `wait` ("0.4.0", a past
+    # release and not the current engine) holds its note (DUR-B18), a `behaviour` entry that is not breaking; that
+    # the four version places agree is VER-AC16 (`test_version_places.py`), and the order and validity of the
+    # current file's ids is the test above
+    files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
+    entries = json.loads(files["0.4.0"].read_text())["entries"]
+    (note,) = [e for e in entries if e["subject"] == "wait, wait --any"]
+    assert note["id"].startswith("E0.4.0-")
+    assert changelog.entry_problems(note) == []
+    assert not note["breaking"]
+    assert note["kind"] == "behaviour"
+    assert "DUR-B18" in note["note"]
+
+
 def test_the_release_retires_the_model_list_with_its_transform() -> None:  # LAD-AC6
     files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
     # AC 9: "0.2.0" is the release that retired the model list, a past release and not the current engine

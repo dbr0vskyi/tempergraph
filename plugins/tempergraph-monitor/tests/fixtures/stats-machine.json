@@ -18,19 +18,19 @@
   "unknown_schema": 0,
   "synced": {
     "team": {
-      "synced_at": "2026-11-21T18:29:43.573Z",
+      "synced_at": "2026-11-29T12:13:35.247Z",
       "machines": {
-        "440102e7-70af-4870-a8e3-8e130f5e85a2": {
+        "f4ae11e3-ba5a-4d65-b37b-6c15d1fbf0ba": {
           "label": "laptop-a",
-          "synced_at": "2026-11-21T18:29:43.573Z",
+          "synced_at": "2026-11-29T12:13:35.247Z",
           "rows": 1,
-          "ago_s": 0.1
+          "ago_s": 0.2
         },
-        "edf0f51e-c85e-4e30-b2e0-d1c6bc93bad1": {
+        "f63f5f62-d661-4c42-82a7-036f7a1df618": {
           "label": "desk-b",
-          "synced_at": "2026-11-21T18:29:43.573Z",
+          "synced_at": "2026-11-29T12:13:35.247Z",
           "rows": 1,
-          "ago_s": 0.1
+          "ago_s": 0.2
         }
       }
     }
@@ -39,7 +39,7 @@
   "by": {
     "key": "machine",
     "groups": {
-      "desk-b (edf0f51e)": {
+      "desk-b (f63f5f62)": {
         "runs": 1,
         "threads": 1,
         "reported_usd": 0.02,
@@ -50,7 +50,7 @@
           "3": 1
         }
       },
-      "laptop-a (440102e7)": {
+      "laptop-a (f4ae11e3)": {
         "runs": 1,
         "threads": 1,
         "reported_usd": 0.04,

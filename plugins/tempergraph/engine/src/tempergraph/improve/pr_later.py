@@ -75,21 +75,37 @@ def pending(root: Path, workflow: str) -> list[dict[str, Any]]:
             if (last.get(t) or {}).get("state") not in DONE]
 
 
-def _wrote(root: Path, workflow: str, task: str, end: str) -> set[str]:
-    """OUT-B28: the files the run wrote, those that differ between its branch start (the `base_commit` of the run
-    log's `workspace` record) and its recorded end commit, read in the repository of the state root, whatever tool or
-    command changed them; none when the log, the base or the end is missing."""
+def start_commit(root: Path, workflow: str, task: str) -> str:
+    """The branch start of a run: the `base_commit` of the first `workspace` record of its run log; empty when the log
+    or the field is missing."""
     try:
         lines = (run_dir(root, workflow, task) / "run.jsonl").read_text(encoding="utf-8").splitlines()
     except OSError:
-        return set()
-    base = ""
+        return ""
     for ln in lines:
         with contextlib.suppress(ValueError):
             r = json.loads(ln)
             if isinstance(r, dict) and r.get("kind") == "workspace" and r.get("base_commit"):
-                base = str(r["base_commit"])
-                break
+                return str(r["base_commit"])
+    return ""
+
+
+def end_commit(root: Path, workflow: str, thread: str) -> str:
+    """The end commit of a run: `pull_request.commit` of the thread's latest `run_segment` ledger row; empty when no
+    row or no commit is recorded."""
+    commit = ""
+    for r in _rows(root):
+        if r.get("kind") == "run_segment" and r.get("workflow") == workflow and r.get("thread_id") == thread:
+            pr = r.get("pull_request")
+            commit = str(pr.get("commit") or "") if isinstance(pr, Mapping) else ""
+    return commit
+
+
+def _wrote(root: Path, workflow: str, task: str, end: str) -> set[str]:
+    """OUT-B28: the files the run wrote, those that differ between its branch start (the `base_commit` of the run
+    log's `workspace` record) and its recorded end commit, read in the repository of the state root, whatever tool or
+    command changed them; none when the log, the base or the end is missing."""
+    base = start_commit(root, workflow, task)
     if not base or not end:
         return set()
     return set(gitmod.changed_between(root.parent, base, end))

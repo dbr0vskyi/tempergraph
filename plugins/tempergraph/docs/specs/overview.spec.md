@@ -63,6 +63,7 @@ The component specs, each owning what follows its name:
 - [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
 - [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
+- [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, which words of a changed file are judged, where a refusal says it hit.
 - [feedback-and-judge-reliability.spec.md](feedback-and-judge-reliability.spec.md) FBK: labels, reliability grades, labelling queue, binding-shift watch.
 - [workflow-lessons.spec.md](workflow-lessons.spec.md) LSN: per-step lessons files and how they render and change.
 - [improvement-data.spec.md](improvement-data.spec.md) IMD: the loop's requirements on the shared run store.
@@ -78,6 +79,7 @@ The component specs, each owning what follows its name:
 - [decision-revisit.spec.md](decision-revisit.spec.md) DRV: decision records whose revisit trigger has fired.
 - [engine-update.spec.md](engine-update.spec.md) UPD: the `install` and `update` verbs and the workflow registry.
 - [version-metadata.spec.md](version-metadata.spec.md) VER: release record, changelog, transforms, stamps, compatibility states.
+- [version-tags.spec.md](version-tags.spec.md) VTG: the tag that marks each plugin version and the CI job that creates it.
 - [state-and-run-migration.spec.md](state-and-run-migration.spec.md) MIG: store layout migration and threads across releases.
 - [workflow-upgrade.spec.md](workflow-upgrade.spec.md) WUP: the `upgrade` verb from baseline to stamp.
 - [upgrade-workflow.spec.md](upgrade-workflow.spec.md) UWF: the gated workflow that makes model-assisted upgrade edits.
@@ -125,6 +127,10 @@ The component specs, each owning what follows its name:
 - [friction-filing-decisions.spec.md](friction-filing-decisions.spec.md) FFD: how the answers recorded for a friction finding's fingerprint attribute it, the one reason a finding that is not filed carries, the numbers and the reason that the loop's records hold, and what the friction judge is told about attribution.
 - [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the run setting that makes a dry run, what decides whether an exit files, runs dry or is held and in what order, and the two words that the loop's summary and `status` keep for it.
 - [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it: how the open issues are read, which of them are candidates, what the comment, the records and a new issue say, and what a dry run shows.
+- [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package between the version the registry saw before its latest change and the one it sees now: the change-note entries, the outcome revision notes and the note files that could not be read.
+- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: the run setting that holds it, how the count is made, the creates kept in the filing outbox for it and the order they are sent in, what a dry run and an outbox listing show, how two filings on one machine share it and the verb that delivers the outbox by hand.
+- [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the view of its request, outcome statement, declared standard files, gate criteria and diff, the three categories checked with no model, the records and local evidence it leaves, and the verb that lists them.
+- [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names the cause of a cluster, the engine checks every citation without a model, and a local record keeps the result.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 

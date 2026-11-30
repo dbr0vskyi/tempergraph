@@ -169,7 +169,7 @@ def test_load_failures(pkg: Path, mutate: Any, reason: str) -> None:
     assert not_loaded(pkg).reason == reason
 
 
-# -- PKG-B10 the plugin name carries the -tgraph suffix (ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`) ----------------------------------
+# -- PKG-B10, PKG-B14; PKG-AC8 the plugin name carries the -tgraph suffix (ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`) ----------------------------------
 
 
 def test_plugin_name_is_workflow_name_plus_suffix(pkg: Path) -> None:
@@ -194,7 +194,7 @@ def test_plugin_name_without_suffix_is_refused(pkg: Path, plugin: str) -> None:
     ("x" * 58, "at most 64"),
     ("Notes", "kebab-case"),
 ])
-def test_workflow_name_rules(pkg: Path, name: str, why: str) -> None:
+def test_workflow_name_rules(pkg: Path, name: str, why: str) -> None:  # PKG-AC8, PKG-B14: one case for each name rule
     write(pkg, ".claude-plugin/plugin.json", {"name": f"{name}-tgraph", "version": "0.1.0"})
     write(pkg, "tempergraph.json", {"schema_version": 1, "name": name, "entry": "release_notes:workflow",
                                     "workflow_api": 1})
@@ -243,6 +243,24 @@ def test_text_ref_outside_or_missing(pkg: Path) -> None:
     write(pkg, "workflow/release_notes/__init__.py", decl)
     found = [f for f in validate(load(pkg), caps()) if f.code == "text-ref"]
     assert any("outside the package" in f.message for f in found)
+
+
+def test_changes_file_version_must_equal_its_name(pkg: Path) -> None:  # PKG-AC10, PKG-B27
+    from .fixtures.packages import change_notes
+
+    write(pkg, "changes/0.2.0.json", change_notes("0.3.0"))
+    found = [f for f in validate(load(pkg), caps()) if f.code == "changes-version"]
+    assert len(found) == 1 and found[0].severity == "error" and "changes/0.2.0.json" in found[0].message
+    write(pkg, "changes/0.2.0.json", change_notes("0.2.0"))
+    assert "changes-version" not in codes(validate(load(pkg), caps()))
+
+
+def test_a_changes_file_that_is_not_a_version_or_not_json_raises_nothing(pkg: Path) -> None:  # PKG-AC10
+    from .fixtures.packages import change_notes
+
+    write(pkg, "changes/1.0.json", change_notes("9.9.9"))
+    write(pkg, "changes/0.2.0.json", "{not json")
+    assert "changes-version" not in codes(validate(load(pkg), caps()))
 
 
 def test_pyproject_name_and_missing_files(pkg: Path) -> None:

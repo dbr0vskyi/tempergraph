@@ -30,6 +30,14 @@ URL = re.compile(r"https://\S+/pull/\d+")
 PLAIN_PATH = re.compile(r"^[A-Za-z0-9._/:\\-]+$")
 
 
+def own_base(git: Any) -> str:
+    """The commit the run's own change is measured from (SBS-B5): `git.own_base`, or `git.base` when it is empty or
+    the engine gives none; empty for no git facts."""
+    if git is None:
+        return ""
+    return str(getattr(git, "own_base", "") or getattr(git, "base", "") or "")
+
+
 # -- routes ---------------------------------------------------------------------------------------
 
 
@@ -305,10 +313,9 @@ def route_discovery(view: Any) -> str:
 
 def route_code_join(view: Any) -> str:
     """The unit both arms of the switch `code_mode` reach after `code`. The engine's `joins_at` may not be the entry of
-    an arm, so the arms `single` (to `code`) and `phases` (to `expand`) meet here. A run in the quick lane goes on to
-    the outcome gate (the target `finalizer`, where the gate runs first) and takes no review; every other run goes to
-    `independent_review` (IRV-B1, IRV-B2)."""
-    return "finalizer" if view.values.get("route") == "quick" else "independent_review"
+    an arm, so the arms `single` (to `code`) and `phases` (to `expand`) meet here. Every run, the quick lane included,
+    goes to `independent_review` (IRV-B1, IRV-B2); the target `finalizer` stays as the blueprint declares it."""
+    return "independent_review"
 
 
 def _task_slug(ctx: Any) -> str:
@@ -321,11 +328,15 @@ def _triage_path(ctx: Any) -> str:
 
 def review_before(ctx: Any) -> dict[str, str]:
     """The `before` script of `independent_review`: write the change and the task's numbered criteria to the run's own
-    folder `.tempergraph/review/`, which no step commits, and clear the draft of an earlier review. It returns no key, so
-    the reader's prompt holds nothing of the run (IRV-B3 to IRV-B5)."""
+    folder `.tempergraph/review/`, which no step commits, and clear the draft of an earlier review. In the quick lane
+    it also writes `scope.md` (the note's Change section); any other run gets no such file. It returns no key, so the
+    reader's prompt holds nothing of the run (IRV-B2 to IRV-B5)."""
     workdir = Path(ctx.workdir)
-    base = str(getattr(getattr(ctx, "git", None), "base", "") or "")
+    base = own_base(getattr(ctx, "git", None))
     review.write_inputs(workdir, _task_slug(ctx), _triage_path(ctx), base)
+    route = next((str(v["route"]) for v in (getattr(ctx, "values", None) or {}).values()
+                  if isinstance(v, dict) and "route" in v), None)
+    review.write_scope(workdir, _triage_path(ctx), route == "quick")
     (workdir / review.DRAFT).unlink(missing_ok=True)
     return {}
 
