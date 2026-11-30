@@ -1,5 +1,16 @@
 # Order of the next runs
 
+## Top of the queue (2026-11-30, after the stage 6 merge): the engine/workflow boundary
+
+Owner's direction: the boundary between the engine and a workflow is stated as an engine spec that runs read, and a run asks the owner when a criterion contradicts it. These run before everything listed below.
+
+1. `i295r` (#295): the `--delivery` argument and the `delivery` status row leave the engine. Running; alone.
+2. `i306a` (#306): the boundary as an engine spec, proved by a scan for declared setting names. After `i295r` is merged (the scan fails until the named parts are gone); alone.
+3. `i307a` (#307): a change that touches an architectural spec lists its behaviours, and a criterion that contradicts one is asked of the owner. After `i306a` is merged.
+4. `i295b` (#295): a declared setting carries its own option; `status` shows declared settings. Not ready: rework it to the need and proposed-design form first (its criteria prescribe the design), then run it after `i306a`.
+
+Request form from here on: acceptance criteria state the need and observable behaviour; a design goes in `## Proposed design (not binding)` with the records and specs checked; each request carries the line "If a criterion conflicts with an accepted decision record or spec, stop and ask the owner".
+
 ## State at the merge of the stage 6 pull request (2026-11-30)
 
 Landed in this pull request (#298): `i288` (#288, load-proof time tests), `i259` (#259, regeneration on the run's own engine), `i124b` (#124 slice 2, prompts in the artifact review), `i295a` (#295 slice 1, delivery levels). No run is in flight.
