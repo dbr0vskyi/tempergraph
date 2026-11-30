@@ -211,7 +211,7 @@ def test_rgf_ac2_the_four_failures_of_the_earlier_run_come_back_as_four_findings
 
 
 def test_rgf_ac2_two_failing_regenerations_make_one_trip_and_one_failing_alone_has_its_own_findings(repo: Path) -> None:
-    # RGF-AC2 (RGF-B2, RGF-B3), AC 5
+    # RGF-AC2 (RGF-B2, RGF-B3), RGF-AC10 (RGF-B10), AC 5
     one, two = _verify_report(("a-one", "u", "first one", "fix a")), _verify_report(("b-one", "u", "second one", "fix b"))
     entries = (_flaky("gen", "1", "tools/a.json"), _flaky("other", "1", "tools/b.json"))
     _declare_flaky(repo, *entries, reports={"a.json": one, "b.json": two})
@@ -284,7 +284,7 @@ class PhasedStand(irv.Stand):
 
 @pytest.mark.parametrize("arm", ["single", "phases"])
 def test_rgf_ac7_the_trip_back_runs_the_code_step_alone_on_each_arm(repo: Path, arm: str) -> None:
-    # RGF-AC7 (RGF-B6), AC 7
+    # RGF-AC7 (RGF-B6), RGF-AC10 (RGF-B10), AC 7
     from tempergraph.executors.registry import Registry
     from tempergraph.run.runner import RunSettings, start
 
