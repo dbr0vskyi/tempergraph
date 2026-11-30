@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "improve/c5cd99849caf",
-  "base_commit": null,
+  "branch": "tg/temperspec/i295a",
+  "base_commit": "903a4b28ba4a65761ffe156e7942ff0113ad3eb9",
   "root_kind": "sibling"
 }
