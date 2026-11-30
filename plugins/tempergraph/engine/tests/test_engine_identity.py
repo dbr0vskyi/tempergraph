@@ -66,6 +66,9 @@ def test_eid_ac2_a_folder_inside_the_working_folder_reads_relative_with_slashes(
     assert source_label(tmp_path, str(tmp_path) + "/vendor/engine/src/") == "vendor/engine/src"
     assert source_label(tmp_path, tmp_path / "vendor" / ".." / "vendor" / "engine" / "src") == "vendor/engine/src"
     assert not source_label(tmp_path, nested).startswith("./")
+    # on the platform's own separator the label still reads with "/"
+    assert source_label(tmp_path, os.sep.join([str(tmp_path), "vendor", "engine", "src"])) == "vendor/engine/src"
+    assert "\\" not in source_label(tmp_path, nested)
 
 
 def test_eid_ac2_a_folder_outside_the_working_folder_reads_installed(tmp_path: Path) -> None:

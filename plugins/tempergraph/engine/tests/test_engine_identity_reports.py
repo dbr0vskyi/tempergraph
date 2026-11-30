@@ -71,6 +71,7 @@ def test_eid_ac3_upgrade_check_prints_both_for_a_pass_a_failure_and_a_refusal(
     (bad / "prompts" / "draft.md").unlink()
     code, doc = _check(bad, repo, "--stamp")
     assert code == 4 and _has_identity(doc)
+    # the refusal `upgrade-check` has: an installed copy (a later-engine stamp gives no refusal in `check`)
     cached = minimal_package(tmp_path / "claude" / "plugins" / "cache" / "acme" / "release-notes")
     code, doc = _check(cached, repo, "--stamp")
     assert code == 2 and doc["refused"] and _has_identity(doc)
