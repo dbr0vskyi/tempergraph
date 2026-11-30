@@ -601,19 +601,67 @@ def _body_file(ctx: Any) -> str:
     return PR_BODY.as_posix()
 
 
+LEVELS = ("pull_request", "push", "commit", "none")
+COMMIT_MESSAGE = Path(".tempergraph") / "delivery-commit.txt"
+
+
+def _commit_remaining(ctx: Any, branch: str) -> FinalizerResult:
+    """Level `commit`: commit what the workspace holds uncommitted outside the state folder, and end `committed`
+    with the branch and the end commit, read after the commit (`ctx.git.head` is from before it)."""
+    workdir = Path(ctx.workdir)
+    by_hand = [f"commit the changes of the workspace by hand on {branch}"]
+    # git 2.39 exits 1 on an exclude pathspec that names an ignored path (see `commit_step`)
+    ignored = _git(workdir, "check-ignore", ".tempergraph/").stdout.strip()
+    added = ctx.run("git add -A -- ." + ("" if ignored else " :^.tempergraph"))
+    if not _passed(added):
+        return FinalizerResult(outcome="skipped", reason=f"the changes on {branch} could not be staged",
+                               manual_steps=by_hand)
+    if not _passed(ctx.run("git diff --cached --quiet")):  # exit 1: something is staged
+        who = "" if _git(workdir, "config", "user.email").stdout.strip() else (
+            "-c user.name=temperspec -c user.email=temperspec@localhost ")
+        try:
+            (workdir / COMMIT_MESSAGE).parent.mkdir(parents=True, exist_ok=True)
+            (workdir / COMMIT_MESSAGE).write_text(f"chore(temperspec): last stage commit on {branch}\n",
+                                                  encoding="utf-8")
+        except OSError:
+            return FinalizerResult(outcome="skipped", reason=f"the changes on {branch} could not be committed",
+                                   manual_steps=by_hand)
+        if not _passed(ctx.run(f"git {who}commit -q -F {COMMIT_MESSAGE.as_posix()}")):
+            return FinalizerResult(outcome="skipped", reason=f"the changes on {branch} could not be committed",
+                                   manual_steps=by_hand)
+    end = ctx.run("git rev-parse HEAD")
+    head = str(end.tail).strip()
+    if not _passed(end) or not re.fullmatch(r"[0-9a-f]{40,64}", head):
+        return FinalizerResult(outcome="skipped", reason=f"the end commit of {branch} could not be read",
+                               manual_steps=by_hand)
+    return FinalizerResult(outcome="committed", reason=f"{branch} holds its changes; end commit {head}")
+
+
 def finalize(ctx: Any) -> FinalizerResult:
-    """Push the run's branch and open a draft pull request, or reuse the open one, with a description of what
-    the owner has to read. A repository with no remote, or a host with no `gh`, ends with the branch and the
-    steps a person takes by hand."""
+    """End the run at its delivery level (spec `delivery-level`): push the run's branch and open a draft pull
+    request, or reuse the open one, with a description of what the owner has to read (`pull_request`); only push
+    (`push`); only commit what remains (`commit`); or write nothing (`none`). A repository with no remote, or a
+    host with no `gh`, ends with the branch and the steps a person takes by hand."""
     branch = ctx.branch or ctx.git.branch
     if not SAFE_REF.match(branch or ""):
         return FinalizerResult(outcome="skipped", reason="the run has no branch name that can be pushed")
+    level = (getattr(ctx, "settings", None) or {}).get("delivery", "pull_request")
+    if level not in LEVELS:
+        level = "pull_request"
+    if level == "none":
+        mode = "in_place" if (ctx.run_options or {}).get("mode") == "in_place" else "worktree"
+        return FinalizerResult(outcome="left", reason=f"{branch} left as the steps left it in the {mode} workspace")
+    if level == "commit":
+        return _commit_remaining(ctx, branch)
+    push_manual = f"`git push -u origin {branch}`" + (", then open a draft pull request" if level == "pull_request" else "")
     if "origin" not in str(ctx.run("git remote").tail).split():
         return FinalizerResult(outcome="skipped", reason=f"no remote named origin; the commits are on {branch}",
                                manual_steps=[f"add a remote, then `git push -u origin {branch}`"])
     if not _passed(ctx.run(f"git push -u origin {branch}")):
         return FinalizerResult(outcome="skipped", reason=f"the push of {branch} failed; the commits are local",
-                               manual_steps=[f"`git push -u origin {branch}`, then open a draft pull request"])
+                               manual_steps=[push_manual])
+    if level == "push":
+        return FinalizerResult(outcome="pushed", reason=f"{branch} is pushed to origin")
     listed = ctx.run(f"gh pr list --head {branch} --state open --json url --limit 1")
     found = URL.search(str(listed.tail)) if _passed(listed) else None
     body = _body_file(ctx)

@@ -110,7 +110,9 @@ READ = ["read", "search", "list"]
 # copy a command from a repository's CLAUDE.md as written.
 READ_ONLY_GIT = ["git --version", "git status", "git diff", "git log", "git show"]
 VERIFY = [*READ_ONLY_GIT, "@repository"]
-ALLOW = [*VERIFY, "git remote", "git push -u origin", "gh pr list", "gh pr create", "gh pr edit"]
+ALLOW = [*VERIFY, "git remote", "git push -u origin", "git add", "git rev-parse",
+         "git -c user.name=temperspec -c user.email=temperspec@localhost commit", "git commit",
+         "gh pr list", "gh pr create", "gh pr edit"]
 
 
 # Per unit: the step's effort and why, then its judge's effort and why. Every session runs on MODEL.
@@ -179,7 +181,14 @@ def workflow() -> Any:
         # and files nothing. `--no-dry-run` files for one thread; the README says when the declaration goes.
         loop_dry_run=True,
         allow_commands=ALLOW,
-        settings={"conversation": Setting(
+        settings={"delivery": Setting(
+            kind="choice", default="pull_request", choices=["pull_request", "push", "commit", "none"],
+            meaning="How far the last stage takes the run's work. `pull_request` pushes the run's branch and opens "
+                    "a draft pull request, or reuses the open one: the work is in the pull request. `push` pushes the "
+                    "branch and opens nothing: the work is on the remote's branch. `commit` commits what the "
+                    "workspace still holds uncommitted and pushes nothing: the work is on the local branch. `none` "
+                    "writes nothing: the work is on the local branch as the steps left it"),
+                  "conversation": Setting(
             kind="choice", default="blocking", choices=["never", "blocking", "always"],
             meaning="How much a run may ask the owner. `never` keeps the run unattended: triage sorts each gap and "
                     "takes a default for each owner decision, no step stops for one, and the pull request lists the "
@@ -326,5 +335,5 @@ def workflow() -> Any:
                           back_targets=["plan", "code"], loop_budget=1)),
         },
         finalizer=finalize,
-        finalizer_outcomes=["opened", "reused", "pushed", "skipped"],
+        finalizer_outcomes=["opened", "reused", "pushed", "skipped", "committed", "left"],
     )
