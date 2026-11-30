@@ -83,7 +83,14 @@ def test_ac3_fin_ac6_fin_ac7_a_finalizer_reads_its_setting_from_the_context(repo
 
 PLUGINS = Path(__file__).resolve().parents[3]
 ENGINE = PLUGINS / "tempergraph"
-SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", "build", "dist"}
+
+
+def generated(parts: tuple[str, ...]) -> bool:
+    """A path inside a folder a build or an install writes (never tracked): a tool cache, `build`, `dist`, `*.egg-info`."""
+    return bool(SKIP_DIRS & set(parts)) or any(part.endswith(".egg-info") for part in parts)
+
+
 TEXT = {".md", ".py", ".json", ".toml", ".txt", ".yml", ".yaml", ".sh", ".cfg", ".jsonl"}
 REMOVED_IDS = r"ROP-B1[6-9]|ROP-AC1[4-7]|DUR-B(?:19|20)\b|DUR-AC(?:19|20)\b"
 
@@ -93,7 +100,7 @@ def text_files(root: Path, skip: tuple[str, ...]) -> list[Path]:
     out = []
     for p in root.rglob("*"):
         rel = p.relative_to(root).parts
-        if not p.is_file() or p.suffix not in TEXT or SKIP_DIRS & set(rel) or p.name.endswith(".egg-info"):
+        if not p.is_file() or p.suffix not in TEXT or generated(rel):
             continue
         if any(rel[i] == "docs" and rel[i + 1] in skip for i in range(len(rel) - 1)):
             continue
@@ -104,7 +111,7 @@ def text_files(root: Path, skip: tuple[str, ...]) -> list[Path]:
 def test_ac1_no_file_under_src_holds_the_word_data_included() -> None:
     found = []
     for p in SRC.rglob("*"):
-        if p.is_file() and not SKIP_DIRS & set(p.parts) and WORD in p.read_text(encoding="utf-8", errors="ignore").lower():
+        if p.is_file() and not generated(p.relative_to(SRC).parts) and WORD in p.read_text(encoding="utf-8", errors="ignore").lower():
             found.append(str(p))
     assert found == []
 
