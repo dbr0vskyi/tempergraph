@@ -38,6 +38,20 @@ class Regeneration:
     command: str
     inputs: tuple[str, ...]
     outputs: tuple[str, ...]
+    python_path: tuple[str, ...] = ()
+
+
+def _python_path(entry: dict[str, Any], where: str) -> tuple[str, ...]:
+    """RGN-B3: the optional `python_path`, a list of workspace-relative folders, trimmed as `inputs` are."""
+    if "python_path" not in entry:
+        return ()
+    got = entry["python_path"]
+    if not isinstance(got, list) or not all(isinstance(p, str) for p in got):
+        raise DeclarationError(f"{DECLARATION}: {where} has a `python_path` that is not a list of folders")
+    for p in got:
+        if p.strip().startswith(("/", "\\")) or Path(p.strip()).is_absolute() or ".." in p.replace("\\", "/").split("/"):
+            raise DeclarationError(f"{DECLARATION}: {where} has a `python_path` outside the workspace: {p}")
+    return tuple(p.strip().strip("/").removeprefix("./") for p in got)
 
 
 def _paths(entry: dict[str, Any], key: str, where: str) -> tuple[str, ...]:
@@ -102,7 +116,8 @@ def load_declaration(workdir: Path) -> list[Regeneration]:
             if not isinstance(entry.get(key), str) or not entry[key].strip():
                 raise DeclarationError(f"{DECLARATION}: {where} lacks a `{key}`")
         out.append(Regeneration(name=entry["name"].strip(), command=" ".join(entry["command"].split()),
-                                inputs=_paths(entry, "inputs", where), outputs=_paths(entry, "outputs", where)))
+                                inputs=_paths(entry, "inputs", where), outputs=_paths(entry, "outputs", where),
+                                python_path=_python_path(entry, where)))
     return out
 
 

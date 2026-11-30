@@ -93,6 +93,27 @@ def test_rgn_ac3_a_declaration_of_two_regenerations_is_read_in_file_order(tmp_pa
     assert list(got[0].outputs) == ["out.txt"]
     assert got[1].command == "make docs --quiet" and list(got[1].inputs) == ["docs", "x.json"]
     assert list(got[1].outputs) == ["d/site.md"]
+    assert got[0].python_path == () and got[1].python_path == ()
+
+
+def test_rgn_ac3_an_entry_with_python_path_is_read_with_it_trimmed(tmp_path: Path) -> None:
+    # RGN-AC3
+    with_path = {**_entry("one", "python3 tools/gen.py"), "python_path": ["./lib/src/", "other"]}
+    repo = _repo(tmp_path, _declaration(with_path, _entry("two", "python3 tools/same.py")))
+    got = regeneration.load_declaration(repo)
+    assert got[0].python_path == ("lib/src", "other")
+    assert got[1].python_path == ()
+
+
+@pytest.mark.parametrize("bad", ["lib/src", ["lib", 3], ["/abs/src"], ["../x"], ["a/../b"]])
+def test_rgn_ac4_an_unusable_python_path_fails_the_check_environmentally(tmp_path: Path, bad: Any) -> None:
+    # RGN-AC4
+    repo = _repo(tmp_path, _declaration({**_entry("one", "python3 tools/gen.py"), "python_path": bad}))
+    ctx = _ctx(repo)
+    regeneration.regenerate(ctx)
+    result = regeneration.regeneration_check(ctx)
+    assert result.result == "FAIL" and result.environmental and FILE in result.evidence
+    assert _status(repo) == ""
 
 
 @pytest.mark.parametrize("text", [
