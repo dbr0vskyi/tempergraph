@@ -79,3 +79,63 @@ def test_ac3_fin_ac6_fin_ac7_a_finalizer_reads_its_setting_from_the_context(repo
     assert go(repo, happy(), spec, task="F-2").exit_code == 0
     reasons = {t: [r for r in records(repo, t) if r["kind"] == "finalize"][0]["reason"] for t in ("F-1", "F-2")}
     assert reasons == {"F-1": "tier=b", "F-2": "tier=a"}
+
+
+PLUGINS = Path(__file__).resolve().parents[3]
+ENGINE = PLUGINS / "tempergraph"
+SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache"}
+TEXT = {".md", ".py", ".json", ".toml", ".txt", ".yml", ".yaml", ".sh", ".cfg", ".jsonl"}
+REMOVED_IDS = r"ROP-B1[6-9]|ROP-AC1[4-7]|DUR-B(?:19|20)\b|DUR-AC(?:19|20)\b"
+
+
+def text_files(root: Path, skip: tuple[str, ...]) -> list[Path]:
+    """Text files under `root`, leaving out dirs in SKIP_DIRS and `docs/<name>` folders in `skip`."""
+    out = []
+    for p in root.rglob("*"):
+        rel = p.relative_to(root).parts
+        if not p.is_file() or p.suffix not in TEXT or SKIP_DIRS & set(rel) or p.name.endswith(".egg-info"):
+            continue
+        if any(rel[i] == "docs" and rel[i + 1] in skip for i in range(len(rel) - 1)):
+            continue
+        out.append(p)
+    return out
+
+
+def test_ac1_no_file_under_src_holds_the_word_data_included() -> None:
+    found = []
+    for p in SRC.rglob("*"):
+        if p.is_file() and not SKIP_DIRS & set(p.parts) and WORD in p.read_text(encoding="utf-8", errors="ignore").lower():
+            found.append(str(p))
+    assert found == []
+
+
+def test_ac4_no_live_document_or_test_cites_a_removed_id() -> None:
+    import re
+
+    pattern = re.compile(REMOVED_IDS)
+    found = [str(p) for p in text_files(PLUGINS, ("plans", "tasks")) if pattern.search(p.read_text(encoding="utf-8", errors="ignore"))]
+    assert found == []
+    for name in ("run-options.spec.md", "durability-and-resume.spec.md"):
+        assert not pattern.search((ENGINE / "docs" / "specs" / name).read_text(encoding="utf-8")), name
+
+
+def test_ac5_the_0_6_0_change_notes_hold_no_note_for_the_option_or_the_row() -> None:
+    doc = json.loads((SRC / "tempergraph" / "data" / "changelog" / "0.6.0.json").read_text(encoding="utf-8"))
+    assert doc["engine_version"] == "0.6.0"
+    assert [e["id"] for e in doc["entries"]] == [f"E0.6.0-{n}" for n in range(1, 7)]
+    for e in doc["entries"]:
+        assert WORD not in (e["subject"] + e["note"]).lower(), e["id"]
+
+
+def test_ac6_no_file_of_the_engine_plugin_names_the_setting() -> None:
+    import re
+
+    pattern = re.compile(r"--" + WORD + r"|settings\." + WORD + r"|[\"']" + WORD + r"[\"']")
+    found = [str(p) for p in text_files(ENGINE, ("plans", "tasks", "research")) if pattern.search(p.read_text(encoding="utf-8", errors="ignore"))]
+    assert found == []
+
+
+def test_ac10_the_tests_of_the_removed_row_and_option_are_gone() -> None:
+    tests = Path(__file__).resolve().parent
+    assert not (tests / "test_delivery_option.py").exists()
+    assert WORD not in (tests / "test_status_finalizer.py").read_text(encoding="utf-8").lower()

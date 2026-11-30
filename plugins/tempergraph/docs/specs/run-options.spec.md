@@ -128,37 +128,6 @@ WHEN `run`, with or without `--check`, or `resume` is given both `--dry-run` and
 - GIVEN `run wf "x" --dry-run --no-dry-run` WHEN it runs THEN it exits 2 and the state root is unchanged
 - GIVEN `resume wf t --no-dry-run --dry-run` WHEN it runs THEN it exits 2 and nothing is written
 
-### ROP-B16 `--delivery` spells the setting `delivery`
-
-WHEN `run` or `resume` is given `--delivery <value>` and the workflow declares a setting `delivery` THE engine CLI SHALL take it, listed in `run --help` and `resume --help`, as the thread's value of `settings.delivery` on the flag layer, exactly as `--set settings.delivery=<value>` does ([RST-B7](run-settings-and-overrides.spec.md)).
-
-- GIVEN a workflow that declares a choice setting `delivery` WHEN `run --check` is given `--delivery a` and, in another call, `--set settings.delivery=a` THEN both effective-settings records show `settings.delivery` `a` from the `flag` layer
-- GIVEN a workflow whose `delivery` declares the choices `a` and `b`, and another whose `delivery` declares `c` and `d` WHEN each is given `--delivery` with a choice only it declares THEN each takes it and refuses the other's
-- GIVEN `--delivery z`, a value the workflow does not declare WHEN `run --check` runs THEN it exits 2 before any file is created under the state root and the message lists the declared choices
-
-### ROP-B17 `--delivery` on a workflow without the setting is refused
-
-WHEN `run`, with or without `--check`, or `resume` is given `--delivery` and the workflow declares no setting `delivery` THE engine CLI SHALL exit 2 before any file is created under the state root, with a message that names the workflow.
-
-- GIVEN a workflow `wf` that declares no setting `delivery` WHEN `run wf "x" --delivery a` runs THEN it exits 2, the state root is unchanged and the message names `wf`
-- GIVEN a thread of that workflow WHEN `resume wf <thread> --delivery a` runs THEN it exits 2 and nothing is written
-
-### ROP-B18 `--delivery` and another flag of the setting must agree
-
-WHEN `run`, with or without `--check`, or `resume` is given `--delivery <value>` and a different value of `settings.delivery` by `--set` or in a `--settings` file THE engine CLI SHALL exit 2 before any file is created under the state root, as a usage error.
-
-- GIVEN `--delivery a --set settings.delivery=b` WHEN `run --check` runs THEN it exits 2 and the state root is unchanged
-- GIVEN `--delivery a` and a `--settings` file that holds `{"settings.delivery": "b"}` WHEN `resume` runs THEN it exits 2 and nothing is written
-- GIVEN `--delivery a --set settings.delivery=a` WHEN `run --check` runs THEN the options are accepted
-
-### ROP-B19 A delivery value given on `resume` replaces the earlier one
-
-WHEN `resume` is given `--delivery <value>` THE engine CLI SHALL take it as the thread's value of `settings.delivery` from that call on, the value given last winning and a resume that gives none keeping the earlier value ([RST-B26](run-settings-and-overrides.spec.md)).
-
-- GIVEN a thread started with `--delivery a` WHEN `resume --delivery b` runs it THEN the segment that follows resolves `settings.delivery` to `b`
-- GIVEN that thread paused again WHEN `resume` runs it with no `--delivery` THEN the segment that follows resolves `settings.delivery` to `b`
-- GIVEN that thread WHEN its run log is read THEN it holds a `settings_resolved` record for each segment, in order, the first with `settings.delivery` `a`, the second with `b` and `settings.delivery` in its `changed_keys`, the third with `b` and no such entry ([RST-B27](run-settings-and-overrides.spec.md))
-
 ## Acceptance criteria
 
 - ROP-AC1 (ROP-B1, ROP-B2): For every named option, a run given the option and a run given the `--set` it spells have equal effective-settings records
@@ -174,7 +143,3 @@ WHEN `resume` is given `--delivery <value>` THE engine CLI SHALL take it as the 
 - ROP-AC11 (ROP-B13): Every synopsis in ROP-B13 parses with the built CLI's argument definitions
 - ROP-AC12 (ROP-B14): `resume --help` lists both options; a fixture thread started with `--dry-run` and resumed with `--no-dry-run` files at its final exit; one started with `--no-dry-run` and resumed with `--dry-run` has no issue and no comment on a fake code host and a `would_file` record in its `loop.jsonl`, also after a later resume that gives neither option; and `resume --unset run.loop_dry_run` returns a thread to the declared value
 - ROP-AC13 (ROP-B15): `run --check`, `run` and `resume` given both options each exit 2 before any file is created under the state root
-- ROP-AC14 (ROP-B16): A fixture workflow that declares a choice setting `delivery` of its own gives equal effective-settings records for `--delivery <choice>` and `--set settings.delivery=<choice>`, a second fixture workflow with other choices takes its own and refuses the first's with exit 2 before any file is created under the state root, the message listing its choices, and `run --help` and `resume --help` list the option
-- ROP-AC15 (ROP-B17): `run --check`, `run` and `resume` given `--delivery` on a fixture workflow that declares no setting `delivery` each exit 2 before any file is created under the state root, with a message that names the workflow
-- ROP-AC16 (ROP-B18): `run --check`, `run` and `resume` given `--delivery` with a different value of `settings.delivery` by `--set`, and by a `--settings` file, each exit 2 before any file is created under the state root, and the same value in both is accepted
-- ROP-AC17 (ROP-B19): A fixture thread started with `--delivery a`, resumed with `--delivery b` and resumed again with no option resolves `settings.delivery` to `b` in both segments after the first, and its run log holds three `settings_resolved` records in order for `a`, `b` and `b`, the second with `settings.delivery` in its `changed_keys` and the third without
