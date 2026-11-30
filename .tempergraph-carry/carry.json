@@ -7,8 +7,12 @@
   "task_id": "i124b",
   "workflow_version": "0.5.0+9c351558e562",
   "seq": 285,
-  "lease": null,
-  "pushed_at": "2026-11-30T18:45:55.883Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3747908,
+    "since": "2026-11-30T18:47:22.687Z"
+  },
+  "pushed_at": "2026-11-30T18:47:24.142Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "c77f8d88f8fab0ff8a2a539ebeaef7754d6075489c71bfffdbc724d10cc36cad",
