@@ -1,5 +1,80 @@
 # Order of the next runs
 
+## State at the merge of the stage 6 pull request (2026-11-30)
+
+Landed in this pull request (#298): `i288` (#288, load-proof time tests), `i259` (#259, regeneration on the run's own engine), `i124b` (#124 slice 2, prompts in the artifact review), `i295a` (#295 slice 1, delivery levels). No run is in flight.
+
+Rules added in this stage:
+1. One standard-lane run at a time, with at most a quick-lane run beside it, until #189 slice 2 lands. The engine suite takes 36–43 minutes when anything else runs on the machine, against the gates' 1800 s limit.
+2. Launch runs with `--delivery push`. The `gh` wrapper is no longer needed to stop pull-request creation; keep it only as a guard against other writes.
+3. An issue is assigned and `in progress` only while a run works on it. At landing use `~/tg-runs/release.sh <issue> <queued|free> …` (unassign, label, status comment).
+4. A quick-lane request must give its Verify commands with their folder.
+5. Do not resume a run with a different engine source on the Python path than the installed workflow package expects. After #259 the regeneration declares its own engine source.
+
+Next, in order:
+1. `i189b` (#189 slice 2: a killed command is recorded and re-run alone): FIRST and alone.
+2. `i300` (#300, judges' read reach, P0 security).
+3. `i304` (#304, quick lane).
+4. `i303` (#303).
+5. `i301a` (#301).
+6. #302.
+7. `i83b` (quick lane), `i83c`.
+8. `i296`, `i256`.
+9. `i203b`, `i211a`.
+10. `i283`, `i282`.
+11. `i228a`, `i280`, `i255b`.
+12. `i196c`.
+
+To draft:
+- #278 slice 2 (sub-causes with shares, dated evidence).
+- The plan-edits-per-phase check proposed by the first cause record (analysis `7a2a59595994`, candidate 3).
+- #295 slice 2 (skippable units).
+- #276 release slice.
+- #101 next slice.
+- #124 next slice (filing on a person's confirmation; sampling).
+- #272 follow-up.
+
+## Owner P0 family of 2026-11-30: how loop sessions and judges read
+
+Owner's direction: these sessions are given the tools to read what they need, and no character cut decides what they see. #299 is done: pull request #305 is merged, and the trunk holds `main` since `ff452d9f`. Decision record `loop-sessions-read-a-scrubbed-reading-folder-with-confined-read-tools` (it replaces `the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view`); research note `how-loop-sessions-and-judges-get-their-material`.
+
+What the record decides: the engine builds a reading folder of whole, scrubbed, marked copies of a run's material with an index, under the run's evidence. A loop session works in it with `Read`, `Grep` and `Glob` held to that folder and named roots, and nothing else. A money cap per session replaces fixed cuts. No launch ever sends a read rule without a path. An executor that cannot confine reads keeps today's pasted view.
+
+| Issue | Wanted | Status | Waits on |
+|---|---|---|---|
+| #299 | Research note and decision record | Done, merged (#305) | nothing |
+| #300 | No judge launch sends a pathless read rule (security) | Request ready: `i300.md` (9 criteria) | A free slot |
+| #304 | Reviewer sees the whole prompt, the lens the whole request | Request ready: `i304.md` (3 criteria, quick lane) | The merge of `i124b` |
+| #303 | Gate judge: cut parts written whole, the attempt's folder as a root | Request ready: `i303.md` (8 criteria) | `i300` merged |
+| #301 | The reading folder and the confined launch | Slice 1 ready: `i301a.md` (11 criteria): the builder, and the cause analysis as first reader | `i300` and `i303` merged |
+| #302 | Session reviewer reads from the reading folder | Scheduled, not drafted: listed under later slices of `i301a.md` | `i301a` and `i304` merged; the cost report of `i304` |
+| #283 | The proposer's brief | `i283.md` redrafted (10 criteria): the grouped, pasted and cut notes moved to "Later slices: after #301" | A free slot; before `i282` |
+
+Order: `i300` in the next free slot, ahead of everything queued (live defect, see below) → `i304` when `i124b` has merged → `i303` → `i301a` → #302, then the rows added to #124, #278 and #283. Three runs are live (`i259`, `i295a`, `i124b`), one over the rule of 2: start nothing until one ends.
+
+Found while drafting: the stored prompt copy is clipped at 32,000 characters (`improve/record.py:30`, `:48`; 29 of 1,206 copies on this machine sit at the clip), so the "whole prompt" of `i304` is whole up to that size. `i301a` criterion 3 removes the clip.
+
+Security triage of #300 (confirmed in the code):
+- `executors/claude.py:240` and `:241-243`: both branches of `judge_argv` send the bare tool names as allow rules under `dontAsk`. Affected: the gate judge (`run/nodes.py:424`), the calibration judge (`improve/calibration.py:484`), the proposal judge (`improve/proposals.py:778`), the friction judge (`improve/child.py:499`, working folder = the state root). Not affected: the session reviewer and the artifact review (`--tools ""`), steps and the cause analysis (`Read(./**)` plus named roots).
+- Reach: any file the user can read: other runs' unscrubbed `raw.jsonl`, the engine home, `~/.claude/.credentials.json`, `~/.config/gh/hosts.yml`, `~/.ssh`. Nothing limits it: `--bare` or `--setting-sources ""` drops the operator's own deny rules, the working folder is no limit, and the `gh` shim guards commands, not reads. The launch has no shell, write or network tool, so what is read leaves only through the model provider, `raw.jsonl` and the judgement text (which reaches gate records and pull request text).
+- Use today, from 6,839 recorded gate judge tool calls on this machine: 5 outside the workspace (4 reads of `answers/ask_owner.json` in the state root, 1 search in another checkout). 49 friction judge sessions: 0 tool calls.
+- Fix in `i300`: path rules as `step_argv` writes them; the friction judge gets no tools (owner's choice, flagged in the request; the other option makes the unscrubbed run folder a root). It breaks one thing: a gate judge can no longer open the owner's answer file (#287, #303); such a read is refused and recorded.
+- Left open: a run in place whose state root is inside its workspace is still readable by a step and a judge (a later slice in `i300`).
+
+Must not run beside (shared files):
+- `i300`: not beside `i303` or `i301a` (`executors/claude.py`, `tests/fixtures/standin_cli.py`, `tests/test_claude_executor.py`, `tests/test_source_rules.py`, `independence-guard.spec.md`, `docs/plans/live-checks.plan.md`), `i189b`, `i211a`, `i197b`, `i206b` (`run/nodes.py`), `i196c`, `i255b` (`improve/child.py`). It shares one line of `improve/child.py` (`:499`) with the live `i124b`: merge `i300` first and bring the base into `i124b` at its next pause.
+- `i304`: only after `i124b` merges (`improve/artifact.py`, `artifact-lens.spec.md`); not beside `i228a` or the #302 slice (`improve/review.py`, `session-review.spec.md`). May run beside `i300`, `i303`, `i301a` and `i283`.
+- `i303`: not beside `i300` (above), `i301a` (`durability/carry.py`), `i189b`, `i211a`, `i197b`, `i206b` (`run/nodes.py`). No shared source file with the live runs.
+- `i301a`: not beside `i300`, `i303` (above), `i283` (`improve/proposals.py`: `_member_runs` and `_observations_block`, which the analysis calls; `improve/analysis.py`) or `i282` (`contracts.py`). No shared source file with `i259`, `i295a`, `i124b` or `i304`.
+- #302 (when drafted): not beside `i304`, `i228a` (`improve/review.py`), `i301a` (`improve/reading.py`).
+- Every run of the family edits the engine's version files and adds a change note, as the live runs do: ids and versions are assigned at merge, and the base is brought into each in-flight run after a merge.
+
+Other conflicts:
+- `i124b` (live): let it finish, no amendment. Its pasted prompt parts and cut order are later replaced by the reading folder for executors that confine reads and stay as the fallback view. It keeps `REQUEST_CHARS`; `i304` removes it after the merge. It edits `local-observability-store.spec.md`, so `i303` and `i301a` state their folders in `judge-and-verdict.spec.md` and a new spec.
+- `i283`: no longer edits `improve/review.py` (the category filter lives in `improve/proposals.py`). `i282` still follows it.
+- `i296` edits `improve/calibration.py` and `improve/proposals.py` for temp folders only; no request of the family edits either (the calibration judge is a later slice of `i303`). `i280`, `i256`, `i83b`, `i83c`, `i203b`: no shared file with the family.
+- Spec room: `executor-claude-code.spec.md` has 14 bytes left and `self-improvement.spec.md` 72, so the judge's reach is in `independence-guard.spec.md` (`i300`, criterion 7) and the confined launch in the new spec of `i301a`.
+
 ## State at the merge of the stage 5 pull request (2026-11-30)
 
 Landed since pull request 290: `i276` (#276, CI creates version tags) and `i291` (#291 slice 1, what a run changed is measured from its own base). No run is in flight. The owner asked to stop after these two.
@@ -9,6 +84,21 @@ Added to the rules below:
 - Tags and releases: after a merge to `main` the CI job `tags` creates the tags; releases are still made by hand from the change-note files (next slice of #276).
 
 Next, changed from the list below: #295 (delivery levels and skippable units, request to draft) and #296 (out of file entries, request to draft) join the top group after #259 and #256; #291 slice 2 (the run merges the base in itself; generated spec list in the overview) waits on #207.
+
+Requests drafted since (2026-11-30):
+- #288 fixed time limits in tests: request ready, `i288.md` (the two tests that stopped runs; shaped for the quick lane).
+- #295 (slice 1) delivery levels of the end step: request ready, `i295a.md`; skippable units are slice 2, not drafted.
+- #296 out of file entries: request ready, `i296.md`; start it after the live run on #259 merges (shared engine files).
+- First real quick-lane run: `i288`; record lane chosen, cost, wall time, operator answers against the standard-lane baseline (55 min, 9.58 USD, 1 answer)
+
+Requests drafted on 2026-11-30 (files touched; what each must not run beside). Live runs: `i259` and `i295a`.
+- `i83b.md` (#83, shaped for the quick lane): triage refuses a Verify command that cannot start. Package `checks.py`, `outcome.json`, `tests/test_quick_lane_triage.py`, `triage.spec.md`. After `i295a` (`outcome.json`); not beside `i83c`, `i203b`, `i197b`, `i206b`.
+- `i83c.md` (#83): when the full suite is required, one file count, lists read at the base, lines over all files. Package `specfmt.py`, `checks.py`, `regeneration.py`, `outcome.json`, 4 documents, 3 specs. After `i83b`, `i259` (`regeneration.py`) and `i295a` (`outcome.json`); not beside `i256`, `i203b`, `i197b`, `i206b`. The operator adds the root `verification` list at merge.
+- `i189b.md` (#189 slice 2): a killed command is recorded, pauses with its own reason, `retry` runs it alone. Engine `run/commands.py`, `run/checks.py`, `run/check_worker.py`, `run/nodes.py`, `run/gate.py`, `run/ladder.py`, `run/runner.py`, `observe/detail.py`, `settings.py`, a new spec. After `i259`; not beside `i296`, `i197b`, `i206b`, `i211a`, `i256`.
+- `i124b.md` (#124 slice 2): the prompts of the writing steps in the artifact reviewer's view, a fourth category, three open points of slice 1. Engine `improve/artifact.py`, `improve/child.py`, `improve/pr_later.py`, `improve/review.py`, `artifact-lens.spec.md`. May run beside both live runs; not beside `i255b`, `i228a`, `i-filing-baserate`, `i196c`.
+- `i283.md` (#283): the proposer's brief (criterion counts, the cluster's own notes counted, the cause record). Engine `improve/proposals.py`, a new spec. May run beside both live runs; before `i282`; not beside `i280`, `i301a`.
+- `i282.md` (#282): a refused proposer run (exit 6, no leftovers, resubmit route, listing, earlier proposals in the prompt). Engine `improve/proposals.py`, `cli/improve.py`, `contracts.py`, CON-B13, the CLI spec, a new spec. After `i283`; not beside `i280`, `i101`'s next slice; beside `i295a` only while it leaves `cli/improve.py` and `engine-cli.spec.md` alone.
+- `i196c.md` (#196): binding on the explicit line only, an unbind line, token matches listed as related, one failed comment read, a queued create checked again. Engine `improve/prebinding.py`, `improve/filing.py`, `improve/loop_summary.py`, `improve/child.py`, `cause-prebinding.spec.md`. May run beside both live runs; not beside `i124b`, `i255b`, `i228a`, `i-filing-cap`, `i-filing-baserate`.
 
 ## State at the merge of pull request 290 (2026-11-29)
 
