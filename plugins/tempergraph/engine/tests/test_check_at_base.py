@@ -168,6 +168,27 @@ def test_a_workspace_key_never_matches_a_base_key(base_repo: tuple[Path, str], t
     assert {json.loads(ln)["at_base"] for ln in store.read_text().splitlines()} == {False, True}
 
 
+def test_a_run_at_the_base_holds_and_reuses_by_its_python_path(base_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRE-AC5: the base key holds the python path
+    repo, base = base_repo
+    store = tmp_path / "runs.jsonl"
+    cmd = "git show HEAD:README.md"
+    (repo / "a").mkdir()
+    (repo / "b").mkdir()
+    first = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b1", tag="1")
+    a = first.run(cmd, reuse=True, at_base=True, python_path=["a"])
+    assert a.at_base and not a.reused and a.python_path == ["a"]
+    same = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b2", tag="2")
+    b = same.run(cmd, reuse=True, at_base=True, python_path=["a"])
+    assert b.reused and b.python_path == ["a"]
+    for other in ([], ["b"]):
+        ctx = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b3", tag="3")
+        assert not ctx.run(cmd, reuse=True, at_base=True, python_path=other).reused, other
+    bad = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b4", tag="4")
+    r = bad.run(cmd, reuse=True, at_base=True, python_path=["../x"])
+    assert r.not_started and r.extra["refused"] == "python path outside the workspace"
+
+
 # --- nothing is left behind ----------------------------------------------------------------------------------
 
 
