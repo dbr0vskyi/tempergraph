@@ -25,6 +25,18 @@
       "migrate": {"action": "none"},
       "proof": [],
       "note": "The JSON reports of `author verify` and `upgrade-check` hold `engine`, the build label, and `source`, the folder the engine was imported from relative to the working folder or `installed` (EID-B1 to EID-B3)."
+    },
+    {
+      "id": "E0.6.0-3",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "artifact review reads the writers' prompts and names a prompt_gap",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "The artifact review reads the prompts the writers were given and can name a `prompt_gap`, a finding whose remedy is a change to a prompt (ALN-B9)."
     }
   ]
 }

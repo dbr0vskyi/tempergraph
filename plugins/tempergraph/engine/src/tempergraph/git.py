@@ -142,7 +142,7 @@ def branch_commit(workdir: Path, name: str) -> str:
     return ""
 
 
-def own_base(workdir: Path, base: str, base_branch: str) -> str:
+def own_base(workdir: Path, base: str, base_branch: str, *, head: str = "HEAD") -> str:
     """WSP-B23: the commit the run's own change is measured from. After the base branch's head was merged into the
     run's branch it is the merge base of `HEAD` and that head; otherwise `base`, the start commit. An empty `base`,
     no base branch head, an unsafe ref, a start commit that is not an ancestor of the merge base and any git failure
@@ -155,13 +155,13 @@ def own_base(workdir: Path, base: str, base_branch: str) -> str:
         tip = branch_commit(workdir, base_branch)
         if not tip:
             return base
-        merge_base = git(["merge-base", "HEAD", tip], workdir, check=False).strip()
+        merge_base = git(["merge-base", head, tip], workdir, check=False).strip()
         if not merge_base:
             return base
         common = git(["merge-base", base, merge_base], workdir, check=False).strip()
         if not common or common != _full(workdir, base):
             return base
-        line = git(["rev-list", "--first-parent", "--reverse", f"{base}..HEAD"], workdir, check=False).split()
+        line = git(["rev-list", "--first-parent", "--reverse", f"{base}..{head}"], workdir, check=False).split()
         if line and git(["merge-base", line[0], merge_base], workdir, check=False).strip() == line[0]:
             return base  # the run's first commit is in the merge base's history: never measure from past it
     except GitError:
