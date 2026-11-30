@@ -16,6 +16,15 @@ Requests drafted since (2026-11-30):
 - #296 out of file entries: request ready, `i296.md`; start it after the live run on #259 merges (shared engine files).
 - First real quick-lane run: `i288`; record lane chosen, cost, wall time, operator answers against the standard-lane baseline (55 min, 9.58 USD, 1 answer)
 
+Requests drafted on 2026-11-30 (files touched; what each must not run beside). Live runs: `i259` and `i295a`.
+- `i83b.md` (#83, shaped for the quick lane): triage refuses a Verify command that cannot start. Package `checks.py`, `outcome.json`, `tests/test_quick_lane_triage.py`, `triage.spec.md`. After `i295a` (`outcome.json`); not beside `i83c`, `i203b`, `i197b`, `i206b`.
+- `i83c.md` (#83): when the full suite is required, one file count, lists read at the base, lines over all files. Package `specfmt.py`, `checks.py`, `regeneration.py`, `outcome.json`, 4 documents, 3 specs. After `i83b`, `i259` (`regeneration.py`) and `i295a` (`outcome.json`); not beside `i256`, `i203b`, `i197b`, `i206b`. The operator adds the root `verification` list at merge.
+- `i189b.md` (#189 slice 2): a killed command is recorded, pauses with its own reason, `retry` runs it alone. Engine `run/commands.py`, `run/checks.py`, `run/check_worker.py`, `run/nodes.py`, `run/gate.py`, `run/ladder.py`, `run/runner.py`, `observe/detail.py`, `settings.py`, a new spec. After `i259`; not beside `i296`, `i197b`, `i206b`, `i211a`, `i256`.
+- `i124b.md` (#124 slice 2): the prompts of the writing steps in the artifact reviewer's view, a fourth category, three open points of slice 1. Engine `improve/artifact.py`, `improve/child.py`, `improve/pr_later.py`, `improve/review.py`, `artifact-lens.spec.md`. May run beside both live runs; not beside `i255b`, `i228a`, `i-filing-baserate`, `i196c`.
+- `i283.md` (#283): the proposer's brief (criterion counts, the cluster's own notes in groups, the cause record). Engine `improve/proposals.py`, `improve/review.py`, a new spec. May run beside both live runs; before `i282`; not beside `i280`, `i228a`.
+- `i282.md` (#282): a refused proposer run (exit 6, no leftovers, resubmit route, listing, earlier proposals in the prompt). Engine `improve/proposals.py`, `cli/improve.py`, `contracts.py`, CON-B13, the CLI spec, a new spec. After `i283`; not beside `i280`, `i101`'s next slice; beside `i295a` only while it leaves `cli/improve.py` and `engine-cli.spec.md` alone.
+- `i196c.md` (#196): binding on the explicit line only, an unbind line, token matches listed as related, one failed comment read, a queued create checked again. Engine `improve/prebinding.py`, `improve/filing.py`, `improve/loop_summary.py`, `improve/child.py`, `cause-prebinding.spec.md`. May run beside both live runs; not beside `i124b`, `i255b`, `i228a`, `i-filing-cap`, `i-filing-baserate`.
+
 ## State at the merge of pull request 290 (2026-11-29)
 
 Landed in pull request 290: `i271` (#271), `i272` (#272), `i285` (#285), `i281` (#281), `i101` (#101), `i124a` (#124), `i278a` (#278), `i83` (#83). No run is in flight.
