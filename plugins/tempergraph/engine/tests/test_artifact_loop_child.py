@@ -168,6 +168,7 @@ def test_aln_ac1_a_final_exit_ticket_carries_the_artifact_block(tmp_path: Path) 
 
 def test_aln_ac17_the_runs_base_branch_reaches_the_artifact_block(tmp_path: Path,
                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    # ALN-AC17
     from tempergraph.run import runner
 
     spec = _outcome_spec()
@@ -186,6 +187,7 @@ def test_aln_ac17_the_runs_base_branch_reaches_the_artifact_block(tmp_path: Path
 
 
 def test_aln_ac17_the_diff_starts_at_the_own_base_when_the_base_branch_was_merged(tmp_path: Path) -> None:
+    # ALN-AC17
     w = World(tmp_path, "M-1")
     repo = tmp_path / "repo"
     run_branch = _g(repo, "rev-parse", "--abbrev-ref", "HEAD")
@@ -211,6 +213,7 @@ def test_aln_ac17_the_diff_starts_at_the_own_base_when_the_base_branch_was_merge
 
 
 def test_aln_ac17_with_nothing_merged_the_diff_and_base_commit_are_the_start_commits(tmp_path: Path) -> None:
+    # ALN-AC17
     w = World(tmp_path, "M-2")
     _g(tmp_path / "repo", "branch", "basebr", w.base)  # the base branch exists, nothing merged
     w.ticket["artifact"]["base_branch"] = "basebr"
