@@ -156,7 +156,7 @@ def test_aln_ac1_a_final_exit_ticket_carries_the_artifact_block(tmp_path: Path) 
                           judge_executor="claude", home=tmp_path / "home")
     t = _ticket_of(path)
     a = t["artifact"]
-    assert set(a) == {"setting", "mode_ok", "statement", "step_files", "criteria", "base_branch"}
+    assert set(a) == {"setting", "mode_ok", "statement", "step_files", "criteria", "base_branch", "prompts"}
     assert a["base_branch"] == ""
     assert a["setting"] == "full" and a["mode_ok"] is True and a["statement"] == spec.outcome.statement
     assert a["step_files"] == []
@@ -164,6 +164,34 @@ def test_aln_ac1_a_final_exit_ticket_carries_the_artifact_block(tmp_path: Path) 
     assert {"draft", "review", "outcome"} <= units
     assert {"unit", "id", "text"} == set(a["criteria"][0])
     assert "request" not in json.dumps(a).lower() or "request" not in set(a)
+
+
+def test_aln_ac16_the_ticket_carries_each_units_prompt_as_text_default_or_unreadable(tmp_path: Path) -> None:
+    # ALN-AC16
+    from tempergraph.contracts import TextRef
+
+    base = _outcome_spec()
+    pkg = tmp_path / "pkg"
+    (pkg / "prompts").mkdir(parents=True)
+    (pkg / "prompts" / "draft.md").write_text("from a file\n")
+    spec = dataclasses.replace(base, package_root=pkg)
+    assert spec.units["draft"].step is not None and spec.units["review"].step is not None
+
+    def with_prompt(prompt: Any) -> Any:
+        draft = spec.units["draft"]
+        assert draft.step is not None
+        units = {**spec.units, "draft": dataclasses.replace(draft, step=dataclasses.replace(draft.step, prompt=prompt)),
+                 "review": dataclasses.replace(spec.units["review"], step=None)}
+        return dataclasses.replace(spec, units=units)
+
+    for kind, prompt, text in (("text", "inline words", "inline words"), ("default", "default", None),
+                               ("text", TextRef(path="prompts/draft.md"), "from a file\n"),
+                               ("unreadable", TextRef(path="prompts/none.md"), None)):
+        got = child.hand_off(tmp_path / ".tempergraph", with_prompt(prompt), "T-9", "demo/T-9",
+                             _final(), dry_run=False, judge_executor="claude", home=tmp_path / "home")
+        prompts = _ticket_of(got)["artifact"]["prompts"]
+        assert prompts["draft"]["kind"] == kind and prompts["draft"].get("text") == text, (kind, prompts)
+        assert "review" not in prompts  # a unit with no step has no entry
 
 
 def test_aln_ac17_the_runs_base_branch_reaches_the_artifact_block(tmp_path: Path,
@@ -497,13 +525,50 @@ def test_aln_ac9_the_record_holds_no_note_and_the_evidence_file_holds_it(tmp_pat
     doc = json.loads(w.evidence.read_text())
     assert doc["schema_version"] == 1 and doc["thread"] == "demo/E-1"
     assert doc["base_commit"] == w.base and doc["end_commit"] == w.end
-    assert doc["view_chars"] > 0 and doc["left_out"] == [] and doc["none_found"] is False
+    assert doc["view_chars"] > 0 and doc["left_out"] == {"diff": [], "prompts": [], "standards": []}
+    assert doc["none_found"] is False
     assert doc["observations"][0]["note"].startswith(NOTEWORD) and doc["observations"][0]["diff"] == [
         {"file": "out/a.txt", "line": 2}]
     assert doc["observations"][0]["standard"] == {"file": "docs/style.md", "line": 1}
     for f in (w.loop, w.root / "ledger.jsonl", findings_path(w.root, "demo", "E-1")):
         assert not f.exists() or NOTEWORD not in f.read_text()
     assert NOTEWORD not in json.dumps(w.loop_row())
+
+
+def _wrote(w: World, unit: str = "draft", paths: tuple[str, ...] = ("out/a.txt",)) -> None:
+    with open(run_dir(w.root, "demo", w.task) / "run.jsonl", "a") as fh:
+        fh.write(json.dumps({"kind": "agent_run", "unit": unit, "session_kind": "step",
+                             "wrote_paths": list(paths)}) + "\n")
+
+
+def test_aln_ac3_the_writers_are_found_over_the_whole_diff_and_each_part_left_out_is_named(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ALN-AC3, ALN-AC2: the writer of a diff file left out of the view still has its prompt part
+    from tempergraph.improve import params
+
+    w = World(tmp_path, "P-1")
+    _wrote(w)
+    w.ticket["artifact"]["prompts"] = {"draft": {"kind": "text", "text": "write the notes\nbe brief"}}
+    ex = standin("claude", judges=[reply(kept_obs()), reply(kept_obs())])
+    w.run(ex)
+    prompt = ex.calls[0].request.prompt
+    assert "## Prompt of unit `draft`" in prompt and "1: write the notes" in prompt and "2: be brief" in prompt
+    full = json.loads(w.evidence.read_text())
+    assert full["left_out"] == {"diff": [], "prompts": [], "standards": []}
+    real = params.value
+    tokens = (full["view_chars"] - 40) // 4
+    monkeypatch.setattr(params, "value", lambda n: tokens if n == "review.max_input_tokens" else real(n))
+    w.run(ex)
+    prompt = ex.calls[1].request.prompt
+    assert "## Prompt of unit `draft`" in prompt and "1: write the notes" in prompt
+    doc = json.loads(w.evidence.read_text())
+    assert doc["left_out"] == {"diff": ["out/a.txt"], "prompts": [], "standards": []}
+    assert "## Diff files left out" in prompt
+    monkeypatch.setattr(params, "value", lambda n: 10 if n == "review.max_input_tokens" else real(n))
+    ex2 = standin("claude", judges=[reply(kept_obs())])
+    w.run(ex2)
+    doc = json.loads(w.evidence.read_text())
+    assert doc["left_out"] == {"diff": ["out/a.txt"], "prompts": ["draft"], "standards": ["docs/style.md"]}
 
 
 def test_aln_ac9_a_canary_in_the_request_a_standard_and_a_diff_stays_out_of_the_four_files(tmp_path: Path) -> None:

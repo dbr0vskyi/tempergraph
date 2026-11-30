@@ -116,6 +116,27 @@ def declared_labels(spec: WorkflowSpec) -> list[Any] | None:
     return list(got) if isinstance(got, list) else None
 
 
+def _prompts(spec: WorkflowSpec) -> dict[str, dict[str, str]]:
+    """ALN-B25, ALN-B26: each unit's step prompt as declared: `text` (inline, or a package file read now),
+    `default`, or `unreadable` with no text. A unit with no step has no entry."""
+    from tempergraph.contracts import TextRef
+    from tempergraph.model.text import TextUnreadable, load_text
+
+    out: dict[str, dict[str, str]] = {}
+    for name, u in spec.units.items():
+        if u.step is None:
+            continue
+        p = u.step.prompt
+        if p == "default":
+            out[name] = {"kind": "default"}
+            continue
+        try:
+            out[name] = {"kind": "text", "text": load_text(spec, p if isinstance(p, TextRef) else str(p))}
+        except TextUnreadable:
+            out[name] = {"kind": "unreadable"}
+    return out
+
+
 def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary: Mapping[str, Any], *,
              dry_run: bool, judge_executor: str, home: Path | None = None, operator_review: str | None = None,
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
@@ -178,7 +199,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
         artifact_block = {"setting": setting, "mode_ok": spec.improvement_mode == "dev" or prob,
                           "statement": spec.outcome.statement if spec.outcome is not None else "",
                           "step_files": list(declared_step_files(spec.package_root)), "criteria": criteria,
-                          "base_branch": base_branch}
+                          "base_branch": base_branch, "prompts": _prompts(spec)}
     ticket = {"schema_version": 1, "ticket_id": tid, "thread": thread, "workflow": spec.name,
               "workflow_version": spec.version, "task_id": task_id, "state_root": str(root),
               "issue_repository": spec.issue_repository, "mode": spec.improvement_mode, "dry_run": dry_run,
