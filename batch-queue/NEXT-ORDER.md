@@ -2,18 +2,23 @@
 
 ## Owner P0 family of 2026-11-30: how loop sessions and judges read
 
-Owner's direction: these sessions are given the tools to read what they need, and no character cut decides what they see. Design: draft pull request #305 (research note and a proposed decision record that replaces `the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view`). Read on the trunk at `611e6724`.
+Owner's direction: these sessions are given the tools to read what they need, and no character cut decides what they see. #299 is done: pull request #305 is merged, and the trunk holds `main` since `ff452d9f`. Decision record `loop-sessions-read-a-scrubbed-reading-folder-with-confined-read-tools` (it replaces `the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view`); research note `how-loop-sessions-and-judges-get-their-material`.
+
+What the record decides: the engine builds a reading folder of whole, scrubbed, marked copies of a run's material with an index, under the run's evidence. A loop session works in it with `Read`, `Grep` and `Glob` held to that folder and named roots, and nothing else. A money cap per session replaces fixed cuts. No launch ever sends a read rule without a path. An executor that cannot confine reads keeps today's pasted view.
 
 | Issue | Wanted | Status | Waits on |
 |---|---|---|---|
-| #299 | Research note and decision record | Claimed by `thread:loop-session-reading`; built in draft pull request #305. Not ours | The owner accepting and merging #305 |
-| #300 | No judge launch sends a pathless read rule (security) | Request ready: `i300.md` (9 criteria, standard lane) | A free slot; nothing else |
-| #304 | Reviewer sees the whole prompt, the lens the whole request | Request ready: `i304.md` (3 criteria, shaped for the quick lane) | The merge of `i124b` (same functions) |
-| #303 | Gate judge: cut parts written whole, evidence folder as a root | Unclaimed; no request | `i300` merged (the reach is stated first); draft it then, with #287 in view |
-| #301 | The reading folder and the confined launch | Unclaimed; no request (`needs: spec`) | #305 accepted (spec wording, SEC-B11 restated); `i300` merged |
-| #302 | Session reviewer reads from the reading folder | Unclaimed; no request | #301 built; the cost report of `i304` |
+| #299 | Research note and decision record | Done, merged (#305) | nothing |
+| #300 | No judge launch sends a pathless read rule (security) | Request ready: `i300.md` (9 criteria) | A free slot |
+| #304 | Reviewer sees the whole prompt, the lens the whole request | Request ready: `i304.md` (3 criteria, quick lane) | The merge of `i124b` |
+| #303 | Gate judge: cut parts written whole, the attempt's folder as a root | Request ready: `i303.md` (8 criteria) | `i300` merged |
+| #301 | The reading folder and the confined launch | Slice 1 ready: `i301a.md` (11 criteria): the builder, and the cause analysis as first reader | `i300` and `i303` merged |
+| #302 | Session reviewer reads from the reading folder | Scheduled, not drafted: listed under later slices of `i301a.md` | `i301a` and `i304` merged; the cost report of `i304` |
+| #283 | The proposer's brief | `i283.md` redrafted (10 criteria): the grouped, pasted and cut notes moved to "Later slices: after #301" | A free slot; before `i282` |
 
-Order: `i300` in the next free slot, ahead of everything queued (live defect, see below) → `i304` when `i124b` has merged → #303 → #301 once #305 is accepted → #302, then the rows added to #124, #278 and #283. Three runs are live (`i259`, `i295a`, `i124b`), one over the rule of 2: start nothing until one ends.
+Order: `i300` in the next free slot, ahead of everything queued (live defect, see below) → `i304` when `i124b` has merged → `i303` → `i301a` → #302, then the rows added to #124, #278 and #283. Three runs are live (`i259`, `i295a`, `i124b`), one over the rule of 2: start nothing until one ends.
+
+Found while drafting: the stored prompt copy is clipped at 32,000 characters (`improve/record.py:30`, `:48`; 29 of 1,206 copies on this machine sit at the clip), so the "whole prompt" of `i304` is whole up to that size. `i301a` criterion 3 removes the clip.
 
 Security triage of #300 (confirmed in the code):
 - `executors/claude.py:240` and `:241-243`: both branches of `judge_argv` send the bare tool names as allow rules under `dontAsk`. Affected: the gate judge (`run/nodes.py:424`), the calibration judge (`improve/calibration.py:484`), the proposal judge (`improve/proposals.py:778`), the friction judge (`improve/child.py:499`, working folder = the state root). Not affected: the session reviewer and the artifact review (`--tools ""`), steps and the cause analysis (`Read(./**)` plus named roots).
@@ -22,13 +27,19 @@ Security triage of #300 (confirmed in the code):
 - Fix in `i300`: path rules as `step_argv` writes them; the friction judge gets no tools (owner's choice, flagged in the request; the other option makes the unscrubbed run folder a root). It breaks one thing: a gate judge can no longer open the owner's answer file (#287, #303); such a read is refused and recorded.
 - Left open: a run in place whose state root is inside its workspace is still readable by a step and a judge (a later slice in `i300`).
 
-Conflicts:
-- `i124b` (live, in discovery): let it finish, no amendment. The writer-to-prompt mapping, `prompt_gap` and its citation check, the own-base diff and the skipped records all survive the new direction. Its pasted prompt parts and cut order (criterion 3) are later replaced by the reading folder for executors that confine reads and stay as the fallback view #301 asks for. It keeps `REQUEST_CHARS` (`improve/artifact.py:94`); `i304` removes it after the merge.
-- `i300` and `i124b` share `improve/child.py` (one line at `:499` against the ticket and the skipped record): merge `i300` first, bring the base into `i124b` at its next pause.
-- `i283`: hold and redraft. Criterion 10 (notes cut at 40,000 characters) is a character cut, and criteria 3 and 4 paste what items 7 and 8 of #283 now want as files with an index in a reading folder. Criteria 1, 2, 5, 6, 7, 8, 9 (criterion counts, no drafted remedy, versions, member runs, the cause record block and the `CANDIDATE` line) survive: split them out as a slice that can run now, and leave the notes to #301. `i282` still follows it.
-- `i196c`, `i255b`: not beside `i300` (`improve/child.py`). `i189b`, `i211a`, `i197b`, `i206b`: not beside `i300` or #303 (`run/nodes.py`). `i228a`: not beside `i304` (`improve/review.py`).
-- `i296` edits `improve/calibration.py` and `improve/proposals.py` for temp folders only; `i300` edits neither. `i280`, `i282`, `i256`, `i83b`, `i83c`, `i203b`: no shared file with the family.
-- Spec room: `executor-claude-code.spec.md` has 14 bytes left and `self-improvement.spec.md` 72, so the judge's reach goes into `independence-guard.spec.md` (`i300`, criterion 7), not into ECC-B10 as #300 words it.
+Must not run beside (shared files):
+- `i300`: not beside `i303` or `i301a` (`executors/claude.py`, `tests/fixtures/standin_cli.py`, `tests/test_claude_executor.py`, `tests/test_source_rules.py`, `independence-guard.spec.md`, `docs/plans/live-checks.plan.md`), `i189b`, `i211a`, `i197b`, `i206b` (`run/nodes.py`), `i196c`, `i255b` (`improve/child.py`). It shares one line of `improve/child.py` (`:499`) with the live `i124b`: merge `i300` first and bring the base into `i124b` at its next pause.
+- `i304`: only after `i124b` merges (`improve/artifact.py`, `artifact-lens.spec.md`); not beside `i228a` or the #302 slice (`improve/review.py`, `session-review.spec.md`). May run beside `i300`, `i303`, `i301a` and `i283`.
+- `i303`: not beside `i300` (above), `i301a` (`durability/carry.py`), `i189b`, `i211a`, `i197b`, `i206b` (`run/nodes.py`). No shared source file with the live runs.
+- `i301a`: not beside `i300`, `i303` (above), `i283` (`improve/proposals.py`: `_member_runs` and `_observations_block`, which the analysis calls; `improve/analysis.py`) or `i282` (`contracts.py`). No shared source file with `i259`, `i295a`, `i124b` or `i304`.
+- #302 (when drafted): not beside `i304`, `i228a` (`improve/review.py`), `i301a` (`improve/reading.py`).
+- Every run of the family edits the engine's version files and adds a change note, as the live runs do: ids and versions are assigned at merge, and the base is brought into each in-flight run after a merge.
+
+Other conflicts:
+- `i124b` (live): let it finish, no amendment. Its pasted prompt parts and cut order are later replaced by the reading folder for executors that confine reads and stay as the fallback view. It keeps `REQUEST_CHARS`; `i304` removes it after the merge. It edits `local-observability-store.spec.md`, so `i303` and `i301a` state their folders in `judge-and-verdict.spec.md` and a new spec.
+- `i283`: no longer edits `improve/review.py` (the category filter lives in `improve/proposals.py`). `i282` still follows it.
+- `i296` edits `improve/calibration.py` and `improve/proposals.py` for temp folders only; no request of the family edits either (the calibration judge is a later slice of `i303`). `i280`, `i256`, `i83b`, `i83c`, `i203b`: no shared file with the family.
+- Spec room: `executor-claude-code.spec.md` has 14 bytes left and `self-improvement.spec.md` 72, so the judge's reach is in `independence-guard.spec.md` (`i300`, criterion 7) and the confined launch in the new spec of `i301a`.
 
 ## State at the merge of the stage 5 pull request (2026-11-30)
 
@@ -51,7 +62,7 @@ Requests drafted on 2026-11-30 (files touched; what each must not run beside). L
 - `i83c.md` (#83): when the full suite is required, one file count, lists read at the base, lines over all files. Package `specfmt.py`, `checks.py`, `regeneration.py`, `outcome.json`, 4 documents, 3 specs. After `i83b`, `i259` (`regeneration.py`) and `i295a` (`outcome.json`); not beside `i256`, `i203b`, `i197b`, `i206b`. The operator adds the root `verification` list at merge.
 - `i189b.md` (#189 slice 2): a killed command is recorded, pauses with its own reason, `retry` runs it alone. Engine `run/commands.py`, `run/checks.py`, `run/check_worker.py`, `run/nodes.py`, `run/gate.py`, `run/ladder.py`, `run/runner.py`, `observe/detail.py`, `settings.py`, a new spec. After `i259`; not beside `i296`, `i197b`, `i206b`, `i211a`, `i256`.
 - `i124b.md` (#124 slice 2): the prompts of the writing steps in the artifact reviewer's view, a fourth category, three open points of slice 1. Engine `improve/artifact.py`, `improve/child.py`, `improve/pr_later.py`, `improve/review.py`, `artifact-lens.spec.md`. May run beside both live runs; not beside `i255b`, `i228a`, `i-filing-baserate`, `i196c`.
-- `i283.md` (#283): the proposer's brief (criterion counts, the cluster's own notes in groups, the cause record). Engine `improve/proposals.py`, `improve/review.py`, a new spec. May run beside both live runs; before `i282`; not beside `i280`, `i228a`.
+- `i283.md` (#283): the proposer's brief (criterion counts, the cluster's own notes counted, the cause record). Engine `improve/proposals.py`, a new spec. May run beside both live runs; before `i282`; not beside `i280`, `i301a`.
 - `i282.md` (#282): a refused proposer run (exit 6, no leftovers, resubmit route, listing, earlier proposals in the prompt). Engine `improve/proposals.py`, `cli/improve.py`, `contracts.py`, CON-B13, the CLI spec, a new spec. After `i283`; not beside `i280`, `i101`'s next slice; beside `i295a` only while it leaves `cli/improve.py` and `engine-cli.spec.md` alone.
 - `i196c.md` (#196): binding on the explicit line only, an unbind line, token matches listed as related, one failed comment read, a queued create checked again. Engine `improve/prebinding.py`, `improve/filing.py`, `improve/loop_summary.py`, `improve/child.py`, `cause-prebinding.spec.md`. May run beside both live runs; not beside `i124b`, `i255b`, `i228a`, `i-filing-cap`, `i-filing-baserate`.
 
