@@ -253,7 +253,8 @@ def test_rgn_ac12_a_failed_pass_puts_every_written_file_back_and_commits_nothing
     assert result.result == "FAIL" and not result.environmental
     assert len(result.findings) == 1 and result.findings[0].criterion == "ts-rgn-passed"
     message = result.findings[0].message
-    assert "python3 tools/fail.py" in message and "3" in message and "boom" in message
+    assert result.findings[0].place.startswith("two ")
+    assert message.index("exit code 3") < message.index("not reported") < message.index("boom")
 
 
 # -- the python path of a regeneration (RGN-B19) -------------------------------------------------------------------
@@ -422,10 +423,50 @@ def test_rgf_ac3_a_report_longer_than_the_tail_gives_one_finding_for_each_findin
     result = regeneration.regeneration_check(_ctx(repo))
     assert result.result == "FAIL" and not result.environmental
     assert [f.message for f in result.findings] == [
-        "rung-3: summary-long: the summary is over 60 characters", "rung-3: no-case: a check has no fail case"]
-    assert [f.place for f in result.findings] == ["code", "plan"] and [f.fix for f in result.findings] == [
+        "exit code 2, rung-3, summary-long, build not reported: the summary is over 60 characters",
+        "exit code 2, rung-3, no-case, build not reported: a check has no fail case"]
+    assert [f.place for f in result.findings] == ["pkg code", "pkg plan"] and [f.fix for f in result.findings] == [
         "shorten it", "add one"]
     assert {f.criterion for f in result.findings} == {"ts-rgn-passed"}
+
+
+@pytest.mark.parametrize("state", ["refused", "not_started", "signal", "timeout"])
+def test_rgf_ac9_a_command_that_could_not_run_names_the_regeneration_first_and_stays_environmental(
+        tmp_path: Path, state: str) -> None:
+    # RGF-AC9 (RGF-B9), RGF-AC10
+    repo = _repo(tmp_path, _declaration(_entry("gen one", "python3 tools/gen.py")))
+    row = {"name": "gen one", "command": "python3 tools/gen.py", "state": state, "exit_code": None, "tail": "why",
+           "engine": "not reported", "source": "not reported", "python_path": []}
+    (repo / regeneration.STATE).mkdir(parents=True)
+    (repo / regeneration.REPORT).write_text(json.dumps({"declaration_error": "", "runs": [row]}), encoding="utf-8")
+    result = regeneration.regeneration_check(_ctx(repo))
+    assert result.result == "FAIL" and result.environmental
+    assert [f.place for f in result.findings] == ["gen one python3 tools/gen.py"]
+
+
+def test_rgf_ac11_the_evidence_lists_each_failed_regeneration_by_name_in_the_order_they_ran(tmp_path: Path) -> None:
+    # RGF-AC11 (RGF-B11)
+    repo = _repo(tmp_path, _declaration(_entry("z", "python3 tools/gen.py")))
+
+    def row(name: str, state: str, code: int, tail: str) -> dict[str, Any]:
+        return {"name": name, "command": f"python3 tools/{name}.py", "state": state, "exit_code": code, "tail": tail,
+                "engine": "not reported", "source": "not reported", "python_path": []}
+
+    def verify(n: int) -> dict[str, Any]:
+        found = [{"code": f"c{i}", "unit": "u", "message": "m", "remedy": ""} for i in range(n)]
+        return {"rungs": [{"rung": 1, "name": "model", "state": "failed", "findings": found}]}
+
+    (repo / regeneration.STATE).mkdir(parents=True)
+    runs = [row("ok", "passed", 0, ""), {**row("a", "failed", 2, ""), "report": verify(3)},
+            {**row("b", "failed", 1, ""), "report": verify(1)}]
+    path = repo / regeneration.REPORT
+    path.write_text(json.dumps({"declaration_error": "", "runs": runs}), encoding="utf-8")
+    evidence = regeneration.regeneration_check(_ctx(repo)).evidence
+    assert evidence.index("a: exit code 2, 3 finding(s)") < evidence.index("b: exit code 1, 1 finding(s)")
+    assert "ok" not in evidence
+    path.write_text(json.dumps({"declaration_error": "", "runs": [runs[0], runs[2]]}), encoding="utf-8")
+    only = regeneration.regeneration_check(_ctx(repo)).evidence
+    assert "b: exit code 1, 1 finding(s)" in only and "a:" not in only
 
 
 def test_rgf_ac3_the_repositorys_own_commands_ask_for_the_json_report() -> None:
