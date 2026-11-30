@@ -1,5 +1,5 @@
 """Whole runs of the package at each delivery level (spec `delivery-level`, DLV-AC10 and DLV-AC11; engine specs
-`finalizer-contract` FIN-B13, `friction-causes` FRC-AC3 and `durability-and-resume` DUR-AC19). Each case is a fixture
+`finalizer-contract` FIN-B13, `friction-causes` FRC-AC3 and `run-settings-and-overrides` RST-AC5 and RST-AC6). Each case is a fixture
 run through the engine's CLI with a stand-in executor, a local bare `origin` and a `gh` that is a script of the test:
 nothing here reaches a code host. The run passes the outcome gate and the independent review, and its thread is handed
 to the loop, whose child the test starts itself."""
@@ -169,13 +169,6 @@ def _ledger(repo: Path) -> list[dict[str, Any]]:
     return [r for r in map(json.loads, rows) if r.get("kind") == "run_segment"]
 
 
-def _status(repo: Path, task: str) -> dict[str, Any]:
-    code, doc, err = _cli(repo, None, "status", f"{SPEC.name}/{task}", "--json")
-    assert code == 0, err
-    (row,) = [r for r in doc["threads"] if r["thread_id"] == f"{SPEC.name}/{task}"]
-    return dict(row)
-
-
 OUTCOMES = {"pull_request": "opened", "push": "pushed", "commit": "committed", "none": "left"}
 
 
@@ -183,7 +176,7 @@ OUTCOMES = {"pull_request": "opened", "push": "pushed", "commit": "committed", "
 def test_a_whole_run_at_each_level_ends_with_the_levels_outcome_and_is_handed_to_the_loop(
         world: Path, level: str) -> None:  # DLV-AC10, FIN-B13, AC 9
     task = f"d-{level.replace('_', '-')}"
-    stand, code, doc = _run(world, task, "--delivery", level)
+    stand, code, doc = _run(world, task, "--set", f"settings.delivery={level}")
     assert code == ExitCode.FINISHED, doc
     outcome = OUTCOMES[level]
     assert any(s["kind"] == "step" and s["unit"] == "independent_review" for s in stand.sessions)
@@ -205,7 +198,7 @@ def test_the_loop_makes_its_finding_in_exactly_the_five_cases(
     found: dict[str, list[str]] = {}
 
     def case(name: str, level: str) -> None:
-        stand, code, doc = _run(world, name, "--delivery", level)
+        stand, code, doc = _run(world, name, "--set", f"settings.delivery={level}")
         assert code == ExitCode.FINISHED, doc
         _drain(home)
         assert _summaries(world, name)
@@ -225,24 +218,47 @@ def test_the_loop_makes_its_finding_in_exactly_the_five_cases(
                      "f-nourl": ["finalizer_undelivered:pushed"], "f-refused": ["finalizer_undelivered:skipped"]}
 
 
-def test_status_shows_the_level_while_paused_and_the_outcome_after_the_end_step(world: Path) -> None:
-    # DUR-AC19, DUR-B19, AC 11
-    task = "s-commit"
+def test_a_level_outside_the_four_is_refused_before_spend(world: Path) -> None:  # DLV-AC1, AC 7
+    before = _tree(state_root_path(world)) if state_root_path(world).exists() else {}
+    for extra in (("--check",), ()):
+        code, doc, err = _cli(world, Stand(), "run", SPEC.name, "x", "--task-id", "bad", "--set",
+                              "settings.delivery=publish", *extra)
+        assert code == 2
+        message = f"{doc}{err}"
+        for level in OUTCOMES:
+            assert level in message, message
+    after = _tree(state_root_path(world)) if state_root_path(world).exists() else {}
+    assert after == before
+    code, _, err = _cli(world, Stand(), "run", SPEC.name, "x", "--task-id", "ok", "--set", "code_mode.arm=single",
+                        "--set", "settings.delivery=push", "--check")
+    assert code == 0, err
+
+
+def test_a_level_given_on_resume_replaces_the_earlier_one(world: Path) -> None:
+    # RST-AC5, RST-AC6, DLV-AC10, AC 7
+    task = "s-replace"
     stand = Stand()
     code, doc, err = _cli(world, stand, "run", SPEC.name, "x", "--task-id", task, "--set", "code_mode.arm=single",
-                          "--delivery", "commit", "--pause-before", "code", "--json")
+                          "--set", "settings.delivery=commit", "--pause-before", "code", "--json")
     assert code == ExitCode.PAUSED, err
-    before = _tree(state_root_path(world))
-    paused = _status(world, task)
-    assert _tree(state_root_path(world)) == before  # status wrote nothing
-    assert paused["delivery"] == {"level": "commit"}
-    code, _, err = _cli(world, stand, "resume", SPEC.name, task, "--decision", "proceed")
+    code, _, err = _cli(world, stand, "resume", SPEC.name, task, "--decision", "proceed", "--set",
+                        "settings.delivery=none")
     assert code == ExitCode.FINISHED, err
-    before = _tree(state_root_path(world))
-    done = _status(world, task)
-    assert _tree(state_root_path(world)) == before
-    assert done["delivery"]["level"] == "commit" and done["delivery"]["outcome"] == "committed"
-    assert "tg/" in done["delivery"]["reason"] and "finalizer" not in done
+    (finalized,) = _records(world, task, "finalize")
+    assert finalized["outcome"] == "left", finalized
+
+
+def test_the_package_docs_choose_the_level_with_set_and_record_the_open_need_once() -> None:  # AC 8, AC 9
+    flag = "--" + "deliv" + "ery"
+    docs = [ROOT / "README.md", ROOT / "docs" / "specs" / "delivery-level.spec.md", ROOT / "changes" / "0.5.0.json"]
+    for path in docs:
+        text = path.read_text(encoding="utf-8")
+        assert "--set settings.delivery=" in text, path
+        assert flag not in text, path
+    assert "ROP-B" + "16" not in docs[1].read_text(encoding="utf-8")
+    assert json.loads(docs[2].read_text(encoding="utf-8"))["version"] == "0.5.0"
+    paragraphs = docs[0].read_text(encoding="utf-8").split("\n\n")
+    assert len([p for p in paragraphs if "short argument" in p and "status" in p]) == 1
 
 
 def _tree(root: Path) -> dict[str, bytes]:

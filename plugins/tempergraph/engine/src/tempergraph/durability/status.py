@@ -138,24 +138,6 @@ def _settings(state_root: Path, spec: WorkflowSpec, options: Any) -> dict[str, A
         return {}
 
 
-def _delivery_level(spec: WorkflowSpec, options: Any) -> str | None:
-    """DUR-B19: the thread's resolved `settings.delivery` from its snapshot; None when the workflow declares no
-    such setting or the snapshot cannot be read. Read-only."""
-    if "delivery" not in spec.settings:
-        return None
-    from tempergraph import settings as rst
-    from tempergraph.contracts import RunOptions
-
-    try:
-        opts = options if isinstance(options, dict) else {}
-        res = rst.resolve(spec, RunOptions(settings={k: dict(v) for k, v in (opts.get("settings") or {}).items()},
-                                           profiles=tuple(opts.get("profiles") or ())))
-        value = rst.workflow_settings(res).get("delivery")
-        return None if value is None else str(value)
-    except Exception:  # noqa: BLE001 - a status row never fails on its settings (DUR-B10, DUR-B3, DUR-B11)
-        return None
-
-
 def _lineage(state_root: Path, workflow: str, tid: str, run: Mapping[str, Any]) -> dict[str, Any]:
     """RRN-B17, RRN-B18: the source of a rerun (from the thread's state) and the reruns made from it (`lineage.json`)."""
     out: dict[str, Any] = {}
@@ -210,11 +192,6 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
         r["finalizer"] = {"outcome": fin.get("outcome"), "reason": fin.get("reason") or "",
                           "manual_steps": list(fin.get("manual_steps") or [])}
     r.update(_settings(state_root, spec, run.get("options")))
-    level = _delivery_level(spec, run.get("options"))
-    if level is not None:  # DUR-B19, DUR-B20: only a workflow that declares the setting `delivery`
-        r["delivery"] = {"level": level}
-        if fin.get("outcome"):
-            r["delivery"].update(outcome=fin.get("outcome"), reason=fin.get("reason") or "")
     r.update(_lineage(state_root, spec.name, tid, run))
     try:  # DUR-B17: the two filing words of the newest loop summary; none before a child has ended
         from tempergraph.improve import loop_summary

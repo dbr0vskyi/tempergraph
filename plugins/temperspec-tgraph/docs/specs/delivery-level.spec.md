@@ -2,12 +2,11 @@
 
 ## Purpose
 
-How far the workflow's last stage takes a run's work. The workflow has a delivery setting with four levels. `pull_request`, the default, pushes the run's branch and opens a draft pull request, or reuses the branch's open one. `push` pushes the branch and opens nothing, for a repository where runs land on one shared branch or whose code host refuses to open a pull request. `commit` commits what the workspace still holds uncommitted and pushes nothing. `none` writes nothing: the work stays on the run's branch as the steps left it. At every level the steps commit their own files as they finish, the run finishes with exit code 0, and the level's outcome is the run's reason. A person sets the level for one run with `--delivery <level>` or `--set settings.delivery=<level>`, or for a repository in the engine's settings files, as for any setting a workflow declares ([RST-B7](../../../tempergraph/docs/specs/run-settings-and-overrides.spec.md)). The operator who starts runs and the owner who looks for the work afterwards depend on it. Part of the [overview](overview.spec.md).
+How far the workflow's last stage takes a run's work. The workflow has a delivery setting with four levels. `pull_request`, the default, pushes the run's branch and opens a draft pull request, or reuses the branch's open one. `push` pushes the branch and opens nothing, for a repository where runs land on one shared branch or whose code host refuses to open a pull request. `commit` commits what the workspace still holds uncommitted and pushes nothing. `none` writes nothing: the work stays on the run's branch as the steps left it. At every level the steps commit their own files as they finish, the run finishes with exit code 0, and the level's outcome is the run's reason. A person sets the level for one run with `--set settings.delivery=<level>`, or for a repository in the engine's settings files, as for any setting a workflow declares ([RST-B7](../../../tempergraph/docs/specs/run-settings-and-overrides.spec.md)). The operator who starts runs and the owner who looks for the work afterwards depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
 - `../../../tempergraph/docs/specs/finalizer-contract.spec.md`: what a last stage receives (FIN-B6) and returns (FIN-B8); the outcome as the run's reason (FIN-B13)
-- `../../../tempergraph/docs/specs/run-options.spec.md`: the option `--delivery` (ROP-B16)
 - `../../../tempergraph/docs/specs/run-settings-and-overrides.spec.md`: a setting the workflow declares (RST-B7)
 - `../../../tempergraph/docs/specs/friction-causes.spec.md`: the finding for a last stage that delivered nothing (FRC-B3)
 - `outcome-gate.spec.md`: a push never decides the outcome check's result (OGT-B5)
@@ -16,9 +15,8 @@ How far the workflow's last stage takes a run's work. The workflow has a deliver
 ## Does not own
 
 - What a last stage may do, what it returns and that it never fails a finished run: `../../../tempergraph/docs/specs/finalizer-contract.spec.md`
-- The option `--delivery`, its refusals and its use on a resume: `../../../tempergraph/docs/specs/run-options.spec.md`
+- The use of `--set` on a start and on a resume, and its refusals: `../../../tempergraph/docs/specs/run-settings-and-overrides.spec.md`
 - What the draft pull request's description holds and how it reaches the pull request: `pull-request-description.spec.md`
-- What the status row shows of the level and of the outcome: `../../../tempergraph/docs/specs/durability-and-resume.spec.md`
 - The finding the loop makes for a last stage that delivered nothing: `../../../tempergraph/docs/specs/friction-causes.spec.md`
 
 ## Behaviours
@@ -28,8 +26,8 @@ How far the workflow's last stage takes a run's work. The workflow has a deliver
 WHEN a run of the workflow starts THE workflow SHALL give the run the delivery level `pull_request`, `push`, `commit` or `none`: the value the start options or the repository's settings set, else `pull_request`.
 
 - GIVEN a start that sets no delivery value WHEN the settings the run will use are shown THEN `delivery` is `pull_request`
-- GIVEN a start with `--delivery push` and a start with `--set settings.delivery=push` WHEN the settings each run will use are shown THEN `delivery` is `push` from the `flag` layer in both ([ROP-B16](../../../tempergraph/docs/specs/run-options.spec.md))
-- GIVEN a start with `--delivery publish` WHEN the start is validated THEN it is refused before anything is created or spent and the message lists `pull_request`, `push`, `commit` and `none`
+- GIVEN a start with `--set settings.delivery=push` WHEN the settings the run will use are shown THEN `delivery` is `push` from the `flag` layer
+- GIVEN a start with `--set settings.delivery=publish` WHEN the start is validated THEN it is refused before anything is created or spent and the message lists `pull_request`, `push`, `commit` and `none`
 
 ### DLV-B2 Level `pull_request` opens or reuses a draft pull request
 
@@ -128,7 +126,7 @@ WHEN the last stage ends THE workflow SHALL end it with `opened`, `reused`, `pus
 
 ## Acceptance criteria
 
-- DLV-AC1 (DLV-B1): The workflow declares the setting `delivery` as a choice of `pull_request`, `push`, `commit` and `none` with the default `pull_request`; the settings shown for a start with no value give `pull_request`, those for `--delivery push` and for `--set settings.delivery=push` give `push` from the `flag` layer, and a start with `--delivery publish` is refused with exit 2 before anything is created or spent, the message listing the four levels ([RST-B7](../../../tempergraph/docs/specs/run-settings-and-overrides.spec.md))
+- DLV-AC1 (DLV-B1): The workflow declares the setting `delivery` as a choice of `pull_request`, `push`, `commit` and `none` with the default `pull_request`; the settings shown for a start with no value give `pull_request`, those for `--set settings.delivery=push` give `push` from the `flag` layer, and a start with `--set settings.delivery=publish` is refused with exit 2 before anything is created or spent, the message listing the four levels ([RST-B7](../../../tempergraph/docs/specs/run-settings-and-overrides.spec.md))
 - DLV-AC2 (DLV-B2, DLV-B3, DLV-B4): A fixture run at level `pull_request` against a local bare remote ends `opened` for a code host that opens a pull request, `reused` for one whose pull request is open, `pushed` with one manual step for one that opens none, and `skipped` with a manual step for a remote that refuses the push and for a repository with no remote named `origin`, and in every case the run's branch is the only ref of the remote that changed
 - DLV-AC3 (DLV-B5, DLV-B6, DLV-B4): A fixture run at level `push` against a local bare remote ends `pushed` with no manual step and a reason that names the branch and `origin`, runs no `gh` command, and leaves the remote holding the run's branch at the run's end commit with no other ref changed; against a remote that refuses the push it ends `skipped` with a manual step
 - DLV-AC4 (DLV-B7, DLV-B8, DLV-B9): A fixture run at level `commit` with uncommitted changes outside the state folder ends `committed` with one commit that holds them and a reason that names the branch and the full hash of that commit; one with nothing to commit makes no commit and names the head it had; a change inside the state folder is in no commit; and the remote's refs are the same before and after

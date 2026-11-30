@@ -467,7 +467,7 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
                 row["number"] = e.get("number")
             row["fingerprint"] = e.get("fingerprint")
             row["age_days"] = _age_days(e, now)
-            if e.get("capped") is True:  # ICAP-B10: kept for the cap, not put back by a refused delivery
+            if e.get("capped") is True:  # ICAP-B10: kept for the cap, not put back by a refused send
                 row["capped"] = True
             rows.append(row)
         rows.sort(key=lambda r: (r["age_days"] is None, -(r["age_days"] or 0.0)))  # oldest first, none last
