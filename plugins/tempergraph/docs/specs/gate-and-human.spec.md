@@ -28,6 +28,7 @@ The gate only routes. The human node is the single place a run pauses, and only 
 ## Does not own
 
 - The fields of the `pause` record in the run log: `run-events.spec.md`
+- The facts of a pause for a command killed at its limit, and what `retry` does there: `killed-commands.spec.md`
 
 ## Behaviours
 
