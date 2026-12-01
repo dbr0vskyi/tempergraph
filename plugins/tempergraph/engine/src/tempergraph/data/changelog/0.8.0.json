@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.8.0",
+  "entries": [
+    {
+      "id": "E0.8.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "why",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "`why <thread> [--json]` prints the stop document of a thread that is not running: its state, exit code and reason, the unit and item it stopped at, a waiting pause's kind, reason, decision words, blockers, refused tool access and open questions, the check and judgement of the unit's newest attempt with the failed criterion ids, the cost and the resume command. The text form has at most 4,000 characters and counts what it leaves out; the JSON form has `schema_version` 1 (schema `stop`). The verb writes nothing and starts no process, also for a thread whose runner was lost, for which it names `status <thread>` as the verb that records it (STD-B1 to STD-B23)."
+    }
+  ]
+}
