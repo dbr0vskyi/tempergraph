@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.6.0",
+  "entries": [
+    {
+      "id": "E0.6.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "check context run python_path",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "`run` of a check and of a script's callable takes `python_path`, workspace folders put first on `PYTHONPATH` for the command; a path outside the workspace refuses the command, and the list is part of the run record and of both reuse keys; a run at the base takes the folders of the base checkout (CRE-B3 to CRE-B7)."
+    },
+    {
+      "id": "E0.6.0-2",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "engine and source in the reports of author verify and upgrade-check",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "The JSON reports of `author verify` and `upgrade-check` hold `engine`, the build label, and `source`, the folder the engine was imported from relative to the working folder or `installed` (EID-B1 to EID-B3)."
+    },
+    {
+      "id": "E0.6.0-3",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "artifact review reads the writers' prompts and names a prompt_gap",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "The artifact review reads the prompts the writers were given and can name a `prompt_gap`, a finding whose remedy is a change to a prompt (ALN-B9)."
+    },
+    {
+      "id": "E0.6.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "artifact review view: the order in which a view over the cap gives way",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the view is built by the engine; nothing in a workflow names the order"},
+      "proof": [],
+      "note": "The order of the artifact review's fallback view, the one pasted into the reviewer's prompt: a view over `review.max_input_tokens` first cuts short a writer's prompt that is over one quarter of the cap, then leaves out whole prompts, diff files down to one, standard files and the last diff file, and puts back a part that fits again, so a large prompt no longer pushes the diff out. `left_out` of `evidence/artifact-review.json` gains `prompts_cut` (ALN-B28)."
+    },
+    {
+      "id": "E0.6.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "pause payload: a script unit whose callable raised",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the pause gains a blocker; no declaration changes"},
+      "proof": [],
+      "note": "A script unit whose callable raises pauses with one blocker of criterion `script` that names the unit and the exception type, where the pause held no blocker (SCR-B12)."
+    },
+    {
+      "id": "E0.6.0-6",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "FinalizerContext.settings",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "A finalizer reads `ctx.settings`, the workflow's resolved settings as a check's context holds them (an empty map for a workflow that declares none), at the value the run started with or the value a resume set (FIN-B12)."
+    }
+  ]
+}

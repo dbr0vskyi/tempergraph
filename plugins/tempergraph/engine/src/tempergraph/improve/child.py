@@ -116,12 +116,33 @@ def declared_labels(spec: WorkflowSpec) -> list[Any] | None:
     return list(got) if isinstance(got, list) else None
 
 
+def _prompts(spec: WorkflowSpec) -> dict[str, dict[str, str]]:
+    """ALN-B25, ALN-B26: each unit's step prompt as declared: `text` (inline, or a package file read now),
+    `default`, or `unreadable` with no text. A unit with no step has no entry."""
+    from tempergraph.contracts import TextRef
+    from tempergraph.model.text import TextUnreadable, load_text
+
+    out: dict[str, dict[str, str]] = {}
+    for name, u in spec.units.items():
+        if u.step is None:
+            continue
+        p = u.step.prompt
+        if p == "default":
+            out[name] = {"kind": "default"}
+            continue
+        try:
+            out[name] = {"kind": "text", "text": load_text(spec, p if isinstance(p, TextRef) else str(p))}
+        except TextUnreadable:
+            out[name] = {"kind": "unreadable"}
+    return out
+
+
 def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary: Mapping[str, Any], *,
              dry_run: bool, judge_executor: str, home: Path | None = None, operator_review: str | None = None,
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
              loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False,
-             issue_cap: int = 3) -> Path | None:
+             issue_cap: int = 3, base_branch: str = "") -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
     a `signals` review whose plan has no depth (a clean first-pass stable run) writes none (SIL-B1, SRV-B4)."""
@@ -160,6 +181,9 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
     watch = final and not dry_run and not trial and level != "record" and (
         prp.watching(root, spec.name) or bool(pr_later.pending(root, spec.name)))  # OUT-B23: a recorded pull request too
     if not (friction or outcome) and depth == "off" and not watch:
+        if final:  # ALN-B24: a final exit that makes no ticket leaves one record; a pause leaves none
+            append_jsonl(loop_log(root, spec.name, task_id),
+                         {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": "no_ticket"})
         return None
     tid = uuid.uuid4().hex[:16]
     artifact_block: dict[str, Any] | None = None
@@ -174,7 +198,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
                          for c in spec.outcome.final]
         artifact_block = {"setting": setting, "mode_ok": spec.improvement_mode == "dev" or prob,
                           "statement": spec.outcome.statement if spec.outcome is not None else "",
-                          "step_files": list(declared_step_files(spec.package_root)), "criteria": criteria}
+                          "step_files": list(declared_step_files(spec.package_root)), "criteria": criteria,
+                          "base_branch": base_branch, "prompts": _prompts(spec)}
     ticket = {"schema_version": 1, "ticket_id": tid, "thread": thread, "workflow": spec.name,
               "workflow_version": spec.version, "task_id": task_id, "state_root": str(root),
               "issue_repository": spec.issue_repository, "mode": spec.improvement_mode, "dry_run": dry_run,
@@ -465,6 +490,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         except Exception as exc:  # noqa: BLE001
             append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "release", "reason": "error",
                                "error": type(exc).__name__})
+    if t.get("watch_only"):  # ALN-B24: a watch-only ticket makes no artifact review, an escape or not
+        append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": "watch_only"})
     if t.get("watch_only") and not escaped:  # a read of the pull request and nothing else: no judge, review, filing or ledger row
         return {"ticket": t.get("ticket_id"), "thread": thread, "results": [], "cost": {"reported": 0.0,
                                                                                       "estimated_only": 0.0},

@@ -1244,10 +1244,12 @@ class EngineNodes:
     # -- script units (SCR) ------------------------------------------------------------------------
 
     def _run_script(self, sc: ScriptSpec, unit: str, attempt: int, phase: str, state: Mapping[str, Any],
-                    workdir: Path) -> tuple[bool, bool, dict[str, str]]:
-        """One script through the command runner or its callable (SCR-B5); returns ok, environmental, artifacts."""
+                    workdir: Path) -> tuple[bool, bool, dict[str, str], str]:
+        """One script through the command runner or its callable (SCR-B5); returns ok, environmental, artifacts and
+        the type name of the exception its callable raised ("" when none, SCR-B12)."""
         t0 = time.monotonic()
         artifacts: dict[str, str] = {}
+        raised = ""
         ok, env, exit_code = True, False, None
         name = sc.name or (sc.run[0] if sc.run else unit)
         cache_key, cache_error = None, None
@@ -1263,7 +1265,7 @@ class EngineNodes:
                                    command_prefix=sc.run[0] if sc.run else None,
                                    duration_s=round(time.monotonic() - t0, 3), environmental=False, cached=True,
                                    cache="hit")
-                return True, False, {k: str(v) for k, v in hit.artifacts.items()}
+                return True, False, {k: str(v) for k, v in hit.artifacts.items()}, ""
         if sc.run:
             tag = unit if phase == "unit" else f"{unit}.{phase}.{name}"
             out = self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "scripts" / tag / f"{attempt}.out"
@@ -1288,8 +1290,8 @@ class EngineNodes:
                         if call_base else "")))
                 artifacts = {str(k): str(v) for k, v in (got or {}).items()} if isinstance(got, dict) else {}
             except Exception as exc:  # noqa: BLE001
-                ok, env = False, True
-                self.ctx.log.write("engine_error", unit=unit, error=type(exc).__name__)
+                ok, env, raised = False, True, type(exc).__name__
+                self.ctx.log.write("engine_error", unit=unit, error=raised)
         if cache_key is not None and ok and not env and all(k in artifacts for k in sc.produces):
             try:  # only a run that finished and succeeded is recorded
                 scriptcache.store(folder, cache_key, scriptcache.Result(
@@ -1303,7 +1305,7 @@ class EngineNodes:
         self.ctx.log.write("script", unit=unit, name=name, phase=phase, exit_code=exit_code,
                            command_prefix=sc.run[0] if sc.run else None, duration_s=round(time.monotonic() - t0, 3),
                            environmental=env, cached=False, **extra)
-        return ok, env, artifacts
+        return ok, env, artifacts, raised
 
     def _script_key(self, sc: ScriptSpec, unit: str, state: Mapping[str, Any], workdir: Path) -> str:
         """SCR-B9: the digest of the argv or callable reference, the workflow's content digest, the arguments and
@@ -1327,7 +1329,7 @@ class EngineNodes:
         """Hybrid `before` or `after` scripts in declaration order; the first failure ends the phase."""
         arts: dict[str, str] = {}
         for sc in scripts:
-            ok, env, got = self._run_script(sc, unit, attempt, phase, state, workdir)
+            ok, env, got, _ = self._run_script(sc, unit, attempt, phase, state, workdir)
             arts.update(got)
             if not ok:
                 return sc.name or (sc.run[0] if sc.run else phase), env, arts
@@ -1338,9 +1340,9 @@ class EngineNodes:
         assert sc is not None
         prev = (state.get("attempts") or {}).get(unit) or {}
         attempt = int(prev.get("attempt", 0)) + 1
-        ok, env, artifacts = self._run_script(sc, unit, attempt, "unit", state, self._workdir(state, unit))
+        ok, env, artifacts, raised = self._run_script(sc, unit, attempt, "unit", state, self._workdir(state, unit))
         record = {"attempt": attempt, "visit": 1, "ok": ok, "text": "", "escalate": "environmental" if env else None,
-                  "infra_spent": False, "check": None, "script": True}
+                  "infra_spent": False, "check": None, "script": True, "script_raised": raised or None}
         path_units = list(((state.get("run") or {}).get("path") or {}).get("units") or [])
         run = {"path": {"units": path_units + [unit]}} if unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: artifacts or None}, "run": run}
@@ -1526,6 +1528,9 @@ class EngineNodes:
                      "fix": f"decide which change of writer branch {att.get('conflict_branch')} or the run's branch stays"}
                     for p in att.get("conflicts") or []] or [
                     {"criterion": "writer-branches", "problem": str(att.get("merge_error") or "the join failed")}]
+            if att.get("script_raised"):  # SCR-B12: the pause names the exception type, and nothing else of it
+                placeholder["blockers"] = [{"criterion": "script", "place": unit,
+                                            "problem": f"the unit's callable raised {att['script_raised']}"}]
             if att.get("escalate") == "map_check":  # MAP-B13: the pause lists the joined check's failing findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
             return {"judgements": {unit: placeholder}}

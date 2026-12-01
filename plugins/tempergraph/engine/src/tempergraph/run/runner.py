@@ -551,7 +551,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                              operator_review=settled.run.get("session_review"),
                              run_cost_usd=cost.reported + cost.estimated_only,
                              daily_cap_usd=settled.run.get("daily_cap_usd"), loop_model=settled.run.get("loop_model"),
-                             loop_effort=settled.run.get("loop_effort"), options=settled.options)
+                             loop_effort=settled.run.get("loop_effort"), options=settled.options,
+                             base_branch=str((final.get("workspace") or {}).get("base_branch") or ""))
         except Exception as exc:  # noqa: BLE001
             log.write("engine_error", scope="improve", error=type(exc).__name__)
         outcome.thread_id = tid
@@ -567,7 +568,7 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
                  settings: RunSettings | None, registry: Registry, judges: Mapping[str, str], *,
                  operator_review: str | None = None, run_cost_usd: float = 0.0, daily_cap_usd: float | None = None,
                  loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
-                 options: RunOptions | None = None) -> None:
+                 options: RunOptions | None = None, base_branch: str = "") -> None:
     """SIL-B1: hand the judged lenses to the detached loop child; `TEMPERGRAPH_LOOP=inline|off` for tests.
     `settings` is None for an exit no run of this process made (SIL-B29): not a trial, `--dry-run` read from the log.
     `options` is the thread's snapshot: resolved again against the settings files now, it gives the operator's
@@ -613,7 +614,7 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
                       operator_review=operator_review, run_cost_usd=run_cost_usd,
                       trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
                       loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held,
-                      issue_cap=issue_cap) is None:
+                      issue_cap=issue_cap, base_branch=base_branch) is None:
         return
     if child.mode() == "inline":
         child.drain(registry=registry)
@@ -657,7 +658,8 @@ def _record_stop(root: Path, spec: WorkflowSpec, task_id: str, log: RunLog, valu
                          operator_review=settled.run.get("session_review"),
                          run_cost_usd=cost.reported + cost.estimated_only,
                          daily_cap_usd=settled.run.get("daily_cap_usd"), loop_model=settled.run.get("loop_model"),
-                         loop_effort=settled.run.get("loop_effort"), options=settled.options)
+                         loop_effort=settled.run.get("loop_effort"), options=settled.options,
+                         base_branch=str((values.get("workspace") or {}).get("base_branch") or ""))
     except Exception as exc:  # noqa: BLE001
         log.write("engine_error", scope="improve", error=type(exc).__name__)
 

@@ -55,7 +55,10 @@ def cmd_upgrade(env: Any, a: argparse.Namespace) -> int:
             lines += change_report.lines(changes) if changes else []
             env.out.write("\n".join(lines) + "\n")
         else:
-            env.out.write(json.dumps({**rep.to_json(), "changes": changes}, indent=2, default=str) + "\n")
+            from tempergraph.engine_identity import identity
+
+            env.out.write(json.dumps({**rep.to_json(), "changes": changes, **identity(env.cwd)}, indent=2,
+                                     default=str) + "\n")
         return rep.exit_code
     if a.trial or a.cases:
         env.err.write("tempergraph: upgrade --trial is not_in_release; verification runs V1 to V7\n")

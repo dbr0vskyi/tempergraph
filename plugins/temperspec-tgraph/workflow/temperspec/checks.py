@@ -23,7 +23,7 @@ SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv",
 TEST_DIRS = {"tests", "test", "__tests__", "spec", "specs_test", "e2e"}
 TEST_FILE = re.compile(r"(^test_.*|.*_test\.[a-z]+|.*\.test\.[a-z]+|.*Tests?\.[a-z]+|.*\.spec\.(?:ts|tsx|js|jsx))$")
 # Commands the last stage alone may run; a plan may not list them as verification.
-FINAL_ONLY = ("git push", "gh ")
+FINAL_ONLY = ("git push", "git add", "git commit", "git -c ", "gh ")
 IN_FOLDER = re.compile(r"^cd\s+\S+\s*&&\s*")
 MAX_FILES = 4000
 
@@ -1463,7 +1463,7 @@ def _commands(ctx: Any, plan: fmt.Plan, criterion: str) -> list[CheckFinding]:
                            "list each command as a bullet in a code span"))
     for cmd in plan.commands:
         bare = IN_FOLDER.sub("", cmd, count=1)  # `cd <folder> && git push` is still a push
-        reason = "only the last stage pushes or opens a pull request" if bare.startswith(FINAL_ONLY) else getattr(
+        reason = "only the last stage pushes, commits or opens a pull request" if bare.startswith(FINAL_ONLY) else getattr(
             ctx.resolve(cmd), "reason", None)
         if reason:
             said = f"{reason} in {REPO_FILE}" if reason == "not declared" else reason

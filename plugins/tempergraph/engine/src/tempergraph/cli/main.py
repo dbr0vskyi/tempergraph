@@ -544,7 +544,8 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
         if res.status == "ok":
             doc.update(task_id=res.task_id, thread_id=thread_id(spec.name, res.task_id))
             try:
-                settled = settle_start(spec, _settings(env, a, mutating=False), _root_or_none(env))
+                settled = settle_start(spec, _settings(env, a, mutating=False),
+                                       _root_or_none(env))
             except SettingsRefused as exc:  # the same refusals `run` gives (CLI-AC2, RST-B9)
                 doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message}
                                                      for f in exc.findings], warnings=[])

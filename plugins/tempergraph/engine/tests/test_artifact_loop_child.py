@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import dataclasses
 import json
 import subprocess
@@ -156,13 +157,100 @@ def test_aln_ac1_a_final_exit_ticket_carries_the_artifact_block(tmp_path: Path) 
                           judge_executor="claude", home=tmp_path / "home")
     t = _ticket_of(path)
     a = t["artifact"]
-    assert set(a) == {"setting", "mode_ok", "statement", "step_files", "criteria"}
+    assert set(a) == {"setting", "mode_ok", "statement", "step_files", "criteria", "base_branch", "prompts"}
+    assert a["base_branch"] == ""
     assert a["setting"] == "full" and a["mode_ok"] is True and a["statement"] == spec.outcome.statement
     assert a["step_files"] == []
     units = {c["unit"] for c in a["criteria"]}
     assert {"draft", "review", "outcome"} <= units
     assert {"unit", "id", "text"} == set(a["criteria"][0])
     assert "request" not in json.dumps(a).lower() or "request" not in set(a)
+
+
+def test_aln_ac16_the_ticket_carries_each_units_prompt_as_text_default_or_unreadable(tmp_path: Path) -> None:
+    # ALN-AC16
+    from tempergraph.contracts import TextRef
+
+    base = _outcome_spec()
+    pkg = tmp_path / "pkg"
+    (pkg / "prompts").mkdir(parents=True)
+    (pkg / "prompts" / "draft.md").write_text("from a file\n")
+    spec = dataclasses.replace(base, package_root=pkg)
+    assert spec.units["draft"].step is not None and spec.units["review"].step is not None
+
+    def with_prompt(prompt: Any) -> Any:
+        draft = spec.units["draft"]
+        assert draft.step is not None
+        units = {**spec.units, "draft": dataclasses.replace(draft, step=dataclasses.replace(draft.step, prompt=prompt)),
+                 "review": dataclasses.replace(spec.units["review"], step=None)}
+        return dataclasses.replace(spec, units=units)
+
+    for kind, prompt, text in (("text", "inline words", "inline words"), ("default", "default", None),
+                               ("text", TextRef(path="prompts/draft.md"), "from a file\n"),
+                               ("unreadable", TextRef(path="prompts/none.md"), None)):
+        got = child.hand_off(tmp_path / ".tempergraph", with_prompt(prompt), "T-9", "demo/T-9",
+                             _final(), dry_run=False, judge_executor="claude", home=tmp_path / "home")
+        prompts = _ticket_of(got)["artifact"]["prompts"]
+        assert prompts["draft"]["kind"] == kind and prompts["draft"].get("text") == text, (kind, prompts)
+        assert "review" not in prompts  # a unit with no step has no entry
+
+
+def test_aln_ac17_the_runs_base_branch_reaches_the_artifact_block(tmp_path: Path,
+                                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    # ALN-AC17
+    from tempergraph.run import runner
+
+    spec = _outcome_spec()
+    path = child.hand_off(tmp_path / ".tempergraph", spec, "T-7", "demo/T-7", _final(), dry_run=False,
+                          judge_executor="claude", home=tmp_path / "home", base_branch="main")
+    assert _ticket_of(path)["artifact"]["base_branch"] == "main"
+    seen: dict[str, Any] = {}
+
+    def capture(*args: Any, **kw: Any) -> None:
+        seen.update(kw)
+
+    monkeypatch.setattr(child, "hand_off", capture)
+    runner.hand_to_loop(tmp_path / ".tempergraph", two_step(), "T-8", "demo/T-8", _final(), None, registry(standin("claude")),
+                        {}, base_branch="main")
+    assert seen["base_branch"] == "main"
+
+
+def test_aln_ac17_the_diff_starts_at_the_own_base_when_the_base_branch_was_merged(tmp_path: Path) -> None:
+    # ALN-AC17
+    w = World(tmp_path, "M-1")
+    repo = tmp_path / "repo"
+    run_branch = _g(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    _g(repo, "checkout", "-q", "-b", "basebr", w.base)
+    (repo / "basefile.txt").write_text("BASEFILE-CONTENT\n")
+    _g(repo, "add", "-A")
+    _g(repo, "commit", "-q", "-m", "base moved")
+    moved = _g(repo, "rev-parse", "HEAD")
+    _g(repo, "checkout", "-q", run_branch)
+    _g(repo, "merge", "-q", "--no-ff", "-m", "merge base", "basebr")
+    merged = _g(repo, "rev-parse", "HEAD")
+    _g(repo, "checkout", "-q", "basebr")  # the repository's own HEAD is not the run's branch
+    (w.root / "ledger.jsonl").write_text(json.dumps({
+        "kind": "run_segment", "workflow": "demo", "thread_id": "demo/M-1", "workflow_version": "1.0.0",
+        "exit_code": 0, "pull_request": {"commit": merged}}) + "\n")
+    w.ticket["artifact"]["base_branch"] = "basebr"
+    ex = standin("claude", judges=[reply(kept_obs())])
+    w.run(ex)
+    prompt = ex.calls[0].request.prompt
+    assert "basefile.txt" not in prompt and "BASEFILE-CONTENT" not in prompt and "out/a.txt" in prompt
+    doc = json.loads(w.evidence.read_text())
+    assert doc["base_commit"] == moved != w.base and doc["end_commit"] == merged
+
+
+def test_aln_ac17_with_nothing_merged_the_diff_and_base_commit_are_the_start_commits(tmp_path: Path) -> None:
+    # ALN-AC17
+    w = World(tmp_path, "M-2")
+    _g(tmp_path / "repo", "branch", "basebr", w.base)  # the base branch exists, nothing merged
+    w.ticket["artifact"]["base_branch"] = "basebr"
+    ex = standin("claude", judges=[reply(kept_obs())])
+    w.run(ex)
+    assert "out/a.txt" in ex.calls[0].request.prompt
+    doc = json.loads(w.evidence.read_text())
+    assert doc["base_commit"] == w.base and doc["end_commit"] == w.end
 
 
 def test_aln_ac1_a_non_final_exit_and_a_watch_only_ticket_carry_none(tmp_path: Path,
@@ -179,6 +267,9 @@ def test_aln_ac1_a_non_final_exit_and_a_watch_only_ticket_carry_none(tmp_path: P
                           judge_executor="claude", home=tmp_path / "home")
     t = _ticket_of(path)
     assert t["watch_only"] is True and "artifact" not in t
+    # ALN-AC15: hand_off writes no skipped record for a ticket, a watch-only one included
+    for task in ("T-2", "T-3"):
+        assert not child.loop_log(tmp_path / ".tempergraph", "demo", task).exists()
 
 
 def test_aln_ac1_a_signals_plan_with_no_depth_and_no_other_lens_writes_no_ticket(
@@ -189,6 +280,45 @@ def test_aln_ac1_a_signals_plan_with_no_depth_and_no_other_lens_writes_no_ticket
     assert child.hand_off(tmp_path / ".tempergraph", spec, "T-4", "demo/T-4", _final(), dry_run=False,
                           judge_executor="claude", home=tmp_path / "home") is None
     assert not (tmp_path / "home" / "improve" / "tickets").exists()
+    # ALN-AC15: one skipped record with the reason no_ticket
+    recs = _jsonl(child.loop_log(tmp_path / ".tempergraph", "demo", "T-4"))
+    assert [(r["kind"], r["reason"]) for r in recs] == [("artifact_review_skipped", "no_ticket")]
+
+
+def test_aln_ac15_a_pause_leaves_no_skipped_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(review, "probation", lambda *a, **k: False)
+    monkeypatch.setattr(review, "plan_for", lambda *a, **k: {"depth": "none"})
+    spec = dataclasses.replace(two_step(), improvement_mode="stable", version="1.0.0")
+    pause = {"fingerprints": [], "fault_fingerprints": []}  # no `lenses` key: a pause, not a final exit
+    assert child.hand_off(tmp_path / ".tempergraph", spec, "T-5", "demo/T-5", pause, dry_run=False,
+                          judge_executor="claude", home=tmp_path / "home") is None
+    assert not child.loop_log(tmp_path / ".tempergraph", "demo", "T-5").exists()
+
+
+def test_aln_ac15_a_watch_only_ticket_leaves_one_skipped_record_and_starts_no_session(tmp_path: Path) -> None:
+    w = World(tmp_path, "W-1")
+    w.ticket.update(watch_only=True, autonomy="record")
+    ex = standin("claude")
+    w.run(ex)
+    assert ex.calls == []
+    assert [(r["kind"], r["reason"]) for r in w.records("artifact_review_skipped")] == [
+        ("artifact_review_skipped", "watch_only")]
+
+
+def test_aln_ac15_a_watch_only_ticket_whose_read_recorded_an_escape_leaves_one_skipped_record(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tempergraph.improve import escape, pr_later
+
+    w = World(tmp_path, "W-2")
+    w.ticket.update(watch_only=True)
+    monkeypatch.setattr(pr_later, "read", lambda root, wf, host: [
+        {"thread_id": "demo/E-0", "number": 1, "changed": [], "task": "E-0"}])
+    monkeypatch.setattr(escape, "record", lambda root, wf, thread, changed: [{"class": "fault", "lens": "escape"}])
+    ex = standin("claude")
+    with contextlib.suppress(Exception):  # the later judge steps of the stand-in are not under test
+        w.run(ex)
+    assert [r["reason"] for r in w.records("artifact_review_skipped")] == ["watch_only"]
+    assert not w.records("artifact_review_done")
 
 
 # -- decided and skipped (ALN-AC1) ---------------------------------------------------------------------------
@@ -389,18 +519,95 @@ def test_aln_ac9_the_record_holds_no_note_and_the_evidence_file_holds_it(tmp_pat
     assert rec["cost_usd"] == pytest.approx(0.07) and rec["reported"] is True
     assert [o["check"] for o in rec["observations"]] == ["kept", "unsupported"]
     for o in rec["observations"]:
-        assert set(o) == {"category", "remedy_class", "confidence", "check", "files", "criterion"}
+        assert set(o) == {"category", "remedy_class", "confidence", "check", "files", "criterion", "unit"}
+        assert o["unit"] is None
     assert rec["observations"][0]["files"] == ["docs/style.md", "out/a.txt"]
     doc = json.loads(w.evidence.read_text())
     assert doc["schema_version"] == 1 and doc["thread"] == "demo/E-1"
     assert doc["base_commit"] == w.base and doc["end_commit"] == w.end
-    assert doc["view_chars"] > 0 and doc["left_out"] == [] and doc["none_found"] is False
+    assert doc["view_chars"] > 0 and doc["left_out"] == {"diff": [], "prompts": [], "prompts_cut": [], "standards": []}
+    assert doc["none_found"] is False
     assert doc["observations"][0]["note"].startswith(NOTEWORD) and doc["observations"][0]["diff"] == [
         {"file": "out/a.txt", "line": 2}]
     assert doc["observations"][0]["standard"] == {"file": "docs/style.md", "line": 1}
+    assert doc["observations"][0]["prompt"] is None and doc["observations"][0]["request"] is None
     for f in (w.loop, w.root / "ledger.jsonl", findings_path(w.root, "demo", "E-1")):
         assert not f.exists() or NOTEWORD not in f.read_text()
     assert NOTEWORD not in json.dumps(w.loop_row())
+
+
+def _wrote(w: World, unit: str = "draft", paths: tuple[str, ...] = ("out/a.txt",)) -> None:
+    with open(run_dir(w.root, "demo", w.task) / "run.jsonl", "a") as fh:
+        fh.write(json.dumps({"kind": "agent_run", "unit": unit, "session_kind": "step",
+                             "wrote_paths": list(paths)}) + "\n")
+
+
+def test_aln_ac18_the_writers_are_found_over_the_whole_diff_and_each_part_left_out_is_named(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ALN-AC18, ALN-AC2: a prompt gives way before the diff, and the writer of a diff file that is left out is
+    # still named among the prompts
+    from tempergraph.improve import params
+
+    w = World(tmp_path, "P-1")
+    _wrote(w)
+    w.ticket["artifact"]["prompts"] = {"draft": {"kind": "text", "text": "write the notes\nbe brief"}}
+    ex = standin("claude", judges=[reply(kept_obs()), reply(kept_obs())])
+    w.run(ex)
+    prompt = ex.calls[0].request.prompt
+    assert "## Prompt of unit `draft`" in prompt and "1: write the notes" in prompt and "2: be brief" in prompt
+    full = json.loads(w.evidence.read_text())
+    assert full["left_out"] == {"diff": [], "prompts": [], "prompts_cut": [], "standards": []}
+    real = params.value
+    tokens = (full["view_chars"] - 40) // 4
+    monkeypatch.setattr(params, "value", lambda n: tokens if n == "review.max_input_tokens" else real(n))
+    w.run(ex)
+    prompt = ex.calls[1].request.prompt
+    assert "## Prompt of unit `draft`" not in prompt and "## Prompt parts left out" in prompt
+    doc = json.loads(w.evidence.read_text())
+    assert doc["left_out"] == {"diff": [], "prompts": ["draft"], "prompts_cut": [], "standards": []}
+    assert "## Diff files left out" not in prompt and "out/a.txt" in prompt
+    monkeypatch.setattr(params, "value", lambda n: 10 if n == "review.max_input_tokens" else real(n))
+    ex2 = standin("claude", judges=[reply(kept_obs())])
+    w.run(ex2)
+    doc = json.loads(w.evidence.read_text())
+    assert doc["left_out"] == {"diff": ["out/a.txt"], "prompts": ["draft"], "prompts_cut": [],
+                               "standards": ["docs/style.md"]}
+
+
+def gap_obs(**kw: Any) -> dict[str, Any]:
+    base: dict[str, Any] = {"category": "prompt_gap", "remedy_class": "prompt", "confidence": 0.7, "diff": [],
+                            "prompt": {"unit": "draft", "line": 2},
+                            "standard": {"file": "docs/style.md", "line": 2}, "request": None, "criterion": None,
+                            "note": f"{NOTEWORD} the prompt never asks for rule two"}
+    base.update(kw)
+    return base
+
+
+def test_aln_ac14_a_prompt_gap_is_kept_once_and_the_bad_ones_are_unsupported_and_nothing_is_filed(
+        tmp_path: Path) -> None:
+    # ALN-AC14, ALN-AC9 (the record), ALN-AC11 (files nothing), ALN-AC8 (one session)
+    w = World(tmp_path, "P-2")
+    _wrote(w)
+    w.ticket["artifact"]["prompts"] = {"draft": {"kind": "text", "text": "write the notes\nbe brief\nsign off"}}
+    scripted = [gap_obs(), gap_obs(prompt={"unit": "draft", "line": 4}), gap_obs(prompt={"unit": "ghost", "line": 1}),
+                gap_obs(remedy_class="lessons"), gap_obs(standard=None, request={"line": 1})]
+    host = Recording()
+    ex = standin("claude", judges=[reply(*scripted)])
+    w.run(ex, host)
+    assert len(ex.calls) == 1
+    (rec,) = w.artifact_records()
+    assert rec["kind"] == "artifact_review_done" and rec["kept"] == 2
+    assert [o["check"] for o in rec["observations"]] == ["kept", "unsupported", "unsupported", "unsupported", "kept"]
+    first = rec["observations"][0]
+    assert first["category"] == "prompt_gap" and first["remedy_class"] == "prompt" and first["unit"] == "draft"
+    assert first["files"] == ["docs/style.md"] and "note" not in first
+    assert rec["observations"][2]["unit"] == "ghost"
+    doc = json.loads(w.evidence.read_text())
+    assert doc["observations"][0]["note"].startswith(NOTEWORD)
+    assert doc["observations"][0]["prompt"] == {"unit": "draft", "line": 2} and doc["observations"][0]["request"] is None
+    assert doc["observations"][4]["request"] == {"line": 1}
+    assert NOTEWORD not in w.loop.read_text()
+    assert not {"create", "comment", "reopen", "create_draft_pr"} & set(host.calls)
 
 
 def test_aln_ac9_a_canary_in_the_request_a_standard_and_a_diff_stays_out_of_the_four_files(tmp_path: Path) -> None:
@@ -574,6 +781,23 @@ def test_aln_ac12_show_lists_the_kept_observations_and_the_unsupported_count(rep
     assert "out/a.txt:2" in text
 
 
+def test_aln_ac12_show_prints_a_kept_prompt_gaps_unit_and_lines_with_the_other_citations(repo: Path) -> None:
+    from .test_cli import cli
+
+    root, log = _shown_thread(repo, "V-6")
+    gap = _full(category="prompt_gap", diff=[], prompt={"unit": "draft", "line": 2}, request={"line": 1},
+                note="gap note")
+    _evidence(root, "V-6", [gap])
+    _append(log, _done([{"category": "prompt_gap", "remedy_class": "prompt", "confidence": 0.8, "check": "kept",
+                         "files": ["docs/style.md"], "criterion": None, "unit": "draft"}]))
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-6", "--json")
+    (o,) = doc["artifact"]["observations"]
+    assert code == 0 and o["prompt"] == {"unit": "draft", "line": 2} and o["request"] == {"line": 1}
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-6")
+    assert code == 0 and "prompt_gap" in text and "draft:2" in text and "request:1" in text
+    assert "docs/style.md:1" in text and "gap note" in text
+
+
 def test_aln_ac12_show_lists_a_skipped_or_a_failed_record(repo: Path) -> None:
     from .test_cli import cli
 
@@ -596,7 +820,10 @@ def test_aln_ac12_show_lists_a_skipped_or_a_failed_record(repo: Path) -> None:
 def test_aln_ac12_a_thread_with_no_artifact_record_lists_none(repo: Path) -> None:
     from .test_cli import cli
 
-    _shown_thread(repo, "V-4")
+    root, log = _shown_thread(repo, "V-4")
+    # ALN-AC15: the final exit made no ticket, so it left one skipped record; with that record removed, none is listed
+    assert [r["reason"] for r in _jsonl(log) if r.get("kind") == "artifact_review_skipped"] == ["no_ticket"]
+    log.unlink()
     code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-4", "--json")
     assert code == 0 and doc["artifact"] is None
     code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-4")

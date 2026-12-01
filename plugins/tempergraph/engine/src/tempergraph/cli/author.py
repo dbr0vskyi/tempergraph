@@ -243,7 +243,9 @@ def cmd_author(env: Any, a: argparse.Namespace) -> int:
     rep = verify(root, caps, target=env.cwd, probe=_probe(env), judge_seeds=a.judge_seeds, trial=a.trial,
                  case=a.case, cap=a.cap, executor_for=executor_for, registry=env.registry, caller=caller)
     if a.json:
-        _emit(env, rep.to_json())
+        from tempergraph.engine_identity import identity
+
+        _emit(env, {**rep.to_json(), **identity(env.cwd)})
     else:
         for r in rep.rungs:
             env.out.write(f"{r.n:>2} {r.name:<16} {r.state:<8} {r.note}\n")

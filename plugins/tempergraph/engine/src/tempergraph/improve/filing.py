@@ -700,7 +700,7 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
     try:
         url = _deliver(host, c)
     except CodeHostError:
-        outbox.add(_unmarked(p))  # ICAP-B10: a refused delivery is not a cap keep
+        outbox.add(_unmarked(p))  # ICAP-B10: a refused send is not a cap keep
         return
     sent_now[ident] = sent_now.get(ident, 0) + 1
     results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
@@ -794,7 +794,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
 
 def _refresh(listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]], repo: str, p: Mapping[str, Any],
              url: str) -> None:
-    """ISS-B9, SIL-B2, ISS-B7: the lists read before a redelivery must hold what it changed, so a finding or a second
+    """ISS-B9, SIL-B2, ISS-B7: the lists read before a second send must hold what it changed, so a finding or a second
     waiting create of the same cause in the same call finds the issue it opened. A new issue joins the cached open
     list with its body; a reopen drops both lists, to be read again when needed."""
     if p.get("op") == "reopen":
@@ -1021,7 +1021,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
         else:
             p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression, related),
                  "labels": _labels(f, ds[0].candidate.issue_labels), "fingerprint": fps[0],
-                 "comment": comment_body(ds),  # ISS-B16: a later delivery as a comment carries the same context
+                 "comment": comment_body(ds),  # ISS-B16: a later send as a comment carries the same context
                  "workflow": str(f.get("workflow")), "cause": str(f.get("cause")),  # BND-B11: ids for the opening sentence
                  "units": list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))}
         if p["op"] == "create":  # ICAP-B3 to ICAP-B7: a create goes only while the day's count is under the cap

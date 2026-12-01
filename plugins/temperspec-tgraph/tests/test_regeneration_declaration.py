@@ -40,6 +40,15 @@ def test_ac3_this_repositorys_declaration_holds_the_stamp_diagram_and_record_of_
         assert set(entry.outputs) == {f"{folder}/{name}" for name in OUTPUTS}
 
 
+def test_ac6_every_engine_entry_declares_the_engine_source_as_python_path() -> None:
+    # AC 6: no spec states the rule
+    engine = "plugins/tempergraph/engine/src"
+    entries = [r for r in regeneration.load_declaration(REPO) if engine in r.inputs]
+    assert len(entries) >= 3
+    for r in entries:
+        assert r.python_path == (engine,), r.name
+
+
 def _declare(root: Path, **extra: Any) -> None:
     doc = {"schema_version": 1, "regenerations": [], **extra}
     (root / "tempergraph.regenerations.json").write_text(json.dumps(doc), encoding="utf-8")

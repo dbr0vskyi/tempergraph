@@ -93,6 +93,28 @@ def test_rgn_ac3_a_declaration_of_two_regenerations_is_read_in_file_order(tmp_pa
     assert list(got[0].outputs) == ["out.txt"]
     assert got[1].command == "make docs --quiet" and list(got[1].inputs) == ["docs", "x.json"]
     assert list(got[1].outputs) == ["d/site.md"]
+    assert got[0].python_path == () and got[1].python_path == ()
+
+
+def test_rgn_ac3_an_entry_with_python_path_is_read_with_it_trimmed(tmp_path: Path) -> None:
+    # RGN-AC3
+    with_path = {**_entry("one", "python3 tools/gen.py"), "python_path": ["./lib/src/", "other"]}
+    repo = _repo(tmp_path, _declaration(with_path, _entry("two", "python3 tools/same.py")))
+    got = regeneration.load_declaration(repo)
+    assert got[0].python_path == ("lib/src", "other")
+    assert got[1].python_path == ()
+
+
+@pytest.mark.parametrize("bad", ["lib/src", ["lib", 3], ["/abs/src"], ["../x"], ["a/../b"], [""], ["lib", "  "]])
+def test_rgn_ac4_an_unusable_python_path_fails_the_check_environmentally(tmp_path: Path, bad: Any) -> None:
+    # RGN-AC4
+    repo = _repo(tmp_path, _declaration({**_entry("one", "python3 tools/gen.py"), "python_path": bad}))
+    ctx = _ctx(repo)
+    regeneration.regenerate(ctx)
+    result = regeneration.regeneration_check(ctx)
+    assert result.result == "FAIL" and result.environmental and FILE in result.evidence
+    assert [f.criterion for f in result.findings] == [regeneration.DECLARED]  # at the declaration, before any run
+    assert _status(repo) == ""
 
 
 @pytest.mark.parametrize("text", [
@@ -232,7 +254,110 @@ def test_rgn_ac12_a_failed_pass_puts_every_written_file_back_and_commits_nothing
     assert result.result == "FAIL" and not result.environmental
     assert len(result.findings) == 1 and result.findings[0].criterion == "ts-rgn-passed"
     message = result.findings[0].message
-    assert "python3 tools/fail.py" in message and "3" in message and "boom" in message
+    assert result.findings[0].place.startswith("two ")
+    assert message.index("exit code 3") < message.index("not reported") < message.index("boom")
+
+
+# -- the python path of a regeneration (RGN-B19) -------------------------------------------------------------------
+
+MARKER = ("import marker_mod, pathlib, sys\n"
+          "pathlib.Path('out.txt').write_text('ran ' + marker_mod.VALUE + '\\n')\n"
+          "sys.exit(0 if marker_mod.VALUE == 'workspace' else 1)\n")
+
+
+def _marker_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, python_path: list[str] | None) -> Path:
+    installed = tmp_path / "installed"
+    installed.mkdir()
+    (installed / "marker_mod.py").write_text("VALUE = 'installed'\n", encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(installed))
+    entry = _entry("mark", "python3 tools/marker.py")
+    if python_path is not None:
+        entry["python_path"] = python_path
+    return _repo(tmp_path, _declaration(entry),
+                 extra={"tools/marker.py": MARKER, "lib/src/marker_mod.py": "VALUE = 'workspace'\n"})
+
+
+def _rows(repo: Path) -> list[dict[str, Any]]:
+    return json.loads((repo / regeneration.REPORT).read_text(encoding="utf-8"))["runs"]
+
+
+def test_rgn_ac19_a_regeneration_with_python_path_imports_the_workspace_source(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # RGN-AC19
+    repo = _marker_repo(tmp_path, monkeypatch, ["lib/src"])
+    before = _count(repo)
+    regeneration.regenerate(_ctx(repo))
+    assert _rows(repo)[0]["state"] == "passed"
+    assert _count(repo) == before + 1 and (repo / "out.txt").read_text() == "ran workspace\n"
+    assert regeneration.regeneration_check(_ctx(repo)).result == "PASS"
+
+
+def test_rgn_ac19_the_same_entry_without_python_path_imports_the_installed_one_and_fails(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # RGN-AC19
+    repo = _marker_repo(tmp_path, monkeypatch, None)
+    regeneration.regenerate(_ctx(repo))
+    assert _rows(repo)[0]["state"] == "failed"
+    assert _status(repo) == ""
+
+
+def test_rgn_ac19_a_python_path_the_workspace_lacks_starts_nothing_and_is_environmental(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # RGN-AC19
+    repo = _marker_repo(tmp_path, monkeypatch, ["missing/src"])
+    before = _count(repo)
+    regeneration.regenerate(_ctx(repo))
+    assert _rows(repo)[0]["state"] == "refused"
+    assert (repo / "out.txt").read_text() == "old\n"
+    assert _count(repo) == before and _status(repo) == ""
+    result = regeneration.regeneration_check(_ctx(repo))
+    assert result.result == "FAIL" and result.environmental
+
+
+# -- the engine a command reported (RGN-B20) -----------------------------------------------------------------------
+
+REPORTING = ("import json, sys\n"
+             "print(json.dumps({'engine': '1.2.3-0123456789ab', 'source': 'lib/src', 'rungs': []}))\n"
+             "sys.exit(int(sys.argv[1]))\n")
+PLAIN = "import sys\nprint('no report here')\nsys.exit(int(sys.argv[1]))\n"
+ENGINE_ONLY = "import json\nprint(json.dumps({'engine': '9.9.9-abc'}))\n"
+
+
+def _report_rows(tmp_path: Path, command: str) -> list[dict[str, Any]]:
+    repo = _repo(tmp_path, _declaration(_entry("one", command)),
+                 extra={"tools/reporting.py": REPORTING, "tools/plain.py": PLAIN, "tools/engine_only.py": ENGINE_ONLY})
+    regeneration.regenerate(_ctx(repo))
+    return _rows(repo)
+
+
+@pytest.mark.parametrize("code", [0, 1])
+def test_rgn_ac20_a_row_holds_the_engine_and_source_the_command_reported(tmp_path: Path, code: int) -> None:
+    # RGN-AC20
+    row = _report_rows(tmp_path, f"python3 tools/reporting.py {code}")[0]
+    assert row["engine"] == "1.2.3-0123456789ab" and row["source"] == "lib/src"
+    assert row["python_path"] == []
+
+
+@pytest.mark.parametrize("command, engine, source", [
+    ("python3 tools/plain.py 0", "not reported", "not reported"),
+    ("python3 tools/plain.py 1", "not reported", "not reported"),
+    ("python3 tools/engine_only.py", "9.9.9-abc", "not reported"),
+    ("python3 tools/gen.py && python3 tools/other.py", "not reported", "not reported"),
+    ("no-such-program-xyz --flag", "not reported", "not reported"),
+])
+def test_rgn_ac20_a_field_the_command_did_not_report_reads_not_reported(
+        tmp_path: Path, command: str, engine: str, source: str) -> None:
+    # RGN-AC20
+    row = _report_rows(tmp_path, command)[0]
+    assert row["engine"] == engine and row["source"] == source
+
+
+def test_rgn_ac20_the_row_holds_the_entrys_python_path_as_a_list(tmp_path: Path) -> None:
+    # RGN-AC20
+    entry = {**_entry("one", "python3 tools/reporting.py 0"), "python_path": ["lib/src"]}
+    repo = _repo(tmp_path, _declaration(entry), extra={"tools/reporting.py": REPORTING, "lib/src/x.py": ""})
+    regeneration.regenerate(_ctx(repo))
+    assert _rows(repo)[0]["python_path"] == ["lib/src"]
 
 
 # -- the check names a criterion in every result (RGF-AC4, AC 10) ----------------------------------------------------
@@ -299,10 +424,50 @@ def test_rgf_ac3_a_report_longer_than_the_tail_gives_one_finding_for_each_findin
     result = regeneration.regeneration_check(_ctx(repo))
     assert result.result == "FAIL" and not result.environmental
     assert [f.message for f in result.findings] == [
-        "rung-3: summary-long: the summary is over 60 characters", "rung-3: no-case: a check has no fail case"]
-    assert [f.place for f in result.findings] == ["code", "plan"] and [f.fix for f in result.findings] == [
+        "exit code 2, rung-3, summary-long, build not reported: the summary is over 60 characters",
+        "exit code 2, rung-3, no-case, build not reported: a check has no fail case"]
+    assert [f.place for f in result.findings] == ["pkg code", "pkg plan"] and [f.fix for f in result.findings] == [
         "shorten it", "add one"]
     assert {f.criterion for f in result.findings} == {"ts-rgn-passed"}
+
+
+@pytest.mark.parametrize("state", ["refused", "not_started", "signal", "timeout"])
+def test_rgf_ac9_a_command_that_could_not_run_names_the_regeneration_first_and_stays_environmental(
+        tmp_path: Path, state: str) -> None:
+    # RGF-AC9 (RGF-B9), RGF-AC10
+    repo = _repo(tmp_path, _declaration(_entry("gen one", "python3 tools/gen.py")))
+    row = {"name": "gen one", "command": "python3 tools/gen.py", "state": state, "exit_code": None, "tail": "why",
+           "engine": "not reported", "source": "not reported", "python_path": []}
+    (repo / regeneration.STATE).mkdir(parents=True)
+    (repo / regeneration.REPORT).write_text(json.dumps({"declaration_error": "", "runs": [row]}), encoding="utf-8")
+    result = regeneration.regeneration_check(_ctx(repo))
+    assert result.result == "FAIL" and result.environmental
+    assert [f.place for f in result.findings] == ["gen one python3 tools/gen.py"]
+
+
+def test_rgf_ac11_the_evidence_lists_each_failed_regeneration_by_name_in_the_order_they_ran(tmp_path: Path) -> None:
+    # RGF-AC11 (RGF-B11)
+    repo = _repo(tmp_path, _declaration(_entry("z", "python3 tools/gen.py")))
+
+    def row(name: str, state: str, code: int, tail: str) -> dict[str, Any]:
+        return {"name": name, "command": f"python3 tools/{name}.py", "state": state, "exit_code": code, "tail": tail,
+                "engine": "not reported", "source": "not reported", "python_path": []}
+
+    def verify(n: int) -> dict[str, Any]:
+        found = [{"code": f"c{i}", "unit": "u", "message": "m", "remedy": ""} for i in range(n)]
+        return {"rungs": [{"rung": 1, "name": "model", "state": "failed", "findings": found}]}
+
+    (repo / regeneration.STATE).mkdir(parents=True)
+    runs = [row("ok", "passed", 0, ""), {**row("a", "failed", 2, ""), "report": verify(3)},
+            {**row("b", "failed", 1, ""), "report": verify(1)}]
+    path = repo / regeneration.REPORT
+    path.write_text(json.dumps({"declaration_error": "", "runs": runs}), encoding="utf-8")
+    evidence = regeneration.regeneration_check(_ctx(repo)).evidence
+    assert evidence.index("a: exit code 2, 3 finding(s)") < evidence.index("b: exit code 1, 1 finding(s)")
+    assert "ok" not in evidence
+    path.write_text(json.dumps({"declaration_error": "", "runs": [runs[0], runs[2]]}), encoding="utf-8")
+    only = regeneration.regeneration_check(_ctx(repo)).evidence
+    assert "b: exit code 1, 1 finding(s)" in only and "a:" not in only
 
 
 def test_rgf_ac3_the_repositorys_own_commands_ask_for_the_json_report() -> None:

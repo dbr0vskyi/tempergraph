@@ -175,7 +175,7 @@ WHEN the detail of a live run is built 100 times THE engine SHALL leave the stat
 ## Acceptance criteria
 
 - RDD-AC1 (RDD-B1, RDD-B2, RDD-B3, RDD-B7, RDD-B8, RDD-B9, RDD-B10, RDD-B11, RDD-B13): A fixture run with a retry, a trip back, a map of three items and a pause reproduces a hand-written expected document
-- RDD-AC2 (RDD-B6): Building the detail leaves the state root unchanged, by a hash test, and takes under 300 ms for a 5 000-record run log on the reference machine
+- RDD-AC2 (RDD-B6): Building the detail leaves the state root unchanged, by a hash test, and, for a 5 000-record run log, takes at most a fixed multiple of the time to parse that same log, timed in the same process
 - RDD-AC3 (RDD-B15): Every text field is scrubbed, by a canary test, and within its clip length
 - RDD-AC4 (RDD-B15): The 1 MB cut drops blocks in the stated order and says so
 - RDD-AC5 (RDD-B4, RDD-B5, RDD-B12, RDD-B14, RDD-B16): Fixtures of a live session, a killed process, a live file mid-replace, an unreadable run log and an unknown thread give the stated blocks and exit codes

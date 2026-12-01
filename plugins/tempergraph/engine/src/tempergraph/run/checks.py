@@ -20,7 +20,14 @@ from typing import Any
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run.commands import CommandRefusal, CommandRun, ResolvedCommand, resolve_command, run_command
+from tempergraph.run.commands import (
+    CommandRefusal,
+    CommandRun,
+    ResolvedCommand,
+    python_path_outside,
+    resolve_command,
+    run_command,
+)
 from tempergraph.security.scrub import clip, scrub
 
 ORDER = {"PASS": 0, "MAYBE": 1, "FAIL": 2}
@@ -120,56 +127,68 @@ class CheckContext:
         return resolve_command(self.allow, text, self.workdir)
 
     def run(self, cmd: ResolvedCommand | str, timeout_s: float | None = None, reuse: bool = False,
-            min_start_s: float = 0, at_base: bool = False) -> CommandRun:
+            min_start_s: float = 0, at_base: bool = False, python_path: Sequence[str] = ()) -> CommandRun:
         if isinstance(cmd, str):
             got = self.resolve(cmd)
             if isinstance(got, CommandRefusal):
                 return CommandRun(argv=(clip(scrub(cmd), 200),), not_started=True, at_base=at_base,
                                   extra={"refused": got.reason})
             cmd = got
+        if python_path_outside(python_path, self.workdir, exists=not at_base):
+            listed = [python_path] if isinstance(python_path, str) else [str(p) for p in python_path]
+            return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
+                              extra={"refused": "python path outside the workspace"})
+        pp = list(python_path)
         if at_base:
-            return self._run_at_base(cmd, timeout_s, reuse, min_start_s)
+            return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
         left = self.deadline_s
         if left < min_start_s or left <= 0:
-            r = CommandRun(argv=cmd.argv, not_started=True)
+            r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp)
             self.runs.append(r)
             return r
-        key = reuse_key(cmd, self.workdir) if reuse and self.reuse_store is not None else None
+        key = reuse_key(cmd, self.workdir, pp) if reuse and self.reuse_store is not None else None
         if key is not None:
             hit = _stored(self.reuse_store, key)
             if hit is not None:
+                hit.python_path = pp
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
         limit = min(timeout_s, left) if timeout_s else left
-        r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout)
+        r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
+                        python_path=pp)
         self.runs.append(r)
         if key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
             _store(self.reuse_store, key, r)
         return r
 
-    def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float
-                     ) -> CommandRun:
+    def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
+                     pp: list[str]) -> CommandRun:
         """CHK-B18 to CHK-B20: the command in a clean checkout of `git.base`, reused within one visit."""
         base = self.git.base if self.git is not None else ""
         left = self.deadline_s
         if left < min_start_s or left <= 0 or not gitmod.is_commit_id(base):
-            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True))
-        key = base_reuse_key(cmd, self.workdir, base, self.unit, self.visit) \
+            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
+        key = base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp) \
             if reuse and self.reuse_store is not None else None
         if key is not None:
             hit = _stored(self.reuse_store, key, at_base=True)
             if hit is not None:
+                hit.python_path = pp
                 return self._added(hit)
         try:
             if cmd.cwd and not gitmod.folder_in_commit(self.workdir, base, cmd.cwd):
-                return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True))
+                return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
             where = self._checkout(base)
         except (gitmod.GitError, OSError):
-            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True))
+            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
+        if python_path_outside(pp, where):  # CRE-B7: the folders are the base checkout's own, never the workspace's
+            return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
+                              extra={"refused": "python path outside the workspace"})
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
         limit = min(timeout_s, left) if timeout_s else left
-        r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout)
+        r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
+                        python_path=pp)
         r.at_base = True
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
@@ -208,15 +227,18 @@ class CheckContext:
         self.base_checkout = self._base_workdir = self._own_dir = None
 
 
-def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, unit: str, visit: int) -> str:
-    """CHK-B20: argv, resolved program, the command's folder, the base commit, the unit and the visit; never the
-    workspace's head, status or files."""
+def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, unit: str, visit: int,
+                   python_path: Sequence[str] = ()) -> str:
+    """CHK-B20: argv, resolved program, the command's folder, the base commit, the unit, the visit and the python
+    path (CRE-B6); never the workspace's head, status or files."""
     prog = shutil.which(cmd.argv[0]) if cmd.argv else None
-    raw = json.dumps(["at_base", list(cmd.argv), cmd.cwd, prog, base, unit, visit])
-    return hashlib.sha256(raw.encode()).hexdigest()
+    parts: list[Any] = ["at_base", list(cmd.argv), cmd.cwd, prog, base, unit, visit]
+    if python_path:
+        parts.append(list(python_path))
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def reuse_key(cmd: ResolvedCommand, workdir: Path) -> str:
+def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = ()) -> str:
     """CHK-B12, CHK-B13: argv, working folder, resolved program and the content of the tree, no history.
 
     The tree is every file git tracks and every untracked file git does not ignore (every file outside a git
@@ -226,6 +248,8 @@ def reuse_key(cmd: ResolvedCommand, workdir: Path) -> str:
     h = hashlib.sha256()
     prog = shutil.which(cmd.argv[0]) if cmd.argv else None
     h.update(json.dumps([list(cmd.argv), cmd.cwd, prog]).encode())
+    if python_path:
+        h.update(json.dumps(["python_path", list(python_path)]).encode())
     for path in sorted(_tree_files(workdir)):
         f = workdir / path
         try:
@@ -270,7 +294,7 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
             return CommandRun(argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
                               exit_code=r.get("exit_code"), finished=True, reused=True, at_base=at_base,
                               duration_s=float(r.get("duration_s") or 0), output_path=str(r.get("output_path") or ""),
-                              tail=str(r.get("tail") or ""))
+                              tail=str(r.get("tail") or ""), python_path=list(r.get("python_path") or []))
     return None
 
 

@@ -94,6 +94,12 @@ WHEN the engine calls the callable of a script, whether of a script unit or of a
 - GIVEN a run that merged nothing WHEN a callable reads `git.own_base` THEN it reads the commit it reads as `git.base`
 - GIVEN a run in place or outside git WHEN a callable reads `git.own_base` THEN it reads the empty string
 
+### SCR-B12 A script unit whose callable raised pauses naming the exception type
+
+WHEN the callable of a script unit raises THE engine SHALL pause the run as an escalation of reason `environmental` whose `blockers` hold one entry of criterion `script`, the unit as its place and the type of the exception as its problem, and no text of the exception.
+
+- GIVEN a script unit whose callable raises a `TypeError` with a message WHEN the unit runs THEN the run pauses with reason `environmental` and one blocker that names `TypeError` and holds no word of the message
+
 ## Acceptance criteria
 
 - SCR-AC1 (SCR-B6, SCR-B5): Every refusal of SCR-B6 has a fixture workflow that fails validation with its own finding code
@@ -103,3 +109,4 @@ WHEN the engine calls the callable of a script, whether of a script unit or of a
 - SCR-AC5 (SCR-B7): The run detail document shows each script with phase, exit code, duration and `cached` ([RDD](run-detail-document.spec.md))
 - SCR-AC6 (SCR-B10): In an engine fixture run on a git repository, the callable of a script unit, the callables of a step's `before` and `after` scripts and a gate's check each read the same `git.base`, the commit the run's worktree started from, and in a run in place a callable reads an empty `git.base`
 - SCR-AC7 (SCR-B11): In an engine fixture run on a git repository whose branch merged the head of its base branch before a step's `before` script ran, the callable of that script and the check of the step's gate read the same `git.own_base`, the merged commit, while `git.base` is still the commit the run's worktree started from; in a run that merged nothing a callable reads a `git.own_base` equal to `git.base`, and in a run in place an empty one
+- SCR-AC8 (SCR-B12): An engine fixture run whose script unit's callable raises pauses with reason `environmental` and one blocker of criterion `script` that names the unit and the exception type and holds no text of the exception

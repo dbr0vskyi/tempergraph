@@ -663,7 +663,7 @@ def test_the_last_stage_never_fails_a_run_for_a_missing_remote_or_tool() -> None
     pushed = routing.finalize(_Final({"git remote": (0, "origin\n"), "git push": (0, "")}))
     assert pushed.outcome == "pushed" and pushed.manual_steps
     assert routing.finalize(_Final({}, branch="bad branch;rm")).outcome == "skipped"
-    assert set(SPEC.finalizer_outcomes) == {"opened", "reused", "pushed", "skipped"}
+    assert set(SPEC.finalizer_outcomes) == {"opened", "reused", "pushed", "skipped", "committed", "left"}  # DLV-AC9
 
 
 def test_a_spec_edit_with_no_behaviour_change_is_reported_as_collateral(repo: Path) -> None:
@@ -1262,6 +1262,8 @@ def test_the_plan_check_takes_a_command_run_in_a_folder(command: str, tmp_path: 
     ("cd sub && pytest | tee out", "the one chain allowed"),
     ("cd ../elsewhere && pytest", "inside the repository"),
     ("cd sub && git push -u origin main", "only the last stage"),
+    ("cd sub && git add -A", "only the last stage"),  # DLV-AC4: the end step's own commands
+    ("git commit -m x", "only the last stage"),
 ])
 def test_a_refused_command_is_told_how_to_write_it_without_dropping_the_cd(command: str, said: str,
                                                                           tmp_path: Path) -> None:  # B31

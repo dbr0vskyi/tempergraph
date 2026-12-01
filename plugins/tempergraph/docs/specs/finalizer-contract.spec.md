@@ -6,10 +6,13 @@ A workflow's finalizer runs once after the last pass (and after an approval paus
 
 ## Depends on
 
+- `central-run-stats.spec.md`: the stats row (CST-B9)
 - `check-contract-and-command-runs.spec.md`: check contract and command runs
 - `flow-extensions.spec.md`: fallback target (FLX-B9)
 - `improvement-proposals.spec.md`: a URL names a pull request (PRP-B30)
 - `overview.spec.md`: every model call is an executor run (OVR-B3)
+- `run-events.spec.md`: the exit record (EVT-B15)
+- `run-settings-and-overrides.spec.md`: the workflow's resolved settings (RST-B25)
 - `security.spec.md`: canary (SEC-B2); scrubbing (SEC-B8)
 - `step-values-and-template-keys.spec.md`: template keys (VAL-B8)
 - `worktree-mode.spec.md`: worktree mode
@@ -18,7 +21,7 @@ A workflow's finalizer runs once after the last pass (and after an approval paus
 
 ### FIN-B6 What it receives
 
-WHEN the finalizer is called THE engine SHALL give it `task_id`, `thread_id`, `workflow`, `branch`, `base` and `workdir` as in the run ([VAL-B8](step-values-and-template-keys.spec.md); `base` the workspace record's `base_branch` and `workdir` the run worktree in worktree mode, [WTR](worktree-mode.spec.md)); `artifacts`, `values` and `facts`, every pointer, value and check fact in final state by unit and item; `open_warnings`, the count, never the text, of warnings left unmet by every unit's final judgement; `degraded`, true when a gate's fallback was taken ([FLX-B9](flow-extensions.spec.md)); `run_options`, the options recorded at start it may read (`dry_run`, the resolved workspace `mode` and the workflow's resolved settings); `git` (`GitFacts`, [CHK](check-contract-and-command-runs.spec.md)); `resolve(text)` and `run(cmd, timeout_s)` as for checks, through the finalizer's own allow-list entries; and `scrub(text)` and `clip(text, n)`, the engine's scrubber ([SEC-B8](security.spec.md)) and a clip that never splits a character; and never the request text, a person's feedback, a step's final text, judge text or the evidence file, so the publish boundary holds by construction.
+WHEN the finalizer is called THE engine SHALL give it `task_id`, `thread_id`, `workflow`, `branch`, `base` and `workdir` as in the run ([VAL-B8](step-values-and-template-keys.spec.md); `base` the workspace record's `base_branch` and `workdir` the run worktree in worktree mode, [WTR](worktree-mode.spec.md)); `artifacts`, `values` and `facts`, every pointer, value and check fact in final state by unit and item; `open_warnings`, the count, never the text, of warnings left unmet by every unit's final judgement; `degraded`, true when a gate's fallback was taken ([FLX-B9](flow-extensions.spec.md)); `run_options`, the options recorded at start it may read (`dry_run` and the resolved workspace `mode`); `git` (`GitFacts`, [CHK](check-contract-and-command-runs.spec.md)); `resolve(text)` and `run(cmd, timeout_s)` as for checks, through the finalizer's own allow-list entries; and `scrub(text)` and `clip(text, n)`, the engine's scrubber ([SEC-B8](security.spec.md)) and a clip that never splits a character; and never the request text, a person's feedback, a step's final text, judge text or the evidence file, so the publish boundary holds by construction.
 
 - GIVEN a finalizer context WHEN its fields are listed THEN none holds request, feedback, step or judge text
 
@@ -84,6 +87,21 @@ WHEN the finalizer returns a `url` that names a pull request ([PRP-B30](improvem
 - GIVEN a finalizer that returns the url of a pull request when the run's workspace is gone WHEN the run ends THEN its ledger row holds the pull request and no end commit
 - GIVEN a finalizer that returns `skipped` with no url, or a url that names no pull request WHEN the run ends THEN its ledger row holds no pull request and the run exits 0
 
+### FIN-B12 Its settings
+
+WHEN the finalizer is called THE engine SHALL give it `settings`, the workflow's resolved settings as a check's context holds them, each declared setting's name with its value for the run ([RST-B25](run-settings-and-overrides.spec.md)), and an empty map for a workflow that declares none.
+
+- GIVEN a workflow that declares a setting and a run started with a value for it WHEN the finalizer reads `settings` THEN the map holds that value under the setting's name
+- GIVEN a run resumed with another value for that setting before its finalizer runs WHEN the finalizer reads `settings` THEN the map holds the value the resume set
+- GIVEN a workflow that declares no setting WHEN the finalizer reads `settings` THEN the map is empty
+
+### FIN-B13 The outcome is the run's exit reason
+
+WHEN a run ends after its finalizer returned THE engine SHALL give the run's exit, as its reason, the outcome recorded for the finalizer (FIN-B8), held as `reason` by the `run_exit` record ([EVT-B15](run-events.spec.md)), the run's ledger row and its stats row ([CST-B9](central-run-stats.spec.md)).
+
+- GIVEN a finalizer that returns the declared outcome `a` WHEN the run ends THEN its `run_exit` record, its ledger row and its stats row each hold the reason `a`
+- GIVEN a finalizer that raises WHEN the run ends THEN the reason in each of the three is `error`
+
 ## Acceptance criteria
 
 - FIN-AC1 (FIN-B8, FIN-B1, FIN-B2, FIN-B3): Every case of FIN-B8 holds in an offline test with a local bare remote
@@ -91,3 +109,5 @@ WHEN the finalizer returns a `url` that names a pull request ([PRP-B30](improvem
 - FIN-AC3 (FIN-B9, FIN-B4): A run killed during its finalizer and resumed runs the finalizer once more and then never again
 - FIN-AC4 (FIN-B7, FIN-B10): No finalizer run inherits an interactive credential prompt (test with a remote that asks for one), and each refusal of FIN-B10 has a fixture
 - FIN-AC5 (FIN-B11): A finalizer that returns the url of a pull request leaves that pull request's code host, repository and number, and the commit the run's branch held when the run ended, on the run's ledger row and none of its text, one that returns it when the run's workspace is gone leaves no commit, and one that returns no url, or a url that names no pull request, leaves no pull request there and the run exits 0
+- FIN-AC6 (FIN-B12): A finalizer of a fixture workflow that declares a setting reads the value the run started with, reads the value a resume set before the finalizer ran, and a finalizer of a fixture workflow that declares no setting reads an empty map
+- FIN-AC7 (FIN-B13): A fixture run whose finalizer returns a declared outcome holds it as `reason` in its `run_exit` record, its ledger row and its stats row, and a fixture run whose finalizer raises holds `error` in the three
