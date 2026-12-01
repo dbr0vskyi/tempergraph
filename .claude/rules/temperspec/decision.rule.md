@@ -82,5 +82,7 @@ The event or measurement that reopens the decision.
 - A position that turns down a capability of a tool or a framework the project uses (a flag, a feature, a mode) is a decision, and gets its record, so the reason can be checked when the tool changes.
 - A small decision fills each section with one line. The sections are a checklist of thought, not a quota of text. A record is at most about 10 KB; a longer one holds two decisions.
 - A decision that only a person can take is not taken by a step. Write it as an open question in the hand-off, with the options and what each would mean, and do not write a record for it.
-- A record that replaces an earlier one says so in its `Context` with a link. The earlier record is not edited.
+- The body of an accepted record is not edited: no section is added, rewritten or brought to a newer form, also when a spec later states its rules or the code moves on. Other documents cite the record as it was accepted, and an edit to it makes each of them a claim nobody checked.
+- When a spec takes over the rules of an accepted record, the record gains one pointer line directly under its title that names the spec by path, and nothing else in it changes. When the decision itself changes, a new record replaces it.
+- A record that replaces an earlier one says so in its `Context` with a link. The earlier record is not edited beyond a pointer line to the new one.
 - The file name is a slug of the decision, or the task id and a topic. Never a claimed "next number".
