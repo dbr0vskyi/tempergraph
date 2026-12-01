@@ -137,3 +137,7 @@ No credential file, `.env` file or key file was read.
    Add `--dry-run` first to see what would be copied. Add `--home-alias <prefix>` for each foreign home prefix the data may contain.
 3. Read the lines that start with `LEFT OUT`. The collector leaves out any file with free text, a secret pattern, an e-mail address or a remaining absolute home path. Do not force such a file in; report it.
 4. Add a row to the Machines table above, then commit `machines/<id>/` and `MANIFEST.json` and push. The collector replaces only the manifest entries of the machine id it was given.
+
+## Accumulated per-run rows
+
+`accumulated/runs.jsonl` holds one row per finished run segment with numeric, id and enum fields only, appended after each landed run. Its fields, exclusion rule and privacy rule are in [accumulated/README.md](accumulated/README.md).
