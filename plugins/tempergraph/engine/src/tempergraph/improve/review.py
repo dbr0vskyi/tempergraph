@@ -35,7 +35,7 @@ EFFORT = "max"  # the loop run setting `loop_effort` (SIL-B17)
 TIMEOUT_S = 1800
 TEXT_CHARS = 600
 TAIL_CHARS = 400
-INTENT_CHARS = 12_000
+INTENT_MARK = "\n[intent cut here]"
 FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.S)
 PRODUCER = frozenset({"prompt", "lessons", "tools", "flow"})
 GRADER = frozenset({"brief", "criterion", "judge_model"})
@@ -462,8 +462,10 @@ def _mark(text: str) -> str:
 
 
 def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mapping[str, Any] | None,
-         token: str, retry_blockers: Sequence[str] = (), slices: Any = "all") -> tuple[str, list[int]]:
-    """SRV-B17: header, intent, turns, digest, retry context; scrubbed, datamarked, capped. Returns the turn ns.
+         token: str, retry_blockers: Sequence[str] = (), slices: Any = "all"
+         ) -> tuple[str, list[int], dict[str, int] | None]:
+    """SRV-B17: header, intent, turns, digest, retry context; scrubbed, datamarked, capped. Returns the text, the
+    turn ns and the intent's cut record (`held` and `total` characters; None when the intent is whole).
     `slices` is `all` or the turn ranges a `signals` plan reads (SRV-B16): no other turn is in the view."""
     key = str(d.get("session_key"))
     tl, _ = digestmod.turns(run_dir(root, workflow, task) / "sessions" / key)
@@ -479,8 +481,7 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
         intent = str(decl.get("brief") or "")
     else:
         intent = read_prompt(root, workflow, task, key)
-    if len(intent) > INTENT_CHARS:
-        intent = intent[:INTENT_CHARS] + "\n[intent cut here]"
+    intent = scrub(intent)  # whole; cut below only when it alone, with the fixed parts, is over the cap
     lines: list[str] = []
     for tn in tl:
         row = [f"turn {tn.n}: {clip(tn.text.strip().replace(chr(10), ' '), TEXT_CHARS)}"]
@@ -491,21 +492,49 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
                 row.append("  error tail: " + clip(c.error_tail.replace("\n", " "), TAIL_CHARS))
         lines.append("\n".join(row))
     cap_chars = int(params.value("review.max_input_tokens")) * 4
-    fixed = 4000 + len(intent)
-    cut = 0
-    while lines and sum(len(x) + 1 for x in lines) + fixed > cap_chars:
-        lines.pop(0)  # the cap drops the earliest turns first; the view says so
-        cut += 1
-    parts = ["## Header", scrub("\n".join(head)),
-             "## Intent", f"<<{token}>>", _mark(scrub(intent)), f"<</{token}>>",
-             "## Turns" + (f" (the first {cut} turns were cut for size)" if cut else ""),
-             f"<<{token}>>", _mark(scrub("\n".join(lines))), f"<</{token}>>",
-             "## Digest", json.dumps(digestmod.public(d), default=str)]
-    if retry_blockers:
-        parts += ["## Retry context", f"<<{token}>>", _mark(scrub("Blockers: " + ", ".join(retry_blockers))),
-                  f"<</{token}>>"]
+
+    def assemble(shown: str, dropped: int) -> str:
+        """The view with the first `dropped` turns out; every size below is measured on this text, never estimated."""
+        parts = ["## Header", scrub("\n".join(head)),
+                 "## Intent", f"<<{token}>>", _mark(shown), f"<</{token}>>",
+                 "## Turns" + (f" (the first {dropped} turns were cut for size)" if dropped else ""),
+                 f"<<{token}>>", _mark(scrub("\n".join(lines[dropped:]))), f"<</{token}>>",
+                 "## Digest", json.dumps(digestmod.public(d), default=str)]
+        if retry_blockers:
+            parts += ["## Retry context", f"<<{token}>>", _mark(scrub("Blockers: " + ", ".join(retry_blockers))),
+                      f"<</{token}>>"]
+        return "\n".join(parts) + "\n"
+
+    def fits(dropped: int) -> bool:
+        return len(assemble(intent, dropped)) <= cap_chars
+
+    cut = 0  # the cap drops the earliest turns first, as few as make the whole intent fit; the view says so
+    intent_cut: dict[str, int] | None = None
+    if not fits(0):
+        if fits(len(lines)):
+            lo, hi = 0, len(lines)  # the fewest turns dropped that leave the view within the cap
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if fits(mid):
+                    hi = mid
+                else:
+                    lo = mid + 1
+            cut = lo
+            while not fits(cut):  # the dropped count is in the heading, so the size is not strictly monotone
+                cut += 1
+        else:  # SRV-B17: the intent alone is over the cap, no turn is left
+            cut = len(lines)
+            lo, hi = 0, len(intent)  # the most characters of it that the view holds within the cap
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if len(assemble(intent[:mid] + INTENT_MARK, cut)) <= cap_chars:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            intent_cut = {"held": lo, "total": len(intent)}
+            intent = intent[:lo] + INTENT_MARK
     kept = [tn.n for tn in tl][cut:]
-    return "\n".join(parts) + "\n", kept
+    return assemble(intent, cut), kept, intent_cut
 
 
 # -- the reviewer and the citation check ---------------------------------------------------------------------
@@ -603,7 +632,7 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
     p = plan_for(t, reason=reason, keys=keys, force_full=force_full, room=room)
     decls: Mapping[str, Any] = t.get("units") or {}
     token = secrets.token_hex(8)
-    views: dict[str, tuple[str, list[int]]] = {}
+    views: dict[str, tuple[str, list[int], dict[str, int] | None]] = {}
     blockers = _blockers(root, wf, task)
     for target in p["targets"]:
         d = by_key[target["session_key"]]
@@ -625,7 +654,7 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
     for target in list(p["targets"]):
         key = target["session_key"]
         d = by_key[key]
-        text, kept_turns = views[key]
+        text, kept_turns, intent_cut = views[key]
         spent, mean = _spend(log)
         est = _estimate(text, d, mean)
         over = over or (p["cap_usd"] is not None and spent + est > float(p["cap_usd"]))
@@ -673,7 +702,8 @@ def run(t: Mapping[str, Any], registry: Registry, *, reason: str = "dev", keys: 
         public = [{k: v for k, v in o.items() if k != "note"} for o in observations]
         append_jsonl(log, {"ts": now_iso(), "kind": "review_done", "session_key": key, "observations": public,
                            "kept": sum(1 for o in observations if o["check"] == "kept"),
-                           "none_found": bool(block.get("none_found")), **paid, **mark})
+                           "none_found": bool(block.get("none_found")),
+                           **({"intent_cut": intent_cut} if intent_cut else {}), **paid, **mark})
         out["done"].append(key)
     if out["done"]:  # SRV-B26, SRV-B32: a category kept in several sessions or runs is a finding; it never files (SRV-B28)
         thread = str(t.get("thread") or f"{wf}/{task}")
