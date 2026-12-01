@@ -29,7 +29,7 @@ from tempergraph.run.commands import (
     resolve_command,
     run_command,
 )
-from tempergraph.security.scrub import clip, scrub
+from tempergraph.security.scrub import DROPPED, REDACTED, clip, scrub
 
 ORDER = {"PASS": 0, "MAYBE": 1, "FAIL": 2}
 FINDING_TO_RESULT = {"pass": "PASS", "n_a": "PASS", "maybe": "MAYBE", "fail": "FAIL"}
@@ -311,6 +311,8 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
         except ValueError:
             continue
         if row.get("key") == key and bool(row.get("at_base")) == at_base:  # a base key never matches a workspace run
+            if row.get("no_reuse"):  # CHK-B13: a run alone whose exit code its prefix never reuses is kept, not returned
+                continue
             r = row["run"]
             if r.get("outcome") == "killed":  # KIL-B3: a killed row is never returned as reused
                 continue
@@ -324,13 +326,16 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
     return None
 
 
-def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False) -> None:
+def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False) -> None:
     if store is None:
         return
     try:
         store.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json()}
+        if no_reuse:
+            row["no_reuse"] = True  # the row is kept (KIL-B9) and `_stored` never returns it (CHK-B13, CHK-B20)
         with open(store, "a", encoding="utf-8") as fh:
-            fh.write(json.dumps({"key": key, "at_base": at_base, "run": run.to_json()}) + "\n")
+            fh.write(json.dumps(row) + "\n")
     except OSError:
         pass  # a lost store entry only costs a rerun of the command
 
@@ -358,6 +363,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     base, in the context's checkout of it (removed by `ctx.cleanup`). Its row is written whatever the exit code. The
     command is resolved again against the allow-list; one that no longer resolves, or does not start, gives None."""
     argv = [str(a) for a in killed.get("argv") or []]
+    if any(REDACTED in a or a == DROPPED for a in argv):  # the recorded arguments were scrubbed: not the command killed
+        return None
     folder = killed.get("cwd")
     cmd = ctx.resolve((f"cd {folder} && " if folder else "") + " ".join(argv))
     pp = [str(p) for p in killed.get("python_path") or []]
@@ -386,7 +393,8 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
     key = base_reuse_key(cmd, ctx.workdir, base, ctx.unit, ctx.visit, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
-    _store(ctx.reuse_store, key, r, at_base=at_base)
+    _store(ctx.reuse_store, key, r, at_base=at_base,
+           no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
 
 

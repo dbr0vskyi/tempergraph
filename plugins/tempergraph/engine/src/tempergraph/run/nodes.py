@@ -1169,29 +1169,37 @@ class EngineNodes:
             return Move(writes, goto=judge_node)
         writes["workspace"] = merged
         if u.gate.check is not None:  # MAP-B12: once, on the run's worktree, over the joined result, with no item
-            cres, notes = self._check(unit, state, {**record, "item": None}, Path(str(merged["path"])))
-            record["check"] = checkmod.to_json(cres)
-            killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
-            self.ctx.log.write("check", unit=unit, item=None, attempt=None,
-                               result="FAIL" if killed else cres.result,
-                               environmental=True if killed else cres.environmental, failed=checkmod.failed_ids(cres),
-                               evidence=check_evidence(cres.evidence), notes=notes,
-                               **({"reason": "command_killed"} if killed else {}))
-            if cres.facts:
-                writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
-            if killed:
-                record["escalate"] = "command_killed"
-                record["command_killed"] = killed
-                record["killed_runs"] = killed_runs
-                record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
-                                           "fix": f.fix} for f in cres.findings if f.status == "fail"] or [
-                    {"criterion": "check", "problem": "check FAIL"}]
-            elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
-                record["escalate"] = "map_check"
-                record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
-                                           "fix": f.fix} for f in cres.findings if f.status == "fail"] or [
-                    {"criterion": "check", "problem": "check FAIL"}]
+            self._joined_check(unit, state, record, Path(str(merged["path"])), writes)
         return Move(writes, goto=judge_node)
+
+    def _joined_check(self, unit: str, state: Mapping[str, Any], record: dict[str, Any], workdir: Path,
+                      writes: dict[str, Any]) -> None:
+        """MAP-B12, MAP-B13, KIL-B4: the map's check over the joined result, with no item. A failing check or a killed
+        command sets `escalate` on `record`; the gate then asks a person. A `retry` at a command_killed pause runs this
+        again after the killed commands ran alone (KIL-B9 to KIL-B11)."""
+        cres, notes = self._check(unit, state, {**record, "item": None}, workdir)
+        notes = [*(record.get("alone_notes") or []), *notes]
+        record["alone_notes"] = []
+        record["check"] = checkmod.to_json(cres)
+        killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
+        self.ctx.log.write("check", unit=unit, item=None, attempt=None,
+                           result="FAIL" if killed else cres.result,
+                           environmental=True if killed else cres.environmental, failed=checkmod.failed_ids(cres),
+                           evidence=check_evidence(cres.evidence), notes=notes,
+                           **({"reason": "command_killed"} if killed else {}))
+        if cres.facts:
+            writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
+        if killed:
+            record["escalate"] = "command_killed"
+            record["command_killed"] = killed
+            record["killed_runs"] = killed_runs
+        elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
+            record["escalate"] = "map_check"
+        else:
+            return
+        record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                                   "fix": f.fix} for f in cres.findings if f.status == "fail"] or [
+            {"criterion": "check", "problem": "check FAIL"}]
 
     def _script_failed(self, unit: str, state: Mapping[str, Any], attempt: int, visit: int, name: str, env: bool,
                        path_units: list[str], first: bool, arts: dict[str, str], entry_head: str = ""
@@ -1517,8 +1525,15 @@ class EngineNodes:
         g = u.gate
         att = dict((state.get("attempts") or {}).get(unit) or {})
         # KIL-B9: a `retry` at a command_killed pause; no step ran, the commands run alone first
-        if att.get("alone") and (again := self._runs_alone(unit, state, att)) is not None:
-            return again
+        held: dict[str, Any] = {}  # what a joined map check run again writes (KIL-B10, KIL-B11)
+        if att.get("alone"):
+            if (again := self._runs_alone(unit, state, att)) is not None:
+                return again
+            if att.get("map_done") and g.check is not None:  # the check that was killed runs again and decides
+                held = {"attempts": {unit: att}}
+                att.update(map_findings=None)
+                self._joined_check(unit, state, att, self._workdir(state), held)
+                att["alone_runs"] = []  # the runs alone answered this check only
         if att.get("map_fault"):
             return {"judgements": {unit: {"verdict": str(Verdict.ESCALATE), "reason": "map_fault"}}}
         if u.kind in ("ask", "wait"):  # no model and no judge: the person's input is the bar (ASK, WFM-B4)
@@ -1526,7 +1541,7 @@ class EngineNodes:
         if att.get("map_skip"):
             return {"judgements": {unit: {"verdict": str(Verdict.PROCEED), "reason": "map_empty"}}}
         if att.get("map_done") and not att.get("escalate"):  # MAP-B10: a concurrent map whose items all passed (and merged)
-            return {"judgements": {unit: {"verdict": str(Verdict.PROCEED), "reason": "map_items_passed"}}}
+            return {**held, "judgements": {unit: {"verdict": str(Verdict.PROCEED), "reason": "map_items_passed"}}}
         if u.kind == "subworkflow" and (done := self._child_verdict(unit, att)) is not None:
             return done
         if att.get("council_stop"):  # CNL-B13: no decision with `on_no_decision: stop`; the gate stops the run
@@ -1550,7 +1565,7 @@ class EngineNodes:
             if att.get("escalate") == "map_check" or (att.get("escalate") == "command_killed"
                                                       and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
-            return {"judgements": {unit: placeholder}}
+            return {**held, "judgements": {unit: placeholder}}
         if not att.get("ok"):
             problem = att.get("error_kind") or ("timed out" if att.get("timed_out") else "the step failed")
             if att.get("written"):  # WSP-B11, CNL-B14: a read-only member wrote to the workspace; its paths are reported
@@ -1566,7 +1581,8 @@ class EngineNodes:
                                           "blockers": [council_dissent_blocker(unit)]}}}
         workdir = self._workdir(state, unit)
         cres, notes = self._check(unit, state, att, workdir)
-        att["alone_runs"] = []  # KIL-B10: the runs alone answered this check only
+        notes = [*(att.get("alone_notes") or []), *notes]
+        att["alone_runs"], att["alone_notes"] = [], []  # KIL-B10: the runs alone answered this check only
         att["check"] = checkmod.to_json(cres)
         iid = att.get("item")
         facts: dict[str, Any] = dict(cres.facts or {})
@@ -1649,15 +1665,20 @@ class EngineNodes:
         assert ctx.out_dir is not None
         kept = [dict(r) for r in att.get("alone_runs") or []]
         ran: list[CommandRun] = []
+        skipped: list[str] = []
         try:
             for k in att.get("killed_runs") or []:
                 r = checkmod.run_alone(ctx, k, ctx.out_dir / f"{len(kept) + len(ran) + 1}.out", float(g.check_timeout_s))
                 if r is not None:
                     ran.append(r)
+                else:  # it no longer resolves, did not start, or its recorded arguments were redacted: the check meets it
+                    skipped.append(f"a killed command ({k.get('prefix') or 'no prefix'}) could not be run alone; "
+                                   "the check runs it as any command")
         finally:
             ctx.cleanup()
         killed, killed_runs = checkmod.killed_commands([r.to_json() for r in ran], self._command_store())
         att["alone"] = False
+        att["alone_notes"] = [*(att.get("alone_notes") or []), *skipped]  # KIL-B9: reported in the next check record
         att["alone_runs"] = kept + [r.to_json() for r in ran if not r.timed_out]
         if not killed:
             att.update(escalate=None, command_killed=None, killed_runs=None)

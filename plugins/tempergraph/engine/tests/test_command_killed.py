@@ -15,6 +15,7 @@ import pytest
 from tempergraph.api import CheckResult, Gate, Judge, Routing, Step, Workflow, callable_ref
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import CheckFinding, Criterion, GateSpec
+from tempergraph.executors.standins import answer as reply
 from tempergraph.executors.standins import standin
 from tempergraph.run import check_worker
 from tempergraph.run import checks as checkmod
@@ -616,6 +617,54 @@ def test_kil_ac7_a_command_that_no_longer_resolves_is_left_out(repo: Path, tmp_p
     assert run_alone(ctx, killed, tmp_path / "alone" / "1.out", 20) is None
 
 
+@pytest.mark.parametrize("listed,returned", [(True, False), (False, True)], ids=["listed", "not-listed"])
+def test_kil_ac7_a_run_alone_with_a_no_reuse_exit_code_is_kept_and_never_returned_as_reused(
+        repo: Path, tmp_path: Path, listed: bool, returned: bool) -> None:
+    # KIL-AC7, KIL-B9 (the row of each run whatever its exit code) and CHK-B13 (never reused): the row is flagged, and a
+    # later `reuse=True` call over the same key does not get it
+    (repo / "exit3.py").write_text("import sys\nsys.exit(3)\n")
+    store = tmp_path / "runs.jsonl"
+    ctx = make(repo, tmp_path, None, store=store, tag="alone")
+    ctx.allow = ("python",)
+    ctx.no_reuse_exit_codes = {"python": (3,)} if listed else {}
+    killed = CommandRun(argv=("python", "exit3.py"), timed_out=True, outcome="killed", prefix="python").to_json()
+    got = run_alone(ctx, killed, tmp_path / "alone" / "1.out", 20)
+    assert got is not None and got.exit_code == 3
+    assert len(rows_of(store)) == 1  # the row is there either way
+    cmd = ctx.resolve("python exit3.py")
+    assert not isinstance(cmd, checkmod.CommandRefusal)
+    hit = checkmod._stored(store, reuse_key(cmd, ctx.workdir))
+    assert (hit is not None) is returned
+
+
+def test_kil_ac7_a_command_with_redacted_recorded_arguments_is_not_run_alone(repo: Path, tmp_path: Path) -> None:
+    # KIL-AC7, KIL-B9: the recorded argument list went through the scrubber; it is not the command that was killed
+    (repo / "mark.py").write_text("open('marker.txt', 'w').write('x')\n")
+    ctx = make(repo, tmp_path, None, store=tmp_path / "runs.jsonl", tag="redacted")
+    ctx.allow = ("python",)
+    killed = CommandRun(argv=("python", "mark.py", "token=[redacted]"), timed_out=True, outcome="killed",
+                        prefix="python").to_json()
+    assert run_alone(ctx, killed, tmp_path / "alone" / "1.out", 20) is None
+    assert not (repo / "marker.txt").exists() and rows_of(tmp_path / "runs.jsonl") == []  # nothing ran, nothing stored
+
+
+def test_kil_ac7_a_command_that_could_not_be_run_alone_is_named_in_the_check_record(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # KIL-AC7, KIL-B9: a command left out of the runs alone is reported, not dropped without a word; the check meets it
+    secret = "token=abcdefgh1"  # the scrubber redacts it in the recorded argument list
+    log = nap_setup(repo, tmp_path, monkeypatch, {secret: "3"}, [{"cmd": f"python nap.py {secret}"}])
+    spec = alone_flow(repo, check_timeout_s=6)
+    out, ex = nap_pause(repo, spec)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    assert "[redacted]" not in json.dumps(out.payload)
+    log.unlink()
+    again = answer(repo, spec, ex, "retry")
+    assert again.exit_code is ExitCode.PAUSED and again.payload["reason"] == "command_killed", again.message
+    last = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"][-1]
+    assert any("could not be run alone" in n for n in last["notes"])
+    assert napped(log) == [f"{secret} start"]  # the check started it once under its own limit; no run alone ran
+
+
 def test_kil_ac7_a_failing_exit_in_a_run_alone_goes_to_the_checks_verdict(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # KIL-AC7, KIL-B11 (AC 6): the base comparison reads the runs alone, and its failure retries the step
@@ -659,4 +708,53 @@ def test_kil_ac8_a_kill_in_a_run_alone_pauses_again_with_no_check(
     assert napped(log) == ["b start", "b end"]  # the first command's run alone was kept, not run again
     last = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"][-1]
     assert last["result"] == "PASS" and "0r,0r" in last["evidence"]
+
+
+def joined_nap(ctx: Any) -> CheckResult:
+    """An item's check passes; the joined check (no item) runs `nap.py j` under a 1 s limit in the run's worktree."""
+    ok = [CheckFinding(status="pass", criterion="c-item")]
+    if ctx.item is not None:
+        return CheckResult(result="PASS", evidence="item", findings=ok)
+    r = ctx.run("python nap.py j", timeout_s=1)
+    return CheckResult(result="PASS", evidence=f"joined {r.exit_code}{'r' if r.reused else ''}", findings=ok)
+
+
+def joined_flow() -> Any:
+    from .test_map_concurrent import concurrent
+
+    spec = concurrent(tools=("read", "write"), check=joined_nap, item_gate={"check_timeout_s": 6})
+    return dataclasses.replace(spec, allow_commands=("python",))
+
+
+def test_kil_ac7_a_killed_joined_map_check_runs_again_after_retry_and_decides(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # KIL-AC7, KIL-B9, KIL-B10, KIL-B11: a concurrent map's joined check is killed; `retry` runs the command alone and
+    # then the check, which answers from it and decides; the map is not passed with no check verdict
+    from .test_map_concurrent import go as go_map
+    from .test_map_concurrent_writers import TWO, Writes, recs_of
+    from .test_writer_branches import worktrees_root
+
+    (repo / "nap.py").write_text(NAP)
+    (repo / "nap-j.txt").write_text("2")
+    subprocess.run(["git", "add", "nap.py", "nap-j.txt"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "naps"], cwd=repo, check=True, capture_output=True)
+    log = tmp_path / "naplog.txt"
+    monkeypatch.setenv("NAPLOG", str(log))
+    spec = joined_flow()
+    ex = Writes(TWO, {"p1": {"one.txt": "1\n"}, "p2": {"two.txt": "2\n"}})
+    out = go_map(repo, spec, ex)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    assert out.payload["unit"] == "phase" and out.payload["item"] is None
+    (entry,) = out.payload["command_killed"]
+    assert entry["prefix"] == "python" and entry["limit_s"] == 1
+    log.unlink(missing_ok=True)
+    (worktrees_root(repo) / "demo--M-1" / "nap-j.txt").write_text("0")  # the next run finishes
+    rest = standin("claude", steps=[reply("Joined.", session_id="join")], judges=[judge()])
+    done = resume(spec, "M-1", repo, registry(rest), decision="retry", settings=NO_SLEEP)
+    assert done.exit_code is ExitCode.FINISHED, (done.message, done.payload)
+    assert [c.kind for c in rest.calls][0] == "step"  # no step of the map ran again; the next unit's session is first
+    assert napped(log) == ["j start", "j end"]  # the command ran alone once; the check started no second process
+    joined = [r for r in recs_of(repo, "check") if r["unit"] == "phase" and r["item"] is None]
+    assert [r["result"] for r in joined] == ["FAIL", "PASS"]  # the second check ran and decided
+    assert joined[0]["reason"] == "command_killed" and joined[1]["evidence"].split("\n")[0] == "joined 0r"
 
