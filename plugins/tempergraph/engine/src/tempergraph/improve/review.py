@@ -492,35 +492,49 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
                 row.append("  error tail: " + clip(c.error_tail.replace("\n", " "), TAIL_CHARS))
         lines.append("\n".join(row))
     cap_chars = int(params.value("review.max_input_tokens")) * 4
-    fixed = 4000 + len(intent)
-    cut = 0
-    while lines and sum(len(x) + 1 for x in lines) + fixed > cap_chars:
-        lines.pop(0)  # the cap drops the earliest turns first; the view says so
-        cut += 1
-    def assemble(shown: str) -> str:
+
+    def assemble(shown: str, dropped: int) -> str:
+        """The view with the first `dropped` turns out; every size below is measured on this text, never estimated."""
         parts = ["## Header", scrub("\n".join(head)),
                  "## Intent", f"<<{token}>>", _mark(shown), f"<</{token}>>",
-                 "## Turns" + (f" (the first {cut} turns were cut for size)" if cut else ""),
-                 f"<<{token}>>", _mark(scrub("\n".join(lines))), f"<</{token}>>",
+                 "## Turns" + (f" (the first {dropped} turns were cut for size)" if dropped else ""),
+                 f"<<{token}>>", _mark(scrub("\n".join(lines[dropped:]))), f"<</{token}>>",
                  "## Digest", json.dumps(digestmod.public(d), default=str)]
         if retry_blockers:
             parts += ["## Retry context", f"<<{token}>>", _mark(scrub("Blockers: " + ", ".join(retry_blockers))),
                       f"<</{token}>>"]
         return "\n".join(parts) + "\n"
 
+    def fits(dropped: int) -> bool:
+        return len(assemble(intent, dropped)) <= cap_chars
+
+    cut = 0  # the cap drops the earliest turns first, as few as make the whole intent fit; the view says so
     intent_cut: dict[str, int] | None = None
-    if not lines and len(assemble(intent)) > cap_chars:  # SRV-B17: the intent alone is over the cap, no turn is left
-        lo, hi = 0, len(intent)  # the most characters of it that the view holds within the cap
-        while lo < hi:
-            mid = (lo + hi + 1) // 2
-            if len(assemble(intent[:mid] + INTENT_MARK)) <= cap_chars:
-                lo = mid
-            else:
-                hi = mid - 1
-        intent_cut = {"held": lo, "total": len(intent)}
-        intent = intent[:lo] + INTENT_MARK
+    if not fits(0):
+        if fits(len(lines)):
+            lo, hi = 0, len(lines)  # the fewest turns dropped that leave the view within the cap
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if fits(mid):
+                    hi = mid
+                else:
+                    lo = mid + 1
+            cut = lo
+            while not fits(cut):  # the dropped count is in the heading, so the size is not strictly monotone
+                cut += 1
+        else:  # SRV-B17: the intent alone is over the cap, no turn is left
+            cut = len(lines)
+            lo, hi = 0, len(intent)  # the most characters of it that the view holds within the cap
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if len(assemble(intent[:mid] + INTENT_MARK, cut)) <= cap_chars:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            intent_cut = {"held": lo, "total": len(intent)}
+            intent = intent[:lo] + INTENT_MARK
     kept = [tn.n for tn in tl][cut:]
-    return assemble(intent), kept, intent_cut
+    return assemble(intent, cut), kept, intent_cut
 
 
 # -- the reviewer and the citation check ---------------------------------------------------------------------

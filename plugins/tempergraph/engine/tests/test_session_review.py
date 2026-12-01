@@ -727,6 +727,25 @@ def test_srv_ac50_a_judges_brief_is_held_whole_and_cut_only_when_it_alone_is_ove
     assert cut is not None and cut["total"] == len(over) and 0 < cut["held"] < cut["total"]
 
 
+def test_srv_ac50_a_prompt_near_the_cap_gives_a_view_within_it_at_every_size(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SRV-AC50 (SRV-B17), AC 1
+    _cap_tokens(monkeypatch, 3000)  # a cap of 12,000 characters
+    cap = 12_000
+    seen_turns = seen_cut = False
+    # one-character lines: the `^` datamark of each line adds half again to the prompt, which no flat estimate sees
+    for i, size in enumerate(range(4_000, 9_001, 250)):  # from far under the cap to well over it
+        prompt = "\n".join(["p"] * (size // 2) + ["LAST-LINE-MARKER"])
+        text, kept, cut = _intent_view(tmp_path, f"N-{i}", prompt)
+        assert len(text) <= cap, (size, len(text))
+        assert (cut is None) == ("[intent cut here]" not in text), size  # a cut is marked and recorded, and only a cut
+        assert (cut is None) == ("LAST-LINE-MARKER" in text), size  # a prompt that is held is held whole
+        if cut is not None:
+            assert kept == [] and cut["total"] == len(prompt) and 0 < cut["held"] < cut["total"], size
+        seen_turns |= bool(kept)
+        seen_cut |= cut is not None
+    assert seen_turns and seen_cut  # the sweep crosses both sides: turns kept with a whole prompt, then a cut prompt
+
+
 def test_reviewer_launch_has_no_tools() -> None:  # SRV-AC6, SEC-B7
     argv = judge_argv(ViewSet(tool_less=True), "sonnet", isolated=False)
     i = argv.index("--tools")
