@@ -1,12 +1,12 @@
-The loop records a finding when a unit's cost or time in a run stands out against like runs, or when one retry or trip back alone costs more than a set amount, and `facts` shows each unit beside its usual figure (issue: #277)
+The loop records a finding when a unit's cost or time in a run stands out against runs of the same route, or when one retry or trip back alone costs more than a set amount; `facts` shows each unit beside its usual figure, and a report compares the routes with each other (issue: #277)
 
-DRAFT, waits on owner decisions (see "Owner decisions needed"). Do not launch.
+Owner decisions of 2026-12-01 (recorded on #277): a run is compared with runs of the same route; separately, the routes are compared with each other as a window figure, never as a finding of one run; both money and time; one retry or trip back over 2 USD or 30 minutes is a finding, and a unit over 3 times its usual figure on the same route is a finding; the share rule is not built; the minimum sample is 5; the findings feed the backlog rank of `i280` and file nothing while the filing hold stands. No decision is open.
 
 A slice of the self-improvement track #277 (measures 2 and 3: cost and run time). Engine only (`plugins/tempergraph`); the engine names no workflow (spec `engine-workflow-boundary`). Related: #280 (the backlog ranks on four measures, request `i280`), #278 (cause analysis), #99 (run closure record), #95 (share report).
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
-The need: the loop notices where a run's cost or time stands out compared with like runs and says which unit accounts for it. Today it does not: it knows the run's total and a 30-day rule set per version, and no finding of a run carries money or time.
+The need: the loop notices where a run's cost or time stands out compared with runs of the same route and says which unit and which event account for it, and an operator can see how the routes compare with each other. Today neither exists: the loop knows the run's total and a 30-day rule set per version, and no finding of a run carries money or time.
 
 ## Measured, trunk at `b02c34c8`, 2026-12-01 (paths under `plugins/tempergraph`)
 
@@ -83,18 +83,19 @@ What the replay shows:
 - A quiet rule here is Rule A at k 3 by route with a floor of 1 USD: 7 findings in 5 of 33 comparable runs, every one with a recorded event behind it. Those 5 runs are all among the 17 that Rule C flags at x 4.
 - Rule C at any x is not quiet (17 to 30 of 44 runs) and every finding is real money with a named event; at x 2 its retry findings are all one unit (22 findings, 81.23 USD). As a finding per run it would be a `rate` cause in the sense of FRC-B16; as a window figure it is the cost lens's `retry_after_check` made per event.
 - Rule B adds nothing Rule A lacks at these sizes.
+- Time for money: the 301 retry sessions and 41 trips back hold 296.21 USD and 76.2 hours of session time, 15.4 minutes per USD (16.5 for retries, 14.4 for trips back). The time that goes with 2 USD is 31 minutes; the amount is set at 30 minutes (1,800 s) of session time.
 
 ## Acceptance criteria
 
-1. When a run ends, a unit whose cost stands out against the same unit in like runs gets one recorded finding that holds the unit, the figure, the comparison base (which runs count as like, the window, the usual figure) and the sample size, in ids, enums and numbers only.
+1. When a run ends, a unit whose cost or whose session time is over the set ratio of the same unit's usual figure in runs of the same route, and over it by at least the set floor, gets one recorded finding that holds the unit, the measure (money or time), the figure, the usual figure, the ratio, the window and the sample size, in ids, enums and numbers only. With the defaults (ratio 3; floor 1 USD for money, 600 s for time) a fixture proves one finding for money and one for time.
 2. The finding names the event that accounts for the excess when one is recorded (a retry with what sent it back, a trip back with the gate's unit, a visit after a pause) with that event's own figure; when none is recorded it says so.
-3. One retry or one trip back that alone costs more than the set amount gets a finding that names the unit, the event, its figure and its share of the run, whatever the unit's usual figure is.
-4. No finding is made when the like runs are fewer than the minimum sample: the run's record lists the comparison as skipped with `n` and the minimum. A unit with an unmeasured session is compared only on what was measured and marked so, never as zero (OBS-B10).
-5. "Like runs" is stated without a workflow's words: runs of the same workflow that took the same arms at the route and switch units the comparison reads, as their `route` records hold them. A run compared against all runs because its route has too few says so in the finding.
-6. The same holds for time when the owner turns it on: a unit's session time against its usual time, with its own thresholds.
-7. `facts <thread>` shows for a finished or paused run one line per unit that ran: its cost and time, the usual figure, the ratio and the sample size, with `too few to compare` under the minimum; `--json` holds the same fields. The thresholds are parameters with provenance (IMD-B23), printed beside the figures they decide (IMD-B4).
-8. A cost or time finding files no issue and no comment while the filing hold stands (SIL-B6), and after it only by a rule the owner has chosen (see decisions); it is in the findings document, the loop summary and `improve review show`.
-9. An engine fixture workflow with made-up unit and arm names proves: a unit over the threshold with a retry behind it; a single costly trip back in a run whose unit ratio is under the threshold; a run with too few like runs (no finding, the skip listed); two routes whose usual figures differ, so a unit that is usual on one route is not flagged by the other's figure. No model call in the test.
+3. One retry or one trip back that alone costs more than the set amount of money (default 2 USD) or of session time (default 1,800 s) gets a finding that names the unit, the event, its figure and its share of the run, whatever the unit's usual figure is. An event over both amounts gets one finding that holds both figures.
+4. "Runs of the same route" is stated without a workflow's words: runs of the same workflow that took the same arms at the route and switch units, as their `route` records hold them. A run is never compared with runs of another route under criterion 1.
+5. No finding of criterion 1 is made when the runs of the same route are fewer than the minimum sample (default 5): the run's record lists the comparison as skipped with `n` and the minimum. A unit with an unmeasured session is compared only on what was measured and marked so, never as zero (OBS-B10). Criterion 3 needs no sample.
+6. The routes are compared with each other in a report over a window, and in no finding of a run: for each route of a workflow the report shows the number of runs, the usual cost and session time of a run and of each unit, and the retries and trips back over the amounts of criterion 3 with their sums; a route under the minimum sample is shown as `too few to compare`. `--json` holds the same fields. The report writes nothing.
+7. `facts <thread>` shows for a finished or paused run one line per unit that ran: its cost and time, the usual figure on the run's route, the ratio and the sample size, with `too few to compare` under the minimum; `--json` holds the same fields. The thresholds are parameters with provenance (IMD-B23), printed beside the figures they decide (IMD-B4).
+8. The findings reach the backlog: a cluster that holds one carries the money and the time of its findings as figures the rank of request `i280` can read. They file no issue and no comment while the filing hold stands (SIL-B6); they are in the findings document, the loop summary and `improve review show`.
+9. An engine fixture workflow with made-up unit and arm names proves: a unit over the ratio with a retry behind it; a single costly trip back in a run whose unit ratio is under the threshold; a run whose route has too few runs (no finding, the skip listed); two routes whose usual figures differ, so a unit that is usual on one route is not flagged by the other's figure; the report of criterion 6 for those two routes. No model call in the test.
 10. The behaviours are in a spec within its byte budget and name no workflow; each new test carries the id of the criterion it proves; the engine suite, `ruff check src tests` and `mypy` pass. The engine's version follows the repository's version rules; ids and version numbers are assigned at merge.
 
 Generated files: stamps, `authoring.json`, the diagram and the outcome revision are renewed by the regeneration step or by the operator at merge; no criterion depends on a step running the verification verb, a generator script or a command outside `tempergraph.commands.json`.
@@ -104,27 +105,22 @@ Generated files: stamps, `authoring.json`, the diagram and the outcome revision 
 Checked: specs `engine-workflow-boundary`, `friction-causes` (FRC-B1, FRC-B16, FRC-B17, FRC-B18), `self-improvement` (SIL-B6, SIL-B10, SIL-B12, SIL-B21, SIL-B46), `friction-filing-decisions` (FFD-B10), `observability-and-cost` (OBS-B4, OBS-B8, OBS-B10, OBS-B15), `run-detail-document` (RDD-B9), `central-run-stats` (CST-B9), `local-observability-store` (LOS-B16), `complexity-routing` (CXR-B13), `improvement-data` (IMD-B4, IMD-B12, IMD-B23), `improvement-proposals` (PRP-B12); decision records `the-engine-names-no-workflow` and `history-findings-need-a-minimum-sample` (proposed). Discovery may choose otherwise and says why.
 
 - A new spec, for example `run-cost-signal.spec.md`: `self-improvement.spec.md` has 72 bytes left. FRC keeps its catalog line for the new codes.
-- Two new causes, for example `unit_cost_outlier` and `costly_repeat:<retry|trip_back>`, built at a final exit from the thread's whole log and the like runs' logs of the state root (`scope: local`, IMD-B12). The finding carries figures as numbers beside `count` (`usd`, `usual_usd`, `ratio`, `n`, `base`, `event`), as the answer causes carry `decisions` (FRC-B13).
-- Like runs: a workflow declares nothing new. The comparison key is the set of `(unit, arm)` of the run's first pick at each route or switch unit whose pick differs between runs of the window; when that key has fewer than the minimum, fall back to all runs of the workflow and say so.
-- Class: `fault`, side `workflow`, marked `rate` for the repeat cause so FFD-B10 holds it to a share of threads; or a class that never files. The owner's choice decides.
+- Two new causes, for example `unit_cost_outlier` and `costly_repeat:<retry|trip_back>`, built at a final exit from the thread's whole log and the logs of the same route's runs in the state root (`scope: local`, IMD-B12). The finding carries figures as numbers beside `count` (`measure`, `usd`, `usual_usd`, `seconds`, `usual_seconds`, `ratio`, `n`, `event`), as the answer causes carry `decisions` (FRC-B13).
+- The route: a workflow declares nothing new. The comparison key is the set of `(unit, arm)` of the run's first pick at each route or switch unit whose pick differs between runs of the window. There is no fall-back to all runs: under the minimum the comparison is skipped (criterion 5).
+- The window: the last 20 runs of the route in which the unit ran, as replayed; time is session time (`duration_s` of the sessions), not wall time.
+- The report of criterion 6: a form of `report` beside `report --switch` (CXR-B13 already marks a cell under 5 runs), reading the same logs.
+- Class: `fault`, side `workflow`, marked `rate` for the repeat cause (FFD-B10: 27 of 44 runs hold one at 2 USD), so that when the hold is lifted it is held to a share of threads.
+- The backlog: the cluster's record gains the sums of its findings' figures; `i280` reads them when it lands (this request runs after it).
 - `facts` gains a `units` block read from the detail document's unit figures and the same comparison.
-- Parameters in `improve/params.py`, each `default_no_data`: the ratio, the floor, the event amount, the window in runs, the minimum sample, the time switch.
-
-## Owner decisions needed
-
-1. Thresholds: the ratio k (replay: 2 gives 22 findings in 15 runs, 3 gives 7 in 5), the floor over the usual figure (drafted 1 USD), the amount for one retry or trip back (x 2: 27 runs; x 4: 17 runs).
-2. Comparison base: runs of the same route (with a fall-back to all runs) or all runs of the workflow.
-3. Window: the last N runs in which the unit ran (replayed with 20), a number of days (30, as `cost.window_days`), one workflow version or all.
-4. Minimum sample: 5 (the precedent) or 8.
-5. Money, time or both; and for time, session time or wall time.
-6. Whether Rule C is a finding per run (frequent, a `rate` cause) or stays a window figure of the cost lens.
-7. Whether these findings may ever file, and whether they feed the backlog rank of `i280` (a cluster per unit with its own figure, or nothing beyond the record).
-8. Whether Rule B (share of the run) is built at all; the replay gives it nothing Rule A lacks.
+- Parameters in `improve/params.py`, each with the provenance the replay above gives it: the ratio (3), the floors (1 USD, 600 s), the event amounts (2 USD, 1,800 s), the window in runs (20), the minimum sample (5).
+- Expected volume from the replay: criterion 1 for money 7 findings in 5 of 33 comparable runs, for time 5 in 5; criterion 3 for money 47 findings in 27 of 44 runs.
 
 ## Out of scope
 
 - The backlog's score and figures (`i280`), the closure record (#99), the share report (#95), any sink row or stats-branch field.
 - A budget, a cap or a stop from the comparison: the finding is recorded, the run is never changed.
+- Rule B (a unit's share of the run): not built, by the owner's decision.
+- Filing these findings as issues or comments, now or after the hold.
 - Fitting the thresholds from data; a cause analysis of a flagged unit (#278).
 - Any file of a workflow package; any change to how a route is recorded.
 
@@ -134,4 +130,4 @@ Checked: specs `engine-workflow-boundary`, `friction-causes` (FRC-B1, FRC-B16, F
 
 ## Order
 
-After the owner's decisions. After `i280` if the findings feed the rank; else independent of it. Not beside a run that edits `improve/causes.py` or `friction-causes.spec.md` (`i211a`, `i228a`, `i255b`), `improve/record.py`, `improve/params.py` (`i280`), `improve/loop_summary.py` (`i228a`, `i196c`) or `cli/main.py` (`i295b`).
+After `i280` (the findings feed its rank). Not beside a run that edits `improve/causes.py` or `friction-causes.spec.md` (`i211a`, `i228a`, `i255b`), `improve/record.py`, `improve/params.py` (`i280`), `improve/loop_summary.py` (`i228a`, `i196c`) or `cli/main.py` (`i295b`).

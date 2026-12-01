@@ -1,6 +1,8 @@
 A verification command that passed at the code gate is not started again at the outcome gate when only the run's notes changed since, generated files are in place before it runs, and each command a check starts has a time limit of its own (issue: #189)
 
-DRAFT, not ready: criterion 1 widens an accepted decision record and needs the owner's answer first (questions at the end). It follows the live run on #189 slice 2 (`i189b.md`: a killed command is recorded and run alone after a person's `retry`) and must not start before that run has merged: it edits the same engine files and takes the limit that `i189b` lists under later slices. It also serves #83 (the lane's full-suite rule stays in `i83c.md`), #312 (a run must not weaken its own verification) and #313 point 2. Area: the engine (`plugins/tempergraph`), stated without any workflow, and the package `plugins/temperspec-tgraph`, which uses it. Two slices are natural, engine first; one run may take both if its plan holds them apart.
+DRAFT, waits on two owner decisions (questions at the end). Owner decision of 2026-12-01 (recorded on #189): a check may name paths that do not count for the reuse key; this widens decision record `a-stored-command-run-is-keyed-on-the-trees-content`, and the record is amended in the same change (criterion 1). The preview slice of #189 is drafted first and runs before this request: `i189c-previews.md`.
+
+It follows the live run on #189 slice 2 (`i189b.md`: a killed command is recorded and run alone after a person's `retry`) and must not start before that run has merged: it edits the same engine files and takes the limit that `i189b` lists under later slices. It also serves #83 (the lane's full-suite rule stays in `i83c.md`), #312 (a run must not weaken its own verification) and #313 point 2. Area: the engine (`plugins/tempergraph`), stated without any workflow, and the package `plugins/temperspec-tgraph`, which uses it. Two slices are natural, engine first; one run may take both if its plan holds them apart.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
@@ -17,7 +19,7 @@ Measured, trunk at `b02c34c8` (44 finished threads of 2026-11-25 to 12-01 on one
 
 ## Acceptance criteria
 
-1. Engine. A check that asks for a stored result may name workspace paths that are no part of the question "has the tree changed"; a stored run is then returned when every other file is as it was. The stored row and the run log's check record state which paths were left out. With no path named the behaviour is today's, byte for byte. An engine fixture proves a hit after a change under a named path, a miss after a change elsewhere, and the record's content.
+1. Engine. A check that asks for a stored result may name workspace paths that are no part of the question "has the tree changed"; a stored run is then returned when every other file is as it was. The stored row and the run log's check record state which paths were left out. With no path named the behaviour is today's, byte for byte. An engine fixture proves a hit after a change under a named path, a miss after a change elsewhere, and the record's content. Decision record `a-stored-command-run-is-keyed-on-the-trees-content` is amended in this change to say that a caller may name paths left out of the key, what the stored row then states, and that the default is the whole tree; the spec line that cites the record agrees with it.
 2. Engine. Each command a check starts has a time limit of its own: the seconds one command uses are not taken from the next. A check may still be bounded as a whole for its own work. An engine fixture with declared scripts that sleep proves that two commands, each within its limit and together over the old single limit, both finish, and that one over its own limit is ended as today (and, once `i189b` has landed, recorded as it says).
 3. Engine. A result recorded at the run's base commit by one unit's check is returned to another unit's check of the same thread that asks for the same command at the same base. A fixture proves it.
 4. Engine. The run log records, for each check, the commands it asked for: a count, a digest of the list, and for each command whether it was run, reused or killed. No argument text is recorded beyond what the log holds today. A fixture proves two checks with different lists give different digests.
@@ -34,7 +36,7 @@ Generated files: stamps, `authoring.json`, the diagram and the outcome revision 
 
 Checked: engine `docs/specs/check-contract-and-command-runs.spec.md` (CHK-B10, CHK-B12, CHK-B13, CHK-B16, CHK-B17, CHK-B20; 2 bytes under its budget, so new behaviours go to the spec `i189b` adds or a new one), decision records `a-stored-command-run-is-keyed-on-the-trees-content` and `a-step-previews-its-own-check-in-the-attempt`, `script-units-and-hybrid-steps.spec.md` (SCR-B9: the script cache already hashes the tree with paths excluded, `run/scriptcache.py:62`), `engine-workflow-boundary.spec.md`; package `docs/specs/code.spec.md` (`ts-code-verify`, `ts-code-reuse`, `ts-code-ran`), `outcome-gate.spec.md` (OGT-B16), `overview.spec.md` (`ts-verify`), `regeneration.spec.md` (RGN-B1, RGN-B13). Discovery may choose otherwise and says why.
 
-- `run(cmd, reuse=True, apart=[...])`: the named paths are skipped when the tree part of the key is made; the row gains the list. A new decision record supersedes or amends the tree-content record.
+- `run(cmd, reuse=True, apart=[...])`: the named paths are skipped when the tree part of the key is made; the row gains the list. The tree-content record is amended in place (the owner accepted the widening), not replaced.
 - `Gate(command_timeout_s=...)` beside `check_timeout_s`; `run` uses it as the default limit of a command. The limit from recorded durations stays a later slice.
 - `base_reuse_key` without unit and visit.
 - The check record gains `commands: {count, digest, run, reused, killed}`.
@@ -44,7 +46,7 @@ Not proposed, with the reason: a key on paths a command declares it reads (the s
 
 ## Out of scope
 
-- The check preview inside the code session: 57 previews at the limit and 46 hours. That is the next slice of #189 (a long command is not started under a preview and the gate runs it once) and the larger saving; it changes what a session sees before it ends and needs its own request.
+- The check preview inside the code session: 57 previews at the limit and 46 hours. That is request `i189c-previews.md`, which runs before this one.
 - Which command a quick-lane run must carry (`i83c.md`); the quick lane's limits (`r2-quick-limits.md`).
 - What `i189b.md` builds: the killed row, the pause reason, the run alone on `retry`.
 - A limit derived from recorded durations; slots per machine; results shared between threads.
@@ -52,12 +54,11 @@ Not proposed, with the reason: a key on paths a command declares it reads (the s
 
 ## Later slices
 
-- The preview slice of #189 named above.
 - The command list compared at the expand and plan checks, so the shrink is refused where it is made.
 
 Likely files: engine `run/checks.py`, `run/check_worker.py`, `run/commands.py`, `run/nodes.py`, `contracts.py`, `api.py`, one spec, one decision record, engine tests; package `workflow/temperspec/__init__.py`, `workflow/temperspec/checks.py`, `workflow/temperspec/routing.py`, `workflow/temperspec/regeneration.py`, `outcome.json`, four specs, package tests; version files and change notes of both plugins.
 
-Order: only after `i189b` has merged, and alone among engine runs that edit `run/checks.py` or `run/nodes.py` (`i197b`, `i206b`, `i211a`, `i256`, `i300`, `i303`). The package slice not beside `i83b`, `i83c`, `r2-quick-limits.md`, `r5-quick-escalation.md`, `i203b` (`checks.py`, `outcome.json`). Expected lane: full.
+Order: after `i189b` has merged and after `i189c-previews.md` (same engine files), and alone among engine runs that edit `run/checks.py` or `run/nodes.py` (`i197b`, `i206b`, `i211a`, `i256`, `i300`, `i303`). The package slice not beside `i83b`, `i83c`, `r2-quick-limits.md`, `r5-quick-escalation.md`, `i203b` (`checks.py`, `outcome.json`). Expected lane: full.
 
 Measure after, against the figures above: full-suite starts per code visit (2.8); outcome checks that start a suite (20 of 29); checks ended at the limit (90); hours inside the three checks (72.4 of 168); pauses of the outcome gate for an environmental failure (5); trips back after a kill (4). Expected from criteria 5 and 7: 14 to 16 of the 20 outcome repeats gone, about 6 hours of 168; from criterion 2: the 7 outcome kills and most of the 26 code-gate kills end as results.
 
@@ -65,7 +66,5 @@ Trial without code: none by a setting (the gate's limit is fixed in the package)
 
 Owner questions before this is ready:
 
-1. May a check leave named paths out of the reuse key? The decision record says the whole tree; this needs a new record.
-2. Regeneration before the code gate's commands, or after as today with failures in generated files sent to it (#313 point 2)?
-3. The limit per command: a fixed number for now (the suite needs up to 1,780 s here), or only from recorded durations (owner's decision of 2026-11-26 on #189)?
-4. Should the preview slice be drafted now, ahead of this one? It holds 46 of the 72 hours.
+1. Regeneration before the code gate's commands, or after as today with failures in generated files sent to it (#313 point 2)?
+2. The limit per command: a fixed number for now (the suite needs up to 1,780 s here), or only from recorded durations (owner's decision of 2026-11-26 on #189)?

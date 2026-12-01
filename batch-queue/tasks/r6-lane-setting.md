@@ -1,6 +1,8 @@
 A run can be told its lane through a setting the package declares; the deterministic lane checks still apply, and the records say which lane was asked for and which was taken (issue: #318)
 
-Draft of 2026-12-01, not yet ordered. Package only (`plugins/temperspec-tgraph`); no engine change. For experiments: the quick lane has one run in 44, and the same request cannot be run on two lanes to compare them.
+Ready. Package only (`plugins/temperspec-tgraph`); no engine change. For experiments: the quick lane has one run in 44, and the same request cannot be run on two lanes to compare them.
+
+Owner decision of 2026-12-01 (recorded on #318): a requested quick lane that the deterministic check refuses falls back to the routed lane, and the fall-back is observable: it is in the run's records and notes with the limit that refused it, in the triage note, and wherever the engine shows declared settings.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Engine spec `engine-workflow-boundary` (EWB-B2, EWB-B6) applies: the setting is declared by the package and set with the general option; nothing in the engine is named for it.
 
@@ -20,9 +22,9 @@ Measured, trunk at `b02c34c8` (paths under `plugins/temperspec-tgraph`; 44 threa
 1. The package declares a lane setting with its values, a default that means "triage decides", and a meaning for each value; a run started with no value behaves in every recorded respect as a run does today.
 2. A start with a value the package does not declare is refused before anything is created or spent, and the message lists the values.
 3. A run told to take the quick lane takes it exactly when its triage note is inside every limit the deterministic triage check holds today. No limit is waived or changed, at triage or at the code gate, and a note that is inside the limits may not take another route.
-4. A run told to take the quick lane whose note is over a limit has one defined outcome without a pause: it goes on in the lane its gaps and questions give, and the record names each limit that refused it. A run sent back to triage by the code gate's lane check goes on as today, and the record says the lane was left at the code gate.
+4. A run told to take the quick lane whose note is over a limit falls back without a pause: it goes on in the lane its gaps and questions give. The fall-back is observable in three places: the run's records name the lane asked for, the lane taken and each limit that refused it with the number measured; the triage note states the same in a line of its own, and the triage check fails a note that leaves it out; and every place where the engine shows a run's declared settings shows the lane asked for (the value of the setting) as it shows any other. A run sent back to triage by the code gate's lane check goes on as today, and the record and the second triage note say the lane was left at the code gate and on which limit.
 5. A run told not to take the quick lane never routes from triage to the code step, whatever its note says.
-6. The run's records hold which lane was asked for, which was taken, and what decided it (the setting, triage, the triage check or the code gate), and one command over finished runs prints them.
+6. The run's records hold which lane was asked for, which was taken, and what decided it (the setting, triage, the triage check or the code gate), and one command over finished runs prints them. A person who reads only the thread's facts or its triage note can tell a fall-back from a run that was never asked to be quick.
 7. The improvement loop files and proposes nothing for an outcome that the lane choice asked for (a refusal under criterion 4, a trip back under criterion 4).
 8. A resume keeps the lane value of the start.
 9. A spec of the package states the setting as behaviours with acceptance criteria, `triage`'s `ts-tri-route` and `code`'s `ts-code-lane` link it, and the README's "Three lanes" names it; each new test carries the id of the criterion it proves.
@@ -37,9 +39,10 @@ Checked: package specs `triage`, `code`, `code-mode` (CDM-B8, CDM-B9), `independ
 - `lane`: a choice of `auto` (default), `quick`, `planned`. Standard against full stays on the key `code_mode.arm`; lane values `standard` and `full` wait for `r4-code-mode.md`, because a named `single` arm fails on a large plan today.
 - The triage prompt receives `{settings.lane}`: under `quick` it writes the Change section and the route `quick` when the note qualifies; under `planned` it does not consider the quick lane.
 - `triage_check` holds the route to the setting: `quick` plus an empty `quick_problems` requires the route `quick` on a first visit; `quick` plus a non-empty list requires the route the gaps give and records the list; `planned` refuses the route `quick`. On a second visit the setting is ignored, as `ctx.visit > 1` already refuses quick.
-- Records: facts of the triage check (`lane_requested`, `lane_taken`, `lane_origin`, `lane_refused`) and one fact of the code check when `ts-code-lane` fails; `tempergraph facts` prints them. No stats-row field: that would be an engine change.
+- Records: facts of the triage check (`lane_requested`, `lane_taken`, `lane_origin`, `lane_refused` with the limit and the number) and one fact of the code check when `ts-code-lane` fails; `tempergraph facts` prints them. No stats-row field: that would be an engine change.
+- The note: a line `Lane` in the triage note's route section (`rules/task-notes.rule.md`, `specfmt.parse_triage`), required by `ts-tri-route` when the setting is not `auto`.
+- Declared settings shown by the engine: today the resolved value is on the `settings_resolved` record only. Request `i295b` (#295) proposes that `status` show every declared setting; when it lands the lane asked for is there with no change to this package, and this request adds nothing to the engine for it.
 - The loop: the precedent is how `delivery-level` (DLV-AC11) keeps the loop from filing an outcome a setting asked for.
-- The alternative for criterion 4, ending the run at triage (about 0.4 to 0.8 USD) instead of going on, is the owner's to choose; a second value could offer both.
 
 ## Out of scope
 
@@ -47,6 +50,7 @@ Checked: package specs `triage`, `code`, `code-mode` (CDM-B8, CDM-B9), `independ
 - Lane values for standard and full, and a named `single` arm on a large plan (#317, `r4-code-mode.md`).
 - Proportional discovery (#316, `r1-discovery.md`).
 - A stats-row field for settings, and any other engine change.
+- Ending or pausing the run when quick is refused: the owner chose the fall-back.
 - Running one request on two lanes in one command: two starts with two task ids do it.
 
 ## Later slices

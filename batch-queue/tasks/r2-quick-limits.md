@@ -1,6 +1,8 @@
 The quick lane measures code lines and test lines apart, leaves bookkeeping lines out of its limits, and takes up to 5 criteria and 60 spec lines (issue: #83)
 
-DRAFT, not ready: the numbers in the criteria are the owner's to set (questions at the end). Third follow-up of the quick lane after `i83b.md` and `i83c.md`; it follows both and replaces neither. The area is the package `plugins/temperspec-tgraph` only.
+Ready. Third follow-up of the quick lane after `i83b.md` and `i83c.md`; it follows both and replaces neither. The area is the package `plugins/temperspec-tgraph` only.
+
+Owner decision of 2026-12-01 (recorded on #83): the limits land now with the numbers below (5 criteria; 2 code files; 100 code lines; 400 test lines; bookkeeping lines reported and not counted; 2 spec files and 60 spec lines; 3 behaviour ids and 5 criterion ids). They are observed and tuned over time, so every quick run records the measures tuning needs (criterion 8).
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
@@ -25,7 +27,8 @@ Measured, trunk at `b02c34c8` (paths under `plugins/temperspec-tgraph` unless sa
 5. A failure of the lane's measure names each count that is over, with the number measured and the limit, and nothing about a count that is within its limit.
 6. Triage and the code gate apply the same limits from one place: no document, prompt, rule file or criterion text of the package states a limit that differs from the one the code applies, and the existing test that reads those numbers against the code covers each new limit.
 7. The quick lane's entry conditions that are not sizes are unchanged: delivery is code, no open question that blocks or shapes, gap rows only of the kinds and sort the lane takes today, a Change section, no second visit.
-8. The specs that state the lane's limits state the new ones and stay within the spec budget; no criterion id is added or removed; each new test carries the id of the spec criterion it proves. The package's version follows the repository's version rules with one change note (`CONTRIBUTING.md`, Versions).
+8. Every run that enters the quick lane leaves, in its records and readable by one command over finished runs: whether it left the lane and at which gate; each count measured (code files, code lines, test lines, spec lines, bookkeeping lines, criteria) beside its limit, and which count was over; and the number of findings of its independent review, blocking and not. Defects fixed at merge are not known to a run: the package's README says that the operator writes their number in the result comment of the issue for every quick run.
+9. The specs that state the lane's limits state the new ones and stay within the spec budget; no criterion id is added or removed; each new test carries the id of the spec criterion it proves. The package's version follows the repository's version rules with one change note (`CONTRIBUTING.md`, Versions).
 
 Generated files: stamps, `authoring.json`, the installed copy of the rules and the outcome revision are renewed by the regeneration step; the version number and the change note's id are assigned at merge. No criterion depends on a step running a command outside `tempergraph.commands.json`.
 
@@ -35,6 +38,7 @@ Checked: `docs/specs/triage.spec.md` (`ts-tri-route`), `docs/specs/code.spec.md`
 
 - `QUICK_MAX` loses `lines` and gains `code_lines` 100 and `test_lines` 400; `criteria` 5, `spec_lines` 60, `behaviours` 3, `criterion_ids` 5.
 - `checks._lane` classes each changed path with the one function `i83c` adds (document, test, bookkeeping, code) and sums `git diff --numstat` per class over every changed file.
+- Criterion 8: facts of the code check (the counts, the limits, the count that was over) and of the triage check (criteria), beside the review's finding counts the run already records; `tempergraph facts` prints them.
 - The numbers are written in `README.md` (table "Three lanes"), `rules/task-notes.rule.md`, `prompts/triage.md`, `prompts/code.md`, `outcome.json` and the two spec lines.
 - Fixtures in `tests/test_quick_lane_measure.py`; the note-side limits in `tests/test_quick_lane_triage.py`.
 
@@ -48,16 +52,11 @@ Checked: `docs/specs/triage.spec.md` (`ts-tri-route`), `docs/specs/code.spec.md`
 ## Later slices
 
 - The limits read from a repository file, as the arm limits are.
-- Limits tuned again once 10 quick runs are recorded: share sent back to triage by measure, blocking review findings and merge fixes per quick run.
+- Limits tuned again once 10 quick runs are recorded, on the measures of criterion 8.
+- A cap on test lines or bookkeeping lines other than the ones above (one run changed 358 bookkeeping lines): only if the measures show a need.
 
 Likely files: `workflow/temperspec/specfmt.py`, `workflow/temperspec/checks.py`, `outcome.json`, `README.md`, `rules/task-notes.rule.md`, `prompts/triage.md`, `prompts/code.md`, `docs/specs/triage.spec.md`, `docs/specs/code.spec.md`, `docs/specs/regeneration.spec.md`, `tests/test_quick_lane_measure.py`, `tests/test_quick_lane_triage.py`, the plugin manifest and one change note.
 
 Order: after `i83b.md` and `i83c.md` have merged (same functions of `specfmt.py` and `checks.py`, the same four documents; `i83c` supplies the guards this request leans on). Not beside `r5-quick-escalation.md`, `r3-suite-reuse.md`, `i203b`, `i197b`, `i206b`, `i256` (`checks.py`, `outcome.json`). Independent of the live run on #189 (`i189b`, engine only). Expected lane: standard (3 code files, 4 documents, 3 specs).
 
-Measure after: share of quick runs that leave the lane, by the count that was over (#83, T1); blocking review findings per quick run; fixes at merge per quick run; USD and minutes per quick run against the standard median.
-
-Owner questions before this is ready:
-
-1. The numbers: 5 criteria, 100 code lines, 400 test lines, 60 spec lines, 3 behaviour ids, 5 criterion ids; or a wider set.
-2. Whether test lines are capped at all, and whether bookkeeping lines get a cap of their own (one run changed 358).
-3. Whether this lands on the evidence of 2 quick runs or after the next 3 to 5.
+Measure after, from the records of criterion 8: share of quick runs that leave the lane, by the count that was over (#83, T1); review findings per quick run; defects fixed at merge per quick run; USD and minutes per quick run against the standard median. The limits are tuned on these figures once 10 quick runs are recorded.

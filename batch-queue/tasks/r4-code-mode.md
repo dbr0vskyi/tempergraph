@@ -1,6 +1,8 @@
 The switch between one code session and phases can be tried on a plan over its limits, records measures that exist when it runs, and holds its limits in one place (issue: #317)
 
-Draft of 2026-12-01, not yet ordered. Package only (`plugins/temperspec-tgraph`); no engine change. Slice 1 of #317: it makes the trial possible and adds the measures. No limit changes in this run; the limits change in a later slice, on the trial's result.
+Ready. Package only (`plugins/temperspec-tgraph`); no engine change. Slice 1 of #317: it makes the trial possible and adds the measures. No limit changes in this run.
+
+Owner decision of 2026-12-01 (recorded on #317): the goal of the switch is quality first, reached at the lowest cost. Pauses and human touches may improve over time and are not the target of this change. No limit changes until a trial of 5 runs shows that quality holds; quality is measured per run as the findings of the independent review, the retries of the code gate, and the defects fixed at merge.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Spec `code-mode` holds two open questions this request touches: whether a run chooses its arm again after a trip back (criterion 6 keeps today's answer) and what a named `single` arm does on a plan with no task rows (criterion 1 answers it).
 
@@ -23,7 +25,7 @@ Measured, trunk at `b02c34c8` (paths under `plugins/temperspec-tgraph`; 43 runs 
 4. After the code step, a record says how many source and test files the run changed against the numbers of criterion 2, so that a report can compare them for finished runs.
 5. The limits of the switch, of the plan check's `simple` rule and of the plan rule's table cannot differ: one test, carrying the id of its spec criterion, fails when any of the three differs from the others.
 6. Nothing else about the choice changes: with no named arm every plan fixture of the package takes the arm it takes today, the arm of a run is kept after a trip back, and no limit has a new value.
-7. Spec `code-mode` states which measures are real for which plans, drops or rewords the open question that criterion 1 answers, and names the trial below as a live check with its pass and revert figures.
+7. Spec `code-mode` states which measures are real for which plans, drops or rewords the open question that criterion 1 answers, and names the trial below as a live check: 5 runs, the three quality measures (findings of the independent review per run, blocking and not; retry sessions of the code gate per run; defects fixed at merge per run), cost per run as the second figure, and the rule that no limit changes unless quality holds.
 8. The package's own tests, `ruff check` and `mypy` pass; each new test carries the id of the spec criterion it proves; the package version follows the repository's version rules.
 
 Generated files: stamps, `authoring.json`, the diagram and the outcome revision are renewed by the regeneration step or by the operator at merge; no criterion depends on a step running the verification verb, a generator script or a command outside `tempergraph.commands.json`.
@@ -36,11 +38,14 @@ Checked: spec `code-mode` (CDM-B2 to CDM-B5, CDM-B8, CDM-AC3, CDM-AC4, CDM-AC7),
 - Criteria 2 and 3: a `Files` list in the plan's hand-off or phases section, one line per file with `new` where it applies; `specfmt.parse_plan` reads it; two more facts beside the seven. They are measures of the switch with no bound in the rules file yet.
 - Criterion 4: a fact of the code check, from the changed paths it already reads.
 - Criterion 5: `SIMPLE_MAX` is read from `routing/code_mode.json`, or a test parses all three.
-- The trial, after the merge: 5 runs whose plan lists at most 4 source and 6 test files, started with `--set code_mode.arm=single`. Compare with the 7 measured runs (build 5.56 USD, 26 sessions) and the 9 `single` runs (1.79 USD; retry sessions of the code step: median 0, max 2). Revert figure: more than 1 retry session of the code step at the median, or more than 1 of 5 returns from the code gate to the plan (history: 4 returns in 3 of 43 runs).
+- The trial, after the merge: 5 runs whose plan lists at most 4 source and 6 test files, started with `--set code_mode.arm=single`. Compared with the 7 measured `phases` runs of the same delivered size (build 5.56 USD, 26 sessions) and the 9 `single` runs (1.79 USD; retry sessions of the code step: median 0, max 2).
+- Quality holds when, against those 7 runs, the 5 trial runs have no more blocking findings of the independent review per run at the median, no more than 1 retry session of the code gate at the median, no more than 1 of 5 returns from the code gate to the plan (history: 4 returns in 3 of 43 runs), and no more defects fixed at merge per run. The baseline of review findings and merge fixes of the 7 runs is read from their records when the trial starts; it is not measured in this draft. Cost is read only after quality: the lower build cost counts when quality holds.
+- Pauses and human touches are recorded for the trial runs and decide nothing.
 
 ## Out of scope
 
-- Any new limit value (phases 4, commands 5, a bound on listed files): the next slice, on the trial's result.
+- Any new limit value (phases 4, commands 5, a bound on listed files): the next slice, only when the trial shows quality holds.
+- Fewer pauses or human touches as a goal of the switch.
 - Whether a heavy mark alone still sends a run to `phases` (the only sign in 4 runs): an owner decision.
 - A choice made after the expand step, parallel phases (#77), a cheaper model for phases (#66), the guide (#14).
 - Re-choosing the arm after a trip back.
@@ -53,4 +58,4 @@ Checked: spec `code-mode` (CDM-B2 to CDM-B5, CDM-B8, CDM-AC3, CDM-AC4, CDM-AC7),
 
 Likely files: `routing/code_mode.json`, `workflow/temperspec/specfmt.py`, `checks.py`, `__init__.py`; `rules/plan.rule.md` and its installed copy; `prompts/plan.md`, `judges/plan.md`; `docs/specs/code-mode.spec.md`, `plan.spec.md`; `docs/plans/live-checks.plan.md`; `evals/checks/plan`, `tests/`; `outcome.json`, the stamp; the plugin manifest and one change note.
 
-Order: after `r6-lane-setting.md` if that one runs (same check file), before any change to the limits. Not beside `i203b` (`rules/plan.rule.md`, `prompts/plan.md`, the row checks), `i307a`, `i83b`, `i83c`, `r1-discovery.md` (`checks.py`, `specfmt.py`, `outcome.json`). Expected lane: full.
+Order: after `r6-lane-setting.md` (same check file), before any change to the limits. Not beside `i203b` (`rules/plan.rule.md`, `prompts/plan.md`, the row checks), `i307a`, `i83b`, `i83c`, `r1-discovery.md` (`checks.py`, `specfmt.py`, `outcome.json`). Expected lane: full.

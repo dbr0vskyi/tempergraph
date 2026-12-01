@@ -6,7 +6,7 @@ Start a new session per batch: the context stays small and the plugin skills loa
 
 1. Read this file, then the top section of `batch-queue/NEXT-ORDER.md`.
 2. Check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed. If not, stop and tell the owner.
-3. Run the stop report on both live threads: `why.sh temperspec/i189b`, `why.sh temperspec/i304`.
+3. Run the stop report on the live thread: `why.sh temperspec/i189b`. `temperspec/i304` has finished and is next to land (`after.sh temperspec/i304`).
 4. Invoke the `tempergraph:operate` skill before answering any pause.
 
 ## State on 2026-12-01
@@ -24,9 +24,9 @@ Read with `tempergraph status temperspec/<id>` at 2026-12-01T10:59Z:
 | Thread | Issue | State | Unit | Cost | Sessions |
 |---|---|---|---|---|---|
 | `temperspec/i189b` | #189, claimed | running | `discovery` (visit 1) | 3.50 USD | 24 |
-| `temperspec/i304` | #304, claimed | running | `discovery` (visit 1) | 3.48 USD | 13 |
+| `temperspec/i304` | #304, claimed | finished, pushed, not landed | | 18.53 USD | 33 |
 
-- `i304` started on the quick path, left it on the 200-line total and is on the standard path. Two standard-size runs are side by side, so expect commands killed at the suite time limit; answer per the policy below.
+- `i304` finished at 18.53 USD with no pause: it started on the quick path, left it on the 200-line total after 1.66 USD of code, and went through discovery (11.76 USD, 2 retries), one return from code to plan and one from the review to code. Its branch is pushed and not landed: it is next to land (with the review, never by hand). Evidence and what it changes for the quick lane: #83 and `tasks/r5-quick-escalation.md`.
 - Both were launched with `--worktree --worktree-base head --carry --as-agent --set run.attempt_cap=30 --set settings.delivery=push`.
 
 ## Operating loop
@@ -71,14 +71,15 @@ The tools are in the tools folder `tg-runs`, outside the repository. `OPERATING.
 After the live pair:
 
 1. `i300` (#300, P0 security) beside `i307a` (#307).
-2. Suite reuse, after `i189b` lands: draft `r3-suite-reuse.md`; the preview slice of #189 is drafted first.
+2. After `i189b` lands: `i189c-previews.md` (#189, the preview slice, ready), then `r3-suite-reuse.md` (draft, 2 owner questions left).
 3. `i303`.
 4. `i301a`.
 5. `i283`.
 6. `i228a`.
 7. `i83b`, `i83c`.
-8. Lane work, in this order: `r6-lane-setting.md` (#318), `r4-code-mode.md` (#317), `r2-quick-limits.md`, `r5-quick-escalation.md` (#83), `r1-discovery.md` (#316).
-9. `i296`, `i256`, `i211a`, `i280`, `i203b`, `i282`, `i255b`, `i196c`.
+8. Lane work, in this order: `r6-lane-setting.md` (#318, ready), `r4-code-mode.md` (#317, ready), `r2-quick-limits.md` (ready), `r5-quick-escalation.md` (#83, reworked, one point to confirm, not blocking), `r1-discovery.md` (#316, draft: the owner asked for an elaboration first).
+9. `i296`, `i256`, `i211a`, `i280`, then `i277c-cost-signal.md` (#277, ready; after `i280`), `i203b`, `i282`, `i255b`, `i196c`.
+10. `i295b` (#295, reworked to the need and proposed-design form, ready): not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
 
 Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
 
@@ -88,7 +89,6 @@ To draft:
 - #312 with suite reuse.
 - #287.
 - #314.
-- `i295b` rework.
 - #302.
 - #278 slice 2.
 - An issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
@@ -114,25 +114,31 @@ Shared-file limits per request: `batch-queue/NEXT-ORDER.md` ("Must not run besid
 
 | Decision | Blocks |
 |---|---|
-| Build for 2 to 4 qualifying runs, widen, or drop; may a non-discovery step write behaviours, given decision record `short-discovery-visit` | #316, `r1-discovery.md` |
-| The goal: fewer pauses or lower cost | #317, `r4-code-mode.md` |
-| Fall back or stop when quick is refused; the setting's values | #318, `r6-lane-setting.md` |
-| Paths outside the reuse key widen decision record `a-stored-command-run-is-keyed-on-the-trees-content`; preview slice first | `r3-suite-reuse.md`, #189, #312 |
-| Quick-lane limit numbers and timing | `r2-quick-limits.md`, `r5-quick-escalation.md` (#83) |
-| Carry-forward may skip discovery | `r1-discovery.md` (#316) |
-| Cost signal: thresholds (ratio, floor, amount per retry or trip back) | `i277c-cost-signal.md` (#277) |
-| Cost signal: comparison base (same route or all runs), window, minimum sample (5 or 8) | `i277c-cost-signal.md` |
-| Cost signal: money, time or both; a finding per costly retry or a window figure | `i277c-cost-signal.md` |
-| Cost signal: may the findings file; do they feed the backlog rank | `i277c-cost-signal.md`, `i280` |
-| `status` shows every declared setting and the finalizer result at every outcome | `i295b` |
+| #316 proportional discovery: build for 2 to 4 qualifying runs, widen, or drop; may a non-discovery step write behaviours, given decision record `short-discovery-visit`. The owner asked for an elaboration first | #316, `r1-discovery.md` |
+| Suite reuse: regeneration before the code gate's commands or after as today; the limit per command fixed or only from recorded durations | `r3-suite-reuse.md` |
+| To confirm, not blocking: a return visit to triage whose every gap row is covered by a spec takes the short discovery arm by today's rule | `r5-quick-escalation.md` |
 | The reach of the friction judge | `i300` |
 | The disposition of proposal `c5cd99849caf` | #279 |
 | The text fields of the stats branch | the stats branch |
 | Suspected duplicates: #114, #117, #156, #166, #79, #129; and #173, #39 | issue hygiene |
 | Closing #271 and #281 | issue hygiene |
 
+## Decided 2026-12-01
+
+Each is recorded on its issue as an "Owner decision of 2026-12-01" section and written into the request.
+
+| Decision | Request |
+|---|---|
+| Cost signal: a run is compared with runs of the same route; the routes are compared with each other as a window report, not as a finding of a run. Money and time. One retry or trip back over 2 USD or 30 minutes, and a unit over 3 times its usual figure on the same route; the share rule is not built. Minimum sample 5. The findings feed the backlog rank and file nothing while the hold stands | `i277c-cost-signal.md` (#277), ready, after `i280` |
+| #317: quality first, at the lowest cost; pauses and human touches are not the target. Slice 1 as researched; no limit changes until a 5-run trial shows quality holds (review findings and code-gate retries per run, defects fixed at merge) | `r4-code-mode.md`, ready |
+| #318: a requested quick lane that the check refuses falls back to the routed lane; the fall-back is in the records, the triage note and wherever the engine shows declared settings | `r6-lane-setting.md`, ready |
+| Quick-lane limits land now: 5 criteria, 2 code files, 100 code lines, 400 test lines, bookkeeping reported and not counted, 2 spec files and 60 spec lines, 3 behaviours and 5 criterion ids. Tuned over time on measures every quick run records | `r2-quick-limits.md` (#83), ready, after `i83b`, `i83c` |
+| A run that leaves the quick lane does not skip discovery: it returns to triage and takes the bigger flow through the existing return and route, with no new mechanism; the bigger flow knows what is built | `r5-quick-escalation.md` (#83), reworked |
+| Suite reuse: a check may name paths outside the reuse key; decision record `a-stored-command-run-is-keyed-on-the-trees-content` is amended in the same change. The preview slice of #189 goes first | `r3-suite-reuse.md`; `i189c-previews.md` (new, ready, after `i189b`) |
+| `status` shows declared settings and the end step's result at every outcome only for a stated benefit: both kept as proposed design with the reader named | `i295b` (#295), reworked, ready |
+
 ## Pointers
 
 - Tools folder: research notes `research/r1` to `r6`, `lane-analysis-2026-12-01.txt`, `orchestrator-usage-2026-12-01.txt`.
 - Issues filed on 2026-11-30 and 2026-12-01: #306 to #322.
-- Evidence added on 2026-12-01 to #83, #189, #255, #257, #272.
+- Evidence added on 2026-12-01 to #83 (twice: the lane measure, then the finished run `i304`), #189, #255, #257, #272.
