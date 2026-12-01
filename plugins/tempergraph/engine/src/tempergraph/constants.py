@@ -62,7 +62,7 @@ RESERVED_VERBS = frozenset(
         "graph", "report", "validate", "audit", "executors", "batch", "orchestrate", "schedule", "stop",
         "worktree", "update", "install", "workflows", "upgrade", "upgrade-check", "facts", "stats",
         "store", "hooks", "improve", "label", "labels", "evals", "supervision", "author", "blueprint",
-        "literals", "scaffold", "outcome", "self-check",
+        "literals", "scaffold", "outcome", "self-check", "why",
     }
 )
 
