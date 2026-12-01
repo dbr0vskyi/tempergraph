@@ -420,7 +420,7 @@ def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
             run = row["run"]
             if run.get("outcome") == "killed" or run.get("timed_out") or not run.get("finished", True):
                 continue
-            if bool(row.get("at_base")) == at_base and list(run.get("argv") or []) == list(r.get("argv") or []) \
+            if list(run.get("argv") or []) == list(r.get("argv") or []) \
                     and (run.get("cwd") or None) == (r.get("cwd") or None):
                 last = float(run.get("duration_s") or 0)
                 break

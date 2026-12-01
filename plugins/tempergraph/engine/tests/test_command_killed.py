@@ -208,7 +208,7 @@ def killing_check(ctx: Any) -> CheckResult:
         ctx.git = dataclasses.replace(ctx.git, base=ctx.git.head)
     for k in got.get("kill", []):
         if k.get("first"):  # a finished run of the same command, stored, for `last_finished_s`
-            ctx.run(k["cmd"], timeout_s=20, reuse=True, at_base=k.get("at_base", False))
+            ctx.run(k["cmd"], timeout_s=20, reuse=True, at_base=k.get("first_at_base", k.get("at_base", False)))
         ctx.run(k["cmd"], timeout_s=1, at_base=k.get("at_base", False))
     return CheckResult(result=got["result"], evidence="evidence", environmental=got.get("environmental", False),
                        findings=[CheckFinding(**f) for f in got["findings"]])
@@ -244,10 +244,10 @@ def gate_flow(repo: Path, check: Any = killing_check, **gate: Any) -> Any:
 SLEEP = {"cmd": "sleep 30"}
 
 
-def paused_on_kill(repo: Path, *results: dict[str, Any]) -> tuple[Any, Any]:
+def paused_on_kill(repo: Path, *results: dict[str, Any], **gate: Any) -> tuple[Any, Any]:
     plan(*results)
     ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
-    return go(repo, ex, gate_flow(repo)), ex
+    return go(repo, ex, gate_flow(repo, **gate)), ex
 
 
 @pytest.mark.parametrize("result,problems", [
@@ -300,19 +300,39 @@ def test_kil_ac5_the_pause_names_each_killed_command_in_check_order(repo: Path) 
     # KIL-AC5, KIL-B6, KIL-B7
     two = killing(fail(finding("c-b", "p")), {"cmd": "cd sub && sleep 30"},
                   {"cmd": "sleep 2", "first": True, "at_base": True})
-    out, _ = paused_on_kill(repo, two)
+    out, _ = paused_on_kill(repo, two, check_timeout_s=60)  # room, so the deadline never trims a 1 s limit under load
     assert out.payload["reason"] == "command_killed"
     entries = out.payload["command_killed"]
     assert [e["prefix"] for e in entries] == ["sleep", "sleep"], entries
     assert [e["cwd"] for e in entries] == ["sub", None]
     assert [e["at_base"] for e in entries] == [False, True]
-    assert all(e["limit_s"] == 1 and e["elapsed_s"] >= 1 for e in entries)
+    assert all(e["limit_s"] == 1 and e["elapsed_s"] >= 1 for e in entries), entries
     assert entries[0]["last_finished_s"] is None
     assert entries[1]["last_finished_s"] is not None and entries[1]["last_finished_s"] >= 1.5
     assert "30" not in json.dumps(entries)  # no argument text
     assert set(entries[0]) == {"prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s"}
     (rec,) = [r for r in records(repo) if r["kind"] == "pause"]
     assert rec["command_killed"] == entries
+
+
+def test_kil_ac5_a_finished_run_at_the_base_gives_the_duration_of_a_kill_in_the_workspace(repo: Path) -> None:
+    # KIL-AC5, KIL-B7: "in the workspace or at the base" - the finished run and the kill need not share a place
+    out, _ = paused_on_kill(repo, killing(fail(finding("c-b", "p")),
+                                          {"cmd": "sleep 2", "first": True, "first_at_base": True}),
+                           check_timeout_s=60)
+    (entry,) = out.payload["command_killed"]
+    assert entry["at_base"] is False
+    assert entry["last_finished_s"] is not None and entry["last_finished_s"] >= 1.5
+
+
+def test_kil_ac5_a_finished_run_in_the_workspace_gives_the_duration_of_a_kill_at_the_base(repo: Path) -> None:
+    # KIL-AC5, KIL-B7: the other direction
+    out, _ = paused_on_kill(repo, killing(fail(finding("c-b", "p")),
+                                          {"cmd": "sleep 2", "first": True, "first_at_base": False, "at_base": True}),
+                           check_timeout_s=60)
+    (entry,) = out.payload["command_killed"]
+    assert entry["at_base"] is True
+    assert entry["last_finished_s"] is not None and entry["last_finished_s"] >= 1.5
 
 
 def test_kil_ac10_the_pause_offers_the_four_answers(repo: Path) -> None:
