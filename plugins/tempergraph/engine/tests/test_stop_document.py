@@ -349,6 +349,38 @@ def test_std_ac14_a_pause_inside_a_child_gives_the_newest_attempt_of_the_childs_
     assert doc["unit"] == "setup/survey" and doc["attempt"]["number"] == 2
 
 
+
+# -- STD-AC15: the check of a gate that has no attempt ----------------------------------------------------------
+
+
+def test_std_ac15_a_real_pause_at_a_gate_with_no_step_gives_that_gates_check(repo: Path) -> None:  # STD-AC15
+    from .test_run import MET, with_outcome_spec
+
+    spec = with_outcome_spec("person")
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(verdict_block("MET", "MET")), judge(MET)])
+    assert go(repo, ex, spec, task="O-1").exit_code is ExitCode.PAUSED
+    doc = stop_document.fit(build(state_root_path(repo), spec, "demo/O-1", now=NOW))
+    assert doc["state"] == "paused" and doc["unit"] and doc["attempt"] is not None, doc
+    assert doc["attempt"]["number"] is None and doc["attempt"]["judge"] is None
+    assert doc["attempt"]["check"]["result"] == "PASS" and doc["attempt"]["check"]["output"] is None
+    text = stop_document.to_text(doc)
+    assert "attempt: not recorded" in text and "check: PASS" in text and "nothing was judged" in text
+
+
+def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_check_gives_none() -> None:  # STD-AC15
+    recs = [started(), rec("unit_entered", 2, unit="review", visit=1),
+            rec("check", 3, unit="review", result="PASS", failed=[]),
+            rec("unit_entered", 4, unit="review", visit=2),
+            rec("check", 5, unit="review", result="FAIL", environmental=True, failed=["c1", "c2"], evidence="c1: no"),
+            rec("pause", 6, unit="review", pause_kind="escalation", reason="environmental"), exited(3, "escalation")]
+    doc = made(status_row(gate()), recs=recs)
+    assert doc["attempt"] == {"number": None, "judge": None, "check": {
+        "result": "FAIL", "environmental": True, "failed": ["c1", "c2"], "evidence": "c1: no", "output": None}}
+    assert "failed criteria:\n  c1\n  c2" in stop_document.to_text(doc)
+    bare = [started(), rec("unit_entered", 2, unit="review", visit=1), exited(3, "escalation")]
+    assert made(status_row(gate()), recs=bare)["attempt"] is None
+
+
 # -- STD-AC8: cost and what is not recorded -------------------------------------------------------------------------
 
 

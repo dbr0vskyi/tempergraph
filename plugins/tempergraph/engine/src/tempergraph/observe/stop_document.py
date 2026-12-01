@@ -164,6 +164,20 @@ def _failed_ids(recs: list[dict[str, Any]], unit: str, item: Any, number: Any, c
     return []
 
 
+def _gate_check(scoped: list[dict[str, Any]], unit: str, item: str | None) -> dict[str, Any] | None:
+    """STD-B23: the check of the unit's last visit when that visit has no attempt (a gate with no step, whose check
+    record names no attempt); the attempt's number and the logs command are not recorded."""
+    entered = max((i for i, r in enumerate(scoped) if r.get("kind") == "unit_entered" and r.get("unit") == unit),
+                  default=0)
+    for r in reversed(scoped[entered:]):
+        if r.get("kind") == "check" and r.get("unit") == unit and (item is None or r.get("item") == item):
+            return {"number": None, "judge": None,
+                    "check": {"result": r.get("result"), "environmental": r.get("environmental"),
+                              "failed": [str(i) for i in r.get("failed") or []],
+                              "evidence": _text(r.get("evidence")), "output": None}}
+    return None
+
+
 def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpec, unit: str, item: str | None,
              ) -> dict[str, Any] | None:
     child: str | None = None
@@ -178,7 +192,7 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
         fold.feed(r)
     att = _newest(fold, unit, item)
     if att is None:
-        return None
+        return _gate_check(scoped, unit, item)
     number = att.get("attempt")
     out: dict[str, Any] = {"number": number, "check": None, "judge": None}
     chk = att.get("check")

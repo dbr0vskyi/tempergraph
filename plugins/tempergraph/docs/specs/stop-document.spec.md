@@ -125,7 +125,7 @@ WHEN a thread is paused at an ask THE stop document SHALL give in `pause.questio
 
 ### STD-B13 The newest attempt of the unit
 
-WHEN the stop names a unit THE stop document SHALL give in `attempt` the unit's newest attempt, its number in `attempt.number`: the last attempt of its last visit, the last of the item the stop names when it names one, and, for a contest, the one of the slot its pick kept (RDD-B20) or of the first slot when the pick kept none, with the records that RDD-B10 places on it; `attempt` is null when the unit has no attempt.
+WHEN the stop names a unit THE stop document SHALL give in `attempt` the unit's newest attempt, its number in `attempt.number`: the last attempt of its last visit, the last of the item the stop names when it names one, and, for a contest, the one of the slot its pick kept (RDD-B20) or of the first slot when the pick kept none, with the records that RDD-B10 places on it; `attempt` is null when the unit has no attempt and STD-B23 gives none.
 
 - GIVEN a unit whose attempt 1 was judged and whose attempt 2 failed for an infrastructure cause WHEN built THEN `attempt.number` is 2
 - GIVEN a map paused at its item `i2` after the item `i1` ran later WHEN built THEN the attempt is the newest one of `i2`
@@ -197,6 +197,13 @@ WHEN the text form would take more than 4,000 characters THE engine SHALL leave 
 - GIVEN 12 blockers and 12 refused tool accesses that each take 200 characters in the text form WHEN built THEN items are left out of the two lists in turn, the refused tool accesses first
 - GIVEN a document of 1,500 characters WHEN built THEN no item is left out
 
+### STD-B23 The check of a gate that has no attempt
+
+WHEN the last visit of the unit the stop names has no attempt and a check record THE stop document SHALL give in `attempt` the newest check record of that visit as STD-B14 gives a check, with `attempt.number`, `attempt.check.output` and `attempt.judge` null.
+
+- GIVEN a thread paused at a gate that has no step, whose check FAILed the criteria `c1` and `c2` WHEN built THEN `attempt.check` holds the result `FAIL` and the ids `c1` and `c2`, and the text says the attempt's number is not recorded
+- GIVEN a unit whose last visit has neither an attempt nor a check record WHEN built THEN `attempt` is null
+
 ## Acceptance criteria
 
 - STD-AC1 (STD-B1, STD-B2): `why` prints the text form of a fixture paused, stopped, unfinished and finished thread with exit 0 and, with `--json`, one JSON document whose first key is `schema_version`; for a fixture running thread it prints one line that says so and, with `--json`, no key beyond `schema_version`, `thread_id`, `workflow` and `state`
@@ -213,3 +220,4 @@ WHEN the text form would take more than 4,000 characters THE engine SHALL leave 
 - STD-AC12 (STD-B22): The text form of a fixture thread stopped by a person (HUM-B12), at a spent retry or loop budget or after spent infrastructure tries (BUD-B8), at the attempt cap (CMP-B5) or at the run cost cap (BUD-B9), left unfinished by a stop request (RCT-B1), lost (SIL-B29) or finished has at most 4,000 characters
 - STD-AC13 (STD-B21, STD-B22): For a fixture pause of 25 blockers of 1,000 characters, of which the gate lists 20, and for a fixture ask of 20 questions of 500 characters, `left_out` plus the items shown equals the items the pause holds and the last line of the text form gives the counts, and a fixture document that fits has no `left_out` entry and no such line
 - STD-AC14 (STD-B13): The attempt of a fixture map paused at its item `i2` after `i1` ran later is the newest of `i2`; that of a fixture contest whose pick kept its second slot is that slot's, and the first slot's when the pick kept none; and that of a fixture pause inside a sub-workflow's child is the newest of the child's unit
+- STD-AC15 (STD-B23): A thread a real run paused at a gate that has no step gives that gate's check result in `attempt.check` with a null `attempt.number`; fixture records of such a gate whose check failed two criteria give the two ids; and a visit with no attempt and no check record gives a null `attempt`
