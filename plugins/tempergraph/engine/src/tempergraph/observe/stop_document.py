@@ -9,6 +9,8 @@ Nothing is written and no process starts (STD-B3).
 
 from __future__ import annotations
 
+import copy
+import json
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -270,6 +272,131 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
             "cost": {"reported": cost.get("reported"), "estimated": cost.get("estimated"),
                      "incomplete": cost.get("incomplete")},
             "resume": _resume(row, tid, unit), "left_out": left_out}
+
+
+# -- the two forms and the size bound (STD-B18, STD-B21, STD-B22) ------------------------------------------------------
+
+BOUND = 4000
+LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions")  # the order of STD-B21
+NOT_RECORDED = "not recorded"
+
+
+def _holder(model: Mapping[str, Any], name: str) -> dict[str, Any] | None:
+    """The dict that holds the list `name` in the model, or None when the model has no such place."""
+    if name == "resume":
+        return model if isinstance(model, dict) else None
+    attempt = model.get("attempt") or {}
+    place = {"failed": attempt.get("check"), "unmet": attempt.get("judge")}.get(name, model.get("pause"))
+    return place if isinstance(place, dict) else None
+
+
+def _items(model: Mapping[str, Any], name: str) -> list[Any]:
+    held = _holder(model, name)
+    return held[name] if held is not None and isinstance(held.get(name), list) else []
+
+
+def _item(name: str, item: Any) -> str:
+    """One item of a list as the text form prints it (one line)."""
+    if name == "unmet":
+        return f"{item['id']} {item['status']}"
+    if name == "tool_access":
+        return " ".join(f"{k}={v}" for k, v in item.items())
+    if name == "questions":
+        choices = f" choices: {', '.join(str(c) for c in item['choices'])};" if item.get("choices") else ""
+        default = f" default: {item['default']};" if item.get("default") is not None else ""
+        return (f"{item['name']}: {item['text']};{choices}{default} "
+                f"{'required' if item.get('required') else 'optional'}")
+    return str(item)
+
+
+def _shown(v: Any) -> str:
+    return NOT_RECORDED if v is None else str(v)
+
+
+def _lines(model: Mapping[str, Any]) -> list[str]:
+    if model.get("state") == "running":
+        return [f"{model['thread_id']} ({model['workflow']}) is running: no stop document"]
+
+    def listed(title: str, name: str) -> list[str]:
+        return [title, *(f"  {_item(name, i)}" for i in _items(model, name))] if _items(model, name) else []
+
+    out = [f"thread: {model['thread_id']} ({model['workflow']})", f"state: {model['state']}",
+           f"exit: {_shown(model.get('exit_code'))} reason: {_shown(model.get('exit_reason'))}"]
+    stop = f"stopped at: {model['unit']}" + (f" item {model['item']}" if model.get("item") else "") \
+        if model.get("unit") else "stopped at: no unit"
+    out.append(stop)
+    if model.get("runner_lost"):
+        out.append("runner lost: yes" + (f"; hand over with: {model['hand_over']}" if model.get("hand_over") else ""))
+    pause = model.get("pause")
+    if pause:
+        out.append(f"pause: {_shown(pause.get('kind'))}, reason {_shown(pause.get('reason'))}")
+        out.append(f"decisions: {', '.join(pause.get('decisions') or [])}")
+        out += listed("blockers:", "blockers") + listed("tool access:", "tool_access")
+        if pause.get("guard"):
+            out.append("guard: " + " ".join(f"{k}={v}" for k, v in pause["guard"].items() if not isinstance(v, bool))
+                       + (f" subagent={str(pause['guard']['subagent']).lower()}" if "subagent" in pause["guard"] else ""))
+        out += listed("questions:", "questions")
+    if model.get("unit"):
+        attempt = model.get("attempt")
+        if attempt is None:
+            out.append("attempt: none recorded")
+        else:
+            out.append(f"attempt: {_shown(attempt.get('number'))}")
+            check = attempt.get("check")
+            if check is None:
+                out.append("no check recorded")
+            else:
+                out.append(f"check: {_shown(check.get('result'))}, environmental {_shown(check.get('environmental'))}")
+                out += listed("failed criteria:", "failed")
+                if check.get("evidence"):
+                    out.append(f"evidence: {check['evidence']}")
+                if check.get("output"):
+                    out.append(f"output: {check['output']}")
+            judge = attempt.get("judge")
+            if judge is None:
+                out.append("nothing was judged")
+            else:
+                out.append(f"judged: {judge['met']} of {judge['total']} met")
+                out += listed("unmet criteria:", "unmet")
+    cost = model.get("cost") or {}
+    out.append(f"cost: reported {_shown(cost.get('reported'))}, estimated {_shown(cost.get('estimated'))}, "
+               f"incomplete {_shown(cost.get('incomplete'))}")
+    out += listed("resume:", "resume")
+    left = model.get("left_out") or {}
+    counts = [f"{n} {left[n]}" for n in LISTS if left.get(n)]
+    if counts:
+        out.append("left out: " + ", ".join(counts))
+    return out
+
+
+def to_text(model: Mapping[str, Any]) -> str:
+    """The text form: a line for each fact; the last line gives the left-out counts when there are any."""
+    return "\n".join(_lines(model))
+
+
+def to_json(model: Mapping[str, Any]) -> str:
+    """The JSON form: `schema_version` first, then the model's keys."""
+    from tempergraph.constants import SCHEMA
+
+    return json.dumps({"schema_version": SCHEMA["stop"], **model}, ensure_ascii=False, indent=2)
+
+
+def fit(model: Mapping[str, Any]) -> dict[str, Any]:
+    """STD-B22: leave items out, one at a time from the end of the list that takes most characters in the text form
+    (the one named last in STD-B21 among equals), until the text form has at most 4,000 characters; count them."""
+    out: dict[str, Any] = copy.deepcopy(dict(model))
+    if out.get("state") == "running":
+        return out
+    out["left_out"] = dict(out.get("left_out") or {})
+    while len(to_text(out)) > BOUND:
+        size = {n: sum(len(_item(n, i)) + 1 for i in _items(out, n)) for n in LISTS if _items(out, n)}
+        if not size:
+            break
+        top = max(size.values())
+        name = [n for n in LISTS if size.get(n) == top][-1]
+        _items(out, name).pop()
+        out["left_out"][name] = out["left_out"].get(name, 0) + 1
+    return out
 
 
 def build(root: Path, spec: WorkflowSpec, tid: str, *, now: datetime | None = None) -> dict[str, Any]:

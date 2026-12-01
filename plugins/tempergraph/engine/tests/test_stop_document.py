@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.constants import ExitCode
+from tempergraph.constants import SCHEMA, ExitCode
 from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.executors.standins import standin
 from tempergraph.observe import stop_document
@@ -408,3 +408,169 @@ def test_std_ac10_a_300_character_resume_command_is_whole() -> None:  # STD-AC10
 
 def test_the_builder_module_has_the_functions_the_verb_uses() -> None:
     assert callable(stop_document.build) and callable(stop_document.assemble)
+    assert callable(stop_document.fit) and callable(stop_document.to_text) and callable(stop_document.to_json)
+
+
+# -- STD-AC11, STD-AC12, STD-AC13, STD-AC9: the two forms and the size bound ---------------------------------------
+
+BOUND = 4000
+ESCALATION_REASONS = ["judge_unresolved", "environmental", "outside_call", "same_session", "usage_limit",
+                      "retry_budget", "loop_budget", "repeated", "command_killed", "infrastructure"]
+
+
+def text_of(model: dict[str, Any]) -> str:
+    return stop_document.to_text(stop_document.fit(model))
+
+
+def long_findings(n: int, size: int) -> list[dict[str, Any]]:
+    return [{"criterion": f"c{i}", "place": f"f{i}.py:1", "problem": "p" * size, "fix": "f" * size} for i in range(n)]
+
+
+def long_questions(n: int, size: int) -> list[dict[str, Any]]:
+    return [{"name": f"q{i}", "text": "t" * size, "kind": "choice", "choices": ["a" * size, "b" * size],
+             "required": True, "default": "a" * size, "answered": False} for i in range(n)]
+
+
+def paused(p: dict[str, Any], kind: str = "escalation") -> dict[str, Any]:
+    return made(status_row(gate(kind=kind)), interrupt(p), [started(), exited(3, "paused")])
+
+
+def test_std_ac11_a_pause_of_each_escalation_reason_fits_4000_characters_also_with_20_long_blockers() -> None:  # STD-AC11
+    for reason in ESCALATION_REASONS:
+        for p in (payload(reason=reason), payload(reason=reason, blockers=long_findings(20, 1000)),
+                  payload(reason=reason, blockers=long_findings(20, 1000), blockers_left_out=5,
+                          tool_access=[{"name": "Read", "class": "outside_workspace", "path_class": "outside"}] * 20)):
+            assert len(text_of(paused(p))) <= BOUND, reason
+
+
+def test_std_ac11_a_budget_an_approval_an_event_wait_and_a_breakpoint_fit_4000_characters() -> None:  # STD-AC11
+    for kind in ("budget", "approval", "event", "breakpoint"):
+        p = payload(kind=kind, reason=kind, blockers=long_findings(20, 1000))
+        assert len(text_of(paused(p, kind))) <= BOUND, kind
+
+
+def test_std_ac11_an_ask_of_20_questions_of_500_characters_fits_4000_characters() -> None:  # STD-AC11
+    p = payload(kind="input", reason="input", decisions=["proceed", "stop"], questions=long_questions(20, 500))
+    assert len(text_of(paused(p, "input"))) <= BOUND
+
+
+def stopped_doc(reason: str, code: int, state: str = "stopped", **row: Any) -> dict[str, Any]:
+    recs = [started(), *attempt_records(failed=[f"c{i}" for i in range(300)]),
+            judged(statuses=[{"n": i, "id": f"c{i}", "status": "UNMET"} for i in range(300)]), exited(code, reason)]
+    recs[2]["evidence"] = "e" * 1000
+    return made(status_row(state=state, cost={"reported": 1.5, "estimated": 2.0, "incomplete": False}, **row), None,
+                recs)
+
+
+def test_std_ac12_a_thread_stopped_on_each_stop_kind_fits_4000_characters() -> None:  # STD-AC12
+    cases = [("person", 4, "stopped"), ("retry_budget", 5, "stopped"), ("loop_budget", 5, "stopped"),
+             ("infrastructure", 5, "stopped"), ("attempt_cap", 5, "stopped"), ("cost_cap", 5, "stopped"),
+             ("stopped_by_request", 4, "unfinished"), ("paused", 0, "finished")]
+    for reason, code, state in cases:
+        extra = {"next": ["review"], "resume": "tempergraph resume demo T-1"} if state == "unfinished" else {}
+        assert len(text_of(stopped_doc(reason, code, state, **extra))) <= BOUND, reason
+
+
+def test_std_ac12_a_lost_runner_fits_4000_characters() -> None:  # STD-AC12
+    recs = [started(), *attempt_records(failed=[f"c{i}" for i in range(400)])]
+    doc = made(status_row(state="unfinished", next=["review"], resume="tempergraph resume demo T-1"), None, recs)
+    assert doc["runner_lost"] is True and len(text_of(doc)) <= BOUND
+
+
+def test_std_ac13_25_blockers_of_which_the_gate_lists_20_count_every_item_shown_or_left_out() -> None:  # STD-AC13
+    model = stop_document.fit(paused(payload(blockers=long_findings(20, 1000), blockers_left_out=5)))
+    shown = len(model["pause"]["blockers"])
+    assert 0 < shown < 20 and model["left_out"]["blockers"] + shown == 25
+    last = stop_document.to_text(model).splitlines()[-1]
+    assert f"blockers {model['left_out']['blockers']}" in last and last.startswith("left out")
+
+
+def test_std_ac13_20_questions_of_500_characters_count_every_item_shown_or_left_out() -> None:  # STD-AC13
+    p = payload(kind="input", reason="input", decisions=["proceed", "stop"], questions=long_questions(20, 500))
+    model = stop_document.fit(paused(p, "input"))
+    shown = len(model["pause"]["questions"])
+    assert 0 < shown < 20 and model["left_out"]["questions"] + shown == 20
+    assert f"questions {model['left_out']['questions']}" in stop_document.to_text(model).splitlines()[-1]
+
+
+def test_std_ac13_blockers_and_tool_access_of_equal_size_are_left_out_in_turn_tool_access_first() -> None:  # STD-AC13
+    blockers = [{"criterion": "c", "problem": "p" * 170} for _ in range(12)]
+    access = [{"name": "N" * 150, "class": "outside_workspace"} for _ in range(12)]
+    model = stop_document.fit(paused(payload(blockers=blockers, tool_access=access)))
+    out = model["left_out"]
+    assert out.get("tool_access", 0) >= 1 and out.get("blockers", 0) >= 1
+    assert abs(out["tool_access"] - out["blockers"]) <= 1  # in turn, whichever list then takes most characters
+    assert len(stop_document.to_text(model)) <= BOUND
+
+
+def test_std_ac13_a_document_that_fits_has_no_left_out_entry_and_no_last_line() -> None:  # STD-AC13
+    model = stop_document.fit(paused(payload(blockers=FINDINGS)))
+    text = stop_document.to_text(model)
+    assert model["left_out"] == {} and "left out" not in text
+    assert len(text) < 1500
+
+
+def test_std_ac13_fitting_twice_changes_nothing() -> None:  # STD-AC13
+    once = stop_document.fit(paused(payload(blockers=long_findings(20, 1000))))
+    assert stop_document.fit(once) == once
+
+
+def test_std_ac9_the_json_of_a_pause_with_blockers_holds_every_fact_of_the_text_and_no_other() -> None:  # STD-AC9
+    p = payload(blockers=FINDINGS, blockers_left_out=3,
+                tool_access=[{"name": "Read", "class": "outside_workspace", "path_class": "outside"}],
+                guard={"reason": "outside_call", "tool": "Bash", "subagent": False})
+    check_same_facts(paused(p))
+
+
+def test_std_ac9_the_json_of_an_ask_holds_every_fact_of_the_text_and_no_other() -> None:  # STD-AC9
+    qs = [{"name": "env", "text": "Which?", "kind": "choice", "choices": ["staging", "prod"], "required": True,
+           "default": "staging", "answered": False},
+          {"name": "note", "text": "Any note?", "kind": "text", "choices": [], "required": False, "default": None,
+           "answered": False}]
+    model = paused(payload(kind="input", reason="input", decisions=["proceed", "stop"], questions=qs), "input")
+    check_same_facts(model)
+    text = stop_document.to_text(stop_document.fit(model))
+    for needle in ("env", "Which?", "staging", "prod", "note", "Any note?", "required", "optional"):
+        assert needle in text
+
+
+def test_std_ac9_the_json_of_a_cut_document_holds_the_same_left_out_counts_as_the_text() -> None:  # STD-AC9
+    check_same_facts(paused(payload(blockers=long_findings(20, 1000), blockers_left_out=5)))
+
+
+def check_same_facts(model: dict[str, Any]) -> None:
+    fitted = stop_document.fit(model)
+    text = stop_document.to_text(fitted)
+    doc = json.loads(stop_document.to_json(fitted))
+    assert next(iter(doc)) == "schema_version" and doc["schema_version"] == SCHEMA["stop"]
+    assert {k: v for k, v in doc.items() if k != "schema_version"} == fitted
+    leaves: list[Any] = []
+
+    def walk(v: Any) -> None:
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif v is not None and not isinstance(v, bool):
+            leaves.append(v)
+
+    walk({k: v for k, v in doc.items() if k != "schema_version"})
+    for leaf in leaves:
+        assert str(leaf) in text, leaf
+    for name, n in doc["left_out"].items():
+        assert f"{name} {n}" in text.splitlines()[-1]
+
+
+def test_std_ac9_a_running_thread_has_a_one_line_text_and_a_json_of_four_keys() -> None:  # STD-AC9
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "running"}
+    assert stop_document.to_text(stop_document.fit(model)).count("\n") <= 1
+    assert list(json.loads(stop_document.to_json(model))) == ["schema_version", "thread_id", "workflow", "state"]
+
+
+def test_std_ac9_a_fact_that_is_not_recorded_reads_not_recorded_and_an_attempt_without_records_says_so() -> None:  # STD-AC9
+    recs = [started(), rec("attempt_start", 5, unit="review", attempt=2, session_key="review.2.step",
+                           session_kind="step")]
+    text = stop_document.to_text(stop_document.fit(made(status_row(state="stopped"), None, recs)))
+    assert "not recorded" in text and "no check recorded" in text and "nothing was judged" in text
