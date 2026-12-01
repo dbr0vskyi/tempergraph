@@ -13,7 +13,7 @@ The stop document says why a thread is not running and what continues it: its st
 - `contracts.spec.md`: a fact that is missing is not recorded, never zero (CON-B1)
 - `decision-reasons.spec.md`: the six words of `--reason` (CLI-B24)
 - `durability-and-resume.spec.md`: what an observer creates (DUR-B4); the status document (DUR-B11); an unfinished thread's resume command (DUR-B15)
-- `gate-and-human.spec.md`: the pause kinds (HUM-B7 to HUM-B10, HUM-B14); decisions (HUM-B12); the lines of a blocker (HUM-B16); blockers and their bound (HUM-B21, HUM-B22); the guard and a refused tool (HUM-B23, HUM-B25)
+- `gate-and-human.spec.md`: the pause kinds (HUM-B7 to HUM-B10, HUM-B14); decisions (HUM-B12); the lines of a blocker (HUM-B16); the resume command of a pause (HUM-B20); blockers and their bound (HUM-B21, HUM-B22); the guard and a refused tool (HUM-B23, HUM-B25)
 - `improvement-data.spec.md`: the lost-runner window (IMD-B23)
 - `killed-commands.spec.md`: a killed command pauses the gate (KIL-B4)
 - `local-observability-store.spec.md`: the output a check's commands leave in the run folder (LOS-B8); the logs verb (LOS-B14)
@@ -71,7 +71,7 @@ WHEN the stop document says that the runner was lost and the thread's newest rec
 
 ### STD-B6 State, exit code and exit reason
 
-WHEN the stop document is built THE engine SHALL state the thread's state and the exit code and exit reason word that the `run_exit` record of its newest segment carries ([EVT-B15](run-events.spec.md)), each as not recorded when that segment has no such record.
+WHEN the stop document is built THE engine SHALL state the thread's state, the exit code and the exit reason word that the `run_exit` record of its newest segment carries ([EVT-B15](run-events.spec.md)), the code and the word as not recorded when that segment has no such record.
 
 - GIVEN a thread a person stopped at a gate WHEN built THEN the state is `stopped`, the exit code 4 and the exit reason `person`
 - GIVEN a thread paused at an approval WHEN built THEN the state is `paused` and the exit code 3
@@ -95,7 +95,7 @@ WHEN the thread is paused THE stop document SHALL give in `pause` the kind and t
 
 ### STD-B9 The commands that continue the thread
 
-WHEN the thread can be continued THE stop document SHALL give in `resume` each exact command that continues it: the command of each pending gate of a paused thread, the `resume` command of the row of an unfinished one (DUR-B15), `tempergraph resume <workflow> <task> --decision <retry|back:<unit>|rewind:<unit>>` with `--reason` and its six words (CLI-B24) for a stopped one, and none for a finished one.
+WHEN the thread can be continued THE stop document SHALL give in `resume` each exact command that continues it: the command of each pending gate of a paused thread as HUM-B20 gives it, the `resume` command of the row of an unfinished one (DUR-B15), `tempergraph resume <workflow> <task> --decision <retry|back:<unit>|rewind:<unit>>` with `--reason` and its six words (CLI-B24) for a stopped one, and none for a finished one.
 
 - GIVEN two gates of a parallel block pending WHEN built THEN `resume` holds the command of each, each naming its unit
 - GIVEN a thread that a stop request left unfinished WHEN built THEN `resume` holds its row's command, which carries no `--decision`
@@ -125,7 +125,7 @@ WHEN a thread is paused at an ask THE stop document SHALL give in `pause.questio
 
 ### STD-B13 The newest attempt of the unit
 
-WHEN the stop names a unit THE stop document SHALL give in `attempt` the unit's newest attempt, its number in `attempt.number`: the last attempt of its last visit, the last of the item the stop names when it names one, and, for a contest, the one of the slot its pick kept (RDD-B20), with the records that RDD-B10 places on it; `attempt` is null when the unit has no attempt.
+WHEN the stop names a unit THE stop document SHALL give in `attempt` the unit's newest attempt, its number in `attempt.number`: the last attempt of its last visit, the last of the item the stop names when it names one, and, for a contest, the one of the slot its pick kept (RDD-B20) or of the first slot when the pick kept none, with the records that RDD-B10 places on it; `attempt` is null when the unit has no attempt.
 
 - GIVEN a unit whose attempt 1 was judged and whose attempt 2 failed for an infrastructure cause WHEN built THEN `attempt.number` is 2
 - GIVEN a map paused at its item `i2` after the item `i1` ran later WHEN built THEN the attempt is the newest one of `i2`
@@ -176,7 +176,7 @@ WHEN a fact the document names is not recorded THE engine SHALL show it as not r
 
 ### STD-B20 Text is scrubbed and clipped
 
-WHEN text taken from a run, a payload or an evidence file is put in the document THE engine SHALL scrub it as [RDD-B15](run-detail-document.spec.md) does and clip it to 200 characters, a clipped text ending in `…`, and SHALL print each command it gives exactly as the engine built it.
+WHEN text taken from a run, a payload or an evidence file is put in the document THE engine SHALL scrub it as [RDD-B15](run-detail-document.spec.md) does and clip it to 200 characters, a clipped text ending in `…`, except a command the document gives, which it prints whole as the engine built it.
 
 - GIVEN a blocker whose problem holds a token that matches an API key pattern WHEN built THEN its line holds no part of the token
 - GIVEN a question whose text is 500 characters long WHEN built THEN the document holds its first 199 characters and `…`
@@ -194,7 +194,7 @@ WHEN the document does not show every item of a list THE engine SHALL give in `l
 WHEN the text form would take more than 4,000 characters THE engine SHALL leave items out of both forms, one at a time from the end of the list whose items then take the most characters in the text form (the one named last in STD-B21 among equals), until the text form takes at most 4,000 characters.
 
 - GIVEN a pause of 20 blockers of 200 characters each WHEN built THEN the text form has at most 4,000 characters, shows the first blockers and `left_out.blockers` is the number not shown
-- GIVEN 12 blockers and 12 questions of 200 characters each WHEN built THEN items are left out of the two lists in turn, the questions first
+- GIVEN 12 blockers and 12 refused tool accesses that each take 200 characters in the text form WHEN built THEN items are left out of the two lists in turn, the refused tool accesses first
 - GIVEN a document of 1,500 characters WHEN built THEN no item is left out
 
 ## Acceptance criteria
@@ -212,3 +212,4 @@ WHEN the text form would take more than 4,000 characters THE engine SHALL leave 
 - STD-AC11 (STD-B22): The text form of a fixture thread paused at an escalation of each reason that HUM-B7, HUM-B14, HUM-B21, HUM-B23, BUD-B11, BUD-B16 and KIL-B4 give, at a budget (HUM-B8), an approval (HUM-B9), an event wait, an ask and a breakpoint (HUM-B10) has at most 4,000 characters, also when its pause holds 20 blockers of 1,000 characters, or 20 questions of 500 characters
 - STD-AC12 (STD-B22): The text form of a fixture thread stopped by a person (HUM-B12), at a spent retry or loop budget or after spent infrastructure tries (BUD-B8), at the attempt cap (CMP-B5) or at the run cost cap (BUD-B9), left unfinished by a stop request (RCT-B1), lost (SIL-B29) or finished has at most 4,000 characters
 - STD-AC13 (STD-B21, STD-B22): For a fixture pause of 25 blockers of 1,000 characters, of which the gate lists 20, and for a fixture ask of 20 questions of 500 characters, `left_out` plus the items shown equals the items the pause holds and the last line of the text form gives the counts, and a fixture document that fits has no `left_out` entry and no such line
+- STD-AC14 (STD-B13): The attempt of a fixture map paused at its item `i2` after `i1` ran later is the newest of `i2`; that of a fixture contest whose pick kept its second slot is that slot's, and the first slot's when the pick kept none; and that of a fixture pause inside a sub-workflow's child is the newest of the child's unit
