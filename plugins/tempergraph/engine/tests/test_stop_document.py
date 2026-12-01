@@ -1,0 +1,576 @@
+"""The stop document (STD-B6 to STD-B17, STD-B20): the facts of a thread that is not running.
+
+Real threads (a run through the stand-in executors) give the state, exit and resume facts; the shapes of a pause, of an
+attempt's records and of the status row that a run does not easily produce are fed to `assemble`, the part of the builder
+that takes the three sources as values (the status row, the checkpoint's snapshot, the run log's records).
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tempergraph.constants import SCHEMA, ExitCode
+from tempergraph.durability.checkpoint import Snapshot
+from tempergraph.executors.standins import standin
+from tempergraph.observe import stop_document
+from tempergraph.observe.stop_document import assemble, build
+from tempergraph.store.layout import run_dir, state_root_path
+
+from .fixtures.workflows import two_step
+from .test_detail import CANARY
+from .test_detail_pause_block import FINDINGS, RESUME, interrupt, payload
+from .test_run import DRAFT, REVIEW, go, judge, verdict_block
+from .test_stop_at_pause import paused_on_retries, stop
+from .test_stop_resume import stopped_run
+
+NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
+REASONS = "engine_defect|judge_error|environment|plan|request|other"
+
+
+def doc_of(repo: Path, task: str = "T-1") -> dict[str, Any]:
+    return build(state_root_path(repo), two_step(), f"demo/{task}", now=NOW)
+
+
+def status_row(*gates: dict[str, Any], state: str = "paused", **more: Any) -> dict[str, Any]:
+    return {"thread_id": "demo/T-1", "workflow": "demo", "state": state, "alive": False, "pending_gates": list(gates),
+            **more}
+
+
+def gate(unit: str = "review", kind: str = "escalation", item: str | None = None, resume: str = RESUME) -> dict[str, Any]:
+    return {"unit": unit, "item": item, "kind": kind, "resume": resume}
+
+
+def rec(kind: str, seq: int, **fields: Any) -> dict[str, Any]:
+    return {"kind": kind, "seq": seq, "ts": "2026-11-29T11:00:00+00:00", "unit": None, "item": None, "attempt": None,
+            **fields}
+
+
+def made(row: dict[str, Any], snap: Snapshot | None = None, recs: list[dict[str, Any]] | None = None,
+         root: Path | None = None, spec: Any = None) -> dict[str, Any]:
+    return assemble(root or Path("/nonexistent-state-root"), spec or two_step(), "demo/T-1", row,
+                    snap or Snapshot(exists=True), recs or [], NOW)
+
+
+def started(seq: int = 1) -> dict[str, Any]:
+    return rec("run_started", seq, segment=0)
+
+
+def exited(code: int, reason: str, seq: int = 99) -> dict[str, Any]:
+    return rec("run_exit", seq, segment=0, exit_code=code, reason=reason)
+
+
+# -- STD-AC4: state, exit, unit and item ---------------------------------------------------------------------
+
+
+def test_std_ac4_a_thread_paused_at_a_gate_gives_state_exit_unit_and_no_item(repo: Path) -> None:  # STD-AC4
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, ex).exit_code is ExitCode.PAUSED
+    doc = doc_of(repo)
+    assert doc["thread_id"] == "demo/T-1" and doc["workflow"] == "demo"
+    assert doc["state"] == "paused" and doc["exit_code"] == 3 and doc["exit_reason"]
+    assert doc["unit"] == "draft" and doc["item"] is None and doc["runner_lost"] is False
+
+
+def test_std_ac4_a_thread_paused_at_one_item_of_a_map_names_the_map_and_the_item() -> None:  # STD-AC4
+    row = status_row(gate("review.i2", item="i2"))
+    snap = interrupt(payload(item="i2", slot="review.i2"), "review.i2")
+    doc = made(row, snap, [started(), exited(3, "paused")])
+    assert doc["state"] == "paused" and doc["exit_code"] == 3
+    assert doc["unit"] == "review" and doc["item"] == "i2"
+
+
+def test_std_ac4_a_thread_a_person_stopped_is_stopped_with_exit_4_and_the_reason_person(repo: Path) -> None:  # STD-AC4
+    ex = paused_on_retries(repo, "T-1")
+    assert stop(repo, "T-1", ex).exit_code is ExitCode.STOPPED
+    doc = doc_of(repo)
+    assert doc["state"] == "stopped" and doc["exit_code"] == 4 and doc["exit_reason"] == "person"
+    assert doc["unit"] == "draft" and doc["item"] is None and doc["runner_lost"] is False
+
+
+def test_std_ac4_a_thread_a_stop_request_left_unfinished_names_the_unit_of_its_next_step(repo: Path) -> None:  # STD-AC4
+    out, _ = stopped_run(repo, "drain")
+    assert out.exit_code is ExitCode.STOPPED
+    doc = doc_of(repo)
+    assert doc["state"] == "unfinished" and doc["exit_code"] == 4 and doc["exit_reason"] == "stopped_by_request"
+    assert doc["unit"] == "review" and doc["item"] is None
+
+
+def test_std_ac4_a_finished_thread_has_exit_0_and_no_unit(repo: Path) -> None:  # STD-AC4
+    assert go(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])).exit_code == 0
+    doc = doc_of(repo)
+    assert doc["state"] == "finished" and doc["exit_code"] == 0
+    assert doc["unit"] is None and doc["item"] is None and doc["runner_lost"] is False
+
+
+def test_std_ac4_a_thread_lost_after_a_resume_shows_no_exit_code_and_no_exit_reason() -> None:  # STD-AC4
+    recs = [started(1), exited(3, "paused", 2), rec("run_started", 3, segment=1),
+            rec("unit_entered", 4, unit="review", visit=2, entered_from="proceed")]
+    doc = made(status_row(state="unfinished", next=["review"]), None, recs)
+    assert doc["exit_code"] is None and doc["exit_reason"] is None  # not those of the pause
+    assert doc["runner_lost"] is True and doc["unit"] == "review"
+
+
+def test_std_ac4_a_thread_killed_before_its_exit_is_not_recorded_as_exited(repo: Path) -> None:  # STD-AC4
+    with pytest.raises(AssertionError):
+        go(repo, standin("claude", steps=[DRAFT], judges=[]))  # the judge call raises: the process dies mid-run
+    doc = doc_of(repo)
+    assert doc["exit_code"] is None and doc["exit_reason"] is None and doc["runner_lost"] is True
+
+
+def test_std_ac4_a_thread_whose_lock_is_held_gives_only_its_state(repo: Path) -> None:  # STD-B2 (via STD-AC4)
+    from tempergraph.durability.lock import RunLock
+    from tempergraph.store.layout import lock_path
+
+    assert go(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])).exit_code == 0
+    lock = RunLock(lock_path(state_root_path(repo), "demo", "T-1"))
+    lock.acquire()
+    try:
+        doc = doc_of(repo)
+    finally:
+        lock.release()
+    assert doc == {"thread_id": "demo/T-1", "workflow": "demo", "state": "running"}
+
+
+# -- STD-AC5: pause and resume ---------------------------------------------------------------------------------
+
+
+def test_std_ac5_a_pause_of_each_kind_gives_its_kind_reason_and_decision_words() -> None:  # STD-AC5
+    cases = {
+        "escalation": payload(),
+        "approval": payload(kind="approval", reason="approval", decisions=["proceed", "retry", "stop"]),
+        "input": payload(kind="input", reason="input", decisions=["answer:<name>=<value>", "proceed", "stop"],
+                         questions=[{"name": "n", "text": "t", "kind": "text", "choices": [], "required": True,
+                                     "default": None, "answered": False}]),
+        "budget": payload(kind="budget", reason="retry_budget", decisions=["retry", "stop"]),
+    }
+    for kind, p in cases.items():
+        doc = made(status_row(gate(kind=kind)), interrupt(p), [started(), exited(3, "paused")])
+        assert doc["pause"]["kind"] == kind and doc["pause"]["reason"] == p["reason"], kind
+        assert doc["pause"]["decisions"] == p["decisions"], kind
+
+
+def test_std_ac5_a_breakpoint_gives_the_reason_breakpoint_and_the_words_proceed_and_stop() -> None:  # STD-AC5
+    pause = rec("pause", 5, unit="review", pause_kind="breakpoint", decisions=["proceed", "stop"],
+                resume="tempergraph resume demo T-1", reason="breakpoint")
+    doc = made(status_row(gate(kind="breakpoint", resume="g")), Snapshot(exists=True), [started(), pause,
+                                                                                         exited(3, "paused")])
+    assert doc["pause"]["kind"] == "breakpoint" and doc["pause"]["reason"] == "breakpoint"
+    assert doc["pause"]["decisions"] == ["proceed", "stop"]
+
+
+def test_std_ac5_two_gates_pending_give_the_command_of_each_naming_its_unit() -> None:  # STD-AC5
+    a = "tempergraph resume demo T-1 --decision <proceed|stop> --reason <other> # a"
+    b = "tempergraph resume demo T-1 --decision <proceed|stop> --reason <other> # b"
+    doc = made(status_row(gate("a", resume=a), gate("b", resume=b)), interrupt(payload(unit="a"), "a"),
+               [started(), exited(3, "paused")])
+    assert doc["resume"] == [a, b] and doc["pause"]["kind"] == "escalation"
+    assert doc["unit"] == "a"  # the first pending gate
+
+
+def test_std_ac5_a_stopped_thread_gives_the_decision_command_with_the_six_reason_words(repo: Path) -> None:  # STD-AC5
+    ex = paused_on_retries(repo, "T-1")
+    assert stop(repo, "T-1", ex).exit_code is ExitCode.STOPPED
+    doc = doc_of(repo)
+    assert doc["resume"] == [
+        f"tempergraph resume demo T-1 --decision <retry|back:<unit>|rewind:<unit>> --reason <{REASONS}>"]
+    assert doc["pause"] is None  # a pause that was answered and then stopped: STD-B8
+
+
+def test_std_ac5_an_unfinished_thread_gives_the_command_of_its_row_with_no_decision(repo: Path) -> None:  # STD-AC5
+    stopped_run(repo, "drain")
+    doc = doc_of(repo)
+    assert doc["resume"] == ["tempergraph resume demo T-1"] and doc["pause"] is None
+
+
+def test_std_ac5_a_finished_thread_has_no_resume_command(repo: Path) -> None:  # STD-AC5
+    assert go(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])).exit_code == 0
+    assert doc_of(repo)["resume"] == [] and doc_of(repo)["pause"] is None
+
+
+# -- STD-AC6: blockers, tool access, guard, questions ---------------------------------------------------------
+
+
+def test_std_ac6_two_findings_give_two_numbered_lines_of_four_and_of_two_parts() -> None:  # STD-AC6
+    p = payload(blockers=FINDINGS, blockers_left_out=3)
+    doc = made(status_row(gate()), interrupt(p), [started(), exited(3, "paused")])
+    assert doc["pause"]["blockers"] == [
+        "1. [c-file] a.py:3: the file is missing (fix: write it)", "2. [c-text]: the text is short"]
+    assert doc["left_out"] == {"blockers": 3}  # the gate's own count is carried to the left-out counts (STD-B21)
+
+
+def test_std_ac6_a_refused_read_gives_its_name_class_and_path_class() -> None:  # STD-AC6
+    access = [{"name": "Read", "capability": "read", "class": "outside_workspace", "path_class": "outside"}]
+    doc = made(status_row(gate()), interrupt(payload(tool_access=access)), [started(), exited(3, "paused")])
+    assert doc["pause"]["tool_access"] == [{"name": "Read", "class": "outside_workspace", "path_class": "outside"}]
+    assert "guard" not in doc["pause"] and "questions" not in doc["pause"]
+
+
+def test_std_ac6_a_discarded_judgement_gives_the_guard_with_reason_tool_and_subagent_flag() -> None:  # STD-AC6
+    guard = {"reason": "outside_call", "tool": "Bash", "subagent": False, "prefix": None}
+    doc = made(status_row(gate()), interrupt(payload(guard=guard)), [started(), exited(3, "paused")])
+    assert doc["pause"]["guard"] == {"reason": "outside_call", "tool": "Bash", "subagent": False}
+    assert "tool_access" not in doc["pause"]
+
+
+def test_std_ac6_an_ask_gives_only_its_unanswered_questions_with_choices_default_and_required_flag() -> None:  # STD-AC6
+    qs = [{"name": "env", "text": "Which?", "kind": "choice", "choices": ["staging", "prod"], "required": True,
+           "default": "staging", "answered": False},
+          {"name": "note", "text": "Any note?", "kind": "text", "choices": [], "required": False, "default": None,
+           "answered": False},
+          {"name": "done", "text": "Done?", "kind": "text", "choices": [], "required": True, "default": None,
+           "answered": True}]
+    p = payload(kind="input", reason="input", decisions=["proceed", "stop"], questions=qs)
+    doc = made(status_row(gate(kind="input")), interrupt(p), [started(), exited(3, "paused")])
+    assert doc["pause"]["questions"] == [
+        {"name": "env", "text": "Which?", "choices": ["staging", "prod"], "default": "staging", "required": True},
+        {"name": "note", "text": "Any note?", "choices": [], "default": None, "required": False}]
+
+
+def test_std_ac6_an_approval_has_no_blocker_tool_access_guard_or_question_key() -> None:  # STD-AC6
+    p = payload(kind="approval", reason="approval")
+    doc = made(status_row(gate(kind="approval")), interrupt(p), [started(), exited(3, "paused")])
+    assert doc["pause"]["kind"] == "approval"
+    assert not {"tool_access", "guard", "questions"} & set(doc["pause"])
+    assert doc["pause"].get("blockers", []) == [] and doc["left_out"] == {}
+
+
+# -- STD-AC7: the attempt, its check and its judgement ------------------------------------------------------------
+
+
+def attempt_records(unit: str = "review", n: int = 1, item: str | None = None, **check: Any) -> list[dict[str, Any]]:
+    return [rec("attempt_start", 10 + n, unit=unit, item=item, attempt=n, session_key=f"{unit}.{n}.step",
+                session_kind="step"),
+            rec("check", 20 + n, unit=unit, item=item, attempt=n, result="FAIL", environmental=False,
+                evidence="x", **check)]
+
+
+def judged(unit: str = "review", n: int = 1, item: str | None = None, statuses: list[Any] | None = None) -> dict[str, Any]:
+    rows = statuses or [{"n": 1, "id": "c1", "status": "MET"}]
+    return rec("judgement", 30 + n, unit=unit, item=item, attempt=n, statuses=rows, blockers=[],
+               confidence=0.8, confidence_source="judge", guard="ok")
+
+
+def test_std_ac7_an_infrastructure_failure_after_a_judged_attempt_gives_attempt_2_with_nothing_else() -> None:  # STD-AC7
+    recs = [started(), *attempt_records(n=1), judged(n=1),
+            rec("attempt_start", 50, unit="review", attempt=2, session_key="review.2.step", session_kind="step"),
+            exited(5, "infrastructure")]
+    doc = made(status_row(state="stopped"), None, recs)
+    assert doc["unit"] == "review"
+    assert doc["attempt"]["number"] == 2
+    assert doc["attempt"]["check"] is None and doc["attempt"]["judge"] is None
+
+
+def test_std_ac7_a_failed_check_after_a_command_gives_its_ids_clipped_evidence_and_the_logs_command(
+        tmp_path: Path) -> None:  # STD-AC7
+    folder = run_dir(tmp_path, "demo", "T-1") / "checks" / "review" / "1"
+    folder.mkdir(parents=True)
+    (folder / "pytest.out").write_text("output")
+    recs = [started(), *attempt_records(failed=["c1", "c2"]), judged(statuses=[
+        {"n": 1, "id": "c1", "status": "MET"}, {"n": 2, "id": "c2", "status": "UNMET"},
+        {"n": 3, "id": None, "status": "UNVERIFIABLE"}])]
+    recs[2]["evidence"] = "e" * 300
+    doc = made(status_row(state="stopped"), None, [*recs, exited(5, "retry_budget")], root=tmp_path)
+    chk = doc["attempt"]["check"]
+    assert chk["result"] == "FAIL" and chk["environmental"] is False and chk["failed"] == ["c1", "c2"]
+    assert chk["evidence"] == "e" * 199 + "…"
+    assert chk["output"] == "tempergraph logs demo/T-1 --kind check --session review.1"
+    assert doc["attempt"]["judge"] == {"met": 1, "total": 3, "unmet": [
+        {"id": "c2", "status": "UNMET"}, {"id": 3, "status": "UNVERIFIABLE"}]}
+
+
+def test_std_ac7_a_check_that_ran_no_command_has_no_output_command(tmp_path: Path) -> None:  # STD-AC7
+    doc = made(status_row(state="stopped"), None, [started(), *attempt_records(failed=["c1"]), exited(5, "x")],
+               root=tmp_path)
+    assert doc["attempt"]["check"]["output"] is None and doc["attempt"]["check"]["failed"] == ["c1"]
+
+
+def test_std_ac7_a_spent_retry_budget_after_a_judged_attempt_keeps_the_judgement() -> None:  # STD-AC7
+    recs = [started(), *attempt_records(), judged(), exited(5, "retry_budget")]
+    doc = made(status_row(state="stopped"), None, recs)
+    assert doc["attempt"]["judge"] == {"met": 1, "total": 1, "unmet": []}
+
+
+# -- STD-AC14: which attempt ---------------------------------------------------------------------------------------
+
+
+def test_std_ac14_a_map_paused_at_its_item_i2_gives_the_newest_attempt_of_i2_though_i1_ran_later() -> None:  # STD-AC14
+    recs = [started(),
+            rec("attempt_start", 2, unit="review", item="i2", attempt=1, session_key="review.i2.1.step",
+                session_kind="step"),
+            rec("attempt_start", 3, unit="review", item="i2", attempt=2, session_key="review.i2.2.step",
+                session_kind="step"),
+            rec("attempt_start", 4, unit="review", item="i1", attempt=1, session_key="review.i1.1.step",
+                session_kind="step"),
+            rec("attempt_start", 5, unit="review", item="i1", attempt=2, session_key="review.i1.2.step",
+                session_kind="step"),
+            exited(3, "paused")]
+    doc = made(status_row(gate("review.i2", item="i2")), interrupt(payload(item="i2"), "review.i2"), recs)
+    assert doc["item"] == "i2" and doc["attempt"]["number"] == 2
+
+
+def contest_records(winner: int | None) -> list[dict[str, Any]]:
+    out = [started(), rec("unit_entered", 2, unit="pick", visit=1, entered_from="start")]
+    for n, slot in enumerate(("s1", "s2"), 1):
+        out.append(rec("attempt_start", 2 + n, unit="pick", item=slot, attempt=n + 3,
+                       session_key=f"pick.{slot}.{n + 3}.step", session_kind="step"))
+    out.append(rec("contest", 9, unit="pick", visit=1, attempt=1, winner=winner, slots=[
+        {"slot": 1, "name": "s1", "attempt": 4, "verdict": "RETRY", "keys": {}},
+        {"slot": 2, "name": "s2", "attempt": 5, "verdict": "PROCEED", "keys": {}}]))
+    out.append(exited(3, "paused"))
+    return out
+
+
+def test_std_ac14_a_contest_gives_the_slot_its_pick_kept_and_the_first_slot_when_it_kept_none() -> None:  # STD-AC14
+    from .test_contest_run import contest_spec
+
+    spec = contest_spec(slots=2, then=False)
+    row = status_row(gate("pick"))
+    second = made(row, interrupt(payload(unit="pick"), "pick"), contest_records(2), spec=spec)
+    assert second["attempt"]["number"] == 5
+    none_kept = made(row, interrupt(payload(unit="pick"), "pick"), contest_records(None), spec=spec)
+    assert none_kept["attempt"]["number"] == 4
+
+
+def test_std_ac14_a_pause_inside_a_child_gives_the_newest_attempt_of_the_childs_unit_by_its_records() -> None:  # STD-AC14
+    child = {"child": "setup"}
+    recs = [started(),
+            rec("attempt_start", 2, unit="survey", attempt=1, session_key="setup/survey.1.step", session_kind="step",
+                **child),
+            rec("attempt_start", 3, unit="survey", attempt=2, session_key="setup/survey.2.step", session_kind="step",
+                **child),
+            rec("attempt_start", 4, unit="review", attempt=7, session_key="review.7.step", session_kind="step"),
+            exited(3, "paused")]
+    doc = made(status_row(gate("setup/survey")), interrupt(payload(unit="setup/survey"), "setup/survey"), recs)
+    assert doc["unit"] == "setup/survey" and doc["attempt"]["number"] == 2
+
+
+# -- STD-AC8: cost and what is not recorded -------------------------------------------------------------------------
+
+
+def test_std_ac8_cost_holds_the_reported_and_estimated_figures_and_the_incomplete_flag_of_the_row() -> None:  # STD-AC8
+    row = status_row(state="stopped", cost={"reported": 0.42, "estimated": 0.5, "incomplete": True})
+    doc = made(row, None, [started(), exited(4, "person")])
+    assert doc["cost"] == {"reported": 0.42, "estimated": 0.5, "incomplete": True}
+
+
+def test_std_ac8_a_row_with_no_cost_figure_and_no_exit_record_shows_none_and_never_zero() -> None:  # STD-AC8
+    row = status_row(state="stopped", cost={"reported": None, "estimated": None, "incomplete": False})
+    doc = made(row, None, [started()])
+    assert doc["cost"]["reported"] is None and doc["cost"]["estimated"] is None
+    assert doc["exit_code"] is None and doc["exit_reason"] is None
+    bare = made(status_row(state="stopped"), None, [started()])
+    assert bare["cost"] == {"reported": None, "estimated": None, "incomplete": None}
+
+
+def test_std_ac8_a_real_run_gives_the_cost_of_its_status_row(repo: Path) -> None:  # STD-AC8
+    from tempergraph.durability.status import row
+
+    assert go(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])).exit_code == 0
+    expected = row(state_root_path(repo), two_step(), "demo/T-1")["cost"]
+    assert doc_of(repo)["cost"]["reported"] == expected["reported"]
+
+
+# -- STD-AC10: scrubbed and clipped ---------------------------------------------------------------------------------
+
+
+def test_std_ac10_a_canary_in_a_blocker_a_question_and_an_evidence_line_is_in_no_part_of_the_model() -> None:  # STD-AC10
+    finding = {"criterion": "c1", "problem": f"leaked {CANARY}", "fix": f"rotate {CANARY}"}
+    ask = {"name": "q", "text": f"token {CANARY}?", "kind": "text", "choices": [CANARY], "required": True,
+           "default": CANARY, "answered": False}
+    p = payload(kind="input", blockers=[finding], questions=[ask])
+    recs = [started(), *attempt_records(), exited(3, "paused")]
+    recs[2]["evidence"] = f"saw {CANARY}"
+    doc = made(status_row(gate(kind="input")), interrupt(p), recs)
+    dump = json.dumps(doc, ensure_ascii=False)
+    assert CANARY not in dump and "CANARY0123456789" not in dump
+    assert doc["pause"]["blockers"] and doc["attempt"]["check"]["evidence"]
+
+
+def test_std_ac10_a_500_character_question_is_its_first_199_characters_and_an_ellipsis() -> None:  # STD-AC10
+    ask = {"name": "q", "text": "q" * 500, "kind": "text", "choices": [], "required": True, "default": None,
+           "answered": False}
+    doc = made(status_row(gate(kind="input")), interrupt(payload(kind="input", questions=[ask])),
+               [started(), exited(3, "paused")])
+    assert doc["pause"]["questions"][0]["text"] == "q" * 199 + "…"
+
+
+def test_std_ac10_a_300_character_resume_command_is_whole() -> None:  # STD-AC10
+    command = "tempergraph resume demo T-1 --decision proceed --reason other # " + "x" * 240
+    assert len(command) > 300 - 1
+    doc = made(status_row(gate(resume=command)), interrupt(payload(resume=command)), [started(), exited(3, "paused")])
+    assert doc["resume"] == [command]
+
+
+def test_the_builder_module_has_the_functions_the_verb_uses() -> None:
+    assert callable(stop_document.build) and callable(stop_document.assemble)
+    assert callable(stop_document.fit) and callable(stop_document.to_text) and callable(stop_document.to_json)
+
+
+# -- STD-AC11, STD-AC12, STD-AC13, STD-AC9: the two forms and the size bound ---------------------------------------
+
+BOUND = 4000
+ESCALATION_REASONS = ["judge_unresolved", "environmental", "outside_call", "same_session", "usage_limit",
+                      "retry_budget", "loop_budget", "repeated", "command_killed", "infrastructure"]
+
+
+def text_of(model: dict[str, Any]) -> str:
+    return stop_document.to_text(stop_document.fit(model))
+
+
+def long_findings(n: int, size: int) -> list[dict[str, Any]]:
+    return [{"criterion": f"c{i}", "place": f"f{i}.py:1", "problem": "p" * size, "fix": "f" * size} for i in range(n)]
+
+
+def long_questions(n: int, size: int) -> list[dict[str, Any]]:
+    return [{"name": f"q{i}", "text": "t" * size, "kind": "choice", "choices": ["a" * size, "b" * size],
+             "required": True, "default": "a" * size, "answered": False} for i in range(n)]
+
+
+def paused(p: dict[str, Any], kind: str = "escalation") -> dict[str, Any]:
+    return made(status_row(gate(kind=kind)), interrupt(p), [started(), exited(3, "paused")])
+
+
+def test_std_ac11_a_pause_of_each_escalation_reason_fits_4000_characters_also_with_20_long_blockers() -> None:  # STD-AC11
+    for reason in ESCALATION_REASONS:
+        for p in (payload(reason=reason), payload(reason=reason, blockers=long_findings(20, 1000)),
+                  payload(reason=reason, blockers=long_findings(20, 1000), blockers_left_out=5,
+                          tool_access=[{"name": "Read", "class": "outside_workspace", "path_class": "outside"}] * 20)):
+            assert len(text_of(paused(p))) <= BOUND, reason
+
+
+def test_std_ac11_a_budget_an_approval_an_event_wait_and_a_breakpoint_fit_4000_characters() -> None:  # STD-AC11
+    for kind in ("budget", "approval", "event", "breakpoint"):
+        p = payload(kind=kind, reason=kind, blockers=long_findings(20, 1000))
+        assert len(text_of(paused(p, kind))) <= BOUND, kind
+
+
+def test_std_ac11_an_ask_of_20_questions_of_500_characters_fits_4000_characters() -> None:  # STD-AC11
+    p = payload(kind="input", reason="input", decisions=["proceed", "stop"], questions=long_questions(20, 500))
+    assert len(text_of(paused(p, "input"))) <= BOUND
+
+
+def stopped_doc(reason: str, code: int, state: str = "stopped", **row: Any) -> dict[str, Any]:
+    recs = [started(), *attempt_records(failed=[f"c{i}" for i in range(300)]),
+            judged(statuses=[{"n": i, "id": f"c{i}", "status": "UNMET"} for i in range(300)]), exited(code, reason)]
+    recs[2]["evidence"] = "e" * 1000
+    return made(status_row(state=state, cost={"reported": 1.5, "estimated": 2.0, "incomplete": False}, **row), None,
+                recs)
+
+
+def test_std_ac12_a_thread_stopped_on_each_stop_kind_fits_4000_characters() -> None:  # STD-AC12
+    cases = [("person", 4, "stopped"), ("retry_budget", 5, "stopped"), ("loop_budget", 5, "stopped"),
+             ("infrastructure", 5, "stopped"), ("attempt_cap", 5, "stopped"), ("cost_cap", 5, "stopped"),
+             ("stopped_by_request", 4, "unfinished"), ("paused", 0, "finished")]
+    for reason, code, state in cases:
+        extra = {"next": ["review"], "resume": "tempergraph resume demo T-1"} if state == "unfinished" else {}
+        assert len(text_of(stopped_doc(reason, code, state, **extra))) <= BOUND, reason
+
+
+def test_std_ac12_a_lost_runner_fits_4000_characters() -> None:  # STD-AC12
+    recs = [started(), *attempt_records(failed=[f"c{i}" for i in range(400)])]
+    doc = made(status_row(state="unfinished", next=["review"], resume="tempergraph resume demo T-1"), None, recs)
+    assert doc["runner_lost"] is True and len(text_of(doc)) <= BOUND
+
+
+def test_std_ac13_25_blockers_of_which_the_gate_lists_20_count_every_item_shown_or_left_out() -> None:  # STD-AC13
+    model = stop_document.fit(paused(payload(blockers=long_findings(20, 1000), blockers_left_out=5)))
+    shown = len(model["pause"]["blockers"])
+    assert 0 < shown < 20 and model["left_out"]["blockers"] + shown == 25
+    last = stop_document.to_text(model).splitlines()[-1]
+    assert f"blockers {model['left_out']['blockers']}" in last and last.startswith("left out")
+
+
+def test_std_ac13_20_questions_of_500_characters_count_every_item_shown_or_left_out() -> None:  # STD-AC13
+    p = payload(kind="input", reason="input", decisions=["proceed", "stop"], questions=long_questions(20, 500))
+    model = stop_document.fit(paused(p, "input"))
+    shown = len(model["pause"]["questions"])
+    assert 0 < shown < 20 and model["left_out"]["questions"] + shown == 20
+    assert f"questions {model['left_out']['questions']}" in stop_document.to_text(model).splitlines()[-1]
+
+
+def test_std_ac13_blockers_and_tool_access_of_equal_size_are_left_out_in_turn_tool_access_first() -> None:  # STD-AC13
+    blockers = [{"criterion": "c", "problem": "p" * 170} for _ in range(12)]
+    access = [{"name": "N" * 150, "class": "outside_workspace"} for _ in range(12)]
+    model = stop_document.fit(paused(payload(blockers=blockers, tool_access=access)))
+    out = model["left_out"]
+    assert out.get("tool_access", 0) >= 1 and out.get("blockers", 0) >= 1
+    assert abs(out["tool_access"] - out["blockers"]) <= 1  # in turn, whichever list then takes most characters
+    assert len(stop_document.to_text(model)) <= BOUND
+
+
+def test_std_ac13_a_document_that_fits_has_no_left_out_entry_and_no_last_line() -> None:  # STD-AC13
+    model = stop_document.fit(paused(payload(blockers=FINDINGS)))
+    text = stop_document.to_text(model)
+    assert model["left_out"] == {} and "left out" not in text
+    assert len(text) < 1500
+
+
+def test_std_ac13_fitting_twice_changes_nothing() -> None:  # STD-AC13
+    once = stop_document.fit(paused(payload(blockers=long_findings(20, 1000))))
+    assert stop_document.fit(once) == once
+
+
+def test_std_ac9_the_json_of_a_pause_with_blockers_holds_every_fact_of_the_text_and_no_other() -> None:  # STD-AC9
+    p = payload(blockers=FINDINGS, blockers_left_out=3,
+                tool_access=[{"name": "Read", "class": "outside_workspace", "path_class": "outside"}],
+                guard={"reason": "outside_call", "tool": "Bash", "subagent": False})
+    check_same_facts(paused(p))
+
+
+def test_std_ac9_the_json_of_an_ask_holds_every_fact_of_the_text_and_no_other() -> None:  # STD-AC9
+    qs = [{"name": "env", "text": "Which?", "kind": "choice", "choices": ["staging", "prod"], "required": True,
+           "default": "staging", "answered": False},
+          {"name": "note", "text": "Any note?", "kind": "text", "choices": [], "required": False, "default": None,
+           "answered": False}]
+    model = paused(payload(kind="input", reason="input", decisions=["proceed", "stop"], questions=qs), "input")
+    check_same_facts(model)
+    text = stop_document.to_text(stop_document.fit(model))
+    for needle in ("env", "Which?", "staging", "prod", "note", "Any note?", "required", "optional"):
+        assert needle in text
+
+
+def test_std_ac9_the_json_of_a_cut_document_holds_the_same_left_out_counts_as_the_text() -> None:  # STD-AC9
+    check_same_facts(paused(payload(blockers=long_findings(20, 1000), blockers_left_out=5)))
+
+
+def check_same_facts(model: dict[str, Any]) -> None:
+    fitted = stop_document.fit(model)
+    text = stop_document.to_text(fitted)
+    doc = json.loads(stop_document.to_json(fitted))
+    assert next(iter(doc)) == "schema_version" and doc["schema_version"] == SCHEMA["stop"]
+    assert {k: v for k, v in doc.items() if k != "schema_version"} == fitted
+    leaves: list[Any] = []
+
+    def walk(v: Any) -> None:
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif v is not None and not isinstance(v, bool):
+            leaves.append(v)
+
+    walk({k: v for k, v in doc.items() if k != "schema_version"})
+    for leaf in leaves:
+        assert str(leaf) in text, leaf
+    for name, n in doc["left_out"].items():
+        assert f"{name} {n}" in text.splitlines()[-1]
+
+
+def test_std_ac9_a_running_thread_has_a_one_line_text_and_a_json_of_four_keys() -> None:  # STD-AC9
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "running"}
+    assert stop_document.to_text(stop_document.fit(model)).count("\n") <= 1
+    assert list(json.loads(stop_document.to_json(model))) == ["schema_version", "thread_id", "workflow", "state"]
+
+
+def test_std_ac9_a_fact_that_is_not_recorded_reads_not_recorded_and_an_attempt_without_records_says_so() -> None:  # STD-AC9
+    recs = [started(), rec("attempt_start", 5, unit="review", attempt=2, session_key="review.2.step",
+                           session_kind="step")]
+    text = stop_document.to_text(stop_document.fit(made(status_row(state="stopped"), None, recs)))
+    assert "not recorded" in text and "no check recorded" in text and "nothing was judged" in text
