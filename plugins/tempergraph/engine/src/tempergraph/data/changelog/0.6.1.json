@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.6.1",
+  "entries": [
+    {
+      "id": "E0.6.1-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the engine's suite fails when engine source copies a declared setting name",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the engine's checks change; no declaration or document changes"},
+      "proof": [],
+      "note": "The engine's suite fails when a string literal or an option of the engine's source equals a setting name that a package found declares, and names the file, the line and the setting (EWB-B2, EWB-B4)."
+    }
+  ]
+}

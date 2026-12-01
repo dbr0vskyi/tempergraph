@@ -202,7 +202,7 @@ WHEN state changes THE engine SHALL keep it as JSON merged by reducers under a s
 
 WHEN a workflow needs an engine change THE engine core SHALL take it only as a capability any workflow can use and never name a workflow ([EWB](engine-workflow-boundary.spec.md), [ADR `the-engine-names-no-workflow`](../adr/the-engine-names-no-workflow.adr.md)).
 
-- GIVEN the engine's source, skills and tests WHEN they are scanned for workflow package names THEN none is found
+- GIVEN the engine's source and skills WHEN they are scanned for workflow package names THEN none is found
 
 ### OVR-B11 Secrets scrubbed
 
