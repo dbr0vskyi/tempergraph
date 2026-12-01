@@ -92,5 +92,8 @@ We will keep every workflow outside the engine and let a workflow's request into
 
 ## Revisit when
 
-Issue #306 is closed
+Issue #308 is closed
+Issue #309 is closed
+Issue #310 is closed
+Issue #311 is closed
 A run finds in the engine's source an identifier that a package declares while the suite passes
