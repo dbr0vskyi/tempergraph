@@ -37,6 +37,7 @@ SCHEMA = {
     "catalog": 1,
     "diagram_model": 1,
     "detail": 1,
+    "stop": 1,
     "activity": 1,
     "store_manifest": 1,
     "settings": 1,
