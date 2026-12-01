@@ -212,7 +212,7 @@ WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--jso
 - SRV-AC16 (SRV-B10): The input of a proposer run for a cluster on `a` holds the kept observations of `a` from the runs its findings name, with their notes datamarked as untrusted, and holds no observation of another unit and none the citation check rejected
 - SRV-AC19 (SRV-B33): A fixture whose cap from the run share is under the estimate for its first target sets `cap_usd` at that estimate and starts that target's review, and the same fixture with a cap above that estimate sets `cap_usd` at that cap and selects the sessions SRV-B25 selects under it
 - SRV-AC20 (SRV-B33): A stable fixture whose day leaves less under SIL's daily cap than the estimate for its first target sets `cap_usd` at what the day leaves and starts no review
-- SRV-AC50 (SRV-B17): A 30 000-character prompt is in the view whole; one over the cap gives a view within it, marked, with `intent_cut` on `review_done`; a fitting one, none
+- SRV-AC50 (SRV-B17): A prompt that fits is held whole; one over the cap gives a view within it, marked, with `intent_cut` on `review_done`; a view that fits records none
 
 ## Open questions
 
