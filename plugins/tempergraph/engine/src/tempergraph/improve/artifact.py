@@ -276,7 +276,7 @@ def review_file(root: Path, workflow: str, task: str) -> Path:
 
 
 def _request(root: Path, workflow: str, task: str) -> str | None:
-    """The run's request as its local evidence record holds it (each input already clipped); None when unreadable."""
+    """The run's request as its local evidence record holds it, whole (ALN-B29); None when unreadable."""
     got = record.read_evidence(root, workflow, task).get("request")
     if isinstance(got, Mapping) and got:
         return "\n".join(str(v) for v in got.values())

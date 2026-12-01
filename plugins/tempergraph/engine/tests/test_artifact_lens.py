@@ -499,6 +499,19 @@ def test_aln_ac19_a_long_request_is_in_the_view_whole(tmp_path: Path) -> None:  
     assert not hasattr(artifact, "REQUEST_CHARS")
 
 
+def test_aln_ac19_the_request_a_run_records_reaches_the_view_whole_with_its_lines(tmp_path: Path) -> None:  # ALN-AC19 (ALN-B29), AC 2
+    from tempergraph.improve import record
+
+    root = tmp_path / ".tempergraph"
+    big = _request_of(400)  # over the 32,000 characters the evidence record once kept, on one line
+    record._write_private(record.evidence_path(root, "wf", "t1"),
+                          json.dumps(record.evidence({"request": {"inputs": {"request": big}}})))
+    got = artifact._request(root, "wf", "t1")
+    assert got == big
+    v = _view(root, request=got)
+    assert "401: LAST-REQUEST-MARKER" in v.text and v.request_cut is None
+
+
 def test_aln_ac19_a_request_is_whole_while_other_parts_can_still_give_way(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ALN-AC19 (ALN-B29, ALN-B28)
     root = tmp_path / ".tempergraph"

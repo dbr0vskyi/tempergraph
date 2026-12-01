@@ -173,12 +173,13 @@ def _write_private(path: Path, text: str) -> None:
 
 
 def evidence(values: Mapping[str, Any]) -> dict[str, Any]:
-    """Request, outputs and feedback, scrubbed and clipped; local only."""
+    """Request, outputs and feedback, scrubbed; local only. The request is whole and keeps its line breaks (the
+    artifact review cuts it only at its cap, ALN-B29); the other parts are clipped."""
     req = values.get("request") or {}
     fb = [str(v.get("text")) for v in (values.get("feedback") or {}).values() if isinstance(v, Mapping) and v.get("text")]
     fb += [str(r.get("text")) for r in (values.get("rulings") or {}).values() if isinstance(r, Mapping) and r.get("text")]
     return {"schema_version": 1,
-            "request": {k: clip(scrub(str(v)), EVIDENCE_CHARS) for k, v in (req.get("inputs") or {}).items()},
+            "request": {k: scrub(str(v)) for k, v in (req.get("inputs") or {}).items()},
             "artifacts": clip(scrub(json.dumps(values.get("artifacts") or {}, default=str)), EVIDENCE_CHARS),
             "values": clip(scrub(json.dumps(values.get("values") or {}, default=str)), EVIDENCE_CHARS),
             "feedback": [clip(scrub(t), 8000) for t in fb]}
