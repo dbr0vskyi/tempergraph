@@ -1,17 +1,20 @@
-"""The engine names no workflow setting (task AC 1, AC 2, AC 3; DUR-B11, DUR-B17, FIN-AC6, FIN-AC7).
-The fixture's setting is a made-up one (`tier`); the removed word is built from two pieces so that this file never
-holds it whole."""
+"""The engine names no workflow setting (task AC 1, AC 2, AC 3, AC 6, AC 7; EWB-B2 to EWB-B5; DUR-B11, DUR-B17,
+FIN-AC6, FIN-AC7). This file holds the one scan of EWB-B2: a string literal or an option of the engine's source that
+equals a setting a found package declares (`boundary_scan.scan`). No setting name is typed here: the names are read
+from the packages found. The fixture's setting is a made-up one (`tier`); the word the files of an earlier commit
+held is built from two pieces so that this file never holds it whole."""
 
 from __future__ import annotations
 
-import contextlib
 import json
+import re
+import subprocess
+import tarfile
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tempergraph.catalog import Catalog
 from tempergraph.contracts import SettingDecl
 from tempergraph.durability.status import status
 from tempergraph.run.finalize import FinalizerResult
@@ -19,11 +22,9 @@ from tempergraph.store.layout import state_root_path
 
 from . import boundary_scan
 from .conftest import hash_tree
-from .test_cli import cli
 from .test_finalizer_outcomes import happy, skips, spec_with
 from .test_run import go, records
 
-WORD = "deliv" + "ery"
 TIER = SettingDecl(kind="choice", default="a", choices=("a", "b"), meaning="A tier of the fixture")
 SRC = Path(__file__).resolve().parents[1] / "src"
 
@@ -36,27 +37,57 @@ def tier_spec(fn: Any) -> Any:
     return spec_with(fn, settings={"tier": TIER})
 
 
-def test_ac1_help_omits_the_option_and_the_option_is_refused(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    from tempergraph.cli.main import main
-
-    option = "--" + WORD
-    for verb in ("run", "resume"):
-        capsys.readouterr()
-        with contextlib.suppress(SystemExit):
-            main([verb, "--help"])
-        assert option not in capsys.readouterr().out, verb
-    catalog = Catalog(specs={"demo": tier_spec(skips)})
-    before = hash_tree(repo)
-    for argv in (("run", "demo", "notes", "--task-id", "X-1"), ("run", "demo", "notes", "--check"),
-                 ("resume", "demo", "X-1", "--decision", "proceed")):
-        code, _, _ = cli(repo, happy(), *argv, option, "a", catalog=catalog)
-        assert code == 2, argv
-    assert hash_tree(repo) == before
+PLUGINS = Path(__file__).resolve().parents[3]
+ENGINE = PLUGINS / "tempergraph"
 
 
-def test_ac1_no_python_file_under_src_holds_the_word() -> None:
-    found = [str(p) for p in SRC.rglob("*.py") if WORD in p.read_text(encoding="utf-8", errors="ignore").lower()]
-    assert found == []
+def declared_names() -> list[str]:
+    """Every setting name that a package found under `plugins` declares (EWB-B3)."""
+    names, failures = boundary_scan.declared(PLUGINS)
+    assert failures == [], failures
+    return sorted(names)
+
+
+def test_ewb_ac3_no_literal_or_option_of_the_engine_copies_a_setting_a_package_declares() -> None:
+    # EWB-AC3: the source folder and the options of the built command line, against the packages found
+    from tempergraph.cli import main as cli_main
+
+    got = boundary_scan.scan(SRC, PLUGINS, parser=cli_main._parser(), parser_site=cli_main._parser)
+    assert got == [], "\n".join(got)
+
+
+OLD_SETTING = "deliv" + "ery"  # the setting that the files of commit d99962eb held; the fixture package declares it
+OLD_COMMIT = "d99962eb"
+
+
+def test_ac7_the_engine_source_of_the_earlier_commit_reports_its_sites(tmp_path: Path) -> None:
+    # AC 7: run against the engine source of commit d99962eb, the scan reports the sites measured
+    root = PLUGINS.parent
+    probe = subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{OLD_COMMIT}^{{commit}}"],
+                           capture_output=True, check=False)
+    if probe.returncode != 0:
+        pytest.skip(f"commit {OLD_COMMIT} is not in this checkout; the fixture tests prove the hit and the pass")
+    archive = tmp_path / "old.tar"
+    subprocess.run(["git", "-C", str(root), "archive", "-o", str(archive), OLD_COMMIT,
+                    "plugins/tempergraph/engine/src"], check=True)
+    out = tmp_path / "old"
+    with tarfile.open(archive) as tar:
+        tar.extractall(out, filter="data")
+    src = out / "plugins" / "tempergraph" / "engine" / "src"
+    fixture_plugins = tmp_path / "plugins"
+    write_package(fixture_plugins, "alpha-flow", (OLD_SETTING,))
+    got = boundary_scan.scan(src, fixture_plugins)
+    kinds = {"literal": 0, "key": 0, "option": 0}
+    for line in got:
+        rel, number = line.split(": ")[0].rsplit(":", 1)
+        text = (src / rel).read_text(encoding="utf-8").splitlines()[int(number) - 1]
+        if f'"settings.{OLD_SETTING}"' in text:
+            kinds["key"] += 1
+        elif f'"--{OLD_SETTING}"' in text:
+            kinds["option"] += 1
+        else:
+            kinds["literal"] += 1
+    assert kinds == {"literal": 6, "key": 1, "option": 1}, got
 
 
 def test_ac2_status_carries_no_row_for_the_setting_and_keeps_the_finalizer_result(repo: Path) -> None:
@@ -71,7 +102,9 @@ def test_ac2_status_carries_no_row_for_the_setting_and_keeps_the_finalizer_resul
     for key in ("thread_id", "workflow", "state", "alive", "pending_gates", "log_path", "exit_code"):
         assert key in row, key
     assert row["finalizer"]["manual_steps"] == ["add a remote", "push the branch"]
-    assert WORD not in row and WORD not in json.dumps(row)
+    shown = json.dumps(row)
+    for name in declared_names():
+        assert name not in row and f'"{name}":' not in shown, name
 
 
 def test_ac3_fin_ac6_fin_ac7_a_finalizer_reads_its_setting_from_the_context(repo: Path) -> None:
@@ -82,8 +115,6 @@ def test_ac3_fin_ac6_fin_ac7_a_finalizer_reads_its_setting_from_the_context(repo
     assert reasons == {"F-1": "tier=b", "F-2": "tier=a"}
 
 
-PLUGINS = Path(__file__).resolve().parents[3]
-ENGINE = PLUGINS / "tempergraph"
 SKIP_DIRS = {"__pycache__", ".git", "node_modules", ".venv", ".mypy_cache", ".pytest_cache", ".ruff_cache", "build", "dist"}
 
 
@@ -109,17 +140,7 @@ def text_files(root: Path, skip: tuple[str, ...]) -> list[Path]:
     return out
 
 
-def test_ac1_no_file_under_src_holds_the_word_data_included() -> None:
-    found = []
-    for p in SRC.rglob("*"):
-        if p.is_file() and not generated(p.relative_to(SRC).parts) and WORD in p.read_text(encoding="utf-8", errors="ignore").lower():
-            found.append(str(p))
-    assert found == []
-
-
 def test_ac4_no_live_document_or_test_cites_a_removed_id() -> None:
-    import re
-
     pattern = re.compile(REMOVED_IDS)
     found = [str(p) for p in text_files(PLUGINS, ("plans", "tasks")) if pattern.search(p.read_text(encoding="utf-8", errors="ignore"))]
     assert found == []
@@ -132,15 +153,9 @@ def test_ac5_the_0_6_0_change_notes_hold_no_note_for_the_option_or_the_row() -> 
     assert doc["engine_version"] == "0.6.0"
     assert [e["id"] for e in doc["entries"]] == [f"E0.6.0-{n}" for n in range(1, 7)]
     for e in doc["entries"]:
-        assert WORD not in (e["subject"] + e["note"]).lower(), e["id"]
-
-
-def test_ac6_no_file_of_the_engine_plugin_names_the_setting() -> None:
-    import re
-
-    pattern = re.compile(r"--" + WORD + r"|settings\." + WORD + r"|[\"']" + WORD + r"[\"']")
-    found = [str(p) for p in text_files(ENGINE, ("plans", "tasks", "research")) if pattern.search(p.read_text(encoding="utf-8", errors="ignore"))]
-    assert found == []
+        for name in declared_names():
+            text = (e["subject"] + e["note"]).lower()
+            assert f"--{name}" not in text and f"settings.{name}" not in text, (e["id"], name)
 
 
 PACKAGE_CODE = '''from tempergraph.api import Gate, Setting, Step, Workflow, text
@@ -279,9 +294,3 @@ def test_ewb_ac6_a_package_that_cannot_be_loaded_fails_the_scan_and_names_it_and
     write_package(repaired, "gamma-flow", ("fixtureword",))
     got = boundary_scan.scan(src, repaired)
     assert len(got) == 1 and "fixtureword" in got[0] and "a.py:1" in got[0], got
-
-
-def test_ac10_the_tests_of_the_removed_row_and_option_are_gone() -> None:
-    tests = Path(__file__).resolve().parent
-    assert not (tests / "test_delivery_option.py").exists()
-    assert WORD not in (tests / "test_status_finalizer.py").read_text(encoding="utf-8").lower()

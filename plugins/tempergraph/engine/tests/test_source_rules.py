@@ -3,7 +3,7 @@
 - LangGraph is imported only by the compiler and durability packages (research `design-gap-review` U4, plan T1.1).
 - Process launches happen only at sanctioned sites (SEC-AC1).
 - No module outside the executor package imports a concrete executor (EXI-AC1).
-- No engine source file names a shipped workflow (WFM-AC4, OVR-B10).
+- No engine source file names a shipped workflow (EWB-AC2 owns the rule; WFM-AC4 and OVR-B10 link it).
 """
 
 from __future__ import annotations
@@ -112,6 +112,7 @@ def test_concrete_executors_only_in_executor_package() -> None:
 
 
 def test_engine_names_no_shipped_workflow() -> None:
+    # EWB-AC2: no engine source file names a package found in the repository or its workflow
     bad = []
     for name, path, _ in modules():
         text = path.read_text(encoding="utf-8").lower()
