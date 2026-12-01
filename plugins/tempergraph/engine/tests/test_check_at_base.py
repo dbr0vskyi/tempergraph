@@ -142,8 +142,8 @@ def test_a_run_at_the_base_is_reused_in_the_visit(base_repo: tuple[Path, str], t
     assert not other.run("git show HEAD:README.md", reuse=False, at_base=True).reused  # reuse is asked for
 
 
-def test_a_run_killed_at_the_limit_is_not_stored(base_repo: tuple[Path, str], tmp_path: Path) -> None:
-    # CHK-AC9: starts again after a run killed at the limit
+def test_a_run_killed_at_the_limit_is_recorded_and_never_reused(base_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CHK-AC9, KIL-AC3: starts again after a run killed at the limit, and each kill leaves its row
     repo, base = base_repo
     store = tmp_path / "runs.jsonl"
     cmd = "python -m timeit -n 1000000000 pass"
@@ -151,7 +151,8 @@ def test_a_run_killed_at_the_limit_is_not_stored(base_repo: tuple[Path, str], tm
         ctx = make(repo, tmp_path, base, store=store, base_dir=tmp_path / f"b{n}", tag=str(n))
         r = ctx.run(cmd, timeout_s=1, reuse=True, at_base=True)
         assert r.at_base and r.timed_out and not r.finished and not r.reused
-    assert not store.exists() or not store.read_text().strip()
+    rows = [json.loads(ln) for ln in store.read_text().splitlines()]
+    assert len(rows) == 2 and all(x["run"]["outcome"] == "killed" and x["at_base"] is True for x in rows)
 
 
 def test_a_workspace_key_never_matches_a_base_key(base_repo: tuple[Path, str], tmp_path: Path) -> None:

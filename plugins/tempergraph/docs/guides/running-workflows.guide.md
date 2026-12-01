@@ -67,7 +67,7 @@ tempergraph resume <workflow> <thread> --decision retry --feedback 'Keep the tab
 
 Add `--reason <word>` to say why you decided: one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other`. It is recorded on the decision's ledger row and counted in the findings of the improvement loop. A person may leave it out; an agent that decides at a pause (a gate, an ask or a wait) must give it, and the engine refuses its decision without one (exit 2, `reason_missing`, nothing changed). A breakpoint, a usage-limit resume and `--apply-deadline` need none.
 
-Use `--ruling` with your feedback when it should hold on every later attempt, not just the next one. Don't `proceed` after an infrastructure failure: nothing was judged. The same holds for `proceed` at a usage-limit pause (below).
+Use `--ruling` with your feedback when it should hold on every later attempt, not just the next one. Don't `proceed` after an infrastructure failure: nothing was judged. The same holds for `proceed` at a usage-limit pause (below). `retry` at a `command_killed` pause (below) starts no step session: it runs the killed commands alone, then the check.
 
 ### Questions, events and breakpoints
 
@@ -79,6 +79,7 @@ Some pauses are not about a failed gate. They show their kind in `tempergraph at
 | `event_wait` | A value from an outside system | `--decision event:<name>=<value>`. The step's own check decides; `proceed` is refused |
 | `breakpoint` | You asked for it | `--decision proceed` or `stop` |
 | `escalation`, reason `usage_limit` | The account's usage limit ended a session. Nothing was spent and nothing was judged. The pause gives the reset instant as `usage_limit_resets_at` (also in the `tempergraph status` row; null when none was reported) | `tempergraph resume <workflow> <thread>` with no `--decision`. It runs only the session the limit ended again, under the same attempt, before or after the reset |
+| `escalation`, reason `command_killed` | A command a gate's check ran passed its time limit and was killed. Nothing was judged. The pause names each command's prefix, folder, base or not, limit, seconds run and last finished duration, never its arguments | `retry` runs each killed command alone under the gate's limit, starts no step session, then runs the check; it is refused with exit 2 when `command_killed_retries` is spent. `proceed`, `back:<unit>` and `stop` act as at any escalation |
 
 ```sh
 tempergraph run <workflow> 'the request' --pause-before <step>   # stop before a step, with nothing spent on it

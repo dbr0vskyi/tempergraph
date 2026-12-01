@@ -136,6 +136,28 @@ def test_every_shipped_changelog_file_rises_as_its_entries_call_for() -> None:  
     assert rise_problems(changelog.releases()) == []
 
 
+def test_the_running_engine_versions_change_note_exists_and_its_rise_is_right() -> None:  # VER-AC18, AC 9
+    from tempergraph.constants import ENGINE_VERSION
+
+    found = [p for _, p in changelog.releases() if p.stem == ENGINE_VERSION]
+    assert len(found) == 1, f"no change note for {ENGINE_VERSION}"
+    entries = json.loads(found[0].read_text())["entries"]
+    assert entries
+    for e in entries:
+        assert changelog.entry_problems(e) == [], e["id"]
+    assert rise_problems(changelog.releases()) == []
+
+
+def test_a_change_note_adds_the_command_killed_pause_with_a_minor_rise() -> None:  # AC 9, VER-B32
+    found = []
+    for version, path in changelog.releases():
+        entries = json.loads(path.read_text())["entries"]
+        if any(e.get("kind") == "added" and "command_killed" in e.get("note", "") for e in entries):
+            found.append(version)
+    assert found, "no change note of kind added names command_killed"
+    assert any(v >= (0, 7, 0) for v in found)
+
+
 def test_a_breaking_entry_that_raises_only_the_patch_part_fails(tmp_path: Path) -> None:  # VER-AC18, AC 8
     files = scratch_changelog(tmp_path / "a", {"1.0.0": [{"kind": "changed", "breaking": False}],
                                                "1.0.1": [{"kind": "tightened", "breaking": True}]})
@@ -168,7 +190,7 @@ def test_a_correct_rise_passes_and_the_first_file_has_no_predecessor(tmp_path: P
 
 # -- AC 4, AC 6: the change notes of the packages and the monitor ------------------------------------------------
 
-NOTED = [("temperspec-tgraph", "0.5.0"), ("release-notes-tgraph", "0.1.1"), ("doc-refresh-tgraph", "0.1.1"),
+NOTED = [("temperspec-tgraph", "0.6.0"), ("release-notes-tgraph", "0.1.1"), ("doc-refresh-tgraph", "0.1.1"),
          ("tempergraph-monitor", "0.4.0")]
 PACKAGES = ["temperspec-tgraph", "release-notes-tgraph", "doc-refresh-tgraph"]
 

@@ -134,8 +134,14 @@ The component specs, each owning what follows its name:
 - [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records, skipped records and local evidence it leaves, and the verb that lists them.
 - [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: the view of a run's request, outcome statement, declared standard files, writers' prompts, gate criteria and diff, how it is scrubbed and cut to the input cap and which commits its diff is taken between.
 - [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names the cause of a cluster, the engine checks every citation without a model, and a local record keeps the result.
+- [engine-workflow-boundary.spec.md](engine-workflow-boundary.spec.md) EWB: what the engine may know of a workflow package, the identifiers it holds none of, and the approaches it follows and avoids when a workflow asks for a change.
+- [killed-commands.spec.md](killed-commands.spec.md) KIL: a command a gate's check ends at its time limit: its row in the thread's record of command runs, the pause it causes with the facts it shows, `retry` that runs it alone, and the counter that bounds those runs.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+
+## Depends on
+
+- `engine-workflow-boundary.spec.md`: the engine names no workflow and takes a need only as a capability any workflow can use (EWB-B2, EWB-B6)
 
 ## Behaviours
 
@@ -195,9 +201,9 @@ WHEN state changes THE engine SHALL keep it as JSON merged by reducers under a s
 
 ### OVR-B10 The engine names no workflow
 
-WHEN a workflow needs an engine change THE engine core SHALL take it only as a capability any workflow can use and never name a workflow ([WFM](workflow-model.spec.md), [ADR `the-engine-names-no-workflow`](../adr/the-engine-names-no-workflow.adr.md)).
+WHEN a workflow needs an engine change THE engine core SHALL take it only as a capability any workflow can use and never name a workflow ([EWB](engine-workflow-boundary.spec.md), [ADR `the-engine-names-no-workflow`](../adr/the-engine-names-no-workflow.adr.md)).
 
-- GIVEN the engine's source, skills and tests WHEN they are scanned for workflow package names THEN none is found
+- GIVEN the engine's source and skills WHEN they are scanned for workflow package names THEN none is found
 
 ### OVR-B11 Secrets scrubbed
 

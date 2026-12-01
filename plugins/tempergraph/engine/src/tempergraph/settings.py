@@ -201,6 +201,7 @@ CATALOG: dict[str, Entry] = {
     "on_budget_spent": Entry(STEP_SIDE, _choice("stop", "ask", "fallback"), "ask"),
     "approve": Entry(frozenset({"unit"}), _true),
     "infra_tries": Entry(RUN, _int(0, 10), 3),
+    "command_killed_retries": Entry(RUN, _int(0, 10), 2),
     "infra_backoff_max_s": Entry(RUN, _int(10, 300), 300),
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),

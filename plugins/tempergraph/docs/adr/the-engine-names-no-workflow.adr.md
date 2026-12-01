@@ -1,5 +1,7 @@
 # The engine names no workflow, and takes a workflow's request as a general capability
 
+The rules of this decision are now stated, as behaviours and acceptance criteria, in [engine-workflow-boundary.spec.md](../specs/engine-workflow-boundary.spec.md) (EWB). This record stays as it was accepted and holds the reasons.
+
 | | |
 |---|---|
 | Status | accepted |

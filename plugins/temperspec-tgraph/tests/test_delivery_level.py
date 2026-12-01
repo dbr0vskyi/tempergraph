@@ -410,14 +410,16 @@ def test_both_versions_and_their_change_notes_agree() -> None:  # AC 15
     import json
     import re
     engine = ENGINE_PLUGIN / "engine"
-    assert json.loads((ENGINE_PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"] == "0.6.0"
-    assert re.search(r'^version = "0\.6\.0"', (engine / "pyproject.toml").read_text(), re.M)
-    assert 'ENGINE_VERSION = "0.6.0"' in (engine / "src/tempergraph/constants.py").read_text()
     data = engine / "src/tempergraph/data"
-    assert json.loads((data / "release.json").read_text())["engine_version"] == "0.6.0"
+    version = json.loads((data / "release.json").read_text())["engine_version"]
+    assert json.loads((ENGINE_PLUGIN / ".claude-plugin" / "plugin.json").read_text())["version"] == version
+    assert re.search(rf'^version = "{re.escape(version)}"', (engine / "pyproject.toml").read_text(), re.M)
+    assert f'ENGINE_VERSION = "{version}"' in (engine / "src/tempergraph/constants.py").read_text()
+    assert (data / f"changelog/{version}.json").is_file()
     note = json.loads((data / "changelog/0.6.0.json").read_text())
     assert note["engine_version"] == "0.6.0"
     assert any(e["kind"] == "added" for e in note["entries"])
-    assert json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"] == "0.5.0"
+    current = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
+    assert (ROOT / f"changes/{current}.json").is_file()  # the package's version has its change notes
     pkg = json.loads((ROOT / "changes/0.5.0.json").read_text())
     assert pkg["version"] == "0.5.0" and pkg["entries"]

@@ -21,6 +21,7 @@ One versioned JSON document that describes a single thread in full: the declared
 
 - The one-row-per-thread status document: `durability-and-resume.spec.md`
 - The facts a pause carries and their bounds: `gate-and-human.spec.md`
+- The entries and lines of a pause for a command killed at its limit: `killed-commands.spec.md`
 
 ## Behaviours
 

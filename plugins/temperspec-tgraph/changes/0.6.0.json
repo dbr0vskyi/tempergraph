@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "version": "0.6.0",
+  "entries": [
+    {
+      "id": "E0.6.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code prompt keeps the plan's full verification commands to the preview",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a prompt of the package; no declaration, setting or stored document changes"},
+      "proof": [],
+      "note": "Steps 6 and 9 of `prompts/code.md`: the whole suite and the plan's full verification commands are not run as plain commands at any point of a code visit, a dry run or a diagnosis included; the preview is their only run, and a fix after it is checked with the failing test files alone before the preview is called once more (loop proposal `c5cd99849caf`, cluster `review_repeat:instruction_ignored` at unit `code`)."
+    },
+    {
+      "id": "E0.6.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the body of an accepted decision record is not edited",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a repository that installed the rule files takes the new rule with the `setup` skill's update; no record is changed by it"},
+      "proof": [],
+      "note": "`rules/decision.rule.md`: the body of an accepted record is not edited, also when a spec later states its rules; the record gains one pointer line under its title that names the spec, and a changed decision is a new record that replaces it."
+    }
+  ]
+}

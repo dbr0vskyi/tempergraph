@@ -208,6 +208,8 @@ from tempergraph.contracts import ViewSet  # noqa: E402
 from tempergraph.executors.standins import answer, standin  # noqa: E402
 from tempergraph.improve import artifact, params  # noqa: E402
 
+from .test_run import registry  # noqa: E402
+
 CRITERIA = [{"unit": "a", "id": "c1", "text": "the file is short"},
             {"unit": "a", "id": "c2", "text": "the file is polite"},
             {"unit": "b", "id": "c3", "text": "the goal is met"},
@@ -482,6 +484,109 @@ def test_aln_ac18_a_request_that_alone_is_over_the_cap_leaves_nothing_else_held(
     assert v.held == [] and v.prompts == {"u": None} and v.standards == {}
     assert v.left_out["prompts"] == ["u"] and v.left_out["standards"] == sorted(STANDARDS)
     assert v.left_out["diff"] == [d.path for d in _diffs()]
+
+
+def _request_of(lines: int, last: str = "LAST-REQUEST-MARKER") -> str:
+    return "\n".join(["r" * 99] * lines + [last])
+
+
+def test_aln_ac19_a_long_request_is_in_the_view_whole(tmp_path: Path) -> None:  # ALN-AC19 (ALN-B29)
+    root = tmp_path / ".tempergraph"
+    big = _request_of(300)
+    assert len(big) > 30_000
+    v = _view(root, request=big)
+    assert "301: LAST-REQUEST-MARKER" in v.text and v.request == big and v.request_cut is None
+    assert not hasattr(artifact, "REQUEST_CHARS")
+
+
+def test_aln_ac19_the_request_a_run_records_reaches_the_view_whole_with_its_lines(tmp_path: Path) -> None:  # ALN-AC19 (ALN-B29), AC 2
+    from tempergraph.improve import record
+
+    root = tmp_path / ".tempergraph"
+    big = _request_of(400)  # over the 32,000 characters the evidence record once kept, on one line
+    record._write_private(record.evidence_path(root, "wf", "t1"),
+                          json.dumps(record.evidence({"request": {"inputs": {"request": big}}})))
+    got = artifact._request(root, "wf", "t1")
+    assert got == big
+    v = _view(root, request=got)
+    assert "401: LAST-REQUEST-MARKER" in v.text and v.request_cut is None
+
+
+def test_aln_ac19_a_request_is_whole_while_other_parts_can_still_give_way(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ALN-AC19 (ALN-B29, ALN-B28)
+    root = tmp_path / ".tempergraph"
+    _cap(monkeypatch, 10_000)  # 40,000 characters: the request fits once the large diff file is out
+    big = _request_of(300)
+    diff = [gitmod.FileDiff("huge.txt", "added", tuple((i, "y" * 80) for i in range(1, 400))),
+            gitmod.FileDiff("small.txt", "added", ((1, "z"),))]
+    v = _view(root, request=big, diff=diff)
+    assert v.left_out["diff"] == ["huge.txt"] and v.request == big and v.request_cut is None
+    assert "LAST-REQUEST-MARKER" in v.text and len(v.text) <= 40_000 and [d.path for d in v.held] == ["small.txt"]
+
+
+def test_aln_ac19_a_request_alone_over_the_cap_is_cut_last_and_marked(tmp_path: Path) -> None:  # ALN-AC19 (ALN-B29)
+    root = tmp_path / ".tempergraph"
+    cap = int(params.value("review.max_input_tokens")) * 4
+    big = _request_of(3000)
+    v = _view(root, request=big, writers=["u"], prompts={"u": _text("hi")})
+    assert len(big) > cap and len(v.text) <= cap and "[cut here]" in v.text and "LAST-REQUEST-MARKER" not in v.text
+    assert v.request_cut is not None and v.request_cut["total"] == len(big)
+    assert 0 < v.request_cut["held"] < len(big) and v.request is not None and len(v.request) > v.request_cut["held"]
+    # every part the order of ALN-B28 names went first
+    assert v.held == [] and v.prompts == {"u": None} and v.standards == {}
+
+
+def test_aln_ac19_a_request_is_whole_at_the_smallest_cap_that_holds_the_view_and_cut_one_token_below(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ALN-AC19 (ALN-B29), AC 2
+    root = tmp_path / ".tempergraph"
+    big = _request_of(300)
+    n = len(_view(root, standards={}, diff=[], request=big).text)
+    tokens = -(-n // 4)  # the smallest whole number of tokens whose characters hold the view
+    _cap(monkeypatch, tokens)
+    v = _view(root, standards={}, diff=[], request=big)
+    assert v.request_cut is None and "LAST-REQUEST-MARKER" in v.text and v.request == big
+    _cap(monkeypatch, tokens - 1)
+    v = _view(root, standards={}, diff=[], request=big)
+    assert len(v.text) <= (tokens - 1) * 4 and "[cut here]" in v.text and "LAST-REQUEST-MARKER" not in v.text
+    assert v.request_cut is not None and v.request_cut["total"] == len(big)
+    assert 0 < v.request_cut["held"] < len(big)
+
+
+def _artifact_ticket(root: Path) -> dict[str, object]:
+    return {"state_root": str(root), "workflow": "wf", "task_id": "t1", "thread": "wf/t1", "executor": "claude",
+            "run_cost_usd": 100.0,
+            "artifact": {"mode_ok": True, "setting": "full", "criteria": [], "statement": "good"}}
+
+
+def _run_artifact(root: Path, monkeypatch: pytest.MonkeyPatch, request: str) -> dict[str, object]:
+    from tempergraph.improve import escape, review
+
+    monkeypatch.setattr(pr_later, "start_commit", lambda *a, **k: "base")
+    monkeypatch.setattr(pr_later, "end_commit", lambda *a, **k: "end")
+    monkeypatch.setattr(gitmod, "own_base", lambda *a, **k: "base")
+    monkeypatch.setattr(gitmod, "diff_added", lambda *a, **k: _diffs())
+    monkeypatch.setattr(artifact, "_request", lambda *a, **k: request)
+    monkeypatch.setattr(escape, "_writers", lambda *a, **k: [])
+    monkeypatch.setattr(review, "_run_digests", lambda *a, **k: [])
+    block = answer('```json\n{"observations": [], "none_found": true}\n```', session_id="rv")
+    out = artifact.run(_artifact_ticket(root), registry(standin("claude", judges=[block])), room=None,
+                       log=root / "loop.jsonl")
+    assert out["record"] == "artifact_review_done"
+    (rec,) = [json.loads(ln) for ln in (root / "loop.jsonl").read_text().splitlines()]
+    return rec
+
+
+def test_aln_ac19_the_cut_is_recorded_on_the_done_record_and_a_view_that_fits_records_none(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ALN-AC19 (ALN-B29)
+    root = tmp_path / ".tempergraph"
+    root.mkdir()
+    big = _request_of(3000)
+    done = _run_artifact(root, monkeypatch, big)
+    assert done["kind"] == "artifact_review_done" and done["request_cut"]["total"] == len(big)  # type: ignore[index]
+    assert 0 < done["request_cut"]["held"] < len(big)  # type: ignore[index]
+    (root / "loop.jsonl").unlink()
+    fits = _run_artifact(root, monkeypatch, _request_of(300))
+    assert fits["kind"] == "artifact_review_done" and "request_cut" not in fits
 
 
 # ALN-AC4: the reviewer and its answer.

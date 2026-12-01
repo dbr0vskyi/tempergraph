@@ -8,6 +8,7 @@ How the self-improvement loop reads what step and judge sessions actually did, f
 
 - `improvement-data.spec.md`: evidence stays on its machine (IMD-B10)
 - `local-observability-store.spec.md`: retention rule (LOS-B16)
+- `run-events.spec.md`: input summaries (EVT-B21)
 - `security.spec.md`: the publish boundary (SEC-B9); readers of session logs and review evidence (SEC-B10)
 
 ## Behaviours
@@ -95,7 +96,7 @@ WHEN a plan is made with `observe.raw = off` THE engine SHALL build the digest f
 
 ### SRV-B17 Condensed view
 
-WHEN a reviewer is to read a session THE engine SHALL build a view, never the raw stream, of a header (unit, attempt, kind, executor and alias, the unit's declared tools, skills and subagent types, its lessons digest, and for a judge its criteria ids and statements); the intent (a step's rendered prompt as sent, kept scrubbed at `evidence/prompts/<session_key>.txt`, or a judge's brief and criteria, clipped to 12 000 characters and marked where cut); one line per turn in the slice (`n`, assistant text clipped to 600 characters, each tool call as capability, tool name, input summary ([EVT-B21](run-events.spec.md)), `ok` or error class, output size, and for an error the last 400 characters of its output, other tool output left out); the session's digest fields; and for a retry the judge's blocker ids and fix lines it was given; all scrubbed ([SEC-B8](security.spec.md)), the untrusted parts datamarked and fenced by a random boundary token per review ([ADR `the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view`](../adr/the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view.adr.md)), and capped at `review.max_input_tokens` by dropping slices lowest priority first (audit, cost, then the other signals from the bottom), the plan saying so.
+WHEN a reviewer is to read a session THE engine SHALL build a view, never the raw stream, of a header (unit, attempt, kind, executor and alias, the unit's declared tools, skills and subagent types, its lessons digest, and for a judge its criteria ids and statements); the intent (a step's rendered prompt as sent, kept scrubbed at `evidence/prompts/<session_key>.txt`, or a judge's brief, held whole, cut to fit and marked only when the view without its turns is over the cap, `review_done` then holding `intent_cut` (held, total)); one line per turn in the slice (`n`, assistant text clipped to 600 characters, each tool call as capability, tool name, input summary ([EVT-B21](run-events.spec.md)), `ok` or error class, output size, and for an error the last 400 characters of its output, other tool output left out); the session's digest fields; and for a retry the judge's blocker ids and fix lines it was given; all scrubbed ([SEC-B8](security.spec.md)), the untrusted parts datamarked and fenced by a random boundary token per review ([ADR](../adr/the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view.adr.md)), and capped at `review.max_input_tokens` by dropping slices lowest priority first (audit, cost, then the other signals from the bottom), the plan saying so.
 
 - GIVEN a view over the token cap WHEN built THEN audit slices are dropped first and the plan says so
 
@@ -211,6 +212,7 @@ WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--jso
 - SRV-AC16 (SRV-B10): The input of a proposer run for a cluster on `a` holds the kept observations of `a` from the runs its findings name, with their notes datamarked as untrusted, and holds no observation of another unit and none the citation check rejected
 - SRV-AC19 (SRV-B33): A fixture whose cap from the run share is under the estimate for its first target sets `cap_usd` at that estimate and starts that target's review, and the same fixture with a cap above that estimate sets `cap_usd` at that cap and selects the sessions SRV-B25 selects under it
 - SRV-AC20 (SRV-B33): A stable fixture whose day leaves less under SIL's daily cap than the estimate for its first target sets `cap_usd` at what the day leaves and starts no review
+- SRV-AC50 (SRV-B17): A prompt that fits is held whole; one over the cap gives a view within it, marked, with `intent_cut` on `review_done`; a view that fits records none
 
 ## Open questions
 

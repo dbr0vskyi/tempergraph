@@ -43,9 +43,10 @@ def prompt_path(root: Path, workflow: str, task_id: str, session_key: str) -> Pa
 
 
 def write_prompt(root: Path, workflow: str, task_id: str, session_key: str, text: str) -> None:
-    """A step session's rendered prompt, scrubbed, local only: the session review's intent (SRV-B17)."""
+    """A step session's rendered prompt, scrubbed, whole and with its line breaks, local only: the session
+    review's intent (SRV-B17)."""
     with contextlib.suppress(OSError):  # OVR-B4
-        _write_private(prompt_path(root, workflow, task_id, session_key), clip(scrub(text), EVIDENCE_CHARS))
+        _write_private(prompt_path(root, workflow, task_id, session_key), scrub(text))
 
 
 def read_prompt(root: Path, workflow: str, task_id: str, session_key: str) -> str:
@@ -69,7 +70,7 @@ def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
                 brief = split_judge_file(load_text(spec, TextRef(path=j.file)))[1] or brief
         out[name] = {"tools": list(u.step.tools) if u.step else [],
                      "criteria": [{"id": c.id, "text": c.text} for c in u.gate.criteria],
-                     "brief": clip(brief, 4000)}
+                     "brief": scrub(brief)}  # whole: the session view cuts it only at its cap (SRV-B17)
     return out
 def read_evidence(root: Path, workflow: str, task_id: str) -> dict[str, Any]:
     """A run's local evidence record, or {} when absent or unreadable (the proposer's reading set, PRP-B23)."""
@@ -172,12 +173,13 @@ def _write_private(path: Path, text: str) -> None:
 
 
 def evidence(values: Mapping[str, Any]) -> dict[str, Any]:
-    """Request, outputs and feedback, scrubbed and clipped; local only."""
+    """Request, outputs and feedback, scrubbed; local only. The request is whole and keeps its line breaks (the
+    artifact review cuts it only at its cap, ALN-B29); the other parts are clipped."""
     req = values.get("request") or {}
     fb = [str(v.get("text")) for v in (values.get("feedback") or {}).values() if isinstance(v, Mapping) and v.get("text")]
     fb += [str(r.get("text")) for r in (values.get("rulings") or {}).values() if isinstance(r, Mapping) and r.get("text")]
     return {"schema_version": 1,
-            "request": {k: clip(scrub(str(v)), EVIDENCE_CHARS) for k, v in (req.get("inputs") or {}).items()},
+            "request": {k: scrub(str(v)) for k, v in (req.get("inputs") or {}).items()},
             "artifacts": clip(scrub(json.dumps(values.get("artifacts") or {}, default=str)), EVIDENCE_CHARS),
             "values": clip(scrub(json.dumps(values.get("values") or {}, default=str)), EVIDENCE_CHARS),
             "feedback": [clip(scrub(t), 8000) for t in fb]}
