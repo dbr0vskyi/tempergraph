@@ -1,26 +1,21 @@
 # Order of the next runs
 
-## Top of the queue (2026-12-01)
+## Top of the queue (2026-12-01, second round of owner decisions)
 
-State, rules and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189, standard lane). `i304` (#304) has finished at 18.53 USD, pushed and not landed: it is next to land (it started on the quick path, left it on the 200-line total and went through the standard path). Two runs at most; after `i189b` lands, two standard runs that share no files.
+State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189, second code visit after one return from review). `i304` (#304) has finished, pushed and not landed: it is next to land. Two runs at most; after `i189b` lands, two standard runs that share no files.
 
-After the live pair, in order:
-1. `i300` (#300, P0 security) beside `i307a` (#307).
-2. After `i189b` lands: `i189c-previews.md` (#189, the preview slice, ready), then `r3-suite-reuse.md` (draft, 2 owner questions left).
-3. `i303`.
-4. `i301a`.
-5. `i283`.
-6. `i228a`.
-7. `i83b`, `i83c`.
-8. Lane work, in this order: `r6-lane-setting.md` (#318, ready), `r4-code-mode.md` (#317, ready), `r2-quick-limits.md` (ready), `r5-quick-escalation.md` (#83, reworked, one point to confirm, not blocking), `r1-discovery.md` (#316, draft).
-9. `i296`, `i256`, `i211a`, `i280`, then `i277c-cost-signal.md` (#277, ready; after `i280`), `i203b`, `i282`, `i255b`, `i196c`.
-10. `i295b` (#295, reworked, ready): not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
+Order: live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → #134 (to draft) → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316).
+
+- #134 (discovery retries) is first after the security fix `i300`: the next session drafts it small, in the need and proposed-design form, and runs it.
+- `i301b` (to draft, #301): the friction judge with read tools, after `i301a`.
+- `r3-suite-reuse.md` is ready (its two open questions were taken by default).
+- `r1-discovery.md` (#316) is parked until #134 is dealt with; then re-measure.
+- `i295b`: not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
+- Before the stage 7 pull request: restore decision record `the-engine-names-no-workflow` on the trunk; apply loop proposal `c5cd99849caf` (both in the hand-over's first steps).
 
 Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
 
-The owner answered 7 open decisions on 2026-12-01 (list: `batch-queue/HANDOVER.md`, "Decided 2026-12-01"). Drafts that still wait and are not launched: `r1-discovery.md` (#316, the owner asked for an elaboration first) and `r3-suite-reuse.md` (2 questions left).
-
-To draft, high first: #134 (discovery form retries, 86 USD of history); #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
+To draft, high first: #134; `i301b`; #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
 
 ## Top of the queue (2026-11-30, after the stage 6 merge): the engine/workflow boundary
 

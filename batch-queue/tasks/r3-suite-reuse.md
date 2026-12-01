@@ -1,6 +1,6 @@
 A verification command that passed at the code gate is not started again at the outcome gate when only the run's notes changed since, generated files are in place before it runs, and each command a check starts has a time limit of its own (issue: #189)
 
-DRAFT, waits on two owner decisions (questions at the end). Owner decision of 2026-12-01 (recorded on #189): a check may name paths that do not count for the reuse key; this widens decision record `a-stored-command-run-is-keyed-on-the-trees-content`, and the record is amended in the same change (criterion 1). The preview slice of #189 is drafted first and runs before this request: `i189c-previews.md`.
+Ready (2026-12-01): the two open questions are taken by default, see the end; the owner may overrule. Owner decision of 2026-12-01 (recorded on #189): a check may name paths that do not count for the reuse key; this widens decision record `a-stored-command-run-is-keyed-on-the-trees-content`, and the record is amended in the same change (criterion 1). The preview slice of #189 is drafted first and runs before this request: `i189c-previews.md`.
 
 It follows the live run on #189 slice 2 (`i189b.md`: a killed command is recorded and run alone after a person's `retry`) and must not start before that run has merged: it edits the same engine files and takes the limit that `i189b` lists under later slices. It also serves #83 (the lane's full-suite rule stays in `i83c.md`), #312 (a run must not weaken its own verification) and #313 point 2. Area: the engine (`plugins/tempergraph`), stated without any workflow, and the package `plugins/temperspec-tgraph`, which uses it. Two slices are natural, engine first; one run may take both if its plan holds them apart.
 
@@ -64,7 +64,7 @@ Measure after, against the figures above: full-suite starts per code visit (2.8)
 
 Trial without code: none by a setting (the gate's limit is fixed in the package). The replay above (16 outcome repeats classed by what changed) is the trial of criteria 5 and 7.
 
-Owner questions before this is ready:
+Taken by default on 2026-12-01 (the owner did not answer; the owner may overrule):
 
-1. Regeneration before the code gate's commands, or after as today with failures in generated files sent to it (#313 point 2)?
-2. The limit per command: a fixed number for now (the suite needs up to 1,780 s here), or only from recorded durations (owner's decision of 2026-11-26 on #189)?
+1. Regeneration runs before the code gate's commands (criterion 7), not after as today.
+2. The time limit is per command (criterion 2), a fixed number for now; a limit from recorded durations stays a later slice.

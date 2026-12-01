@@ -1,3 +1,5 @@
+PARKED 2026-12-01: after #134
+
 A run whose gaps are all findable edits of existing specs starts no writing session of discovery, keeps its hand-off, and has its spec edit checked like any other (issue: #316)
 
 Draft of 2026-12-01, not yet ordered. Package only (`plugins/temperspec-tgraph`); no engine change. The lane analysis of 44 runs put discovery and its reading at 55% of all spend, with 42 of 44 runs on the full discovery. This request makes the cost of discovery follow the gaps for the runs whose gaps need no design, and keeps the full discovery for every other run.

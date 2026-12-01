@@ -4,10 +4,14 @@ Start a new session per batch: the context stays small and the plugin skills loa
 
 ## First steps
 
-1. Read this file, then the top section of `batch-queue/NEXT-ORDER.md`.
-2. Check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed. If not, stop and tell the owner.
-3. Run the stop report on the live thread: `why.sh temperspec/i189b`. `temperspec/i304` has finished and is next to land (`after.sh temperspec/i304`).
-4. Invoke the `tempergraph:operate` skill before answering any pause.
+Read this file and the top of `batch-queue/NEXT-ORDER.md`; check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed (if not, stop and tell the owner); invoke `tempergraph:operate` before answering any pause. Then, in order:
+
+1. Stop report on the live thread: `why.sh temperspec/i189b`.
+2. Digest and land `i304` (#304) with the review (`after.sh temperspec/i304`), release it, open the stage 7 pull request as a draft.
+3. High priority, before the stage 7 pull request: restore decision record `the-engine-names-no-workflow` on the trunk. Take the original body from before merge af1bb787 (`git show af1bb787^:<path>`); add only a pointer to `engine-workflow-boundary.spec.md` in the form the rules allow (or a new record that supersedes, if the rules require that); keep `CLAUDE.md` true; correct the engine docs README wording that says a record "is amended" when a spec takes over; add to `plugins/temperspec-tgraph/rules/decision.rule.md` the rule "an accepted record's body is not edited" if it lacks it (#306).
+4. Apply loop proposal `c5cd99849caf` (approved; branch `improve/c5cd99849caf`, a two-line edit of `plugins/temperspec-tgraph/prompts/code.md`, verdict PROCEED, cluster `review_repeat:instruction_ignored` at unit `code`, 29 runs). Normal path: the engine's own apply verb if one exists (`tempergraph improve --help`), else a merge into the trunk with the package's version rules and stamp. Then measure hand-run full suites in the next 5 runs against the 29-run base (#279).
+5. When `i189b` lands: `i189c` (previews), then `i300` beside `i307a`.
+6. Draft (small, need and proposed-design form) and run #134; then the rest of the order.
 
 ## State on 2026-12-01
 
@@ -19,14 +23,12 @@ Start a new session per batch: the context stays small and the plugin skills loa
 
 ## Live runs
 
-Read with `tempergraph status temperspec/<id>` at 2026-12-01T10:59Z:
+| Thread | Issue | State | Cost |
+|---|---|---|---|
+| `temperspec/i189b` | #189, claimed | running: second code visit after one return from review | 22.21 USD at 2026-12-01T12:20Z |
+| `temperspec/i304` | #304, claimed | finished, pushed, not landed | 18.53 USD |
 
-| Thread | Issue | State | Unit | Cost | Sessions |
-|---|---|---|---|---|---|
-| `temperspec/i189b` | #189, claimed | running | `discovery` (visit 1) | 3.50 USD | 24 |
-| `temperspec/i304` | #304, claimed | finished, pushed, not landed | | 18.53 USD | 33 |
-
-- `i304` finished at 18.53 USD with no pause: it started on the quick path, left it on the 200-line total after 1.66 USD of code, and went through discovery (11.76 USD, 2 retries), one return from code to plan and one from the review to code. Its branch is pushed and not landed: it is next to land (with the review, never by hand). Evidence and what it changes for the quick lane: #83 and `tasks/r5-quick-escalation.md`.
+- `i304` left the quick path on the 200-line total and went through discovery (11.76 USD, 2 retries). Evidence: #83, `tasks/r5-quick-escalation.md`.
 - Both were launched with `--worktree --worktree-base head --carry --as-agent --set run.attempt_cap=30 --set settings.delivery=push`.
 
 ## Operating loop
@@ -68,32 +70,14 @@ The tools are in the tools folder `tg-runs`, outside the repository. `OPERATING.
 
 ## Queue order
 
-After the live pair:
+live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → #134 (to draft) → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316).
 
-1. `i300` (#300, P0 security) beside `i307a` (#307).
-2. After `i189b` lands: `i189c-previews.md` (#189, the preview slice, ready), then `r3-suite-reuse.md` (draft, 2 owner questions left).
-3. `i303`.
-4. `i301a`.
-5. `i283`.
-6. `i228a`.
-7. `i83b`, `i83c`.
-8. Lane work, in this order: `r6-lane-setting.md` (#318, ready), `r4-code-mode.md` (#317, ready), `r2-quick-limits.md` (ready), `r5-quick-escalation.md` (#83, reworked, one point to confirm, not blocking), `r1-discovery.md` (#316, draft: the owner asked for an elaboration first).
-9. `i296`, `i256`, `i211a`, `i280`, then `i277c-cost-signal.md` (#277, ready; after `i280`), `i203b`, `i282`, `i255b`, `i196c`.
-10. `i295b` (#295, reworked to the need and proposed-design form, ready): not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
-
-Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
-
-To draft:
-
-- #134, discovery form retries: 86 USD of history, worth more than all lane changes.
-- #312 with suite reuse.
-- #287.
-- #314.
-- #302.
-- #278 slice 2.
-- An issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
-
-Shared-file limits per request: `batch-queue/NEXT-ORDER.md` ("Must not run beside").
+- #134 (discovery form retries, 86 USD of history) runs right after the security fix `i300`.
+- `i301b` (to draft, #301 slice): the friction judge gets read tools held to its run's reading folder and the package folder (not engine source), the pause facts (blockers, feedback, reason word, wait), a citation and a "cannot tell" option per answer (uncited answers do not count toward filing) and a money cap. Scrubbed blocker and feedback text may reach it: SIL-B37 is changed in that slice. Until then the metadata-only judge keeps running but does not file. Research: `research/friction-judge-tools.md` in the tools folder.
+- `i295b`: not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
+- Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
+- To draft after #134 and `i301b`: #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
+- Shared-file limits per request: `batch-queue/NEXT-ORDER.md` ("Must not run beside").
 
 ## Rules
 
@@ -109,19 +93,22 @@ Shared-file limits per request: `batch-queue/NEXT-ORDER.md` ("Must not run besid
 10. The filing hold of the loop stays. Never restore the held outbox files.
 11. GitHub privacy: ids, enums, numbers, commit hashes, repository paths, tool names and versions only. No home paths, user names, prompt text, model output or tokens.
 12. Loop check after each run: what the loop saw against what it missed.
+13. A run's edit to the body of an accepted decision record is a defect: restore it at landing; pointer or superseding record only.
 
 ## Open owner decisions
 
 | Decision | Blocks |
 |---|---|
-| #316 proportional discovery: build for 2 to 4 qualifying runs, widen, or drop; may a non-discovery step write behaviours, given decision record `short-discovery-visit`. The owner asked for an elaboration first | #316, `r1-discovery.md` |
-| Suite reuse: regeneration before the code gate's commands or after as today; the limit per command fixed or only from recorded durations | `r3-suite-reuse.md` |
-| To confirm, not blocking: a return visit to triage whose every gap row is covered by a spec takes the short discovery arm by today's rule | `r5-quick-escalation.md` |
-| The reach of the friction judge | `i300` |
-| The disposition of proposal `c5cd99849caf` | #279 |
-| The text fields of the stats branch | the stats branch |
-| Suspected duplicates: #114, #117, #156, #166, #79, #129; and #173, #39 | issue hygiene |
+| Friction judge: the amount of the money cap; every final exit or only paused segments; who marks a filed finding actionable or noise | `i301b` (draft with 0.25 USD as the default) |
+| Suspected duplicates: #114, #117, #79, #129; and #173, #39 | issue hygiene |
 | Closing #271 and #281 | issue hygiene |
+
+## Taken by default, owner may overrule
+
+- Suite reuse (`r3-suite-reuse.md`, now ready): regeneration runs before the code gate's commands; the time limit is per command.
+- Carry-forward (`r5-quick-escalation.md`): a return visit whose gap rows are all covered takes the existing short discovery arm.
+- The text fields of the stats branch stay held.
+- #156 and #166: verify the unverified fixture criterion of #156, then close both as completed if they hold.
 
 ## Decided 2026-12-01
 
@@ -137,8 +124,18 @@ Each is recorded on its issue as an "Owner decision of 2026-12-01" section and w
 | Suite reuse: a check may name paths outside the reuse key; decision record `a-stored-command-run-is-keyed-on-the-trees-content` is amended in the same change. The preview slice of #189 goes first | `r3-suite-reuse.md`; `i189c-previews.md` (new, ready, after `i189b`) |
 | `status` shows declared settings and the end step's result at every outcome only for a stated benefit: both kept as proposed design with the reader named | `i295b` (#295), reworked, ready |
 
+Second round, same day:
+
+| Decision | Where |
+|---|---|
+| #316 proportional discovery is parked and stays P1 until discovery's retries (#134) are dealt with; then re-measure. The rule matches 2 to 4 of 42 runs (26 to 37 USD of 935); discovery retries cost 86 USD on the same history | `r1-discovery.md`, parked |
+| #134 discovery retries is first: drafted and run right after `i300` | #134, to draft |
+| Loop proposal `c5cd99849caf` is approved: apply it, then measure over 5 runs | first step 4, #279 |
+| Accepted decision record `the-engine-names-no-workflow` must not be rewritten: restore its body, pointer or superseding record only | first step 3, #306, rule 13 |
+| Friction judge gets tools: tool-less interim in `i300`, then `i301b` after `i301a` | `i300.md`, `i301b` (to draft), #300, #301 |
+
 ## Pointers
 
-- Tools folder: research notes `research/r1` to `r6`, `lane-analysis-2026-12-01.txt`, `orchestrator-usage-2026-12-01.txt`.
+- Tools folder: research notes `research/r1` to `r6`, `research/friction-judge-tools.md`, `lane-analysis-2026-12-01.txt`, `orchestrator-usage-2026-12-01.txt`.
 - Issues filed on 2026-11-30 and 2026-12-01: #306 to #322.
 - Evidence added on 2026-12-01 to #83 (twice: the lane measure, then the finished run `i304`), #189, #255, #257, #272.
