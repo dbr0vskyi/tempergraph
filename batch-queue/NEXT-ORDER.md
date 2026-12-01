@@ -1,5 +1,22 @@
 # Order of the next runs
 
+## Top of the queue (2026-12-01)
+
+State, rules and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189, standard lane) and `i304` (#304, quick lane). One standard run plus one quick-lane run until `i189b` lands, then two standard runs that share no files.
+
+After the live pair, in order:
+1. `i300` beside `i307a`.
+2. `i303`.
+3. `i301a`.
+4. `i283`.
+5. `i228a`.
+6. `i83b`, `i83c`.
+7. `i296`, `i256`.
+8. `i211a`, `i280`.
+9. `i203b`, `i282`, `i255b`, `i196c`.
+
+To draft, high first: discovery proportional to the gaps (#316) with #134; #312 with #189; #287; #314; `i295b` rework; #302; #278 slice 2.
+
 ## Top of the queue (2026-11-30, after the stage 6 merge): the engine/workflow boundary
 
 Owner's direction: the boundary between the engine and a workflow is stated as an engine spec that runs read, and a run asks the owner when a criterion contradicts it. These run before everything listed below.
