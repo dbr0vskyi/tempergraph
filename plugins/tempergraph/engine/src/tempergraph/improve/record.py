@@ -43,9 +43,10 @@ def prompt_path(root: Path, workflow: str, task_id: str, session_key: str) -> Pa
 
 
 def write_prompt(root: Path, workflow: str, task_id: str, session_key: str, text: str) -> None:
-    """A step session's rendered prompt, scrubbed, local only: the session review's intent (SRV-B17)."""
+    """A step session's rendered prompt, scrubbed, whole and with its line breaks, local only: the session
+    review's intent (SRV-B17)."""
     with contextlib.suppress(OSError):  # OVR-B4
-        _write_private(prompt_path(root, workflow, task_id, session_key), clip(scrub(text), EVIDENCE_CHARS))
+        _write_private(prompt_path(root, workflow, task_id, session_key), scrub(text))
 
 
 def read_prompt(root: Path, workflow: str, task_id: str, session_key: str) -> str:

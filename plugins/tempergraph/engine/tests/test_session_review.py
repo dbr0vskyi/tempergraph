@@ -15,7 +15,7 @@ from tempergraph.contracts import InfraCause, SessionResult, ViewSet
 from tempergraph.executors.claude import judge_argv
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, digest, review
-from tempergraph.improve.record import judged_units, prompt_path, write_prompt
+from tempergraph.improve.record import judged_units, write_prompt
 from tempergraph.store.layout import home_path, run_dir
 
 from .fixtures.workflows import two_step
@@ -645,10 +645,8 @@ def test_dry_run_spends_nothing(tmp_path: Path) -> None:
 
 
 def _put_prompt(root: Path, task: str, prompt: str) -> None:
-    """The step's prompt as the evidence folder holds it, with no clip: `write_prompt` clips what a run stores."""
-    path = prompt_path(root, "demo", task, "draft.1.step")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(prompt, encoding="utf-8")
+    """The step's prompt as a run stores it: through `write_prompt`, the one writer of the evidence folder's prompts."""
+    write_prompt(root, "demo", task, "draft.1.step", prompt)
 
 
 def _intent_view(root: Path, task: str, prompt: str) -> tuple[str, list[int], dict[str, int] | None]:
@@ -667,10 +665,11 @@ def _cap_tokens(monkeypatch: pytest.MonkeyPatch, tokens: int) -> None:
 
 
 def test_srv_ac50_a_long_prompt_is_in_the_view_whole(tmp_path: Path) -> None:  # SRV-AC50 (SRV-B17), AC 1
-    prompt = "\n".join(["p" * 99] * 300 + ["LAST-LINE-MARKER"])
-    assert len(prompt) > 30_000
+    prompt = "\n".join(["p" * 99] * 400 + ["LAST-LINE-MARKER"])
+    assert len(prompt) > 40_000
     text, _, cut = _intent_view(tmp_path, "L-1", prompt)
     assert "LAST-LINE-MARKER" in text and "[intent cut here]" not in text and cut is None
+    assert text.count("^" + "p" * 99 + "\n") == 400  # the stored prompt keeps its lines; none is joined or clipped
     assert not hasattr(review, "INTENT_CHARS")
 
 
