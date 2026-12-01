@@ -5,6 +5,7 @@ tests run offline on stand-in executors, as the engine's suite does (AC 8)."""
 from __future__ import annotations
 
 import dataclasses
+import inspect
 import json
 from pathlib import Path
 from typing import Any
@@ -39,7 +40,8 @@ def made_up_package(parent: Path) -> Path:
     from tempergraph.author.blueprint import outcome_digest
 
     root = minimal_package(parent, PACKAGE)
-    renames = {"draft": "sketch", "notes.md": "plan-file.md", '"notes"': '"plan-file"', "release-notes": PACKAGE}
+    default = str(inspect.signature(minimal_package).parameters["name"].default)  # the fixture's own name, read from it
+    renames = {"draft": "sketch", "notes.md": "plan-file.md", '"notes"': '"plan-file"', default: PACKAGE}
     for path in sorted(root.rglob("*"), key=lambda p: -len(p.parts)):
         if path.is_file():
             text = path.read_text(encoding="utf-8")
