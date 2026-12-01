@@ -180,7 +180,7 @@ def test_a_correct_rise_passes_and_the_first_file_has_no_predecessor(tmp_path: P
 
 # -- AC 4, AC 6: the change notes of the packages and the monitor ------------------------------------------------
 
-NOTED = [("temperspec-tgraph", "0.5.0"), ("release-notes-tgraph", "0.1.1"), ("doc-refresh-tgraph", "0.1.1"),
+NOTED = [("temperspec-tgraph", "0.6.0"), ("release-notes-tgraph", "0.1.1"), ("doc-refresh-tgraph", "0.1.1"),
          ("tempergraph-monitor", "0.4.0")]
 PACKAGES = ["temperspec-tgraph", "release-notes-tgraph", "doc-refresh-tgraph"]
 
