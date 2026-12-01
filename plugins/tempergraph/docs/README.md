@@ -40,7 +40,7 @@ Every SDD artifact carries its type in a double suffix, `<name>.<type>.md`, so a
 
 ## Truth ranking
 
-Acceptance criteria rank above specs and decision records, then plans, then code. Where a spec and a decision record disagree, the spec's acceptance criteria win and the record is amended.
+Acceptance criteria rank above specs and decision records, then plans, then code. Where a spec and a decision record disagree, the spec's acceptance criteria win. An accepted record stays as written: it gains one pointer line under its title that names the spec, or a new record supersedes it.
 
 ## Naming
 
@@ -67,6 +67,7 @@ Taken from temperspec's decision-record rule:
 - Header: status (`proposed`, `accepted`, `rejected`, `deprecated`, `superseded`), date, authors, supersedes.
 - Sections, in reasoning order: **Context**, **Current state** (every sentence cites a path, a link or an id), **Forces** (constraints first, each with its source), **Options considered** (how each works, its pros and cons against the forces), **Decision** ("We will …"), **Decision rationale** (answers every force by its id), **Consequences**, **Risks** (each with what limits it and how it is noticed), **Assumptions** (each with how to check it and its cost if wrong) and **Revisit when** (an observable event or measurement). The full form is temperspec's [`decision.rule.md`](../../temperspec-tgraph/rules/decision.rule.md); the discovery check applies it to the records a run creates or changes.
 - A record holds the decision and links the specs; it restates none of their requirements.
+- The body of an accepted record is not edited, also when a spec takes over its rules or the code moves on: other documents cite it as it was accepted. It gains one pointer line under its title, or a new record supersedes it and says so in its Context.
 - Because this set was written without the owner available, the **Assumptions** section matters here: a reviewer can overturn exactly those.
 
 ## Research rules
