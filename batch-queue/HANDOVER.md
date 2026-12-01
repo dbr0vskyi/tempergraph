@@ -11,7 +11,7 @@ Read this file and the top of `batch-queue/NEXT-ORDER.md`; check that the skills
 3. High priority, before the stage 7 pull request: restore decision record `the-engine-names-no-workflow` on the trunk. Take the original body from before merge af1bb787 (`git show af1bb787^:<path>`); add only a pointer to `engine-workflow-boundary.spec.md` in the form the rules allow (or a new record that supersedes, if the rules require that); keep `CLAUDE.md` true; correct the engine docs README wording that says a record "is amended" when a spec takes over; add to `plugins/temperspec-tgraph/rules/decision.rule.md` the rule "an accepted record's body is not edited" if it lacks it (#306).
 4. Apply loop proposal `c5cd99849caf` (approved; branch `improve/c5cd99849caf`, a two-line edit of `plugins/temperspec-tgraph/prompts/code.md`, verdict PROCEED, cluster `review_repeat:instruction_ignored` at unit `code`, 29 runs). Normal path: the engine's own apply verb if one exists (`tempergraph improve --help`), else a merge into the trunk with the package's version rules and stamp. Then measure hand-run full suites in the next 5 runs against the 29-run base (#279).
 5. When `i189b` lands: `i189c` (previews), then `i300` beside `i307a`.
-6. Draft (small, need and proposed-design form) and run #134; then the rest of the order.
+6. Run `i134` (#134 slice 1, drafted and ready: `tasks/i134.md`) once `i307a` has merged; then the rest of the order.
 
 ## State on 2026-12-01
 
@@ -70,9 +70,9 @@ The tools are in the tools folder `tg-runs`, outside the repository. `OPERATING.
 
 ## Queue order
 
-live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → #134 (to draft) → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316).
+live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → `i134` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316).
 
-- #134 (discovery form retries, 86 USD of history) runs right after the security fix `i300`.
+- `i134` (#134 slice 1, discovery form retries, 86 USD of history; ready) runs right after the security fix `i300`: package only, not beside `i307a`, `i189c`, `r3-suite-reuse` or any run that edits the package's `checks.py` or `outcome.json`; may run beside `i300`.
 - `i301b` (to draft, #301 slice): the friction judge gets read tools held to its run's reading folder and the package folder (not engine source), the pause facts (blockers, feedback, reason word, wait), a citation and a "cannot tell" option per answer (uncited answers do not count toward filing) and a money cap. Scrubbed blocker and feedback text may reach it: SIL-B37 is changed in that slice. Until then the metadata-only judge keeps running but does not file. Research: `research/friction-judge-tools.md` in the tools folder.
 - `i295b`: not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
 - Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
@@ -129,7 +129,7 @@ Second round, same day:
 | Decision | Where |
 |---|---|
 | #316 proportional discovery is parked and stays P1 until discovery's retries (#134) are dealt with; then re-measure. The rule matches 2 to 4 of 42 runs (26 to 37 USD of 935); discovery retries cost 86 USD on the same history | `r1-discovery.md`, parked |
-| #134 discovery retries is first: drafted and run right after `i300` | #134, to draft |
+| #134 discovery retries is first: drafted and run right after `i300` | `i134.md`, ready |
 | Loop proposal `c5cd99849caf` is approved: apply it, then measure over 5 runs | first step 4, #279 |
 | Accepted decision record `the-engine-names-no-workflow` must not be rewritten: restore its body, pointer or superseding record only | first step 3, #306, rule 13 |
 | Friction judge gets tools: tool-less interim in `i300`, then `i301b` after `i301a` | `i300.md`, `i301b` (to draft), #300, #301 |

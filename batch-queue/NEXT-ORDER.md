@@ -4,9 +4,9 @@
 
 State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189, second code visit after one return from review). `i304` (#304) has finished, pushed and not landed: it is next to land. Two runs at most; after `i189b` lands, two standard runs that share no files.
 
-Order: live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → #134 (to draft) → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316).
+Order: live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → `i134` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316).
 
-- #134 (discovery retries) is first after the security fix `i300`: the next session drafts it small, in the need and proposed-design form, and runs it.
+- `i134.md` (#134, slice 1: a discovery attempt that fails only on form is mended in its own session) is drafted and ready; first after the security fix `i300`. Package only. Not beside `i307a`, `i189c-previews.md`, `r3-suite-reuse.md`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6` (the package's `checks.py`, `outcome.json`; with `i307a` also `prompts/discovery.md`, `discovery.spec.md`); may run beside `i300`. Later slices: `i134a.md`, `i134b.md`.
 - `i301b` (to draft, #301): the friction judge with read tools, after `i301a`.
 - `r3-suite-reuse.md` is ready (its two open questions were taken by default).
 - `r1-discovery.md` (#316) is parked until #134 is dealt with; then re-measure.
@@ -15,7 +15,7 @@ Order: live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → #134 
 
 Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
 
-To draft, high first: #134; `i301b`; #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
+To draft, high first: `i301b`; #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
 
 ## Top of the queue (2026-11-30, after the stage 6 merge): the engine/workflow boundary
 
