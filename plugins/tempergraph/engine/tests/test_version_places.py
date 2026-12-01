@@ -148,6 +148,16 @@ def test_the_running_engine_versions_change_note_exists_and_its_rise_is_right() 
     assert rise_problems(changelog.releases()) == []
 
 
+def test_a_change_note_adds_the_command_killed_pause_with_a_minor_rise() -> None:  # AC 9, VER-B32
+    found = []
+    for version, path in changelog.releases():
+        entries = json.loads(path.read_text())["entries"]
+        if any(e.get("kind") == "added" and "command_killed" in e.get("note", "") for e in entries):
+            found.append(version)
+    assert found, "no change note of kind added names command_killed"
+    assert any(v >= (0, 7, 0) for v in found)
+
+
 def test_a_breaking_entry_that_raises_only_the_patch_part_fails(tmp_path: Path) -> None:  # VER-AC18, AC 8
     files = scratch_changelog(tmp_path / "a", {"1.0.0": [{"kind": "changed", "breaking": False}],
                                                "1.0.1": [{"kind": "tightened", "breaking": True}]})

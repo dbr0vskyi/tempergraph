@@ -27,7 +27,7 @@ from .test_detail import fixture_run
 NOW = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 RESUME = "tempergraph resume demo T-1 --decision <proceed|retry|stop> --reason <other>"
 WORDS = ["proceed", "retry", "back:draft", "stop"]
-REASON_KEYS = ("tool_access", "guard", "repeated", "escalation", "winner", "questions")
+REASON_KEYS = ("tool_access", "guard", "repeated", "escalation", "winner", "questions", "command_killed")
 
 
 def payload(**kw: Any) -> dict[str, Any]:
@@ -78,6 +78,8 @@ def test_rdd_ac12_each_reason_field_is_copied_when_the_payload_holds_it() -> Non
         "escalation": {"rung": 1},
         "winner": None,  # a null the payload holds is kept
         "questions": [{"name": "q", "answered": False}],
+        "command_killed": [{"prefix": "make test", "cwd": None, "at_base": False, "limit_s": 5, "elapsed_s": 5.1,
+                            "last_finished_s": None}],
     }
     for key, value in held.items():
         got = block(interrupt(payload(**{key: value})), row())
@@ -180,6 +182,31 @@ def test_rdd_ac14_at_most_twenty_blocker_lines_and_none_for_an_approval() -> Non
     assert len(got["blockers"]) == 25  # the block holds what the payload holds; the payload bounds it
     approval = block(interrupt(payload(kind="approval", reason="approval")), row())
     assert approval is not None and approval["lines"] == []
+
+
+KILLED = [{"prefix": "make test", "cwd": "sub", "at_base": False, "limit_s": 600, "elapsed_s": 600.2,
+           "last_finished_s": 412.5},
+          {"prefix": "make lint", "cwd": None, "at_base": True, "limit_s": 600, "elapsed_s": 601.0,
+           "last_finished_s": None}]
+
+
+def test_kil_ac6_a_pause_for_killed_commands_holds_them_and_one_line_each() -> None:  # KIL-AC6, KIL-B8
+    got = block(interrupt(payload(reason="command_killed", command_killed=KILLED)), row())
+    assert got is not None and got["command_killed"] == KILLED
+    assert len(got["lines"]) == 2
+    first, second = got["lines"]
+    assert "make test" in first and "sub" in first and "at base" not in first and "412.5" in first
+    assert "make lint" in second and "at base" in second and "none recorded" in second
+    assert "600" in first and "600.2" in first
+    rec = {"ts": "2026-11-29T11:00:00+00:00", "unit": "review", "pause_kind": "escalation", "decisions": WORDS,
+           "resume": RESUME, "reason": "command_killed", "command_killed": KILLED}
+    from_record = block(Snapshot(exists=True), row({"unit": "review", "kind": "escalation", "resume": RESUME}), rec)
+    assert from_record is not None and from_record["command_killed"] == KILLED and len(from_record["lines"]) == 2
+
+
+def test_kil_ac6_a_pause_at_an_approval_has_no_command_killed_key() -> None:  # KIL-AC6, KIL-B8
+    got = block(interrupt(payload(kind="approval", reason="approval")), row())
+    assert got is not None and "command_killed" not in got
 
 
 def test_rdd_ac12_a_real_paused_run_holds_the_new_keys_and_prints_lines_one_to_a_line(repo: Path) -> None:  # RDD-AC12, RDD-AC14

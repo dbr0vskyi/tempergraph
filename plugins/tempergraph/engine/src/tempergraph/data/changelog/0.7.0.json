@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.7.0",
+  "entries": [
+    {
+      "id": "E0.7.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the command_killed pause and the run setting run.command_killed_retries",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a new pause and a new setting with a default; no declaration or document changes"},
+      "proof": [],
+      "note": "A command killed at its limit in a gate's check leaves a row, pauses the gate with reason command_killed, and retry there runs each killed command alone, capped by run.command_killed_retries (KIL-B1 to KIL-B17)."
+    }
+  ]
+}

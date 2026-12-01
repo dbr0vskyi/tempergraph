@@ -25,6 +25,10 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 - `workspace-and-concurrency.spec.md`: the state root outside git (WSP-B15)
 - `worktree-mode.spec.md`: base (WTR-B21); records (WTR-B24)
 
+## Does not own
+
+- A command killed at its limit, from its row to its run alone: `killed-commands.spec.md`
+
 ## Behaviours
 
 ### CHK-B10 The context a check receives
@@ -63,10 +67,10 @@ WHEN `run` starts a resolved command through the engine's check launch site ([SE
 
 ### CHK-B13 Reuse of command runs
 
-WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true`, the key a digest of argv, working folder, `python_path`, resolved program path and the content of the tree, and SHALL never store a run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`; the content of the tree is every file git tracks and every untracked file git does not ignore (every file, outside a git repository), outside the state root, each by path, bytes and executable bit ([decision](../adr/a-stored-command-run-is-keyed-on-the-trees-content.adr.md)).
+WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true`, the key a digest of argv, working folder, `python_path`, resolved program path and the content of the tree, and SHALL store for reuse no run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`; the content of the tree is every file git tracks and every untracked file git does not ignore (every file, outside a git repository), outside the state root, each by path, bytes and executable bit ([decision](../adr/a-stored-command-run-is-keyed-on-the-trees-content.adr.md)).
 
 - GIVEN an earlier run that exited 0 or 1 WHEN the key matches THEN it is reused
-- GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes`, or was killed at the limit WHEN the key matches THEN it was not stored and runs again
+- GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes` WHEN the key matches THEN it was not stored and runs again
 - GIVEN an earlier run made while files were not yet committed WHEN those files are committed with no other change and the same command runs with `reuse=True` THEN the earlier run is reused
 - GIVEN an earlier run WHEN a tracked file changes, or an untracked file that git does not ignore is added or removed, and the same command runs with `reuse=True` THEN it runs again
 
@@ -87,7 +91,7 @@ WHEN `run` is called with `at_base=True` and the run has no base commit, or the 
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base from the same visit of the same unit with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path`, the base commit, the unit and the visit and never of the workspace's head, status or files, and SHALL never store a run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`.
+WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base from the same visit of the same unit with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path`, the base commit, the unit and the visit and never of the workspace's head, status or files, and SHALL store what CHK-B13 stores.
 
 - GIVEN a run at the base in attempt 1 of a visit WHEN attempt 2 of the same visit asks for the same command at the base after a file of the workspace changed THEN no process starts and the run is `reused: true`
 - GIVEN the same command asked for at the base in the next visit of the unit WHEN the check runs THEN it starts again
