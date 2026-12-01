@@ -52,7 +52,7 @@ from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
 from tempergraph.run.check_worker import run_in_worker
-from tempergraph.run.commands import ResolvedCommand, run_command
+from tempergraph.run.commands import CommandRun, ResolvedCommand, run_command
 from tempergraph.run.commands import expand as expand_commands
 from tempergraph.run.guard import guard, view_set
 from tempergraph.run.judging import (
@@ -1516,6 +1516,9 @@ class EngineNodes:
         u = spec.units[unit]
         g = u.gate
         att = dict((state.get("attempts") or {}).get(unit) or {})
+        # KIL-B9: a `retry` at a command_killed pause; no step ran, the commands run alone first
+        if att.get("alone") and (again := self._runs_alone(unit, state, att)) is not None:
+            return again
         if att.get("map_fault"):
             return {"judgements": {unit: {"verdict": str(Verdict.ESCALATE), "reason": "map_fault"}}}
         if u.kind in ("ask", "wait"):  # no model and no judge: the person's input is the bar (ASK, WFM-B4)
@@ -1563,6 +1566,7 @@ class EngineNodes:
                                           "blockers": [council_dissent_blocker(unit)]}}}
         workdir = self._workdir(state, unit)
         cres, notes = self._check(unit, state, att, workdir)
+        att["alone_runs"] = []  # KIL-B10: the runs alone answered this check only
         att["check"] = checkmod.to_json(cres)
         iid = att.get("item")
         facts: dict[str, Any] = dict(cres.facts or {})
@@ -1634,6 +1638,34 @@ class EngineNodes:
             att["infra_cause"] = "judge_infra"
         return {**write, "run": {"cost": write["judgements"][unit].pop("_cost")}} if "_cost" in write["judgements"][
             unit] else write
+
+    def _runs_alone(self, unit: str, state: RunState, att: dict[str, Any]) -> dict[str, Any] | None:
+        """KIL-B9, KIL-B12: each killed command of the pause run by itself, in order, one at a time, under the gate's
+        `check_timeout_s`, in this process. None: none was killed again and the check goes on, answering from the runs
+        alone (`att` now holds them). A kill again: no check runs and the gate pauses again with the facts of that kill;
+        the runs that finished stay on the attempt for the next `retry`."""
+        g = self.ctx.spec.units[unit].gate
+        ctx = self._check_context(unit, state, att, self._workdir(state, unit), sub="-alone")
+        assert ctx.out_dir is not None
+        kept = [dict(r) for r in att.get("alone_runs") or []]
+        ran: list[CommandRun] = []
+        try:
+            for k in att.get("killed_runs") or []:
+                r = checkmod.run_alone(ctx, k, ctx.out_dir / f"{len(kept) + len(ran) + 1}.out", float(g.check_timeout_s))
+                if r is not None:
+                    ran.append(r)
+        finally:
+            ctx.cleanup()
+        killed, killed_runs = checkmod.killed_commands([r.to_json() for r in ran], self._command_store())
+        att["alone"] = False
+        att["alone_runs"] = kept + [r.to_json() for r in ran if not r.timed_out]
+        if not killed:
+            att.update(escalate=None, command_killed=None, killed_runs=None)
+            return None
+        att.update(escalate="command_killed", command_killed=killed, killed_runs=killed_runs)
+        return {"attempts": {unit: att},
+                "judgements": {unit: {"verdict": str(Verdict.ESCALATE), "reason": "command_killed",
+                                      "blockers": [{"criterion": "check", "problem": "check FAIL"}]}}}
 
     def _child_verdict(self, unit: str, att: Mapping[str, Any]) -> dict[str, Any] | None:
         """SWF-B5: what the child's end says about the unit's gate, before anything else is checked. An upstream defect
@@ -1737,6 +1769,7 @@ class EngineNodes:
             git=gfacts,
             criteria=tuple({"id": c.id, "mechanical": c.mechanical} for c in u.gate.criteria),
             allow=tuple(self.ctx.spec.allow_commands),
+            alone=[checkmod.command_run_from(r) for r in att.get("alone_runs") or [] if isinstance(r, dict)],
             out_dir=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "checks"
             / (f"{unit}.{att['item']}" if att.get("item") else unit) / (str(att.get("attempt", 1)) + sub),
             settings={**self._check_settings(u), **({"path_units": list(

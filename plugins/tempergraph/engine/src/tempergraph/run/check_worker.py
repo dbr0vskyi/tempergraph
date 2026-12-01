@@ -44,6 +44,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "base_dir": str(ctx.base_dir) if ctx.base_dir else None,
             "no_reuse_exit_codes": {k: list(v) for k, v in ctx.no_reuse_exit_codes.items()},
             "changed_paths": list(ctx.changed_paths),
+            "alone": [r.to_json() for r in ctx.alone],  # KIL-B10: the runs alone the check answers from
             "git": None if g is None else {
                 "branch": g.branch, "base": g.base, "head": g.head, "base_head": g.base_head, "own_base": g.own_base,
                 "clean": g.clean, "pushed": g.pushed, "changed_paths": list(g.changed_paths),
@@ -70,6 +71,7 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,
         base_dir=Path(c["base_dir"]) if c.get("base_dir") else None,
         no_reuse_exit_codes={k: tuple(v) for k, v in (c.get("no_reuse_exit_codes") or {}).items()},
+        alone=[checkmod.command_run_from(r) for r in c.get("alone") or [] if isinstance(r, dict)],
         git=None if g is None else checkmod.GitFacts(
             branch=g.get("branch", ""), base=g.get("base", ""), head=g.get("head", ""),
             base_head=g.get("base_head", ""), own_base=g.get("own_base", ""), clean=bool(g.get("clean", True)), pushed=bool(g.get("pushed")),

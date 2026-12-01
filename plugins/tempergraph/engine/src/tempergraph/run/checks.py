@@ -6,6 +6,7 @@ and the deadline is also enforced on every command the check runs.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
@@ -108,6 +109,7 @@ class CheckContext:
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
     no_reuse_exit_codes: Mapping[str, tuple[int, ...]] = field(default_factory=dict)  # per allow-list prefix
     base_dir: Path | None = None  # where a run at the base makes its checkout (CHK-B18); a temporary folder when None
+    alone: list[CommandRun] = field(default_factory=list)  # KIL-B9, KIL-B10: the runs alone a `retry` made, answered from
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
     _base_workdir: Path | None = field(default=None, init=False, repr=False)
     _own_dir: Path | None = field(default=None, init=False, repr=False)
@@ -139,6 +141,9 @@ class CheckContext:
             return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
                               extra={"refused": "python path outside the workspace"})
         pp = list(python_path)
+        held = self._alone_hit(cmd, at_base, pp)  # KIL-B10: before the key and the store, whatever the exit code
+        if held is not None:
+            return self._added(held)
         if at_base:
             return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
         left = self.deadline_s
@@ -203,6 +208,15 @@ class CheckContext:
         elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
             _store(self.reuse_store, key, r, at_base=True)
         return r
+
+    def _alone_hit(self, cmd: ResolvedCommand, at_base: bool, pp: list[str]) -> CommandRun | None:
+        """The latest run alone of this place, argument list, folder and Python path, marked reused; None when none."""
+        argv = tuple(scrub(a) for a in cmd.argv)
+        for r in reversed(self.alone):
+            if r.at_base == at_base and tuple(r.argv) == argv and (r.cwd or None) == (cmd.cwd or None) \
+                    and list(r.python_path) == pp:
+                return dataclasses.replace(r, reused=True)
+        return None
 
     def _added(self, run: CommandRun) -> CommandRun:
         self.runs.append(run)
@@ -324,6 +338,56 @@ def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False)
 def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = False) -> None:
     """KIL-B1: the row of a command killed at its limit, written before the call that ran it returns."""
     _store(store, key, run, at_base=at_base)
+
+
+def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
+    """A `CommandRun` read back from its `to_json` form."""
+    limit = doc.get("limit_s")
+    return CommandRun(
+        argv=tuple(doc.get("argv") or ()), program_path=str(doc.get("program_path") or ""),
+        exit_code=doc.get("exit_code"), finished=bool(doc.get("finished")), timed_out=bool(doc.get("timed_out")),
+        not_started=bool(doc.get("not_started")), reused=bool(doc.get("reused")), at_base=bool(doc.get("at_base")),
+        duration_s=float(doc.get("duration_s") or 0), output_path=str(doc.get("output_path") or ""),
+        tail=str(doc.get("tail") or ""), python_path=list(doc.get("python_path") or []),
+        outcome=str(doc.get("outcome") or ""), limit_s=float(limit) if limit is not None else None,
+        prefix=str(doc.get("prefix") or ""), cwd=doc.get("cwd") or None)
+
+
+def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, timeout_s: float) -> CommandRun | None:
+    """KIL-B9: one killed command run by itself under `timeout_s`, in the workspace or, for a command that ran at the
+    base, in the context's checkout of it (removed by `ctx.cleanup`). Its row is written whatever the exit code. The
+    command is resolved again against the allow-list; one that no longer resolves, or does not start, gives None."""
+    argv = [str(a) for a in killed.get("argv") or []]
+    folder = killed.get("cwd")
+    cmd = ctx.resolve((f"cd {folder} && " if folder else "") + " ".join(argv))
+    pp = [str(p) for p in killed.get("python_path") or []]
+    at_base = bool(killed.get("at_base"))
+    if isinstance(cmd, CommandRefusal) or python_path_outside(pp, ctx.workdir, exists=not at_base):
+        return None
+    where = ctx.workdir
+    base = ""
+    if at_base:
+        base = ctx.git.base if ctx.git is not None else ""
+        if not gitmod.is_commit_id(base):
+            return None
+        try:
+            if cmd.cwd and not gitmod.folder_in_commit(ctx.workdir, base, cmd.cwd):
+                return None
+            where = ctx._checkout(base)
+        except (gitmod.GitError, OSError):
+            return None
+        if python_path_outside(pp, where):
+            return None
+    r = run_command(cmd, where, out_path, timeout_s, main=ctx.main_checkout, python_path=pp)
+    if r.exit_code is None and not r.timed_out:
+        return None  # it did not start
+    r.at_base = at_base
+    if at_base:
+        for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
+            r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
+    key = base_reuse_key(cmd, ctx.workdir, base, ctx.unit, ctx.visit, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
+    _store(ctx.reuse_store, key, r, at_base=at_base)
+    return r
 
 
 def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
