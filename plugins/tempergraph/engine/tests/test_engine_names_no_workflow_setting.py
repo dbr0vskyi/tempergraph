@@ -17,6 +17,7 @@ from tempergraph.durability.status import status
 from tempergraph.run.finalize import FinalizerResult
 from tempergraph.store.layout import state_root_path
 
+from . import boundary_scan
 from .conftest import hash_tree
 from .test_cli import cli
 from .test_finalizer_outcomes import happy, skips, spec_with
@@ -140,6 +141,144 @@ def test_ac6_no_file_of_the_engine_plugin_names_the_setting() -> None:
     pattern = re.compile(r"--" + WORD + r"|settings\." + WORD + r"|[\"']" + WORD + r"[\"']")
     found = [str(p) for p in text_files(ENGINE, ("plans", "tasks", "research")) if pattern.search(p.read_text(encoding="utf-8", errors="ignore"))]
     assert found == []
+
+
+PACKAGE_CODE = '''from tempergraph.api import Gate, Setting, Step, Workflow, text
+
+
+def check(ctx):
+    return None
+
+
+def workflow():
+    return Workflow(
+        order=["draft"],
+        settings={%(settings)s},
+        units={"draft": Step(prompt=text("prompts/draft.md"), tools=["read", "write"], produces={"notes": "file"},
+                             summary="Write", timeout_s=60, model="medium", gate=Gate(check=check))},
+    )
+'''
+
+
+def write_package(base: Path, workflow: str, settings: tuple[str, ...] = (), *, broken: bool = False) -> Path:
+    """A loadable fixture package named `workflow` that declares each of `settings` (made-up names)."""
+    root = base / f"{workflow}-tgraph"
+    module = workflow.replace("-", "_")
+    (root / ".claude-plugin").mkdir(parents=True)
+    (root / ".claude-plugin" / "plugin.json").write_text(json.dumps(
+        {"name": f"{workflow}-tgraph", "version": "0.1.0", "description": "fixture", "dependencies": ["tempergraph"]}),
+        encoding="utf-8")
+    (root / "tempergraph.json").write_text(json.dumps(
+        {"schema_version": 1, "name": workflow, "entry": f"{module}:workflow", "workflow_api": 1}), encoding="utf-8")
+    (root / "prompts").mkdir()
+    (root / "prompts" / "draft.md").write_text("Write notes.md.\n", encoding="utf-8")
+    (root / "workflow" / module).mkdir(parents=True)
+    (root / "workflow" / "pyproject.toml").write_text(
+        f'[project]\nname = "tgwf-{workflow}"\nrequires-python = ">=3.11"\ndependencies = []\n', encoding="utf-8")
+    decls = ", ".join(f'"{s}": Setting(kind="choice", default="a", choices=["a", "b"], meaning="fixture")' for s in settings)
+    code = PACKAGE_CODE % {"settings": decls}
+    if broken:
+        code = "raise RuntimeError('the fixture declaration is broken')\n"
+    (root / "workflow" / module / "__init__.py").write_text(code, encoding="utf-8")
+    return root
+
+
+def write_source(base: Path, files: dict[str, str]) -> Path:
+    src = base / "src"
+    for rel, text in files.items():
+        (src / rel).parent.mkdir(parents=True, exist_ok=True)
+        (src / rel).write_text(text, encoding="utf-8")
+    return src
+
+
+COPIES = {
+    "a.py": 'x = 1\nname = "fixtureword"\n',
+    "b.py": 'y = "settings.fixtureword"\n',
+    "sub/c.py": 'z = "--fixtureword"\n',
+}
+
+
+def test_ewb_ac4_ac7_a_literal_a_key_and_an_option_are_hits_naming_file_line_setting_and_package(tmp_path: Path) -> None:
+    # EWB-AC4; AC 7: a fixture proves the hit whatever the repository's packages declare
+    plugins = tmp_path / "plugins"
+    write_package(plugins, "alpha-flow", ("fixtureword",))
+    got = boundary_scan.scan(write_source(tmp_path, COPIES), plugins)
+    assert len(got) == 3, got
+    assert all("fixtureword" in line and "alpha-flow" in line for line in got), got
+    joined = "\n".join(got)
+    assert "a.py:2" in joined and "b.py:1" in joined and "c.py:1" in joined, got
+
+
+def test_ewb_ac4_ac7_the_same_folder_without_a_copy_passes_and_comments_and_docstrings_are_no_hit(tmp_path: Path) -> None:
+    # EWB-AC4; AC 7: the pass of the pair
+    plugins = tmp_path / "plugins"
+    write_package(plugins, "alpha-flow", ("fixtureword",))
+    clean = {"a.py": '"""A docstring that says fixtureword among other words."""\n# fixtureword in a comment\nx = 1\n',
+             "b.py": 'y = "fixtureword-more"\n'}
+    assert boundary_scan.scan(write_source(tmp_path, clean), plugins) == []
+
+
+def test_ewb_ac4_a_dash_and_an_underscore_read_alike(tmp_path: Path) -> None:
+    # EWB-AC4
+    plugins = tmp_path / "plugins"
+    write_package(plugins, "alpha-flow", ("two_words",))
+    got = boundary_scan.scan(write_source(tmp_path, {"a.py": 'o = "--two-words"\nq = "-two_words"\n'}), plugins)
+    assert len(got) == 2, got
+
+
+def test_ewb_ac4_the_options_of_a_parser_are_compared_and_named_by_the_function_given(tmp_path: Path) -> None:
+    # EWB-AC4: an option set at run time has no source line
+    import argparse
+
+    plugins = tmp_path / "plugins"
+    write_package(plugins, "alpha-flow", ("fixtureword",))
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers()
+    sub.add_parser("go").add_argument("--fixtureword")
+
+    def build() -> None:
+        return None
+
+    got = boundary_scan.scan(write_source(tmp_path, {"a.py": "x = 1\n"}), plugins, parser=parser, parser_site=build)
+    line = build.__code__.co_firstlineno
+    assert len(got) == 1 and "fixtureword" in got[0], got
+    assert f"{Path(__file__).name}:{line}:" in got[0], got
+
+
+def test_ewb_ac5_one_package_then_two_are_read_with_no_edit_and_a_shared_name_gives_one_failure_per_package(tmp_path: Path) -> None:
+    # EWB-AC5
+    plugins = tmp_path / "plugins"
+    src = write_source(tmp_path, {"a.py": 'x = "fixtureword"\ny = "ordinary"\n'})
+    write_package(plugins, "alpha-flow", ("fixtureword",))
+    assert len(boundary_scan.scan(src, plugins)) == 1
+    write_package(plugins, "beta-flow", ("ordinary", "fixtureword"))
+    got = boundary_scan.scan(src, plugins)
+    assert len(got) == 3, got
+    assert sum("alpha-flow" in g for g in got) == 1 and sum("beta-flow" in g for g in got) == 2, got
+
+
+def test_ewb_ac5_a_package_with_no_setting_passes_and_no_package_fails(tmp_path: Path) -> None:
+    # EWB-AC5
+    plugins = tmp_path / "plugins"
+    write_package(plugins, "alpha-flow", ())
+    assert boundary_scan.scan(write_source(tmp_path, {"a.py": 'x = "fixtureword"\n'}), plugins) == []
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    got = boundary_scan.scan(tmp_path / "src", empty)
+    assert len(got) == 1 and "no package" in got[0].lower(), got
+
+
+def test_ewb_ac6_a_package_that_cannot_be_loaded_fails_the_scan_and_names_it_and_repaired_it_is_read(tmp_path: Path) -> None:
+    # EWB-AC6
+    src = write_source(tmp_path, {"a.py": 'x = "fixtureword"\n'})
+    broken = tmp_path / "broken"
+    write_package(broken, "gamma-flow", ("fixtureword",), broken=True)
+    got = boundary_scan.scan(src, broken)
+    assert len(got) == 1 and "gamma-flow" in got[0], got
+    repaired = tmp_path / "repaired"
+    write_package(repaired, "gamma-flow", ("fixtureword",))
+    got = boundary_scan.scan(src, repaired)
+    assert len(got) == 1 and "fixtureword" in got[0] and "a.py:1" in got[0], got
 
 
 def test_ac10_the_tests_of_the_removed_row_and_option_are_gone() -> None:
