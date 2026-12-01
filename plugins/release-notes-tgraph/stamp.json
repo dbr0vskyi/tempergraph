@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "engine_version": "0.6.0",
+  "engine_version": "0.6.1",
   "workflow_api": 1,
   "workflow_version": "0.1.1+335f13ccddc1",
   "docs_digest": "7ea0a0e542ef5fcc39e44e45f511f1f492a6e76ef85bdfa86c12dc4efa2275ab",
