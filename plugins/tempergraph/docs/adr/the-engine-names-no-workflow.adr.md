@@ -62,6 +62,8 @@ For: the engine stays small. Against: breaks C1, and the limits found by real wo
 
 We will keep every workflow outside the engine and let a workflow's request into the engine only as a capability any workflow can use. The rules of that boundary are behaviours and criteria of [engine-workflow-boundary.spec.md](../specs/engine-workflow-boundary.spec.md), and this record keeps the reasons. A package states what it needs or works around in its own docs first (its README's limits, its specs or a decision record), in its own words; the engine change is then stated without the workflow, and the package uses it through `tempergraph.api`, its manifests or its settings, like any other package.
 
+Three rules of this decision are stated by no spec and stay here: no row of an engine plan names a workflow package or its workflow; a package's live checks are listed in its own `docs/plans/`, and the engine's list holds one row for every package's own list; an engine spec may use a workflow as an illustration in a scenario, and no behaviour or acceptance criterion holds only for a named workflow.
+
 ## Decision rationale
 
 - C1: met. A request is taken, as a general capability.
