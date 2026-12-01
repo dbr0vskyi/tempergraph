@@ -758,3 +758,45 @@ def test_kil_ac7_a_killed_joined_map_check_runs_again_after_retry_and_decides(
     assert [r["result"] for r in joined] == ["FAIL", "PASS"]  # the second check ran and decided
     assert joined[0]["reason"] == "command_killed" and joined[1]["evidence"].split("\n")[0] == "joined 0r"
 
+
+
+def item_nap(ctx: Any) -> CheckResult:
+    """An item's check runs `nap.py <item>` under a 1 s limit in the item's own worktree; the joined check passes."""
+    ok = [CheckFinding(status="pass", criterion="c-item")]
+    if ctx.item is None:
+        return CheckResult(result="PASS", evidence="joined", findings=ok)
+    r = ctx.run(f"python nap.py {ctx.item}", timeout_s=1)
+    return CheckResult(result="PASS", evidence=f"item {r.exit_code}{'r' if r.reused else ''}", findings=ok)
+
+
+def test_kil_ac7_a_killed_check_of_a_concurrent_map_item_starts_no_step_session_on_retry(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # KIL-AC7, KIL-B9: the check of one item of a concurrent map is killed; `retry` named for the item runs the command
+    # alone and then the item's check, and the item's step does not run again
+    from .test_map_concurrent import concurrent
+    from .test_map_concurrent import go as go_map
+    from .test_map_concurrent_writers import TWO, Writes, recs_of
+
+    (repo / "nap.py").write_text(NAP)
+    (repo / "nap-p1.txt").write_text("2")
+    (repo / "nap-p2.txt").write_text("0")
+    subprocess.run(["git", "add", "nap.py", "nap-p1.txt", "nap-p2.txt"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "naps"], cwd=repo, check=True, capture_output=True)
+    log = tmp_path / "naplog.txt"
+    monkeypatch.setenv("NAPLOG", str(log))
+    spec = dataclasses.replace(concurrent(tools=("read", "write"), check=item_nap, item_gate={"check_timeout_s": 6}),
+                               allow_commands=("python",))
+    ex = Writes(TWO, {"p1": {"one.txt": "1\n"}, "p2": {"two.txt": "2\n"}})
+    out = go_map(repo, spec, ex)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    assert out.payload["item"] == "p1" and out.payload["slot"] == "phase.p1"
+    before = len(ex.calls)
+    log.unlink(missing_ok=True)
+    done = resume(spec, "M-1", repo, registry(ex), decision="retry",
+                  settings=dataclasses.replace(NO_SLEEP, unit="phase.p1"))
+    assert done.exit_code is ExitCode.FINISHED, (done.message, done.payload)
+    assert ("step", "phase", "p1") not in ex.calls[before:], ex.calls[before:]  # no step session for the retry
+    assert napped(log) == ["p1 start", "p1 end"]  # the command ran alone once; the check started no second process
+    checks = [(r["result"], r.get("reason"), r["evidence"].split("\n")[0])
+              for r in recs_of(repo, "check") if r["unit"] == "phase" and r["item"] == "p1"]
+    assert checks == [("FAIL", "command_killed", "item -9"), ("PASS", None, "item 0r")]

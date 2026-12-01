@@ -276,8 +276,9 @@ def _item_node(nodes: Any, unit: str, kind: str, post: Callable[[dict[str, Any]]
         route = (writes.get("route") or {}).get(slot(unit, iid)) or {}
         token = str(route.get("token"))
         writes = fold(writes, item_end(unit, iid, token, str(route.get("node"))))  # the two writes, composed
-        if token == "RETRY":  # a retry reruns this item alone
-            return Command(update=writes, goto=Send(flow.item_node(unit, "step"), {**fold(sent, writes), ITEM: held}))
+        if token == "RETRY":  # a retry reruns this item alone, from its judge when the route names it (KIL-B9, DUR-B12)
+            again = "judge" if route.get("node") == flow.node_names(unit)[1] else "step"
+            return Command(update=writes, goto=Send(flow.item_node(unit, again), {**fold(sent, writes), ITEM: held}))
         return Command(update=writes, goto=flow.step_node(unit))
 
     node.__name__ = f"item_{kind}_{unit}"
