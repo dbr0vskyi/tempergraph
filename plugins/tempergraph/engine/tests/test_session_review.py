@@ -15,7 +15,7 @@ from tempergraph.contracts import InfraCause, SessionResult, ViewSet
 from tempergraph.executors.claude import judge_argv
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, digest, review
-from tempergraph.improve.record import judged_units, write_prompt
+from tempergraph.improve.record import judged_units, prompt_path, write_prompt
 from tempergraph.store.layout import home_path, run_dir
 
 from .fixtures.workflows import two_step
@@ -642,6 +642,65 @@ def test_dry_run_spends_nothing(tmp_path: Path) -> None:
     ex = standin("claude")
     out = review.run(ticket(tmp_path, "R-3"), registry(ex), dry_run=True)
     assert out["plan"]["depth"] == "full" and out["plan"]["estimate_tokens"] > 0 and not ex.calls
+
+
+def _put_prompt(root: Path, task: str, prompt: str) -> None:
+    """The step's prompt as the evidence folder holds it, with no clip: `write_prompt` clips what a run stores."""
+    path = prompt_path(root, "demo", task, "draft.1.step")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(prompt, encoding="utf-8")
+
+
+def _intent_view(root: Path, task: str, prompt: str) -> tuple[str, list[int], dict[str, int] | None]:
+    fixture_run(root, task)
+    _put_prompt(root, task, prompt)
+    d = digest.build(run_dir(root, "demo", task) / "sessions" / "draft.1.step", rec("draft.1.step"),
+                     {"tools": ["shell"]})
+    return review.view(root, "demo", task, d, {"tools": ["shell"]}, "tok")
+
+
+def _cap_tokens(monkeypatch: pytest.MonkeyPatch, tokens: int) -> None:
+    from tempergraph.improve import params
+
+    real = params.value
+    monkeypatch.setattr(params, "value", lambda n: tokens if n == "review.max_input_tokens" else real(n))
+
+
+def test_srv_ac21_a_long_prompt_is_in_the_view_whole(tmp_path: Path) -> None:  # SRV-AC21 (SRV-B17)
+    prompt = "\n".join(["p" * 99] * 300 + ["LAST-LINE-MARKER"])
+    assert len(prompt) > 30_000
+    text, _, cut = _intent_view(tmp_path, "L-1", prompt)
+    assert "LAST-LINE-MARKER" in text and "[intent cut here]" not in text and cut is None
+    assert not hasattr(review, "INTENT_CHARS")
+
+
+def test_srv_ac21_a_prompt_alone_over_the_cap_is_cut_and_the_view_fits(tmp_path: Path) -> None:  # SRV-AC21 (SRV-B17)
+    from tempergraph.improve import params
+
+    prompt = "\n".join(["p" * 99] * 3000 + ["LAST-LINE-MARKER"])
+    cap = int(params.value("review.max_input_tokens")) * 4
+    text, kept, cut = _intent_view(tmp_path, "L-2", prompt)
+    assert len(prompt) > cap and len(text) <= cap and kept == [] and "LAST-LINE-MARKER" not in text
+    assert "[intent cut here]" in text and "## Turns" in text and "turn 1:" not in text
+    assert cut is not None and cut["total"] == len(prompt) and 0 < cut["held"] < cut["total"]
+
+
+def test_srv_ac21_the_cut_is_recorded_on_the_done_record_and_a_view_that_fits_records_none(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SRV-AC21 (SRV-B17)
+    _cap_tokens(monkeypatch, 3000)  # a cap of 12,000 characters
+    block = answer('```json\n{"observations": [], "none_found": true}\n```', session_id="rv")
+    fixture_run(tmp_path, "L-3")
+    _put_prompt(tmp_path, "L-3", "\n".join(["p" * 99] * 200))
+    ex = standin("claude", judges=[block])
+    assert review.run(ticket(tmp_path, "L-3"), registry(ex))["done"] == ["draft.1.step"]
+    (done,) = [r for r in loop_records(tmp_path, "L-3") if r["kind"] == "review_done"]
+    assert done["intent_cut"]["total"] == 200 * 100 - 1 and 0 < done["intent_cut"]["held"] < 200 * 100 - 1
+    fixture_run(tmp_path, "L-4")
+    _put_prompt(tmp_path, "L-4", "\n".join(["p" * 99] * 20))
+    ex = standin("claude", judges=[block])
+    assert review.run(ticket(tmp_path, "L-4"), registry(ex))["done"] == ["draft.1.step"]
+    (done,) = [r for r in loop_records(tmp_path, "L-4") if r["kind"] == "review_done"]
+    assert "intent_cut" not in done
 
 
 def test_reviewer_launch_has_no_tools() -> None:  # SRV-AC6, SEC-B7

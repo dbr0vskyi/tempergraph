@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.6.2",
+  "entries": [
+    {
+      "id": "E0.6.2-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the session reviewer and the artifact reviewer read the whole prompt and the whole request",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the views are built by the engine; nothing in a workflow names their size"},
+      "proof": [],
+      "note": "The session review's view holds the step's prompt, or a judge's brief, whole, and the artifact review's view holds the request whole, where each was cut at 12,000 characters. One is cut only when it alone, with the view's fixed parts, is over the cap of `review.max_input_tokens`, and then the cut is marked in the view and recorded as `intent_cut` on `review_done` or `request_cut` on `artifact_review_done` (SRV-B17, ALN-B29). Review cost per session may rise with a long prompt or request."
+    }
+  ]
+}

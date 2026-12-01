@@ -24,7 +24,6 @@ from tempergraph.package import manifest
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import now_iso, run_dir
 
-REQUEST_CHARS = 12_000
 STANDARD_CHARS = 20_000
 STATEMENT_CHARS = 4_000
 NOTE_CHARS = 400
@@ -105,6 +104,7 @@ class View:
     standards: dict[str, str | None]  # the standard files the view holds (None: named, not readable)
     request: str | None  # the request text the view holds
     left_out: dict[str, list[str]]  # `diff`, `prompts`, `standards`: the names of the parts left out
+    request_cut: dict[str, int] | None = None  # ALN-B29: `held` and `total` characters when the request is cut
 
 
 _NO_TEXT = {"default": "(no text: the prompt is the default)", "unreadable": "(no text: the prompt cannot be read)"}
@@ -122,15 +122,21 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
                standards: Mapping[str, str | None], criteria: Sequence[Mapping[str, Any]],
                diff: Sequence[FileDiff], token: str, writers: Sequence[str] = (),
                prompts: Mapping[str, Mapping[str, Any]] | None = None) -> View:
-    """ALN-B3, ALN-B4, ALN-B25, ALN-B26, ALN-B28: the scrubbed, datamarked and fenced view and what it holds.
+    """ALN-B3, ALN-B4, ALN-B25, ALN-B26, ALN-B28, ALN-B29: the scrubbed, datamarked and fenced view and what it holds.
     A view over `review.max_input_tokens` gives way in the order of ALN-B28, the diff last: a prompt over its
     share of the cap is cut short, then whole parts are left out, the largest first (equal sizes: first in the view
     first): prompt parts, diff files down to one, standard files, the last diff file. A part that fits again after
-    a later cut comes back. Each part cut is named under a list of its kind."""
+    a later cut comes back. Each part cut is named under a list of its kind. The request is whole, and is cut only
+    when the view is still over the cap with every one of those parts out (ALN-B29)."""
     declared = prompts or {}
-    req = _cut(request, REQUEST_CHARS) if request is not None else None
-    top = ["## Request", *(_fenced(token, _numbered(req)) if req is not None else ["(the request is not readable)"]),
-           "## Outcome statement", *_fenced(token, _cut(statement, STATEMENT_CHARS))]
+    req = request
+    request_cut: dict[str, int] | None = None
+
+    def top() -> list[str]:
+        return ["## Request",
+                *(_fenced(token, _numbered(req)) if req is not None else ["(the request is not readable)"]),
+                "## Outcome statement", *_fenced(token, _cut(statement, STATEMENT_CHARS))]
+
     std_parts: dict[str, list[str]] = {}
     for path, content in standards.items():
         part = [f"## Standard file `{scrub(path)}`"]
@@ -161,7 +167,7 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
     short: list[str] = []  # the prompts cut short, in the order they were cut
 
     def render() -> str:
-        parts = list(top)
+        parts = top()
         for path, part in std_parts.items():
             if path not in gone["standards"]:
                 parts += part
@@ -226,6 +232,17 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
                 gone[kind].discard(name)
                 if over():
                     gone[kind].add(name)
+    if request and over():  # ALN-B29: the request is cut last, to the most characters that fit
+        lo, hi = 0, len(request) - 1
+        while lo < hi:
+            mid = (lo + hi + 1) // 2
+            req = _cut(request, mid)
+            if over():
+                hi = mid - 1
+            else:
+                lo = mid
+        req = _cut(request, lo)
+        request_cut = {"held": lo, "total": len(request)}
     held = [d for i, d in enumerate(diff) if i not in gone["diff"]]
     return View(
         text=render(), held=held,
@@ -234,7 +251,8 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
         left_out={"diff": [d.path for i, d in enumerate(diff) if i in gone["diff"]],
                   "prompts": [u for u in prompt_parts if u in gone["prompts"]],
                   "prompts_cut": [u for u in prompt_parts if u in short and u not in gone["prompts"]],
-                  "standards": [p for p in std_parts if p in gone["standards"]]})
+                  "standards": [p for p in std_parts if p in gone["standards"]]},
+        request_cut=request_cut)
 
 
 def prompt_for(view_text: str, token: str) -> str:
@@ -343,7 +361,8 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
                "criterion": o["criterion"], "unit": o["prompt"]["unit"] if o["prompt"] else None} for o in found]
     append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_done", "observations": public,
                        "kept": sum(1 for o in found if o["check"] == "kept"),
-                       "none_found": bool(block.get("none_found")), **money})
+                       "none_found": bool(block.get("none_found")),
+                       **({"request_cut": view.request_cut} if view.request_cut else {}), **money})
     return {"cost": cost, "record": "artifact_review_done"}
 
 
