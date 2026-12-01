@@ -1170,12 +1170,22 @@ class EngineNodes:
         if u.gate.check is not None:  # MAP-B12: once, on the run's worktree, over the joined result, with no item
             cres, notes = self._check(unit, state, {**record, "item": None}, Path(str(merged["path"])))
             record["check"] = checkmod.to_json(cres)
-            self.ctx.log.write("check", unit=unit, item=None, attempt=None, result=cres.result,
-                               environmental=cres.environmental, failed=checkmod.failed_ids(cres),
-                               evidence=check_evidence(cres.evidence), notes=notes)
+            killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
+            self.ctx.log.write("check", unit=unit, item=None, attempt=None,
+                               result="FAIL" if killed else cres.result,
+                               environmental=True if killed else cres.environmental, failed=checkmod.failed_ids(cres),
+                               evidence=check_evidence(cres.evidence), notes=notes,
+                               **({"reason": "command_killed"} if killed else {}))
             if cres.facts:
                 writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
-            if cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
+            if killed:
+                record["escalate"] = "command_killed"
+                record["command_killed"] = killed
+                record["killed_runs"] = killed_runs
+                record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                                           "fix": f.fix} for f in cres.findings if f.status == "fail"] or [
+                    {"criterion": "check", "problem": "check FAIL"}]
+            elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
                 record["escalate"] = "map_check"
                 record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
                                            "fix": f.fix} for f in cres.findings if f.status == "fail"] or [
@@ -1533,7 +1543,8 @@ class EngineNodes:
             if att.get("script_raised"):  # SCR-B12: the pause names the exception type, and nothing else of it
                 placeholder["blockers"] = [{"criterion": "script", "place": unit,
                                             "problem": f"the unit's callable raised {att['script_raised']}"}]
-            if att.get("escalate") == "map_check":  # MAP-B13: the pause lists the joined check's failing findings
+            if att.get("escalate") == "map_check" or (att.get("escalate") == "command_killed"
+                                                      and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
             return {"judgements": {unit: placeholder}}
         if not att.get("ok"):
@@ -1560,9 +1571,22 @@ class EngineNodes:
             facts.update({mapping.item_key(k, str(iid)): v for k, v in list(facts.items())})
         write: dict[str, Any] = {"attempts": {unit: att},
                                  "facts": {unit: facts} if iid and facts else {} if iid else {unit: facts or None}}
+        killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
-                           result=cres.result, environmental=cres.environmental, failed=checkmod.failed_ids(cres),
-                           evidence=check_evidence(cres.evidence), notes=notes)
+                           result="FAIL" if killed else cres.result,
+                           environmental=True if killed else cres.environmental, failed=checkmod.failed_ids(cres),
+                           evidence=check_evidence(cres.evidence), notes=notes,
+                           **({"reason": "command_killed"} if killed else {}))  # KIL-B5
+        if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
+            att["escalate"] = "command_killed"
+            att["command_killed"] = killed
+            att["killed_runs"] = killed_runs
+            env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                             "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
+            write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "command_killed",
+                                          "blockers": env_blockers or [{"criterion": "check",
+                                                                        "problem": "check FAIL"}]}}
+            return write
         if cres.result == "FAIL":
             if cres.environmental:
                 att["escalate"] = "environmental"
@@ -1717,6 +1741,9 @@ class EngineNodes:
             settings={**self._check_settings(u), **({"path_units": list(
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
             reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl")
+
+    def _command_store(self) -> Path:
+        return self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl"
 
     def _check_settings(self, u: UnitSpec) -> dict[str, Any]:
         o = self.ctx.spec.outcome
@@ -2156,6 +2183,7 @@ class EngineNodes:
                                   if p.get("deadline_at") else {}),
                                **({"usage_limit_resets_at": p["usage_limit_resets_at"]}
                                   if "usage_limit_resets_at" in p else {}),
+                               **({"command_killed": p["command_killed"]} if p.get("command_killed") else {}),
                                **({"questions": len(p["questions"])} if p.get("questions") is not None else {}))
         return w
 

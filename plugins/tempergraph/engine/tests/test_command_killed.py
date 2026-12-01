@@ -2,23 +2,30 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tempergraph.api import CheckResult, callable_ref
-from tempergraph.contracts import Criterion, GateSpec
+from tempergraph.api import CheckResult, Gate, Judge, Routing, Step, Workflow, callable_ref
+from tempergraph.constants import ExitCode
+from tempergraph.contracts import CheckFinding, Criterion, GateSpec
 from tempergraph.executors.standins import standin
 from tempergraph.run import check_worker
 from tempergraph.run.check_worker import run_in_worker
 from tempergraph.run.checks import _store, reuse_key
 from tempergraph.run.commands import CommandRun
+from tempergraph.run.runner import resume, start
 from tempergraph.store.layout import run_dir, state_root_path
 
+from .fixtures.workflows import crit, named
 from .test_check_at_base import commit, make
+from .test_gate_back import A_DONE, PASS, _load, _state, _state_file, fail, finding, plan  # noqa: F401
+from .test_run import NO_SLEEP, go, judge, records, registry
 from .test_script_cache import run_flow, script_only, seeded
 
 SLOW = "python -m timeit -n 1000000000 pass"  # runs far past any limit of these tests
@@ -184,4 +191,181 @@ def test_kil_ac1_a_script_command_killed_at_its_timeout_leaves_its_row(repo: Pat
     rows = rows_of(store)
     assert rows and all(r["run"]["outcome"] == "killed" and r["run"]["limit_s"] == 1 for r in rows)
     assert rows[0]["run"]["argv"] == ["sleep", "5"]
+
+
+# ---- Phase 2: the class and the facts of the pause (KIL-B4 to KIL-B8, KIL-B16, KIL-B17) ----
+
+
+def killing_check(ctx: Any) -> CheckResult:
+    """The planned check of test_gate_back, which first runs the commands the plan lists under `kill`."""
+    state = _load()
+    state["checked"] += 1
+    _state().write_text(json.dumps(state))
+    got = state["plan"][min(state["checked"], len(state["plan"])) - 1]
+    if ctx.git is not None and not ctx.git.base:  # a run with no worktree has no base commit: take the head
+        ctx.git = dataclasses.replace(ctx.git, base=ctx.git.head)
+    for k in got.get("kill", []):
+        if k.get("first"):  # a finished run of the same command, stored, for `last_finished_s`
+            ctx.run(k["cmd"], timeout_s=20, reuse=True, at_base=k.get("at_base", False))
+        ctx.run(k["cmd"], timeout_s=1, at_base=k.get("at_base", False))
+    return CheckResult(result=got["result"], evidence="evidence", environmental=got.get("environmental", False),
+                       findings=[CheckFinding(**f) for f in got["findings"]])
+
+
+def hanging_check(ctx: Any) -> CheckResult:
+    ctx.run("sleep 30", timeout_s=1)
+    time.sleep(60)
+    return CheckResult(result="PASS")
+
+
+def killing(result: dict[str, Any], *kills: dict[str, Any]) -> dict[str, Any]:
+    return {**result, "kill": list(kills)}
+
+
+def gate_flow(repo: Path, check: Any = killing_check, **gate: Any) -> Any:
+    sub = repo / "sub"
+    if not sub.exists():  # the folder is in the base commit, for a command at the base
+        sub.mkdir()
+        (sub / "inner.txt").write_text("inner\n")
+        subprocess.run(["git", "add", "sub"], cwd=repo, check=True, capture_output=True)
+        subprocess.run(["git", "commit", "-q", "-m", "sub"], cwd=repo, check=True, capture_output=True)
+    units = {"a": Step(prompt="Do {request}", tools=["read"], gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-a")])),
+             "b": Step(prompt="Then {request}", tools=["read"],
+                       gate=Gate(check=check, judge=Judge(stance="V."), criteria=[crit("c-b")],
+                                 back_targets=["a"], **gate))}
+    return named(Workflow(order=["a", "b"], units=units, issue_repository="acme/x",
+                          routing=Routing(description="A step whose check kills commands"),
+                          allow_commands=["sleep"]))
+
+
+SLEEP = {"cmd": "sleep 30"}
+
+
+def paused_on_kill(repo: Path, *results: dict[str, Any]) -> tuple[Any, Any]:
+    plan(*results)
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    return go(repo, ex, gate_flow(repo)), ex
+
+
+@pytest.mark.parametrize("result,problems", [
+    (fail(finding("c-b", "first problem", "p.md", "fix it")), ["first problem"]),
+    (PASS, ["check FAIL"]),
+    (fail(finding("c-b", "no git"), environmental=True), ["no git"]),
+], ids=["fail", "pass", "environmental"])
+def test_kil_ac4_a_killed_command_pauses_whatever_the_result_says(repo: Path, result: dict[str, Any],
+                                                                  problems: list[str]) -> None:
+    # KIL-AC4, KIL-B4, KIL-B5
+    out, ex = paused_on_kill(repo, killing(result, SLEEP))
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    assert out.payload["kind"] == "escalation" and out.payload["reason"] == "command_killed"
+    assert [c.kind for c in ex.calls] == ["step", "judge", "step"]  # no judge session for the killed check
+    recs = records(repo)
+    assert not [r for r in recs if r["kind"] == "budget"]  # no retry, no infra try
+    chk = [r for r in recs if r["kind"] == "check" and r["unit"] == "b"]
+    assert len(chk) == 1 and chk[0]["result"] == "FAIL" and chk[0]["environmental"] is True
+    assert chk[0]["reason"] == "command_killed"
+    assert [b["problem"] for b in out.payload["blockers"]] == problems
+
+
+def test_kil_ac4_a_repeated_finding_after_a_retry_is_still_a_kill(repo: Path) -> None:
+    # KIL-AC4, KIL-B4: the class comes before `check_repeat`, and spends no second retry
+    same = fail(finding("c-b", "same problem"))
+    out, _ = paused_on_kill(repo, same, killing(same, SLEEP))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed"
+    assert len([r for r in records(repo) if r["kind"] == "budget"]) == 1  # the plain failure's retry only
+
+
+def test_kil_ac4_a_check_with_no_kill_leaves_no_reason(repo: Path) -> None:
+    # KIL-AC4, KIL-B5
+    out, _ = paused_on_kill(repo, fail(finding("c-b", "no git"), environmental=True))
+    assert out.payload["reason"] == "environmental"
+    (chk,) = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
+    assert chk.get("reason") is None
+
+
+def test_kil_ac4_a_worker_ended_at_its_limit_stays_environmental(repo: Path,
+                                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+    # KIL-AC4, KIL-B5: what such a worker returns names no command
+    monkeypatch.setattr(check_worker, "WORKER_GRACE_S", 1)
+    spec = gate_flow(repo, check=hanging_check, check_timeout_s=3)
+    ex = standin("claude", steps=[A_DONE] * 2, judges=[judge()] * 2)
+    out = go(repo, ex, spec)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "environmental"
+
+
+def test_kil_ac5_the_pause_names_each_killed_command_in_check_order(repo: Path) -> None:
+    # KIL-AC5, KIL-B6, KIL-B7
+    two = killing(fail(finding("c-b", "p")), {"cmd": "cd sub && sleep 30"},
+                  {"cmd": "sleep 2", "first": True, "at_base": True})
+    out, _ = paused_on_kill(repo, two)
+    assert out.payload["reason"] == "command_killed"
+    entries = out.payload["command_killed"]
+    assert [e["prefix"] for e in entries] == ["sleep", "sleep"], entries
+    assert [e["cwd"] for e in entries] == ["sub", None]
+    assert [e["at_base"] for e in entries] == [False, True]
+    assert all(e["limit_s"] == 1 and e["elapsed_s"] >= 1 for e in entries)
+    assert entries[0]["last_finished_s"] is None
+    assert entries[1]["last_finished_s"] is not None and entries[1]["last_finished_s"] >= 1.5
+    assert "30" not in json.dumps(entries)  # no argument text
+    assert set(entries[0]) == {"prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s"}
+    (rec,) = [r for r in records(repo) if r["kind"] == "pause"]
+    assert rec["command_killed"] == entries
+
+
+def test_kil_ac10_the_pause_offers_the_four_answers(repo: Path) -> None:
+    # KIL-AC10, KIL-B16
+    out, _ = paused_on_kill(repo, killing(PASS, SLEEP))
+    assert out.payload["decisions"] == ["proceed", "retry", "back:a", "stop"]
+
+
+def test_kil_ac10_proceed_goes_on(repo: Path) -> None:
+    # KIL-AC10, KIL-B16 (HUM-B12)
+    _, ex = paused_on_kill(repo, killing(PASS, SLEEP))
+    done = resume(gate_flow(repo), "T-1", repo, registry(ex), decision="proceed", settings=NO_SLEEP)
+    assert done.exit_code is ExitCode.FINISHED, done.message
+
+
+def test_kil_ac10_back_runs_the_target_again_and_stop_ends_the_run(repo: Path) -> None:
+    # KIL-AC10, KIL-B16 (HUM-B12)
+    _, ex = paused_on_kill(repo, killing(PASS, SLEEP))
+    spec = gate_flow(repo)
+    again = resume(spec, "T-1", repo, registry(ex), decision="back:a", settings=NO_SLEEP)
+    assert again.exit_code is ExitCode.PAUSED  # unit `a` ran again, then the check killed again
+    assert [c.kind for c in ex.calls].count("step") == 4
+    stopped = resume(spec, "T-1", repo, registry(ex), decision="stop", settings=NO_SLEEP)
+    assert stopped.exit_code is not ExitCode.PAUSED
+
+
+def test_kil_ac11_a_script_unit_killed_at_its_timeout_fails_as_a_timeout(repo: Path) -> None:
+    # KIL-AC11, KIL-B17 (SCR-B8): its row is pinned by the KIL-AC1 test above
+    from .test_script_cache import checked_gate
+
+    seeded(repo)
+    spec = script_only(call=None, run=["sleep", "5"], produces={}, timeout_s=1, gate=checked_gate(retry_budget=1))
+    out = run_flow(repo, spec, standin("claude"))
+    assert (out.payload or {}).get("reason") != "command_killed"
+    assert not [r for r in records(repo) if r["kind"] == "budget" and r.get("counter") == "command_killed"]
+
+
+def preview_check(ctx: Any) -> CheckResult:
+    if ctx.preview:
+        ctx.run("sleep 30", timeout_s=1)
+    return CheckResult(result="PASS", evidence="ok", findings=[CheckFinding(status="pass", criterion="c1")])
+
+
+def test_kil_ac11_a_preview_that_kills_a_command_leaves_its_row_and_changes_nothing_else(repo: Path) -> None:
+    # KIL-AC11, KIL-B17 (CHK-B17)
+    from .test_self_check import Previewing, wf
+
+    spec = dataclasses.replace(wf(check=preview_check), allow_commands=("sleep",))
+    ex = Previewing(repo, 1)
+    (repo / ".gitignore").write_text("plan.md\n")
+    out = start(spec, "S-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert ex.seen and "PASS" in ex.seen[0][1]
+    folder = run_dir(state_root_path(repo), "demo", "S-1")
+    rows = rows_of(folder / "command_runs.jsonl")
+    assert rows and rows[0]["run"]["outcome"] == "killed"
+    recs = [json.loads(ln) for ln in (folder / "run.jsonl").read_text().splitlines()]
+    assert not [r for r in recs if r["kind"] in ("pause", "budget")]
 

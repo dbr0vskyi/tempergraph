@@ -20,7 +20,7 @@ from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
                              "workflow_fault", "check_repeat", "merge_conflict", "map_check", "no_decision",
-                             "usage_limit"})
+                             "usage_limit", "command_killed"})
 HUMAN_CAP = 100
 BLOCKERS_SHOWN = 20
 BLOCKER_CHARS = 1000
@@ -314,6 +314,8 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         out["repeated"] = list(held.get("repeated") or [])
         if not out["repeated"]:  # a check with no findings repeats on its evidence text
             out["repeated_evidence"] = str(held.get("repeated_evidence") or "")[:400]
+    if reason == "command_killed":  # KIL-B6: each killed command's facts, no argument text
+        out["command_killed"] = list((((state.get("attempts") or {}).get(unit) or {}).get("command_killed")) or [])
     if reason == "usage_limit":  # BUD-B17, HUM-B14: the instant the session returned, and a resume with no decision
         held = (state.get("attempts") or {}).get(unit) or {}
         out["usage_limit_resets_at"] = held.get("usage_limit_resets_at")

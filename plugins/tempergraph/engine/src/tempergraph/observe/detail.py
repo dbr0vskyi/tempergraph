@@ -634,7 +634,7 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
         payload_source = False
         p = {"kind": rec.get("pause_kind"), "unit": rec.get("unit"), "item": rec.get("item"),
              "reason": rec.get("reason"), "decisions": rec.get("decisions"), "resume": rec.get("resume"),
-             **{k: rec[k] for k in ("tool_access", "guard", "escalation") if rec.get(k)},
+             **{k: rec[k] for k in ("tool_access", "guard", "escalation", "command_killed") if rec.get(k)},
              **({"usage_limit_resets_at": rec["usage_limit_resets_at"]} if "usage_limit_resets_at" in rec else {})}
         unit = p["unit"] or gate.get("unit")
     if p is None:
@@ -653,7 +653,7 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
         "blockers": blockers, "blockers_left_out": int(p.get("blockers_left_out") or 0),
         "decisions": list(p.get("decisions") or []), "resume": [resume] if resume else [],
         "waiting_since": since, "waiting_s": _elapsed(since, now)}
-    for key in ("tool_access", "guard", "repeated", "escalation", "winner", "questions"):
+    for key in ("tool_access", "guard", "repeated", "escalation", "winner", "questions", "command_killed"):
         if key in p:
             block[key] = p[key]
     if "usage_limit_resets_at" in p:  # RDD-B21
@@ -667,6 +667,13 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
         if isinstance(t, Mapping):
             more = "".join(f", {k} {t[k]}" for k in ("path_class", "prefix") if t.get(k))
             lines.append(f"refused: {t.get('name')} ({t.get('class')}{more})")
+    for c in p.get("command_killed") or []:  # KIL-B8: one line for each killed command
+        if isinstance(c, Mapping):
+            last = c.get("last_finished_s")
+            lines.append(" ".join(scrub(str(x)) for x in (
+                f"killed: {c.get('prefix')}", f"in {c['cwd']}," if c.get("cwd") else "",
+                "at base," if c.get("at_base") else "", f"limit {c.get('limit_s')} s,", f"ran {c.get('elapsed_s')} s,",
+                f"last finished {last} s" if last is not None else "last finished none recorded") if x))
     block["lines"] = lines
     return block
 

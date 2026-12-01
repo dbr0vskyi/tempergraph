@@ -326,6 +326,46 @@ def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = 
     _store(store, key, run, at_base=at_base)
 
 
+def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
+                    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """KIL-B4, KIL-B6, KIL-B7: from a check result's `runs`, the entries of the commands killed at their limit, in
+    order, with no argument text, and the killed runs themselves (argument list, Python path, output path) for the
+    judge node. `last_finished_s` is the `duration_s` of the latest finished row of the store with the same argument
+    list and folder, in the workspace or at the base, None when no row has one."""
+    killed = [r for r in runs if r.get("timed_out")]
+    if not killed:
+        return [], []
+    rows: list[Mapping[str, Any]] = []
+    if store is not None:
+        try:
+            lines = store.read_text(encoding="utf-8").splitlines()
+        except OSError:
+            lines = []
+        for ln in lines:
+            try:
+                row = json.loads(ln)
+            except ValueError:
+                continue
+            if isinstance(row, dict) and isinstance(row.get("run"), dict):
+                rows.append(row)
+    entries: list[dict[str, Any]] = []
+    for r in killed:
+        at_base = bool(r.get("at_base"))
+        last: float | None = None
+        for row in reversed(rows):
+            run = row["run"]
+            if run.get("outcome") == "killed" or run.get("timed_out") or not run.get("finished", True):
+                continue
+            if bool(row.get("at_base")) == at_base and list(run.get("argv") or []) == list(r.get("argv") or []) \
+                    and (run.get("cwd") or None) == (r.get("cwd") or None):
+                last = float(run.get("duration_s") or 0)
+                break
+        limit = r.get("limit_s")
+        entries.append({"prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None, "at_base": at_base,
+                        "limit_s": limit, "elapsed_s": float(r.get("duration_s") or 0), "last_finished_s": last})
+    return entries, [dict(r) for r in killed]
+
+
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
     notes: list[str] = []
