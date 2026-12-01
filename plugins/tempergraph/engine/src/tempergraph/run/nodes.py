@@ -123,6 +123,7 @@ class RunContext:
     sleep: Callable[[float], None] = time.sleep
     attempt_cap: int = ATTEMPT_CAP
     infra_tries: int = INFRA_TRIES
+    command_killed_retries: int = 2
     backoff_max_s: int = 300
     settings: Mapping[str, Any] = field(default_factory=dict)  # workflow-declared settings (RST-B25)
     capture: Capture = field(default_factory=Capture)  # the operator's capture level (LOS-B17)
@@ -2218,6 +2219,10 @@ class EngineNodes:
             self.ctx.log.write("pause", unit=unit, item=p.get("item"), pause_kind=p["kind"], decisions=p["decisions"],
                                resume=p["resume"], reason=p.get("reason"),
                                cost_so_far=cost_so_far((state.get("run") or {}).get("cost")))
+        used = int((((w.get("counters") or {}).get(unit)) or {}).get("command_killed", 0))
+        if used > int((((state.get("counters") or {}).get(unit)) or {}).get("command_killed", 0)):
+            self.ctx.log.write("budget", unit=unit, counter="command_killed", used=used,
+                               limit=self.ctx.command_killed_retries, cause="command_killed")
         return w
 
     def finalizer(self, state: RunState) -> dict[str, Any]:

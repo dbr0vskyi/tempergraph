@@ -331,7 +331,8 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
     ctx = RunContext(spec=spec, task_id=task_id, state_root=root, registry=registry, log=log, judges=judges,
                      enforce_tools=bool(rv["enforce_tools"] or rv["strict_permissions"]), stop=stop,
                      drain_requested=drain, main_checkout=main, attempt_cap=int(rv["attempt_cap"]),
-                     infra_tries=max(1, int(rv["infra_tries"])), backoff_max_s=int(rv["infra_backoff_max_s"]),
+                     infra_tries=max(1, int(rv["infra_tries"])),
+                     command_killed_retries=int(rv["command_killed_retries"]), backoff_max_s=int(rv["infra_backoff_max_s"]),
                      settings=rst.workflow_settings(settled.resolved), origin=settings.origin, judge_state=settings.judge_state,
                      escalation_record=settings.escalation_record,
                      stage=_stage(spec, settings)[0], self_check_limit=int(rv.get("self_check_limit") or 3),
@@ -1194,7 +1195,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                tid=tid)
             if row_decision is None:
                 try:
-                    gatemod.check_decision(dspec, dunit, dvalues, d, human_cap=human_cap)
+                    gatemod.check_decision(dspec, dunit, dvalues, d, human_cap=human_cap,
+                                           command_killed_cap=int(rv["command_killed_retries"]))
                 except gatemod.DecisionRefused as exc:
                     return _refuse("decision_refused", str(exc), tid=tid)
                 payload_in = {"decision": str(d), **human_payload, **extra}
@@ -1224,7 +1226,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 return _refuse("decision_refused", "a stopped thread re-opens with retry, back:<unit> or rewind:<unit>; "
                                f"it stopped at {unit} ({stop_at.get('reason') or 'stopped'})", tid=tid)
             try:
-                gatemod.check_decision(spec, unit, values, d, human_cap=human_cap)
+                gatemod.check_decision(spec, unit, values, d, human_cap=human_cap,
+                                       command_killed_cap=int(rv["command_killed_retries"]))
             except gatemod.DecisionRefused as exc:
                 return _refuse("decision_refused", str(exc), tid=tid)
             first_input, before = None, _human_update(spec, unit, values, d, human_payload)

@@ -369,3 +369,96 @@ def test_kil_ac11_a_preview_that_kills_a_command_leaves_its_row_and_changes_noth
     recs = [json.loads(ln) for ln in (folder / "run.jsonl").read_text().splitlines()]
     assert not [r for r in recs if r["kind"] in ("pause", "budget")]
 
+
+# ---- Phase 3: the setting, the counter and the refusal (KIL-B13 to KIL-B15) ----
+
+
+def counters_of(repo: Path, spec: Any, unit: str = "b") -> dict[str, Any]:
+    from tempergraph.durability.checkpoint import observer_graph, open_readonly, snapshot
+    from tempergraph.run.outcome import with_outcome
+
+    with open_readonly(state_root_path(repo) / "checkpoints" / f"{spec.name}.sqlite") as saver:
+        assert saver is not None
+        vals = dict(snapshot(observer_graph(with_outcome(spec), saver), f"{spec.name}/T-1").values)
+    return dict((vals.get("counters") or {}).get(unit) or {})
+
+
+def killed_budgets(repo: Path) -> list[dict[str, Any]]:
+    return [r for r in records(repo) if r["kind"] == "budget" and r.get("counter") == "command_killed"]
+
+
+def paused_roomy(repo: Path, *results: dict[str, Any]) -> tuple[Any, Any]:
+    plan(*results)
+    ex = standin("claude", steps=[A_DONE] * 12, judges=[judge()] * 12)
+    return go(repo, ex, gate_flow(repo)), ex
+
+
+def answer(repo: Path, spec: Any, ex: Any, word: str) -> Any:
+    return resume(spec, "T-1", repo, registry(ex), decision=word, settings=NO_SLEEP)
+
+
+def test_kil_ac9_retry_charges_the_counter_and_spends_no_retry_or_infra_try(repo: Path) -> None:
+    # KIL-AC9, KIL-B14
+    plain = fail(finding("c-b", "first problem", "p.md", "fix it"))
+    out, ex = paused_roomy(repo, plain, killing(plain, SLEEP))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    spec = gate_flow(repo)
+    before = counters_of(repo, spec)
+    assert before["retries"] == 1 and before.get("command_killed", 0) == 0
+    again = answer(repo, spec, ex, "retry")
+    assert again.exit_code is ExitCode.PAUSED  # the check kills again
+    (rec,) = killed_budgets(repo)
+    assert rec["used"] == 1 and rec["limit"] == 2 and rec["unit"] == "b"
+    assert [r for r in records(repo) if r["kind"] == "budget" and r.get("counter") == "retries"][-1]["used"] == 1
+    after = counters_of(repo, spec)
+    assert after["command_killed"] == 1 and after["retries"] == 1 and after.get("infra", 0) == 0 # survives the process end
+    assert after["human"] == 1
+
+
+def test_kil_ac9_a_spent_counter_refuses_retry_and_leaves_the_other_answers(repo: Path) -> None:
+    # KIL-AC9, KIL-B15
+    out, ex = paused_roomy(repo, killing(PASS, SLEEP))
+    spec = gate_flow(repo)
+    assert answer(repo, spec, ex, "retry").exit_code is ExitCode.PAUSED
+    assert answer(repo, spec, ex, "retry").exit_code is ExitCode.PAUSED
+    assert [b["used"] for b in killed_budgets(repo)] == [1, 2]
+    written = len(records(repo))
+    refused = answer(repo, spec, ex, "retry")
+    assert refused.exit_code is ExitCode.USAGE, refused.message
+    assert "command_killed_retries" in refused.message and "2" in refused.message
+    assert len(records(repo)) == written and len(killed_budgets(repo)) == 2
+    assert counters_of(repo, spec)["command_killed"] == 2
+
+
+@pytest.mark.parametrize("word", ["proceed", "back:a", "stop"])
+def test_kil_ac9_the_other_answers_are_accepted_with_the_counter_spent(repo: Path, word: str) -> None:
+    # KIL-AC9, KIL-B15
+    _, ex = paused_roomy(repo, killing(PASS, SLEEP))
+    spec = gate_flow(repo)
+    for _ in range(2):
+        assert answer(repo, spec, ex, "retry").exit_code is ExitCode.PAUSED
+    assert answer(repo, spec, ex, word).exit_code is not ExitCode.USAGE
+
+
+def test_kil_ac9_a_cap_of_zero_refuses_the_first_retry(repo: Path) -> None:
+    # KIL-AC9, KIL-B13, KIL-B15
+    plan(killing(PASS, SLEEP))
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, gate_flow(repo), flags={"run.command_killed_retries": 0})
+    assert out.exit_code is ExitCode.PAUSED
+    refused = answer(repo, gate_flow(repo), ex, "retry")
+    assert refused.exit_code is ExitCode.USAGE and "command_killed_retries" in refused.message
+    assert "0" in refused.message and killed_budgets(repo) == []
+
+
+def test_kil_ac9_a_later_visit_starts_the_counter_at_zero(repo: Path) -> None:
+    # KIL-AC9, KIL-B14
+    _, ex = paused_roomy(repo, killing(PASS, SLEEP))
+    spec = gate_flow(repo)
+    for _ in range(2):
+        assert answer(repo, spec, ex, "retry").exit_code is ExitCode.PAUSED
+    assert answer(repo, spec, ex, "back:a").exit_code is ExitCode.PAUSED  # the next visit's check kills again
+    assert counters_of(repo, spec).get("command_killed", 0) == 0
+    assert answer(repo, spec, ex, "retry").exit_code is ExitCode.PAUSED
+    assert [b["used"] for b in killed_budgets(repo)] == [1, 2, 1]
+

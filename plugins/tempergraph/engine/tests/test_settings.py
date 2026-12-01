@@ -548,3 +548,15 @@ def test_rst_ac2_a_contests_base_step_takes_the_unit_and_steps_keys() -> None:  
     assert unit.step is not None and unit.step.model == "small" and unit.step.timeout_s == 900
     assert unit.gate.retry_budget == 1 and unit.contest is not None and unit.contest.concurrency == 3
     assert "model" in (unit.extra.get("operator_set") or ())  # an operator's model is no slot's to override
+
+
+def test_kil_ac9_command_killed_retries_defaults_to_two() -> None:  # KIL-AC9 (KIL-B13)
+    res, findings = go(spec())
+    assert findings == [] and res.values["run.command_killed_retries"] == 2
+
+
+def test_kil_ac9_command_killed_retries_is_capped_at_ten() -> None:  # KIL-AC9 (KIL-B13)
+    _, findings = go(spec(), {"run.command_killed_retries": 11})
+    assert [f.code for f in findings] == ["setting_value"], findings
+    res, findings = go(spec(), {"run.command_killed_retries": 10})
+    assert findings == [] and res.values["run.command_killed_retries"] == 10

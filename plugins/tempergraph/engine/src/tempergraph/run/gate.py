@@ -38,7 +38,7 @@ def clear_from(spec: WorkflowSpec, unit: str, state: Mapping[str, Any] | None = 
     start = first if first is not None else order.index(unit) if unit in order else None
     later = list(order[start:]) if start is not None else [unit]  # a block is cleared from its first branch
     out: dict[str, Any] = {k: {u: None for u in later} for k in ("artifacts", "values", "facts", "judgements")}
-    out["counters"] = {u: {"retries": 0, "infra": 0} for u in later}
+    out["counters"] = {u: {"retries": 0, "infra": 0, "command_killed": 0} for u in later}
     attempts = (state or {}).get("attempts") or {}
     visits = (state or {}).get("visits") or {}
     out["visits"] = {u: {"visit": int((visits.get(u) or {}).get("visit", 1)) + 1, "entered_from": "proceed"}
@@ -515,8 +515,13 @@ class DecisionRefused(ValueError):
     pass
 
 
+def _killed_pause(state: Mapping[str, Any], unit: str) -> bool:
+    pause = (state.get("pause") or {}).get(unit) or {}
+    return pause.get("kind") == "escalation" and pause.get("reason") == "command_killed"
+
+
 def check_decision(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], d: Decision, *,
-                   human_cap: int = HUMAN_CAP) -> None:
+                   human_cap: int = HUMAN_CAP, command_killed_cap: int = 2) -> None:
     """HUM-B13: refuse before anything is written."""
     g = spec.units[unit].gate
     path = list(((state.get("run") or {}).get("path") or {}).get("units") or [])
@@ -550,6 +555,11 @@ def check_decision(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], d: D
         raise DecisionRefused(f"{d.unit} is a branch of {flow.block_of(spec, d.unit)}; name the block")
     if d.word == "rewind" and d.unit not in path:
         raise DecisionRefused(f"rewind:{d.unit}: {d.unit} was not completed on this path")
+    if d.word == "retry" and _killed_pause(state, unit):
+        spent = int(((state.get("counters") or {}).get(unit) or {}).get("command_killed", 0))
+        if spent >= command_killed_cap:
+            raise DecisionRefused(f"the command_killed_retries cap of {command_killed_cap} is spent on {unit}; "
+                                  "answer proceed, back:<unit> or stop")
     human = int(((state.get("counters") or {}).get(unit) or {}).get("human", 0))
     if d.word in ("retry", "rewind") and human >= human_cap:
         raise DecisionRefused(f"the human cap of {human_cap} is spent on {unit}")
@@ -700,6 +710,13 @@ def _apply(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], payload: Map
         return w
     if d.word == "event":  # HUM-B4: the delivered value passed the wait's check before this node ran
         return _merge(route("PROCEED", s.proceed[0]), {"values": {unit: {str(d.name): str(d.value or "")}}})
+    if d.word == "retry" and _killed_pause(state, unit):  # KIL-B9, KIL-B14: the killed commands run alone, no step
+        counters.update(command_killed=int(counters.get("command_killed", 0)) + 1,
+                        human=int(counters.get("human", 0)) + 1)
+        w = _merge({"route": {unit: {"token": "RETRY", "node": flow.node_names(unit)[1], "by": "person",
+                                     "scope": None}}, "pause": {unit: None}},
+                   {"counters": {unit: counters}, "attempts": {unit: {"alone": True}}})
+        return w
     if d.word == "retry":
         held = counters.get("ladder") or {}
         if payload.get("escalate") and held.get("offer"):  # the person took the offer: it spends a retry (E5)
@@ -723,7 +740,8 @@ def _apply(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], payload: Map
                    {"visits": {d.unit: {"visit": int(visits.get("visit", 1)) + 1,
                                         "reason": feedback or f"{d.word} by a person", "from": unit,
                                         "entered_from": f"{d.word}:{unit}"}}})
-        w["counters"] = {**w.get("counters", {}), unit: {**counters, "human": human, "loops": {}}}
+        w["counters"] = {**w.get("counters", {}),
+                         unit: {**counters, "human": human, "loops": {}, "command_killed": 0}}
         return w
     return _merge(route("STOP", s.stop[0]), {"run": {"stopped": {"reason": "person", "unit": unit,
                                                                  "detail": "stop"}}})
