@@ -12,7 +12,7 @@ A workflow is data: a `WorkflowSpec` ([CON-B4](contracts.spec.md)) in its own pa
 - `contracts.spec.md`: template grammar (CON-B8)
 - `council-unit.spec.md`: declaration (CNL-B9); what is refused (CNL-B16)
 - `engine-update.spec.md`: workflow registry (UPD-B20)
-- `engine-workflow-boundary.spec.md`: the checks that the engine names no package or workflow (EWB-AC2, EWB-AC5)
+- `engine-workflow-boundary.spec.md`: the checks that the engine names no package or workflow and copies no setting a package declares (EWB-AC2, EWB-AC3)
 - `finalizer-contract.spec.md`: what is refused (FIN-B10)
 - `flow-extensions.spec.md`: what is refused (FLX-B11)
 - `gate-and-human.spec.md`: gate and human nodes
@@ -129,7 +129,7 @@ WHEN a workflow is validated THE engine SHALL refuse, with a finding code of its
 - WFM-AC1 (WFM-B1, WFM-B4, WFM-B8, WFM-B9, WFM-B10, WFM-B11, WFM-B13): Every refusal has a fixture workflow that fails validation with its own finding code
 - WFM-AC2 (WFM-B2, WFM-B7): The catalog, start, resume, pre-start check and upgrade check call the same `validate`
 - WFM-AC3 (WFM-B1): A refused start leaves the state root byte-for-byte unchanged
-- WFM-AC4 (WFM-B7): The engine's checks for the names of packages and workflows, [EWB-AC2](engine-workflow-boundary.spec.md) and [EWB-AC5](engine-workflow-boundary.spec.md), pass
+- WFM-AC4 (WFM-B7): The engine's checks that it names no package or workflow, [EWB-AC2](engine-workflow-boundary.spec.md), and copies no setting a package declares, [EWB-AC3](engine-workflow-boundary.spec.md), pass
 - WFM-AC5 (WFM-B3, WFM-B5, WFM-B6, WFM-B12): A workflow using only tiers and capability names validates against all four shipped executors, and each warning has a fixture that warns and does not refuse outside `stable`
 - WFM-AC6 (WFM-B10): A fixture workflow using each kind, primitive and field outside the running release fails validation with `not_in_release`, on the catalog, a start and the pre-start check alike
 - WFM-AC7 (WFM-B8): A workflow whose parallel branch declares `write` or `edit` validates with no error finding, and the same workflow declaring `workspace: in_place` is refused with its own finding code
