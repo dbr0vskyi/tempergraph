@@ -2,20 +2,24 @@
 
 ## Top of the queue (2026-12-01)
 
-State, rules and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189, standard lane) and `i304` (#304, quick lane). One standard run plus one quick-lane run until `i189b` lands, then two standard runs that share no files.
+State, rules and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189, standard lane) and `i304` (#304; it started on the quick path, left it on the 200-line total and is on the standard path). Two runs at most; after `i189b` lands, two standard runs that share no files.
 
 After the live pair, in order:
-1. `i300` beside `i307a`.
-2. `i303`.
-3. `i301a`.
-4. `i283`.
-5. `i228a`.
-6. `i83b`, `i83c`.
-7. `i296`, `i256`.
-8. `i211a`, `i280`.
-9. `i203b`, `i282`, `i255b`, `i196c`.
+1. `i300` (#300, P0 security) beside `i307a` (#307).
+2. Suite reuse, after `i189b` lands: draft `r3-suite-reuse.md`; the preview slice of #189 is drafted first.
+3. `i303`.
+4. `i301a`.
+5. `i283`.
+6. `i228a`.
+7. `i83b`, `i83c`.
+8. Lane work, in this order: `r6-lane-setting.md` (#318), `r4-code-mode.md` (#317), `r2-quick-limits.md`, `r5-quick-escalation.md` (#83), `r1-discovery.md` (#316).
+9. `i296`, `i256`, `i211a`, `i280`, `i203b`, `i282`, `i255b`, `i196c`.
 
-To draft, high first: discovery proportional to the gaps (#316) with #134; #312 with #189; #287; #314; `i295b` rework; #302; #278 slice 2.
+Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
+
+Drafts that wait on owner decisions are not launched: `r1` to `r6` as marked, and `i277c-cost-signal.md` (#277, the cost and time signal per unit). The decisions are listed in `batch-queue/HANDOVER.md`.
+
+To draft, high first: #134 (discovery form retries, 86 USD of history); #312 with suite reuse; #287; #314; `i295b` rework; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
 
 ## Top of the queue (2026-11-30, after the stage 6 merge): the engine/workflow boundary
 
