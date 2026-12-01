@@ -149,6 +149,8 @@ class CheckContext:
             return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
         left = self.deadline_s
         if left < min_start_s or left <= 0:
+            if self.preview:  # LTG-B1: a preview leaves a command it has no time for to the gate
+                return self._added(self._left(cmd, timeout_s, left, pp, False))
             r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp)
             self.runs.append(r)
             return r
@@ -161,12 +163,16 @@ class CheckContext:
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
         limit = min(timeout_s, left) if timeout_s else left
+        if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
+            recorded = self._recorded_heavy(cmd, limit)
+            if recorded is not None:
+                return self._added(self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0]))
         r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
                         python_path=pp)
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
-                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r)
+                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta())
         elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
             _store(self.reuse_store, key, r)
         return r
@@ -176,6 +182,8 @@ class CheckContext:
         """CHK-B18 to CHK-B20: the command in a clean checkout of `git.base`, reused within one visit."""
         base = self.git.base if self.git is not None else ""
         left = self.deadline_s
+        if self.preview and (left < min_start_s or left <= 0):  # LTG-B1: only for lack of time at the base
+            return self._added(self._left(cmd, timeout_s, left, pp, True))
         if left < min_start_s or left <= 0 or not gitmod.is_commit_id(base):
             return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
         key = base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp) \
@@ -205,10 +213,39 @@ class CheckContext:
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
                 store_killed(self.reuse_store,
-                             key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True)
+                             key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True,
+                             meta=self._preview_meta())
         elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
             _store(self.reuse_store, key, r, at_base=True)
         return r
+
+    def _preview_meta(self) -> dict[str, Any] | None:
+        """KIL-B1, LTG-B2: the fields a preview's killed row holds, so a later preview of the visit leaves the command."""
+        if not self.preview:
+            return None
+        return {"preview": True, "unit": self.unit, "item": self.item, "visit": self.visit}
+
+    def _left(self, cmd: ResolvedCommand, timeout_s: float | None, left: float, pp: list[str], at_base: bool,
+              recorded: float | None = None) -> CommandRun:
+        """LTG-B1: the run of a command the preview does not start; no process and no row."""
+        limit = min(timeout_s, left) if timeout_s else left
+        return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=pp, left_to_gate=True,
+                          prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, recorded_s=recorded)
+
+    def _recorded_heavy(self, cmd: ResolvedCommand, limit: float) -> tuple[float] | None:
+        """LTG-B2, LTG-B3: (seconds of the recorded run,) when the visit's kill or the latest record leaves the command."""
+        rows = store_rows(self.reuse_store)
+        argv = tuple(scrub(a) for a in cmd.argv)
+        killed = visit_kill(rows, argv, cmd.cwd, self.unit, self.item, self.visit)
+        if killed is not None:
+            return (float(killed.get("duration_s") or 0),)
+        last = latest_record(rows, argv, cmd.cwd)
+        if last is None:
+            return None
+        seconds = float(last.get("duration_s") or 0)
+        if _is_killed(last) or seconds > self.defer_share * limit:
+            return (seconds,)
+        return None
 
     def _alone_hit(self, cmd: ResolvedCommand, at_base: bool, pp: list[str]) -> CommandRun | None:
         """The latest run alone of this place, argument list, folder and Python path, marked reused; None when none."""
@@ -327,12 +364,64 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
     return None
 
 
-def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False) -> None:
+def store_rows(store: Path | None) -> list[Mapping[str, Any]]:
+    """The parsed rows of the thread's `command_runs.jsonl` that hold a `run` document, in order; an unreadable file
+    gives none (the one reader of the store, KIL-B7, LTG-B2, LTG-B3)."""
+    if store is None:
+        return []
+    try:
+        lines = store.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    rows: list[Mapping[str, Any]] = []
+    for ln in lines:
+        try:
+            row = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(row, dict) and isinstance(row.get("run"), dict):
+            rows.append(row)
+    return rows
+
+
+def _is_killed(run: Mapping[str, Any]) -> bool:
+    return run.get("outcome") == "killed" or bool(run.get("timed_out"))
+
+
+def _same_command(run: Mapping[str, Any], argv: Sequence[str], cwd: str | None) -> bool:
+    return list(run.get("argv") or []) == list(argv) and (run.get("cwd") or None) == (cwd or None)
+
+
+def latest_record(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | None) -> Mapping[str, Any] | None:
+    """LTG-B3: the `run` of the latest row of the same argument list and folder, in the workspace or at the base,
+    killed or finished; None when none."""
+    for row in reversed(rows):
+        run = row["run"]
+        if _same_command(run, argv, cwd) and (_is_killed(run) or run.get("finished", True)):
+            return run
+    return None
+
+
+def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | None, unit: str, item: str | None,
+               visit: int) -> Mapping[str, Any] | None:
+    """LTG-B2: the `run` of a row a preview of this unit, item and visit left for a kill of the same command."""
+    for row in reversed(rows):
+        run = row["run"]
+        if row.get("preview") is True and row.get("unit") == unit and row.get("item") == item \
+                and row.get("visit") == visit and run.get("outcome") == "killed" and _same_command(run, argv, cwd):
+            return run
+    return None
+
+
+def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False,
+           meta: Mapping[str, Any] | None = None) -> None:
     if store is None:
         return
     try:
         store.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json()}
+        if meta:
+            row.update(meta)
         if no_reuse:
             row["no_reuse"] = True  # the row is kept (KIL-B9) and `_stored` never returns it (CHK-B13, CHK-B20)
         with open(store, "a", encoding="utf-8") as fh:
@@ -341,9 +430,10 @@ def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
         pass  # a lost store entry only costs a rerun of the command
 
 
-def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = False) -> None:
+def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
+                 meta: Mapping[str, Any] | None = None) -> None:
     """KIL-B1: the row of a command killed at its limit, written before the call that ran it returns."""
-    _store(store, key, run, at_base=at_base)
+    _store(store, key, run, at_base=at_base, meta=meta)
 
 
 def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
@@ -410,19 +500,7 @@ def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
     killed = [r for r in runs if r.get("timed_out")]
     if not killed:
         return [], []
-    rows: list[Mapping[str, Any]] = []
-    if store is not None:
-        try:
-            lines = store.read_text(encoding="utf-8").splitlines()
-        except OSError:
-            lines = []
-        for ln in lines:
-            try:
-                row = json.loads(ln)
-            except ValueError:
-                continue
-            if isinstance(row, dict) and isinstance(row.get("run"), dict):
-                rows.append(row)
+    rows = store_rows(store)
     entries: list[dict[str, Any]] = []
     for r in killed:
         at_base = bool(r.get("at_base"))
