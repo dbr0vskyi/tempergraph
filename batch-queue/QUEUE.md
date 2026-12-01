@@ -49,8 +49,8 @@ State words: `queued`, `running`, `paused`, `merged`, `failed`, `skipped`.
 | 2a' | i21b | #165 | The MCP isolation's live probe measures the leak, and its runbook row records what was run | queued | | | Must land before the pull request is ready: the runbook says `passed` for a test that never ran |
 | 2b | i144, i144b | #144 | Package tests run directly write the real machine index and stats | merged | temperspec/i144 (stopped), temperspec/i144b | 9.69 + 7.80 | Merge `766e99de`. First run stopped at `attempt_cap` and could not resume (#152), its rerun crashed (#163); a review of its branch found a blocker; `i144b` ran on top of that branch with the review as its task (`opened` #164); re-review: merge with follow-ups (#167). The shared `.venv` is NOT reinstalled yet, so the plugin is not active on this machine |
 | 2c | i148 | #148, #149 | The gates of the phases arm stop pausing for a person: a phase's gate grades the phase's own changes; `ts-exp-opened` counts every session of the visit | stopped | temperspec/i148 | 12.09 so far | Stopped by request at 17:39 on 2026-11-25 after phase `p1` passed; branch pushed (head `de5290b1`), worktree kept. Continue: `tempergraph resume temperspec i148 --decision retry` |
-| 3 | i134a | #134 | Split the discovery gate (extract pass, write pass) | queued | | | L: first of two runs |
-| 4 | i134b | #134 | Code step: the join and the quick lane get prompts of their own | queued | | | L: second of two runs |
+| 3 | i134a | #134 | Split the discovery gate (extract pass, write pass) | queued | | | L. Parked on 2026-12-01 as a later slice: `i134` (slice 1, the check preview at discovery; `tasks/i134.md`, ready) runs first, then `i134j-judge-retry` (slice 2, draft); see `NEXT-ORDER.md` |
+| 4 | i134b | #134 | Code step: the join and the quick lane get prompts of their own | queued | | | L. Parked on 2026-12-01 as a later slice, after `i134a` |
 | 5 | i114 | #114, #117 | Loop findings: a judge that passes without opening a changed path; the phase check failing | queued | | | Triage the evidence first |
 | 6 | i123 | #123 | Loop reads the person's review of a run's pull request as a later outcome signal | stopped | temperspec/i123 | 24.15 so far | Stopped by request at 17:39 on 2026-11-25. Seven phases, code and join passed; the outcome gate sent it back to the plan (`ts-traced`: FIN-AC1, OUT-AC4, SIL-AC6, SIL-AC7 named by no test, #151) and the plan passed again. Branch pushed (head `96c4f980`), worktree kept. Continue: `tempergraph resume temperspec i123 --decision retry`, or review the branch as it stands |
 | 6a | i141 | #141 | Monitor finds the engine at its default shim path when it is not on PATH | merged | temperspec/i141, rerun temperspec/i141~r1 | 23.22 | Review blocked the first run; rerun from `plan` with the review as feedback fixed the blocker (`opened` #147); re-review: merge with follow-ups, which are in `tasks/i145.md` |
@@ -190,12 +190,12 @@ Pull request #138 is merged into `main` (`de9502d8`, stage 1). Work continues on
 | i208 (#208) | drafted, not started | Filing on by default; a dry run is its own run setting (`loop_dry_run`, default off) with `--dry-run` and `--no-dry-run` on `run` and `resume`, not the mode; `--no-dry-run` files for one run even where the workflow declares `record` (owner, 2026-11-27) |
 | i209 (#209, slice 1) | drafted, not started | A failed friction judge session is a finding the loop files; three later slices listed |
 | i210 (#210, slice 1) | drafted, not started | Metrics block and redaction level in an issue's body; three later slices listed |
-| i-discovery-selfcheck (issue to be filed) | drafted, not started | Discovery checks its own work before its judge; a judged retry is narrow. Package only |
+| i-discovery-selfcheck (now #134) | split on 2026-12-01 | The check preview at discovery is `tasks/i134.md` (ready); the judge's self-check list and the narrow retry are `tasks/i134j-judge-retry.md` (draft). Package only |
 
 ### Standalone decisions (2026-11-27)
 
 - The attempt cap is 30 for a run, set at its start with `--set run.attempt_cap=30`. The default in the code is unchanged.
-- Discovery gets a self-check and a narrow retry (`tasks/i-discovery-selfcheck.md`, queued) instead of a change of its effort level.
+- Discovery gets a self-check and a narrow retry (first `tasks/i-discovery-selfcheck.md`; since 2026-12-01 `tasks/i134.md` and `tasks/i134j-judge-retry.md`) instead of a change of its effort level.
 - #196 runs first for the loop.
 - At most 3 runs at once, and at most 2 of them in the code step.
 - #196 binds a cause to the first target a closing comment names, and matches "duplicate of #N" loosely.

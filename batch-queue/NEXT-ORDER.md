@@ -1,21 +1,33 @@
 # Order of the next runs
 
-## Top of the queue (2026-12-01, second round of owner decisions)
+## Top of the queue (2026-12-01, third round of owner decisions)
 
-State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189, second code visit after one return from review). `i304` (#304) has finished, pushed and not landed: it is next to land. Two runs at most; after `i189b` lands, two standard runs that share no files.
+State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`. Live: `i189b` (#189; answered `back:code` at the review loop budget, it passed the review on visit 3). `i304` (#304) is merged into the local trunk (tip `b4ba47ca`, not pushed: the full suite is awaited). Two runs at most; after `i189b` lands, two standard runs that share no files.
 
-Order: live `i189b` → land `i304` → `i189c` → `i300` ∥ `i307a` → `i134` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316).
+Order: live `i189b` → `i189c` → `i300` ∥ `i307a` → `i134` → `o1-stop-document` → `o3-detach` → `o2-wait-for-agents` → `o4-operate-skill` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316), `i134j-judge-retry` (draft), `i134a`, `i134b`.
 
-- `i134.md` (#134, slice 1: a discovery attempt that fails only on form is mended in its own session) is drafted and ready; first after the security fix `i300`. Package only. Not beside `i307a`, `i189c-previews.md`, `r3-suite-reuse.md`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6` (the package's `checks.py`, `outcome.json`; with `i307a` also `prompts/discovery.md`, `discovery.spec.md`); may run beside `i300`. Later slices: `i134a.md`, `i134b.md`.
+Third round (owner, 2026-12-01): "Adjust the queue to get rid of the operator scripts sooner, but after critical work." The critical work stays first (`i189b`, `i189c`, the P0 security fix `i300` beside `i307a`, then `i134`). The four operator requests follow `i134` directly, ahead of `r3-suite-reuse`, in the order that removes the most script use first. Each script is deleted from the tools folder when its request lands.
+
+| Request | Issue | State | Criteria | Removes | Must not run beside |
+|---|---|---|---|---|---|
+| `o1-stop-document.md` | #319, slice 1 | ready | 5 | `why.sh`, and the reads of `status --detail` at a stop | `o2`, `o3`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i211a`, `i282`, live `i189b` |
+| `o3-detach.md` | #321 | ready | 6 | `launch.sh` (its temp folder goes into the caller's environment; clearing old temp stays a hand step until #296) | `o1`, `o2`; `i295b`, `i296`, `i256`, `i211a`, `i255b`, `i277c-cost-signal`, `i301a`, `i282`, live `i189b` |
+| `o2-wait-for-agents.md` | #320, slice 1 | ready, after `o1` merges | 5 | `waitany.sh` | `o1`, `o3`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282` |
+| `o4-operate-skill.md` | to file | ready but for its issue number | 5 | `after.sh` and the one-page loop of `OPERATING.md`, but for the facts no verb prints yet (reason words, check durations: `o1` slice 2) | `o1`, `o2`, `o3` (it needs their merges); `i295b`, `i282` |
+
+- No two of the four run beside each other: `o1`, `o2` and `o3` share `cli/main.py` and `engine-cli.spec.md`, `o2` prints the document of `o1`, and `o4` is written against the three as merged.
+- Each of the four may run beside `i134` (package only), `i300`, `i303`, `i189c-previews.md` and `r3-suite-reuse.md` (no shared file). So: `o1` beside `i134`; `o4` beside `r3-suite-reuse`; `o3` and `o2` each beside whichever of these is live.
+- The order is the proposed one; the files' dependencies ask for no change (`o2` after `o1`; `o3` independent; `o4` last).
+- Dropped from the four as already built in engine 0.6.1: `wait --any` and its end on a released run lock, the operate skill itself with its exit table and the `--reason` rule, `CLAUDE.md` "Operating runs", the `next` reads at a pause. Moved to later slices, not dropped: `o1` slice 2 (the exit output and `attention` print the stop document; an answered pause read back; preview ids; check durations; the lost-runner write against CLI-B12, an owner question) and `o2` slice 2 (a timeout's own exit code, a no-limit wait, ignoring threads already stopped; DRAFT on the owner question whether the exit-code contract may change, recommended yes with code 124).
+
+- `i134.md` (#134, slice 1: a discovery attempt that fails only on form is mended in its own session) is drafted and ready; first after the security fix `i300`. Package only. Not beside `i307a`, `i189c-previews.md`, `r3-suite-reuse.md`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6` (the package's `checks.py`, `outcome.json`; with `i307a` also `prompts/discovery.md`, `discovery.spec.md`); may run beside `i300` and the operator requests. Later slices, none launched before slice 1 is measured over 10 runs: `i134j-judge-retry.md` (slice 2, DRAFT: the session holds its documents against the judge's criteria, and a retry after the judge is narrow; it was `i-discovery-selfcheck.md`, whose first two criteria are slice 1), then `i134a.md` and `i134b.md` (the split into passes, parked, old request form).
 - `i301b` (to draft, #301): the friction judge with read tools, after `i301a`.
 - `r3-suite-reuse.md` is ready (its two open questions were taken by default).
 - `r1-discovery.md` (#316) is parked until #134 is dealt with; then re-measure.
 - `i295b`: not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
-- Before the stage 7 pull request: restore decision record `the-engine-names-no-workflow` on the trunk; apply loop proposal `c5cd99849caf` (both in the hand-over's first steps).
+- Done on the local trunk (tip `b4ba47ca`, not pushed): `i304` merged, decision record `the-engine-names-no-workflow` restored, loop proposal `c5cd99849caf` applied. Next: the full suite, the push, the stage 7 pull request as a draft.
 
-Operator-side engine drafts: `o1-stop-document.md` (#319), `o2-wait-for-agents.md` (#320), `o3-detach.md` (#321), `o4-operate-skill.md`.
-
-To draft, high first: `i301b`; #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
+To draft, high first: `i301b`; an issue for `o4-operate-skill.md`; `o1` slice 2 (`o1b`) and, on the owner's answer, `o2` slice 2 (`o2b`); #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
 
 ## Top of the queue (2026-11-30, after the stage 6 merge): the engine/workflow boundary
 
