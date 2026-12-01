@@ -88,12 +88,17 @@ class CommandRun:
     tail: str = ""
     extra: dict[str, object] = field(default_factory=dict)
     python_path: list[str] = field(default_factory=list)  # CRE-B5: the workspace folders first on PYTHONPATH
+    outcome: str = ""  # KIL-B2: `killed` at the limit, `finished` otherwise, empty for a run that did not start
+    limit_s: float | None = None  # KIL-B2: the seconds the command was given
+    prefix: str = ""  # KIL-B2: the declared prefix the command was resolved under
+    cwd: str | None = None  # KIL-B2: the command's folder, None for none
 
     def to_json(self) -> dict[str, object]:
         return {"argv": list(self.argv), "program_path": self.program_path, "exit_code": self.exit_code,
                 "finished": self.finished, "timed_out": self.timed_out, "not_started": self.not_started,
                 "reused": self.reused, "at_base": self.at_base, "duration_s": round(self.duration_s, 3), "output_path": self.output_path,
-                "tail": self.tail, "python_path": list(self.python_path)}
+                "tail": self.tail, "python_path": list(self.python_path), "outcome": self.outcome,
+                "limit_s": self.limit_s, "prefix": self.prefix, "cwd": self.cwd}
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:
@@ -170,7 +175,7 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
     run = CommandRun(argv=tuple(scrub(a) for a in cmd.argv), output_path=str(out_path),
-                     python_path=list(python_path))
+                     python_path=list(python_path), limit_s=max(0.1, timeout_s), prefix=cmd.prefix, cwd=cmd.cwd)
     env = {**command_env(), **(env_extra or {})}
     if python_path:
         env["PYTHONPATH"] = python_path_value(python_path, workdir, env.get("PYTHONPATH"))
@@ -196,6 +201,7 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
     os.chmod(out_path, 0o600)
     run.duration_s = time.monotonic() - t0
     run.exit_code = proc.returncode
+    run.outcome = "killed" if run.timed_out else "finished"
     normal = proc.returncode is not None and proc.returncode >= 0 and not run.timed_out
     run.finished = normal and (finished_codes is None or proc.returncode in finished_codes)
     text = out_path.read_text(encoding="utf-8", errors="replace")

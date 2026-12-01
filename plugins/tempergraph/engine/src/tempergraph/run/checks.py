@@ -158,7 +158,10 @@ class CheckContext:
         r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
                         python_path=pp)
         self.runs.append(r)
-        if key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
+        if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
+            if self.reuse_store is not None:
+                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r)
+        elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
             _store(self.reuse_store, key, r)
         return r
 
@@ -193,7 +196,11 @@ class CheckContext:
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
         self._added(r)
-        if key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
+        if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
+            if self.reuse_store is not None:
+                store_killed(self.reuse_store,
+                             key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True)
+        elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
             _store(self.reuse_store, key, r, at_base=True)
         return r
 
@@ -291,10 +298,15 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
             continue
         if row.get("key") == key and bool(row.get("at_base")) == at_base:  # a base key never matches a workspace run
             r = row["run"]
+            if r.get("outcome") == "killed":  # KIL-B3: a killed row is never returned as reused
+                continue
+            limit = r.get("limit_s")  # a row with no `outcome` is a finished run (KIL-B3)
             return CommandRun(argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
                               exit_code=r.get("exit_code"), finished=True, reused=True, at_base=at_base,
                               duration_s=float(r.get("duration_s") or 0), output_path=str(r.get("output_path") or ""),
-                              tail=str(r.get("tail") or ""), python_path=list(r.get("python_path") or []))
+                              tail=str(r.get("tail") or ""), python_path=list(r.get("python_path") or []),
+                              outcome="finished", limit_s=float(limit) if limit is not None else None,
+                              prefix=str(r.get("prefix") or ""), cwd=r.get("cwd") or None)
     return None
 
 
@@ -307,6 +319,11 @@ def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False)
             fh.write(json.dumps({"key": key, "at_base": at_base, "run": run.to_json()}) + "\n")
     except OSError:
         pass  # a lost store entry only costs a rerun of the command
+
+
+def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = False) -> None:
+    """KIL-B1: the row of a command killed at its limit, written before the call that ran it returns."""
+    _store(store, key, run, at_base=at_base)
 
 
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:

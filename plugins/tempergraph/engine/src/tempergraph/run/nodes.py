@@ -1269,8 +1269,10 @@ class EngineNodes:
         if sc.run:
             tag = unit if phase == "unit" else f"{unit}.{phase}.{name}"
             out = self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "scripts" / tag / f"{attempt}.out"
-            r = run_command(ResolvedCommand(argv=sc.run, prefix=sc.run[0]), workdir, out, sc.timeout_s,
-                            main=self.ctx.main_checkout)
+            cmd = ResolvedCommand(argv=sc.run, prefix=sc.run[0])
+            r = run_command(cmd, workdir, out, sc.timeout_s, main=self.ctx.main_checkout)
+            if r.timed_out:  # KIL-B1: a script's command killed at its limit leaves its row
+                checkmod.store_killed(folder.parent / "command_runs.jsonl", checkmod.reuse_key(cmd, workdir), r)
             exit_code = r.exit_code
             ok = r.finished and r.exit_code == 0
             env = r.exit_code in sc.environmental_exit_codes or "error" in r.extra
