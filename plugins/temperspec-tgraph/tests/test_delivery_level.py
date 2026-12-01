@@ -419,6 +419,7 @@ def test_both_versions_and_their_change_notes_agree() -> None:  # AC 15
     note = json.loads((data / "changelog/0.6.0.json").read_text())
     assert note["engine_version"] == "0.6.0"
     assert any(e["kind"] == "added" for e in note["entries"])
-    assert json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"] == "0.5.0"
+    current = json.loads((ROOT / ".claude-plugin/plugin.json").read_text())["version"]
+    assert (ROOT / f"changes/{current}.json").is_file()  # the package's version has its change notes
     pkg = json.loads((ROOT / "changes/0.5.0.json").read_text())
     assert pkg["version"] == "0.5.0" and pkg["entries"]
