@@ -523,6 +523,22 @@ def test_aln_ac19_a_request_alone_over_the_cap_is_cut_last_and_marked(tmp_path: 
     assert v.held == [] and v.prompts == {"u": None} and v.standards == {}
 
 
+def test_aln_ac19_a_request_is_whole_at_the_smallest_cap_that_holds_the_view_and_cut_one_token_below(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ALN-AC19 (ALN-B29), AC 2
+    root = tmp_path / ".tempergraph"
+    big = _request_of(300)
+    n = len(_view(root, standards={}, diff=[], request=big).text)
+    tokens = -(-n // 4)  # the smallest whole number of tokens whose characters hold the view
+    _cap(monkeypatch, tokens)
+    v = _view(root, standards={}, diff=[], request=big)
+    assert v.request_cut is None and "LAST-REQUEST-MARKER" in v.text and v.request == big
+    _cap(monkeypatch, tokens - 1)
+    v = _view(root, standards={}, diff=[], request=big)
+    assert len(v.text) <= (tokens - 1) * 4 and "[cut here]" in v.text and "LAST-REQUEST-MARKER" not in v.text
+    assert v.request_cut is not None and v.request_cut["total"] == len(big)
+    assert 0 < v.request_cut["held"] < len(big)
+
+
 def _artifact_ticket(root: Path) -> dict[str, object]:
     return {"state_root": str(root), "workflow": "wf", "task_id": "t1", "thread": "wf/t1", "executor": "claude",
             "run_cost_usd": 100.0,

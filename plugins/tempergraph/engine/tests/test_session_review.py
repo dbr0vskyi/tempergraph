@@ -666,7 +666,7 @@ def _cap_tokens(monkeypatch: pytest.MonkeyPatch, tokens: int) -> None:
     monkeypatch.setattr(params, "value", lambda n: tokens if n == "review.max_input_tokens" else real(n))
 
 
-def test_srv_ac21_a_long_prompt_is_in_the_view_whole(tmp_path: Path) -> None:  # SRV-AC21 (SRV-B17)
+def test_srv_ac50_a_long_prompt_is_in_the_view_whole(tmp_path: Path) -> None:  # SRV-AC50 (SRV-B17), AC 1
     prompt = "\n".join(["p" * 99] * 300 + ["LAST-LINE-MARKER"])
     assert len(prompt) > 30_000
     text, _, cut = _intent_view(tmp_path, "L-1", prompt)
@@ -674,7 +674,7 @@ def test_srv_ac21_a_long_prompt_is_in_the_view_whole(tmp_path: Path) -> None:  #
     assert not hasattr(review, "INTENT_CHARS")
 
 
-def test_srv_ac21_a_prompt_alone_over_the_cap_is_cut_and_the_view_fits(tmp_path: Path) -> None:  # SRV-AC21 (SRV-B17)
+def test_srv_ac50_a_prompt_alone_over_the_cap_is_cut_and_the_view_fits(tmp_path: Path) -> None:  # SRV-AC50 (SRV-B17), AC 1
     from tempergraph.improve import params
 
     prompt = "\n".join(["p" * 99] * 3000 + ["LAST-LINE-MARKER"])
@@ -685,8 +685,8 @@ def test_srv_ac21_a_prompt_alone_over_the_cap_is_cut_and_the_view_fits(tmp_path:
     assert cut is not None and cut["total"] == len(prompt) and 0 < cut["held"] < cut["total"]
 
 
-def test_srv_ac21_the_cut_is_recorded_on_the_done_record_and_a_view_that_fits_records_none(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SRV-AC21 (SRV-B17)
+def test_srv_ac50_the_cut_is_recorded_on_the_done_record_and_a_view_that_fits_records_none(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SRV-AC50 (SRV-B17), AC 1
     _cap_tokens(monkeypatch, 3000)  # a cap of 12,000 characters
     block = answer('```json\n{"observations": [], "none_found": true}\n```', session_id="rv")
     fixture_run(tmp_path, "L-3")
@@ -701,6 +701,30 @@ def test_srv_ac21_the_cut_is_recorded_on_the_done_record_and_a_view_that_fits_re
     assert review.run(ticket(tmp_path, "L-4"), registry(ex))["done"] == ["draft.1.step"]
     (done,) = [r for r in loop_records(tmp_path, "L-4") if r["kind"] == "review_done"]
     assert "intent_cut" not in done
+
+
+def _brief_view(root: Path, task: str, brief: str) -> tuple[str, list[int], dict[str, int] | None]:
+    """The view of a judge session whose declaration holds `brief`; a judge's intent is its brief, no stored prompt."""
+    fixture_run(root, task)
+    decl = {"tools": ["shell"], "criteria": [], "brief": brief}
+    d = digest.build(run_dir(root, "demo", task) / "sessions" / "draft.1.step", rec("draft.1.step", session_kind="judge"),
+                     decl)
+    return review.view(root, "demo", task, d, decl, "tok")
+
+
+def test_srv_ac50_a_judges_brief_is_held_whole_and_cut_only_when_it_alone_is_over_the_cap(
+        tmp_path: Path) -> None:  # SRV-AC50 (SRV-B17), AC 1
+    from tempergraph.improve import params
+
+    cap = int(params.value("review.max_input_tokens")) * 4
+    fits = "\n".join(["b" * 99] * 300 + ["BRIEF-LAST-MARKER"])
+    text, _, cut = _brief_view(tmp_path, "J-1", fits)
+    assert "BRIEF-LAST-MARKER" in text and "[intent cut here]" not in text and cut is None
+    over = "\n".join(["b" * 99] * 3000 + ["BRIEF-LAST-MARKER"])
+    text, kept, cut = _brief_view(tmp_path, "J-2", over)
+    assert len(over) > cap and len(text) <= cap and kept == [] and "turn 1:" not in text
+    assert "[intent cut here]" in text and "BRIEF-LAST-MARKER" not in text
+    assert cut is not None and cut["total"] == len(over) and 0 < cut["held"] < cut["total"]
 
 
 def test_reviewer_launch_has_no_tools() -> None:  # SRV-AC6, SEC-B7
