@@ -1,11 +1,14 @@
 """The engine names no workflow setting (task AC 1, AC 2, AC 3, AC 6, AC 7; EWB-B2 to EWB-B5; DUR-B11, DUR-B17,
 FIN-AC6, FIN-AC7). This file holds the one scan of EWB-B2: a string literal or an option of the engine's source that
 equals a setting a found package declares (`boundary_scan.scan`). No setting name is typed here: the names are read
-from the packages found. The fixture's setting is a made-up one (`tier`); the word the files of an earlier commit
-held is built from two pieces so that this file never holds it whole."""
+from the packages found. Beside it, two checks of the file that the earlier removal added are kept, for every
+setting a found package declares: the command line refuses `--<setting>` as an unknown argument, and no text file of
+the engine plugin holds one of three spellings of it (`text_hits`). The fixture's setting is a made-up one (`tier`);
+the word the files of an earlier commit held is built from two pieces so that this file never holds it whole."""
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import subprocess
@@ -15,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from tempergraph.catalog import Catalog
 from tempergraph.contracts import SettingDecl
 from tempergraph.durability.status import status
 from tempergraph.run.finalize import FinalizerResult
@@ -22,6 +26,7 @@ from tempergraph.store.layout import state_root_path
 
 from . import boundary_scan
 from .conftest import hash_tree
+from .test_cli import cli
 from .test_finalizer_outcomes import happy, skips, spec_with
 from .test_run import go, records
 
@@ -90,6 +95,32 @@ def test_ac7_the_engine_source_of_the_earlier_commit_reports_its_sites(tmp_path:
     assert kinds == {"literal": 6, "key": 1, "option": 1}, got
 
 
+def test_ac1_help_omits_an_option_named_for_a_declared_setting_and_the_option_is_refused(
+        repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    # AC 1 of the removal (i295r), for every setting a found package declares: `run` and `resume` list no option
+    # `--<setting>` and refuse one as an unknown argument, exit 2, with nothing written
+    from tempergraph.cli.main import main
+
+    names = declared_names()
+    assert names
+    catalog = Catalog(specs={"demo": tier_spec(skips)})
+    for name in names:
+        for option in {"--" + name, "--" + name.replace("_", "-")}:
+            for verb in ("run", "resume"):
+                capsys.readouterr()
+                with contextlib.suppress(SystemExit):
+                    main([verb, "--help"])
+                assert option not in capsys.readouterr().out.split(), (verb, option)
+            before = hash_tree(repo)
+            for argv in (("run", "demo", "notes", "--task-id", "X-1"), ("run", "demo", "notes", "--check"),
+                         ("resume", "demo", "X-1", "--decision", "proceed")):
+                capsys.readouterr()
+                code, _, err = cli(repo, happy(), *argv, option, "a", catalog=catalog)
+                said = err + capsys.readouterr().err
+                assert code == 2 and "unrecognized arguments" in said and option in said, (argv, option, said)
+            assert hash_tree(repo) == before
+
+
 def test_ac2_status_carries_no_row_for_the_setting_and_keeps_the_finalizer_result(repo: Path) -> None:
     spec = tier_spec(skips)
     out = go(repo, happy(), spec, task="S-1", flags={"settings.tier": "b"})
@@ -146,6 +177,62 @@ def test_ac4_no_live_document_or_test_cites_a_removed_id() -> None:
     assert found == []
     for name in ("run-options.spec.md", "durability-and-resume.spec.md"):
         assert not pattern.search((ENGINE / "docs" / "specs" / name).read_text(encoding="utf-8")), name
+
+
+OTHER_TOOLS_OPTIONS = "executor-*.spec.md"  # specs of the executors: they list the options of other tools' command lines
+
+
+def spellings(name: str) -> tuple[re.Pattern[str], re.Pattern[str]]:
+    """`(option, key or quoted)`: the three spellings in which a text names the setting `name`, `-` and `_` read
+    alike: the option `--<name>`, the key `settings.<name>`, and the name alone between single or double quotes.
+    The bare word is no hit, so a setting called by a common word does not fail on prose that uses the word."""
+    word = "[-_]".join(re.escape(part) for part in re.split("[-_]", name))
+    option = re.compile(rf"(?<![\w-])--{word}(?![\w-])")
+    named = re.compile(rf"(?<![\w.])settings\.{word}(?![\w-])|\"{word}\"|'{word}'")
+    return option, named
+
+
+def text_hits(root: Path, names: list[str]) -> list[str]:
+    """`<file>:<line>: <setting>` for each spelling of a name in a text file under `root`. Left out: the records
+    under `docs/plans`, `docs/tasks` and `docs/research`, folders a build or an install writes, and, for the option
+    spelling only, the specs of the executors."""
+    out = []
+    for path in sorted(text_files(root, ("plans", "tasks", "research"))):
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for name in names:
+            option, named = spellings(name)
+            found = list(named.finditer(text))
+            if not path.match(OTHER_TOOLS_OPTIONS):
+                found += option.finditer(text)
+            out += [f"{path.relative_to(root).as_posix()}:{text.count(chr(10), 0, m.start()) + 1}: {name}" for m in found]
+    return sorted(out)
+
+
+def test_ac6_no_text_file_of_the_engine_plugin_names_a_setting_a_package_declares() -> None:
+    # AC 1 and AC 6 of the removal (i295r), for every setting a found package declares: the engine plugin's source
+    # with its data files, its specs, decision records, guides, skills, hooks and tests
+    names = declared_names()
+    assert names
+    assert len(text_files(ENGINE, ("plans", "tasks", "research"))) > 100
+    got = text_hits(ENGINE, names)
+    assert got == [], "\n".join(got)
+
+
+def test_ac6_the_text_scan_hits_the_three_spellings_and_not_the_bare_word(tmp_path: Path) -> None:
+    root = tmp_path / "plugin"
+    files = {
+        "docs/specs/a.spec.md": "Start with `--two-words b`.\nA word: two_words, and a longer one: --two-words-more.\n",
+        "docs/guides/b.guide.md": "Set `settings.two_words=b`.\n",
+        "engine/src/data/c.json": '{"two_words": 1}\n',
+        "skills/run/SKILL.md": "The two_words of prose are no hit, nor is mysettings.two_words2.\n",
+        "docs/specs/executor-other.spec.md": "The tool takes `--two_words`.\n",
+        "docs/plans/d.plan.md": "A record may say --two_words.\n",
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    assert text_hits(root, ["two_words"]) == [
+        "docs/guides/b.guide.md:1: two_words", "docs/specs/a.spec.md:1: two_words", "engine/src/data/c.json:1: two_words"]
 
 
 def test_ac5_the_0_6_0_change_notes_hold_no_note_for_the_option_or_the_row() -> None:
