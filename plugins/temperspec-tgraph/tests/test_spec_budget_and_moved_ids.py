@@ -338,7 +338,7 @@ def test_the_expand_and_test_first_criteria_are_blockers_checked_by_their_gate(
 
 
 @pytest.mark.parametrize("cid", ["ts-code-once", "ts-code-preview", "ts-code-previewed", "ts-code-session",
-                                 "ts-code-rerun", "ts-code-ran"])
+                                 "ts-code-rerun", "ts-code-ran", "ts-code-left", "ts-code-leftrun"])
 def test_each_code_criterion_of_the_run_is_a_warning_checked_by_the_gate_with_the_text_of_its_spec_row(
         cid: str) -> None:  # AC 1, AC 2, AC 3, AC 4, AC 5, ts-code-once, ts-code-preview, ts-code-ran
     where, row = _criteria()[cid]

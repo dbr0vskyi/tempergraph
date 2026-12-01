@@ -1106,6 +1106,84 @@ def test_a_preview_on_an_unfinished_plan_runs_no_command(tmp_path: Path) -> None
     assert ctx.ran == [] and _named(res, "ts-code-rows") == ["fail"]  # the marks still come first
 
 
+# -- a command the preview leaves to the gate (LTG-B1, LTG-B6) -----------------------------------------------
+
+
+def test_the_code_prompt_says_what_a_command_left_to_the_gate_means() -> None:  # AC 8, ts-code-left
+    text = _code_prompt().lower()
+    for phrase in checks.PROMPT_SAYS["ts-code-left"][1]:
+        assert phrase in text, phrase
+    assert "left to the gate" in text and "is run by the gate after the session" in text
+    assert "`tests_passed`: `yes` when every verification command the preview ran exited 0" in text
+    for phrase in checks.PROMPT_SAYS["ts-code-once"][1] + checks.PROMPT_SAYS["ts-code-preview"][1]:
+        assert phrase in text, phrase  # the earlier sentences stay word for word
+
+
+def _seed_killed(store: Path, argv: tuple[str, ...] = ("git", "--version")) -> None:
+    """A row the way a kill leaves it: the command was killed at its limit in an earlier call."""
+    run = CommandRun(argv=argv, timed_out=True, outcome="killed", limit_s=60.0, duration_s=60.0, prefix=" ".join(argv))
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text(json.dumps({"key": "k", "at_base": False, "run": run.to_json()}) + "\n", encoding="utf-8")
+
+
+class _Starts:
+    """Stands in for the engine's process start: counts each start and answers with a chosen exit code."""
+
+    def __init__(self, exit_code: int = 0, timed_out: bool = False) -> None:
+        self.exit_code, self.timed_out, self.started = exit_code, timed_out, 0
+
+    def __call__(self, cmd: Any, *args: Any, **kw: Any) -> CommandRun:
+        self.started += 1
+        return CommandRun(argv=cmd.argv, exit_code=None if self.timed_out else self.exit_code,
+                          finished=not self.timed_out, timed_out=self.timed_out, duration_s=1.0,
+                          outcome="killed" if self.timed_out else "finished", prefix=cmd.prefix, limit_s=60.0,
+                          tail="boom")
+
+
+def test_a_preview_reports_a_left_or_killed_command_as_a_maybe_and_the_gate_fails_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 8, ts-code-previewed, ts-code-leftrun
+    starts = _Starts(exit_code=1)
+    monkeypatch.setattr("tempergraph.run.checks.run_command", starts)
+    store = tmp_path / "store" / "command_runs.jsonl"
+    _seed_killed(store)
+    ctx = _preview_ctx(tmp_path / "a", DONE, GitFacts(clean=False), store)
+    res, _ = run_check(SPEC.units["code"].gate, ctx)
+    assert starts.started == 0 and [r.left_to_gate for r in ctx.runs][:1] == [True]
+    assert _named(res, "ts-code-verify") == ["maybe"], res.evidence
+    assert "`git --version`: not run" in res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    # a command killed at its limit in the preview is a maybe too, never a fail
+    killed = _Starts(timed_out=True)
+    monkeypatch.setattr("tempergraph.run.checks.run_command", killed)
+    ctx = _preview_ctx(tmp_path / "b", DONE, GitFacts(clean=False), tmp_path / "other" / "command_runs.jsonl")
+    res, _ = run_check(SPEC.units["code"].gate, ctx)
+    assert killed.started == 1 and _named(res, "ts-code-verify") == ["maybe"], res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    # the gate on the same store starts the left command once and its failure fails ts-code-verify
+    monkeypatch.setattr("tempergraph.run.checks.run_command", starts)
+    gate = _code_ctx(tmp_path / "c", DONE, GitFacts(), store)
+    res, _ = run_check(SPEC.units["code"].gate, gate)
+    assert starts.started == 1 and not any(r.left_to_gate for r in gate.runs)
+    assert _named(res, "ts-code-verify") == ["fail"], res.evidence
+    assert "`git --version`: run" in res.evidence
+
+
+def test_a_slow_command_is_started_once_in_the_visit_and_its_failure_reaches_the_next_attempt(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 8, ts-code-leftrun, ts-code-left
+    starts = _Starts(exit_code=1)
+    monkeypatch.setattr("tempergraph.run.checks.run_command", starts)
+    store = tmp_path / "store" / "command_runs.jsonl"
+    _seed_killed(store)  # the declared slow command was killed at its limit in an earlier call
+    for n in (1, 2):  # two previews of the visit start nothing
+        ctx = _preview_ctx(tmp_path / f"p{n}", DONE, GitFacts(clean=False), store)
+        run_check(SPEC.units["code"].gate, ctx)
+    assert starts.started == 0
+    res, _ = run_check(SPEC.units["code"].gate, _code_ctx(tmp_path / "gate", DONE, GitFacts(), store))
+    assert starts.started == 1  # the one start of the visit is the gate's
+    failing = [f for f in res.findings if f.criterion == "ts-code-verify" and f.status == "fail"]
+    assert failing and "exit 1" in failing[0].message  # the finding the next attempt is told
+
+
 def _previewed_then_committed(repo: Path, store: Path) -> str:
     base = _git(repo, "rev-parse", "HEAD").strip()
     _copy(DONE, repo)
@@ -1184,7 +1262,7 @@ def test_the_gates_evidence_says_for_each_command_whether_it_was_reused_or_run(
 
 PROCESS = {"ts-dis-narrow": "discovery", "ts-plan-reading": "plan", "ts-code-once": "code", "ts-code-reuse": "code",
            "ts-code-preview": "code", "ts-code-previewed": "code", "ts-code-session": "code", "ts-code-rerun": "code",
-           "ts-code-ran": "code"}  # AC 2, AC 3, AC 4, AC 5
+           "ts-code-ran": "code", "ts-code-left": "code", "ts-code-leftrun": "code"}  # AC 2, AC 3, AC 4, AC 5, AC 8
 # Words that put a criterion on what a judge cannot open: the step's prompt, its session or the gate's runs.
 UNSEEN = re.compile(r"\b(prompts?|sessions?|command runs?|reused|run once|runs once)\b", re.I)
 
@@ -1217,7 +1295,13 @@ def test_a_prompt_that_drops_an_instruction_fails_its_gate_check(tmp_path: Path,
     assert [f.status for f in got] == ["fail"] and "open another file only" in got[0].message
     assert all(f.status == "pass" for f in checks._prompt_says("ts-code-once"))
     assert all(f.status == "pass" for f in checks._prompt_says("ts-code-preview"))
+    assert all(f.status == "pass" for f in checks._prompt_says("ts-code-left"))  # AC 8, ts-code-left
     code = prompts / "code.md"
+    code.write_text(code.read_text().replace("Its failure comes back as the gate's finding",
+                                             "Its failure is ignored"))
+    gone = checks._prompt_says("ts-code-left")  # AC 8, ts-code-left
+    assert [f.status for f in gone] == ["fail"] and "gate's finding" in gone[0].message
+    code.write_text(code.read_text().replace("Its failure is ignored", "Its failure comes back as the gate's finding"))
     code.write_text(code.read_text().replace("the phases' own test runs stay plain commands", "run what you like"))
     dropped = checks._prompt_says("ts-code-preview")  # AC 2, ts-code-preview
     assert [f.status for f in dropped] == ["fail"] and "stay plain commands" in dropped[0].message
@@ -1230,7 +1314,8 @@ def test_the_code_gate_names_its_process_criteria_on_a_finished_plan(tmp_path: P
     assert _named(res, "ts-code-once") == ["pass"], res.evidence
     assert _named(res, "ts-code-reuse") == ["n_a"]  # no store outside a run
     assert _named(res, "ts-code-preview") == ["pass"] and _named(res, "ts-code-ran") == ["pass"]  # AC 2, AC 5
-    for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun"):  # the session's own run is not visible here
+    assert _named(res, "ts-code-left") == ["pass"]  # AC 8, ts-code-left
+    for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun", "ts-code-leftrun"):  # AC 8, ts-code-leftrun
         assert _named(res, cid) == ["n_a"], cid
         assert "tests prove" in next(f.message for f in res.findings if f.criterion == cid), cid
 

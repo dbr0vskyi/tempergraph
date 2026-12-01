@@ -1812,8 +1812,8 @@
         {
           "id": "ts-code-previewed",
           "verified_by": "check",
-          "text": "A preview of the code gate's check, run after the last phase with the plan marked completed, runs each verification command of the plan (in the quick lane, the note's `Verify` commands) and lists each one that fails with its exit code, and reports no failure for the code report the session has not handed over yet, for the commit that follows the session or for a marked removal row whose file the workflow removes after the session (FRM-B7)",
-          "check_method": "The gate cannot see the session's own run: it records n_a, and the package's tests prove the preview branch of the check, including the exemption of a marked removal row whose file is still in the workspace",
+          "text": "A preview of the code gate's check, run after the last phase with the plan marked completed, runs each verification command of the plan (in the quick lane, the note's `Verify` commands) that the engine does not leave to the gate, lists each one that fails with its exit code, lists each one that the engine killed at its limit or left to the gate as not finished and not as failing, and reports no failure for the code report the session has not handed over yet, for the commit that follows the session or for a marked removal row whose file the workflow removes after the session (FRM-B7)",
+          "check_method": "The gate cannot see the session's own run: it records n_a, and the package's tests prove the preview branch of the check, including the commands the engine leaves or kills, which are listed as not finished, and the exemption of a marked removal row whose file is still in the workspace",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
@@ -1847,6 +1847,28 @@
           "verified_by": "check",
           "text": "The code gate's evidence names each verification command of the plan that the gate ran or reused, with the word `reused` or `run`",
           "check_method": "Read the gate's own command runs: one evidence line per verification command, `reused` for a stored result and `run` for a started command",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "severity": "warning"
+        },
+        {
+          "id": "ts-code-left",
+          "verified_by": "check",
+          "text": "The code prompt tells the session that a verification command the preview reports as left to the gate is run by the gate after the session, that it does not wait for that command or call the preview again for it, that its failure comes back as the gate's finding, and that `tests_passed` is `yes` when every command the preview ran exited 0 and `no` when one of them failed",
+          "check_method": "Graded from the code prompt by `code_check`: each sentence the criterion names is looked for in the prompt file",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "severity": "warning"
+        },
+        {
+          "id": "ts-code-leftrun",
+          "verified_by": "check",
+          "text": "A verification command that the preview left to the gate is started by the code gate, once on an unchanged tree, and a failure of it at the gate fails `ts-code-verify`, so that the next attempt of the code step is told it as the gate's finding",
+          "check_method": "The gate cannot see the preview: it records n_a, and the package's tests prove that the gate starts the left command once and fails on its failure",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
