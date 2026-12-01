@@ -142,6 +142,22 @@ def test_the_prompt_and_the_grant(repo: Path) -> None:
     assert "There is no shell in this step." in plain.request.prompt
 
 
+def test_the_section_says_what_left_to_the_gate_means(repo: Path) -> None:  # PRM-AC11, AC 5
+    ex = Previewing(repo, calls=0)
+    go(repo, ex)
+    assert ex.request is not None
+    prompt = ex.request.prompt
+    section = prompt.split("## Check your work before you end", 1)[1].split("\n## ", 1)[0].lower()
+    for phrase in ("left to the gate", "run by the gate after the session", "do not wait for it",
+                   "do not call the preview again", "comes back after the session as the gate's finding"):
+        assert phrase in section
+    assert "expand" not in section and "plan.md" not in section and "/" not in section
+    plain = Previewing(repo, calls=0)
+    with contextlib.suppress(ValueError):
+        start(wf(self_check=False), "S-2", {"request": "x"}, repo, registry(plain), NO_SLEEP)
+    assert plain.request is not None and "left to the gate" not in plain.request.prompt
+
+
 def test_self_check_needs_a_gate_check() -> None:  # CHK-B15, CHK-B14, CHK-B10, CHK-B17
     assert not errors(validate(wf(), CAPS))
     assert "self-check-without-check" in {f.code for f in errors(validate(wf(check=None), CAPS))}
