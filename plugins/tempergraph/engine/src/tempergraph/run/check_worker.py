@@ -41,6 +41,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "visit_session": None if ctx.visit_session is None else [dict(c) for c in ctx.visit_session],  # VSR-B1
             "out_dir": str(ctx.out_dir) if ctx.out_dir else None,
             "reuse_store": str(ctx.reuse_store) if ctx.reuse_store else None,
+            "defer_share": ctx.defer_share,
             "base_dir": str(ctx.base_dir) if ctx.base_dir else None,
             "no_reuse_exit_codes": {k: list(v) for k, v in ctx.no_reuse_exit_codes.items()},
             "changed_paths": list(ctx.changed_paths),
@@ -69,6 +70,7 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         settings=c.get("settings") or {}, criteria=tuple(c.get("criteria") or ()), allow=tuple(c.get("allow") or ()),
         out_dir=Path(c["out_dir"]) if c.get("out_dir") else None,
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,
+        defer_share=float(c.get("defer_share") or 0.8),
         base_dir=Path(c["base_dir"]) if c.get("base_dir") else None,
         no_reuse_exit_codes={k: tuple(v) for k, v in (c.get("no_reuse_exit_codes") or {}).items()},
         alone=[checkmod.command_run_from(r) for r in c.get("alone") or [] if isinstance(r, dict)],

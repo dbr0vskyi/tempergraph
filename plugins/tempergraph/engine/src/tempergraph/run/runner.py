@@ -336,6 +336,7 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      settings=rst.workflow_settings(settled.resolved), origin=settings.origin, judge_state=settings.judge_state,
                      escalation_record=settings.escalation_record,
                      stage=_stage(spec, settings)[0], self_check_limit=int(rv.get("self_check_limit") or 3),
+                     self_check_defer_share=float(rv.get("self_check_defer_share") or 0.8),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
                      audit_seed=settings.audit_seed,
                      read_worktreeinclude=bool(rv.get("worktree.read_worktreeinclude", True)))

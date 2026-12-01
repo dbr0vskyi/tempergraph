@@ -206,6 +206,8 @@ CATALOG: dict[str, Entry] = {
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),
     "self_check_limit": Entry(RUN, _int(1, 10), 3),  # check previews a step may run in one attempt (CHK-B17)
+    # the share of its seconds a command's last finished run may take before a preview leaves it to the gate (LTG-B4)
+    "self_check_defer_share": Entry(RUN, _float(0, 1), 0.8),
     "run_cost_cap_usd": Entry(RUN, _float(0)),
     "daily_cap_usd": Entry(RUN, _float(0)),  # stable mode's self-improvement budget per day (SIL-B19, SIL-B20)
     "loop_model": Entry(RUN, _alias, "medium"),  # the alias of the loop's own sessions (SIL-B11)

@@ -107,6 +107,7 @@ class CheckContext:
     deadline_at: float = 0.0
     runs: list[CommandRun] = field(default_factory=list)
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
+    defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
     no_reuse_exit_codes: Mapping[str, tuple[int, ...]] = field(default_factory=dict)  # per allow-list prefix
     base_dir: Path | None = None  # where a run at the base makes its checkout (CHK-B18); a temporary folder when None
     alone: list[CommandRun] = field(default_factory=list)  # KIL-B9, KIL-B10: the runs alone a `retry` made, answered from
@@ -355,7 +356,9 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         duration_s=float(doc.get("duration_s") or 0), output_path=str(doc.get("output_path") or ""),
         tail=str(doc.get("tail") or ""), python_path=list(doc.get("python_path") or []),
         outcome=str(doc.get("outcome") or ""), limit_s=float(limit) if limit is not None else None,
-        prefix=str(doc.get("prefix") or ""), cwd=doc.get("cwd") or None)
+        prefix=str(doc.get("prefix") or ""), cwd=doc.get("cwd") or None,
+        left_to_gate=bool(doc.get("left_to_gate")),
+        recorded_s=float(doc["recorded_s"]) if doc.get("recorded_s") is not None else None)
 
 
 def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, timeout_s: float) -> CommandRun | None:
