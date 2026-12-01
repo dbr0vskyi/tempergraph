@@ -100,6 +100,9 @@ def test_two_previews_then_the_gates_own_check(repo: Path) -> None:  # CHK-B7
     previews = recs(repo, "self_check")
     assert [(p["unit"], p["attempt"], p["result"]) for p in previews] == [("expand", 1, "FAIL"), ("expand", 1, "PASS")]
     assert previews[0]["findings"] == {"pass": 0, "fail": 1, "maybe": 0}
+    for p in previews:  # LTG-AC7 (LTG-B7): a call that asks for no command counts none
+        assert p["commands"] == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
+        assert isinstance(p["duration_s"], float)
     (check,) = recs(repo, "check")  # the gate's check ran after the session, as itself
     assert check["result"] == "PASS" and "preview=False" in check["evidence"]
 

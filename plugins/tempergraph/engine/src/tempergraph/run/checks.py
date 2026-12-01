@@ -500,23 +500,54 @@ def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
     killed = [r for r in runs if r.get("timed_out")]
     if not killed:
         return [], []
-    rows = store_rows(store)
+    keys = ("prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s")
+    return [{k: e[k] for k in keys} for e in _entries(killed, store_rows(store))], [dict(r) for r in killed]
+
+
+def _last_finished(rows: Sequence[Mapping[str, Any]], r: Mapping[str, Any]) -> float | None:
+    """KIL-B7: the `duration_s` of the latest finished row with the argument list and folder of run `r`."""
+    for row in reversed(rows):
+        run = row["run"]
+        if run.get("outcome") == "killed" or run.get("timed_out") or not run.get("finished", True):
+            continue
+        if _same_command(run, [str(a) for a in r.get("argv") or []], r.get("cwd") or None):
+            return float(run.get("duration_s") or 0)
+    return None
+
+
+def _entries(runs: Sequence[Mapping[str, Any]], rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     entries: list[dict[str, Any]] = []
-    for r in killed:
-        at_base = bool(r.get("at_base"))
-        last: float | None = None
-        for row in reversed(rows):
-            run = row["run"]
-            if run.get("outcome") == "killed" or run.get("timed_out") or not run.get("finished", True):
-                continue
-            if list(run.get("argv") or []) == list(r.get("argv") or []) \
-                    and (run.get("cwd") or None) == (r.get("cwd") or None):
-                last = float(run.get("duration_s") or 0)
-                break
-        limit = r.get("limit_s")
-        entries.append({"prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None, "at_base": at_base,
-                        "limit_s": limit, "elapsed_s": float(r.get("duration_s") or 0), "last_finished_s": last})
-    return entries, [dict(r) for r in killed]
+    for r in runs:
+        rec = r.get("recorded_s")
+        entries.append({"prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None,
+                        "at_base": bool(r.get("at_base")), "limit_s": r.get("limit_s"),
+                        "elapsed_s": float(r.get("duration_s") or 0), "last_finished_s": _last_finished(rows, r),
+                        "recorded_s": float(rec) if rec is not None else None,
+                        "left": bool(r.get("left_to_gate"))})
+    return entries
+
+
+def unfinished_commands(runs: Sequence[Mapping[str, Any]], store: Path | None) -> list[dict[str, Any]]:
+    """LTG-B5: the entries of every run killed at its limit or left to the gate, in order, with no argument text;
+    `last_finished_s` is read through the same reader of the store as `killed_commands`."""
+    hit = [r for r in runs if r.get("timed_out") or r.get("left_to_gate")]
+    return _entries(hit, store_rows(store)) if hit else []
+
+
+def command_counts(runs: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """LTG-B7: the numbers of commands a call started and did not kill (`run`), answered from an earlier run
+    (`reused`), killed at their limit and left to the gate."""
+    out = {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
+    for r in runs:
+        if r.get("left_to_gate"):
+            out["left_to_gate"] += 1
+        elif r.get("timed_out"):
+            out["killed"] += 1
+        elif r.get("reused"):
+            out["reused"] += 1
+        elif not r.get("not_started"):
+            out["run"] += 1
+    return out
 
 
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:

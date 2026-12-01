@@ -222,3 +222,123 @@ def test_ltg_ac4_the_share_reaches_the_worker_context(tmp_path: Path) -> None:  
     assert _context_from(doc).defer_share == 0.5
     del doc["context"]["defer_share"]
     assert _context_from(doc).defer_share == 0.8
+
+
+# --- phase 3: what a preview prints and records (LTG-B5, LTG-B7) ---
+
+FAST = "python -m timeit -n 1 pass"
+
+
+def four(ctx: Any) -> Any:
+    """Asks for a started command, one answered from an earlier run, one killed and one left for lack of time."""
+    from tempergraph.api import CheckResult
+    from tempergraph.contracts import CheckFinding
+
+    ctx.run(FAST, timeout_s=30, reuse=True)
+    ctx.run(FAST, timeout_s=30, reuse=True)
+    ctx.run(SLOW, timeout_s=2)
+    ctx.run("python -m timeit -n 2 pass", timeout_s=30, min_start_s=10**6)
+    left = any(r.left_to_gate for r in ctx.runs)
+    finding = CheckFinding(status="maybe" if left else "pass", criterion="c1", place="x", message="m")
+    return CheckResult(result="MAYBE" if left else "PASS", evidence="e", findings=[finding])
+
+
+def none(ctx: Any) -> Any:
+    from tempergraph.api import CheckResult
+    from tempergraph.contracts import CheckFinding
+
+    return CheckResult(result="PASS", evidence="e", findings=[CheckFinding(status="pass", criterion="c1")])
+
+
+def _preview_run(repo: Path, check_fn: Any, calls: int) -> Any:
+    from tempergraph.api import Gate, Judge, Routing, Step, Workflow
+    from tempergraph.run.runner import start
+
+    from .fixtures.workflows import crit, named
+    from .test_run import NO_SLEEP, registry
+    from .test_self_check import Previewing
+
+    units = {"expand": Step(prompt="Expand {request}", tools=["read", "write"], self_check=True,
+                            gate=Gate(check=check_fn, judge=Judge(stance="V."), criteria=[crit("c1")]))}
+    spec = named(Workflow(order=["expand"], units=units, issue_repository="acme/x",
+                          routing=Routing(description="Expand a plan")))
+    spec = dataclasses.replace(spec, allow_commands=("python -m timeit",))
+    ex = Previewing(repo, calls)
+    (repo / ".gitignore").write_text("plan.md\n")
+    start(spec, "S-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
+    return ex
+
+
+def _records(repo: Path) -> list[dict[str, Any]]:
+    from tempergraph.store.layout import run_dir, state_root_path
+
+    p = run_dir(state_root_path(repo), "demo", "S-1") / "run.jsonl"
+    return [r for r in map(json.loads, p.read_text().splitlines()) if r["kind"] == "self_check"]
+
+
+def test_ltg_ac5_ltg_ac7_a_preview_prints_what_it_did_not_finish_and_counts_its_commands(repo: Path) -> None:
+    # LTG-AC5, LTG-AC7 (LTG-B5, LTG-B7), AC 1, AC 6
+    ex = _preview_run(repo, four, 2)
+    (_, first), (_, second) = ex.seen
+    assert "MAYBE" in first and "not finished" in first and "the gate runs it" in first
+    assert "python -m timeit" in first and "none recorded" in first and "2 s given" in first
+    assert "1000000000" not in first and "-n 2" not in first  # no argument text
+    assert "not finished" in second and "recorded run" in second and "1000000000" not in second
+    r1, r2 = _records(repo)
+    assert r1["commands"] == {"run": 1, "reused": 1, "killed": 1, "left_to_gate": 1}
+    # the session wrote plan.md between the calls, so the tree changed and the first command started again
+    assert r2["commands"] == {"run": 1, "reused": 1, "killed": 0, "left_to_gate": 2}
+    assert r1["findings"] == {"pass": 0, "fail": 0, "maybe": 1} and r1["duration_s"] >= 0
+    from tempergraph.store.layout import run_dir, state_root_path
+
+    rows = _rows(run_dir(state_root_path(repo), "demo", "S-1") / "command_runs.jsonl")
+    assert sum(1 for r in rows if r["run"].get("outcome") == "killed" and r.get("preview")) == 1  # none for call 2
+
+
+def test_ltg_ac5_a_command_left_on_a_finished_record_prints_the_recorded_seconds(tmp_path: Path) -> None:
+    # LTG-AC5 (LTG-B5), AC 1
+    from tempergraph.run.checks import unfinished_commands
+
+    store = tmp_path / "runs.jsonl"
+    argv = ("make", "test", "-j", "4")
+    _store(store, "k", CommandRun(argv=argv, exit_code=0, finished=True, outcome="finished", limit_s=100,
+                                  duration_s=40.0, prefix="make test", cwd="sub"))
+    left = {"argv": list(argv), "prefix": "make test", "cwd": "sub", "limit_s": 50.0, "left_to_gate": True,
+            "not_started": True, "recorded_s": 40.0}
+    (e,) = unfinished_commands([left, {"argv": ["x"], "finished": True}], store)
+    assert e["prefix"] == "make test" and e["cwd"] == "sub" and e["last_finished_s"] == 40.0 and e["left"] is True
+    assert e["recorded_s"] == 40.0 and "argv" not in e and "-j" not in json.dumps(e)
+
+
+def test_ltg_ac7_the_counts_come_from_the_runs_of_the_call() -> None:  # LTG-AC7 (LTG-B7), AC 6
+    from tempergraph.run.checks import command_counts
+
+    runs = [{"finished": True}, {"reused": True, "finished": True}, {"timed_out": True},
+            {"left_to_gate": True, "not_started": True}]
+    assert command_counts(runs) == {"run": 1, "reused": 1, "killed": 1, "left_to_gate": 1}
+    assert command_counts([]) == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
+
+
+def test_ltg_ac7_a_call_that_asks_for_no_command_counts_zero(repo: Path) -> None:  # LTG-AC7 (LTG-B7), AC 6
+    ex = _preview_run(repo, none, 1)
+    assert "not finished" not in ex.seen[0][1]
+    (r,) = _records(repo)
+    assert r["commands"] == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
+    assert r["findings"] == {"pass": 1, "fail": 0, "maybe": 0}
+
+
+def test_ltg_ac5_a_worker_ended_at_its_limit_prints_no_not_finished_line(repo: Path,
+                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
+    # LTG-AC5, LTG-AC7 (LTG-B5, LTG-B7, CHK-B15), AC 1, AC 6
+    from tempergraph.api import CheckResult
+    from tempergraph.run import selfcheck
+
+    def ended(doc: Any, workdir: Any, timeout_s: Any, key: Any) -> Any:
+        return CheckResult(result="FAIL", evidence="check worker ended at its limit of 1 s",
+                           environmental=True), ["check_worker_limit"]
+
+    monkeypatch.setattr(selfcheck, "run_doc", ended)
+    ex = _preview_run(repo, four, 1)
+    assert "FAIL" in ex.seen[0][1] and "not finished" not in ex.seen[0][1]
+    (r,) = _records(repo)
+    assert r["commands"] == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
