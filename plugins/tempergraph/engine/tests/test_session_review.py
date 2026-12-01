@@ -15,7 +15,7 @@ from tempergraph.contracts import InfraCause, SessionResult, ViewSet
 from tempergraph.executors.claude import judge_argv
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, digest, review
-from tempergraph.improve.record import judged_units, write_prompt
+from tempergraph.improve.record import judged_units, unit_decls, write_prompt
 from tempergraph.store.layout import home_path, run_dir
 
 from .fixtures.workflows import two_step
@@ -724,6 +724,23 @@ def test_srv_ac50_a_judges_brief_is_held_whole_and_cut_only_when_it_alone_is_ove
     assert len(over) > cap and len(text) <= cap and kept == [] and "turn 1:" not in text
     assert "[intent cut here]" in text and "BRIEF-LAST-MARKER" not in text
     assert cut is not None and cut["total"] == len(over) and 0 < cut["held"] < cut["total"]
+
+
+def test_srv_ac50_a_declared_brief_reaches_the_view_whole_with_its_lines(tmp_path: Path) -> None:  # SRV-AC50 (SRV-B17), AC 1
+    from tempergraph.api import Gate, Judge, Step
+
+    from .fixtures.workflows import crit
+
+    brief = "\n".join(["b" * 99] * 60 + ["BRIEF-LAST-MARKER"])  # over the 4,000 characters the declaration once kept
+    spec = two_step(order=["draft"], units={"draft": Step(
+        prompt="Write {request}", tools=["read"], produces={"notes": "file"},
+        gate=Gate(judge=Judge(stance="Verify.", brief=brief), criteria=[crit("c-file")]))})
+    decl = unit_decls(spec)["draft"]
+    fixture_run(tmp_path, "J-3")
+    d = digest.build(run_dir(tmp_path, "demo", "J-3") / "sessions" / "draft.1.step",
+                     rec("draft.1.step", session_kind="judge"), decl)
+    text, _, cut = review.view(tmp_path, "demo", "J-3", d, decl, "tok")
+    assert "BRIEF-LAST-MARKER" in text and cut is None and text.count("^" + "b" * 99 + "\n") == 60
 
 
 def test_srv_ac50_a_prompt_near_the_cap_gives_a_view_within_it_at_every_size(

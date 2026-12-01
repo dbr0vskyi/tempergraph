@@ -70,7 +70,7 @@ def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
                 brief = split_judge_file(load_text(spec, TextRef(path=j.file)))[1] or brief
         out[name] = {"tools": list(u.step.tools) if u.step else [],
                      "criteria": [{"id": c.id, "text": c.text} for c in u.gate.criteria],
-                     "brief": clip(brief, 4000)}
+                     "brief": scrub(brief)}  # whole: the session view cuts it only at its cap (SRV-B17)
     return out
 def read_evidence(root: Path, workflow: str, task_id: str) -> dict[str, Any]:
     """A run's local evidence record, or {} when absent or unreadable (the proposer's reading set, PRP-B23)."""
