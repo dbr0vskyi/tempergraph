@@ -37,6 +37,18 @@
       "migrate": {"action": "none", "reason": "a new pause and a new setting with a default; no declaration or document changes"},
       "proof": [],
       "note": "A command killed at its limit in a gate's check leaves a row, pauses the gate with reason command_killed, and retry there runs each killed command alone, capped by run.command_killed_retries (KIL-B1 to KIL-B17)."
+    },
+    {
+      "id": "E0.7.0-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a check preview leaves a command that cannot finish to the gate, and the run setting run.self_check_defer_share",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a new setting with a default and a new field of the record; no declaration or document changes"},
+      "proof": [],
+      "note": "A check preview does not start a command it killed earlier in the visit or whose latest record was killed or finished over run.self_check_defer_share (default 0.8) of the seconds it can give; it prints the command as not finished and run by the gate, and the gate starts it. The self_check record holds the counts run, reused, killed and left_to_gate under commands (LTG-B1 to LTG-B7)."
     }
   ]
 }
