@@ -1,5 +1,20 @@
 # Order of the next runs
 
+## Top of the queue (2026-12-02, overview index request added)
+
+Everything in the sections below holds, except where this one says otherwise; it adds one request before `a3-attention-page-file`, the first queued request that adds an engine spec. Decided 2026-12-02: the index of `plugins/tempergraph/docs/specs/overview.spec.md` is compressed, as the spec rule allows; no owner decision is open on it.
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `a1-attention-document` → `a2-question-shape` → `s1-overview-index` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the P1 queue, not drafted as requests: #355, #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `s1-overview-index.md` | #361 | ready | 5 | every request that adds an engine spec: `a3`, `i301a`, `i283`, `i280`, `i277c-cost-signal`, `i296`, `i211a`, `i282`; `r3-suite-reuse` if it takes a new engine spec |
+
+- Measured on trunk `d65ac429`: the overview is 30,710 of 30,720 bytes; its 109 index lines take 15,585 bytes, 8,845 of them descriptions. Link and prefix only frees 8,845 bytes; descriptions held to 40 bytes free 4,735. The request asks for at least 4,400 bytes free and room for 40 more index lines.
+- Expected lane: standard (109 changed spec lines against the quick limit of 60). Documents and one test; no source file.
+- A free second slot may take it earlier, beside `i134`, `o3`, `o1b`, `o2`, `o4`, `o2b`, `o1c`, `a1`, `a2`, `i307b` or `i303`. `a3` waits for its merge; the notes below that say no compression request exists are replaced by this.
+- Later candidates, no request yet (bytes of 30,720): `executor-claude-code.spec.md` 30,719, `check-contract-and-command-runs.spec.md` 30,717, `session-review.spec.md` 30,711, `self-improvement.spec.md` 30,705, `run-settings-and-overrides.spec.md` 30,600, `improvement-proposals.spec.md` 30,521.
+
 ## Top of the queue (2026-12-02, attention page requests added)
 
 Everything in the section below holds; this section adds four requests between `o1c-stop-document-3` and `i307b` (owner, 2026-12-02; hand-over, "Decided 2026-12-02", rows "Attention page").
@@ -10,11 +25,11 @@ Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `o1b-stop-document
 |---|---|---|---|---|
 | `a1-attention-document.md` | #352 | ready, after `o1c` merges | 5 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a2`, `a3`, `a3b`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i282` |
 | `a2-question-shape.md` | #353 | ready, after `a1` merges (shared files only) | 5 | `i300`, `i303`, `i211a`, `i255b`, `r3-suite-reuse` (`run/nodes.py`); `o1b`, `o1c`, `o2`, `a1`, `a3`, `a3b`; `i228a` |
-| `a3-attention-page-file.md` | #354, part 1 | ready, after `a1` and `a2` merge and `overview.spec.md` has room for an index line | 5 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a1`, `a2`, `a3b`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282`; any request that adds an engine spec |
+| `a3-attention-page-file.md` | #354, part 1 | ready, after `a1`, `a2` and `s1-overview-index` merge | 5 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a1`, `a2`, `a3b`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282`; any request that adds an engine spec |
 | `a3b-attention-page-progress.md` | #354, part 2 | ready, after `a3` merges | 4 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a1`, `a2`, `a3`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282` |
 
 - `a3` was split before launch (rules 4 and 16): #354 has five dense criteria; the counts and the running line are `a3b`.
-- `a3` adds the spec `attention-page`. No compression request for `overview.spec.md` is in `tasks/` yet: until one has merged, `a3` and `a3b` wait and `i307b` and `r3-suite-reuse` go ahead of them.
+- `a3` adds the spec `attention-page`: it waits until `s1-overview-index.md` (#361, section above) has merged; until then `a3` and `a3b` wait and `i307b` and `r3-suite-reuse` go ahead of them.
 - `a1`, `a3` and `a3b` may run beside `i307b`, `i134`, `i303` and `r3-suite-reuse`; `a2` beside `i307b` and `i134` only.
 
 ## Top of the queue (2026-12-02; owner decisions of the day, `i300` and `i307a` being landed)

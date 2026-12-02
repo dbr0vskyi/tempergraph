@@ -35,7 +35,7 @@ Checked at drafting of the issue: `engine-cli.spec.md` (CLI-B6, CLI-B12, CLI-B28
 - Template: one HTML file with inline CSS and plain JavaScript under `engine/src/tempergraph/data/`, the document embedded as one JSON block escaped for a script context. Standard library only; no build step, no CDN, no new dependency.
 - Components are keyed on engine vocabulary only: the pause kinds, the question kinds, and the non-run kinds of the list.
 - Evidence is shown as paths and commands; no artifact content (default taken, owner may overrule).
-- New spec `attention-page`: a new spec needs room in `overview.spec.md`'s index (compression request queued). If the index has no room when discovery runs, stop and ask.
+- New spec `attention-page`: a new spec needs room in `overview.spec.md`'s index (request `s1-overview-index.md`, #361). If the index has no room when discovery runs, stop and ask.
 - An accepted decision record is never rewritten: pointer or superseding record only, or ask the owner.
 
 ## Out of scope
