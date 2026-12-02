@@ -252,7 +252,7 @@ This repository is also a Claude Code plugin marketplace named `tempergraph`.
 | [`plugins/release-notes-tgraph/`](plugins/release-notes-tgraph), [`plugins/doc-refresh-tgraph/`](plugins/doc-refresh-tgraph) | Example workflow packages |
 | [`plugins/temperspec-tgraph/`](plugins/temperspec-tgraph/README.md) | temperspec, the delivery workflow built on tempergraph: a task goes through triage, discovery, a plan and tested code to a draft pull request. |
 | [`assets/`](assets) | The logo, the flow diagram and the social preview image |
-| [`site/`](site) | The project site on GitHub Pages, built by `site/build.py` and deployed by the Pages workflow |
+| [`site/`](site) | The project site on GitHub Pages, with a blog and RSS feed of releases and articles, built by `site/build.py` and deployed by the Pages workflow |
 
 The project is designed spec-first: acceptance criteria rank above specs and decision records, which rank above plans, which rank above code. A code change that makes a doc false updates the doc in the same pull request.
 
