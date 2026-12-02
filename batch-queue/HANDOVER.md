@@ -6,42 +6,45 @@ Start a new session per batch: the context stays small and the plugin skills loa
 
 Read this file and the top of `batch-queue/NEXT-ORDER.md`; check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed (if not, stop and tell the owner); invoke `tempergraph:operate` before answering any pause. Then, in order:
 
-1. Stop report on the live thread: `why.sh temperspec/i189c`. On its next pause or end, also run the trunk's `tempergraph why temperspec/i189c` from the trunk's source engine beside it and note what differs (the installed engine has no `why` yet).
-2. Check the `engine` CI jobs of the stage 8 pull request #327: they are the first full suite run on the `o1` landing. The suite was not run locally because `i189c` was live, and `tests/test_workflow_packages.py` timed out twice in a targeted local run under load.
-3. Land each finished run with the review (`after.sh <thread>`, then "After each run" below). Each counts toward the measure of loop proposal `c5cd99849caf` (#279): hand-run full suites over the next 5 runs against the 29-run base. `o1` is run 1 of 5.
-4. When `i189c` stops: update and register the installed engine (not while it runs), then `i300` beside `i307a`.
-5. Then `i134` (#134 slice 1, `tasks/i134.md`) once `i307a` has merged, then the operator requests one at a time, each beside a run it shares no file with: `o3-detach`, `o1b-stop-document-2`, `o2-wait-for-agents` (after `o1b` has merged), `o4-operate-skill` (#324, after the others). When one lands, reinstall the engine, use the engine's verb from then on and delete its script from the tools folder (table under "Operating loop"). Then `r3-suite-reuse` and the rest of the order.
-6. A free second slot may take the next request that shares no file with the live run, as `o1` did beside `i189c`.
+1. Check the CI result of the stage 8 pull request #327 on `dcedfdc4`: it was pending when this was written. The full local suite ran before the last commit (4,545 passed, 4 failed; all 4 came from the `i189c` merge and are fixed in `dcedfdc4`), and only the affected files were re-run after it.
+2. Stop report on each live thread: `tempergraph why <thread>` beside `why.sh <thread>` (the verb is installed; the script prints more until `o1b` lands).
+3. Land each finished run with the review (`after.sh <thread>`, then "After each run" below), but nothing lands on the trunk while a run is live (rule 14): hold the first of `i300` and `i307a` to finish until the other stops, or land both together. Each counts toward the measure of loop proposal `c5cd99849caf` (#279): hand-run full suites over 5 runs against the 29-run base. `o1` and `i189c` are runs 1 and 2 of 5.
+4. Then `i134` (#134 slice 1, `tasks/i134.md`) once `i307a` has merged, then the operator requests one at a time, each beside a run it shares no file with: `o3-detach`, `o1b-stop-document-2`, `o2-wait-for-agents` (after `o1b` has merged), `o4-operate-skill` (#324, after the others). When one lands, reinstall the engine, use the engine's verb from then on and delete its script from the tools folder (table under "Operating loop"). Then `r3-suite-reuse` and the rest of the order.
+5. A free second slot may take the next request that shares no file with the live run: `o3-detach` may run beside `i300` if `i307a` stops first. `i134` does not run beside `i307a`.
 
 To do beside these:
 
-- The tools-folder page `OPERATING.md` still says engine 0.6.1; the installed engine is 0.7.0. Correct it there (not done in this hand-over: the tools folder was not edited).
+- The tools-folder page `OPERATING.md` still says engine 0.6.1; the installed engine is 0.8.0. Correct it there and add the new answer row and rules 14 and 15 (not done in this hand-over: the tools folder was not edited).
+- `waitany.sh` started within seconds of a resume exits 75 after 3 s: the engine's `wait --any` returns at once with the old pause row (`reason: state`, `state: paused`). Seen 3 times on 2026-12-01. Start the wait again; the need is in `tasks/o2-wait-for-agents.md`.
 
 ## State on 2026-12-02
 
 - `main` at `c4b09fbb`: the stage 7 pull request #323 is merged by the owner. Engine 0.7.0, temperspec-tgraph 0.6.0; tags and releases are the owner's (#276).
-- Trunk `dbr0vskyi/trunk` at `ff89ebd6` = `main` + `o1` landed (#319 slice 1: merge `5a892519`, merge-time fix `e28ce0b7`) + the restored `batch-queue/`. Engine 0.8.0 on the trunk, unreleased.
-- Stage 8 pull request: #327, draft. Its `engine` CI jobs are the first full suite run on the `o1` landing (first step 2).
-- Installed engine: still 0.7.0, digest `3bae03f7b0c0`. Update and register after `i189c` stops, not while it runs. Until then `why` exists only in the trunk's source engine.
+- Trunk `dbr0vskyi/trunk` at `dcedfdc4`, pushed = `main` + `o1` (#319 slice 1) + the fix of the flaky `tests/test_command_killed.py` (#326, `0d8e7e79`) + `i189c` (#189 slice 3: merge `97d08d04`, one merge-time fix `718eb551`, two tests on the real path). Engine 0.8.0 and temperspec-tgraph 0.7.0 on the trunk, unreleased.
+- Stage 8 pull request: #327, draft. CI on `dcedfdc4` was pending (first step 1).
+- Installed engine: 0.8.0, digest `afe4841a969a`; temperspec-tgraph 0.7.0. `tempergraph why` is installed.
+- #326, the cause was in the test only: a check worker imports the check's module after the deadline has started, and the checks lived in a heavy test module. The checks moved to `tests/fixtures/killing_checks.py`; the limits are a floor plus a calibration.
+- `i189c` finished at 20.84 USD with 3 pauses, all caused by the operator or the flaky file: outcome `environmental` (the trunk moved because `o1` was landed beside the live run, plus the flaky file); code `tool_access` (the operator's feedback asked the code step to merge the base, which it may not); outcome `environmental` again. Evidence is on #291. Rules 14 and 15 come from this.
 - `o1` finished with no pause, 24.87 USD (discovery 15.95). #319 is released as queued (slice 2: `o1b`, `o1c`).
 - `why.sh` is NOT deleted yet: the landing review found the verb lacks what the script prints (budgets used; the last events; cost by unit and session count; the gate verdict and repeat cause; earlier attempts of the unit; the last answered pause's kind and reason; engine version, segment and sequence number; the `events --since` pointer). It goes when `o1b` lands. Until then use `tempergraph why` beside `why.sh` on each live pause.
-- Loop proposal `c5cd99849caf` (#279): `o1` is run 1 of 5 after the change.
-- The trunk's copy of `batch-queue/` was restored from branch `dbr0vskyi/batch-queue` at `ff89ebd6`; it is older than the branch again from this commit on.
+- Loop proposal `c5cd99849caf` (#279): `o1` and `i189c` are runs 1 and 2 of 5 after the change.
+- The trunk's copy of `batch-queue/` is older than branch `dbr0vskyi/batch-queue`.
 
 ## Live runs
 
 | Thread | Issue | State | Started |
 |---|---|---|---|
-| `temperspec/i189c` | #189, claimed | live. Read its state with `why.sh` before anything else | 2026-12-01 |
+| `temperspec/i300` | #300, P0, claimed | live | 2026-12-02, from trunk `dcedfdc4` |
+| `temperspec/i307a` | #307, claimed | live | 2026-12-02, from trunk `dcedfdc4` |
 
 - Launched with `--worktree --worktree-base head --carry --as-agent --set run.attempt_cap=30 --set settings.delivery=push`.
-- `i189c` runs alone among the runs that edit `run/checks.py` or `run/nodes.py` (so not beside `i300`), and it shares package files with `i307a`.
+- The trunk does not move while either is live (rule 14).
 
-## Saw against missed, 2026-12-01 (evidence; candidate for #277)
+## Saw against missed, 2026-12-01 to early 2026-12-02 (evidence; candidate for #277)
 
-- The gates passed `i304`, `i189b` and `o1`.
-- The landing reviews then found 5 defects: 3 in `i304`, 1 in `i189b`, 1 in `o1`. Each sat behind tests that ran on synthetic records or bypassed the real path.
-- The loop's reviews of the three runs recorded process findings and none of the 5.
+- 4 runs landed: `i304`, `i189b`, `o1`, `i189c`. The gates passed all four.
+- The landing reviews then found 6 product defects and 3 test gaps. Each sat behind tests that ran on synthetic records or bypassed the real path.
+- The loop recorded only process findings (36 for `i189c`) and none of these.
 - Candidate for #277 (quality measure): a merge-time review lens that runs the new behaviour on real state (a thread a real run wrote, the real command path) before the merge. Not filed on the issue yet. `o1b` and `o1c` carry the same need as a criterion (a test on state a real run wrote).
 
 ## Left open
@@ -50,7 +53,9 @@ To do beside these:
 - `i304`: its leftovers are listed on #304.
 - `o1`: three review findings, none blocking (`docs/tasks/o1.review.md` on the trunk); a criterion with status `N/A` is listed as unmet; a gate-only check has no logs command. All are in `o1b-stop-document-2.md`.
 - `i189b`: two review findings, neither blocking: `gate.py:524` holds a second copy of the default cap; no stop or drain check runs between the commands that are run alone.
-- Flaky test #326 (`test_command_killed.py`, the `back:a` case of KIL-AC9): probable cause, unconfirmed, is the test helper's 5 s gate limit under load. Related: #189, #288.
+- `i189c` leftovers: CHK-B17 does not name the new preview line or the `commands` field, and that spec is at its budget; a stale docstring in `test_commands_left_to_the_gate.py`; the new proposed decision record cites line ranges that have moved.
+- `plugins/tempergraph/docs/specs/overview.spec.md` is 10 bytes under its size budget (30,710 of 30,720): the index line of the next new spec will not fit. It needs a decision before the next new spec ("Open owner decisions"); a live run that adds a spec will meet it first.
+- Candidate sweep after #326: other test files with short gate limits and checks defined in heavy test modules may flake the same way.
 - #325: the discovery form check asks an accepted decision record in an older form for the ten sections when a run touches it. Until it is fixed, rule 13 is held by hand at landing.
 
 ## Operating loop
@@ -89,7 +94,8 @@ Each script is deleted from the tools folder when the request that closes its en
 | Review loop budget | `back:code` | `plan` |
 | `unresolved_gap` | proceed, unless a blocker names a fix | `judge_error` or `plan` |
 | `retry_budget` at code | proceed only if the failures are environmental | `environment` |
-| `environmental`, `blocked` | case by case: read the failed ids | by cause |
+| Outcome `environmental` with `ts-spec-fresh` only, suite green | `proceed`; the base is merged at landing | `environment` |
+| `environmental` otherwise, `blocked` | case by case: read the failed ids | by cause |
 
 ## After each run
 
@@ -102,15 +108,15 @@ Each script is deleted from the tools folder when the request that closes its en
 
 ## Queue order
 
-live `i189c` → `i300` ∥ `i307a` → `i134` → `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316), `i134j-judge-retry` (draft), `o1c-stop-document-3` (draft), `i134a`, `i134b`.
+live `i300` ∥ `i307a` → `i134` → `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316), `i134j-judge-retry` (draft), `o1c-stop-document-3` (draft), `i134a`, `i134b`.
 
-- A free second slot may take the next request that shares no file with the live run, as `o1` did.
-- `o1b-stop-document-2.md` (#319 slice 2 part 1, ready, 5 criteria): the stop document gains what `why.sh` prints; reads existing records only, nothing in `run/nodes.py` or `run/runner.py`. Not beside `o2`, `o3`, `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i211a`; before `o2`, which prints the document. May run beside `i134`, `i300`, `i303`, `i189c`, `r3-suite-reuse`.
+- A free second slot may take the next request that shares no file with the live run: `o3-detach` beside `i300`. Starting a run is free; landing one waits (rule 14).
+- `o1b-stop-document-2.md` (#319 slice 2 part 1, ready, 5 criteria): the stop document gains what `why.sh` prints; reads existing records only, nothing in `run/nodes.py` or `run/runner.py`. Not beside `o2`, `o3`, `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i211a`; before `o2`, which prints the document. May run beside `i134`, `i300`, `i303`, `r3-suite-reuse`.
 - `o1c-stop-document-3.md` (#319 slice 2 part 2, DRAFT): the exit output and `attention` print the document, an answered pause read back, preview ids, check durations, the lost-runner write. Waits on the CLI-B12 owner decision; changes records.
-- `i134` (#134 slice 1, discovery form retries, 86 USD of history; ready) runs right after the security fix `i300`: package only, not beside `i307a`, `i189c`, `r3-suite-reuse` or any run that edits the package's `checks.py` or `outcome.json`; may run beside `i300`.
+- `i134` (#134 slice 1, discovery form retries, 86 USD of history; ready) runs right after the security fix `i300`: package only, not beside `i307a`, `r3-suite-reuse` or any run that edits the package's `checks.py` or `outcome.json`; may run beside `i300`.
 - `i301b` (to draft, #301 slice): the friction judge gets read tools held to its run's reading folder and the package folder (not engine source), the pause facts (blockers, feedback, reason word, wait), a citation and a "cannot tell" option per answer (uncited answers do not count toward filing) and a money cap. Scrubbed blocker and feedback text may reach it: SIL-B37 is changed in that slice. Until then the metadata-only judge keeps running but does not file. Research: `research/friction-judge-tools.md` in the tools folder.
 - `i295b`: not beside `r6-lane-setting.md` or `i277c-cost-signal.md`.
-- Operator requests, right after `i134` and before `r3-suite-reuse` (third round): `o1-stop-document.md` (#319 slice 1, landed), `o3-detach.md` (#321, ready, 6), `o1b-stop-document-2.md` (#319 slice 2 part 1, ready, 5), `o2-wait-for-agents.md` (#320 slice 1, ready once `o1b` has merged, 5), `o4-operate-skill.md` (#324, ready, 5; after the other three). No two of them run beside each other (`cli/main.py`, `engine-cli.spec.md`; `o2` and `o4` build on merges). Each may run beside `i134`, `i300`, `i303`, `i189c` and `r3-suite-reuse`; none beside `i295b` or `i282`; `o1` to `o3` not beside `i296`, `i256`, `i277c-cost-signal`. Full lists: each file's "Must not run beside" and the table in `NEXT-ORDER.md`.
+- Operator requests, right after `i134` and before `r3-suite-reuse` (third round): `o1-stop-document.md` (#319 slice 1, landed), `o3-detach.md` (#321, ready, 6), `o1b-stop-document-2.md` (#319 slice 2 part 1, ready, 5), `o2-wait-for-agents.md` (#320 slice 1, ready once `o1b` has merged, 5), `o4-operate-skill.md` (#324, ready, 5; after the other three). No two of them run beside each other (`cli/main.py`, `engine-cli.spec.md`; `o2` and `o4` build on merges). Each may run beside `i134`, `i300`, `i303` and `r3-suite-reuse`; none beside `i295b` or `i282`; `o1` to `o3` not beside `i296`, `i256`, `i277c-cost-signal`. Full lists: each file's "Must not run beside" and the table in `NEXT-ORDER.md`.
 - #134 later slices, parked until slice 1 is measured over 10 runs: `i134j-judge-retry.md` (slice 2, DRAFT; it was `i-discovery-selfcheck.md`), `i134a.md`, `i134b.md` (the split into passes, old request form).
 - To draft after #134 and `i301b`: `o2b` (`o2` slice 2); `o1c` is drafted and waits on the owner; #312 with suite reuse; #287; #314; #302; #278 slice 2; an issue for `status` and `attention` writing and spending for a lost runner, against CLI-B12.
 - Shared-file limits per request: `batch-queue/NEXT-ORDER.md` ("Must not run beside").
@@ -130,6 +136,8 @@ live `i189c` → `i300` ∥ `i307a` → `i134` → `o3-detach` → `o1b-stop-doc
 11. GitHub privacy: ids, enums, numbers, commit hashes, repository paths, tool names and versions only. No home paths, user names, prompt text, model output or tokens.
 12. Loop check after each run: what the loop saw against what it missed.
 13. A run's edit to the body of an accepted decision record is a defect: restore it at landing; pointer or superseding record only. The discovery form check pushes a run the other way (#325).
+14. Nothing lands on the trunk while a run is live: hold a finished run's landing until the other run stops, or land both together. A moved base costs the live run a pause at outcome (`ts-spec-fresh`) that no unit can repair (#291, #207).
+15. Never ask a code step to run a git merge: it may not, and the run pauses with `tool_access`.
 
 ## Open owner decisions
 
@@ -138,6 +146,7 @@ live `i189c` → `i300` ∥ `i307a` → `i134` → `o3-detach` → `o1b-stop-doc
 | Friction judge: the amount of the money cap; every final exit or only paused segments; who marks a filed finding actionable or noise | `i301b` (draft with 0.25 USD as the default) |
 | `wait` at its time limit: may it get an exit code of its own? That changes the exit-code contract (CON-B12, CON-B13) and breaks a caller that tests for 5. Recommended: yes, code 124, `reason: timeout` kept, `--timeout 0` for no limit | `o2` slice 2 (`o2b`, draft); slice 1 does not wait on it |
 | Read verbs and a lost runner: `status` and `attention` write and can spend, CLI-B12 says the readers write nothing. Move the write to a verb named for it, or state the exception? Recommended: move it | `o1c-stop-document-3.md` (draft); `o1b` does not wait on it |
+| `plugins/tempergraph/docs/specs/overview.spec.md` is at its budget (30,710 of 30,720 bytes): raise the budget, or split the index? The rule (`spec.rule.md`, "Length") allows a split or a compression and no larger budget, and "The overview spec" asks only that the Purpose names each component spec by its path. The Purpose is about 21 KB of the file for some 110 specs. Recommended: neither; compress the index lines to the path and a few words, as a small request before the next new spec, and keep the budget. Split the index by group only when that runs out: it needs a change to the rule | every request that adds a spec; `i300` or `i307a` if either adds one |
 | #134 after slice 1 is measured: the judge-retry slice or the split into passes next? Recommended: the judge-retry slice | `i134j-judge-retry.md` (draft) |
 | #233 (sweep existing decision records into the ten-section form) against the rule that an accepted record's body is not edited: close it, or hold it to records that are not accepted? See #325 | issue hygiene |
 | Suspected duplicates: #114, #117, #79, #129; and #173, #39 | issue hygiene |
@@ -170,7 +179,7 @@ Second round, same day:
 |---|---|
 | #316 proportional discovery is parked and stays P1 until discovery's retries (#134) are dealt with; then re-measure. The rule matches 2 to 4 of 42 runs (26 to 37 USD of 935); discovery retries cost 86 USD on the same history | `r1-discovery.md`, parked |
 | #134 discovery retries is first: drafted and run right after `i300` | `i134.md`, ready |
-| Loop proposal `c5cd99849caf` is approved: apply it, then measure over 5 runs | merged; the measure is first step 2, #279 |
+| Loop proposal `c5cd99849caf` is approved: apply it, then measure over 5 runs | merged; the measure is first step 3, #279 |
 | Accepted decision record `the-engine-names-no-workflow` must not be rewritten: restore its body, pointer or superseding record only | done (`77e8ab51`), #306, rule 13, #325 |
 | Friction judge gets tools: tool-less interim in `i300`, then `i301b` after `i301a` | `i300.md`, `i301b` (to draft), #300, #301 |
 
@@ -184,4 +193,4 @@ Third round, same day:
 
 - Tools folder: research notes `research/r1` to `r6`, `research/friction-judge-tools.md`, `lane-analysis-2026-12-01.txt`, `orchestrator-usage-2026-12-01.txt`.
 - Issues filed on 2026-11-30 and 2026-12-01: #306 to #322, then #324 (the operate skill, for `o4-operate-skill.md`), #325 (accepted records and the discovery form check) and #326 (flaky test). #323 is the stage 7 pull request (merged); #327 is the stage 8 pull request (draft).
-- Evidence added on 2026-12-01 to #83 (twice: the lane measure, then the finished run `i304`), #189, #255, #257, #272.
+- Evidence added on 2026-12-01 to #83 (twice: the lane measure, then the finished run `i304`), #189, #255, #257, #272; the three pauses of `i189c` are on #291.

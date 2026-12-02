@@ -1,18 +1,20 @@
 # Order of the next runs
 
-## Top of the queue (2026-12-02; after the stage 7 merge)
+## Top of the queue (2026-12-02, early; `i189c` landed, `i300` and `i307a` live)
 
 State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`.
 
 - `main` at `c4b09fbb`: stage 7 pull request #323 merged by the owner (engine 0.7.0, temperspec-tgraph 0.6.0; tags and releases are the owner's, #276).
-- Trunk `dbr0vskyi/trunk` at `ff89ebd6` = `main` + `o1` landed (#319 slice 1, merge `5a892519`, fix `e28ce0b7`; engine 0.8.0 unreleased) + restored `batch-queue/`. Stage 8 pull request #327, draft; its `engine` CI jobs are the first full suite run on the `o1` landing (not run locally while `i189c` was live; `tests/test_workflow_packages.py` timed out twice in a targeted local run under load): check the CI result.
-- Installed engine still 0.7.0 (digest `3bae03f7b0c0`): update and register after `i189c` stops, not while it runs. Until then `why` exists only in the trunk's source engine.
-- `o1` finished with no pause, 24.87 USD (discovery 15.95); #319 released as queued. Live: `temperspec/i189c` only. Loop proposal `c5cd99849caf` (#279): `o1` is run 1 of 5 after the change.
-- `why.sh` is not deleted yet: it goes when `o1b` lands. Use `tempergraph why` beside `why.sh` on the next live pause.
+- Trunk `dbr0vskyi/trunk` at `dcedfdc4`, pushed = `main` + `o1` (#319 slice 1) + the fix of the flaky `tests/test_command_killed.py` (#326, `0d8e7e79`) + `i189c` (#189 slice 3, merge `97d08d04`, fix `718eb551`). Engine 0.8.0 and temperspec-tgraph 0.7.0, unreleased. Stage 8 pull request #327, draft; CI on `dcedfdc4` was pending: check the result first.
+- Installed engine 0.8.0 (digest `afe4841a969a`), temperspec-tgraph 0.7.0; `tempergraph why` is installed.
+- Live: `temperspec/i300` (#300, P0) and `temperspec/i307a` (#307), both started 2026-12-02 from trunk `dcedfdc4`. Nothing lands on the trunk while a run is live: hold the first to finish until the other stops, or land both together (hand-over rule 14; #291, #207).
+- `i189c` finished at 20.84 USD with 3 pauses, all caused by the operator or the flaky file (evidence on #291). Loop proposal `c5cd99849caf` (#279): `o1` and `i189c` are runs 1 and 2 of 5 after the change.
+- `why.sh` is not deleted yet: it goes when `o1b` lands. Use `tempergraph why` beside `why.sh` on each live pause.
+- `overview.spec.md` of the engine is 10 bytes under its size budget: an owner decision is open (hand-over, "Open owner decisions") and is needed before the next new spec.
 
-Order: live `i189c` → `i300` ∥ `i307a` → `i134` → `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316), `i134j-judge-retry` (draft), `o1c-stop-document-3` (draft), `i134a`, `i134b`.
+Order: live `i300` ∥ `i307a` → `i134` → `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316), `i134j-judge-retry` (draft), `o1c-stop-document-3` (draft), `i134a`, `i134b`.
 
-A free second slot may take the next request that shares no file with the live run, as `o1` did. Two runs at most.
+A free second slot may take the next request that shares no file with the live run: `o3-detach` may run beside `i300`; `i134` does not run beside `i307a`. Two runs at most.
 
 | Request | Issue | State | Criteria | Removes | Must not run beside |
 |---|---|---|---|---|---|
@@ -23,8 +25,8 @@ A free second slot may take the next request that shares no file with the live r
 | `o4-operate-skill.md` | #324 | ready, after `o1b`, `o2`, `o3` merge | 5 | `after.sh` and the one-page loop of `OPERATING.md`, but for the facts no verb prints yet (reason words, check durations: `o1c`) | `o1b`, `o2`, `o3` (it needs their merges); `i295b`, `i282` |
 | `o1c-stop-document-3.md` | #319, slice 2 part 2 | DRAFT: the CLI-B12 owner decision (read verbs writing for a lost runner) | 5 | the two facts `after.sh` is kept for | changes records in `run/nodes.py`, `run/runner.py`: `i300`, `i303`, `i211a`, `i255b`, `i189c`, `r3-suite-reuse`; and every request in the `o1b` cell |
 
-- Where `o1b` sits: its files (`observe/stop_document.py`, `cli/main.py`, the stop document spec) keep it from running beside `o3` and `o2`; `o2` prints the document, so `o1b` merges before `o2` starts. It reads existing records only, so it may run beside `i134`, `i300`, `i303`, `i189c-previews.md` and `r3-suite-reuse.md`.
-- Saw against missed for 2026-12-01: the gates passed `i304`, `i189b` and `o1`; the landing reviews found 5 defects (3, 1, 1), all behind tests on synthetic or bypassing paths; the loop's reviews recorded none of the 5. Evidence and the #277 candidate (a merge-time review lens: run the new behaviour on real state): hand-over, "Saw against missed".
+- Where `o1b` sits: its files (`observe/stop_document.py`, `cli/main.py`, the stop document spec) keep it from running beside `o3` and `o2`; `o2` prints the document, so `o1b` merges before `o2` starts. It reads existing records only, so it may run beside `i134`, `i300`, `i303` and `r3-suite-reuse.md`.
+- Saw against missed for 2026-12-01 to early 2026-12-02: 4 runs landed (`i304`, `i189b`, `o1`, `i189c`) and the gates passed all four; the landing reviews found 6 product defects and 3 test gaps, all behind tests on synthetic or bypassing paths; the loop recorded only process findings (36 for `i189c`). Evidence and the #277 candidate (a merge-time review lens: run the new behaviour on real state): hand-over, "Saw against missed".
 
 ## Top of the queue (2026-12-01, late; third round of owner decisions) — superseded by the section above where they differ
 
