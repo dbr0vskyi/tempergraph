@@ -363,10 +363,11 @@ def _definitions(ctx: Any, docs: list[str]) -> dict[str, list[str]]:
 
 
 def _changed_docs(ctx: Any) -> list[str]:
-    """Documents the run changed: the git facts, plus the hand-off's own list (the only source in a fixture)."""
+    """Documents the run changed: the git facts, plus the hand-off's own list (the only source in a fixture). A
+    preview reads the hand-off the session has written and not handed over yet, so its list counts as at the gate."""
     paths = [p for p in ctx.git.changed_paths if p.endswith(".md") and not (set(Path(p).parts) & SKIP_DIRS)
              and not p.startswith(fmt.TEMPLATE_DIR + "/")]  # templates hold example ids, not links
-    text, own = _read(ctx, "handoff")
+    text, own = _preview_handoff(ctx) if getattr(ctx, "preview", False) else _read(ctx, "handoff")
     if text is not None:
         paths += [own] if own not in paths else []
         low = {k.lower(): v for k, v in fmt.sections(text).items()}
