@@ -222,6 +222,32 @@ def _judge_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **kw: object)
     return _rules(json.loads(rec.read_text())["argv"])
 
 
+def test_ecc_ac4_a_judge_given_web_views_may_call_them_and_no_read_tool_without_a_path(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ECC-AC4 (ECC-B10, GRD-B10; RST-B28): a view a person granted beyond read, search and list is allowed by name, so
+    # mode `dontAsk` does not refuse it; `Read`, `Grep` and `Glob` stay held to their paths
+    from tempergraph.contracts import StepSpec
+    from tempergraph.executors.capabilities import CLAUDE
+    from tempergraph.run.guard import view_set
+
+    views = view_set(StepSpec(), [], CLAUDE, granted=("web_fetch", "web_search"))
+    assert views.tools == ("Read", "Grep", "Glob", "WebFetch", "WebSearch")
+    rec = tmp_path / "rec.json"
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), S.text("ok"), S.result()]})
+    root = tmp_path / "root"
+    (tmp_path / "ws").mkdir()
+    ClaudeExecutor(bindings=BindingTable()).run_judge(
+        req(tmp_path / "ws", kind="judge", session_dir=tmp_path / "s", read_roots=(root,)), views, EventSink())
+    argv = json.loads(rec.read_text())["argv"]
+    assert flag(argv, "--tools") == "Read,Grep,Glob,WebFetch,WebSearch"
+    assert flag(argv, "--permission-mode") == "dontAsk"
+    assert _rules(argv) == ["Read(./**)", _read_rule(root), "WebFetch", "WebSearch"]
+    with_mcp = judge_argv(ViewSet(tools=(*views.tools, "mcp__tracker__get_issue")), "opus", isolated=False,
+                          mcp_config=tmp_path / "mcp.json")
+    assert _rules(with_mcp) == ["Read(./**)", "WebFetch", "WebSearch", "mcp__tracker__get_issue"]
+    assert not {"Read", "Grep", "Glob"} & {*_rules(argv), *_rules(with_mcp)}
+
+
 def _plugin(path: Path, name: str, deps: list[str] | None = None) -> Path:
     (path / ".claude-plugin").mkdir(parents=True)
     meta: dict[str, object] = {"name": name}

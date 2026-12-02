@@ -231,7 +231,8 @@ def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config:
                plugins: Sequence[Path] = (), read_roots: Sequence[Path] = ()) -> list[str]:
     """ECC-B10, GRD-B10. With MCP views and a private config (ECC-B3), `--tools` still holds the built-in views only and
     the MCP views are admitted by name from the strict config; without a config the judge gets no MCP tool at all.
-    `--allowedTools` holds `Read(./**)`, a path rule for each plugin folder and read root, then the MCP names."""
+    `--allowedTools` holds `Read(./**)`, a path rule for each plugin folder and read root, the built-in views other
+    than `Read`, `Grep` and `Glob` by name, then the MCP names."""
     argv = [BINARY, *BASE_ARGV]
     argv += ["--bare"] if isolated else ["--setting-sources", ""]
     if model is not None:
@@ -242,6 +243,9 @@ def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config:
     tools = [t for t in views.tools if not t.startswith("mcp__")] or list(JUDGE_TOOLS)
     mcp = [t for t in views.tools if t.startswith("mcp__")]
     paths = ["Read(./**)", *(read_rule(d) for d in plugins), *(read_rule(d) for d in read_roots)]
+    # a built-in view beyond the three path-held ones (a granted web view, RST-B28) takes no path: `dontAsk` refuses
+    # what no rule allows, so it is allowed by name; `Read`, `Grep` and `Glob` never are (GRD-B10)
+    paths += [t for t in tools if t not in JUDGE_TOOLS]
     if mcp_config is not None and mcp:
         return argv + ["--tools", ",".join(tools), "--strict-mcp-config", "--mcp-config", str(mcp_config),
                        "--permission-mode", "dontAsk", "--allowedTools", ",".join([*paths, *mcp])]
