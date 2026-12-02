@@ -20,3 +20,4 @@ Specs read for step 7 outside the plan's front matter: `plugins/tempergraph/docs
 - Row 2.2: the no-write host raises on comment and reopen, and on create only after seeding.
 - Phase 1 step 7 and phase 2 step 7 were not done in those visits; this visit did the search above.
 - Row 2.5: `test_seen_again_comments_are_bounded_per_issue_per_day` carries LFS-AC8 in a comment (added in a later visit to fix a finding of the proof check).
+- Finding `ts-code-order` (phase 1: `filing.py` changed before `tests/test_dry_run_drafts.py`), from the visit that fixed the muted-cause finding: that visit's two files, `filing.py` and `tests/test_dry_run_drafts.py`, are both in its commit, and the test for the fix was already in the file's history from phase 1. History cannot be reordered. This visit changed no source or test file: it only added this line to the report and ran the preview.
