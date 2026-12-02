@@ -80,7 +80,7 @@ ARCH_SECTION = "Architectural behaviours"  # optional section of the triage note
 ARCH_WORDS = ("meets", "conflicts")  # the words of a triage row
 ARCH_STATES = ("met", "changed", "kept")  # the states of a hand-off line
 ARCH_TRIAGE_ROW = re.compile(
-    rf"^\s*[-*]\s+`?({ID}-B\d+)`?\s*:\s*(meets|conflicts)\b\s*(?:criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*))?[.:]?\s*(.*)$",
+    rf"^\s*[-*]\s+`?({ID}-B\d+)`?\s*:?\s*(meets|conflicts)\b\s*(?:with\s+)?(?:criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*))?[.:]?\s*(.*)$",
     re.I)
 ARCH_HANDOFF_ROW = re.compile(rf"^\s*[-*]\s+`?({ID}-B\d+)`?\s*:\s*([A-Za-z]+)\b")
 BEHAVIOUR_HEAD = re.compile(rf"^###\s+({ID}-B\d+)\b(.*)$")

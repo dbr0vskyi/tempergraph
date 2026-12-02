@@ -188,6 +188,39 @@ def test_a_meets_row_needs_no_decision(tmp_path: Path) -> None:  # ABH-AC4 AC 4
     assert _status(found) == {"n_a"}
 
 
+def _decision(cited: str) -> str:
+    return f"- G2 decision needed: {cited} conflicts with criterion 2. Owner decision\n"
+
+
+def test_a_decision_citing_a_longer_id_does_not_pair_with_the_shorter_id(tmp_path: Path) -> None:  # ABH-AC4 AC 4
+    found = _run(tmp_path, _note(CONFLICT, _decision("QOR-B10"), ENTRY), "ts-tri-conflict")
+    assert "QOR-B1" in _fails(found)
+
+
+@pytest.mark.parametrize("cited", ["QOR-B1", "`QOR-B1`", "QOR-B1."])
+def test_a_decision_citing_the_id_as_a_whole_token_pairs(tmp_path: Path, cited: str) -> None:  # ABH-AC4 AC 4
+    note = _note(CONFLICT, _decision(cited), ENTRY)
+    assert _status(_run(tmp_path, note, "ts-tri-conflict")) == {"pass"}
+
+
+# -- ABH-AC2: the row forms ---------------------------------------------------------------------------------
+
+ROW_FORMS = ["- QOR-B1 conflicts criterion 2. why", "- QOR-B1: conflicts with criterion 2. why"]
+
+
+@pytest.mark.parametrize("row", ROW_FORMS)
+def test_a_conflict_row_form_is_read_as_a_row(tmp_path: Path, row: str) -> None:  # ABH-AC2 AC 2
+    passed = _run(tmp_path / "a", _note(row, DECISION_ROW, ENTRY), "ts-tri-conflict")
+    assert _status(passed) == {"pass"}
+    failed = _run(tmp_path / "b", _note(row, FINDABLE), "ts-tri-conflict")
+    assert "QOR-B1" in _fails(failed)
+
+
+def test_a_row_with_neither_word_is_no_row_and_adds_no_failure(tmp_path: Path) -> None:  # ABH-AC2 AC 2
+    found = _run(tmp_path, _note("- QOR-B1: touches the order. why"), "ts-tri-architectural")
+    assert "fail" not in _status(found)
+
+
 CONFLICT_NOTE = _note(CONFLICT, DECISION_ROW, ENTRY)
 
 

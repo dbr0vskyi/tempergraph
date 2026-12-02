@@ -965,13 +965,14 @@ def _architectural(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
         elif missing:
             problems.append((row.id, f"the `conflicts` row of `{row.id}` names criterion {missing[0]}, which the "
                              "note does not have", "name a criterion number of the note"))
+        token = re.compile(rf"(?<![A-Za-z0-9-]){re.escape(row.id)}(?!\d)")
         cited: set[int] = set()
         for gap, sort in note.sorts.items():
             text = note.gap_text.get(gap, "")
-            if sort == "owner decision" and row.id in text:
+            if sort == "owner decision" and token.search(text):
                 for m in CRITERION_NUMBERS.finditer(text):
                     cited |= {int(n) for n in re.findall(r"\d+", m.group(1))}
-        if not any(note.sorts.get(g) == "owner decision" and row.id in t for g, t in note.gap_text.items()):
+        if not any(note.sorts.get(g) == "owner decision" and token.search(t) for g, t in note.gap_text.items()):
             problems.append((row.id, f"the `conflicts` row of `{row.id}` has no gap row sorted `Owner decision` "
                              "that names its id", f"add a `decision needed` gap row ending `Owner decision` that names "
                              f"`{row.id}` and the criterion number, with its entry"))
