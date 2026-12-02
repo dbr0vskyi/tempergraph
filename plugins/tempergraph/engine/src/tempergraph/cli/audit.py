@@ -32,15 +32,25 @@ def add_parsers(sub: Any) -> None:
     p.add_argument("first", metavar="workflow",
                    help="a workflow, or `prompts` / `tools` / `decisions` then a workflow")
     p.add_argument("second", nargs="?", default=None, help=argparse.SUPPRESS)
-    p.add_argument("--layer", action="append", choices=("definition", "host", "history"), default=None)
-    p.add_argument("--target", default=None)
-    p.add_argument("--executor", default=None)
-    p.add_argument("--step", action="append", default=[])
-    p.add_argument("--window", type=int, default=30)
-    p.add_argument("--version", default="current")
-    p.add_argument("--all", action="store_true", dest="show_all")
-    p.add_argument("--format", choices=("text", "json", "sarif"), default="text")
-    p.add_argument("--fail-on", choices=("error", "warning", "never"), default="never")
+    p.add_argument("--layer", action="append", choices=("definition", "host", "history"), default=None,
+                   help="run only this layer: definition, host or history; repeatable (default every layer "
+                        "whose inputs exist)")
+    p.add_argument("--target", default=None,
+                   help="the repository the workflow runs in (default the current directory)")
+    p.add_argument("--executor", default=None, help="audit against this executor binding")
+    p.add_argument("--step", action="append", default=[],
+                   help="only findings on this unit and on the workflow as a whole; repeatable")
+    p.add_argument("--window", type=int, default=30,
+                   help="days of run history the history layer reads (default 30)")
+    p.add_argument("--version", default="current",
+                   help="which workflow version's runs to read: current (the default), all, or a version "
+                        "id")
+    p.add_argument("--all", action="store_true", dest="show_all",
+                   help="also show info, low-confidence and ignored findings")
+    p.add_argument("--format", choices=("text", "json", "sarif"), default="text",
+                   help="the output format: text (the default), json or sarif")
+    p.add_argument("--fail-on", choices=("error", "warning", "never"), default="never",
+                   help="exit 6 when a finding at or above this level is not ignored (default never)")
 
 
 def _probe(env: Any) -> Any:

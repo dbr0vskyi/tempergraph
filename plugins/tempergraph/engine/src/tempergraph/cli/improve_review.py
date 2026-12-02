@@ -15,14 +15,14 @@ from tempergraph.constants import ExitCode
 
 
 def add_review_parser(isub: Any) -> None:
-    rv = isub.add_parser("review", help="the session review of a run (SRV): run, show, summary")
+    rv = isub.add_parser("review", help="the review of a run's sessions: run it, show it, or a summary")
     rv.add_argument("first", metavar="selector", help="a thread selector, or `show` / `summary`")
     rv.add_argument("second", nargs="?", default=None, help=argparse.SUPPRESS)
     rv.add_argument("--session", action="append", default=[], metavar="KEY", help="review only these sessions")
-    rv.add_argument("--full", action="store_true", help="read every session (release 1 always does)")
+    rv.add_argument("--full", action="store_true", help="read every session in full")
     rv.add_argument("--dry-run", action="store_true", help="print the plan and the estimate; spend nothing")
     rv.add_argument("--version", default=None, help="summary: one workflow version")
-    rv.add_argument("--json", action="store_true")
+    rv.add_argument("--json", action="store_true", help="print the review as JSON")
 
 
 def _ledger_cost(root: Any, thread: str) -> float:

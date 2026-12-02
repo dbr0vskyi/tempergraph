@@ -24,13 +24,13 @@ def add_parsers(sub: Any) -> None:
     ls = act.add_parser("list", help="the registry, with state and pins")
     ls.add_argument("--json", action="store_true", help="print the registry as JSON (the default is text)")
     rg = act.add_parser("register", help="register a local workflow package")
-    rg.add_argument("path")
+    rg.add_argument("path", help="the package folder, holding tempergraph.json")
     rg.add_argument("--check", action="store_true", help="load and validate only; nothing is written")
     ur = act.add_parser("unregister", help="remove a registry entry, never files")
-    ur.add_argument("name")
+    ur.add_argument("name", help="the workflow's name")
     ri = act.add_parser("reinstall", help="dependencies, then load and validate")
-    ri.add_argument("name", nargs="?")
-    ri.add_argument("--all", action="store_true")
+    ri.add_argument("name", nargs="?", help="the workflow's name")
+    ri.add_argument("--all", action="store_true", help="reinstall every registered workflow")
 
 
 def _findings(fs: list[Finding]) -> list[dict[str, Any]]:
