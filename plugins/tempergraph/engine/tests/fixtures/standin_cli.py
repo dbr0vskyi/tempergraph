@@ -32,7 +32,10 @@ def _folders(args: list[str]) -> list[Path]:
 
 
 def _call(call: dict, args: list[str]) -> None:
-    """A scripted Read, Grep or Glob: served under a folder the CLI may read, else refused (GRD-B10)."""
+    """A scripted Read, Grep or Glob: served under a folder the CLI may read, else refused (GRD-B10).
+
+    GRD-AC8: the refusal is the `permission_denied` line that tests/test_judge_denied_reads.py proves.
+    """
     path = Path(os.getcwd(), call["path"]).resolve()
     call_id = call.get("id", "c-1")
     _emit({"type": "assistant", "parent_tool_use_id": None,
