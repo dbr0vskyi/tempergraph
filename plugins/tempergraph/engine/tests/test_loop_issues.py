@@ -407,7 +407,7 @@ def _count(day: datetime, results: list[dict[str, Any]]) -> dict[tuple[str, int]
     return out
 
 
-def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; AC 3
+def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; LFS-AC8; AC 3
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
     filed(host, tmp_path, now=NOW)
@@ -431,7 +431,9 @@ def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; AC 3
     sent.clear()
     assert [step(_day(2))["op"] for _ in range(3)] == ["commented", "commented", "comment_capped"]
     (dry,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
-    assert dry["op"] == "would_file"  # a dry run is never capped
+    assert dry == {"op": "comment_capped", "number": 1, "repo": REPO, "fingerprint": dry["fingerprint"]}  # as a filing
+    (under,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 0})
+    assert under["op"] == "would_comment" and under["number"] == 1  # a dry run decides by the same bound
     fresh = MemoryCodeHost()
     (new,) = filed(fresh, tmp_path / "fresh", now=NOW, comments_today={(REPO, 1): 9})
     assert new["op"] == "filed"  # a new issue is never capped

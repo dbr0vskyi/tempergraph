@@ -191,14 +191,21 @@ class NoBindingReads(MemoryCodeHost):
         raise AssertionError("the target was read")
 
 
-def test_a_dry_run_and_the_hold_at_record_read_nothing(  # BND-AC4
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_hold_at_record_reads_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # BND-AC4
     host = NoBindingReads()
     seed(host, [("person", "duplicate of #1")], closed_days_ago=31)
-    for sub, extra in (("dry", {"dry_run": True}), ("record", {"autonomy": "record"})):
-        results, _ = run_one(tmp_path / sub, monkeypatch, host, ticket=extra)
-        assert [r["op"] for r in results] in (["would_file"], ["recorded"])
-    assert not host.comments
+    results, _ = run_one(tmp_path, monkeypatch, host, ticket={"autonomy": "record"})
+    assert [r["op"] for r in results] == ["recorded"] and not host.comments
+
+
+def test_a_dry_run_decides_by_the_binding_and_keeps_none(  # LFS-AC14, LFS-AC10, BND-AC1
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1")], closed_days_ago=31)
+    results, root = run_one(tmp_path, monkeypatch, host, ticket={"dry_run": True})
+    assert [r["op"] for r in results] == ["would_comment"] and results[0]["number"] == 1  # the target, as a filing
+    assert not host.comments and len(host.issues) == 2 and not rows_of(root, 1, "bound")
+    assert not list(root.rglob(bindings.FILE))  # a dry run learns nothing for a later filing
 
 
 def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
