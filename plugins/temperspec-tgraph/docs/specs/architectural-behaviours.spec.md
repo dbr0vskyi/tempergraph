@@ -1,0 +1,145 @@
+# Architectural behaviours
+
+## Purpose
+
+What the workflow does with a request that asks for the opposite of what a repository's architecture rests on. A repository marks a spec *architectural* by making `Kind: architecture` the first non-blank line after the spec's title, and each behaviour of that spec is an *architectural behaviour*. A task *touches* one when meeting a criterion would change, add to or rely on the result its sentence states. A criterion *conflicts* with a behaviour, or with a decision record, when meeting it would make the behaviour's sentence, or the record's decision, false. The triage note lists the architectural behaviours the task touches, and a conflict with one of them, or with an accepted decision record, is an owner decision: the owner's answer, or its default, says whether the criterion or the existing behaviour stands. The truth ranking keeps its order: a conflict is asked of the owner before the lower source is read as the defect. The owner who reads a run's pull request and whoever writes a request depend on it. Part of the [overview](overview.spec.md).
+
+## Depends on
+
+- `owner-questions.spec.md`: the pause that asks an owner decision (OWQ-B3) and the `Decisions` line of the hand-off (OWQ-B10)
+- `conversation.spec.md`: what a step does with an owner decision under `never` (CONV-B5)
+
+## Does not own
+
+- The form of the triage note, its route and the owner sorting of its gaps: `triage.spec.md`
+- The hand-off's other sections and the rest of the discovery check: `discovery.spec.md`
+- What the capability list prints for each spec: `capability-list.spec.md`
+- What the independent review hands its reader and when a finding is blocking: `independent-review.spec.md`
+
+## Behaviours
+
+### ABH-B1 The triage note lists the architectural behaviours a task touches
+
+WHEN the repository holds an architectural spec THE triage step SHALL write into the triage note a section `Architectural behaviours` that holds one row for each architectural behaviour the task touches, with the behaviour's id, the word `meets` or `conflicts` and one line saying why, or that holds the single word `None`.
+
+- GIVEN an architectural spec and a task whose criteria rely on one of its behaviours and would make another one false WHEN triage writes the note THEN the section holds two rows, one that says `meets` and one that says `conflicts`, each with its behaviour's id and one line of why
+- GIVEN an architectural spec and a task that touches none of its behaviours WHEN triage writes the note THEN the section holds the word `None`
+- GIVEN a repository with no architectural spec WHEN triage writes the note THEN the note holds no `Architectural behaviours` section
+
+### ABH-B2 A note with no list fails the triage check
+
+WHEN the repository holds an architectural spec and the triage note has no section `Architectural behaviours` THE triage check SHALL fail the note and name the section.
+
+- GIVEN an architectural spec and a note without the section WHEN the triage check runs THEN it fails and names `Architectural behaviours`
+- GIVEN an architectural spec and a note whose section holds `None` WHEN the check runs THEN it does not fail for the section
+- GIVEN a repository with no architectural spec and a note without the section WHEN the check runs THEN it does not fail for the section
+
+### ABH-B3 A row for an id no architectural spec defines fails the triage check
+
+WHEN a row of the section `Architectural behaviours` names an id that no architectural spec defines THE triage check SHALL fail the note and name the id.
+
+- GIVEN a row that names an id that no spec defines WHEN the check runs THEN it fails and names the id
+- GIVEN a row that names the id of a behaviour of a spec that carries no mark WHEN the check runs THEN it fails and names the id
+- GIVEN a row that names the id of a behaviour of an architectural spec WHEN the check runs THEN it does not fail for the id
+
+### ABH-B4 A `conflicts` row names its criterion
+
+WHEN a row says `conflicts` THE triage step SHALL name in the row the number of each acceptance criterion that conflicts with the behaviour.
+
+- GIVEN criterion 3, which would make a behaviour false WHEN triage writes the row of that behaviour THEN the row says `conflicts` and names criterion 3
+- GIVEN criteria 2 and 5, which would each make the behaviour false WHEN triage writes its row THEN the row names criterion 2 and criterion 5
+
+### ABH-B5 The criterion of a `conflicts` row stands as the task states it
+
+WHEN a row says `conflicts` THE triage step SHALL keep the criterion it names in the section `Acceptance criteria` of the note in the words and under the number the task gives it, not reworded, not dropped and not marked.
+
+- GIVEN a criterion that conflicts with a behaviour WHEN triage writes the note THEN the criteria section holds it word for word under its number, with no mark beside it, and holds every other criterion too
+- GIVEN a criterion that conflicts with a behaviour and a criterion that does not WHEN triage writes the note THEN both stand under their numbers as the task gives them
+
+### ABH-B6 A `conflicts` row is an owner decision
+
+WHEN a row says `conflicts` THE triage step SHALL write an owner decision for it that names the behaviour's id and the criterion's number and offers two options: follow the criterion and change the behaviour in the same run, or keep the behaviour and stop for a changed request.
+
+- GIVEN a `conflicts` row for a behaviour and criterion 3 WHEN triage writes the note THEN the gap list holds a row for the decision, sorted as an owner decision, that names the behaviour's id and criterion 3, and `Owner decisions` holds its entry with the two options
+- GIVEN a section whose rows all say `meets` WHEN triage writes the note THEN no owner decision comes from the section
+- GIVEN `blocking` and a `conflicts` row WHEN the run pauses THEN the pause holds a choice question for its owner decision ([OWQ-B3](owner-questions.spec.md))
+
+### ABH-B7 The default of such a decision keeps what exists
+
+WHEN triage writes the entry of an owner decision of ABH-B6 or ABH-B10 THE triage step SHALL make the option that keeps the behaviour or the record and stops for a changed request the default of the entry.
+
+- GIVEN a `conflicts` row WHEN triage writes the entry of its decision THEN the default is the option that keeps the behaviour and stops
+- GIVEN a criterion that conflicts with an accepted decision record WHEN triage writes the entry of its decision THEN the default is the option that keeps the record and stops
+
+### ABH-B8 A `conflicts` row with no owner decision fails the triage check
+
+WHEN a row says `conflicts` and no owner decision of the note names its behaviour's id THE triage check SHALL fail the note and name the id.
+
+- GIVEN a `conflicts` row for a behaviour and a note whose owner decisions name no such id WHEN the check runs THEN it fails and names the behaviour's id
+- GIVEN a `conflicts` row and an owner decision that names its id WHEN the check runs THEN it does not fail for the row
+- GIVEN a row that says `meets` and no owner decision that names its id WHEN the check runs THEN it does not fail for the row
+
+### ABH-B9 A decision record is accepted when the base branch holds it and no record replaces it
+
+WHEN the triage step decides whether a decision record is accepted THE triage step SHALL count the record as accepted when the run's base branch holds it and no other record there says that it replaces it.
+
+- GIVEN a record on the base branch that no other record there says it replaces WHEN triage decides THEN the record is accepted
+- GIVEN a record on the base branch that another record there says it replaces WHEN triage decides THEN the record is not accepted
+- GIVEN a record that a branch other than the base branch holds and the base branch does not WHEN triage decides THEN the record is not accepted
+
+### ABH-B10 A conflict with an accepted record is an owner decision
+
+WHEN the triage step has read an accepted decision record and a criterion conflicts with it THE triage step SHALL write an owner decision that names the record by its file name and the criterion by its number and offers two options: follow the criterion and replace the record in the same run, or keep the record and stop for a changed request.
+
+- GIVEN an accepted record and a criterion that would make its decision false WHEN triage writes the note THEN the gap list holds a row for the decision, sorted as an owner decision, that names the record's file and the criterion's number, and `Owner decisions` holds its entry with the two options
+- GIVEN a record that is not accepted and a criterion that would make its decision false WHEN triage writes the note THEN no owner decision is written for the record
+- GIVEN an accepted record and a criterion that agrees with its decision WHEN triage writes the note THEN no owner decision is written for the record
+
+### ABH-B11 Following the criterion changes what it conflicts with in the same run
+
+WHEN the discovery step closes an owner decision of ABH-B6 or ABH-B10 on following the criterion THE discovery step SHALL change in the same run what the criterion conflicts with: the behaviour in its spec, or the accepted record by a record that replaces it.
+
+- GIVEN a decision of ABH-B6 closed on following the criterion WHEN discovery ends THEN the architectural spec states the behaviour as the criterion needs it
+- GIVEN a decision of ABH-B10 closed on following the criterion WHEN discovery ends THEN a new record says that it replaces the accepted one, and the accepted record gains only a pointer line to the new record
+
+### ABH-B12 Keeping what exists ends the discovery step blocked, with nothing written
+
+WHEN the discovery step closes an owner decision of ABH-B6 or ABH-B10 on keeping the behaviour or the record THE discovery step SHALL end blocked, asking for a changed request that names the criterion by its number and the behaviour by its id or the record by its file name, with no spec, decision record or research note written.
+
+- GIVEN a decision of ABH-B6 answered by keeping the behaviour WHEN discovery ends THEN it ends blocked and names the criterion and the behaviour's id, and the architectural spec is as the base branch holds it
+- GIVEN `never` and a decision of ABH-B6 WHEN discovery closes it on its default THEN it ends blocked in the same way, as [CONV-B5](conversation.spec.md) states
+- GIVEN a decision of ABH-B10 answered by keeping the record WHEN discovery ends THEN it ends blocked and names the criterion and the record's file, and no decision record is written
+
+### ABH-B13 The hand-off lists the state of each architectural behaviour
+
+WHEN the triage note's section `Architectural behaviours` lists a behaviour THE discovery step SHALL give its hand-off a section `Architectural behaviours` with one line for each listed id and its state once the step's documents are written: `met` when the row says `meets` and the behaviour is as the base branch holds it, `changed` when the step changed it, `kept` when the decision on its conflict kept it.
+
+- GIVEN a note that lists one `meets` row and one `conflicts` row whose decision followed the criterion WHEN the hand-off is written THEN its section has two lines, one with the state `met` and one with the state `changed`
+- GIVEN a `conflicts` row whose decision kept the behaviour WHEN discovery ends blocked THEN the hand-off's line for the behaviour says `kept`
+- GIVEN a note whose section holds `None` WHEN the hand-off is written THEN the hand-off needs no section `Architectural behaviours`
+
+### ABH-B14 A hand-off that lost a row fails the discovery check
+
+WHEN the triage note's section lists an id that the hand-off's section `Architectural behaviours` has no line for THE discovery check SHALL fail the hand-off and name the id.
+
+- GIVEN a note that lists two ids and a hand-off with a line for one of them WHEN the discovery check runs THEN it fails and names the other id
+- GIVEN a note that lists an id and a hand-off with no section `Architectural behaviours` WHEN the check runs THEN it fails and names the id
+- GIVEN a note that lists two ids and a hand-off with a line for each WHEN the check runs THEN it does not fail for the section
+
+### ABH-B15 A conflict is put to the owner before the lower source is read as the defect
+
+WHEN a judge of the workflow is briefed, or a step reads the documents rule, THE workflow SHALL put into what it reads one sentence that says that a criterion that conflicts with an architectural behaviour or an accepted decision record is asked of the owner before the spec or the record is read as the defect.
+
+- GIVEN the brief of each judge of the workflow WHEN a person reads it THEN it holds that sentence and the truth ranking in its order: the criteria, then specs and decision records, then the plan, then the code
+- GIVEN the documents rule WHEN a person reads its truth ranking THEN it holds the same sentence and the same four sources in the same order
+
+## Acceptance criteria
+
+- ABH-AC1 (ABH-B1): On a repository with an architectural spec the triage note has a section `Architectural behaviours` with one row for each behaviour the task touches, each row holding the behaviour's id, `meets` or `conflicts` and one line of why, or holding the word `None`; on a repository with no architectural spec the note has no such section
+- ABH-AC2 (ABH-B2, ABH-B3): On a repository with an architectural spec the triage check fails a note with no such section, naming it, and a row whose id no architectural spec defines, naming the id; it fails neither a section that holds `None` nor, on a repository with no architectural spec, a note with no such section
+- ABH-AC3 (ABH-B4, ABH-B5): A row that says `conflicts` names the number of its criterion, and that criterion stands in the note under its number in the task's own words with no mark beside it, together with every other criterion
+- ABH-AC4 (ABH-B6, ABH-B7, ABH-B8): A `conflicts` row has an owner decision that names the behaviour's id and the criterion's number, with the two options and the default that keeps the behaviour, and the triage check fails a `conflicts` row that has none, naming the behaviour's id
+- ABH-AC5 (ABH-B9, ABH-B10): A criterion that conflicts with a record that the base branch holds and no record there replaces has an owner decision with the two options and the default that keeps the record, and none is written for a record that another record replaces or that the base branch does not hold
+- ABH-AC6 (ABH-B11, ABH-B12): A decision closed on following the criterion leaves the behaviour changed in its spec or the record replaced by a new one; a decision closed on keeping, by an answer or by its default, ends the discovery step blocked with the criterion and the id or file named and no spec, decision record or research note written
+- ABH-AC7 (ABH-B13, ABH-B14): The hand-off of a note that lists behaviours has a section `Architectural behaviours` with a line holding the state `met`, `changed` or `kept` for each listed id, and the discovery check fails a hand-off that has no line for a listed id, naming the id
+- ABH-AC8 (ABH-B15): The documents rule and the brief of each judge hold the same sentence about a criterion that conflicts with an architectural behaviour or an accepted record, and keep the truth ranking's four sources in their order
