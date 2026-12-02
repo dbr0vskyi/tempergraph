@@ -12,7 +12,13 @@
 ## Docs
 
 - [README](https://github.com/dbr0vskyi/tempergraph/blob/main/README.md): quick start, features, CLI, roadmap
-- [Guides](https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/README.md): getting started, running, authoring and improving workflows
+- [Documentation]({site}docs/): the guides and the CLI reference, with search
+- [Getting started]({site}docs/getting-started/): install tempergraph and the example workflows, then make a first run
+- [Running workflows]({site}docs/running-workflows/): start runs, wait for them, read why one paused and answer it
+- [Authoring workflows]({site}docs/authoring-workflows/): create a workflow from what a good result is, with its checks and judges
+- [Improving workflows]({site}docs/improving-workflows/): temper a workflow over repeated runs: findings, issues, calibration, proposals and trials
+- [CLI reference]({site}docs/cli/): every `tempergraph` verb, sub-verb, argument and option, generated from the CLI's own help; one page per verb at `{site}docs/cli/<verb>/`
+- [CLI command tree as JSON]({site}docs/cli/tempergraph-cli.json): the output of `tempergraph help --json`, for agents
 - [Design docs](https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/README.md): specs, decision records and research notes
 
 ## Optional

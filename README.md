@@ -14,7 +14,7 @@ Build AI workflows you can trust: state the good outcome first, check every step
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-E3B04B)
 [![PyPI](https://img.shields.io/pypi/v/tempergraph?label=PyPI&color=4A7FC1)](https://pypi.org/project/tempergraph/)
 
-[Website](https://tempergraph.dev/) · [Blog](https://tempergraph.dev/blog/) ([RSS](https://tempergraph.dev/blog/rss.xml)) · [PyPI](https://pypi.org/project/tempergraph/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
+[Website](https://tempergraph.dev/) · [Docs](https://tempergraph.dev/docs/) · [Blog](https://tempergraph.dev/blog/) ([RSS](https://tempergraph.dev/blog/rss.xml)) · [PyPI](https://pypi.org/project/tempergraph/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
 
 </div>
 
@@ -224,7 +224,7 @@ The marketplace also carries:
 
 ## The CLI
 
-Every verb is model-free unless it says otherwise, and most print JSON for skills and scripts to read. A few to start with:
+Every verb is model-free unless it says otherwise, and most print JSON for skills and scripts to read. The [CLI reference](https://tempergraph.dev/docs/cli/) lists every verb and option. A few to start with:
 
 | Command | What it does |
 |---|---|

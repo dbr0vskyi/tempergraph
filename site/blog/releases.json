@@ -42,5 +42,10 @@
     "date": "2026-12-02",
     "title": "help for every command and option",
     "intro": "tempergraph <verb> --help now says what every verb, sub-verb, argument and option does, including run options such as --model, --run-cost-cap and --as-agent that had no help before, and the help no longer shows spec ids."
+  },
+  "0.9.0": {
+    "date": "2026-12-02",
+    "title": "the whole CLI as one JSON document",
+    "intro": "tempergraph help --json prints every verb, sub-verb, argument and option with its help, choices and default, so scripts, agents and the new CLI reference on this site read the CLI without parsing help text."
   }
 }

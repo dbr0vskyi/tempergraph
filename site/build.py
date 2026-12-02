@@ -14,6 +14,8 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
   laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts; every post names its
   author from `site/blog/authors.json` (release posts the automated release-notes author) and
   `<!-- author: KEY -->` on a page shows that author's card, with the photo when `site/assets/` holds it;
+- writes the docs section `docs/` (see `docsgen.py`): the user guides rendered from their markdown, a CLI
+  reference generated from `tempergraph help --json` with hand-written overlays, and the search index;
 - fills `{stat:NAME}` with a count taken from the repository at build time (see `stats()`);
 - writes `robots.txt`, `llms.txt`, `sitemap.xml` and `.nojekyll`;
 - then checks the result and exits 1 on any problem: a local link or image that resolves to no file, a `#fragment`
@@ -36,6 +38,8 @@ import shutil
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
+
+import docsgen
 
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
@@ -411,8 +415,8 @@ def seo(out: Path, site_url: str) -> list[str]:
     """What search engines and AI agents read must keep up with the pages.
 
     Every indexable page has a title, a description, a canonical URL that is its own address, and Open Graph
-    title, description and URL matching it; every page outside the blog's posts is listed in llms.txt (the
-    blog index stands for its posts). The sitemap and the feed are generated, so they cannot fall behind.
+    title, description and URL matching it; every page outside the blog's posts and the CLI reference's
+    verb pages is listed in llms.txt (the blog index and the CLI reference stand for them). The sitemap and the feed are generated, so they cannot fall behind.
     """
     problems = []
     llms = (out / "llms.txt").read_text(encoding="utf-8")
@@ -434,7 +438,9 @@ def seo(out: Path, site_url: str) -> list[str]:
                 problems.append(f"{rel}: no {prop}")
         if meta(text, "property", "og:url") != url:
             problems.append(f"{rel}: og:url is not {url!r}")
-        if (not rel.startswith("blog/") or rel == "blog/index.html") and f"({url})" not in llms:
+        listed = not (rel.startswith("blog/") and rel != "blog/index.html") \
+            and not (rel.startswith("docs/cli/") and rel != "docs/cli/index.html")
+        if listed and f"({url})" not in llms:
             problems.append(f"{rel}: not listed in llms.txt as ({url})")
     return problems
 
@@ -506,6 +512,7 @@ def build(out: Path, site_url: str) -> list[str]:
         shutil.rmtree(out)
     out.mkdir(parents=True)
     posts, problems = blog(out, site_url)
+    problems += docsgen.write(out, site_url, render, fill)
     counts = stats()
     for page in pages():
         dest = out / page.relative_to(SITE)
