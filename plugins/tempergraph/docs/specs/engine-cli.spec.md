@@ -55,6 +55,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 
 ## Does not own
 
+- What `--help` and `help --json` print: `cli-help.spec.md`
 - Delivering the filing outbox by hand, and the mark a listed entry carries when the daily issue cap kept it: `loop-issue-cap.spec.md`
 
 ## Behaviours
@@ -118,27 +119,6 @@ WHEN `attention [--all-roots] [--json]` is given THE engine CLI SHALL print ever
 WHEN the engine CLI is called THE engine CLI SHALL accept exactly the verbs `run`, `resume`, `rerun`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `batch`, `orchestrate`, `schedule`, `stop`, `worktree`, `update`, `install`, `workflows`, `upgrade`, `upgrade-check`, `facts`, `stats`, `store`, `hooks`, `improve`, `label`, `labels`, `evals`, `promote-check`, `carry`, `supervision`, `author`, `blueprint`, `literals`, `scaffold`, `outcome`, `self-check` and `help`, and exit 2 on any other first word.
 
 - GIVEN `tempergraph frobnicate` WHEN it runs THEN it exits 2 naming the unknown verb
-
-### CLI-B28 The help groups the verbs, operating runs first
-
-WHEN `tempergraph --help` or `tempergraph help` is given THE engine CLI SHALL list every verb it accepts once, with its one-line help, under the groups `Operate runs`, `Inspect and improve workflows`, `Author and upgrade workflows` and `Install, register and place runs`, in that order, and exit 0.
-
-- GIVEN `tempergraph --help` WHEN it runs THEN `run`, `resume`, `attention`, `status`, `wait`, `events` and `logs` are listed under `Operate runs`, which comes first
-- GIVEN `tempergraph help` WHEN it runs THEN it prints what `tempergraph --help` prints and exits 0
-
-### CLI-B31 Every command and option says what it does
-
-WHEN `--help` is given to `tempergraph` or to any of its verbs or sub-verbs THE engine CLI SHALL show a non-empty help text for every verb, sub-verb, argument and option it accepts, except one hidden from help, and no help text SHALL carry a behaviour id such as `CLI-B6` or a spec code in parentheses such as `(EVT)`.
-
-- GIVEN `tempergraph resume --help` WHEN it runs THEN `workflow`, `thread`, `--feedback` and `--model` each have a help text
-- GIVEN `tempergraph attention --help` or `tempergraph --help` WHEN it runs THEN no line names a behaviour id
-
-### CLI-B32 The command tree as one document
-
-WHEN `tempergraph help --json` is given THE engine CLI SHALL print, read-only and model-free, one JSON document with `schema_version`, `engine_version`, `program`, `description`, the help `groups` in the order of CLI-B28, the global `options`, and `verbs`: each verb the CLI accepts once with its `group`, `name`, `help`, `usage`, `arguments` and its sub-verbs under `verbs` in the same shape, each argument or option with `name`, `flags`, `positional`, `help`, `metavar`, `choices`, `required`, `repeatable`, `takes_value`, `nargs` and, for an option that takes a value and has one, `default`; leaving out every option hidden from help; and exit 0.
-
-- GIVEN `tempergraph help --json` WHEN it runs THEN `resume` is under `Operate runs` with the arguments `workflow` and `thread` and the option `--reason` with its six choices
-- GIVEN the same document WHEN `schedule` is read THEN its sub-verbs include `add` and `tick`, each with its own arguments
 
 ### CLI-B8 Read-only verbs write nothing
 
@@ -273,9 +253,6 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC4 (CLI-B4, CLI-B17, CLI-B18, CLI-B19): The exit codes this spec names equal the engine's exit-code constants by a drift test against [CON-B12, CON-B13](contracts.spec.md)
 - CLI-AC5 (CLI-B6): `attention` lists every pause of a fixture state root exactly once, oldest first, each with a resume command that `resume` accepts, and leaves the state root unchanged
 - CLI-AC16 (CLI-B27): A fixture run that pauses at a unit prints `next` with that unit's detail read and `attention`, a fixture run that exits 5 for an infrastructure cause prints its detail read and its log list, each printed command exits 0, and a finished fixture run prints none
-- CLI-AC17 (CLI-B28): `tempergraph --help` lists every verb of the built CLI once under the four groups, `Operate runs` first and holding `run`, `resume`, `attention`, `status`, `wait`, `events` and `logs`, and `tempergraph help` prints the same text with exit 0
-- CLI-AC22 (CLI-B31): Walking the built parser, every verb, sub-verb, argument and option not hidden from help has a non-empty help text, and neither any help text nor the help printed for `tempergraph` or any verb or sub-verb names a behaviour id or a parenthesised spec code
-- CLI-AC23 (CLI-B32): `tempergraph help --json` exits 0 and prints a document whose verbs are exactly the verbs of the built CLI, each once and under its CLI-B28 group, whose sub-verbs, arguments and options at every depth match the built parser's with their help texts, with no option hidden from help, and with `schema_version`
 - CLI-AC18 (CLI-B29): On a fixture state root with the thread `w/t-1`, `status t-1` and `facts t-1` exit 2 naming `w/t-1`, a selector that matches no task id exits 2 with no thread named, and `status w` exits 0
 - CLI-AC6 (CLI-B3): `executors --probe` lists every registered executor's capabilities, version and probe facts with their states, and calls no model
 - CLI-AC7 (CLI-B9, CLI-B10, CLI-B11, CLI-B12, CLI-B13, CLI-B14): Every long option the built CLI accepts is named in the engine's specs
