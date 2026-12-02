@@ -170,6 +170,16 @@ class RunContext:
         return f"{self.child}/" if self.child else ""
 
 
+def _judge_plugin_dir(package_root: Any, workdir: Path) -> Path | None:
+    """GRD-B11, GRD-B13: the package folder a gate judge may read, none when it is above the working folder."""
+    if not package_root:
+        return None
+    root = Path(package_root)
+    if root.resolve() in Path(workdir).resolve().parents:
+        return None
+    return root
+
+
 def _aliases(v: object) -> list[str]:
     if v is None:
         return []
@@ -1965,7 +1975,7 @@ class EngineNodes:
         key = self._skey(unit, attempt, "judge", item=iid)
         req = SessionRequest(kind="judge", prompt=prompt, workdir=workdir, alias=alias, session_key=key,
                              timeout_s=j.timeout_s or DEFAULT_TIMEOUT_S, idle_s=j.idle_s,
-                             options=jopts,
+                             options=jopts, plugin_dir=_judge_plugin_dir(spec.package_root, workdir),
                              session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key))
         before = gitmod.fingerprint(workdir)
         base = str(att.get("entry_head") or "") if u.map is not None else self._entry_commit(
@@ -1991,7 +2001,7 @@ class EngineNodes:
                 rkey = self._skey(unit, attempt, "judge_reask", item=iid)
                 rreq = SessionRequest(kind="judge_reask", prompt=reask_prompt(res.text, g), workdir=workdir,
                                       alias=alias, session_key=rkey, timeout_s=req.timeout_s, idle_s=req.idle_s,
-                                      options=req.options,
+                                      options=req.options, plugin_dir=req.plugin_dir,
                                       session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, rkey))
                 res2, r2 = self._session(ex, rreq, views, hold=hold)
                 all_results += r2
@@ -2014,7 +2024,7 @@ class EngineNodes:
             ckey = self._skey(unit, attempt, "judge_reread", item=iid)
             creq = SessionRequest(kind="judge_reread", prompt=reread_prompt(prompt, judgement, mk.marked, g),
                                   workdir=workdir, alias=alias, session_key=ckey, timeout_s=req.timeout_s,
-                                  idle_s=req.idle_s, options=req.options,
+                                  idle_s=req.idle_s, options=req.options, plugin_dir=req.plugin_dir,
                                   session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, ckey))
             before3 = gitmod.fingerprint(workdir)  # JDG-B21: the re-read has a guard window of its own
             res3, r3 = self._session(ex, creq, views, hold=hold)
@@ -2036,6 +2046,7 @@ class EngineNodes:
                     r3req = SessionRequest(kind="judge_reask", prompt=reask_prompt(res3.text, g), workdir=workdir,
                                            alias=alias, session_key=r3key, timeout_s=req.timeout_s,
                                            idle_s=req.idle_s, options=req.options,
+                                           plugin_dir=req.plugin_dir,
                                            session_dir=session_dir(self.ctx.state_root, spec.name,
                                                                    self.ctx.task_id, r3key))
                     res4, r4 = self._session(ex, r3req, views, hold=hold)
