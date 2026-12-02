@@ -46,6 +46,7 @@ The component specs, each owning what follows its name:
 - [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.
 - [self-improvement.spec.md](self-improvement.spec.md) SIL: lenses, filing, calibration feedback.
 - [engine-cli.spec.md](engine-cli.spec.md) CLI: verbs, options, catalog.
+- [cli-help.spec.md](cli-help.spec.md) CLI: the grouped verb list, help texts and the command tree as JSON.
 - [lifecycle-and-evals.spec.md](lifecycle-and-evals.spec.md) LIF: install, compatibility, diagrams, evals.
 - [plugin-shell.spec.md](plugin-shell.spec.md) SHL: the skills the engine plugin ships.
 - [executor-messages-api.spec.md](executor-messages-api.spec.md) EMA: the engine-owned loop on the Messages API.

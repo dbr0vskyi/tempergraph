@@ -78,8 +78,8 @@ class _TopParser(_Parser):
             lines.append(f"{title}:")
             lines += [f"  {v:<15} {helps[v]}" for v in shown]
             lines.append("")
-        lines += ["options:", "  -h, --help       show this help and exit",
-                  "  --state-root DIR outside a git repository: the state root to use (WSP-B15 to WSP-B18)", "",
+        root = next(a for a in self._actions if "--state-root" in a.option_strings)
+        lines += ["options:", "  -h, --help       show this help and exit", f"  --state-root DIR {root.help}", "",
                   "`tempergraph <verb> --help` shows one verb's options. A thread is named <workflow>/<task id> or by "
                   "its alias.", ""]
         return "\n".join(lines)
@@ -104,146 +104,176 @@ def _parse(given: list[str]) -> argparse.Namespace:
 
 def _parser() -> _Parser:
     p = _TopParser(prog="tempergraph", description="Tempered rails for AI workflows")
-    p.add_argument("--state-root", metavar="DIR", help="outside a git repository: the state root to use (WSP-B15 to WSP-B18)")
+    p.add_argument("--state-root", metavar="DIR", help="outside a git repository: the state root to use; ignored inside one")
     sub = p.add_subparsers(dest="verb", parser_class=_Parser)
 
     run = sub.add_parser("run", help="resolve, preflight and start a workflow")
-    run.add_argument("workflow")
-    run.add_argument("request", nargs="*")
+    run.add_argument("workflow", help="the workflow to run, by name")
+    run.add_argument("request", nargs="*",
+                     help="the request: text, a tracker key or a file path, as the workflow's input kind "
+                          "says")
     run.add_argument("--check", action="store_true", help="resolve and preflight only; nothing is created")
-    run.add_argument("--task-id")
-    run.add_argument("--input", action="append", default=[], metavar="K=V")
+    run.add_argument("--task-id",
+                     help="the task id of the thread, 1 to 64 letters, digits, `.`, `_` or `-`; by default "
+                          "it is derived from the request")
+    run.add_argument("--input", action="append", default=[], metavar="K=V",
+                     help="a workflow input; repeatable")
     _run_options(run)
 
     res = sub.add_parser("resume", help="resume a paused, stopped or unfinished thread")
-    res.add_argument("workflow")
-    res.add_argument("thread")
+    res.add_argument("workflow", help="the workflow of the thread")
+    res.add_argument("thread", help="the thread: <workflow>/<task id>, or its alias")
     res.add_argument("--decision", action="append", default=[],
                      help="one decision; repeat only for an ask's answer:<name>=<value>")
-    res.add_argument("--answers", metavar="FILE", help="a JSON map of an ask's answers (ASK-B8)")
+    res.add_argument("--answers", metavar="FILE", help="a JSON file mapping an ask's questions to their answers")
     res.add_argument("--apply-deadline", action="store_true",
-                     help="apply the overdue deadline of a wait or an ask (FLX-B8)")
-    res.add_argument("--unit", help="which pending gate the decision answers, when there are several (HUM-B3)")
+                     help="apply the overdue deadline of a wait or an ask")
+    res.add_argument("--unit", help="which pending gate the decision answers, when there are several")
     res.add_argument("--reason", dest="operator_reason", choices=OPERATOR_REASONS, metavar="REASON",
                      help="why the decision is made, one of: " + ", ".join(OPERATOR_REASONS)
-                          + "; required when an agent decides at a pause, a person may omit it (CLI-B24, CLI-B30)")
+                          + "; required when an agent decides at a pause, a person may omit it")
     res.add_argument("--unpin", action="store_true",
-                     help="clear the thread's engine pin when this engine can resume it (MIG-B12, MIG-B13, MIG-B14)")
+                     help="clear the thread's engine pin when this engine can resume it")
     res.add_argument("--escalate", action="store_true",
-                     help="take the offered one-step model escalation for the next attempt (LAD-B12)")
+                     help="take the offered one-step model escalation for the next attempt")
     fb = res.add_mutually_exclusive_group()
-    fb.add_argument("--feedback")
-    fb.add_argument("--feedback-file")
-    res.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling (RRN-B14, RRN-B15)")
+    fb.add_argument("--feedback", help="feedback for the next attempt of the paused unit")
+    fb.add_argument("--feedback-file", help="a file holding the feedback for the next attempt")
+    res.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling for this unit and every later one")
     res.add_argument("--ruling-for", metavar="UNITS", help="comma-separated units the ruling applies to")
-    res.add_argument("--revoke-ruling", action="append", default=[], metavar="ID")
-    res.add_argument("--accept-external", action="store_true")
+    res.add_argument("--revoke-ruling", action="append", default=[], metavar="ID",
+                     help="revoke a ruling by its id; repeatable")
+    res.add_argument("--accept-external", action="store_true",
+                     help="allow a rewind past units that had external effects, such as a pushed branch")
     _run_options(res, start=False)
 
-    rr = sub.add_parser("rerun", help="a new thread forked from an earlier one, linked to it (RRN-B17, RRN-B18)")
-    rr.add_argument("workflow")
-    rr.add_argument("thread")
-    rr.add_argument("--from", dest="start_at", required=True, metavar="UNIT|start")
-    rr.add_argument("--check", action="store_true")
+    rr = sub.add_parser("rerun", help="a new thread forked from an earlier one at a unit, linked to it")
+    rr.add_argument("workflow", help="the workflow of the source thread")
+    rr.add_argument("thread", help="the source thread: <workflow>/<task id>, or its alias")
+    rr.add_argument("--from", dest="start_at", required=True, metavar="UNIT|start",
+                    help="the unit to run again from (with `.item` for one item of a map), or `start`")
+    rr.add_argument("--check", action="store_true", help="print the plan and check it; nothing is created")
     rfb = rr.add_mutually_exclusive_group()
-    rfb.add_argument("--feedback")
-    rfb.add_argument("--feedback-file")
-    rr.add_argument("--task-id")
-    rr.add_argument("--workspace", dest="rerun_workspace", choices=("current", "at-unit"), default="current")
-    rr.add_argument("--same-branch", action="store_true")
-    rr.add_argument("--drop-rulings", action="store_true")
-    rr.add_argument("--ruling", action="store_true")
-    rr.add_argument("--accept-external", action="store_true")
+    rfb.add_argument("--feedback", help="feedback for the first rerun attempt")
+    rfb.add_argument("--feedback-file", help="a file holding the feedback for the first rerun attempt")
+    rr.add_argument("--task-id", help="the task id of the new thread; by default <task id>~r<n>")
+    rr.add_argument("--workspace", dest="rerun_workspace", choices=("current", "at-unit"), default="current",
+                    help="the new worktree starts from the source branch's tip (current) or from the "
+                         "commit when the source entered the unit (at-unit)")
+    rr.add_argument("--same-branch", action="store_true",
+                    help="reuse the branch and worktree of a finished source instead of a new branch")
+    rr.add_argument("--drop-rulings", action="store_true", help="start without the source thread's rulings")
+    rr.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling")
+    rr.add_argument("--accept-external", action="store_true",
+                    help="allow a rerun past units that had external effects, such as a pushed branch")
     _spellings(rr)
     _caller_options(rr)
-    rr.add_argument("--json", action="store_true")
+    rr.add_argument("--json", action="store_true", help="print the outcome as JSON")
     _settings_options(rr, resume=True)
     st = sub.add_parser("status", help="the status document, or one thread's detail document")
-    st.add_argument("selector", nargs="?")
-    st.add_argument("--detail", action="store_true", help="the run detail document of one thread (RDD)")
+    st.add_argument("selector", nargs="?",
+                    help="a thread, alias or workflow; with none, every thread of this state root")
+    st.add_argument("--detail", action="store_true", help="the run detail document of one thread")
     st.add_argument("--unit", help="with --detail: one unit in full")
     st.add_argument("--no-live", action="store_true", help="with --detail: leave out the live session blocks")
     st.add_argument("--json", action="store_true", help="machine output (the default for status)")
-    st.add_argument("--all-roots", action="store_true", help="every state root of the machine index (CST-B8)")
-    ev = sub.add_parser("events", help="a thread's run-log records in seq order (EVT)")
-    ev.add_argument("selector")
-    ev.add_argument("--since", type=int, metavar="SEQ")
-    ev.add_argument("--follow", action="store_true")
+    st.add_argument("--all-roots", action="store_true", help="every state root on this machine, not only the current one")
+    ev = sub.add_parser("events", help="a thread's run-log records in order")
+    ev.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    ev.add_argument("--since", type=int, metavar="SEQ", help="only records after this sequence number")
+    ev.add_argument("--follow", action="store_true", help="keep printing new records until the run ends")
     ev.add_argument("--activity", metavar="SESSION_KEY", help="one session's activity journal instead")
     ev.add_argument("--json", action="store_true", help="one JSON object per line")
     ev.add_argument("--timeout", type=float, help=argparse.SUPPRESS)
     sub.add_parser("list", help="the workflow catalog")
     va = sub.add_parser("validate", help="validate a workflow")
-    va.add_argument("workflow")
+    va.add_argument("workflow", help="the workflow to validate, by name or package folder")
     ex = sub.add_parser("executors", help="registered executors and their capabilities")
-    ex.add_argument("--probe", action="store_true")
-    sc = sub.add_parser("self-check", help="a step's preview of its gate's check (CHK-B17)")
-    sc.add_argument("ticket")
-    hk = sub.add_parser("hooks", help="run lifecycle hooks (HOK-B1 to HOK-B6)")
+    ex.add_argument("--probe", action="store_true",
+                    help="also run each executor's read-only probes (version, sign-in); calls no model")
+    sc = sub.add_parser("self-check", help="a step's preview of its gate's check, run by the step itself")
+    sc.add_argument("ticket", help="the ticket the engine gave the step for its preview")
+    hk = sub.add_parser("hooks", help="commands the engine runs on lifecycle events: add, remove, list, test")
     hks = hk.add_subparsers(dest="action", required=True)
     hka = hks.add_parser("add", help="register a command for an event: hooks add <event> -- <argv…>")
-    hka.add_argument("event")
-    hka.add_argument("argv", nargs=argparse.REMAINDER)
+    hka.add_argument("event", help="the event the hook runs on")
+    hka.add_argument("argv", nargs=argparse.REMAINDER, help="the command and its arguments, after `--`")
     _caller_options(hka)
     hkr = hks.add_parser("remove", help="remove one hook by its id")
-    hkr.add_argument("id")
+    hkr.add_argument("id", help="the hook's id, as `hooks list` prints it")
     _caller_options(hkr)
     hks.add_parser("list", help="the registered hooks")
-    hks.add_parser("test", help="run an event's hooks once against a fixture facts file").add_argument("event")
+    hkt = hks.add_parser("test", help="run an event's hooks once against a fixture facts file")
+    hkt.add_argument("event", help="the event to run the hooks of")
     fa = sub.add_parser("facts", help="read-only facts about a run")
-    fa.add_argument("selector")
+    fa.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     wy = sub.add_parser("why", help="why a thread that is not running stopped, and what answers it; read-only")
-    wy.add_argument("selector")
+    wy.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     wy.add_argument("--json", action="store_true", help="the stop document as one JSON document")
     gr = sub.add_parser("graph", help="the workflow diagram")
-    gr.add_argument("workflow")
-    gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid")
-    gr.add_argument("--overlay", metavar="THREAD", help="a thread's counts on the diagram (OBS-B15); read-only")
+    gr.add_argument("workflow", help="the workflow to draw")
+    gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid",
+                    help="the diagram format: mermaid (the default), md, json or svg")
+    gr.add_argument("--overlay", metavar="THREAD", help="show a thread's counts on the diagram; read-only")
     wa = sub.add_parser("wait", help="block until a thread's outcome")
-    wa.add_argument("selectors", nargs="+", metavar="selector")
+    wa.add_argument("selectors", nargs="+", metavar="selector",
+                    help="one or more threads: <workflow>/<task id>, or an alias")
     wa.add_argument("--any", action="store_true",
-                    help="watch every named thread and return when the first one stops running (DUR-B16)")
-    wa.add_argument("--timeout", type=float, default=3600.0)
-    sub.add_parser("help", help="this list of verbs, grouped (CLI-B28)")
+                    help="watch every named thread and return when the first one stops running")
+    wa.add_argument("--timeout", type=float, default=3600.0,
+                    help="seconds to wait before giving up (default 3600)")
+    hp = sub.add_parser("help", help="this list of verbs, grouped")
+    hp.add_argument("--json", action="store_true",
+                    help="print every verb, sub-verb, argument and option as one JSON document")
     so = sub.add_parser("stop", help="ask a live run to stop")
-    so.add_argument("selector")
+    so.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     so.add_argument("--now", action="store_true", help="stop the open session now instead of draining")
     _caller_options(so)
     wt = sub.add_parser("worktree", help="run worktrees")
     wsub = wt.add_subparsers(dest="action", parser_class=_Parser)
-    wl = wsub.add_parser("list")
+    wl = wsub.add_parser("list",
+                         help="list this repository's run worktrees with their thread, branch and state")
     wl.add_argument("--all", action="store_true", help="also foreign worktrees and git worktrees no record owns")
-    wl.add_argument("--json", action="store_true")
-    wp = wsub.add_parser("path")
-    wp.add_argument("thread")
+    wl.add_argument("--json", action="store_true", help="print the list as JSON")
+    wp = wsub.add_parser("path",
+                         help="print a thread's worktree path, for cd \"$(tempergraph worktree path "
+                              "<thread>)\"")
+    wp.add_argument("thread", help="the thread: <workflow>/<task id>, or its alias")
     wr = wsub.add_parser("prune", help="list removable run worktrees; --apply removes them, clean ones only")
-    wr.add_argument("--thread", metavar="THREAD")
-    wr.add_argument("--finished", action="store_true")
-    wr.add_argument("--older-than", type=float, metavar="DAYS")
-    wr.add_argument("--apply", action="store_true")
-    wr.add_argument("--json", action="store_true")
+    wr.add_argument("--thread", metavar="THREAD", help="only this thread's worktree")
+    wr.add_argument("--finished", action="store_true", help="only worktrees of finished threads")
+    wr.add_argument("--older-than", type=float, metavar="DAYS",
+                    help="only worktrees older than this many days")
+    wr.add_argument("--apply", action="store_true",
+                    help="remove the listed worktrees; without it nothing is removed")
+    wr.add_argument("--json", action="store_true", help="print the list as JSON")
     _caller_options(wr)
     observe_cli.add_parsers(sub)
-    ca = sub.add_parser("carry", help="a run's state on its own branch: push, pull, status, drop (CAR)")
-    ca.add_argument("action", choices=("push", "pull", "status", "drop"))
-    ca.add_argument("workflow")
-    ca.add_argument("thread")
-    ca.add_argument("--remote")
-    ca.add_argument("--force", action="store_true")
-    ca.add_argument("--json", action="store_true")
+    ca = sub.add_parser("carry", help="a run's state on its own git branch, to move it between machines: push, pull, status, drop")
+    ca.add_argument("action", choices=("push", "pull", "status", "drop"),
+                    help="push the thread's state to its branch, pull it, show its status or drop the "
+                         "branch")
+    ca.add_argument("workflow", help="the workflow of the thread")
+    ca.add_argument("thread", help="the thread: <workflow>/<task id>, or its alias")
+    ca.add_argument("--remote", help="the git remote to use (default origin)")
+    ca.add_argument("--force", action="store_true",
+                    help="take over a thread whose lease another machine holds; the takeover is recorded")
+    ca.add_argument("--json", action="store_true", help="print the outcome as JSON")
     _caller_options(ca)
-    co = sub.add_parser("config", help="resolved run settings and the settings files (RST-B31)")
+    co = sub.add_parser("config", help="resolved run settings and the settings files")
     csub = co.add_subparsers(dest="action", parser_class=_Parser)
-    cs = csub.add_parser("show")
-    cs.add_argument("workflow")
-    cs.add_argument("--thread")
+    cs = csub.add_parser("show",
+                         help="the settings a run of the workflow would get, and the layer each value "
+                              "comes from")
+    cs.add_argument("workflow", help="the workflow to resolve settings for")
+    cs.add_argument("--thread", help="resolve for this existing thread instead of a new run")
     cs.add_argument("--key", help="a glob over the keys shown")
     _spellings(cs)
     _settings_options(cs)
-    cs.add_argument("--json", action="store_true")
-    cv = csub.add_parser("validate")
-    cv.add_argument("--file")
-    csub.add_parser("paths")
+    cs.add_argument("--json", action="store_true", help="print the settings as JSON")
+    cv = csub.add_parser("validate", help="check the settings files, or one file, without running anything")
+    cv.add_argument("--file", help="the settings file to check")
+    csub.add_parser("paths", help="print where the settings files are read from")
     workflows_cli.add_parsers(sub)
     audit_cli.add_parsers(sub)
     schedule_cli.add_parsers(sub)
@@ -260,12 +290,16 @@ def _parser() -> _Parser:
 
 
 def _settings_options(p: argparse.ArgumentParser, resume: bool = False) -> None:
-    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", dest="set_")
+    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", dest="set_",
+                   help="set one run setting for this thread; repeatable (`tempergraph config show` lists the keys)")
     p.add_argument("--settings", metavar="FILE", help="a JSON map of keys to values, recorded as flags")
-    p.add_argument("--profile", action="append", default=None)
+    p.add_argument("--profile", action="append", default=None,
+                   help="apply a named settings profile from the settings files; repeatable")
     if resume:
-        p.add_argument("--unset", action="append", default=[], metavar="KEY")
-        p.add_argument("--reload-settings", action="store_true")
+        p.add_argument("--unset", action="append", default=[], metavar="KEY",
+                       help="drop a setting given by a flag on an earlier call; repeatable")
+        p.add_argument("--reload-settings", action="store_true",
+                       help="read the settings files and profiles again instead of the thread's snapshot")
 
 
 # Named run options that are spellings of `--set` (ROP-B1 to ROP-B13): option dest -> key, or a `<unit>=<value>` pair.
@@ -280,46 +314,79 @@ PER_UNIT = {"step_executor": "executor", "step_model": "model"}
 
 def _caller_options(p: argparse.ArgumentParser) -> None:
     """PRV-B18: run options, never settings; each call is classified on its own."""
-    p.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"))
-    p.add_argument("--as-agent", action="store_true")
-    p.add_argument("--caller-app")
-    p.add_argument("--relayed", action="store_true")
+    p.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"),
+                   help="who is calling: person, agent or pipeline (the others are kept for the engine's own "
+                        "supervisors); a declaration can only lower trust")
+    p.add_argument("--as-agent", action="store_true", help="the same as --caller agent")
+    p.add_argument("--caller-app", help="the name of the calling agent or pipeline application, recorded with the call")
+    p.add_argument("--relayed", action="store_true",
+                   help="the decision is a person's, carried by an agent; checked against the person's last turn")
+
+
+# The help text of each named run option (ROP-B2); the setting it spells is named after it.
+SPELLING_HELP = {
+    "executor": "the executor of every step",
+    "judge-executor": "the executor of every judge",
+    "model": "the model of every step, as an alias such as sonnet or opus",
+    "judge-model": "the model of every judge, as an alias",
+    "timeout": "seconds a step session may run before it is stopped",
+    "judge-timeout": "seconds a judge session may run before it is stopped",
+    "idle": "seconds a step session may stay silent before it is stopped",
+    "run-cost-cap": "the most this run may spend, in USD; the run stops with exit 5 when it is reached",
+    "daily-cap": "the self-improvement loop's spending limit per UTC day, in USD",
+    "auto-reopen": "re-open a run that ended on spent retries, a step timeout or an infrastructure failure up to N times",
+    "audit-rate": "the chance, 0 to 1, that a second judge audits a judgement; the audit never changes the verdict",
+    "audit-executor": "the executor of the audit judge",
+}
 
 
 def _spellings(p: argparse.ArgumentParser) -> None:
-    for opt in ("executor", "judge-executor", "model", "judge-model", "timeout", "judge-timeout", "idle",
-                "run-cost-cap", "daily-cap", "auto-reopen", "audit-rate", "audit-executor"):
-        p.add_argument(f"--{opt}")
-    p.add_argument("--step-executor", action="append", default=[], metavar="STEP=NAME")
-    p.add_argument("--step-model", action="append", default=[], metavar="STEP=ALIAS")
-    p.add_argument("--approve", action="append", default=[], metavar="STEP")
-    p.add_argument("--grant", action="append", default=[], metavar="UNIT=CAPABILITY[,…]")
-    p.add_argument("--allow-command", action="append", default=[], metavar="UNIT=PREFIX")
-    p.add_argument("--enforce-tools", action="store_true")
-    p.add_argument("--strict-permissions", action="store_true")
+    for opt, text in SPELLING_HELP.items():
+        p.add_argument(f"--{opt}", help=f"{text} (sets {SPELLINGS[opt.replace('-', '_')]})")
+    p.add_argument("--step-executor", action="append", default=[], metavar="STEP=NAME",
+                   help="the executor of one step; repeatable")
+    p.add_argument("--step-model", action="append", default=[], metavar="STEP=ALIAS",
+                   help="the model of one step; repeatable")
+    p.add_argument("--approve", action="append", default=[], metavar="STEP",
+                   help="add a person's approval pause at this step's gate; repeatable")
+    p.add_argument("--grant", action="append", default=[], metavar="UNIT=CAPABILITY[,…]",
+                   help="give a unit extra tool capabilities for this run; repeatable")
+    p.add_argument("--allow-command", action="append", default=[], metavar="UNIT=PREFIX",
+                   help="let a unit run shell commands that start with this prefix; repeatable")
+    p.add_argument("--enforce-tools", action="store_true",
+                   help="limit each step to the tools it declares; a step on an executor that cannot enforce them is refused")
+    p.add_argument("--strict-permissions", action="store_true",
+                   help="enforce declared tools, refuse undeclared ones and never run an executor in an automatic-approval mode")
 
 
 def _run_options(p: argparse.ArgumentParser, start: bool = True) -> None:
     _spellings(p)
     _caller_options(p)
-    p.add_argument("--schedule", metavar="FIRE_ID", help="reserved to the schedule tick: needs its fire token (TCK-B17)")
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--carry", action="store_true", help="carry this thread's state on its own branch (CAR)")
+    p.add_argument("--schedule", metavar="FIRE_ID", help="reserved to the schedule tick: needs its fire token")
+    p.add_argument("--json", action="store_true", help="print the outcome as JSON")
+    p.add_argument("--carry", action="store_true",
+                   help="keep this thread's state on its own git branch so another machine can pick it up")
     _settings_options(p, resume=not start)
-    p.add_argument("--pause-before", action="append", default=[], metavar="UNIT")
+    p.add_argument("--pause-before", action="append", default=[], metavar="UNIT",
+                   help="pause before this unit starts; repeatable")
     p.add_argument("--dry-run", action="store_const", const=True, default=None,
                    help="self-improvement files nothing; every step runs (the flag run.loop_dry_run true)")
     p.add_argument("--no-dry-run", action="store_true",
                    help="self-improvement files; ends a dry run (the flag run.loop_dry_run false)")
     if start:
-        p.add_argument("--alias")
-        p.add_argument("--label")
-        for opt in ("worktree-root", "worktree-base", "worktree-cleanup"):
-            p.add_argument(f"--{opt}")
+        p.add_argument("--alias", help="a short name for the thread, usable wherever a thread is named")
+        p.add_argument("--label", help="a free-text label shown with the thread")
+        p.add_argument("--worktree-root", help="where run worktrees are made: sibling, in_repo or path:<absolute> (sets run.worktree.root)")
+        p.add_argument("--worktree-base", help="what a run worktree starts from: head, default_branch or ref:<name> (sets run.worktree.base)")
+        p.add_argument("--worktree-cleanup", help="never, or on_finish to remove the run worktree when the run finishes (sets run.worktree.cleanup)")
         ws = p.add_mutually_exclusive_group()
-        ws.add_argument("--workspace", choices=WORKSPACES)
-        ws.add_argument("--worktree", dest="workspace", action="store_const", const="worktree")
-        ws.add_argument("--in-place", dest="workspace", action="store_const", const="in_place")
+        ws.add_argument("--workspace", choices=WORKSPACES,
+                        help="where the run works: its own git worktree, in place, or auto (chosen from the "
+                             "workflow and the checkout)")
+        ws.add_argument("--worktree", dest="workspace", action="store_const", const="worktree",
+                        help="the same as --workspace worktree")
+        ws.add_argument("--in-place", dest="workspace", action="store_const", const="in_place",
+                        help="the same as --workspace in_place")
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -1011,9 +1078,67 @@ def cmd_wait(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_help(env: Env, a: argparse.Namespace) -> int:
-    """CLI-B28: `tempergraph help` prints what `tempergraph --help` prints."""
-    env.out.write(_parser().format_help())
+    """CLI-B28: `tempergraph help` prints what `tempergraph --help` prints; CLI-B32: `--json` prints the tree."""
+    if getattr(a, "json", False):
+        _emit(env, command_tree())
+    else:
+        env.out.write(_parser().format_help())
     return 0
+
+
+def _option(a: argparse.Action) -> dict[str, Any]:
+    """One argument or option as the command tree shows it (CLI-B32)."""
+    nargs = a.nargs
+    takes = not isinstance(a, (argparse._StoreConstAction, argparse._CountAction, argparse.BooleanOptionalAction))
+    doc: dict[str, Any] = {
+        "name": a.option_strings[-1] if a.option_strings else (a.metavar if isinstance(a.metavar, str) else a.dest),
+        "flags": list(a.option_strings),
+        "positional": not a.option_strings,
+        "help": a.help,
+        "metavar": (a.metavar if isinstance(a.metavar, str) else a.dest.upper()) if takes and a.option_strings
+        else None,
+        "choices": [str(c) for c in a.choices] if a.choices is not None else None,
+        "required": bool(a.required),
+        "repeatable": isinstance(a, (argparse._AppendAction, argparse._AppendConstAction)),
+        "takes_value": takes,
+        "nargs": nargs if isinstance(nargs, (int, type(None))) else str(nargs),
+    }
+    if a.option_strings and takes and a.default not in (None, [], argparse.SUPPRESS):
+        doc["default"] = a.default if isinstance(a.default, (str, int, float, bool)) else str(a.default)
+    return doc
+
+
+def _command(name: str, text: str | None, p: argparse.ArgumentParser) -> dict[str, Any]:
+    options, subs = [], []
+    for a in p._actions:
+        if isinstance(a, argparse._SubParsersAction):
+            texts = {c.dest: c.help for c in a._choices_actions}
+            subs += [_command(n, texts.get(n), sp) for n, sp in a.choices.items()]
+        elif a.dest != "help" and a.help is not argparse.SUPPRESS:
+            options.append(_option(a))
+    usage = " ".join(p.format_usage().split())
+    return {"name": name, "help": text, "usage": usage.removeprefix("usage: "), "arguments": options,
+            "verbs": subs}
+
+
+def command_tree() -> dict[str, Any]:
+    """CLI-B32: the whole CLI as one document, built from the same parser `--help` reads."""
+    top = _parser()
+    sub = next(a for a in top._actions if isinstance(a, argparse._SubParsersAction))
+    texts = {c.dest: c.help for c in sub._choices_actions}
+    group = {v: title for title, verbs in HELP_GROUPS for v in verbs}
+    order = [v for _, vs in HELP_GROUPS for v in vs]
+    verbs = []
+    for name, p in sorted(sub.choices.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order)):
+        doc = _command(name, texts.get(name), p)
+        verbs.append({"group": group.get(name, "Other"), **doc})
+    globals_ = [_option(a) for a in top._actions
+                if not isinstance(a, argparse._SubParsersAction) and a.dest != "help" and a.help is not argparse.SUPPRESS]
+    from tempergraph.constants import ENGINE_VERSION
+
+    return {"schema_version": 1, "engine_version": ENGINE_VERSION, "program": "tempergraph",
+            "description": top.description, "groups": [title for title, _ in HELP_GROUPS],
+            "options": globals_, "verbs": verbs}
 
 
 def cmd_stop(env: Env, a: argparse.Namespace) -> int:

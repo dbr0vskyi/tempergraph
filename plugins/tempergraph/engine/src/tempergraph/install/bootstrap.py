@@ -27,9 +27,10 @@ EXTRAS = ("agent-sdk", "messages-api")
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tempergraph install")
     p.add_argument("--check", action="store_true", help="look up and print the plan; read-only")
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--with", dest="extras", action="append", default=[], choices=EXTRAS)
-    p.add_argument("--add-to-path", action="store_true")
+    p.add_argument("--json", action="store_true", help="print each line of the report as JSON")
+    p.add_argument("--with", dest="extras", action="append", default=[], choices=EXTRAS,
+                   help="also install an optional executor's packages; repeatable")
+    p.add_argument("--add-to-path", action="store_true", help="also put the `tempergraph` command on your PATH")
     p.add_argument("--repair", action="store_true", help="rewrite the shim and current.json; install nothing")
     return p
 

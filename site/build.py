@@ -6,6 +6,8 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - fills `<!-- include: NAME -->` with `site/_partials/NAME.html` and replaces `{root}` (the relative way back to
   the site root; an absolute path in `404.html`, which Pages serves at any depth) and `{site}` (the site's URL);
 - marks the header link whose `data-key` matches the page's `tg-section` meta with `aria-current="page"`;
+- adds a digest of its content to the URL of `site.css` and `site.js` (`?v=…`), so a browser that cached an
+  older copy fetches the new one after a deploy;
 - copies `site/assets/` and the shared images from the repository's `assets/` (logo, social preview, the flow
   diagram the README also shows), so the site and the README never carry two copies;
 - writes the blog: one post per engine release, generated from the engine's change notes
@@ -14,6 +16,8 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
   laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts; every post names its
   author from `site/blog/authors.json` (release posts the automated release-notes author) and
   `<!-- author: KEY -->` on a page shows that author's card, with the photo when `site/assets/` holds it;
+- writes the docs section `docs/` (see `docsgen.py`): the user guides rendered from their markdown, a CLI
+  reference generated from `tempergraph help --json` with hand-written overlays, and the search index;
 - fills `{stat:NAME}` with a count taken from the repository at build time (see `stats()`);
 - writes `robots.txt`, `llms.txt`, `sitemap.xml` and `.nojekyll`;
 - then checks the result and exits 1 on any problem: a local link or image that resolves to no file, a `#fragment`
@@ -28,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import html
 import html.parser
 import json
@@ -36,6 +41,8 @@ import shutil
 import sys
 from pathlib import Path
 from urllib.parse import urlparse
+
+import docsgen
 
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
@@ -55,6 +62,7 @@ RELEASE_AUTHOR = "release-notes"
 DEFAULT_AUTHOR = "yevhenii"
 PYPI_FROM = (0, 7, 1)  # the first engine release published on PyPI
 SECTION = re.compile(r'<meta name="tg-section" content="([a-z0-9-]+)">')
+VERSIONED = ("site.css", "site.js")  # loaded by every page; their URLs carry a digest so a new build is never read stale
 
 
 def pages() -> list[Path]:
@@ -75,7 +83,13 @@ def render(page: Path, site_url: str, text: str | None = None) -> str:
     if section:
         key = section.group(1)
         text = text.replace(f'data-key="{key}"', f'data-key="{key}" aria-current="page"', 1)
+    for name in VERSIONED:
+        text = text.replace(f'{{root}}assets/{name}"', f'{{root}}assets/{name}?v={digest(name)}"')
     return text.replace("{root}", root).replace("{site}", site_url)
+
+
+def digest(name: str) -> str:
+    return hashlib.sha256((SITE / "assets" / name).read_bytes()).hexdigest()[:10]
 
 
 # Blog -------------------------------------------------------------------------------------------------------------
@@ -411,8 +425,8 @@ def seo(out: Path, site_url: str) -> list[str]:
     """What search engines and AI agents read must keep up with the pages.
 
     Every indexable page has a title, a description, a canonical URL that is its own address, and Open Graph
-    title, description and URL matching it; every page outside the blog's posts is listed in llms.txt (the
-    blog index stands for its posts). The sitemap and the feed are generated, so they cannot fall behind.
+    title, description and URL matching it; every page outside the blog's posts and the CLI reference's
+    verb pages is listed in llms.txt (the blog index and the CLI reference stand for them). The sitemap and the feed are generated, so they cannot fall behind.
     """
     problems = []
     llms = (out / "llms.txt").read_text(encoding="utf-8")
@@ -434,7 +448,9 @@ def seo(out: Path, site_url: str) -> list[str]:
                 problems.append(f"{rel}: no {prop}")
         if meta(text, "property", "og:url") != url:
             problems.append(f"{rel}: og:url is not {url!r}")
-        if (not rel.startswith("blog/") or rel == "blog/index.html") and f"({url})" not in llms:
+        listed = not (rel.startswith("blog/") and rel != "blog/index.html") \
+            and not (rel.startswith("docs/cli/") and rel != "docs/cli/index.html")
+        if listed and f"({url})" not in llms:
             problems.append(f"{rel}: not listed in llms.txt as ({url})")
     return problems
 
@@ -506,6 +522,7 @@ def build(out: Path, site_url: str) -> list[str]:
         shutil.rmtree(out)
     out.mkdir(parents=True)
     posts, problems = blog(out, site_url)
+    problems += docsgen.write(out, site_url, render, fill)
     counts = stats()
     for page in pages():
         dest = out / page.relative_to(SITE)
