@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import dataclasses
 import json
-import os
+import math
 import subprocess
+import sys
 import time
 from pathlib import Path
 from typing import Any
@@ -15,6 +16,7 @@ import pytest
 from tempergraph.api import CheckResult, Gate, Judge, Routing, Step, Workflow, callable_ref
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import CheckFinding, Criterion, GateSpec
+from tempergraph.executors import launcher
 from tempergraph.executors.standins import answer as reply
 from tempergraph.executors.standins import standin
 from tempergraph.run import check_worker
@@ -25,13 +27,78 @@ from tempergraph.run.commands import CommandRun
 from tempergraph.run.runner import resume, start
 from tempergraph.store.layout import run_dir, state_root_path
 
+from .fixtures.killing_checks import (
+    NAP,
+    SLOW,
+    hanging_check,
+    item_nap,
+    joined_nap,
+    killing_check,
+    kills_then_outlives,
+    release,
+    scenario_check,
+)
 from .fixtures.workflows import crit, named
 from .test_check_at_base import commit, make
-from .test_gate_back import A_DONE, PASS, _load, _state, _state_file, fail, finding, plan  # noqa: F401
+from .test_gate_back import A_DONE, PASS, _state_file, fail, finding, plan  # noqa: F401
 from .test_run import NO_SLEEP, go, judge, records, registry
 from .test_script_cache import run_flow, script_only, seeded
 
-SLOW = "python -m timeit -n 1000000000 pass"  # runs far past any limit of these tests
+# No gate limit of this file is a bare number of seconds (the rule of the time tests in `conftest.py`): a limit is its
+# floor plus room, and the room is K times a calibration timed in the same process just before the test, the start
+# and end of one interpreter. A machine ten times slower gets ten times the room. Nothing else may rest on the clock: a
+# command that must be killed holds until it is killed, one that must finish holds until the test releases it, and the
+# checks a worker imports live in `fixtures/killing_checks.py`, whose import costs the check's deadline next to nothing.
+K = 20.0
+_room_s = 0
+
+
+def calibration() -> None:
+    subprocess.run([sys.executable, "-c", "pass"], check=True, capture_output=True)
+
+
+def room_for(calibration_s: float, k: float = K) -> int:
+    return math.ceil(k * calibration_s)
+
+
+@pytest.fixture(autouse=True)
+def _room() -> None:
+    global _room_s
+    t0 = time.perf_counter()
+    calibration()
+    _room_s = room_for(time.perf_counter() - t0)
+
+
+def limit(floor_s: int) -> int:
+    """A gate limit that something of the test waits out: `floor_s` on a quiet machine, more on a loaded one."""
+    return floor_s + _room_s
+
+
+def test_a_machine_ten_times_slower_gets_ten_times_the_room() -> None:
+    assert room_for(0.05) == 1 and room_for(0.5) == 10 and room_for(5.0) == 100
+
+
+def test_no_check_a_worker_imports_lives_in_this_file() -> None:
+    # the import of a check's module is taken from the check's deadline: this module takes a second on a quiet machine
+    from .fixtures import killing_checks
+
+    for fn in (hanging_check, item_nap, joined_nap, killing_check, kills_then_outlives, scenario_check):
+        assert callable_ref(fn).module == killing_checks.__name__
+    heavy = [name for name in ("pytest", "tests.test_run", "tests.test_gate_back") if name in _imports_of(killing_checks)]
+    assert not heavy
+
+
+def _imports_of(module: Any) -> set[str]:
+    import ast
+
+    tree = ast.parse(Path(module.__file__).read_text())
+    found: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            found.add(("." * node.level) + (node.module or ""))
+    return found
 
 
 def rows_of(store: Path) -> list[dict[str, Any]]:
@@ -49,12 +116,6 @@ def base_repo(repo: Path) -> tuple[Path, str]:
 
 def gate(fn: Any, timeout: int = 60) -> GateSpec:
     return GateSpec(check=callable_ref(fn), check_timeout_s=timeout, criteria=(Criterion(text="x", id="c-file"),))
-
-
-def kills_then_outlives(ctx: Any) -> CheckResult:
-    ctx.run(SLOW, timeout_s=2, reuse=True)
-    time.sleep(60)
-    return CheckResult(result="PASS")
 
 
 def killed_run(argv: tuple[str, ...] = ("x",)) -> CommandRun:
@@ -93,12 +154,23 @@ def test_kil_ac1_a_command_killed_at_the_base_leaves_a_row_with_at_base(base_rep
 
 def test_kil_ac1_the_row_is_there_after_a_worker_is_ended_at_its_limit(base_repo: tuple[Path, str], tmp_path: Path,
                                                                        monkeypatch: pytest.MonkeyPatch) -> None:
-    # KIL-AC1, KIL-B1: the check kills a command, then outlives the worker's limit
+    # KIL-AC1, KIL-B1: the check kills a command, then outlives the worker's limit. The launcher reads a scripted
+    # clock: the worker's limit passes when the killed command's row is in the file, however long the worker took to
+    # start, so the real launcher ends a real worker at its limit and no number of seconds decides the order
     repo, base = base_repo
-    monkeypatch.setattr(check_worker, "WORKER_GRACE_S", 1)
     store = tmp_path / "runs.jsonl"
+    real = launcher.launch
+
+    def clock() -> float:
+        written = store.exists() and store.read_text().endswith("\n")
+        return time.monotonic() + (100_000.0 if written else 0.0)
+
+    def launch(spec: Any, parse_line: Any, sink: Any) -> Any:
+        return real(spec, parse_line, sink, clock=clock)
+
+    monkeypatch.setattr(launcher, "launch", launch)
     ctx = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "bases")
-    res, notes = run_in_worker(gate(kills_then_outlives, timeout=8), ctx)
+    res, notes = run_in_worker(gate(kills_then_outlives), ctx)
     assert res.result == "FAIL" and res.environmental and notes == ["check_worker_limit"]
     rows = rows_of(store)
     assert len(rows) == 1 and rows[0]["run"]["outcome"] == "killed"
@@ -199,28 +271,6 @@ def test_kil_ac1_a_script_command_killed_at_its_timeout_leaves_its_row(repo: Pat
 # ---- Phase 2: the class and the facts of the pause (KIL-B4 to KIL-B8, KIL-B16, KIL-B17) ----
 
 
-def killing_check(ctx: Any) -> CheckResult:
-    """The planned check of test_gate_back, which first runs the commands the plan lists under `kill`."""
-    state = _load()
-    state["checked"] += 1
-    _state().write_text(json.dumps(state))
-    got = state["plan"][min(state["checked"], len(state["plan"])) - 1]
-    if ctx.git is not None and not ctx.git.base:  # a run with no worktree has no base commit: take the head
-        ctx.git = dataclasses.replace(ctx.git, base=ctx.git.head)
-    for k in got.get("kill", []):
-        if k.get("first"):  # a finished run of the same command, stored, for `last_finished_s`
-            ctx.run(k["cmd"], timeout_s=20, reuse=True, at_base=k.get("first_at_base", k.get("at_base", False)))
-        ctx.run(k["cmd"], timeout_s=1, at_base=k.get("at_base", False))
-    return CheckResult(result=got["result"], evidence="evidence", environmental=got.get("environmental", False),
-                       findings=[CheckFinding(**f) for f in got["findings"]])
-
-
-def hanging_check(ctx: Any) -> CheckResult:
-    ctx.run("sleep 30", timeout_s=1)
-    time.sleep(60)
-    return CheckResult(result="PASS")
-
-
 def killing(result: dict[str, Any], *kills: dict[str, Any]) -> dict[str, Any]:
     return {**result, "kill": list(kills)}
 
@@ -232,7 +282,7 @@ def gate_flow(repo: Path, check: Any = killing_check, **gate: Any) -> Any:
         (sub / "inner.txt").write_text("inner\n")
         subprocess.run(["git", "add", "sub"], cwd=repo, check=True, capture_output=True)
         subprocess.run(["git", "commit", "-q", "-m", "sub"], cwd=repo, check=True, capture_output=True)
-    gate = {"check_timeout_s": 5, **gate}  # a `retry` runs `sleep 30` alone under this limit: killed again, not finished
+    gate = {"check_timeout_s": limit(5), **gate}  # a `retry` runs `sleep 30` alone under this limit: killed again
     units = {"a": Step(prompt="Do {request}", tools=["read"], gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-a")])),
              "b": Step(prompt="Then {request}", tools=["read"],
                        gate=Gate(check=check, judge=Judge(stance="V."), criteria=[crit("c-b")],
@@ -489,38 +539,6 @@ def test_kil_ac9_a_later_visit_starts_the_counter_at_zero(repo: Path) -> None:
 
 # ---- Phase 4: runs alone and the check that follows (KIL-B9 to KIL-B12) ----
 
-NAP = """import os, sys, time
-name = sys.argv[1]
-log = os.environ.get("NAPLOG")
-
-
-def note(word):
-    if log:
-        with open(log, "a") as fh:
-            fh.write(name + " " + word + "\\n")
-
-
-note("start")
-parts = open("nap-" + name + ".txt").read().split()
-time.sleep(float(parts[0]))
-note("end")
-sys.exit(int(parts[1]) if len(parts) > 1 else 0)
-"""
-
-
-def scenario_check(ctx: Any) -> CheckResult:
-    """Runs the calls of the plan file `NAPPLAN` (attempt 1 under a 1 s limit); fails on a finished run with a failing exit."""
-    cfg = json.loads(Path(os.environ["NAPPLAN"]).read_text())
-    if ctx.git is not None and not ctx.git.base:
-        ctx.git = dataclasses.replace(ctx.git, base=ctx.git.head)
-    runs = [ctx.run(c["cmd"], timeout_s=1 if ctx.attempt == 1 else 20, at_base=c.get("at_base", False))
-            for c in cfg["calls"]]
-    bad = [r for r in runs if r.finished and r.exit_code]
-    note = ",".join(f"{r.exit_code}{'r' if r.reused else ''}" for r in runs)
-    findings = [CheckFinding(status="fail", criterion="c-b", message="exit " + note)] if bad else []
-    return CheckResult(result="FAIL" if bad else "PASS", evidence=note, findings=findings)
-
-
 def alone_flow(repo: Path, **gate: Any) -> Any:
     units = {"a": Step(prompt="Do {request}", tools=["read"], gate=Gate(judge=Judge(stance="V."), criteria=[crit("c-a")])),
              "b": Step(prompt="Then {request}", tools=["read"],
@@ -567,22 +585,23 @@ def nap_pause(repo: Path, spec: Any) -> tuple[Any, Any]:
 def test_kil_ac7_retry_runs_each_killed_command_alone_then_the_check_answers_from_them(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # KIL-AC7, KIL-B9, KIL-B10
-    log = nap_setup(repo, tmp_path, monkeypatch, {"a": "2", "c": "2", "e": "0"},
+    log = nap_setup(repo, tmp_path, monkeypatch, {"a": "hold", "c": "hold", "e": "0"},
                     [{"cmd": "python nap.py a"}, {"cmd": "python nap.py c", "at_base": True},
-                     {"cmd": "python nap.py e"}])
-    spec = alone_flow(repo, check_timeout_s=6)
+                     {"cmd": "python nap.py e", "limit": 20}])
+    spec = alone_flow(repo, check_timeout_s=60)
     out, ex = nap_pause(repo, spec)
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
     assert [e["at_base"] for e in out.payload["command_killed"]] == [False, True]
     before = [c.kind for c in ex.calls]
     log.unlink()
+    release(log, "a", "c")
     done = answer(repo, spec, ex, "retry")
     assert done.exit_code is ExitCode.FINISHED, done.message
     assert [c.kind for c in ex.calls] == [*before, "judge"]  # no step session for the retry
     # the second command started after the first had ended; the check started only the command no run alone covered
     assert napped(log) == ["a start", "a end", "c start", "c end", "e start", "e end"]
     rows = [r for r in rows_of(run_dir(state_root_path(repo), "demo", "T-1") / "command_runs.jsonl")
-            if r["run"]["limit_s"] == 6]
+            if r["run"]["limit_s"] == 60]
     assert [(r["run"]["outcome"], r["at_base"]) for r in rows] == [("finished", False), ("finished", True)]
     chk = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
     assert chk[-1]["result"] == "PASS" and "0r,0r,0" in chk[-1]["evidence"]
@@ -652,8 +671,8 @@ def test_kil_ac7_a_command_that_could_not_be_run_alone_is_named_in_the_check_rec
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # KIL-AC7, KIL-B9: a command left out of the runs alone is reported, not dropped without a word; the check meets it
     secret = "token=abcdefgh1"  # the scrubber redacts it in the recorded argument list
-    log = nap_setup(repo, tmp_path, monkeypatch, {secret: "3"}, [{"cmd": f"python nap.py {secret}"}])
-    spec = alone_flow(repo, check_timeout_s=6)
+    log = nap_setup(repo, tmp_path, monkeypatch, {secret: "hold"}, [{"cmd": f"python nap.py {secret}"}])
+    spec = alone_flow(repo, check_timeout_s=60)
     out, ex = nap_pause(repo, spec)
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
     assert "[redacted]" not in json.dumps(out.payload)
@@ -668,12 +687,13 @@ def test_kil_ac7_a_command_that_could_not_be_run_alone_is_named_in_the_check_rec
 def test_kil_ac7_a_failing_exit_in_a_run_alone_goes_to_the_checks_verdict(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # KIL-AC7, KIL-B11 (AC 6): the base comparison reads the runs alone, and its failure retries the step
-    nap_setup(repo, tmp_path, monkeypatch, {"f": "2 1", "g": "2 0"},
-              [{"cmd": "python nap.py f"}, {"cmd": "python nap.py g", "at_base": True}])
-    spec = alone_flow(repo, check_timeout_s=6)
+    log = nap_setup(repo, tmp_path, monkeypatch, {"f": "hold 1", "g": "hold 0"},
+                    [{"cmd": "python nap.py f"}, {"cmd": "python nap.py g", "at_base": True}])
+    spec = alone_flow(repo, check_timeout_s=60)
     out, ex = nap_pause(repo, spec)
     assert out.payload["reason"] == "command_killed", out.message
     steps = [c.kind for c in ex.calls].count("step")
+    release(log, "f", "g")
     after = answer(repo, spec, ex, "retry")
     assert (after.payload or {}).get("reason") != "command_killed", after.message
     chk = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
@@ -688,17 +708,19 @@ def test_kil_ac7_a_failing_exit_in_a_run_alone_goes_to_the_checks_verdict(
 def test_kil_ac8_a_kill_in_a_run_alone_pauses_again_with_no_check(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # KIL-AC8, KIL-B12: the first command finishes alone, the second is killed again
-    log = nap_setup(repo, tmp_path, monkeypatch, {"a": "2", "b": "30"},
+    log = nap_setup(repo, tmp_path, monkeypatch, {"a": "hold", "b": "hold"},
                     [{"cmd": "python nap.py a"}, {"cmd": "python nap.py b"}])
-    spec = alone_flow(repo, check_timeout_s=4)
+    waited = limit(4)  # the second run alone is killed at the gate's limit: the test waits it out once
+    spec = alone_flow(repo, check_timeout_s=waited)
     out, ex = nap_pause(repo, spec)
     assert out.payload["reason"] == "command_killed" and len(out.payload["command_killed"]) == 2
     checks = len([r for r in records(repo) if r["kind"] == "check"])
     calls = len(ex.calls)
+    release(log, "a")
     again = answer(repo, spec, ex, "retry")
     assert again.exit_code is ExitCode.PAUSED and again.payload["reason"] == "command_killed", again.message
     (entry,) = again.payload["command_killed"]
-    assert entry["limit_s"] == 4 and entry["prefix"] == "python" and entry["at_base"] is False
+    assert entry["limit_s"] == waited and entry["prefix"] == "python" and entry["at_base"] is False
     assert len([r for r in records(repo) if r["kind"] == "check"]) == checks  # no check record for that retry
     assert len(ex.calls) == calls
     (repo / "nap-b.txt").write_text("0")
@@ -710,19 +732,10 @@ def test_kil_ac8_a_kill_in_a_run_alone_pauses_again_with_no_check(
     assert last["result"] == "PASS" and "0r,0r" in last["evidence"]
 
 
-def joined_nap(ctx: Any) -> CheckResult:
-    """An item's check passes; the joined check (no item) runs `nap.py j` under a 1 s limit in the run's worktree."""
-    ok = [CheckFinding(status="pass", criterion="c-item")]
-    if ctx.item is not None:
-        return CheckResult(result="PASS", evidence="item", findings=ok)
-    r = ctx.run("python nap.py j", timeout_s=1)
-    return CheckResult(result="PASS", evidence=f"joined {r.exit_code}{'r' if r.reused else ''}", findings=ok)
-
-
 def joined_flow() -> Any:
     from .test_map_concurrent import concurrent
 
-    spec = concurrent(tools=("read", "write"), check=joined_nap, item_gate={"check_timeout_s": 6})
+    spec = concurrent(tools=("read", "write"), check=joined_nap, item_gate={"check_timeout_s": 60})
     return dataclasses.replace(spec, allow_commands=("python",))
 
 
@@ -735,7 +748,7 @@ def test_kil_ac7_a_killed_joined_map_check_runs_again_after_retry_and_decides(
     from .test_writer_branches import worktrees_root
 
     (repo / "nap.py").write_text(NAP)
-    (repo / "nap-j.txt").write_text("2")
+    (repo / "nap-j.txt").write_text("hold")
     subprocess.run(["git", "add", "nap.py", "nap-j.txt"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-q", "-m", "naps"], cwd=repo, check=True, capture_output=True)
     log = tmp_path / "naplog.txt"
@@ -760,15 +773,6 @@ def test_kil_ac7_a_killed_joined_map_check_runs_again_after_retry_and_decides(
 
 
 
-def item_nap(ctx: Any) -> CheckResult:
-    """An item's check runs `nap.py <item>` under a 1 s limit in the item's own worktree; the joined check passes."""
-    ok = [CheckFinding(status="pass", criterion="c-item")]
-    if ctx.item is None:
-        return CheckResult(result="PASS", evidence="joined", findings=ok)
-    r = ctx.run(f"python nap.py {ctx.item}", timeout_s=1)
-    return CheckResult(result="PASS", evidence=f"item {r.exit_code}{'r' if r.reused else ''}", findings=ok)
-
-
 def test_kil_ac7_a_killed_check_of_a_concurrent_map_item_starts_no_step_session_on_retry(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # KIL-AC7, KIL-B9: the check of one item of a concurrent map is killed; `retry` named for the item runs the command
@@ -778,13 +782,13 @@ def test_kil_ac7_a_killed_check_of_a_concurrent_map_item_starts_no_step_session_
     from .test_map_concurrent_writers import TWO, Writes, recs_of
 
     (repo / "nap.py").write_text(NAP)
-    (repo / "nap-p1.txt").write_text("2")
+    (repo / "nap-p1.txt").write_text("hold")
     (repo / "nap-p2.txt").write_text("0")
     subprocess.run(["git", "add", "nap.py", "nap-p1.txt", "nap-p2.txt"], cwd=repo, check=True, capture_output=True)
     subprocess.run(["git", "commit", "-q", "-m", "naps"], cwd=repo, check=True, capture_output=True)
     log = tmp_path / "naplog.txt"
     monkeypatch.setenv("NAPLOG", str(log))
-    spec = dataclasses.replace(concurrent(tools=("read", "write"), check=item_nap, item_gate={"check_timeout_s": 6}),
+    spec = dataclasses.replace(concurrent(tools=("read", "write"), check=item_nap, item_gate={"check_timeout_s": 60}),
                                allow_commands=("python",))
     ex = Writes(TWO, {"p1": {"one.txt": "1\n"}, "p2": {"two.txt": "2\n"}})
     out = go_map(repo, spec, ex)
@@ -792,6 +796,7 @@ def test_kil_ac7_a_killed_check_of_a_concurrent_map_item_starts_no_step_session_
     assert out.payload["item"] == "p1" and out.payload["slot"] == "phase.p1"
     before = len(ex.calls)
     log.unlink(missing_ok=True)
+    release(log, "p1")
     done = resume(spec, "M-1", repo, registry(ex), decision="retry",
                   settings=dataclasses.replace(NO_SLEEP, unit="phase.p1"))
     assert done.exit_code is ExitCode.FINISHED, (done.message, done.payload)
