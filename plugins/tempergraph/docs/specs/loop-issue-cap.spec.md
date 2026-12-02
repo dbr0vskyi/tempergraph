@@ -110,7 +110,7 @@ WHEN the loop runs dry ([SIL-B6](self-improvement.spec.md)) THE loop SHALL count
 
 - GIVEN a dry run, a cap of 4 and six causes that would each open an issue WHEN the loop child ends THEN the findings of the first four causes give `would_file`, those of the other two give `would_file` with `capped` `true`, and the code host holds no new issue
 - GIVEN a dry run whose read of the closed issues, or of the open issues, fails twice WHEN the loop child ends THEN each `would_file` carries `capped` `true` and `count_unreadable` in its `note`
-- GIVEN a dry run and a cause that a pre-bind would take ([PBD-B9](cause-prebinding.spec.md)) or one that matches an open loop issue ([LFS-B8](loop-filing-state.spec.md)) WHEN the loop child ends THEN it leaves one `would_bind` record, or a `would_comment` record for each finding, and counts as no create
+- GIVEN a dry run and a cause that a pre-bind would take ([PBD-B9](cause-prebinding.spec.md)) or one that matches an open loop issue or whose closed duplicate names an open target ([LFS-B8, LFS-B14](loop-filing-state.spec.md)) WHEN the loop child ends THEN it leaves one `would_bind` record, or a `would_comment` record for each finding, and counts as no create
 - GIVEN a dry run, a cap of 2 and three causes that would each show `would_file`, the first of which a filing would mute ([ISS-B3](loop-issues.spec.md)) WHEN the loop child ends THEN the muted cause takes no place under the cap and no `would_file` carries `capped`
 
 ### ICAP-B12 Two filings share the cap

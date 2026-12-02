@@ -6,12 +6,13 @@ At a thread's final exit the loop is in one of three states: it files its findin
 
 ## Depends on
 
+- `cause-bindings.spec.md`: the open target of a closed duplicate (BND-B1) and a binding that cannot be read (BND-B6)
 - `cause-prebinding.spec.md`: the comment a cause sent to an open issue gets (PBD-B4); what a dry run shows for such a cause (PBD-B9)
 - `contracts.spec.md`: workflow fields (CON-B4)
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11); the operator's setting lowers the autonomy at each final exit (PRP-B31)
 - `local-observability-store.spec.md`: the run folder and the owner-only modes of what it holds (LOS-B7, LOS-B8)
 - `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); what a dry run shows for the cap (ICAP-B11)
-- `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10)
+- `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10); the day's bound of comments to one issue (ISS-B13)
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52)
 - `run-events.spec.md`: settings and workflow changes (EVT-B11)
 - `run-options.spec.md`: dry run and no dry run on start and on resume (ROP-B9, ROP-B14)
@@ -131,6 +132,14 @@ WHEN a thread runs dry at a final exit after an earlier final exit of the thread
 - GIVEN a thread that ran dry at two final exits with the same cause WHEN the second exit ends THEN the run folder holds the drafts of both exits, the first exit's files are unchanged and the records of each exit name the drafts of that exit
 - GIVEN a thread that ran dry at its first final exit and filed at its second WHEN the second exit ends THEN the first exit's drafts are unchanged
 
+### LFS-B14 A dry run decides each cause as a filing does
+
+WHEN the loop runs dry THE loop SHALL decide each cause by the reads and rules a filing applies to it (an open loop issue, a mute (ISS-B3), the open target of a closed duplicate (BND-B1), a pre-bind (PBD-B4) and the day's bound of comments to one issue (ISS-B13)), so that its records and its draft show what a filing of the same findings sends and keep no binding.
+
+- GIVEN a cause that an open loop issue holds and that has had the day's bound of comments WHEN the loop child of a dry run ends THEN it leaves one `comment_capped` record that holds the issue's number and the repository, as a filing does, and no `would_comment` record and no draft
+- GIVEN a cause whose latest closed loop issue was closed as a duplicate of an open issue WHEN the loop child of a dry run ends THEN each finding has a `would_comment` record that holds that open issue's number and a draft of the comment a filing sends there, and a later filing finds no binding that the dry run kept
+- GIVEN a cause whose binding cannot be read (BND-B6) WHEN the loop child of a dry run ends THEN it leaves one `binding_unreadable` record and no draft
+
 ## Acceptance criteria
 
 - LFS-AC1 (LFS-B1): `run.loop_dry_run` has a fixture value on each of the flag, profile, file and workflow layers that `config show` prints with its layer, its value with nothing set is `false`, and a value other than `true` or `false` is refused as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root
@@ -146,7 +155,4 @@ WHEN a thread runs dry at a final exit after an earlier final exit of the thread
 - LFS-AC11 (LFS-B10, LFS-B11): Each record of a fixture dry run for a would-be issue, comment and pre-bind holds `draft` with the path of an existing file inside the thread's run folder, the findings of one cause hold the same path, no record holds a body or comment text, and a canary placed in a fixture run log as ISS-B10 describes is in no record of the dry run and in no draft
 - LFS-AC12 (LFS-B12): A fixture dry run on a POSIX machine leaves each draft as a JSON file of its own in the thread's run folder with mode 0600 and folders of mode 0700, holding `op`, `repo`, `title`, `labels` and `body` for an issue and `op`, `repo`, `number` and `body` for a comment, and a code host that records every request receives no write
 - LFS-AC13 (LFS-B13): A fixture thread that runs dry at two final exits leaves the drafts of both in its run folder, the first exit's files unchanged by the second, and the records of each exit name the drafts of their own exit
-
-## Open questions
-
-- Should a dry run decide as a filing does for a cause that a closed duplicate binds to a target and for a comment over the day's bound of comments to an issue, so that the draft of such a cause is what a filing sends? Until answered: no, a dry run decides from the open issues alone and keeps the draft of the write it shows. Owner: owner.
+- LFS-AC14 (LFS-B14): Against a memory code host, a dry run and a filing of the same fixture findings agree, with the drafts equal to the writes the filing sends, for a cause over the day's bound of comments (one `comment_capped` record in both, no write, no draft), for a cause whose latest closed loop issue is a duplicate of an open issue (the draft is the comment the filing sends to that issue and the dry run leaves no binding record), for a cause whose binding cannot be read (one `binding_unreadable` record in both), for a cause that a closed duplicate target mutes (no draft) and for a second cause that the day's bound stops after a first comment to the same issue

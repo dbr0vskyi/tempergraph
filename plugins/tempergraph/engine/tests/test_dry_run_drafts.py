@@ -12,7 +12,6 @@ from typing import Any
 
 import pytest
 
-from tempergraph import docs
 from tempergraph.improve import filing
 from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
 from tempergraph.improve.filing import Outbox, decide
@@ -27,13 +26,16 @@ NOW = datetime(2026, 11, 24, 12, 0, tzinfo=UTC)
 @dataclass
 class Recorder(MemoryCodeHost):
     writes: list[str] = field(default_factory=list)
+    sent: list[dict[str, Any]] = field(default_factory=list)  # what a write carried, for the comparison with a draft
 
     def create(self, repo: str, title: str, body: str, labels: list[str]) -> str:
         self.writes.append("create")
+        self.sent.append({"op": "create", "repo": repo, "title": title, "labels": labels, "body": body})
         return super().create(repo, title, body, labels)
 
     def comment(self, repo: str, number: int, body: str) -> str:
         self.writes.append("comment")
+        self.sent.append({"op": "comment", "repo": repo, "number": number, "body": body})
         return super().comment(repo, number, body)
 
     def reopen(self, repo: str, number: int) -> None:
@@ -42,9 +44,10 @@ class Recorder(MemoryCodeHost):
 
 
 def dry(ds: list[Any], host: MemoryCodeHost, tmp_path: Path, cap: int = 10, stem: str = "t1",
-        keeper: bool = True) -> list[dict[str, Any]]:
+        keeper: bool = True, comments_today: dict[tuple[str, int], int] | None = None) -> list[dict[str, Any]]:
     drafts = filing.Drafts(tmp_path / "run", stem) if keeper else None
-    return filing.file(ds, host, Outbox.at(tmp_path / "box"), dry_run=True, issue_cap=cap, now=NOW, drafts=drafts)
+    return filing.file(ds, host, Outbox.at(tmp_path / "box"), dry_run=True, issue_cap=cap, now=NOW, drafts=drafts,
+                       comments_today=comments_today)
 
 
 def real(ds: list[Any], host: MemoryCodeHost, tmp_path: Path, cap: int = 10) -> list[dict[str, Any]]:
@@ -59,6 +62,7 @@ def seeded(ds: list[Any]) -> Recorder:
     host = Recorder(clock=lambda: NOW)
     host.create(REPO, "old", filing.body([ds[0]], None, []), [LOOP_LABEL])
     host.writes.clear()
+    host.sent.clear()
     return host
 
 
@@ -67,7 +71,47 @@ def prebind_host() -> Recorder:
     host.create(REPO, "slow_step", "x", ["bug"])
     host.add_comment(REPO, 1, "hello", "person", "2026-01-01T00:00:00Z")
     host.writes.clear()
+    host.sent.clear()
     return host
+
+
+def duplicate_host(ds: list[Any], closed_days_ago: float = 10) -> Recorder:
+    """A person's issue 1, the cause's loop issue 2 closed as a duplicate of it (BND-B1): a filing comments on 1."""
+    host = Recorder(clock=lambda: NOW)
+    host.create(REPO, "a person's issue", "b", ["bug"])
+    host.create(REPO, "old", filing.body([ds[0]], None, []), [LOOP_LABEL])
+    host.add_comment(REPO, 2, "duplicate of #1", "person", (NOW - timedelta(days=20)).isoformat())
+    host.close(REPO, 2, "duplicate", (NOW - timedelta(days=closed_days_ago)).isoformat())
+    host.writes.clear()
+    host.sent.clear()
+    return host
+
+
+def what_a_filing_sends(ds: list[Any], host: Recorder, tmp_path: Path,
+                        comments_today: dict[tuple[str, int], int] | None = None
+                        ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The records and the writes of the real filing of `ds` against `host` (a second host in the state the dry
+    run read), on the same inputs."""
+    res = filing.file(ds, host, Outbox.at(tmp_path / "realbox"), issue_cap=10, now=NOW, home=tmp_path / "home",
+                      comments_today=comments_today)
+    return res, host.sent
+
+
+def drafts_of(tmp_path: Path, res: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The distinct drafts the records of a dry run name, in order."""
+    paths = list(dict.fromkeys(r["draft"] for r in res if "draft" in r))
+    return [json.loads((tmp_path / "run" / p).read_text(encoding="utf-8")) for p in paths]
+
+
+def same_as_a_filing(ds: list[Any], make: Any, tmp_path: Path,
+                     comments_today: dict[tuple[str, int], int] | None = None
+                     ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """LFS-B9: the drafts of a dry run are, in order and byte for byte, the writes a filing of the same findings
+    sends to a host in the same state. Returns the records of the dry run and of the filing."""
+    res = dry(ds, make(), tmp_path, comments_today=comments_today)
+    real_res, sent = what_a_filing_sends(ds, make(), tmp_path, comments_today)
+    assert drafts_of(tmp_path, res) == sent
+    return res, [r for r in real_res if r["op"] != "bound"]  # a dry run learns no binding, so it records none
 
 
 def test_lfs_ac8_a_new_issue_group_leaves_would_file_records_and_a_create_draft(tmp_path: Path) -> None:  # LFS-AC8
@@ -214,18 +258,106 @@ def test_lfs_ac12_with_no_keeper_nothing_is_written_and_no_record_holds_draft(tm
     assert all("draft" not in r for r in res) and not (tmp_path / "run").exists()
 
 
-def test_lfs_ac13_an_unwritable_draft_leaves_no_draft_and_stops_no_later_group(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC13
-    real_write = docs.write_json
-    seen: list[int] = []
-
-    def flaky(path: Path, data: Any, **kw: Any) -> None:
-        seen.append(1)
-        if len(seen) == 1:
-            raise OSError("disk full")
-        real_write(path, data, **kw)
-
-    monkeypatch.setattr(docs, "write_json", flaky)
+def test_lfs_ac13_an_unwritable_draft_leaves_no_draft_and_stops_no_later_group(tmp_path: Path) -> None:  # LFS-AC13
+    (tmp_path / "run").write_text("a file where the run folder should be", encoding="utf-8")
     res = dry(causes(2), Recorder(clock=lambda: NOW), tmp_path)
-    assert [r["op"] for r in res] == ["would_file", "would_file"]
-    assert "draft" not in res[0] and "draft" in res[1]
+    assert [r["op"] for r in res] == ["would_file", "would_file"]  # SIL-B1: the records stay, with no `draft`
+    assert all("draft" not in r for r in res)
+
+
+def test_lfs_ac12_a_missing_run_folder_is_made_with_owner_only_folders(tmp_path: Path) -> None:  # LFS-AC12
+    run = tmp_path / "state" / "runs" / "wf" / "t1"
+    drafts = filing.Drafts(run, "t1")
+    res = filing.file(causes(1), Recorder(clock=lambda: NOW), Outbox.at(tmp_path / "box"), dry_run=True, now=NOW,
+                      drafts=drafts)
+    assert res[0]["draft"] == "loop/drafts/t1-1.json" and (run / res[0]["draft"]).is_file()
+    if os.name == "posix":
+        for made in (tmp_path / "state", tmp_path / "state" / "runs", run, run / "loop", run / "loop" / "drafts"):
+            assert stat.S_IMODE(made.stat().st_mode) == 0o700, made
+
+
+def test_lfs_ac13_a_draft_never_replaces_a_file_that_appeared_after_the_check(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC13
+    keeper = filing.Drafts(tmp_path / "run", "t1")
+    first = keeper.keep({"op": "comment", "repo": REPO, "number": 1, "body": "first"})
+    path = tmp_path / "run" / str(first)
+    before = path.read_bytes()
+    monkeypatch.setattr(Path, "exists", lambda self: False)  # a second writer's file the first check did not see
+    second = filing.Drafts(tmp_path / "run", "t1").keep({"op": "comment", "repo": REPO, "number": 2, "body": "second"})
+    assert first == "loop/drafts/t1-1.json" and second == "loop/drafts/t1-2.json" and path.read_bytes() == before
+    if os.name == "posix":
+        assert stat.S_IMODE((tmp_path / "run" / str(second)).stat().st_mode) == 0o600
+
+
+def test_lfs_ac9_a_matched_cause_over_the_comment_bound_sends_nothing_and_has_no_draft(
+        tmp_path: Path) -> None:  # LFS-AC14, LFS-AC9, LFS-AC8
+    ds = [decide(friction(cause="same", fingerprint="a" * 16), [], REPO)]
+    today = {(REPO, 1): 9}
+    res, real_res = same_as_a_filing(ds, lambda: seeded(ds), tmp_path, today)
+    assert [r["op"] for r in real_res] == ["comment_capped"]
+    assert res == real_res  # the record a filing writes, the same number, repository and fingerprint
+    assert not (tmp_path / "run" / "loop" / "drafts").exists()
+
+
+def test_lfs_ac9_a_second_cause_for_the_same_issue_is_over_the_days_bound_as_in_a_filing(
+        tmp_path: Path) -> None:  # LFS-AC14, LFS-AC9
+    a = decide(friction(cause="same", fingerprint="a" * 16), [], REPO)
+    b = decide(friction(cause="other", fingerprint="b" * 16), [], REPO)
+
+    def make() -> Recorder:
+        host = Recorder(clock=lambda: NOW)
+        host.create(REPO, "old", filing.body([a], None, []) + "\n" + filing._cause_line(
+            filing.cause_key(b.candidate.finding)), [LOOP_LABEL])
+        host.writes.clear()
+        host.sent.clear()
+        return host
+
+    res, real_res = same_as_a_filing([a, b], make, tmp_path)
+    assert [r["op"] for r in real_res] == ["commented", "comment_capped"]
+    assert [r["op"] for r in res] == ["would_comment", "comment_capped"] and "draft" not in res[1]
+
+
+def test_lfs_ac10_a_cause_closed_as_a_duplicate_has_the_comment_on_its_target_as_draft(
+        tmp_path: Path) -> None:  # LFS-AC14, LFS-AC10
+    ds = [decide(friction(cause="same", fingerprint="a" * 16), [], REPO)]
+    res, real_res = same_as_a_filing(ds, lambda: duplicate_host(ds), tmp_path)
+    assert [r["op"] for r in real_res] == ["commented"] and real_res[0]["number"] == 1
+    assert [r["op"] for r in res] == ["would_comment"] and res[0]["number"] == 1
+    (draft,) = drafts_of(tmp_path, res)
+    assert draft["number"] == 1 and "#2" in draft["body"]  # the opening sentence of a comment on a target (BND-B4)
+    assert not list((tmp_path / "box").rglob("filing-bindings.json"))  # the dry run learned nothing for later
+    assert list((tmp_path / "realbox").rglob("filing-bindings.json"))  # a filing does
+
+
+def test_lfs_ac10_a_duplicate_close_over_the_comment_bound_sends_nothing(tmp_path: Path) -> None:  # LFS-AC14, LFS-AC10, LFS-AC9
+    ds = [decide(friction(cause="same", fingerprint="a" * 16), [], REPO)]
+    res, real_res = same_as_a_filing(ds, lambda: duplicate_host(ds), tmp_path, {(REPO, 1): 9})
+    assert [r["op"] for r in real_res] == ["comment_capped"] and res == real_res
+
+
+def test_lfs_ac10_a_binding_that_cannot_be_read_leaves_the_record_a_filing_writes(tmp_path: Path) -> None:  # LFS-AC14, LFS-AC10
+    ds = [decide(friction(cause="same", fingerprint="a" * 16), [], REPO)]
+
+    def make() -> Recorder:
+        host = duplicate_host(ds)
+        host.fail_comments = 2
+        return host
+
+    res, real_res = same_as_a_filing(ds, make, tmp_path)
+    assert [r["op"] for r in real_res] == ["binding_unreadable"] and res == real_res
+    assert not (tmp_path / "run" / "loop" / "drafts").exists()
+
+
+def test_lfs_ac9_a_cause_a_filing_mutes_through_its_closed_duplicate_target_has_no_draft(
+        tmp_path: Path) -> None:  # LFS-AC14, LFS-AC9
+    ds = [decide(friction(cause="same", fingerprint="a" * 16), [], REPO)]
+
+    def make() -> Recorder:
+        host = duplicate_host(ds)
+        host.close(REPO, 1, "not_planned", (NOW - timedelta(days=3)).isoformat())  # the target is closed, not planned
+        host.sent.clear()
+        return host
+
+    res, real_res = same_as_a_filing(ds, make, tmp_path)
+    assert [r["op"] for r in real_res] == ["muted"] and [r["op"] for r in res] == ["would_file"]
+    assert "draft" not in res[0] and not (tmp_path / "run" / "loop" / "drafts").exists()
