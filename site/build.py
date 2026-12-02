@@ -6,6 +6,8 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - fills `<!-- include: NAME -->` with `site/_partials/NAME.html` and replaces `{root}` (the relative way back to
   the site root; an absolute path in `404.html`, which Pages serves at any depth) and `{site}` (the site's URL);
 - marks the header link whose `data-key` matches the page's `tg-section` meta with `aria-current="page"`;
+- adds a digest of its content to the URL of `site.css` and `site.js` (`?v=…`), so a browser that cached an
+  older copy fetches the new one after a deploy;
 - copies `site/assets/` and the shared images from the repository's `assets/` (logo, social preview, the flow
   diagram the README also shows), so the site and the README never carry two copies;
 - writes the blog: one post per engine release, generated from the engine's change notes
@@ -30,6 +32,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import html
 import html.parser
 import json
@@ -59,6 +62,7 @@ RELEASE_AUTHOR = "release-notes"
 DEFAULT_AUTHOR = "yevhenii"
 PYPI_FROM = (0, 7, 1)  # the first engine release published on PyPI
 SECTION = re.compile(r'<meta name="tg-section" content="([a-z0-9-]+)">')
+VERSIONED = ("site.css", "site.js")  # loaded by every page; their URLs carry a digest so a new build is never read stale
 
 
 def pages() -> list[Path]:
@@ -79,7 +83,13 @@ def render(page: Path, site_url: str, text: str | None = None) -> str:
     if section:
         key = section.group(1)
         text = text.replace(f'data-key="{key}"', f'data-key="{key}" aria-current="page"', 1)
+    for name in VERSIONED:
+        text = text.replace(f'{{root}}assets/{name}"', f'{{root}}assets/{name}?v={digest(name)}"')
     return text.replace("{root}", root).replace("{site}", site_url)
+
+
+def digest(name: str) -> str:
+    return hashlib.sha256((SITE / "assets" / name).read_bytes()).hexdigest()[:10]
 
 
 # Blog -------------------------------------------------------------------------------------------------------------
