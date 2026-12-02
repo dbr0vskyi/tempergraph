@@ -840,6 +840,7 @@ def triage_check(ctx: Any) -> Any:
               for b in bad] or [
         _ok("ts-tri-route", path)]
     found += _covered(ctx, note, path)
+    found += _architectural(ctx, note, path)
     found += _ruleread(ctx, "triage", "ts-tri-ruleread")
     found += _owner(ctx, note, path)
     found.append(_committed(ctx, "ts-tri-commit"))
@@ -927,6 +928,63 @@ def _covered(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
     if note.covered or value is not None:
         return [_ok(crit, path)]
     return [_find("n_a", crit, path, "no gap row says `Covered by`")]
+
+
+CRITERION_NUMBERS = re.compile(r"criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*)", re.I)
+
+
+def _architectural(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
+    """ts-tri-architectural, ts-tri-conflict: on a repository with a marked spec the note lists the architectural
+    behaviours the task touches, each id one a marked spec defines, and each `conflicts` row names criteria of the
+    note and is paired with a gap row sorted `Owner decision` that cites its id and each of those numbers."""
+    listing, pairing = "ts-tri-architectural", "ts-tri-conflict"
+    pairs = [(p, _read_path(ctx, p) or "") for p in _walk(ctx) if p.endswith(".spec.md")]
+    ids = fmt.architectural_ids(pairs)
+    if not ids:
+        return [_find("n_a", listing, path, "no spec of the repository is marked architectural"),
+                _find("n_a", pairing, path, "no spec of the repository is marked architectural")]
+    mark = (f"a spec is marked by the exact line `{fmt.ARCH_MARK}` as the first non-blank line after its title, "
+            "and a retired or moved id is not one")
+    bad: list[tuple[str, str, str]] = []
+    if not note.arch_section:
+        bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` is missing; a spec of the repository is marked",
+                    f"add `## {fmt.ARCH_SECTION}` after `## Existing documents` with a row for each behaviour the task "
+                    "touches, or `None`"))
+    for row in note.arch_rows:
+        if row.id not in ids:
+            bad.append((row.id, f"`{row.id}` is no behaviour of a marked spec; {mark}",
+                        f"name a behaviour of a marked spec ({', '.join(sorted(ids)[:6])}) or drop the row"))
+    found = [_find("fail", listing, place, message, fix) for place, message, fix in bad]
+    problems: list[tuple[str, str, str]] = []
+    conflicts = [r for r in note.arch_rows if r.word == "conflicts"]
+    for row in conflicts:
+        missing = [n for n in row.criteria if n not in note.criteria]
+        if not row.criteria:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names no criterion by its number",
+                             "write `conflicts criterion <n>` with the number of each criterion that conflicts"))
+        elif missing:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names criterion {missing[0]}, which the "
+                             "note does not have", "name a criterion number of the note"))
+        cited: set[int] = set()
+        for gap, sort in note.sorts.items():
+            text = note.gap_text.get(gap, "")
+            if sort == "owner decision" and row.id in text:
+                for m in CRITERION_NUMBERS.finditer(text):
+                    cited |= {int(n) for n in re.findall(r"\d+", m.group(1))}
+        if not any(note.sorts.get(g) == "owner decision" and row.id in t for g, t in note.gap_text.items()):
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` has no gap row sorted `Owner decision` "
+                             "that names its id", f"add a `decision needed` gap row ending `Owner decision` that names "
+                             f"`{row.id}` and the criterion number, with its entry"))
+        elif row.criteria and not set(row.criteria) <= cited:
+            left = sorted(set(row.criteria) - cited)
+            problems.append((row.id, f"no owner decision names `{row.id}` with criterion {left[0]}",
+                             "name each criterion of the row in a decision that cites the id"))
+    found += [_find("fail", pairing, place, message, fix) for place, message, fix in problems]
+    if not any(f.criterion == listing for f in found):
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(pairing, path) if conflicts else _find("n_a", pairing, path, "no `conflicts` row"))
+    return found
 
 
 # ---------------------------------------------------------------------------------------------
