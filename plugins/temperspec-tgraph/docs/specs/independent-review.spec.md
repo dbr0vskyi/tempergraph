@@ -10,7 +10,6 @@ What reads a run's change before the outcome gate, in a session that knows nothi
 - `session-record-checks.spec.md`: without a session record the criterion does not apply (SRC-B8)
 - `../../../tempergraph/docs/specs/script-units-and-hybrid-steps.spec.md`: the run's own base a script is given (SCR-B11)
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the run's own base a check reads (CHK-B10)
-- `architectural-behaviours.spec.md`: the behaviours the triage note lists (ABH-B1)
 - Outside: git, which builds the change and the file list and whose failure fails the attempt (IRV-B18)
 
 ## Does not own
@@ -43,13 +42,12 @@ WHEN the reader starts THE review unit SHALL hand it the change since the run's 
 - GIVEN a commit that no step of the run made, between two commits of steps WHEN the reader starts THEN the change holds the files of the commits before it, of that commit and after it
 - GIVEN a review that follows a trip back, in a run whose branch merged the head of its base branch after the base branch changed a file that the run did not WHEN the reader starts THEN the change holds the commits of both visits since the run's own base, and neither it nor the file list holds that file
 
-### IRV-B4 The reader is given the acceptance criteria and the listed behaviours
+### IRV-B4 The reader is given the acceptance criteria
 
-WHEN the reader starts THE review unit SHALL hand it the task's acceptance criteria, numbered as the triage note numbers them, each architectural behaviour that the note lists ([ABH-B1](architectural-behaviours.spec.md)) by its id and the statement its spec holds, and of the rest of the triage note nothing but the scope that IRV-B2 gives a quick-lane run.
+WHEN the reader starts THE review unit SHALL hand it the task's acceptance criteria, numbered as the triage note numbers them, and of the rest of the triage note nothing but the scope that IRV-B2 gives a quick-lane run.
 
 - GIVEN a triage note with three numbered criteria, two gaps and an owner decision WHEN the reader starts THEN it is handed the three criteria with their numbers and nothing of the gaps or of the owner decision
 - GIVEN the triage note of a quick-lane run with two criteria, a gap and a Change section WHEN the reader starts THEN it is handed the two criteria and, as the scope, the Change section's lines, and nothing of the gap
-- GIVEN a triage note that lists a behaviour in a row that says `conflicts` and gives its reason WHEN the reader starts THEN it is handed the behaviour's id and statement and neither the word of the row nor its reason
 
 ### IRV-B5 The reader's prompt and values hold nothing of the run's reasoning
 
@@ -80,13 +78,6 @@ WHEN the reader is briefed THE review unit SHALL tell it to mark a finding block
 
 - GIVEN the reader's brief WHEN a person reads it THEN it says that a wrong or missing result, a failure, a hang, a loss of data and a break of earlier behaviour are blocking
 - GIVEN the reader's brief WHEN a person reads it THEN it says that every other finding, such as a name that could be clearer, is not blocking
-
-### IRV-B28 A break of a listed behaviour is blocking
-
-WHEN the reader is briefed THE review unit SHALL tell it to mark a finding blocking when the change breaks an architectural behaviour it was handed under IRV-B4, whether or not a person using the change would meet the break.
-
-- GIVEN the reader's brief WHEN a person reads it THEN it says that a finding that the change breaks a behaviour handed to the reader as an architectural behaviour is blocking, also when no person using the change would meet the break
-- GIVEN the reader's brief WHEN a person reads it THEN it says that a finding about a behaviour the reader was not handed is blocking only by the kinds of IRV-B8
 
 ### IRV-B9 A blocking finding on a file the change touches goes back to the code step
 
@@ -224,7 +215,7 @@ WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed
 - IRV-AC1 (IRV-B1): A fixture run that passes the code step enters the review and then the outcome gate, on the arm that builds the plan at once, on the arm that builds it one phase at a time and in the quick lane, where the regeneration unit runs between the code step and the review, and a documents-only run enters no review
 - IRV-AC2 (IRV-B2): The scope handed to the reader in a fixture run in the quick lane holds the lines of the triage note's Change section, a fixture run in any other lane is handed none, and a run that has left the quick lane after a review that was handed a scope is handed none
 - IRV-AC3 (IRV-B3): The change handed to the reader in a fixture run holds the source and test files the run's commits changed, the edit of a spec and a deletion, and holds none of the hand-over documents and none of the files the prepare step wrote or changed; in a review after a trip back it holds the commits of both visits; with a commit that no step made between two commits of steps it holds the files of the commits before it, of that commit and after it
-- IRV-AC4 (IRV-B4): The criteria handed to the reader hold the numbered criteria of the triage note and the id and statement of each architectural behaviour the note lists, and nothing of its gaps, its owner decisions or the word and the reason of a listed row; the only other lines of the note that a reader is handed are the scope of a quick-lane run
+- IRV-AC4 (IRV-B4): The criteria handed to the reader hold the numbered criteria of the triage note and nothing of its gaps or its owner decisions; the only other lines of the note that a reader is handed are the scope of a quick-lane run
 - IRV-AC5 (IRV-B5): On the loaded workflow, the reader's rendered prompt and each value it reads hold no text of the plan, the hand-off, the code report, an earlier judgement or a step's session, no path of a hand-over document and nothing of an earlier review's findings, for a state that holds all of them
 - IRV-AC6 (IRV-B6): The review's check fails and names the plan for a session record that shows the plan opened with the read tool, does not fail for a record that shows only a search, and does not apply to a run with no record
 - IRV-AC7 (IRV-B7): The review's check fails and names the file for a session record that shows a write or an edit of a file other than the findings document, and does not fail for a record that shows only the findings document
@@ -249,7 +240,6 @@ WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed
 - IRV-AC26 (IRV-B26): The reader's brief says that, for a run with a scope, the reader reads no further than the files of the change, their tests and the specs that the change edits or that the changed code relies on
 - IRV-AC27 (IRV-B27): A fixture run in the quick lane whose review lists a blocking finding on a file the change does not touch is sent back by the review to the code step and not to the plan step, also when another blocking finding names a changed file
 - IRV-AC28 (IRV-B3, IRV-B15): In a fixture run whose branch merged the head of its base branch after the base branch changed a file the run did not, the change and the file list handed to the reader hold the run's files and not that file, and the review's check does not fail for a base because the inputs were built from the run's own base
-- IRV-AC29 (IRV-B28): The reader's brief says that a finding that the change breaks a behaviour handed to it as an architectural behaviour is blocking, whether or not a person using the change would meet the break, and that a finding about any other behaviour is blocking only by the kinds that IRV-AC8 lists
 - [ ] ts-rev-form Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None
 - [ ] ts-rev-session The reader opened no hand-over document of the run and wrote no file but its draft
 - [ ] ts-rev-commit Every file the step left is committed, with nothing uncommitted in the workspace

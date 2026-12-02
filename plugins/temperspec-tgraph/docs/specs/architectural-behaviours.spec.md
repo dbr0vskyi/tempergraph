@@ -14,7 +14,6 @@ What the workflow does with a request that asks for the opposite of what a repos
 - The form of the triage note, its route and the owner sorting of its gaps: `triage.spec.md`
 - The hand-off's other sections and the rest of the discovery check: `discovery.spec.md`
 - What the capability list prints for each spec: `capability-list.spec.md`
-- What the independent review hands its reader and when a finding is blocking: `independent-review.spec.md`
 
 ## Behaviours
 
