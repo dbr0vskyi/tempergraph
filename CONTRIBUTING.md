@@ -23,7 +23,7 @@ Everyone is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
 | Use the engine | the guides in `plugins/tempergraph/docs/guides/` |
 | Work on temperspec | [plugins/temperspec-tgraph/README.md](plugins/temperspec-tgraph/README.md) and its `docs/` |
 | Pick something to do | [open issues](https://github.com/dbr0vskyi/tempergraph/issues), filtered by label (section 2) |
-| Change the project site | `site/` (plain HTML and one stylesheet; header and footer in `site/_partials/`). `python site/build.py && python -m http.server -d _site` builds and checks it locally; the Pages workflow checks it on a pull request and deploys it from `main`. Its figures cite their source and say what is measured; a change to a fact the site states updates the site in the same pull request |
+| Change the project site | `site/` (plain HTML and one stylesheet; header and footer in `site/_partials/`; blog layouts in `site/_layouts/`). The blog writes itself: each engine release with change notes becomes a post, dated (with an optional title and intro) in `site/blog/releases.json`, and the build fails while a release has no date there; an article is one file in `site/_posts/` that starts with a `title`, `date` and `summary` comment. `.claude/rules/site.md` lists what a site change must keep in step for search engines and AI agents (head metadata, `llms.txt`, JSON-LD), and the build fails when a page falls behind. `python site/build.py && python -m http.server -d _site` builds and checks it locally; the Pages workflow checks it on a pull request and deploys it from `main`. Its figures cite their source and say what is measured; a change to a fact the site states updates the site in the same pull request |
 
 ## 2. Scope lives in GitHub issues
 
