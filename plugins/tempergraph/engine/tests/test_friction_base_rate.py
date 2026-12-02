@@ -219,7 +219,7 @@ def _result(root: Path, task: str) -> dict[str, Any]:
     return row
 
 
-def test_ffd_ac16_loop_result_holds_the_numbers_of_a_rate_finding(tmp_path: Path) -> None:  # FFD-AC16, AC 10
+def test_ffd_ac16_loop_result_holds_the_numbers_of_a_rate_finding(tmp_path: Path) -> None:  # FFD-AC16, AC 10, PBD-AC8
     root = tmp_path / "a" / ".tempergraph"
     for n in (1, 2, 3):
         _seed(root, n, "idle_burn")
@@ -256,7 +256,7 @@ def test_ffd_ac16_loop_result_holds_the_numbers_of_a_rate_finding(tmp_path: Path
         _seed(root, n, "idle_burn")
     _fillers(root, 4)
     host = MemoryCodeHost()
-    host.create(REPO, "idle_burn", "x", ["bug"])
+    host.create(REPO, "idle_burn", "x\ntempergraph:bind=demo/idle_burn", ["bug"])
     host.add_comment(REPO, 1, "hello", "person", "2026-01-01T00:00:00Z")
     t = {**_ticket(root, 3, "idle_burn"), "dry_run": True}
     child.process(t, registry(standin("claude", judges=[judge_says(0.5)])), host)

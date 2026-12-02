@@ -41,7 +41,7 @@ class NoWrites(MemoryCodeHost):
 def mixed_host(host: NoWrites) -> None:
     """slow_step: an open loop issue (would_comment); other_step: one person's issue (would_bind); third_step: new."""
     seed(host, [], closed_days_ago=None)
-    _person(host, f"bug: other_step {CANARY}", f"it is slow {CANARY}")
+    _person(host, f"bug: other_step {CANARY}", f"it is slow {CANARY}\ntempergraph:bind=demo/other_step")
     host.armed = True
 
 
@@ -61,7 +61,7 @@ def would_rows(root: Path, n: int) -> list[dict[str, Any]]:
 
 
 def test_lfs_ac11_every_record_names_its_draft_and_holds_no_text(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC11, ISS-B10
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC11, ISS-B10, PBD-AC8
     host = NoWrites()
     mixed_host(host)
     root = tmp_path / ".tempergraph"

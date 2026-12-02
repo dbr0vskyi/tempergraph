@@ -71,9 +71,9 @@ def test_icap_ac11_an_unreadable_open_list_shows_the_note(tmp_path: Path) -> Non
     assert not Outbox.at(tmp_path).path.exists()
 
 
-def test_icap_ac11_a_pre_bound_cause_counts_as_no_create(tmp_path: Path) -> None:  # ICAP-AC11; AC 9
+def test_icap_ac11_a_pre_bound_cause_counts_as_no_create(tmp_path: Path) -> None:  # ICAP-AC11, PBD-AC8; AC 9
     host = Recorder()
-    host.create(REPO, "slow_step", "x", ["bug"])
+    host.create(REPO, "slow_step", "x\ntempergraph:bind=demo/slow_step", ["bug"])
     host.add_comment(REPO, 1, "hello", "person", "2026-01-01T00:00:00Z")
     host.calls.clear()
     ds = [decide(friction(cause="slow_step", fingerprint="0" * 16), [], REPO), *causes(2)]

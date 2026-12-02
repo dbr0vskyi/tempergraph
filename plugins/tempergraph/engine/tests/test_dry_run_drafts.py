@@ -66,7 +66,7 @@ def seeded(ds: list[Any]) -> Recorder:
 
 def prebind_host() -> Recorder:
     host = Recorder(clock=lambda: NOW)
-    host.create(REPO, "slow_step", "x", ["bug"])
+    host.create(REPO, "slow_step", "x\ntempergraph:bind=demo/slow_step", ["bug"])
     host.add_comment(REPO, 1, "hello", "person", "2026-01-01T00:00:00Z")
     host.writes.clear()
     host.sent.clear()
