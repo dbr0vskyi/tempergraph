@@ -162,6 +162,47 @@ def test_an_untracked_spec_is_read_with_every_line_added(fixture: str, extra: st
     assert any(f.status != "pass" and f.status != "n_a" for f in preview)
 
 
+def test_an_untracked_spec_whose_path_holds_a_space_is_read_like_any_other(tmp_path: Path) -> None:
+    # ts-dis-previewed
+    base, changed = _repo(tmp_path, "must-fail/names-a-workflow")
+    old = changed[1]
+    new = old.replace(Path(old).name, "two words " + Path(old).name)
+    (tmp_path / old).rename(tmp_path / new)
+    hand = tmp_path / HAND
+    hand.write_text(hand.read_text(encoding="utf-8").replace(old, new), encoding="utf-8")
+    changed = (HAND, new)
+    preview = [f for f in _run(_ctx(tmp_path, preview=True, git=GitFacts(base=base, changed_paths=changed)))
+               if f.criterion == "ts-dis-named"]
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-q", "-m", "session")
+    gate = [f for f in _run(_ctx(tmp_path, preview=False, git=GitFacts(base=base, changed_paths=changed)))
+            if f.criterion == "ts-dis-named"]
+    key = lambda f: (f.status, f.criterion, f.place, f.message)  # noqa: E731
+    assert sorted(map(key, preview)) == sorted(map(key, gate))
+    assert [f.place for f in preview if f.status == "fail"] and all(f.place.startswith(new + ":") for f in preview)
+    # a line the base already held is not an added line: the diff of a tracked path with a space is read too
+    with (tmp_path / new).open("a", encoding="utf-8") as fh:
+        fh.write("\nA later line.\n")
+    later = _git(tmp_path, "rev-parse", "HEAD")
+    again = [f for f in _run(_ctx(tmp_path, preview=True, git=GitFacts(base=later, changed_paths=changed)))
+             if f.criterion == "ts-dis-named"]
+    assert [f.status for f in again] == ["pass"], again
+
+
+def test_a_preview_asks_git_once_which_files_are_untracked(tmp_path: Path) -> None:
+    # ts-dis-previewed
+    base, changed = _repo(tmp_path, "must-pass/2-new-spec")
+    spec = tmp_path / changed[1]
+    more = tuple(f"docs/specs/more-{n}.spec.md" for n in range(3))
+    for n, path in enumerate(more):
+        (tmp_path / path).write_text(spec.read_text(encoding="utf-8").replace("CFG-", f"MR{n}-"), encoding="utf-8")
+    ctx = _ctx(tmp_path, preview=True, git=GitFacts(base=base, changed_paths=(*changed, *more)))
+    _run(ctx)
+    out = tmp_path.parent / f"{tmp_path.name}.out"
+    asked = [p for p in out.rglob("*") if p.is_file() and "?? docs/specs/more-0.spec.md" in p.read_text(errors="replace")]
+    assert len(asked) == 1, asked
+
+
 # -- what a preview leaves out (R3) --------------------------------------------------------------------------------
 
 

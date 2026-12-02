@@ -5,6 +5,7 @@ A check reads the workspace and the engine's git facts; it writes nothing and tr
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import json
 import os
@@ -1198,22 +1199,36 @@ def _packages(ctx: Any) -> list[tuple[str, list[str]]]:
 
 
 def _untracked(ctx: Any, path: str) -> bool:
-    """True for a file the session created and git does not track yet: the workspace holds it and no commit does."""
-    run = ctx.run(f"git status --porcelain --untracked-files=all -- {path}")
-    if run.not_started or run.exit_code != 0:
-        return False
-    try:
-        out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return False
-    return any(ln.startswith("??") for ln in out.splitlines()) and _read_path(ctx, path) is not None
+    """True for a file the session created and git does not track yet: the workspace holds it and no commit does.
+    Git is asked once for a check, for every untracked file, and the command carries no path: a path with a space or
+    another character a shell reads is compared as text."""
+    return path in _untracked_paths(ctx) and _read_path(ctx, path) is not None
+
+
+def _untracked_paths(ctx: Any) -> frozenset[str]:
+    held = getattr(ctx, "_ts_untracked", None)
+    if isinstance(held, frozenset):
+        return held
+    paths: frozenset[str] = frozenset()
+    run = ctx.run("git status --porcelain --untracked-files=all -z")
+    if not run.not_started and run.exit_code == 0:
+        try:
+            out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            out = ""
+        paths = frozenset(e[3:] for e in out.split("\0") if e.startswith("?? "))
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute asks again
+        ctx._ts_untracked = paths
+    return paths
 
 
 def _added_lines(ctx: Any, path: str) -> list[tuple[int, str]]:
     """(line number, text) of the lines the run added to a spec; every line when there is no base to compare."""
     base = getattr(ctx.git, "base", None) if ctx.git is not None else None
     if base and not _untracked(ctx, path):
-        run = ctx.run(f"git diff --unified=0 {base} -- {path}")
+        got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
+        run = ctx.run(replace(got, argv=("git", "diff", "--unified=0", base, "--", path))
+                      if hasattr(got, "argv") else f"git diff --unified=0 {base} -- {path}")
         if not run.not_started and run.exit_code == 0:
             try:
                 diff = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
