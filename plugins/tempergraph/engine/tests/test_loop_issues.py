@@ -407,7 +407,7 @@ def _count(day: datetime, results: list[dict[str, Any]]) -> dict[tuple[str, int]
     return out
 
 
-def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; AC 3
+def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; LFS-AC8; AC 3
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
     filed(host, tmp_path, now=NOW)
