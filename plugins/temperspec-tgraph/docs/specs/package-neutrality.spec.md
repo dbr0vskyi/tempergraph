@@ -8,7 +8,7 @@ A workflow package is installed on repositories other than the one it was writte
 
 ### PNT-B1 The package's prompts, briefs, rule files, checks and fixtures name no repository's documents
 
-WHEN a prompt, a judge brief, a rule file, a check or a test fixture of the package is read THE package SHALL name in it no spec, decision record, behaviour id or folder that belongs to a repository the workflow runs on and not to the package, other than the document folders the documents rule names.
+WHEN a prompt, a judge brief, a rule file, a check or a test fixture of the package is read THE package SHALL name in it no spec, decision record, behaviour id or folder that belongs to a repository the workflow runs on and not to the package, other than the overview spec's path and the document folders the documents rule names.
 
 - GIVEN a prompt that names docs/specs/overview.spec.md, a file that every repository using the workflow holds WHEN the package's suite runs THEN the suite does not fail for the prompt
 - GIVEN a prompt, brief, rule file, check or fixture that names a spec path or a behaviour id that belongs to a repository outside the package WHEN the suite runs THEN the suite fails and names the file
