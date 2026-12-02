@@ -257,11 +257,15 @@ def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config:
 
 def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
     """GRD-B11, GRD-B13: the plugin folders and read roots of a judge request, each left out when it is a folder
-    strictly above the working folder."""
+    strictly above the working folder, or when it is or holds the folder of the session's records. That folder lies in
+    the run's folder below the state root, so the state root, the run's folder and any folder around them go."""
     work = req.workdir.resolve()
+    records = Path(req.session_dir).resolve() if req.session_dir is not None else None
 
     def kept(d: Path) -> bool:
         r = Path(d).resolve()
+        if records is not None and (r == records or r in records.parents):
+            return False
         return r == work or r not in work.parents
 
     plugins = plugin_dirs(Path(req.plugin_dir)) if req.plugin_dir is not None else []

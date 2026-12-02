@@ -170,12 +170,14 @@ class RunContext:
         return f"{self.child}/" if self.child else ""
 
 
-def _judge_plugin_dir(package_root: Any, workdir: Path) -> Path | None:
-    """GRD-B11, GRD-B13: the package folder a gate judge may read, none when it is above the working folder."""
+def _judge_plugin_dir(package_root: Any, workdir: Path, state_root: Path) -> Path | None:
+    """GRD-B11, GRD-B13: the package folder a gate judge may read; none when it is above the working folder, or when
+    it is the state root, holds it or lies inside it (a run's folder), since a rule for it would reach run records."""
     if not package_root:
         return None
     root = Path(package_root)
-    if root.resolve() in Path(workdir).resolve().parents:
+    r, state = root.resolve(), Path(state_root).resolve()
+    if r in Path(workdir).resolve().parents or r == state or r in state.parents or state in r.parents:
         return None
     return root
 
@@ -1975,7 +1977,7 @@ class EngineNodes:
         key = self._skey(unit, attempt, "judge", item=iid)
         req = SessionRequest(kind="judge", prompt=prompt, workdir=workdir, alias=alias, session_key=key,
                              timeout_s=j.timeout_s or DEFAULT_TIMEOUT_S, idle_s=j.idle_s,
-                             options=jopts, plugin_dir=_judge_plugin_dir(spec.package_root, workdir),
+                             options=jopts, plugin_dir=_judge_plugin_dir(spec.package_root, workdir, self.ctx.state_root),
                              session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key))
         before = gitmod.fingerprint(workdir)
         base = str(att.get("entry_head") or "") if u.map is not None else self._entry_commit(

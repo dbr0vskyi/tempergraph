@@ -107,13 +107,55 @@ def test_grd_ac12_a_package_folder_above_the_working_folder_is_not_named(
     # GRD-AC12 (GRD-B11 against GRD-B13), task AC 3
     work = tmp_path / "pkg" / "ws"
     work.mkdir(parents=True)
-    assert _judge_plugin_dir(tmp_path / "pkg", work) is None
-    assert _judge_plugin_dir(tmp_path / "other", work) == tmp_path / "other"
-    assert _judge_plugin_dir(None, work) is None  # a workflow with no package folder
+    state = tmp_path / "main" / ".tempergraph"
+    assert _judge_plugin_dir(tmp_path / "pkg", work, state) is None
+    assert _judge_plugin_dir(tmp_path / "other", work, state) == tmp_path / "other"
+    assert _judge_plugin_dir(None, work, state) is None  # a workflow with no package folder
+    # the state root, a folder that holds it and a folder inside it (a run's folder) are not named either
+    for held in (state, tmp_path / "main", state / "runs" / "w" / "t"):
+        assert _judge_plugin_dir(held, work, state) is None, held
+    assert _judge_plugin_dir(tmp_path / "main" / "plugins" / "w", work, state) is not None  # beside the state root
     req = SessionRequest(kind="judge", prompt="p", workdir=work, alias="medium", session_key="k",
-                         plugin_dir=_judge_plugin_dir(tmp_path / "pkg", work))
+                         plugin_dir=_judge_plugin_dir(tmp_path / "pkg", work, state))
     argv = argv_of(req, ViewSet(tools=RULES), tmp_path / "up", monkeypatch)
     assert allowed(argv) == ["Read(./**)"]
+
+
+def test_grd_ac12_a_package_folder_that_holds_the_state_root_is_not_named(tmp_path: Path, repo: Path) -> None:
+    # GRD-AC12 (GRD-B13): the package is the repository's own folder, which holds the state root; a rule for it would
+    # let the judge read every run's records, so no judge request of the gate names it
+    pkg = minimal_package(tmp_path, "repo")
+    assert pkg == repo
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "package")
+    ex = standin("claude", steps=[writes_notes],
+                 judges=[judge("not a verdict block"), judge(verdict_block("MET", "MET")),
+                         judge(verdict_block("MET"), sid="j-outcome")])
+    start(load(pkg), "R-2", {"request": "v1.2"}, repo, registry(ex), NO_SLEEP)
+    state = state_root_path(repo).resolve()
+    assert state.parent == pkg.resolve()
+    gate = [c.request for c in ex.calls if c.kind != "step"]
+    assert {"judge", "judge_reask"} <= {r.kind for r in gate}
+    assert all(r.plugin_dir is None and not r.read_roots for r in gate)
+
+
+def test_grd_ac12_run_judge_leaves_out_a_folder_that_holds_the_session_records(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC12 (GRD-B13): the executor's own filter, on the argv it builds. The session's folder lies in the run's
+    # folder below the state root, so a folder that is or holds any of the three is left out; a sibling is kept
+    main, work, kept = tmp_path / "main", tmp_path / "wt", tmp_path / "kept"
+    write(main, ".claude-plugin/plugin.json", {"name": "main"})
+    state = main / ".tempergraph"
+    run = state / "runs" / "w" / "t"
+    for root in (state, run, main, tmp_path):
+        req = SessionRequest(kind="judge", prompt="p", workdir=work, alias="medium", session_key="k",
+                             plugin_dir=main, read_roots=(root, kept))
+        rec = tmp_path / "rec.json"
+        S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), S.text("ok"), S.result()]})
+        work.mkdir(exist_ok=True)
+        sent = dataclasses.replace(req, session_dir=run / "sessions" / "k")
+        ClaudeExecutor(bindings=BindingTable()).run_judge(sent, ViewSet(tools=RULES), EventSink())
+        assert allowed(json.loads(rec.read_text())["argv"]) == ["Read(./**)", read_rule(kept)], root
 
 
 def test_grd_ac10_a_workflow_with_no_package_folder_names_none(tmp_path: Path, repo: Path) -> None:
