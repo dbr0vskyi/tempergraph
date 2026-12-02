@@ -152,3 +152,12 @@ def test_outcome_holds_the_five_new_criteria_with_the_spec_text() -> None:
         assert row["text"] == _spec_line(cid), cid
     ids = list(rows)
     assert ids.index("ts-dis-narrow") < ids.index("ts-dis-preview")
+
+
+def test_the_outcome_record_holds_an_authored_revision_for_the_preview_criteria() -> None:
+    # ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended
+    doc = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    entry = next((r for r in doc["revisions"] if "issue 134" in r.get("note", "")), None)
+    assert entry is not None and entry["origin"] == "authored" and entry["revision"] > 34
+    assert all(cid in entry["note"] for cid in NEW)
+    assert doc["revision"] == doc["revisions"][-1]["revision"] >= entry["revision"]

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 34,
+  "revision": 35,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -2334,6 +2334,12 @@
       "origin": "authored",
       "at": "2026-12-02T12:00:00.000Z",
       "note": "issue 307: on a repository with a spec marked `Kind: architecture` the triage note lists the architectural behaviours a task touches and a conflict is an owner decision (ts-tri-architectural, ts-tri-conflict, ts-dis-architectural, ts-dis-conflict; spec architectural-behaviours). The triage gate holds 10 blocker criteria; the owner accepted the audit finding `oversized-step` at triage on 2026-12-02, as for discovery and code"
+    },
+    {
+      "revision": 35,
+      "origin": "authored",
+      "at": "2026-12-02T18:00:00.000Z",
+      "note": "issue 134: the discovery step previews its gate's check before it ends; the preview reads the hand-off the session has not handed over yet and the documents it lists, and the gate grades every criterion as before (ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended; spec discovery). The five are warnings, so the discovery gate's blocker count does not change"
     }
   ]
 }
