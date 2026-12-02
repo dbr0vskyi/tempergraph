@@ -3,6 +3,7 @@ rule files against the format module, and the scripts and the last stage on a sc
 
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import json
 import re
@@ -1166,6 +1167,58 @@ def test_a_preview_reports_a_left_or_killed_command_as_a_maybe_and_the_gate_fail
     assert starts.started == 1 and not any(r.left_to_gate for r in gate.runs)
     assert _named(res, "ts-code-verify") == ["fail"], res.evidence
     assert "`git --version`: run" in res.evidence
+
+
+SLOW_SCRIPT = """import os, sys, time
+with open(os.environ["SLOW_STARTS"], "a") as fh:
+    fh.write("x\\n")
+while not os.path.exists(os.environ["SLOW_STARTS"] + ".go"):
+    time.sleep(0.02)
+sys.exit(1)
+"""
+
+
+def _slow_ctx(work: Path, store: Path, preview: bool) -> _Counting:
+    """The code check's context over a plan whose one verification command is the declared script `python slow.py`."""
+    ctx = _code_ctx(work, DONE, GitFacts(clean=not preview), store)
+    (work / "slow.py").write_text(SLOW_SCRIPT)
+    (work / "tempergraph.commands.json").write_text(json.dumps({"schema_version": 1, "commands": ["python slow.py"]}))
+    for name in ("phases.md", "code_report.md"):
+        (work / name).write_text((work / name).read_text().replace("`git --version`", "`python slow.py`"))
+    ctx.preview = preview
+    return ctx
+
+
+def test_a_declared_slow_script_is_killed_by_one_preview_left_by_the_next_and_started_once_by_the_gate(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 8, ts-code-previewed, ts-code-leftrun
+    # no stand-in for the process start and no row written by hand: the script holds until the test lets it end, the
+    # first preview kills it at the check's limit of 2 s, and the row a later call reads is the one that kill left
+    starts = tmp_path / "starts.txt"
+    monkeypatch.setenv("SLOW_STARTS", str(starts))
+    store = tmp_path / "store" / "command_runs.jsonl"
+    work = tmp_path / "work"
+
+    def started() -> int:
+        return len(starts.read_text().splitlines()) if starts.exists() else 0
+
+    first = _slow_ctx(work, store, True)
+    res, _ = run_check(dataclasses.replace(SPEC.units["code"].gate, check_timeout_s=2), first)
+    assert started() == 1 and [r.timed_out for r in first.runs] == [True]
+    assert _named(res, "ts-code-verify") == ["maybe"] and res.result != "FAIL", res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    (row,) = [json.loads(ln) for ln in store.read_text().splitlines()]
+    assert row["run"]["outcome"] == "killed" and row["preview"] is True and row["unit"] == "code"
+    second = _slow_ctx(work, store, True)
+    res, _ = run_check(SPEC.units["code"].gate, second)
+    assert started() == 1 and [r.left_to_gate for r in second.runs] == [True]  # the second preview starts nothing
+    assert _named(res, "ts-code-verify") == ["maybe"] and res.result != "FAIL", res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    Path(f"{starts}.go").write_text("")  # the script now ends at once, with exit 1
+    gate = _slow_ctx(work, store, False)
+    res, _ = run_check(SPEC.units["code"].gate, gate)
+    assert started() == 2 and not any(r.left_to_gate or r.timed_out for r in gate.runs)  # the gate's one start
+    failing = [f for f in res.findings if f.criterion == "ts-code-verify" and f.status == "fail"]
+    assert failing and "exit 1" in failing[0].message, res.evidence  # what the next attempt is told
 
 
 def test_a_slow_command_is_started_once_in_the_visit_and_its_failure_reaches_the_next_attempt(
