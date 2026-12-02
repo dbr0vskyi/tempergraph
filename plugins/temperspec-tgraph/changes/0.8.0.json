@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.8.0",
+  "entries": [
+    {
+      "id": "E0.8.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery step previews its gate's check before it ends",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a prompt, checks and criteria of the package; no declaration, setting or stored document of a run changes"},
+      "proof": [],
+      "note": "The discovery step declares the check preview and its prompt tells the session to call it after the last document and the hand-off are written, to mend each failing finding, and to end when none is listed or its limit for the attempt is reached; a `maybe` line is a lead and no failure (`ts-dis-preview`). The preview reads the hand-off and every document the run changed, committed or not, gives the gate's criterion, place and fix, and leaves out the commit and what only the finished session settles (`ts-dis-previewed`, `ts-dis-pending`); the gate grades every criterion as before (`ts-dis-gate`), so a defect mended through the preview passes the gate at attempt 1 (`ts-dis-mended`)."
+    }
+  ]
+}
