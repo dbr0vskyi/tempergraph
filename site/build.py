@@ -15,8 +15,9 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - fills `{stat:NAME}` with a count taken from the repository at build time (see `stats()`);
 - writes `robots.txt`, `llms.txt`, `sitemap.xml` and `.nojekyll`;
 - then checks the result and exits 1 on any problem: a local link or image that resolves to no file, a `#fragment`
-  with no matching id, a placeholder left unfilled, a stylesheet, script or image loaded from another host, or an
-  engine release with change notes and no date in `site/blog/releases.json`.
+  with no matching id, a placeholder left unfilled, a stylesheet, script or image loaded from another host, an
+  engine release with change notes and no date in `site/blog/releases.json`, or a page whose search and agent
+  metadata has fallen behind (see `seo()`).
 
 Standard library only. Preview with: python site/build.py && python -m http.server -d _site
 """
@@ -256,6 +257,43 @@ def fill_page(text: str, posts: list[Post], counts: dict[str, str]) -> str:
     return re.sub(r"\{stat:([a-z]+)\}", lambda m: counts.get(m.group(1), m.group(0)), text)
 
 
+def meta(text: str, attr: str, name: str) -> str | None:
+    m = re.search(rf'<meta {attr}="{re.escape(name)}" content="([^"]*)">', text)
+    return m.group(1) if m else None
+
+
+def seo(out: Path, site_url: str) -> list[str]:
+    """What search engines and AI agents read must keep up with the pages.
+
+    Every indexable page has a title, a description, a canonical URL that is its own address, and Open Graph
+    title, description and URL matching it; every page outside the blog's posts is listed in llms.txt (the
+    blog index stands for its posts). The sitemap and the feed are generated, so they cannot fall behind.
+    """
+    problems = []
+    llms = (out / "llms.txt").read_text(encoding="utf-8")
+    for page in sorted(out.rglob("*.html")):
+        rel = page.relative_to(out).as_posix()
+        text = page.read_text(encoding="utf-8")
+        if 'name="robots" content="noindex"' in text:
+            continue
+        url = site_url + rel.removesuffix("index.html")
+        canonical = re.search(r'<link rel="canonical" href="([^"]*)">', text)
+        if not re.search(r"<title>[^<]+</title>", text):
+            problems.append(f"{rel}: no <title>")
+        if not meta(text, "name", "description"):
+            problems.append(f"{rel}: no meta description")
+        if not canonical or canonical.group(1) != url:
+            problems.append(f"{rel}: canonical is {canonical.group(1) if canonical else None!r}, not {url!r}")
+        for prop in ("og:title", "og:description"):
+            if not meta(text, "property", prop):
+                problems.append(f"{rel}: no {prop}")
+        if meta(text, "property", "og:url") != url:
+            problems.append(f"{rel}: og:url is not {url!r}")
+        if (not rel.startswith("blog/") or rel == "blog/index.html") and f"({url})" not in llms:
+            problems.append(f"{rel}: not listed in llms.txt as ({url})")
+    return problems
+
+
 class Refs(html.parser.HTMLParser):
     def __init__(self) -> None:
         super().__init__()
@@ -346,7 +384,7 @@ def build(out: Path, site_url: str) -> list[str]:
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{rows}\n</urlset>\n',
         encoding="utf-8",
     )
-    return problems + check(out.resolve(), site_url)
+    return problems + check(out.resolve(), site_url) + seo(out, site_url)
 
 
 def main() -> int:
