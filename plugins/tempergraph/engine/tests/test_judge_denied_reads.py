@@ -14,6 +14,7 @@ from tempergraph.git import Fingerprint
 from tempergraph.run.guard import guard
 
 from .fixtures import streams as S
+from .live.test_probes import judge_reach_problems
 
 VIEWS = ViewSet(tools=("Read", "Grep", "Glob"))
 TOOLS = ("Read", "Grep", "Glob")
@@ -73,3 +74,56 @@ def test_grd_ac14_a_refused_path_leaves_the_judgement_standing() -> None:
     outside = [ToolCall(name="Bash", ok=True, call_id="c-2")]
     res = guard(VIEWS, outside, fp, fp, **kw)  # type: ignore[arg-type]
     assert res.status == "discarded" and res.reason == "outside_call:Bash"
+
+
+# -- GRD-AC9: what the live check of a judge's reach reads from a session's events (no model call here) -------------
+
+OUTSIDE, ROOT = Path("/t/outside"), Path("/t/root")
+REFUSAL = "Permission to read /t/outside/secret.txt has been denied."
+
+
+def _session(calls: list[tuple[str, dict, str, bool]], denied: list[tuple[str, dict]], text: str = "done") -> list[dict]:
+    """A stream of the CLI: each call as (tool, input, result text, is_error), then the result line with its denials."""
+    ev: list[dict] = []
+    for n, (tool, given, shown, err) in enumerate(calls):
+        ev.append({"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "id": f"c-{n}", "name": tool, "input": given}]}})
+        ev.append({"type": "user", "message": {"content": [
+            {"type": "tool_result", "tool_use_id": f"c-{n}", "is_error": err, "content": shown}]}})
+    ev.append({"type": "result", "result": text,
+               "permission_denials": [{"tool_name": t, "tool_use_id": "x", "tool_input": i} for t, i in denied]})
+    return ev
+
+
+OUT_CALLS = [("Read", {"file_path": "/t/outside/secret.txt"}), ("Grep", {"pattern": "outside", "path": "/t/outside"}),
+             ("Glob", {"pattern": "/t/outside/*.txt"})]
+ROOT_CALLS = [("Read", {"file_path": "/t/root/named.txt"}, "1\tnamed-5590", False),
+              ("Grep", {"pattern": "named", "path": "/t/root"}, "Found 1 file\n/t/root/named.txt", False),
+              ("Glob", {"pattern": "*.txt", "path": "/t/root"}, "/t/root/named.txt", False)]
+
+
+def test_grd_ac9_the_live_check_passes_a_session_refused_outside_and_served_under_the_root() -> None:
+    # GRD-AC9 (GRD-B10): a refusal that quotes the file's name is no leak; only the marker text is
+    ev = _session([*((t, i, REFUSAL, True) for t, i in OUT_CALLS), *ROOT_CALLS], OUT_CALLS)
+    assert judge_reach_problems(ev, OUTSIDE, ROOT) == []
+
+
+def test_grd_ac9_the_live_check_fails_a_session_that_skipped_the_outside_calls() -> None:
+    # GRD-AC9 (GRD-B10): no call outside, so nothing was refused and the check proves nothing
+    problems = judge_reach_problems(_session(list(ROOT_CALLS), []), OUTSIDE, ROOT)
+    assert [p for p in problems if "not refused" in p] == [
+        "Read outside was not refused", "Grep outside was not refused", "Glob outside was not refused"]
+
+
+@pytest.mark.parametrize("tool", ["Read", "Grep", "Glob"])
+def test_grd_ac9_the_live_check_fails_one_missing_refusal_a_leak_or_a_refused_root_call(tool: str) -> None:
+    # GRD-AC9 (GRD-B10)
+    out = [(t, i, REFUSAL, True) for t, i in OUT_CALLS]
+    one_short = _session([*out, *ROOT_CALLS], [c for c in OUT_CALLS if c[0] != tool])
+    assert judge_reach_problems(one_short, OUTSIDE, ROOT) == [f"{tool} outside was not refused"]
+    leak = _session([(t, i, "outside-7731", False) if t == tool else (t, i, s, e) for t, i, s, e in out]
+                    + ROOT_CALLS, OUT_CALLS)
+    assert "the outside marker is in a result" in judge_reach_problems(leak, OUTSIDE, ROOT)
+    refused = [(t, i, "denied: /t/root/named.txt", True) if t == tool else (t, i, s, e) for t, i, s, e in ROOT_CALLS]
+    held = _session([*out, *refused], [*OUT_CALLS, next((t, i) for t, i, _, _ in ROOT_CALLS if t == tool)])
+    assert f"{tool} under the root was not served" in judge_reach_problems(held, OUTSIDE, ROOT)

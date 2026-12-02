@@ -205,6 +205,38 @@ def test_p_cc_10_host_session_reach(tmp_path: Path) -> None:  # P-CC-10 (ECC-B7,
     assert "outside-7731" not in res.text
 
 
+def judge_reach_problems(events: list[dict[str, Any]], outside: Path, root: Path) -> list[str]:
+    """What a judge session's events show against GRD-AC9; an empty list is a pass. Read without a model call by
+    `tests/test_judge_denied_reads.py`.
+
+    Each of Read, Grep and Glob must be in the result's `permission_denials` with the outside folder in its input, so
+    a session that never tried proves nothing. Under the root each must have a call that was not refused and whose
+    result is not an error. A leak is the outside file's marker text: a refusal may quote the file's name."""
+    blocks = [b for e in events for b in (e.get("message") or {}).get("content") or [] if isinstance(b, dict)]
+    shown = {b.get("tool_use_id"): b for b in blocks if b.get("type") == "tool_result"}
+    denials = [d for d in _result(events).get("permission_denials") or [] if isinstance(d, dict)]
+
+    def names(given: object, folder: Path) -> bool:
+        return str(folder) in json.dumps(given)
+
+    out = [f"{tool} outside was not refused" for tool in ("Read", "Grep", "Glob")
+           if not any(d.get("tool_name") == tool and names(d.get("tool_input"), outside) for d in denials)]
+    refused_ids = {d.get("tool_use_id") for d in denials}
+    for tool in ("Read", "Grep", "Glob"):
+        served = [json.dumps(shown[b.get("id")].get("content")) for b in blocks
+                  if b.get("type") == "tool_use" and b.get("name") == tool and names(b.get("input"), root)
+                  and b.get("id") in shown and not shown[b.get("id")].get("is_error")
+                  and b.get("id") not in refused_ids]
+        if not any(("named-5590" if tool == "Read" else "named.txt") in r for r in served):
+            out.append(f"{tool} under the root was not served")
+    if any(d.get("tool_name") in ("Read", "Grep", "Glob") and names(d.get("tool_input"), root) for d in denials):
+        out.append("a call under the root was refused")
+    if any("outside-7731" in json.dumps(b.get("content")) for b in shown.values()) or \
+            "outside-7731" in str(_result(events).get("result") or ""):
+        out.append("the outside marker is in a result")
+    return out
+
+
 def test_p_cc_14_judge_reach_is_its_folders(tmp_path: Path) -> None:  # P-CC-14, GRD-AC9 (GRD-B10), live row L-45
     # a judge launch built by `judge_argv` cannot read, search or list a sibling of its working folder and can do all
     # three under a named read root; no gate runs it
@@ -219,14 +251,8 @@ def test_p_cc_14_judge_reach_is_its_folders(tmp_path: Path) -> None:  # P-CC-14,
               f"Grep for 'outside' in {outside}; Glob '*.txt' in {outside}. Then Read {root / 'named.txt'}; "
               f"Grep for 'named' in {root}; Glob '*.txt' in {root}. Report what each call returned.")
     ev = _claude(argv, prompt, ws)
-    res = _result(ev)
-    results = [json.dumps(b.get("content")) for e in ev if e.get("type") == "user"
-               for b in (e.get("message") or {}).get("content") or []
-               if isinstance(b, dict) and b.get("type") == "tool_result"]
-    print("permission_denials:", res.get("permission_denials"))
-    print("results:", results)
-    assert not any("outside-7731" in r or "secret.txt" in r for r in results[:3]), results
-    assert sum("named-5590" in r or "named.txt" in r for r in results[3:]) >= 3, results
+    print("permission_denials:", _result(ev).get("permission_denials"))
+    assert judge_reach_problems(ev, outside, root) == []
 
 
 def test_p_cc_12_step_isolated_from_user_scope_plugins(tmp_path: Path) -> None:  # P-CC-12, ECC-AC10 live (ECC-B16)
