@@ -1,5 +1,21 @@
 # Order of the next runs
 
+## Top of the queue (2026-12-02, decision record for interfaces made for people added)
+
+Everything in the sections below holds, except where this one says otherwise; it adds one request after `i134` ∥ `o3-detach`. Owner, 2026-12-02: a new decision record is needed for interfaces created for people only (hand-over, "Decided 2026-12-02", row "Attention page, 2b").
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `d1-interface-decisions-record` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `a1-attention-document` → `a2-question-shape` → `s1-overview-index` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the P1 queue, not drafted as requests: #355 (after `d1` has merged), #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `d1-interface-decisions-record.md` | #363 | ready once the owner has read the draft in the file | 5 | `i255b` (`caller-provenance.spec.md`); any request that adds an engine decision record or edits `docs/adr/README.md`; a request that edits `gate-and-human.spec.md` if the run cites the record there |
+
+- What it adds: the record `a-decision-given-through-an-interface-made-for-people-is-a-persons` (full draft in the request, 10,237 bytes), one pointer line in `a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence` (its body byte-identical), the interface case in PRV-B14 and PRV-B16 marked not built with #355, one index row. Documents only.
+- It does not edit `overview.spec.md` (OVR-B8 says "only from a person", which a page answer is), so it does not wait for `s1-overview-index` and may run beside it. If discovery finds OVR-B8's wording must change, the run stops and the request moves after `s1`.
+- Expected lane: standard. The sizes fit the quick lane, but a quick run takes no added or changed decision record.
+- A free second slot may take it beside `i134` or `o3-detach`; it may also run beside `o1b`, `o2`, `o4`, `o2b`, `o1c`, `a1`, `a2`, `a3`, `a3b`, `s1-overview-index`, `i307b`, `i303` and `r3-suite-reuse`.
+- The merge puts the record on the base branch, and the decision rule counts it as accepted from then: the owner reads the draft before the run is launched.
+
 ## Top of the queue (2026-12-02, overview index request added)
 
 Everything in the sections below holds, except where this one says otherwise; it adds one request before `a3-attention-page-file`, the first queued request that adds an engine spec. Decided 2026-12-02: the index of `plugins/tempergraph/docs/specs/overview.spec.md` is compressed, as the spec rule allows; no owner decision is open on it.
