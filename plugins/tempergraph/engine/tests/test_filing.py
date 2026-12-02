@@ -280,3 +280,52 @@ def test_executor_drift_carries_cli_version() -> None:  # SIL-B4, SIL-AC4
     d = decide(Candidate(finding=fnd, confidence=0.9, attributed=True), [], "team/notes")
     assert d.repo == filing.ENGINE_REPOSITORY and "`2.1.0`" in filing.body(d)
     assert "executor:claude" in filing._labels(fnd)
+
+
+def test_ffd_ac17_a_finding_files_only_when_it_names_a_unit_and_a_failing_thing() -> None:  # FFD-AC17
+    def d(c: Candidate, hist: list[dict[str, Any]] | None = None) -> Any:
+        return decide(c, hist or [], "team/notes", now=NOW)
+
+    nothing = d(attributed(0.9, failed=[]))
+    assert nothing.action == "record" and nothing.reason == "no_failing_thing" and nothing.repo is None
+    assert not nothing.counts
+    no_unit = d(attributed(0.9, unit=""))
+    assert no_unit.action == "record" and no_unit.reason == "no_failing_thing"
+    assert d(attributed(0.9, failed=["c-1"])).action == "file"
+    assert d(attributed(0.9, failed=[], criteria={"c-1": 1})).action == "file"
+    for cause, side in (("judge_blocked:c-1", "workflow"), ("tool_access:undeclared_tool", "executor:claude"),
+                        ("unknown_tool_name:Foo", "executor:claude"), ("grant_missing:shell", "workflow")):
+        assert d(attributed(0.9, failed=[], cause=cause, side=side)).action == "file", cause
+    assert d(attributed(0.9, failed=[], cause="judge_blocked")).reason == "no_failing_thing"
+    hist = seen("T-2", "T-3")
+    for cand, reason in ((attributed(None, ok=False, failed=[]), "not_judged"),
+                         (attributed(0.9, ok=False, failed=[]), "not_attributed"),
+                         (attributed(0.5, failed=[]), "few_answers"),
+                         (attributed(0.5, failed=[], earlier=(False,)), "not_attributed")):
+        assert d(cand, hist).reason == reason
+        named = Candidate(finding=finding(), confidence=cand.confidence, attributed=cand.attributed,
+                          request_digest="r-now", earlier_answers=cand.earlier_answers)
+        assert d(named, hist).reason == reason
+    assert d(attributed(0.5, failed=[])).reason == "below_count"
+    count_cause = {"cause": "answer_overrode:check", "failed": []}
+    cnt = d(attributed(0.5, **count_cause), seen("T-2", "T-3", **count_cause))
+    assert cnt.action == "file" and cnt.reason == "pattern_met"
+    one = d(attributed(0.9, failed=[], cause="resume_no_progress", count=2))
+    assert one.action == "file"
+
+
+def test_ffd_ac18_a_designed_finding_is_recorded_designed_and_files_nothing(tmp_path: Path) -> None:  # FFD-AC18
+    for cause in ("trip_back:a", "answer_overrode:environment"):
+        hist = seen("T-2", "T-3", "T-4", cause=cause, **{"class": "designed"})
+        for conf in (0.9, None):
+            c = attributed(conf, cause=cause, **{"class": "designed"})
+            dec = decide(c, hist, "team/notes", now=NOW)
+            assert dec.action == "record" and dec.reason == "designed"
+            host = MemoryCodeHost()
+            box = Outbox.at(tmp_path / cause.replace(":", "_") / str(conf))
+            res = filing.file([dec], host, box)
+            assert [r["op"] for r in res] == ["recorded"] and res[0]["reason"] == "designed"
+            assert not host.issues and not host.comments and not box.entries()
+    faults = seen("T-2", "T-3", cause="answer_overrode:check")
+    f = decide(attributed(0.9, cause="answer_overrode:check"), faults, "team/notes", now=NOW)
+    assert f.action == "file" and f.reason == "pattern_met"
