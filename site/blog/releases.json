@@ -33,5 +33,9 @@
     "date": "2026-12-02",
     "intro": "The engine is on PyPI, and its package and plugin metadata now describe and link the project, so PyPI and plugin directories can show it properly.",
     "title": "the engine on PyPI"
+  },
+  "0.8.0": {
+    "date": "2026-12-02",
+    "intro": "The engine's own test suite can run one of several shares with the option --shard K/N, so CI runs it on several machines side by side."
   }
 }

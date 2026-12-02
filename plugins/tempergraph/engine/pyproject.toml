@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tempergraph"
-version = "0.7.1"
+version = "0.8.0"
 description = "Tempered rails for AI workflows: an opinionated LangGraph-based workflow engine"
 readme = "README.md"
 requires-python = ">=3.11"

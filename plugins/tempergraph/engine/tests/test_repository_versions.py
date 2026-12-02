@@ -525,7 +525,10 @@ def test_the_push_step_compares_with_the_previous_tip() -> None:
 def test_the_scope_of_the_job_is_one_line_and_the_engine_job_has_none() -> None:
     # AC 8, VER-AC12
     assert job_level_ifs(job_block("versions")) == [f"    if: {SCOPE}"]
-    assert job_level_ifs(job_block("engine")) == []
+    # The suite's jobs run on every pull request; the `engine` jobs that gather their results run even when one failed.
+    assert job_level_ifs(job_block("lint")) == []
+    assert job_level_ifs(job_block("suite")) == []
+    assert job_level_ifs(job_block("engine")) == ["    if: always()"]
 
 
 def test_pull_requests_are_not_filtered_by_branch_so_the_engine_job_runs_on_every_one() -> None:
