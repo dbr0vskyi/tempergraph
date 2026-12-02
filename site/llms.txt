@@ -1,0 +1,22 @@
+# tempergraph
+
+> Tempered rails for AI workflows. tempergraph is an open-source, LangGraph-based engine and Claude Code plugin for AI workflows you can trust: state the good outcome first, check every step with rules and an independent LLM judge, let the verdict route the run (next step, retry with findings, go back, or pause for a person), and temper the workflow over repeated runs with a self-improvement loop. Pre-release; Python 3.11+, macOS or Linux, Apache-2.0.
+
+## Start
+
+- [Home]({site}): what tempergraph is, how a step is checked, measured results, how to start
+- [Build your own workflow]({site}build-a-workflow/): authoring a workflow package, starting from what a good result is
+- [temperspec]({site}temperspec/): a delivery workflow on tempergraph, from a task's acceptance criteria through specs and a plan to tested code and a draft pull request
+- [Blog]({site}blog/): a post for every engine release, generated from the engine's change notes, and articles on measured runs ([RSS feed]({site}blog/rss.xml), every post in full)
+
+## Docs
+
+- [README](https://github.com/dbr0vskyi/tempergraph/blob/main/README.md): quick start, features, CLI, roadmap
+- [Guides](https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/README.md): getting started, running, authoring and improving workflows
+- [Design docs](https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/README.md): specs, decision records and research notes
+
+## Optional
+
+- [Source](https://github.com/dbr0vskyi/tempergraph)
+- [PyPI](https://pypi.org/project/tempergraph/): the engine and its `tempergraph` command, `python -m pip install tempergraph`
+- [Issues](https://github.com/dbr0vskyi/tempergraph/issues)

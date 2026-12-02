@@ -8,9 +8,18 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - marks the header link whose `data-key` matches the page's `tg-section` meta with `aria-current="page"`;
 - copies `site/assets/` and the shared images from the repository's `assets/` (logo, social preview, the flow
   diagram the README also shows), so the site and the README never carry two copies;
-- writes `robots.txt`, `sitemap.xml` and `.nojekyll`;
+- writes the blog: one post per engine release, generated from the engine's change notes
+  (`plugins/tempergraph/engine/src/tempergraph/data/changelog/*.json`) and dated in `site/blog/releases.json`,
+  one post per article in `site/_posts/`, the index `blog/index.html` and the full-text feed `blog/rss.xml`, all
+  laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts; every post names its
+  author from `site/blog/authors.json` (release posts the automated release-notes author) and
+  `<!-- author: KEY -->` on a page shows that author's card, with the photo when `site/assets/` holds it;
+- fills `{stat:NAME}` with a count taken from the repository at build time (see `stats()`);
+- writes `robots.txt`, `llms.txt`, `sitemap.xml` and `.nojekyll`;
 - then checks the result and exits 1 on any problem: a local link or image that resolves to no file, a `#fragment`
-  with no matching id, a placeholder left unfilled, or a stylesheet, script or image loaded from another host.
+  with no matching id, a placeholder left unfilled, a stylesheet, script or image loaded from another host, an
+  engine release with change notes and no date in `site/blog/releases.json`, or a page whose search and agent
+  metadata has fallen behind (see `seo()`).
 
 Standard library only. Preview with: python site/build.py && python -m http.server -d _site
 """
@@ -18,7 +27,10 @@ Standard library only. Preview with: python site/build.py && python -m http.serv
 from __future__ import annotations
 
 import argparse
+import datetime as dt
+import html
 import html.parser
+import json
 import re
 import shutil
 import sys
@@ -28,29 +40,403 @@ from urllib.parse import urlparse
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
 PARTIALS = SITE / "_partials"
+LAYOUTS = SITE / "_layouts"
+POSTS = SITE / "_posts"
+RELEASES = SITE / "blog" / "releases.json"
+AUTHORS = SITE / "blog" / "authors.json"
+CHANGELOG = REPO / "plugins" / "tempergraph" / "engine" / "src" / "tempergraph" / "data" / "changelog"
+HIDDEN = (PARTIALS, LAYOUTS, POSTS)
+LATEST = 3
 SHARED = ("logo.svg", "social-preview.png", "how-it-works-light.svg", "how-it-works-dark.svg")
-DEFAULT_URL = "https://dbr0vskyi.github.io/tempergraph/"
+DEFAULT_URL = "https://tempergraph.dev/"
 INCLUDE = re.compile(r"<!--\s*include:\s*([a-z0-9-]+)\s*-->")
+AUTHOR_CARD = re.compile(r"<!--\s*author:\s*([a-z0-9-]+)\s*-->")
+RELEASE_AUTHOR = "release-notes"
+DEFAULT_AUTHOR = "yevhenii"
+PYPI_FROM = (0, 7, 1)  # the first engine release published on PyPI
 SECTION = re.compile(r'<meta name="tg-section" content="([a-z0-9-]+)">')
 
 
 def pages() -> list[Path]:
-    return sorted(p for p in SITE.rglob("*.html") if PARTIALS not in p.parents)
+    return sorted(p for p in SITE.rglob("*.html") if not any(h in p.parents for h in HIDDEN))
 
 
-def render(page: Path, site_url: str) -> str:
+def render(page: Path, site_url: str, text: str | None = None) -> str:
+    """Render a page of the site; `page` is where it sits (under SITE), `text` its source when it has no file."""
     rel = page.relative_to(SITE)
     if rel.name == "404.html":
         root = urlparse(site_url).path or "/"
     else:
         root = "../" * (len(rel.parts) - 1)
-    text = page.read_text(encoding="utf-8")
+    if text is None:
+        text = page.read_text(encoding="utf-8")
     text = INCLUDE.sub(lambda m: (PARTIALS / f"{m.group(1)}.html").read_text(encoding="utf-8").rstrip("\n"), text)
     section = SECTION.search(text)
     if section:
         key = section.group(1)
         text = text.replace(f'data-key="{key}"', f'data-key="{key}" aria-current="page"', 1)
     return text.replace("{root}", root).replace("{site}", site_url)
+
+
+# Blog -------------------------------------------------------------------------------------------------------------
+
+KINDS = {  # change-note kind -> heading, in the order a release post shows them
+    "added": "New",
+    "behaviour": "Behaviour changes",
+    "tightened": "Tightened",
+    "changed": "Changed",
+    "executor": "Executors",
+}
+FRONT = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
+
+
+class Post:
+    def __init__(self, slug: str, title: str, date: dt.date, summary: str, body: str, kind: str, author: str,
+                 tags: list[str]) -> None:
+        self.slug, self.title, self.date, self.summary, self.body, self.kind = slug, title, date, summary, body, kind
+        self.author, self.tags = author, tags
+
+    @property
+    def path(self) -> str:
+        return f"blog/{self.slug}/"
+
+
+def inline(text: str) -> str:
+    """Escape a change note and turn its `code` spans into <code>."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text, quote=False))
+
+
+def plain(subject: str) -> str:
+    """A change-note subject as a heading: first letter up, `code` kept as code."""
+    return inline(subject[:1].upper() + subject[1:])
+
+
+def release_posts(problems: list[str]) -> list[Post]:
+    meta = json.loads(RELEASES.read_text(encoding="utf-8"))
+    posts = []
+    for path in sorted(CHANGELOG.glob("*.json")):
+        notes = json.loads(path.read_text(encoding="utf-8"))
+        version, entries = notes["engine_version"], notes["entries"]
+        if not entries:
+            continue
+        info = meta.get(version)
+        if not info or "date" not in info:
+            problems.append(f"blog: engine {version} has change notes and no date in {RELEASES.relative_to(REPO)}")
+            continue
+        counts = []
+        body = [f"<p>{inline(info['intro'])}</p>"] if info.get("intro") and info.get("summary") else []
+        on_pypi = tuple(int(x) for x in version.split(".")) >= PYPI_FROM
+        pypi = (f' The engine alone: <a href="https://pypi.org/project/tempergraph/{version}/">tempergraph {version} on '
+                f"PyPI</a>.") if on_pypi else ""
+        body.append(
+            '<div class="upgrade"><p><strong>Upgrade.</strong> In Claude Code, <code>tempergraph update --check</code> '
+            f"shows these notes first and <code>tempergraph update</code> applies them.{pypi}</p>"
+            + ('<pre><code>python -m pip install -U tempergraph</code></pre>' if on_pypi else "") + "</div>"
+        )
+        act = [e for e in entries if e.get("breaking") or e.get("migrate", {}).get("action", "none") != "none"]
+        if act:
+            body.append('<div class="callout"><h2>Before you upgrade</h2><ul>')
+            for e in act:
+                mig = e.get("migrate", {})
+                what = f"<strong>{html.escape(mig.get('action', 'none'))}</strong>: " if mig.get("action", "none") != "none" else ""
+                body.append(f"<li>{plain(e['subject'])}{' (breaking)' if e.get('breaking') else ''}. "
+                            f"{what}{inline(mig.get('reason', ''))}</li>")
+            body.append("</ul></div>")
+        for kind, heading in KINDS.items():
+            group = [e for e in entries if e["kind"] == kind]
+            if not group:
+                continue
+            counts.append(f"{len(group)} {heading.lower() if kind != 'added' else 'new'}")
+            body.append(f"<h2>{heading}</h2>")
+            for e in group:
+                extra = ' <span class="tag prog">breaking</span>' if e.get("breaking") else ""
+                body.append(f"<h3>{plain(e['subject'])}{extra}</h3>")
+                body.append(f"<p>{inline(e['note'])}</p>")
+                mig = e.get("migrate", {})
+                if mig.get("action", "none") == "none":
+                    you = "Nothing to do" + (f": {inline(mig['reason'])}" if mig.get("reason") else "") + "."
+                else:
+                    reason = f": {inline(mig['reason'])}" if mig.get("reason") else ""
+                    you = f"<strong>{html.escape(mig['action'])}</strong>{reason}."
+                body.append(f'<p class="for-you"><span>For you</span> {you}</p>')
+        unknown = sorted({e["kind"] for e in entries} - set(KINDS))
+        if unknown:
+            problems.append(f"blog: engine {version} has change-note kinds the blog does not show: {unknown}")
+        body.append(
+            f'<p class="note">Written by the site build from the engine\'s change notes, the same notes the engine '
+            f'reads itself. Source: <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/'
+            f'{path.relative_to(REPO).as_posix()}">{path.name}</a>.</p>'
+        )
+        title = f"tempergraph {version}" + (f": {info['title'][0].upper()}{info['title'][1:]}" if info.get("title") else "")
+        summary = info.get("summary") or info.get("intro") or f"Engine {version}: " + ", ".join(counts) + "."
+        posts.append(Post(f"release-{version.replace('.', '-')}", title, dt.date.fromisoformat(info["date"]),
+                          summary, "\n".join(body), "Release", RELEASE_AUTHOR, ["release"]))
+    return posts
+
+
+def article_posts(problems: list[str]) -> list[Post]:
+    posts = []
+    for path in sorted(POSTS.glob("*.html")):
+        text = path.read_text(encoding="utf-8")
+        front = FRONT.match(text)
+        if not front:
+            problems.append(f"blog: {path.relative_to(REPO)} starts with no <!-- title/date/summary --> block")
+            continue
+        fields = dict(line.split(": ", 1) for line in front.group(1).splitlines() if ": " in line)
+        missing = [k for k in ("title", "date", "summary") if k not in fields]
+        if missing:
+            problems.append(f"blog: {path.relative_to(REPO)} lacks {', '.join(missing)}")
+            continue
+        tags = [x.strip() for x in fields.get("tags", "").split(",") if x.strip()]
+        posts.append(Post(path.stem, fields["title"], dt.date.fromisoformat(fields["date"]), fields["summary"],
+                          text[front.end():].strip(), "Article", fields.get("author", DEFAULT_AUTHOR), tags))
+    return posts
+
+
+def human(date: dt.date) -> str:
+    return f"{date.day} {date:%B %Y}"
+
+
+def fill(layout: str, values: dict[str, str]) -> str:
+    text = (LAYOUTS / layout).read_text(encoding="utf-8")
+    for key, value in values.items():
+        text = text.replace("{{" + key + "}}", value)
+    return text
+
+
+def authors() -> dict[str, dict]:
+    return json.loads(AUTHORS.read_text(encoding="utf-8"))
+
+
+def avatar(key: str, size: int) -> str:
+    """The author's photo when `site/assets/` holds it, else a disc with their initials (or the logo for a bot)."""
+    a = authors()[key]
+    cls = f'avatar{" bot" if a.get("automated") else ""}'
+    if a.get("photo") and (SITE / a["photo"]).exists():
+        return (f'<img class="{cls}" src="{{root}}{a["photo"]}" alt="{html.escape(a["name"])}" width="{size}" '
+                f'height="{size}" loading="lazy">')
+    if a.get("automated"):
+        return f'<img class="{cls}" src="{{root}}assets/logo.svg" alt="" width="{size}" height="{size}">'
+    initials = "".join(w[0] for w in a["name"].split()[:2])
+    return f'<span class="{cls}" style="width:{size}px;height:{size}px" aria-hidden="true">{initials}</span>'
+
+
+def byline(p: Post, size: int = 40) -> str:
+    a = authors()[p.author]
+    name = html.escape(a["name"])
+    if a.get("url"):
+        name = f'<a href="{a["url"]}" rel="author">{name}</a>'
+    badge = ' <span class="tag auto">automated</span>' if a.get("automated") else ""
+    return (f'<div class="byline">{avatar(p.author, size)}<div><span class="by-name"><strong>{name}</strong>{badge}'
+            f'</span><span class="by-role">{html.escape(a["role"])}</span></div></div>')
+
+
+def author_card(key: str) -> str:
+    """The author block a page asks for with <!-- author: KEY -->: photo, name, role and links."""
+    a = authors()[key]
+    links = " · ".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in a.get("links", {}).items())
+    return (f'<div class="author-card">{avatar(key, 72)}<div><strong>{html.escape(a["name"])}</strong>'
+            f'<span>{"<br>".join(html.escape(x) for x in a.get("bio", a["role"]).split(" · "))}</span>'
+            + (f'<span class="author-links">{links}</span>' if links else "") + "</div></div>")
+
+
+def minutes(p: Post) -> int:
+    return max(1, round(len(re.sub(r"<[^>]+>", " ", p.body).split()) / 220))
+
+
+def row(p: Post) -> str:
+    kind = p.kind.lower()
+    who = authors()[p.author]["name"]
+    return (
+        f'<li class="post-row" data-post-kind="{kind}"><a href="{{root}}{p.path}index.html">'
+        f'<time datetime="{p.date.isoformat()}">{p.date:%b} {p.date.day}</time>'
+        f'<span class="post-body"><span class="post-meta"><span class="tag {kind}">{p.kind}</span> {html.escape(who)}'
+        f" · {minutes(p)} min read</span><strong>{html.escape(p.title)}</strong><span>{html.escape(p.summary)}</span>"
+        "</span></a></li>"
+    )
+
+
+def post_list(posts: list[Post]) -> str:
+    return '<ul class="post-list">\n' + "\n".join(row(p) for p in posts) + "\n</ul>"
+
+
+def blog_index(posts: list[Post]) -> str:
+    """The latest post as a featured card, a filter by kind (shown by the script), then every post by year."""
+    parts = []
+    if posts:
+        p = posts[0]
+        parts.append(
+            f'<a class="featured" href="{{root}}{p.path}index.html"><span class="post-meta">Latest · '
+            f'<span class="tag {p.kind.lower()}">{p.kind}</span> · <time datetime="{p.date.isoformat()}">'
+            f"{human(p.date)}</time></span><strong>{html.escape(p.title)}</strong>"
+            f"<span>{html.escape(p.summary)}</span><span class=\"more\">Read the post →</span></a>"
+        )
+    kinds = sorted({p.kind for p in posts})
+    buttons = [f'<button type="button" data-kind="all" aria-pressed="true">Everything <span>{len(posts)}</span></button>']
+    for k in kinds:
+        n = sum(1 for p in posts if p.kind == k)
+        buttons.append(f'<button type="button" data-kind="{k.lower()}" aria-pressed="false">{k}s <span>{n}</span></button>')
+    parts.append('<div class="post-filter" role="group" aria-label="Show posts" hidden>' + "".join(buttons) + "</div>")
+    for year in sorted({p.date.year for p in posts}, reverse=True):
+        parts.append(f'<div class="post-year"><h2>{year}</h2>{post_list([p for p in posts if p.date.year == year])}</div>')
+    return "\n".join(parts)
+
+
+def anchors(body: str) -> tuple[str, list[tuple[str, str]]]:
+    """Give each <h2> of a post an id; return the body and the (id, text) pairs for its table of contents."""
+    toc: list[tuple[str, str]] = []
+
+    def name(m: re.Match[str]) -> str:
+        text = re.sub(r"<[^>]+>", "", m.group(1))
+        slug = re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "section"
+        while slug in (s for s, _ in toc):
+            slug += "-2"
+        toc.append((slug, html.escape(html.unescape(text))))
+        return f'<h2 id="{slug}">{m.group(1)}</h2>'
+
+    return re.sub(r"<h2>(.*?)</h2>", name, body), toc
+
+
+def neighbour(p: Post | None, label: str) -> str:
+    if p is None:
+        return "<span></span>"
+    return f'<a href="{{root}}{p.path}index.html"><span>{label}</span>{html.escape(p.title)}</a>'
+
+
+def author_ld(key: str, site_url: str) -> str:
+    a = authors()[key]
+    if a.get("automated"):
+        return json.dumps({"@type": "Organization", "name": "tempergraph", "url": site_url})
+    return json.dumps({"@type": "Person", "name": a["name"], "url": a.get("url", site_url)})
+
+
+def blog(out: Path, site_url: str) -> tuple[list[Post], list[str]]:
+    problems: list[str] = []
+    posts = sorted(release_posts(problems) + article_posts(problems), key=lambda p: (p.date, p.kind == "Article"),
+                   reverse=True)
+    known = authors()
+    for p in posts:
+        if p.author not in known:
+            problems.append(f"blog: {p.slug} names author {p.author!r}, not in {AUTHORS.relative_to(REPO)}")
+            p.author = DEFAULT_AUTHOR
+    for i, p in enumerate(posts):
+        body, toc = anchors(p.body)
+        nav = ""
+        if len(toc) >= 3:
+            nav = ('<nav class="toc" aria-label="On this page"><strong>On this page</strong><ol>'
+                   + "".join(f'<li><a href="#{s}">{t}</a></li>' for s, t in toc) + "</ol></nav>")
+        tags = "".join(f'<span class="tag">{html.escape(x)}</span>' for x in p.tags)
+        values = {"title": html.escape(p.title), "summary": html.escape(p.summary), "date": p.date.isoformat(),
+                  "date_human": human(p.date), "kind": p.kind, "slug": p.slug, "body": body, "toc": nav,
+                  "byline": byline(p), "minutes": str(minutes(p)), "tags": tags,
+                  "author_ld": author_ld(p.author, site_url),
+                  "newer": neighbour(posts[i - 1] if i else None, "Newer"),
+                  "older": neighbour(posts[i + 1] if i + 1 < len(posts) else None, "Older")}
+        page = SITE / p.path / "index.html"
+        dest = out / p.path / "index.html"
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text(render(page, site_url, fill("post.html", values)), encoding="utf-8")
+    page = SITE / "blog" / "index.html"
+    (out / "blog").mkdir(parents=True, exist_ok=True)
+    (out / "blog" / "index.html").write_text(render(page, site_url, fill("blog.html", {"posts": blog_index(posts)})),
+                                             encoding="utf-8")
+    (out / "blog" / "rss.xml").write_text(feed(posts, site_url), encoding="utf-8")
+    return posts, problems
+
+
+def feed(posts: list[Post], site_url: str) -> str:
+    """RSS 2.0 with every post in full; links in a body are made absolute, since a reader shows it off the site."""
+    items = []
+    for p in posts:
+        body = render(SITE / p.path / "index.html", site_url, p.body)
+        body = re.sub(r'(href|src)="(?!https?:|mailto:|#)((?:\.\./)*)', rf'\1="{site_url}', body)
+        when = dt.datetime.combine(p.date, dt.time(12, 0), tzinfo=dt.UTC)
+        items.append(
+            "  <item>\n"
+            f"    <title>{html.escape(p.title)}</title>\n"
+            f"    <link>{site_url}{p.path}</link>\n"
+            f'    <guid isPermaLink="true">{site_url}{p.path}</guid>\n'
+            f"    <pubDate>{when:%a, %d %b %Y %H:%M:%S} +0000</pubDate>\n"
+            f"    <category>{p.kind}</category>\n"
+            f"    <dc:creator>{html.escape(authors()[p.author]['name'])}</dc:creator>\n"
+            f"    <description>{html.escape(p.summary)}</description>\n"
+            f"    <content:encoded><![CDATA[{body.replace(']]>', ']]]]><![CDATA[>')}]]></content:encoded>\n"
+            "  </item>"
+        )
+    newest = posts[0].date if posts else dt.date.today()
+    built = dt.datetime.combine(newest, dt.time(12, 0), tzinfo=dt.UTC)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">\n'
+        "<channel>\n"
+        "  <title>tempergraph blog</title>\n"
+        f"  <link>{site_url}blog/</link>\n"
+        f'  <atom:link href="{site_url}blog/rss.xml" rel="self" type="application/rss+xml"/>\n'
+        "  <description>Engine releases and articles from tempergraph, tempered rails for AI workflows.</description>\n"
+        "  <language>en</language>\n"
+        f"  <lastBuildDate>{built:%a, %d %b %Y %H:%M:%S} +0000</lastBuildDate>\n"
+        + "\n".join(items) + "\n</channel>\n</rss>\n"
+    )
+
+
+def stats() -> dict[str, str]:
+    """Counts the home page shows, taken from the repository so they never go stale."""
+    plugins = REPO / "plugins"
+    tests = sum(len(re.findall(r"^\s*(?:async )?def test_", p.read_text(encoding="utf-8"), re.M))
+                for p in plugins.rglob("test_*.py") if "tests" in p.parts and not any("fixture" in x for x in p.parts))
+    releases = sum(1 for p in CHANGELOG.glob("*.json") if json.loads(p.read_text(encoding="utf-8"))["entries"])
+    engine = json.loads((CHANGELOG.parent / "release.json").read_text(encoding="utf-8"))["engine_version"]
+    return {
+        "engine": engine,
+        "releases": str(releases),
+        "specs": str(sum(1 for _ in plugins.glob("*/docs/specs/*.spec.md"))),
+        "adrs": str(sum(1 for _ in plugins.glob("*/docs/adr/*.adr.md"))),
+        "tests": f"{tests:,}",
+        "packages": str(sum(1 for _ in plugins.glob("*/tempergraph.json"))),
+    }
+
+
+def fill_page(text: str, posts: list[Post], counts: dict[str, str]) -> str:
+    text = text.replace("<!-- blog: latest -->", post_list(posts[:LATEST]))
+    text = AUTHOR_CARD.sub(lambda m: author_card(m.group(1)), text)
+    return re.sub(r"\{stat:([a-z]+)\}", lambda m: counts.get(m.group(1), m.group(0)), text)
+
+
+def meta(text: str, attr: str, name: str) -> str | None:
+    m = re.search(rf'<meta {attr}="{re.escape(name)}" content="([^"]*)">', text)
+    return m.group(1) if m else None
+
+
+def seo(out: Path, site_url: str) -> list[str]:
+    """What search engines and AI agents read must keep up with the pages.
+
+    Every indexable page has a title, a description, a canonical URL that is its own address, and Open Graph
+    title, description and URL matching it; every page outside the blog's posts is listed in llms.txt (the
+    blog index stands for its posts). The sitemap and the feed are generated, so they cannot fall behind.
+    """
+    problems = []
+    llms = (out / "llms.txt").read_text(encoding="utf-8")
+    for page in sorted(out.rglob("*.html")):
+        rel = page.relative_to(out).as_posix()
+        text = page.read_text(encoding="utf-8")
+        if 'name="robots" content="noindex"' in text:
+            continue
+        url = site_url + rel.removesuffix("index.html")
+        canonical = re.search(r'<link rel="canonical" href="([^"]*)">', text)
+        if not re.search(r"<title>[^<]+</title>", text):
+            problems.append(f"{rel}: no <title>")
+        if not meta(text, "name", "description"):
+            problems.append(f"{rel}: no meta description")
+        if not canonical or canonical.group(1) != url:
+            problems.append(f"{rel}: canonical is {canonical.group(1) if canonical else None!r}, not {url!r}")
+        for prop in ("og:title", "og:description"):
+            if not meta(text, "property", prop):
+                problems.append(f"{rel}: no {prop}")
+        if meta(text, "property", "og:url") != url:
+            problems.append(f"{rel}: og:url is not {url!r}")
+        if (not rel.startswith("blog/") or rel == "blog/index.html") and f"({url})" not in llms:
+            problems.append(f"{rel}: not listed in llms.txt as ({url})")
+    return problems
 
 
 class Refs(html.parser.HTMLParser):
@@ -77,7 +463,7 @@ def check(out: Path, site_url: str) -> list[str]:
         text = page.read_text(encoding="utf-8")
         refs.feed(text)
         parsed[page] = refs
-        for left in ("{root}", "{site}", "<!-- include"):
+        for left in ("{root}", "{site}", "<!-- include", "<!-- blog:", "<!-- author:", "{stat:", "{{"):
             if left in text:
                 problems.append(f"{page.relative_to(out)}: unfilled placeholder {left!r}")
     base = urlparse(site_url).path or "/"
@@ -119,18 +505,22 @@ def build(out: Path, site_url: str) -> list[str]:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
+    posts, problems = blog(out, site_url)
+    counts = stats()
     for page in pages():
         dest = out / page.relative_to(SITE)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(render(page, site_url), encoding="utf-8")
+        text = fill_page(page.read_text(encoding="utf-8"), posts, counts)
+        dest.write_text(render(page, site_url, text), encoding="utf-8")
     shutil.copytree(SITE / "assets", out / "assets")
     for name in SHARED:
         shutil.copy2(REPO / "assets" / name, out / "assets" / name)
-    (out / "robots.txt").write_text((SITE / "robots.txt").read_text(encoding="utf-8").replace("{site}", site_url), encoding="utf-8")
+    for name in ("robots.txt", "llms.txt"):
+        (out / name).write_text((SITE / name).read_text(encoding="utf-8").replace("{site}", site_url), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     urls = []
-    for page in pages():
-        rel = page.relative_to(SITE).as_posix()
+    for page in sorted(out.rglob("*.html")):
+        rel = page.relative_to(out).as_posix()
         if rel == "404.html":
             continue
         urls.append(site_url + rel.removesuffix("index.html"))
@@ -139,7 +529,7 @@ def build(out: Path, site_url: str) -> list[str]:
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{rows}\n</urlset>\n',
         encoding="utf-8",
     )
-    return check(out.resolve(), site_url)
+    return problems + check(out.resolve(), site_url) + seo(out, site_url)
 
 
 def main() -> int:
@@ -152,7 +542,7 @@ def main() -> int:
         print(f"site: {p}", file=sys.stderr)
     if problems:
         return 1
-    print(f"site: built {len(pages())} pages into {args.out}")
+    print(f"site: built {sum(1 for _ in args.out.rglob('*.html'))} pages into {args.out}")
     return 0
 
 

@@ -1,4 +1,4 @@
-"""How the engine's own suite is spread over processes (TST-B1, TST-B2, TST-B3, TST-B6).
+"""How the engine's own suite is spread over processes and machines (TST-B1, TST-B2, TST-B3, TST-B6, TST-B21).
 
 Each test starts a nested `python -m pytest` with the engine folder as working directory and the project's own
 configuration over a small generated module of twelve trivial tests. The nested runs carry the guard variable
@@ -79,3 +79,32 @@ def test_the_dev_extra_lists_the_runner() -> None:  # TST-AC8, AC 1
     data = tomllib.loads((ENGINE_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     dev = data["project"]["optional-dependencies"]["dev"]
     assert any(re.match(r"pytest-xdist\b", dep) for dep in dev), dev
+
+
+def _passed_names(output: str) -> list[str]:
+    """The tests a verbose run passed: `x.py::test_t3 PASSED` in one process, `PASSED x.py::test_t3` on workers."""
+    pairs = re.findall(r"::(test_t\d+) PASSED|PASSED \S*::(test_t\d+)", output)
+    return [a or b for a, b in pairs]
+
+
+@pytest.mark.parametrize("workers", ["0", "2"])
+def test_the_shares_run_every_test_once(twelve: Path, workers: str) -> None:  # TST-AC33
+    if is_nested():
+        return
+    seen: list[str] = []
+    for k in (1, 2, 3):
+        run = nested_pytest("-n", workers, "--shard", f"{k}/3", VERBOSE, str(twelve), scratch=True)
+        assert run.returncode == 0, run.stdout + run.stderr
+        counts = outcome_counts(run.stdout)
+        assert counts.get("passed") == TWELVE // 3 and not counts.keys() - {"passed", "deselected"}, run.stdout
+        seen += _passed_names(run.stdout)
+    assert sorted(seen) == sorted(f"test_t{i}" for i in range(TWELVE))  # each test in exactly one share
+
+
+@pytest.mark.parametrize("value", ["0/3", "4/3", "2", "a/b", "1/0"])
+def test_a_shard_outside_its_range_is_refused(twelve: Path, value: str) -> None:  # TST-AC34
+    if is_nested():
+        return
+    run = nested_pytest("--shard", value, "--collect-only", "-q", str(twelve), scratch=True)
+    assert run.returncode == 4, run.stdout + run.stderr
+    assert "--shard takes K/N" in run.stdout + run.stderr

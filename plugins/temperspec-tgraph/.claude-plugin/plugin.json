@@ -6,6 +6,9 @@
     "name": "Yevhenii Dubrovskyi"
   },
   "license": "Apache-2.0",
+  "homepage": "https://tempergraph.dev/temperspec/",
+  "repository": "https://github.com/dbr0vskyi/tempergraph",
+  "keywords": ["tempergraph", "spec-driven-development", "sdd", "tdd", "pull-request", "ai-coding"],
   "dependencies": [
     "tempergraph"
   ]

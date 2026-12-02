@@ -1,0 +1,34 @@
+<!--
+title: 731 verdicts: what the gates settled in 21 real runs
+date: 2026-12-02
+tags: measured, runs, gates
+summary: Twenty-one runs of a delivery workflow on one Raspberry Pi 5 produced 731 gate verdicts. 697 of them were settled inside the run, without a person. Here is what the records show, and what they don't show yet.
+-->
+<p>tempergraph's core claim is that a gate, a script check plus an independent judge with a rule deciding the result, can settle most of what goes wrong in an AI workflow without asking a person. Claims are cheap, so we measured it. From 25 to 27 November 2026, the temperspec delivery workflow ran 21 times on this repository's own issues, up to three at once, on a single 4-core, 16 GB Raspberry Pi 5. One orchestrating agent answered the pauses. Every number below comes from the records those runs left, and those records are public.</p>
+
+<h2>The verdicts</h2>
+<p>A gate follows every step. Its check is a script, and when the script fails the judge never runs, so no model money is spent on work that is already known to be wrong. The judge sees the result and its references but never the step's reasoning, and it cannot edit the work. A rule, not a model, turns the judge's findings into one of four verdicts.</p>
+<ul class="bars" aria-label="Gate verdicts in 21 runs">
+  <li><span class="lab">proceed</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">535</span></li>
+  <li><span class="lab">retry</span><span class="track"><span class="fill" style="width:26.7%"></span></span><span class="val">143</span></li>
+  <li><span class="lab">back</span><span class="track"><span class="fill" style="width:3.6%"></span></span><span class="val">19</span></li>
+  <li><span class="lab">pause a person</span><span class="track"><span class="fill" style="width:6.4%"></span></span><span class="val">34</span></li>
+</ul>
+<p>535 steps passed on the first verdict. 143 times a step was retried with the findings that failed it, and 19 times the run went back to an earlier step because the problem started there. That adds up to <strong>697 of 731 verdicts settled inside the run</strong>, with nobody watching. 34 verdicts handed the decision up.</p>
+
+<h2>The pauses</h2>
+<p>In all, the batch paused 53 times, and the orchestrating agent answered all 53, with a median wait of 61 seconds. Each answer is recorded with the decision, the reason and who made it, so a person can audit afterwards what was decided on their behalf.</p>
+
+<h2>Where the money went</h2>
+<p>The executor reported $404.24 at list price for all 21 runs, and the median run cost $18.11. Every one of the 1,016 agent sessions carries its own cost and time, which shows where to look first:</p>
+<ul>
+  <li><strong>42% of spend</strong> went to discovery, the step that reads the code and writes the specs.</li>
+  <li><strong>13% of spend</strong> went to judges, the whole independent grading layer.</li>
+  <li><strong>61% of session time</strong> was spent in the code step, waiting on the test suite.</li>
+</ul>
+<p>Independent grading costs about an eighth of the bill, so it isn't the expensive part. Reading the codebase is, and most of the waiting is on tests.</p>
+
+<h2>What the records don't show yet</h2>
+<p>Only 1 of the 21 runs finished without any answer at all. The orchestrating agent kept the others moving, which is supervision, not autonomy. The self-improvement loop has not closed the circle on these runs: no proposal or trial has run on them yet. And Claude Code is still the only executor built; the others are specified. Those are the next things to measure.</p>
+
+<p class="note">Sources: the <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats/machines/pi5-a">dbr0vskyi/stats</a> branch, <code>machines/pi5-a</code>: <code>stats/2026-11.jsonl</code> (80 run segments of the 21 threads), <code>stats/sessions/2026-11.jsonl</code> (1,016 session rows) and the project's <code>ledger.jsonl</code> (53 intervention rows). Reported cost is what the executor reported, at list price; the orchestrating agent's own sessions are not included. The same figures are on the <a href="{root}index.html#measured">home page</a>.</p>
