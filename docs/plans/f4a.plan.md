@@ -1,7 +1,7 @@
 ---
 task: f4a
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/loop-filing-state.spec.md, plugins/tempergraph/docs/specs/cause-prebinding.spec.md, plugins/tempergraph/docs/specs/loop-issue-cap.spec.md, plugins/tempergraph/docs/specs/loop-issues.spec.md]
 ---
 
