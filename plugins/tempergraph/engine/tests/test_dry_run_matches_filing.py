@@ -54,7 +54,7 @@ def _open_loop_issue(host: Sent, root: Path) -> None:
 
 
 def _person_issue(host: Sent, root: Path) -> None:
-    _person(host, f"bug: {CAUSE}", "it is slow")  # the one open issue of a person that names the cause (PBD-B4)
+    _person(host, f"bug: {CAUSE}", f"it is slow\ntempergraph:bind=demo/{CAUSE}")  # the one open issue that holds the bind line (PBD-B4)
 
 
 def _comment_bound(host: Sent, root: Path) -> None:
@@ -124,7 +124,7 @@ def _drafts(root: Path) -> list[dict[str, Any]]:
 
 @pytest.mark.parametrize("name", list(CASES))
 def test_lfs_ac14_a_dry_run_records_what_a_filing_of_the_same_findings_publishes(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:  # LFS-AC9, LFS-AC10, LFS-AC14, ICAP-AC11
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:  # LFS-AC9, LFS-AC10, LFS-AC14, ICAP-AC11, PBD-AC8
     _, _, dry_op, real_op = CASES[name]
     dry, real, dry_host, real_host, dry_root, real_root = _both(tmp_path, monkeypatch, name)
     bound = [r for r in real if r["op"] == "prebound"]  # PBD-B5: the filing's own record of a pre-bind

@@ -13,6 +13,7 @@ import pytest
 
 from tempergraph.improve import bindings, filing, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHostError, GhCodeHost, MemoryCodeHost
+from tempergraph.store.layout import run_dir
 
 from .test_cause_bindings_run import CANARY, DAY, rows_of, run_one, seed
 from .test_cause_bindings_run import REPO as TEAM
@@ -252,10 +253,10 @@ def _ops(results: Sequence[dict[str, Any]]) -> list[str]:
     return [str(r["op"]) for r in results]
 
 
-def test_pbd_ac4_one_candidate_by_token_gets_the_comment_and_no_issue_opens(
+def test_pbd_ac4_one_candidate_by_line_gets_the_comment_and_no_issue_opens(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
-    n = _person(host, f"bug: slow_step {CANARY}", "it is slow", kind="bot")
+    n = _person(host, f"bug: slow_step {CANARY}", "it is slow\ntempergraph:bind=demo/slow_step", kind="bot")
     results, root = run_one(tmp_path, monkeypatch, host, ticket={"request_text": CANARY})
     assert _ops(results) == ["prebound", "commented"] and len(host.issues) == 1
     (c,) = host.comments
@@ -325,13 +326,13 @@ def test_pbd_ac4_a_muted_cause_and_a_failed_loop_read_comment_on_no_candidate(
 
 def test_pbd_ac6_a_prebind_leaves_one_record_with_ids_and_no_text(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # PBD-AC6: a cause sent by its token leaves one `prebound` record, ids only.
+    # PBD-AC6: a cause sent by its line leaves one `prebound` record, ids only.
     host = MemoryCodeHost()
-    n = _person(host, f"slow_step {CANARY}", CANARY)
+    n = _person(host, f"slow_step {CANARY}", f"{CANARY}\ntempergraph:bind=demo/slow_step")
     _, root = run_one(tmp_path, monkeypatch, host)
     (row,) = rows_of(root, 1, "prebound")
     assert row["cause_key"] == filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step"})
-    assert row["number"] == n and row["rule"] == "token" and row["repo"] == TEAM
+    assert row["number"] == n and row["rule"] == "line" and row["repo"] == TEAM
     assert set(row) <= {"ts", "kind", "op", "cause_key", "repo", "number", "rule"} and CANARY not in json.dumps(row)
 
 
@@ -347,15 +348,16 @@ def test_pbd_ac6_a_prebind_by_line_is_recorded_with_its_rule(tmp_path: Path, mon
 def test_pbd_ac6_a_pre_bind_is_not_remembered_a_second_candidate_or_a_close_opens_an_issue(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # PBD-AC6: nothing remembers the pre-bind; a second candidate or a close opens a new issue.
+    bind = "tempergraph:bind=demo/slow_step"
     host = MemoryCodeHost()
-    _person(host, "slow_step")
+    _person(host, "slow_step", bind)
     first, _ = run_one(tmp_path, monkeypatch, host, 1)
     assert _ops(first) == ["prebound", "commented"]
-    _person(host, "slow_step too")
+    _person(host, "slow_step too", bind)
     second, _ = run_one(tmp_path, monkeypatch, host, 2, day=DAY + timedelta(days=1))
     assert _ops(second) == ["filed"] and second[0]["related"] == [1, 2] and len(host.comments) == 1
     host2 = MemoryCodeHost()
-    _person(host2, "slow_step")
+    _person(host2, "slow_step", bind)
     run_one(tmp_path / "b", monkeypatch, host2, 1)
     host2.close(TEAM, 1, "completed", "2026-06-15T00:00:00Z")
     third, _ = run_one(tmp_path / "b", monkeypatch, host2, 2, day=DAY + timedelta(days=1))
@@ -368,7 +370,7 @@ def test_pbd_ac6_a_pre_bind_is_not_remembered_a_second_candidate_or_a_close_open
 def test_pbd_ac5_two_causes_prebound_to_one_issue_leave_one_comment_and_one_capped_record(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
-    n = _person(host, "slow_step and other_step")
+    n = _person(host, "slow_step and other_step", "tempergraph:bind=demo/slow_step\ntempergraph:bind=demo/other_step")
     first, root = run_one(tmp_path, monkeypatch, host, 1)
     second, _ = run_one(tmp_path, monkeypatch, host, 2, causes=("other_step",))
     assert _ops(first) == ["prebound", "commented"] and _ops(second) == ["prebound", "comment_capped"]
@@ -381,7 +383,7 @@ def test_pbd_ac5_two_causes_prebound_to_one_issue_leave_one_comment_and_one_capp
 def test_pbd_ac5_a_refused_comment_waits_in_the_outbox_and_is_sent_with_the_next_filing(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = Spy(refuse_comments=True)
-    n = _person(host, "slow_step")
+    n = _person(host, "slow_step", "tempergraph:bind=demo/slow_step")
     results, root = run_one(tmp_path, monkeypatch, host)
     assert _ops(results) == ["prebound", "queued"] and not host.comments
     (entry,) = [json.loads(ln) for ln in (root / "filing-outbox.jsonl").read_text().splitlines()]
@@ -437,9 +439,22 @@ def test_pbd_ac7_a_list_read_failing_twice_files_with_the_note_and_no_comment(
 
 def test_pbd_ac7_a_list_read_failing_once_is_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost(fail_open_issues=1)
-    n = _person(host, "slow_step")
+    n = _person(host, "slow_step", "tempergraph:bind=demo/slow_step")
     results, _ = run_one(tmp_path, monkeypatch, host)
     assert _ops(results) == ["prebound", "commented"] and host.comments[0]["number"] == n
+
+
+def test_pbd_ac7_one_candidate_by_token_gets_no_comment_and_is_listed(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    _person(host, "slow_step seen", "it is slow")
+    results, root = run_one(tmp_path, monkeypatch, host)
+    assert _ops(results) == ["filed"] and results[0]["related"] == [1]
+    assert not host.comments and not rows_of(root, 1, "prebound")
+    text = host.issues[-1]["body"]
+    assert text.split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].split() == ["-", "#1"]
+    (issue_filed,) = rows_of(root, 1, kind="issue_filed")
+    assert issue_filed["related"] == [1]
 
 
 def test_pbd_ac7_a_comment_read_failing_twice_files_with_the_note(
@@ -506,7 +521,7 @@ def test_pbd_ac8_a_dry_run_reads_the_lists_and_comments_and_writes_nothing(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = Recorder()
     n = _person(host, "slow_step", "x")
-    host.add_comment(TEAM, n, "hello", "person", "2026-01-01T00:00:00Z")
+    host.add_comment(TEAM, n, "tempergraph:bind=demo/slow_step", "person", "2026-01-01T00:00:00Z")
     host.calls.clear()
     results, root = run_one(tmp_path, monkeypatch, host, ticket=DRY)
     assert _ops(results) == ["would_bind"]
@@ -514,15 +529,29 @@ def test_pbd_ac8_a_dry_run_reads_the_lists_and_comments_and_writes_nothing(
     assert host.calls == ["loop_open", "loop_closed", "open_issues", f"comments_{n}"]
     assert len(host.issues) == 1 and not host.comments  # ICAP-AC11: no create to count
     (row,) = results
-    assert row["number"] == n and row["rule"] == "token" and row["repo"] == TEAM
+    assert row["number"] == n and row["rule"] == "line" and row["repo"] == TEAM
     assert row["cause_key"] == filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step"})
     assert set(row) == {"op", "cause_key", "repo", "number", "rule", "draft"}
     assert not rows_of(root, 1, "prebound")
 
 
+def test_pbd_ac8_one_candidate_by_token_is_a_would_file_that_lists_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = Recorder()
+    _person(host, "slow_step seen", "it is slow")
+    host.calls.clear()
+    results, root = run_one(tmp_path, monkeypatch, host, ticket=DRY)
+    assert _ops(results) == ["would_file"] and "comment" not in host.calls and "create" not in host.calls
+    (row,) = results
+    draft = json.loads((run_dir(root, "demo", "F-1") / row["draft"]).read_text(encoding="utf-8"))
+    assert draft["op"] == "create"
+    assert draft["body"].split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].split() == ["-", "#1"]
+    assert len(host.issues) == 1 and not host.comments
+
+
 def test_pbd_ac8_every_other_group_gives_would_file_records(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = Recorder()
-    _person(host, "slow_step")
+    _person(host, "slow_step", "tempergraph:bind=demo/slow_step")
     _person(host, "other_step")
     _person(host, "other_step again")
     host.calls.clear()
@@ -582,8 +611,8 @@ def test_pbd_ac8_a_host_with_no_open_issues_read_gives_would_file(
 
 def test_pbd_ac9_the_replay_over_four_issues_and_four_groups(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
-    one = _person(host, "criterion c1", "the criterion c1 is unmet")
-    two = _person(host, "no_change seen", "")
+    one = _person(host, "criterion c1", "the criterion c1 is unmet\ntempergraph:bind=demo/judge_blocked")
+    two = _person(host, "no_change seen", "tempergraph:bind=demo/no_change")
     _person(host, "something else", "nothing to match")
     _person(host, "listing", "check_fail timeout refused")
     causes = ("judge_blocked:c1", "no_change", "tool_repeat", "check_fail")

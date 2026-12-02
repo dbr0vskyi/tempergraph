@@ -950,10 +950,10 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             found = prebinding.candidates(others, f, read_comments)
             if found.failed:
                 note = f"{note} prebind_search_failed" if note else "prebind_search_failed"
-            elif len(found.issues) == 1 and found.rule is not None:
+            elif len(found.issues) == 1 and found.rule == "line":  # PBD-B4: only a candidate by line is bound
                 prebound = (int(found.issues[0]["number"]), found.rule)
                 match = found.issues[0]
-            else:
+            else:  # PBD-B7: candidates by token, or several by line, are listed in the new issue and written on never
                 related = found.numbers
     if prebound is not None and not dry_run:  # PBD-B5: one record, written also when the comment is capped or queued
         results.append({"op": "prebound", "cause_key": key, "repo": repo, "number": prebound[0], "rule": prebound[1]})
