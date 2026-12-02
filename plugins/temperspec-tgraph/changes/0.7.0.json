@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "entries": [
+    {
+      "id": "E0.7.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code prompt and gate hold for a command the preview leaves to the gate",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a prompt and checks of the package; no declaration, setting or stored document changes"},
+      "proof": [],
+      "note": "The code prompt says that a command the preview reports as left to the gate is run by the gate after the session, is not waited for or previewed again, and that its failure comes back as the gate's finding; the preview reports a left or killed run as a maybe finding, and the gate keeps fail (`ts-code-left`, `ts-code-leftrun`, `ts-code-previewed` reworded)."
+    }
+  ]
+}

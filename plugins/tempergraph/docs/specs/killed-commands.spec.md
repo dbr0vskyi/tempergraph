@@ -8,6 +8,7 @@ A command that a gate's check runs can pass its time limit and be killed at it. 
 
 - `budgets-and-failures.spec.md`: the visit a counter belongs to (BUD-B3); counters (BUD-B8); a check FAIL marked environmental escalates at once (BUD-B11)
 - `check-contract-and-command-runs.spec.md`: command runs and their limit (CHK-B12); reuse of runs by key (CHK-B13, CHK-B20); what a check returns (CHK-B14); the check worker's limit (CHK-B16); the check preview (CHK-B17); a run at the base (CHK-B18)
+- `commands-left-to-the-gate.spec.md`: what the check preview prints for a command it killed at its limit (LTG-B5)
 - `gate-and-human.spec.md`: the payload of a pause (HUM-B2); decisions (HUM-B12); refused decisions (HUM-B13); the blockers of an environmental escalation (HUM-B21)
 - `run-detail-document.spec.md`: the pause block and its lines (RDD-B22, RDD-B24)
 - `run-events.spec.md`: the `check`, `pause` and `budget` records (EVT-B12, EVT-B13)
@@ -20,6 +21,7 @@ A command that a gate's check runs can pass its time limit and be killed at it. 
 - Which counter a failure spends, and what an environmental check FAIL spends: `budgets-and-failures.spec.md`
 - What `proceed`, `back:<unit>` and `stop` do at an escalation, and the blockers of an environmental escalation: `gate-and-human.spec.md`
 - A script's own time limit and its failure as a timeout: `script-units-and-hybrid-steps.spec.md`
+- Which commands the check preview leaves to the gate, and what it prints for them: `commands-left-to-the-gate.spec.md`
 
 ## Behaviours
 
@@ -42,7 +44,7 @@ WHEN the engine writes a command's run in a row of `command_runs.jsonl` THE engi
 
 WHEN `run` is called with `reuse=True` THE engine SHALL never return a run whose row holds `outcome` `killed` as reused, in the workspace or at the base.
 
-- GIVEN a row of a command killed at its limit and no other row of its key WHEN the command is asked for with `reuse=True` THEN it starts and its run is not `reused`
+- GIVEN a row of a command killed at its limit and no other row of its key WHEN a gate's check asks for the command with `reuse=True` THEN it starts and its run is not `reused`
 - GIVEN that row and a later row of the same key whose run finished WHEN the command is asked for with `reuse=True` THEN the later run is returned with `reused: true`
 - GIVEN a row of a finished run that holds no `outcome` WHEN its key matches THEN the run is returned with `reused: true`
 
@@ -146,18 +148,18 @@ WHEN a gate pauses with reason `command_killed` THE gate SHALL offer `proceed`, 
 - GIVEN that pause WHEN `back:a` is answered THEN the run goes back to `a` as at any escalation
 - GIVEN that pause WHEN `stop` is answered THEN the run exits 4
 
-### KIL-B17 A kill outside a gate's check changes nothing else
+### KIL-B17 A kill outside a gate's check changes no state
 
-WHEN a command is killed at its limit in the check preview or as a script's command THE engine SHALL leave its row (KIL-B1) and change nothing else: no pause with reason `command_killed` is raised and no counter is charged, and the preview and the script end as [CHK-B17](check-contract-and-command-runs.spec.md) and [SCR-B8](script-units-and-hybrid-steps.spec.md) say.
+WHEN a command is killed at its limit in the check preview or as a script's command THE engine SHALL leave its row (KIL-B1) and change no state: no pause with reason `command_killed` is raised and no counter is charged, and the preview ends as [CHK-B17](check-contract-and-command-runs.spec.md) and [LTG-B5](commands-left-to-the-gate.spec.md) say and the script as [SCR-B8](script-units-and-hybrid-steps.spec.md) says.
 
 - GIVEN a script whose command passes its `timeout_s` WHEN it is killed THEN its row is in `command_runs.jsonl`, the attempt fails as a timeout and no pause has reason `command_killed`
-- GIVEN a step with `self_check: true` whose preview runs a command that is killed at its limit WHEN the preview prints THEN the row is in the file, the preview prints the check's findings, and no state, budget or pause changes
+- GIVEN a step with `self_check: true` whose preview runs a command that is killed at its limit WHEN the preview prints THEN the row is in the file, the preview prints the check's findings and the command as not finished ([LTG-B5](commands-left-to-the-gate.spec.md)), and no state, budget or pause changes
 
 ## Acceptance criteria
 
 - KIL-AC1 (KIL-B1): A fixture check that runs a script which sleeps past a limit of two seconds, asked for once with `reuse=True` and once with `reuse=False`, leaves one row in `command_runs.jsonl` for each call, found there when the call returns; a fixture check that kills a command and then outlives its worker's limit ([CHK-B16](check-contract-and-command-runs.spec.md)) leaves the row of the killed command in the file once the engine records the FAIL; and a command killed at the base ([CHK-B18](check-contract-and-command-runs.spec.md)) leaves its row with `at_base` true
 - KIL-AC2 (KIL-B2): The row of a fixture command killed at a limit of two seconds holds a run with `outcome` `killed`, `limit_s` 2, a `duration_s` of at least 2, `prefix` and `cwd`, and the row of a fixture command that finishes under `reuse=True` holds `outcome` `finished`, its `limit_s`, `prefix` and `cwd` ([CHK-B12](check-contract-and-command-runs.spec.md), [CHK-B13](check-contract-and-command-runs.spec.md), [CHK-B20](check-contract-and-command-runs.spec.md))
-- KIL-AC3 (KIL-B3): A fixture command killed at its limit and then asked for with `reuse=True`, in the workspace and at the base, starts and is not `reused`; a later finished row of its key is returned as `reused`; and a row written with no `outcome` is returned as `reused`
+- KIL-AC3 (KIL-B3): A fixture command killed at its limit and then asked for by a gate's check with `reuse=True`, in the workspace and at the base, starts and is not `reused`; a later finished row of its key is returned as `reused`; and a row written with no `outcome` is returned as `reused`
 - KIL-AC4 (KIL-B4, KIL-B5): A fixture check that kills a command and returns FAIL with a finding repeated on two attempts, one that returns PASS and one that returns a result marked environmental each pause the gate with kind `escalation` and reason `command_killed`, spend no retry and no infra try ([BUD-B11](budgets-and-failures.spec.md), [CHK-B14](check-contract-and-command-runs.spec.md)), start no step or judge session, list their blockers as [HUM-B21](gate-and-human.spec.md) says and leave a `check` record ([EVT-B12](run-events.spec.md)) with `result` `FAIL`, `environmental` true and `reason` `command_killed`; a check with no killed command leaves no `reason`; and a fixture worker ended at its limit pauses with reason `environmental`
 - KIL-AC5 (KIL-B6, KIL-B7): The payload of the pause ([HUM-B2](gate-and-human.spec.md)) and its `pause` record ([EVT-B13](run-events.spec.md)) of a fixture check with two killed commands, one run as `cd sub && make test -j 4`, hold two entries in the check's order with `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s` and `last_finished_s`, no entry holds `-j 4`, and `last_finished_s` is the `duration_s` of the latest finished row of the same argument list in the same folder, null when none is recorded
 - KIL-AC6 (KIL-B8): The detail ([RDD-B22](run-detail-document.spec.md), [RDD-B24](run-detail-document.spec.md)) of a fixture thread paused for two killed commands holds `pause.command_killed` with the two entries and two lines in `pause.lines`, one with `at base` for the command killed at the base and one with `none recorded` for a command with no finished run, and the detail of a thread paused at an approval holds no `command_killed` key
@@ -165,4 +167,4 @@ WHEN a command is killed at its limit in the check preview or as a script's comm
 - KIL-AC8 (KIL-B12): A fixture run whose second killed command is killed in its run alone pauses with reason `command_killed` and one entry for it with `limit_s` equal to the gate's `check_timeout_s`, writes no `check` record for that retry, and after a further `retry` in which that command finishes runs the check, which returns the runs alone of both commands
 - KIL-AC9 (KIL-B13, KIL-B14, KIL-B15): `command_killed_retries` reads 2 when no layer sets it and `--set run.command_killed_retries=11` is refused `setting_value` ([RST-B32](run-settings-and-overrides.spec.md)); a `retry` that runs killed commands alone writes a `budget` record ([EVT-B13](run-events.spec.md)) for `command_killed` with `used` 1 and the key as `limit` and leaves the unit's retry budget and infra tries as they stand ([BUD-B3](budgets-and-failures.spec.md), [BUD-B8](budgets-and-failures.spec.md)); the counter survives a resume and starts at 0 in a later visit; and with the counter at or above the key's value `retry` exits 2 naming the key and its value, writes nothing and leaves `proceed`, `back:<unit>` and `stop` accepted ([HUM-B13](gate-and-human.spec.md))
 - KIL-AC10 (KIL-B16): The payload of a fixture gate with the back target `a` paused for a killed command lists `proceed`, `retry`, `back:a` and `stop`, and `proceed`, `back:a` and `stop` answered there act as at an environmental escalation ([HUM-B12](gate-and-human.spec.md))
-- KIL-AC11 (KIL-B17): A fixture script unit whose command passes its `timeout_s` leaves its row and fails as a timeout ([SCR-B8](script-units-and-hybrid-steps.spec.md)), and a fixture step's preview whose command is killed leaves its row and prints the check's findings ([CHK-B17](check-contract-and-command-runs.spec.md)); neither pauses with reason `command_killed` or charges the counter
+- KIL-AC11 (KIL-B17): A fixture script unit whose command passes its `timeout_s` leaves its row and fails as a timeout ([SCR-B8](script-units-and-hybrid-steps.spec.md)), and a fixture step's preview whose command is killed leaves its row and prints the check's findings and the command as not finished ([LTG-B5](commands-left-to-the-gate.spec.md)); neither pauses with reason `command_killed` or charges the counter

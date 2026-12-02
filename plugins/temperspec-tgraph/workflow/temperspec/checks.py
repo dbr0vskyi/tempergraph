@@ -85,6 +85,11 @@ PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                     "\"check your work before you end\"",
                                     "call it once, when nothing is left to change",
                                     "the phases' own test runs stay plain commands")),
+    "ts-code-left": ("code.md", ("is run by the gate after the session",
+                                 "do not wait for it and do not call the preview again for it",
+                                 "its failure comes back as the gate's finding",
+                                 "`yes` when every verification command the preview ran exited 0",
+                                 "`no` when one of them failed")),
     "ts-dsh-limit": ("discovery_short.md", ("read at most 10 files",)),
 }
 
@@ -1844,6 +1849,16 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
     lines: list[str] = []
     for cmd in plan.commands:
         run = ctx.run(cmd, reuse=True)
+        if ctx.preview and getattr(run, "left_to_gate", False):  # LTG-B1: the gate runs it, so no failure here
+            lines.append(f"`{cmd}`: not run")
+            found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
+                               "after the session; it is not previewed again"))
+            continue
+        if ctx.preview and run.timed_out:  # KIL-B17: killed at its limit, not a failure of the change
+            lines.append(f"`{cmd}`: run")
+            found.append(_find("maybe", criterion, cmd[:80], "the command was killed at its limit in the preview; "
+                               "the gate runs it after the session"))
+            continue
         if run.not_started:
             lines.append(f"`{cmd}`: not run")
             found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
@@ -1905,7 +1920,7 @@ def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-reuse, ts-code-proof, ts-code-lane, ts-code-once,
     ts-code-commit, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
     ts-code-spend, ts-code-preview, ts-code-previewed, ts-code-session, ts-code-rerun, ts-code-ran,
-    ts-code-ruleread, ts-code-order.
+    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order.
 
     After the phases (a commit of the run names the step `phase`) the evidence holds the changed paths as two
     lists counted from the code step's entry (PHC-B19); any other run keeps the one line counted from the base.
@@ -1968,9 +1983,11 @@ def code_check(ctx: Any) -> Any:
     proof, links = _proof(ctx, plan, "ts-code-proof")
     found += _test_first(ctx, plan, "ts-code-order")
     found += proof + _lane(ctx, "ts-code-lane") + _prompt_says("ts-code-once") + _prompt_says("ts-code-preview")
+    found += _prompt_says("ts-code-left")
     found.append(_evidence(lines, "ts-code-ran"))
     found += [_find("n_a", cid, message="the session's own run is not visible to the gate; the package's tests "
-                    "prove it") for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun")]
+                    "prove it") for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun",
+                                            "ts-code-leftrun")]
     found += _ruleread(ctx, "code", "ts-code-ruleread")
     if not ctx.preview:
         found.append(_committed(ctx, "ts-code-commit"))

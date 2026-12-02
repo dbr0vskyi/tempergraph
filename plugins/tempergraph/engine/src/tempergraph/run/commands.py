@@ -92,13 +92,16 @@ class CommandRun:
     limit_s: float | None = None  # KIL-B2: the seconds the command was given
     prefix: str = ""  # KIL-B2: the declared prefix the command was resolved under
     cwd: str | None = None  # KIL-B2: the command's folder, None for none
+    left_to_gate: bool = False  # LTG-B1: a preview did not start it; the gate runs it
+    recorded_s: float | None = None  # LTG-B5: the seconds of the recorded run that left the command
 
     def to_json(self) -> dict[str, object]:
         return {"argv": list(self.argv), "program_path": self.program_path, "exit_code": self.exit_code,
                 "finished": self.finished, "timed_out": self.timed_out, "not_started": self.not_started,
                 "reused": self.reused, "at_base": self.at_base, "duration_s": round(self.duration_s, 3), "output_path": self.output_path,
                 "tail": self.tail, "python_path": list(self.python_path), "outcome": self.outcome,
-                "limit_s": self.limit_s, "prefix": self.prefix, "cwd": self.cwd}
+                "limit_s": self.limit_s, "prefix": self.prefix, "cwd": self.cwd,
+                "left_to_gate": self.left_to_gate, "recorded_s": self.recorded_s}
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:

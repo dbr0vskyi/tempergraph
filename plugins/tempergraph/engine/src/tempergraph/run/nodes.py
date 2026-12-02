@@ -137,6 +137,7 @@ class RunContext:
     judge_state: Callable[[str], str] | None = None  # a gate's judge binding state (JCL-B17); None reads it
     escalation_record: Callable[[str], bool] | None = None  # LAD-B13; None reads the ledger
     self_check_limit: int = 3  # CHK-B17
+    self_check_defer_share: float = 0.8  # LTG-B4
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -700,7 +701,8 @@ class EngineNodes:
 
                 for call in selfcheck.close(self.ctx.state_root, ticket):
                     self.ctx.log.write("self_check", unit=unit, item=iid, attempt=attempt, result=call.get("result"),
-                                       findings=call.get("findings"), duration_s=call.get("duration_s"))
+                                       findings=call.get("findings"), duration_s=call.get("duration_s"),
+                                       commands=call.get("commands"))
         if res.partial and not res.ok:  # RCT-B11: a session the stop request ended is no failed attempt; none is recorded,
             reason = self.ctx.drain_requested()  # so no retry is charged and a resume runs the attempt again
             if reason:
@@ -1795,7 +1797,8 @@ class EngineNodes:
             / (f"{unit}.{att['item']}" if att.get("item") else unit) / (str(att.get("attempt", 1)) + sub),
             settings={**self._check_settings(u), **({"path_units": list(
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
-            reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl")
+            reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl",
+            defer_share=self.ctx.self_check_defer_share)
 
     def _command_store(self) -> Path:
         return self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl"

@@ -440,6 +440,8 @@ def test_kil_ac11_a_preview_that_kills_a_command_leaves_its_row_and_changes_noth
     folder = run_dir(state_root_path(repo), "demo", "S-1")
     rows = rows_of(folder / "command_runs.jsonl")
     assert rows and rows[0]["run"]["outcome"] == "killed"
+    assert rows[0]["preview"] is True and rows[0]["unit"] == "expand" and rows[0]["visit"] == 1  # LTG-AC2
+    assert "item" in rows[0]
     recs = [json.loads(ln) for ln in (folder / "run.jsonl").read_text().splitlines()]
     assert not [r for r in recs if r["kind"] in ("pause", "budget")]
 
