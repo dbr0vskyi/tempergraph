@@ -132,10 +132,18 @@ WHEN a judge of the workflow is briefed, or a step reads the documents rule, THE
 - GIVEN the brief of each judge of the workflow WHEN a person reads it THEN it holds that sentence and the truth ranking in its order: the criteria, then specs and decision records, then the plan, then the code
 - GIVEN the documents rule WHEN a person reads its truth ranking THEN it holds the same sentence and the same four sources in the same order
 
+### ABH-B16 A row the check cannot read fails the triage check
+
+WHEN the section `Architectural behaviours` holds a list item that is not in the row form of ABH-B1, or holds neither a row nor the word `None`, THE triage check SHALL fail the note, name the section and, for a list item, quote it.
+
+- GIVEN a list item whose id is followed by a word other than `meets` or `conflicts` WHEN the check runs THEN it fails, names the section and quotes the item
+- GIVEN a list item that says `conflicts` after a dash where the row form has its colon WHEN the check runs THEN it fails and quotes the item, whatever the owner decisions of the note
+- GIVEN a section with a heading and no line under it WHEN the check runs THEN it fails and names the section
+
 ## Acceptance criteria
 
 - ABH-AC1 (ABH-B1): On a repository with an architectural spec the triage note has a section `Architectural behaviours` with one row for each behaviour the task touches, each row holding the behaviour's id, `meets` or `conflicts` and one line of why, or holding the word `None`; on a repository with no architectural spec the note has no such section
-- ABH-AC2 (ABH-B2, ABH-B3): On a repository with an architectural spec the triage check fails a note with no such section, naming it, and a row whose id no architectural spec defines, naming the id; it fails neither a section that holds `None` nor, on a repository with no architectural spec, a note with no such section
+- ABH-AC2 (ABH-B2, ABH-B3, ABH-B16): On a repository with an architectural spec the triage check fails a note with no such section, naming it, a row whose id no architectural spec defines, naming the id, a list item of the section that is not in the row form, quoting it, and a section that holds neither a row nor `None`; it fails neither a section that holds `None` nor, on a repository with no architectural spec, a note with no such section
 - ABH-AC3 (ABH-B4, ABH-B5): A row that says `conflicts` names the number of its criterion, and that criterion stands in the note under its number in the task's own words with no mark beside it, together with every other criterion
 - ABH-AC4 (ABH-B6, ABH-B7, ABH-B8): A `conflicts` row has an owner decision that names the behaviour's id and the criterion's number, with the two options and the default that keeps the behaviour, and the triage check fails a `conflicts` row that has none, naming the behaviour's id
 - ABH-AC5 (ABH-B9, ABH-B10): A criterion that conflicts with a record that the base branch holds and no record there replaces has an owner decision with the two options and the default that keeps the record, and none is written for a record that another record replaces or that the base branch does not hold

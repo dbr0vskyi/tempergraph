@@ -525,6 +525,7 @@ class Triage:
     arch_section: bool = False
     arch_none: bool = False
     arch_rows: list[ArchRow] = field(default_factory=list)
+    arch_unread: list[str] = field(default_factory=list)  # the section's list items that are not in the row form
     gap_text: dict[str, str] = field(default_factory=dict)
 
     @property
@@ -601,6 +602,8 @@ def parse_triage(text: str) -> Triage:
         if (a := ARCH_TRIAGE_ROW.match(ln)):
             t.arch_rows.append(ArchRow(id=a.group(1), word=a.group(2).lower(), text=ln.strip(),
                                        criteria=[int(n) for n in re.findall(r"\d+", a.group(3) or "")]))
+        elif re.match(r"\s*(?:[-*+]|\d+[.)]|\|)\s*\S", ln) and not t.arch_none:
+            t.arch_unread.append(ln.strip())  # a list item or a table row that the row form does not read
     for ln in rows:
         if (gid := GAP_ID.search(ln)):
             t.gap_text[gid.group(0)] = ln.strip()

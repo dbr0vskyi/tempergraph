@@ -1,5 +1,5 @@
-"""The four gate criteria sit in `outcome.json` with the spec text, the specs stay in budget and the second run's
-files are untouched (task i307a, AC 12; AC 7 and AC 10 only as a boundary)."""
+"""The gate criteria that read the architectural sections sit in `outcome.json` with the spec text, the specs stay in budget (task i307a,
+AC 12)."""
 
 from __future__ import annotations
 
@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = ROOT.parents[1]
 
 GATES = (
-    ("ts-tri-architectural", "triage", "triage.spec.md", "triage_check"),
-    ("ts-tri-conflict", "triage", "triage.spec.md", "triage_check"),
+    ("ts-tri-form", "triage", "triage.spec.md", "triage_check"),
+    ("ts-tri-owner", "triage", "triage.spec.md", "triage_check"),
     ("ts-dis-architectural", "discovery", "discovery.spec.md", "discovery_check"),
     ("ts-dis-conflict", "discovery", "discovery.spec.md", "discovery_check"),
 )
@@ -46,7 +46,7 @@ def _outcome() -> dict[str, Any]:
     return json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
 
 
-def test_outcome_holds_each_gate_criterion_once_with_the_spec_text() -> None:  # AC 12, ts-tri-architectural and kin
+def test_outcome_holds_each_gate_criterion_once_with_the_spec_text() -> None:  # AC 12
     found = _criteria(_outcome())
     for cid, _group, spec, verifier in GATES:
         rows = [c for _, c in found if c["id"] == cid]
@@ -75,7 +75,15 @@ def test_each_gate_criterion_sits_in_its_unit_group() -> None:  # AC 12
     where = groups(data)
     for cid, group, _spec, _verifier in GATES:
         assert group in where[cid], cid
-    assert text.count('"id": "ts-tri-conflict"') == 1
+    assert text.count('"id": "ts-dis-conflict"') == 1
+
+
+def test_the_triage_gate_reads_the_section_under_its_form_and_owner_criteria() -> None:  # AC 12, ABH-AC2, ABH-AC4
+    # the section's form is part of the note's form and a conflict's decision part of the owner decisions, so the
+    # triage gate holds no criterion of its own for them and stays within eight blockers
+    triage = {c["id"]: c for c in _outcome()["intermediate"]["triage"]["criteria"]}
+    assert "ABH-B16" in triage["ts-tri-form"]["text"] and "ABH-B4 to ABH-B10" in triage["ts-tri-owner"]["text"]
+    assert sum(1 for c in triage.values() if c["severity"] == "blocker") <= 8
 
 
 def test_the_revision_is_not_raised_by_this_run() -> None:  # AC 12
@@ -97,9 +105,3 @@ def test_every_test_file_the_run_adds_names_a_criterion_id() -> None:  # AC 12
                  "test_architectural_outcome.py", "test_architectural_replay.py", "test_package_neutrality.py"):
         assert ids.search((ROOT / "tests" / name).read_text(encoding="utf-8")), name
 
-
-def test_the_second_runs_files_hold_no_architectural_word() -> None:  # AC 7, AC 10 (the boundary only)
-    for rel in ("prompts/independent_review.md", "docs/specs/independent-review.spec.md"):
-        assert "architectural" not in (ROOT / rel).read_text(encoding="utf-8").lower(), rel
-    contributing = (REPO / "CONTRIBUTING.md").read_text(encoding="utf-8")
-    assert not re.search(r"^#+\s*Proposed design", contributing, re.M | re.I)

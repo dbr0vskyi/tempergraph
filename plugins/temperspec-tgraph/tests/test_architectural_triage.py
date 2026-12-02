@@ -98,38 +98,38 @@ def _status(found: list[Any]) -> set[str]:
 
 
 def test_a_marked_repository_with_no_section_fails_and_names_the_section(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    found = _run(tmp_path, _note(None), "ts-tri-architectural")
+    found = _run(tmp_path, _note(None), "ts-tri-form")
     assert "fail" in _status(found) and "Architectural behaviours" in _fails(found)
 
 
 def test_a_section_holding_none_passes(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    assert _status(_run(tmp_path, _note("None"), "ts-tri-architectural")) == {"pass"}
+    assert _status(_run(tmp_path, _note("None"), "ts-tri-form")) == {"pass"}
 
 
 def test_a_row_naming_an_id_no_spec_defines_fails_and_names_it(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    found = _run(tmp_path, _note("- QOR-B7: meets. nothing there"), "ts-tri-architectural")
+    found = _run(tmp_path, _note("- QOR-B7: meets. nothing there"), "ts-tri-form")
     assert "QOR-B7" in _fails(found)
 
 
 def test_a_row_naming_a_behaviour_of_an_unmarked_spec_fails_and_names_it(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    found = _run(tmp_path, _note("- QOP-B1: meets. other spec"), "ts-tri-architectural")
+    found = _run(tmp_path, _note("- QOP-B1: meets. other spec"), "ts-tri-form")
     assert "QOP-B1" in _fails(found)
 
 
 def test_a_near_miss_mark_fails_and_the_message_says_what_marks_a_spec(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    found = _run(tmp_path, _note("- QON-B1: meets. near miss"), "ts-tri-architectural")
+    found = _run(tmp_path, _note("- QON-B1: meets. near miss"), "ts-tri-form")
     message = _fails(found)
     assert "QON-B1" in message and "Kind: architecture" in message and "first non-blank line" in message
 
 
 def test_a_row_naming_a_behaviour_of_the_marked_spec_passes(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    assert _status(_run(tmp_path, _note("- QOR-B1: meets. the queue stays in order"), "ts-tri-architectural")) == {"pass"}
+    assert _status(_run(tmp_path, _note("- QOR-B1: meets. the queue stays in order"), "ts-tri-form")) == {"pass"}
 
 
-def test_with_no_marked_spec_and_no_section_the_criteria_are_not_applicable(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    for criterion in ("ts-tri-architectural", "ts-tri-conflict"):
+def test_with_no_marked_spec_and_no_section_the_note_passes_as_before(tmp_path: Path) -> None:  # ABH-AC2 AC 2
+    for criterion in ("ts-tri-form", "ts-tri-owner"):
         found = _run(tmp_path / criterion, _note(None), criterion, marked=False)
-        assert _status(found) == {"n_a"}
+        assert _status(found) == {"pass"}
 
 
 # -- ABH-AC3: the criterion is named by its number ----------------------------------------------------------
@@ -139,13 +139,13 @@ CONFLICT = "- QOR-B1: conflicts criterion 2. the criterion asks for last in, fir
 
 def test_a_conflict_naming_no_criterion_number_fails_and_names_the_id(tmp_path: Path) -> None:  # ABH-AC3 AC 3
     note = _note("- QOR-B1: conflicts. it would break the order", DECISION_ROW, ENTRY)
-    assert "QOR-B1" in _fails(_run(tmp_path, note, "ts-tri-conflict"))
+    assert "QOR-B1" in _fails(_run(tmp_path, note, "ts-tri-owner"))
 
 
 def test_a_conflict_naming_a_number_the_note_lacks_fails_and_names_the_id(tmp_path: Path) -> None:  # ABH-AC3 AC 3
     note = _note("- QOR-B1: conflicts criterion 9. it would break the order",
                  "- G2 decision needed: QOR-B1 conflicts with criterion 9. Owner decision\n", ENTRY)
-    assert "QOR-B1" in _fails(_run(tmp_path, note, "ts-tri-conflict"))
+    assert "QOR-B1" in _fails(_run(tmp_path, note, "ts-tri-owner"))
 
 
 # -- ABH-AC4: the conflict is an owner decision -------------------------------------------------------------
@@ -153,17 +153,17 @@ def test_a_conflict_naming_a_number_the_note_lacks_fails_and_names_the_id(tmp_pa
 
 def test_a_conflict_with_no_owner_decision_row_fails_and_names_the_id(tmp_path: Path) -> None:  # ABH-AC4 AC 4
     note = _note(CONFLICT, FINDABLE)
-    assert "QOR-B1" in _fails(_run(tmp_path, note, "ts-tri-conflict"))
+    assert "QOR-B1" in _fails(_run(tmp_path, note, "ts-tri-owner"))
 
 
 def test_a_findable_row_that_cites_the_id_is_no_decision(tmp_path: Path) -> None:  # ABH-AC4 AC 4
     gaps = "- G2 spec gap: QOR-B1 conflicts with criterion 2. Searched `docs/`: nothing. Findable\n"
-    assert "QOR-B1" in _fails(_run(tmp_path, _note(CONFLICT, gaps), "ts-tri-conflict"))
+    assert "QOR-B1" in _fails(_run(tmp_path, _note(CONFLICT, gaps), "ts-tri-owner"))
 
 
 def test_a_conflict_with_its_decision_and_entry_passes(tmp_path: Path) -> None:  # ABH-AC4 AC 4
     note = _note(CONFLICT, DECISION_ROW, ENTRY)
-    assert _status(_run(tmp_path, note, "ts-tri-conflict")) == {"pass"}
+    assert _status(_run(tmp_path, note, "ts-tri-owner")) == {"pass"}
     assert _status(_run(tmp_path / "o", note, "ts-tri-owner")) == {"pass"}
 
 
@@ -171,8 +171,8 @@ def test_a_row_naming_two_criteria_needs_a_decision_naming_both(tmp_path: Path) 
     row = "- QOR-B1: conflicts criteria 2, 3. both break the order"
     both = "- G2 decision needed: QOR-B1 conflicts with criteria 2 and 3. Owner decision\n"
     one = "- G2 decision needed: QOR-B1 conflicts with criterion 2. Owner decision\n"
-    assert _status(_run(tmp_path / "a", _note(row, both, ENTRY), "ts-tri-conflict")) == {"pass"}
-    assert "QOR-B1" in _fails(_run(tmp_path / "b", _note(row, one, ENTRY), "ts-tri-conflict"))
+    assert _status(_run(tmp_path / "a", _note(row, both, ENTRY), "ts-tri-owner")) == {"pass"}
+    assert "QOR-B1" in _fails(_run(tmp_path / "b", _note(row, one, ENTRY), "ts-tri-owner"))
 
 
 def test_two_decisions_that_each_cite_the_id_pass(tmp_path: Path) -> None:  # ABH-AC4 AC 4
@@ -180,12 +180,12 @@ def test_two_decisions_that_each_cite_the_id_pass(tmp_path: Path) -> None:  # AB
     gaps = ("- G2 decision needed: QOR-B1 conflicts with criterion 2. Owner decision\n"
             "- G3 decision needed: QOR-B1 conflicts with criterion 3. Owner decision\n")
     owner = ENTRY + ENTRY.replace("G2", "G3").replace("Criterion 2", "Criterion 3")
-    assert _status(_run(tmp_path, _note(row, gaps, owner), "ts-tri-conflict")) == {"pass"}
+    assert _status(_run(tmp_path, _note(row, gaps, owner), "ts-tri-owner")) == {"pass"}
 
 
 def test_a_meets_row_needs_no_decision(tmp_path: Path) -> None:  # ABH-AC4 AC 4
-    found = _run(tmp_path, _note("- QOR-B1: meets. untouched"), "ts-tri-conflict")
-    assert _status(found) == {"n_a"}
+    found = _run(tmp_path, _note("- QOR-B1: meets. untouched"), "ts-tri-owner")
+    assert _status(found) == {"pass"}
 
 
 def _decision(cited: str) -> str:
@@ -193,14 +193,14 @@ def _decision(cited: str) -> str:
 
 
 def test_a_decision_citing_a_longer_id_does_not_pair_with_the_shorter_id(tmp_path: Path) -> None:  # ABH-AC4 AC 4
-    found = _run(tmp_path, _note(CONFLICT, _decision("QOR-B10"), ENTRY), "ts-tri-conflict")
+    found = _run(tmp_path, _note(CONFLICT, _decision("QOR-B10"), ENTRY), "ts-tri-owner")
     assert "QOR-B1" in _fails(found)
 
 
 @pytest.mark.parametrize("cited", ["QOR-B1", "`QOR-B1`", "QOR-B1."])
 def test_a_decision_citing_the_id_as_a_whole_token_pairs(tmp_path: Path, cited: str) -> None:  # ABH-AC4 AC 4
     note = _note(CONFLICT, _decision(cited), ENTRY)
-    assert _status(_run(tmp_path, note, "ts-tri-conflict")) == {"pass"}
+    assert _status(_run(tmp_path, note, "ts-tri-owner")) == {"pass"}
 
 
 # -- ABH-AC2: the row forms ---------------------------------------------------------------------------------
@@ -210,15 +210,50 @@ ROW_FORMS = ["- QOR-B1 conflicts criterion 2. why", "- QOR-B1: conflicts with cr
 
 @pytest.mark.parametrize("row", ROW_FORMS)
 def test_a_conflict_row_form_is_read_as_a_row(tmp_path: Path, row: str) -> None:  # ABH-AC2 AC 2
-    passed = _run(tmp_path / "a", _note(row, DECISION_ROW, ENTRY), "ts-tri-conflict")
+    passed = _run(tmp_path / "a", _note(row, DECISION_ROW, ENTRY), "ts-tri-owner")
     assert _status(passed) == {"pass"}
-    failed = _run(tmp_path / "b", _note(row, FINDABLE), "ts-tri-conflict")
+    failed = _run(tmp_path / "b", _note(row, FINDABLE), "ts-tri-owner")
     assert "QOR-B1" in _fails(failed)
 
 
-def test_a_row_with_neither_word_is_no_row_and_adds_no_failure(tmp_path: Path) -> None:  # ABH-AC2 AC 2
-    found = _run(tmp_path, _note("- QOR-B1: touches the order. why"), "ts-tri-architectural")
-    assert "fail" not in _status(found)
+def test_a_list_item_that_is_not_in_the_row_form_fails_and_is_quoted(tmp_path: Path) -> None:  # ABH-AC2 (ABH-B16)
+    found = _run(tmp_path, _note("- QOR-B1: touches the order. why"), "ts-tri-form")
+    assert "Architectural behaviours" in _fails(found) and "touches the order" in _fails(found)
+
+
+@pytest.mark.parametrize("row", ["- QOR-B1 \u2014 conflicts criterion 2. it jumps the order",
+                                 "- **QOR-B1**: conflicts criterion 2. it jumps the order",
+                                 "| QOR-B1 | conflicts | criterion 2 |",
+                                 "1. QOR-B1 conflicts with criterion 2"])
+def test_a_malformed_conflicts_row_fails_whatever_the_owner_decisions(tmp_path: Path, row: str) -> None:
+    # ABH-AC2 (ABH-B16): a row the row form does not read leaves no owner decision, so it may not pass unseen
+    for name, gaps, owner in (("with", DECISION_ROW, ENTRY), ("without", FINDABLE, "None\n")):
+        found = _run(tmp_path / name, _note(row, gaps, owner), "ts-tri-form")
+        assert "is not in the form" in _fails(found) and "QOR-B1" in _fails(found), name
+
+
+def test_a_section_with_no_line_fails_and_names_the_section(tmp_path: Path) -> None:  # ABH-AC2 (ABH-B16)
+    found = _run(tmp_path, _note(""), "ts-tri-form")
+    assert "holds neither a row nor `None`" in _fails(found)
+
+
+def test_a_good_row_beside_an_unread_one_still_fails(tmp_path: Path) -> None:  # ABH-AC2 (ABH-B16)
+    found = _run(tmp_path, _note("- QOR-B1: meets. the order stays\n- QOR-B1 might conflict"), "ts-tri-form")
+    assert "is not in the form" in _fails(found) and "might conflict" in _fails(found)
+
+
+def test_a_conflicts_row_with_no_colon_and_no_criterion_is_read_and_fails(tmp_path: Path) -> None:  # ABH-AC4 (ABH-B4)
+    found = _run(tmp_path, _note("- QOR-B1 conflicts maybe"), "ts-tri-owner")
+    assert "names no criterion" in _fails(found)
+
+
+def test_the_conflict_rows_fail_the_owner_criterion_with_no_conversation_value(tmp_path: Path) -> None:
+    # ABH-AC4 (ABH-B8): the pairing is read under any conversation value and under none
+    _workspace(tmp_path, _note(CONFLICT, FINDABLE))
+    ctx = _context(tmp_path, "blocking")
+    ctx.settings = {}
+    found = [f for f in run_check(SPEC.units["triage"].gate, ctx)[0].findings if f.criterion == "ts-tri-owner"]
+    assert "QOR-B1" in _fails(found)
 
 
 CONFLICT_NOTE = _note(CONFLICT, DECISION_ROW, ENTRY)

@@ -9,6 +9,7 @@ import fnmatch
 import json
 import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -809,6 +810,8 @@ def triage_check(ctx: Any) -> Any:
         found.append(_find("fail", "ts-tri-form", path, "the Route section has no `Deliver: code` or `Deliver: docs`",
                            "state what the run delivers"))
     found += [_find("fail", "ts-tri-form", place, message, fix) for place, message, fix in fmt.intent_problems(note)]
+    listing, pairing = _architectural(ctx, note, path)
+    found += [_find("fail", "ts-tri-form", place, message, fix) for place, message, fix in listing]
     if not any(f.status == "fail" for f in found):
         found.append(_ok("ts-tri-form", path))
 
@@ -840,21 +843,22 @@ def triage_check(ctx: Any) -> Any:
               for b in bad] or [
         _ok("ts-tri-route", path)]
     found += _covered(ctx, note, path)
-    found += _architectural(ctx, note, path)
     found += _ruleread(ctx, "triage", "ts-tri-ruleread")
-    found += _owner(ctx, note, path)
+    found += _owner(ctx, note, path, pairing)
     found.append(_committed(ctx, "ts-tri-commit"))
     return checks.result(found)
 
 
-def _owner(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
+def _owner(ctx: Any, note: fmt.Triage, path: str, conflicts: Sequence[tuple[str, str, str]] = ()) -> list[CheckFinding]:
     """ts-tri-owner: with the conversation value `never`, `blocking` or `always`, each gap row ends with its sort and
     the `Owner decisions` section holds one complete entry for each owner-decision row and none for any other (spec
-    `conversation`, CONV-B4). With no value given to the check, the note is not read for it."""
+    `conversation`, CONV-B4). With no value given to the check, the note is not read for it. `conflicts` holds what
+    `_architectural` found about the `conflicts` rows with no owner decision; those fail under any value and none."""
     crit = "ts-tri-owner"
+    bad: list[tuple[str, str, str]] = list(conflicts)  # (place, message, fix)
     if (getattr(ctx, "settings", None) or {}).get("conversation") not in ("never", "blocking", "always"):
-        return [_find("n_a", crit, path, "the check is given no conversation value")]
-    bad: list[tuple[str, str, str]] = []  # (place, message, fix)
+        return [_find("fail", crit, place, message, fix) for place, message, fix in bad] or [
+            _find("n_a", crit, path, "the check is given no conversation value")]
     for gap, sort in note.sorts.items():
         if not sort:
             bad.append((gap, f"gap row {gap} ends neither `Findable` nor `Owner decision`",
@@ -933,31 +937,38 @@ def _covered(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
 CRITERION_NUMBERS = re.compile(r"criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*)", re.I)
 
 
-def _architectural(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
-    """ts-tri-architectural, ts-tri-conflict: on a repository with a marked spec the note lists the architectural
-    behaviours the task touches, each id one a marked spec defines, and each `conflicts` row names criteria of the
-    note and is paired with a gap row sorted `Owner decision` that cites its id and each of those numbers."""
-    listing, pairing = "ts-tri-architectural", "ts-tri-conflict"
+def _architectural(ctx: Any, note: fmt.Triage, path: str) -> tuple[list[tuple[str, str, str]], list[tuple[str, str, str]]]:
+    """What the note's `Architectural behaviours` section fails, as (place, message, fix) rows: first for the note's
+    form (`ts-tri-form`), then for its owner decisions (`ts-tri-owner`). On a repository with a marked spec the note
+    lists the architectural behaviours the task touches, each list item in the row form and each id one a marked spec
+    defines, or says `None`; each `conflicts` row names criteria of the note and is paired with a gap row sorted
+    `Owner decision` that cites its id and each of those numbers. A repository with no marked spec gives neither."""
     pairs = [(p, _read_path(ctx, p) or "") for p in _walk(ctx) if p.endswith(".spec.md")]
     ids = fmt.architectural_ids(pairs)
     if not ids:
-        return [_find("n_a", listing, path, "no spec of the repository is marked architectural"),
-                _find("n_a", pairing, path, "no spec of the repository is marked architectural")]
+        return [], []
     mark = (f"a spec is marked by the exact line `{fmt.ARCH_MARK}` as the first non-blank line after its title, "
             "and a retired or moved id is not one")
+    form = "`- <id>: meets|conflicts[ criterion <n>[, <n>]]. <why>`"
     bad: list[tuple[str, str, str]] = []
     if not note.arch_section:
         bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` is missing; a spec of the repository is marked",
                     f"add `## {fmt.ARCH_SECTION}` after `## Existing documents` with a row for each behaviour the task "
                     "touches, or `None`"))
+    elif not note.arch_rows and not note.arch_unread and not note.arch_none:
+        bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` holds neither a row nor `None`",
+                    f"write one row {form} for each behaviour the task touches, or the single word `None`"))
+    for line in note.arch_unread:
+        bad.append((fmt.ARCH_SECTION, f"a row of `## {fmt.ARCH_SECTION}` is not in the form {form}: `{line[:80]}`",
+                    "write the id, a colon, `meets` or `conflicts criterion <n>`, a full stop and one line of why"))
     for row in note.arch_rows:
         if row.id not in ids:
             bad.append((row.id, f"`{row.id}` is no behaviour of a marked spec; {mark}",
                         f"name a behaviour of a marked spec ({', '.join(sorted(ids)[:6])}) or drop the row"))
-    found = [_find("fail", listing, place, message, fix) for place, message, fix in bad]
     problems: list[tuple[str, str, str]] = []
-    conflicts = [r for r in note.arch_rows if r.word == "conflicts"]
-    for row in conflicts:
+    for row in note.arch_rows:
+        if row.word != "conflicts":
+            continue
         missing = [n for n in row.criteria if n not in note.criteria]
         if not row.criteria:
             problems.append((row.id, f"the `conflicts` row of `{row.id}` names no criterion by its number",
@@ -980,12 +991,7 @@ def _architectural(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
             left = sorted(set(row.criteria) - cited)
             problems.append((row.id, f"no owner decision names `{row.id}` with criterion {left[0]}",
                              "name each criterion of the row in a decision that cites the id"))
-    found += [_find("fail", pairing, place, message, fix) for place, message, fix in problems]
-    if not any(f.criterion == listing for f in found):
-        found.append(_ok(listing, path))
-    if not problems:
-        found.append(_ok(pairing, path) if conflicts else _find("n_a", pairing, path, "no `conflicts` row"))
-    return found
+    return bad, problems
 
 
 # ---------------------------------------------------------------------------------------------
