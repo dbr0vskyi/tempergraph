@@ -16,11 +16,13 @@
   },
   "0.5.0": {
     "date": "2026-11-29",
-    "intro": "A check can read the commit its own run's change is measured from, so the changed paths a gate sees are the run's own."
+    "intro": "A check can read the commit its own run's change is measured from, so the changed paths a gate sees are the run's own.",
+    "title": "checks see their own run's changes"
   },
   "0.6.0": {
     "date": "2026-11-30",
-    "intro": "Checks and scripts can put workspace folders first on PYTHONPATH, the reports of author verify and upgrade-check name the engine build and where it was imported from, and the artifact review reads the prompts the writers were given, so it can name a gap in a prompt rather than only in the output."
+    "intro": "Checks and scripts can put workspace folders first on PYTHONPATH, the reports of author verify and upgrade-check name the engine build and where it was imported from, and the artifact review reads the prompts the writers were given, so it can name a gap in a prompt rather than only in the output.",
+    "title": "reviews that read the writers' prompts"
   },
   "0.7.0": {
     "date": "2026-12-01",
@@ -29,6 +31,7 @@
   },
   "0.7.1": {
     "date": "2026-12-02",
-    "intro": "Package and plugin metadata, so PyPI and plugin directories can describe and link the project."
+    "intro": "The engine is on PyPI, and its package and plugin metadata now describe and link the project, so PyPI and plugin directories can show it properly.",
+    "title": "the engine on PyPI"
   }
 }
