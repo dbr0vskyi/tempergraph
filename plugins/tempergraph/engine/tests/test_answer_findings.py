@@ -85,6 +85,7 @@ def test_frc_ac7_a_gap_answered_proceed_makes_answer_overrode_gap(repo: Path) ->
     assert decide(repo, "T-1", ex, "proceed").exit_code is ExitCode.FINISHED
     (f,) = of(repo, "answer_overrode")
     assert (f["cause"], f["unit"], f["count"]) == ("answer_overrode:gap", "review", 1)
+    assert f["class"] == "fault"  # FRC-AC14
     assert new_causes(repo) == {"answer_overrode:gap"}
 
 
@@ -95,6 +96,7 @@ def test_frc_ac7_an_environmental_fail_answered_proceed_makes_answer_overrode_en
     assert answer_s(repo, ex).exit_code is ExitCode.FINISHED
     (f,) = of(repo, "answer_overrode")
     assert (f["cause"], f["unit"]) == ("answer_overrode:environment", "s")
+    assert f["class"] == "designed"  # FRC-AC14
     assert new_causes(repo) == {"answer_overrode:environment"}
 
 
@@ -104,6 +106,7 @@ def test_frc_ac7_a_check_fail_answered_proceed_makes_answer_overrode_check_and_n
     assert answer_s(repo, ex).exit_code is ExitCode.FINISHED
     (f,) = of(repo, "answer_overrode")
     assert (f["cause"], f["unit"]) == ("answer_overrode:check", "s")
+    assert f["class"] == "fault"  # FRC-AC14
     assert new_causes(repo) == {"answer_overrode:check"}
 
 
@@ -114,6 +117,7 @@ def test_frc_ac7_a_spent_budget_answered_proceed_makes_answer_overrode_budget(
     assert decide(repo, "T-1", ex, "proceed").exit_code is ExitCode.FINISHED
     (f,) = of(repo, "answer_overrode")
     assert (f["cause"], f["unit"]) == ("answer_overrode:budget", "draft")
+    assert f["class"] == "fault"  # FRC-AC14
 
 
 def test_frc_ac7_a_retry_makes_no_answer_overrode(repo: Path) -> None:  # FRC-AC7, AC 3
@@ -356,10 +360,10 @@ def test_frc_ac14_a_person_deciding_leaves_answer_overrode_a_fault(repo: Path) -
                   settings=dataclasses.replace(NO_SLEEP, caller={"kind": "person"}))
     assert done.exit_code is ExitCode.FINISHED
     (f,) = of(repo, "answer_overrode")
-    assert (f["class"], f["side"]) == ("fault", "workflow")
+    assert (f["class"], f["side"]) == ("designed", "workflow")  # the environmental kind is designed (FRC-B14)
 
 
-def test_frc_ac14_one_agent_session_leaves_agent_decided_designed_and_the_override_a_fault(
+def test_frc_ac14_one_agent_session_leaves_agent_decided_designed_and_the_environmental_override_designed(
         repo: Path) -> None:  # FRC-AC14, AC 8, AC 14
     pause_env(finding("c-a", "no git"))
     ex = standin("claude", steps=[A_DONE], judges=[judge()])
@@ -369,7 +373,7 @@ def test_frc_ac14_one_agent_session_leaves_agent_decided_designed_and_the_overri
     assert done.exit_code is ExitCode.FINISHED, done.message
     (decided,) = [f for f in found(repo) if f["cause"].startswith("agent_decided:")]
     (over,) = of(repo, "answer_overrode")
-    assert decided["class"] == "designed" and over["class"] == "fault"
+    assert decided["class"] == "designed" and over["class"] == "designed"
     assert over["reasons"] == {"other": 1}
 
 
