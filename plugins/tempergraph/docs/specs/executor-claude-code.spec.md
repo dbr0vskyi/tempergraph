@@ -71,9 +71,8 @@ WHEN a step session starts THE executor SHALL overlay `CLAUDE_BASH_MAINTAIN_PROJ
 
 ### ECC-B10 Judge launch
 
-WHEN a judge launches THE executor SHALL send `claude -p --output-format stream-json --verbose`; `--bare` when P-CC-1 passed, else `--setting-sources ""`; `--model <bound judge model>`; `--tools` with `Read,Grep,Glob` plus the built-in views; `--disallowedTools "mcp__*"` when there is no MCP view, else the private MCP config of ECC-B3; the MCP flags of ECC-B18; `--permission-mode dontAsk`; and `--allowedTools` with the view rules plus read-only command rules when opted in; lay judge-only credentials from the operator's credentials profile over the environment; and never send a judge `--fallback-model`, `--resume`, `--continue`, a write tool or a step's allow rules.
+WHEN a judge launches THE executor SHALL send `claude -p --output-format stream-json --verbose`; `--bare` when P-CC-1 passed, else `--setting-sources ""`; `--model <bound judge model>`; `--tools` with `Read,Grep,Glob` plus the built-in views; `--disallowedTools "mcp__*"` when there is no MCP view, else the private MCP config of ECC-B3; the MCP flags of ECC-B18; `--permission-mode dontAsk`; and `--allowedTools` with only `Read(./**)`, a read rule for each plugin folder and read root of the request (ECC-B7), the MCP view names and read-only command rules when opted in; lay judge-only credentials from the operator's credentials profile over the environment; and never send a judge `--fallback-model`, `--resume`, `--continue` or a write tool.
 
-- GIVEN any judge launch WHEN its argv is read THEN it holds no write tool, no step rule, no `--fallback-model` and no `--resume`
 - GIVEN a judge with no MCP view WHEN it launches THEN argv holds `--disallowedTools "mcp__*"`
 - GIVEN a judge with an MCP view WHEN it launches THEN argv holds no `--disallowedTools "mcp__*"`
 
@@ -196,7 +195,7 @@ WHEN a step launches THE executor SHALL deny each skill that `system/init` lists
 - ECC-AC1 (ECC-B1, ECC-B2, ECC-B7, ECC-B8, ECC-B9): Argv for every launch shape is built from constants and the binding table only (source-scan and planted-canary tests)
 - ECC-AC2 (ECC-B4, ECC-B11): Each stream mapping is covered by a recorded-stream fixture that yields the normalized event
 - ECC-AC3 (ECC-B5, ECC-B12): Each failure classification is covered by a fixture and classified without reading prose beyond the one exact match
-- ECC-AC4 (ECC-B3, ECC-B10): A judge launch never contains a write tool, a step allow rule, `--fallback-model` or `--resume`
+- ECC-AC4 (ECC-B3, ECC-B10): A judge launch holds `Read(./**)` and never contains a write tool, a `Read`, `Grep` or `Glob` rule without a path, `--fallback-model` or `--resume`
 - ECC-AC5 (ECC-B6, ECC-B13, ECC-B14): The probe results are recorded for the pinned CLI version before the executor is marked live-proven
 - ECC-AC6 (ECC-B7, ECC-B8, ECC-B14): Argv and environment scans of a step, a retry and a judge launch from a planted host environment find `--tools` on the step and the retry, `--add-dir` on none of the three, no planted `CLAUDECODE` or `CLAUDE_*` name in any of the three environments except the ones ECC-B14 keeps, and the planted `ANTHROPIC_*`, proxy and certificate names present in each; the step's read rule is `Read(./**)` with no bare `Read`, `Grep` or `Glob` rule
 - ECC-AC7 (ECC-B3, ECC-B10): Against stand-in MCP servers, a judge launch whose view set holds `mcp:<server>/<tool>` views has `--tools` of the mapped built-in views only, `--strict-mcp-config` with a private `--mcp-config` that lists exactly one filtering proxy per viewed server, mode `dontAsk` and no `--disallowedTools "mcp__*"`, and each proxy offers only the viewed tools of its server when asked to list its tools
