@@ -13,6 +13,36 @@ import signal
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+
+def _emit(msg: dict) -> None:
+    sys.stdout.write(json.dumps(msg) + "\n")
+    sys.stdout.flush()
+
+
+def _folders(args: list[str]) -> list[Path]:
+    """The working folder, and the folder of each `Read(/<abs>/**)` rule of `--allowedTools`."""
+    out = [Path(os.getcwd()).resolve()]
+    if "--allowedTools" in args:
+        for rule in args[args.index("--allowedTools") + 1].split(","):
+            if rule.startswith("Read(/") and rule.endswith("/**)"):
+                out.append(Path(rule[len("Read("):-len("/**)")]).resolve())
+    return out
+
+
+def _call(call: dict, args: list[str]) -> None:
+    """A scripted Read, Grep or Glob: served under a folder the CLI may read, else refused (GRD-B10)."""
+    path = Path(os.getcwd(), call["path"]).resolve()
+    call_id = call.get("id", "c-1")
+    _emit({"type": "assistant", "parent_tool_use_id": None,
+           "message": {"content": [{"type": "tool_use", "id": call_id, "name": call["tool"],
+                                    "input": {"path": call["path"]}}]}})
+    allowed = any(path == d or d in path.parents for d in _folders(args))
+    if not allowed:
+        _emit({"type": "system", "subtype": "permission_denied", "tool_name": call["tool"]})
+    _emit({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": call_id,
+                                                     "is_error": not allowed, "content": "x"}]}})
 
 
 def main() -> int:
@@ -52,6 +82,9 @@ def main() -> int:
     for item in sc.get("lines", []):
         if isinstance(item, dict) and "sleep" in item and len(item) == 1:
             time.sleep(item["sleep"])
+            continue
+        if isinstance(item, dict) and set(item) == {"call"}:
+            _call(item["call"], args)
             continue
         sys.stdout.write((item if isinstance(item, str) else json.dumps(item)) + "\n")
         sys.stdout.flush()
