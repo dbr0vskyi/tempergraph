@@ -1,0 +1,19 @@
+{
+  "description": "How to install tempergraph, run workflows, write your own and improve them over time, and every command of the tempergraph CLI.",
+  "intro": "Start with the guides: they take you from installing tempergraph to running, writing and tempering your own workflows. The CLI reference lists every command and option, generated from the CLI's own help, so it always matches the version you install.",
+  "sections": [
+    {
+      "title": "Guides",
+      "guides": [
+        {"slug": "getting-started", "source": "getting-started.guide.md",
+         "description": "Install tempergraph and the example workflows, then make a first run, from nothing to a finished run."},
+        {"slug": "running-workflows", "source": "running-workflows.guide.md",
+         "description": "Start runs, wait for them, read why one paused and answer it: the run skill and the CLI underneath."},
+        {"slug": "authoring-workflows", "source": "authoring-workflows.guide.md",
+         "description": "Create a workflow from what a good result is: the interview, the checks and judges, and the package it writes."},
+        {"slug": "improving-workflows", "source": "improving-workflows.guide.md",
+         "description": "Temper a workflow over repeated runs: findings, issues, judge calibration, proposals and trials."}
+      ]
+    }
+  ]
+}
