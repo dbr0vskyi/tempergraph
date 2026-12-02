@@ -219,7 +219,9 @@ def _parser() -> _Parser:
                     help="watch every named thread and return when the first one stops running")
     wa.add_argument("--timeout", type=float, default=3600.0,
                     help="seconds to wait before giving up (default 3600)")
-    sub.add_parser("help", help="this list of verbs, grouped")
+    hp = sub.add_parser("help", help="this list of verbs, grouped")
+    hp.add_argument("--json", action="store_true",
+                    help="print every verb, sub-verb, argument and option as one JSON document")
     so = sub.add_parser("stop", help="ask a live run to stop")
     so.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     so.add_argument("--now", action="store_true", help="stop the open session now instead of draining")
@@ -1060,9 +1062,67 @@ def cmd_wait(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_help(env: Env, a: argparse.Namespace) -> int:
-    """CLI-B28: `tempergraph help` prints what `tempergraph --help` prints."""
-    env.out.write(_parser().format_help())
+    """CLI-B28: `tempergraph help` prints what `tempergraph --help` prints; CLI-B32: `--json` prints the tree."""
+    if getattr(a, "json", False):
+        _emit(env, command_tree())
+    else:
+        env.out.write(_parser().format_help())
     return 0
+
+
+def _option(a: argparse.Action) -> dict[str, Any]:
+    """One argument or option as the command tree shows it (CLI-B32)."""
+    nargs = a.nargs
+    takes = not isinstance(a, (argparse._StoreConstAction, argparse._CountAction, argparse.BooleanOptionalAction))
+    doc: dict[str, Any] = {
+        "name": a.option_strings[-1] if a.option_strings else (a.metavar if isinstance(a.metavar, str) else a.dest),
+        "flags": list(a.option_strings),
+        "positional": not a.option_strings,
+        "help": a.help,
+        "metavar": (a.metavar if isinstance(a.metavar, str) else a.dest.upper()) if takes and a.option_strings
+        else None,
+        "choices": [str(c) for c in a.choices] if a.choices is not None else None,
+        "required": bool(a.required),
+        "repeatable": isinstance(a, (argparse._AppendAction, argparse._AppendConstAction)),
+        "takes_value": takes,
+        "nargs": nargs if isinstance(nargs, (int, type(None))) else str(nargs),
+    }
+    if a.option_strings and takes and a.default not in (None, [], argparse.SUPPRESS):
+        doc["default"] = a.default if isinstance(a.default, (str, int, float, bool)) else str(a.default)
+    return doc
+
+
+def _command(name: str, text: str | None, p: argparse.ArgumentParser) -> dict[str, Any]:
+    options, subs = [], []
+    for a in p._actions:
+        if isinstance(a, argparse._SubParsersAction):
+            texts = {c.dest: c.help for c in a._choices_actions}
+            subs += [_command(n, texts.get(n), sp) for n, sp in a.choices.items()]
+        elif a.dest != "help" and a.help is not argparse.SUPPRESS:
+            options.append(_option(a))
+    usage = " ".join(p.format_usage().split())
+    return {"name": name, "help": text, "usage": usage.removeprefix("usage: "), "arguments": options,
+            "verbs": subs}
+
+
+def command_tree() -> dict[str, Any]:
+    """CLI-B32: the whole CLI as one document, built from the same parser `--help` reads."""
+    top = _parser()
+    sub = next(a for a in top._actions if isinstance(a, argparse._SubParsersAction))
+    texts = {c.dest: c.help for c in sub._choices_actions}
+    group = {v: title for title, verbs in HELP_GROUPS for v in verbs}
+    order = [v for _, vs in HELP_GROUPS for v in vs]
+    verbs = []
+    for name, p in sorted(sub.choices.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order)):
+        doc = _command(name, texts.get(name), p)
+        verbs.append({"group": group.get(name, "Other"), **doc})
+    globals_ = [_option(a) for a in top._actions
+                if not isinstance(a, argparse._SubParsersAction) and a.dest != "help" and a.help is not argparse.SUPPRESS]
+    from tempergraph.constants import ENGINE_VERSION
+
+    return {"schema_version": 1, "engine_version": ENGINE_VERSION, "program": "tempergraph",
+            "description": top.description, "groups": [title for title, _ in HELP_GROUPS],
+            "options": globals_, "verbs": verbs}
 
 
 def cmd_stop(env: Env, a: argparse.Namespace) -> int:

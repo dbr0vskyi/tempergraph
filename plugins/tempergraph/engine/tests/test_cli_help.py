@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from collections.abc import Iterator
 
-from tempergraph.cli.main import _parser
+import pytest
+
+from tempergraph.cli.main import COMMANDS, HELP_GROUPS, OPERATOR_REASONS, _parser, main
 
 # A behaviour id (`CLI-B6`, `RRN-AC5`) or a spec code in parentheses (`(EVT)`): references for maintainers, not readers.
 SPEC_REF = re.compile(r"\b[A-Z]{2,4}-(?:B|AC)\d+\b|\([A-Z]{2,4}\)")
@@ -57,3 +60,52 @@ def test_resume_help_describes_its_arguments_and_spelled_settings() -> None:
                           ("--feedback FEEDBACK", "feedback for the next attempt"),
                           ("--model MODEL", "the model of every step")):
         assert f"{option} {words}" in flat, option
+
+
+def _tree_names(doc: dict) -> set[tuple[str, ...]]:
+    out = set()
+
+    def walk(v: dict, path: tuple[str, ...]) -> None:
+        here = (*path, v["name"])
+        out.add(here)
+        for a in v["arguments"]:
+            out.add((*here, a["name"]))
+        for s in v["verbs"]:
+            walk(s, here)
+
+    for v in doc["verbs"]:
+        walk(v, ())
+    return out
+
+
+def _parser_names() -> set[tuple[str, ...]]:
+    out = set()
+    for path, p in _parsers(_parser()):
+        if not path:
+            continue
+        out.add(path)
+        for a in p._actions:
+            if isinstance(a, argparse._SubParsersAction) or a.dest == "help" or a.help is argparse.SUPPRESS:
+                continue
+            name = a.option_strings[-1] if a.option_strings else (a.metavar if isinstance(a.metavar, str) else a.dest)
+            out.add((*path, name))
+    return out
+
+
+def test_help_json_prints_the_whole_command_tree(capsys: pytest.CaptureFixture[str]) -> None:
+    # CLI-AC23 (CLI-B32)
+    assert main(["help", "--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    assert doc["schema_version"] == 1 and doc["program"] == "tempergraph"
+    assert doc["groups"] == [title for title, _ in HELP_GROUPS]
+    names = [v["name"] for v in doc["verbs"]]
+    assert sorted(names) == sorted(set(names)) == sorted(COMMANDS)
+    group = {v: t for t, verbs in HELP_GROUPS for v in verbs}
+    assert all(v["group"] == group[v["name"]] for v in doc["verbs"])
+    assert _tree_names(doc) == _parser_names()
+    verbs = {v["name"]: v for v in doc["verbs"]}
+    resume = {a["name"]: a for a in verbs["resume"]["arguments"]}
+    assert resume["workflow"]["positional"] and resume["thread"]["help"]
+    assert resume["--reason"]["choices"] == list(OPERATOR_REASONS)
+    assert {"add", "tick"} <= {s["name"] for s in verbs["schedule"]["verbs"]}
+    assert [a["name"] for a in doc["options"]] == ["--state-root"]

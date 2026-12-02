@@ -133,6 +133,13 @@ WHEN `--help` is given to `tempergraph` or to any of its verbs or sub-verbs THE 
 - GIVEN `tempergraph resume --help` WHEN it runs THEN `workflow`, `thread`, `--feedback` and `--model` each have a help text
 - GIVEN `tempergraph attention --help` or `tempergraph --help` WHEN it runs THEN no line names a behaviour id
 
+### CLI-B32 The command tree as one document
+
+WHEN `tempergraph help --json` is given THE engine CLI SHALL print, read-only and model-free, one JSON document with `schema_version`, `engine_version`, `program`, `description`, the help `groups` in the order of CLI-B28, the global `options`, and `verbs`: each verb the CLI accepts once with its `group`, `name`, `help`, `usage`, `arguments` and its sub-verbs under `verbs` in the same shape, each argument or option with `name`, `flags`, `positional`, `help`, `metavar`, `choices`, `required`, `repeatable`, `takes_value`, `nargs` and, for an option that takes a value and has one, `default`; leaving out every option hidden from help; and exit 0.
+
+- GIVEN `tempergraph help --json` WHEN it runs THEN `resume` is under `Operate runs` with the arguments `workflow` and `thread` and the option `--reason` with its six choices
+- GIVEN the same document WHEN `schedule` is read THEN its sub-verbs include `add` and `tick`, each with its own arguments
+
 ### CLI-B8 Read-only verbs write nothing
 
 WHEN a verb this spec marks read-only runs THE engine CLI SHALL leave the state root unchanged and start no session, except that `status` and `attention` hand a lost runner to the loop ([SIL-B29](runs-without-a-final-exit.spec.md)); the read-only verbs are `run --check`, `rerun --check`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `facts`, `stats` (but `stats flush`, `stats sync` and `stats forget`), `outcome`, `upgrade --check` and `install --check` and `update --check`.
@@ -268,6 +275,7 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC16 (CLI-B27): A fixture run that pauses at a unit prints `next` with that unit's detail read and `attention`, a fixture run that exits 5 for an infrastructure cause prints its detail read and its log list, each printed command exits 0, and a finished fixture run prints none
 - CLI-AC17 (CLI-B28): `tempergraph --help` lists every verb of the built CLI once under the four groups, `Operate runs` first and holding `run`, `resume`, `attention`, `status`, `wait`, `events` and `logs`, and `tempergraph help` prints the same text with exit 0
 - CLI-AC22 (CLI-B31): Walking the built parser, every verb, sub-verb, argument and option not hidden from help has a non-empty help text, and neither any help text nor the help printed for `tempergraph` or any verb or sub-verb names a behaviour id or a parenthesised spec code
+- CLI-AC23 (CLI-B32): `tempergraph help --json` exits 0 and prints a document whose verbs are exactly the verbs of the built CLI, each once and under its CLI-B28 group, whose sub-verbs, arguments and options at every depth match the built parser's with their help texts, with no option hidden from help, and with `schema_version`
 - CLI-AC18 (CLI-B29): On a fixture state root with the thread `w/t-1`, `status t-1` and `facts t-1` exit 2 naming `w/t-1`, a selector that matches no task id exits 2 with no thread named, and `status w` exits 0
 - CLI-AC6 (CLI-B3): `executors --probe` lists every registered executor's capabilities, version and probe facts with their states, and calls no model
 - CLI-AC7 (CLI-B9, CLI-B10, CLI-B11, CLI-B12, CLI-B13, CLI-B14): Every long option the built CLI accepts is named in the engine's specs
