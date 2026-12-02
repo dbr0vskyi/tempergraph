@@ -65,7 +65,7 @@ def attributed(conf: float | None, ok: bool = True, earlier: tuple[bool, ...] = 
                      earlier_answers=earlier)
 
 
-def test_friction_files_by_the_pattern_count_or_by_confidence() -> None:  # FFD-AC1, SIL-AC36, SIL-AC34, SIL-AC35
+def test_friction_files_by_the_pattern_count_or_by_confidence() -> None:  # FFD-AC1, SIL-AC36, SIL-AC34, SIL-AC35, FFD-AC17
     hist = seen("T-2", "T-3")
     d = decide(attributed(0.5, earlier=(True, False)), hist, "team/notes", now=NOW)  # (true, false, true) files
     assert d.action == "file" and d.reason == "pattern_met" and d.counts["runs"] == 3 and d.counts["requests"] == 3

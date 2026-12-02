@@ -238,7 +238,7 @@ def test_two_causes_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
     assert [r["op"] for r in third] == ["commented"] and [c["number"] for c in host.comments] == [1, 1]
 
 
-def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
+def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6, FFD-AC17
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from tempergraph.improve import record
 

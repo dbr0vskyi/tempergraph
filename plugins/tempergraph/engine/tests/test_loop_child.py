@@ -227,7 +227,7 @@ def judged_row(root: Path, n: int) -> dict[str, Any]:
     return row
 
 
-def test_a_friction_finding_files_by_the_pattern_count(tmp_path: Path) -> None:  # SIL-AC34, AC 7
+def test_a_friction_finding_files_by_the_pattern_count(tmp_path: Path) -> None:  # SIL-AC34, AC 7, FFD-AC17
     root = tmp_path / ".tempergraph"
     host = MemoryCodeHost()
     reg = registry(standin("claude", judges=[judge_says(0.5) for _ in range(4)]))

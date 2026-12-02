@@ -130,7 +130,7 @@ def gap_only(req: Any) -> Any:
 
 
 @pytest.mark.parametrize("how", ["fingerprint", "cause"])
-def test_a_pause_finding_matching_an_open_issue_comments_and_files_none(
+def test_a_pause_finding_matching_an_open_issue_comments_and_files_none(  # FFD-AC17
         repo: Path, monkeypatch: pytest.MonkeyPatch, how: str) -> None:  # SIL-AC43, AC 4, AC 6
     host, out = drain_with_issue(repo, "F-3", how, monkeypatch)
     assert [r["op"] for r in out["results"] if r["op"] != "recorded"] == ["commented"]

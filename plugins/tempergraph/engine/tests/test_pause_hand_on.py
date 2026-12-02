@@ -176,7 +176,7 @@ def test_two_exits_before_the_first_child_starts_hand_the_finding_once(
 
 
 def test_a_recorded_answer_is_used_without_a_second_judgement(
-        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC59, AC 3
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC59, AC 3, FFD-AC17
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
     ex = paused_on_gap(repo, "H-rec", monkeypatch)
     finish(repo, "H-rec", ex)
