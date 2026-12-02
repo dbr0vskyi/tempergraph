@@ -1,5 +1,22 @@
 # Order of the next runs
 
+## Top of the queue (2026-12-02, attention page requests added)
+
+Everything in the section below holds; this section adds four requests between `o1c-stop-document-3` and `i307b` (owner, 2026-12-02; hand-over, "Decided 2026-12-02", rows "Attention page").
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the P1 queue, not drafted as requests: #355, #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `a1-attention-document.md` | #352 | ready, after `o1c` merges | 5 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a2`, `a3`, `a3b`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i282` |
+| `a2-question-shape.md` | #353 | ready, after `a1` merges (shared files only) | 5 | `i300`, `i303`, `i211a`, `i255b`, `r3-suite-reuse` (`run/nodes.py`); `o1b`, `o1c`, `o2`, `a1`, `a3`, `a3b`; `i228a` |
+| `a3-attention-page-file.md` | #354, part 1 | ready, after `a1` and `a2` merge and `overview.spec.md` has room for an index line | 5 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a1`, `a2`, `a3b`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282`; any request that adds an engine spec |
+| `a3b-attention-page-progress.md` | #354, part 2 | ready, after `a3` merges | 4 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a1`, `a2`, `a3`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282` |
+
+- `a3` was split before launch (rules 4 and 16): #354 has five dense criteria; the counts and the running line are `a3b`.
+- `a3` adds the spec `attention-page`. No compression request for `overview.spec.md` is in `tasks/` yet: until one has merged, `a3` and `a3b` wait and `i307b` and `r3-suite-reuse` go ahead of them.
+- `a1`, `a3` and `a3b` may run beside `i307b`, `i134`, `i303` and `r3-suite-reuse`; `a2` beside `i307b` and `i134` only.
+
 ## Top of the queue (2026-12-02; owner decisions of the day, `i300` and `i307a` being landed)
 
 State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`.
