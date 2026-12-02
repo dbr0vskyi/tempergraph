@@ -26,9 +26,9 @@ tempergraph --help
 
 ## Learn more
 
-- Website: <https://dbr0vskyi.github.io/tempergraph/>
+- Website: <https://tempergraph.dev/>
 - Guides: [getting started, running, authoring and improving workflows](https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/README.md)
-- temperspec, a delivery workflow built on tempergraph: <https://dbr0vskyi.github.io/tempergraph/temperspec/>
+- temperspec, a delivery workflow built on tempergraph: <https://tempergraph.dev/temperspec/>
 - Source and issues: <https://github.com/dbr0vskyi/tempergraph>
 
 Licensed under Apache-2.0.

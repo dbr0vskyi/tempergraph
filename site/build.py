@@ -29,7 +29,7 @@ SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
 PARTIALS = SITE / "_partials"
 SHARED = ("logo.svg", "social-preview.png", "how-it-works-light.svg", "how-it-works-dark.svg")
-DEFAULT_URL = "https://dbr0vskyi.github.io/tempergraph/"
+DEFAULT_URL = "https://tempergraph.dev/"
 INCLUDE = re.compile(r"<!--\s*include:\s*([a-z0-9-]+)\s*-->")
 SECTION = re.compile(r'<meta name="tg-section" content="([a-z0-9-]+)">')
 

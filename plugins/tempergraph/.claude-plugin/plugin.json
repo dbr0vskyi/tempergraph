@@ -4,7 +4,7 @@
   "description": "The tempergraph engine: opinionated, LangGraph-based workflows with deterministic and LLM-as-judge checks",
   "author": { "name": "Yevhenii Dubrovskyi" },
   "license": "Apache-2.0",
-  "homepage": "https://dbr0vskyi.github.io/tempergraph/",
+  "homepage": "https://tempergraph.dev/",
   "repository": "https://github.com/dbr0vskyi/tempergraph",
   "keywords": ["ai-workflows", "workflow-engine", "langgraph", "llm-as-a-judge", "evals", "self-improving", "agents"]
 }

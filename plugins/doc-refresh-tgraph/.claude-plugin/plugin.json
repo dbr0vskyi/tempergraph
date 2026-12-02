@@ -6,7 +6,7 @@
     "name": "Yevhenii Dubrovskyi"
   },
   "license": "Apache-2.0",
-  "homepage": "https://dbr0vskyi.github.io/tempergraph/",
+  "homepage": "https://tempergraph.dev/",
   "repository": "https://github.com/dbr0vskyi/tempergraph",
   "keywords": ["tempergraph", "example", "documentation"],
   "dependencies": [

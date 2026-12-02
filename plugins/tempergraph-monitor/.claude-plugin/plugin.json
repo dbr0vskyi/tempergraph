@@ -4,7 +4,7 @@
   "description": "Claude Mod showing progress of tempergraph runs: band, alerts, run view, drill-down and cost; actions fill the prompt",
   "author": { "name": "Yevhenii Dubrovskyi" },
   "license": "Apache-2.0",
-  "homepage": "https://dbr0vskyi.github.io/tempergraph/",
+  "homepage": "https://tempergraph.dev/",
   "repository": "https://github.com/dbr0vskyi/tempergraph",
   "keywords": ["tempergraph", "monitor", "observability", "ai-workflows"],
   "types": "./types/index.d.ts",

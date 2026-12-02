@@ -42,7 +42,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://dbr0vskyi.github.io/tempergraph/"
+Homepage = "https://tempergraph.dev/"
 Documentation = "https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/README.md"
 Source = "https://github.com/dbr0vskyi/tempergraph"
 Issues = "https://github.com/dbr0vskyi/tempergraph/issues"
