@@ -1018,8 +1018,13 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
     ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrlead, ts-dis-reading, ts-dis-uncertain,
-    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit."""
-    text, path = _read(ctx, "handoff")
+    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
+
+    In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
+    hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
+    `docs/tasks/`); the commit is left out, and ts-dis-previewed, ts-dis-pending, ts-dis-gate and ts-dis-mended are
+    recorded n_a: the package's tests prove them."""
+    text, path = _preview_handoff(ctx) if ctx.preview else _read(ctx, "handoff")
     if text is None:
         return checks.result([_find("fail", "ts-dis-form", path, "the hand-off cannot be read",
                                     "write the hand-off and name its path")])
@@ -1038,8 +1043,26 @@ def discovery_check(ctx: Any) -> Any:
     found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
-    found.append(_committed(ctx, "ts-dis-commit"))
+    if ctx.preview:
+        found += [_find("n_a", cid, message="the session's own preview is not visible to the gate; the package's "
+                        "tests prove it") for cid in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate",
+                                                      "ts-dis-mended")]
+    else:
+        found.append(_committed(ctx, "ts-dis-commit"))
     return _result(ctx, found)
+
+
+def _preview_handoff(ctx: Any) -> tuple[str | None, str]:
+    """(text, path) of the hand-off in a preview: the path the state holds, else `<task id>.handoff.md` beside the
+    triage note, or in `docs/tasks/` when the state holds no triage note."""
+    text, path = _read(ctx, "handoff")
+    if path != "handoff" or text is not None:
+        return text, path
+    note = checks.artifact_path(ctx, "triage_note")
+    folder = str(Path(note).parent) if note else "docs/tasks"
+    task = str((ctx.request or {}).get("task_id") or "task")
+    own = (Path(folder) / f"{task}.handoff.md").as_posix()
+    return _read_path(ctx, own), own
 
 
 def _decisions(ctx: Any, form_id: str, lead_id: str) -> list[CheckFinding]:
@@ -1170,10 +1193,22 @@ def _packages(ctx: Any) -> list[tuple[str, list[str]]]:
     return out
 
 
+def _untracked(ctx: Any, path: str) -> bool:
+    """True for a file the session created and git does not track yet: the workspace holds it and no commit does."""
+    run = ctx.run(f"git status --porcelain --untracked-files=all -- {path}")
+    if run.not_started or run.exit_code != 0:
+        return False
+    try:
+        out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    return any(ln.startswith("??") for ln in out.splitlines()) and _read_path(ctx, path) is not None
+
+
 def _added_lines(ctx: Any, path: str) -> list[tuple[int, str]]:
     """(line number, text) of the lines the run added to a spec; every line when there is no base to compare."""
     base = getattr(ctx.git, "base", None) if ctx.git is not None else None
-    if base:
+    if base and not _untracked(ctx, path):
         run = ctx.run(f"git diff --unified=0 {base} -- {path}")
         if not run.not_started and run.exit_code == 0:
             try:
@@ -1272,7 +1307,7 @@ def _new_files(ctx: Any, paths: list[str]) -> list[str]:
         added = set(Path(run.output_path).read_text(encoding="utf-8", errors="replace").split())
     except OSError:
         return list(paths)
-    return [p for p in paths if p in added]
+    return [p for p in paths if p in added or _untracked(ctx, p)]
 
 
 def _spec_names(ctx: Any, specs: list[str], criterion: str) -> list[CheckFinding]:
