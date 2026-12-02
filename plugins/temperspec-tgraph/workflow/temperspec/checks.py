@@ -109,7 +109,7 @@ def _prompt_says(criterion: str) -> list[CheckFinding]:
     return found or [_ok(criterion, ", ".join(f"prompts/{f.name}" for f in files))]
 
 
-# What the session record shows (engine CHK-B24, CHK-B25; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
+# What the session record shows (the engine's session record; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
 # attempt's session made: `{name, capability, target, ok}` each, in order, or None where there is no record. A finding
 # built from it names a rule file, a row, a path or a phase taken from the prompt and the plan, never a call's target.
 # `ctx.visit_session` is the calls of every session of the step's visit (VSR-B1): `ts-exp-opened` reads it, one finding
@@ -1954,12 +1954,12 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
     lines: list[str] = []
     for cmd in plan.commands:
         run = ctx.run(cmd, reuse=True)
-        if ctx.preview and getattr(run, "left_to_gate", False):  # LTG-B1: the gate runs it, so no failure here
+        if ctx.preview and getattr(run, "left_to_gate", False):  # the engine leaves it to the gate, so no failure here
             lines.append(f"`{cmd}`: not run")
             found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
                                "after the session; it is not previewed again"))
             continue
-        if ctx.preview and run.timed_out:  # KIL-B17: killed at its limit, not a failure of the change
+        if ctx.preview and run.timed_out:  # killed at its limit, not a failure of the change
             lines.append(f"`{cmd}`: run")
             found.append(_find("maybe", criterion, cmd[:80], "the command was killed at its limit in the preview; "
                                "the gate runs it after the session"))
@@ -2471,7 +2471,7 @@ def review_check(ctx: Any) -> Any:
 
 
 def owner_answers_check(answers: dict[str, Any]) -> list[str]:
-    """The answers check of the pause `ask_owner` (OWQ-B5, ASK-B11): a pure function of the answers. One problem for
+    """The answers check of the pause `ask_owner` (OWQ-B5): a pure function of the answers. One problem for
     each reading of a gap answered `wrong`, naming the gap and saying that the run can be stopped to correct the task
     or the answer changed to `right`; an owner decision is never refused, and no `wrong` gives an empty list."""
     return [f"the reading of {name.upper()} is called wrong: stop the run to correct the task, or answer `{name}` "

@@ -562,6 +562,28 @@
           "verifier": {
             "check": "tgwf_temperspec.checks:triage_check"
           }
+        },
+        {
+          "id": "ts-tri-architectural",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "On a repository with an architectural spec the triage note lists the architectural behaviours the task touches in a section `Architectural behaviours`, and the triage check fails a note with no such section and a row whose id no architectural spec defines (ABH-B1, ABH-B2, ABH-B3)",
+          "check_method": "Read the specs of the checkout for the line `Kind: architecture`; read the rows of the note's `Architectural behaviours` section and find each id among the behaviours of the marked specs",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
+        },
+        {
+          "id": "ts-tri-conflict",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "A row that says `conflicts` names its criterion, leaves that criterion as the task states it and has an owner decision with the two options and the default that keep what exists, a criterion that conflicts with an accepted decision record has one too, and the triage check fails a `conflicts` row with no owner decision (ABH-B4 to ABH-B10)",
+          "check_method": "Read each `conflicts` row of the `Architectural behaviours` section: the criterion numbers it names, and a gap row sorted Owner decision that cites its id and those numbers",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
         }
       ]
     },
@@ -1048,6 +1070,28 @@
           "verified_by": "check",
           "text": "Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or an assumption with what it costs if wrong",
           "check_method": "Read the uncertainty rows of the triage note that say Blocks or Shapes; find each id under the hand-off's Uncertainties closed with Answered, Owner or Assumed, and If wrong on an assumption",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-architectural",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The hand-off of a task whose triage note lists architectural behaviours has a section `Architectural behaviours` with the state of each listed id, and the discovery check fails a hand-off with no line for a listed id (ABH-B13, ABH-B14)",
+          "check_method": "Read the rows of the triage note's `Architectural behaviours` section; find a line with the state met, changed or kept for each id under the hand-off's section of the same name",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-conflict",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each owner decision about a conflict with an architectural behaviour or an accepted decision record is closed as ABH-B11 and ABH-B12 state: what the criterion conflicts with is changed in the run when the criterion is followed, and the step ends blocked with no spec, decision record or research note written when it is kept",
+          "check_method": "Read each `conflicts` row of the triage note: its state in the hand-off is not met, and a kept row leaves no spec, decision record or research note under Changed documents",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
