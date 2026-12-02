@@ -6,13 +6,47 @@ build-backend = "setuptools.build_meta"
 name = "tempergraph"
 version = "0.7.0"
 description = "Tempered rails for AI workflows: an opinionated LangGraph-based workflow engine"
+readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
+authors = [{ name = "Yevhenii Dubrovskyi" }]
+keywords = [
+    "ai-workflows",
+    "workflow-engine",
+    "langgraph",
+    "llm",
+    "llm-as-a-judge",
+    "evals",
+    "agents",
+    "claude-code",
+    "spec-driven-development",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Software Development :: Quality Assurance",
+    "Typing :: Typed",
+]
 dependencies = [
     "langgraph>=1.2,<2",
     "langgraph-checkpoint-sqlite>=3.1,<4",
     "tzdata>=2024.1",
 ]
+
+[project.urls]
+Homepage = "https://dbr0vskyi.github.io/tempergraph/"
+Documentation = "https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/README.md"
+Source = "https://github.com/dbr0vskyi/tempergraph"
+Issues = "https://github.com/dbr0vskyi/tempergraph/issues"
+Changelog = "https://github.com/dbr0vskyi/tempergraph/releases"
 
 [project.optional-dependencies]
 dev = [
