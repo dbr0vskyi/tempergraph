@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.7.1",
+  "entries": [
+    {
+      "id": "E0.7.1-1",
+      "audience": "integration",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "package and plugin metadata for PyPI and plugin directories",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "metadata only; no behaviour, declaration or document of a run changes"},
+      "proof": [],
+      "note": "The engine's pyproject.toml carries a readme, authors, keywords, classifiers and project URLs, and the plugin manifest carries homepage, repository and keywords, so the package page on PyPI and plugin directories can describe and link the project."
+    }
+  ]
+}
