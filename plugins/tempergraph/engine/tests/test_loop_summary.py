@@ -90,6 +90,35 @@ def test_sil_ac64_a_summary_holds_the_capped_count_and_the_cap(tmp_path: Path) -
     assert (s["capped"], s["issue_cap"]) == (0, 0)
 
 
+def rec(reason: str | None) -> dict[str, Any]:
+    return {"op": "recorded", **({} if reason is None else {"reason": reason})}
+
+
+def test_sil_ac65_a_summary_counts_the_findings_held_back_by_reason(tmp_path: Path) -> None:  # SIL-AC65
+    held = [rec("below_count"), rec("designed"), rec("no_failing_thing"), rec("no_failing_thing")]
+    want = {"below_count": 1, "designed": 1, "no_failing_thing": 2}
+    assert loop_summary.build(tmp_path, "demo", "H-1", [*held, {"op": "filed"}])["held_back"] == want
+    assert loop_summary.build(tmp_path, "demo", "H-1", [*held, {"op": "would_file"}])["held_back"] == want  # dry run
+
+
+def test_sil_ac65_a_child_held_by_autonomy_record_counts_every_finding(tmp_path: Path) -> None:  # SIL-AC65
+    results = [rec("autonomy_record") for _ in range(3)]
+    assert loop_summary.build(tmp_path, "demo", "H-2", results)["held_back"] == {"autonomy_record": 3}
+
+
+def test_sil_ac65_no_recorded_result_gives_an_empty_count_and_no_reason_counts_as_unknown(tmp_path: Path) -> None:  # SIL-AC65
+    assert loop_summary.build(tmp_path, "demo", "H-3", [{"op": "filed"}, {"op": "capped"}])["held_back"] == {}
+    assert loop_summary.build(tmp_path, "demo", "H-3", [rec(None)])["held_back"] == {"unknown": 1}
+
+
+def test_sil_ac65_the_child_writes_held_back_in_its_summary(tmp_path: Path) -> None:  # SIL-AC65
+    root = tmp_path / ".tempergraph"
+    child.process(outcome_ticket(root, 1, calibrated=False), registry(standin("claude")), MemoryCodeHost())
+    (s,) = summaries(root, "O-1")
+    assert s["filed"] == 0 and s["recorded"] == 1
+    assert s["held_back"] and sum(s["held_back"].values()) == 1
+
+
 def failed(key: str | None, cls: str | None) -> dict[str, Any]:
     return {"kind": "review_failed", **({} if key is None else {"session_key": key}),
             **({} if cls is None else {"error_class": cls})}

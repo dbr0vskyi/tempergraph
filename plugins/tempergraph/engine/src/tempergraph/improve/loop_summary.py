@@ -5,7 +5,9 @@ child opened or commented on, and the three kept review observations with the hi
 and confidence and never a note, and `review_failed`, the reviews that ended failed counted by error class (SIL-B24):
 a review ended failed when the latest `review_done` or `review_failed` record of its session is `review_failed`, and
 a `review_failed` record naming no session counts as one review of class `error`. `capped` is the creates the exit kept
-for the daily issue cap (0 in a dry run) and `issue_cap` the ticket's cap (SIL-B53). `attention` and the detail
+for the daily issue cap (0 in a dry run) and `issue_cap` the ticket's cap (SIL-B53). `held_back` is the findings
+recorded instead of filed counted by reason, `{}` when none, in a filing, a dry run and under autonomy `record`
+(SIL-B54). `attention` and the detail
 document read it (CLI-B20, RDD-B7).
 """
 
@@ -48,6 +50,16 @@ def _review_failed(records: Sequence[Mapping[str, Any]]) -> dict[str, int]:
     return counts
 
 
+def _held_back(results: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """SIL-B54: the findings recorded instead of filed, counted by reason; no reason counts as `unknown`."""
+    counts: dict[str, int] = {}
+    for r in results:
+        if r.get("op") == "recorded":
+            reason = str(r.get("reason") or "unknown")
+            counts[reason] = counts.get(reason, 0) + 1
+    return counts
+
+
 def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]], *,
           filing: str | None = None, filing_source: str | None = None,
           issue_cap: int | None = None) -> dict[str, Any]:
@@ -59,7 +71,8 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
                            "recorded": len(read_findings(root, workflow, task_id)),
                            "filed": sum(1 for r in results if r.get("op") in FILED_OPS), "top": _top(records),
                            "review_failed": _review_failed(records),
-                           "capped": sum(1 for r in results if r.get("op") == "capped")}
+                           "capped": sum(1 for r in results if r.get("op") == "capped"),
+                           "held_back": _held_back(results)}
     if issue_cap is not None:
         out["issue_cap"] = issue_cap
     if filing is not None:
