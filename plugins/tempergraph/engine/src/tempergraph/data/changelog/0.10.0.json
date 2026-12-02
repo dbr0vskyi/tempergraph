@@ -49,6 +49,18 @@
       "migrate": {"action": "none", "reason": "records and files of the loop's dry run; a reader of `would_file` records sees `would_comment` for a cause that an open issue holds, and no setting, verb or declaration changes"},
       "proof": ["LFS-AC8", "LFS-AC9", "LFS-AC10", "LFS-AC11", "LFS-AC12", "LFS-AC13", "LFS-AC14"],
       "note": "With `run.loop_dry_run` the loop now decides each cause by the reads and rules of a filing: the open loop issue, a mute, the open target of a closed duplicate, a pre-bind and the day's bound of comments. A cause that an open issue holds leaves `would_comment` records with the issue's number in place of `would_file`, a comment over the day's bound leaves `comment_capped`, and an unreadable binding leaves `binding_unreadable`. Each would-be write has one draft in the thread's run folder, `loop/drafts/<ticket>-<k>.json` (mode 0600), that holds what a filing sends, byte for byte: `op`, `repo`, `title`, `labels` and `body` for an issue, `op`, `repo`, `number` and `body` for a comment. Each record names its draft in `draft`, or holds `draft_failed` `true` when it could not be written. A dry run writes nothing to a code host, keeps no binding and leaves the outbox as it is (LFS-B8 to LFS-B14)."
+    },
+    {
+      "id": "E0.10.0-5",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the improvement loop no longer comments on an issue it did not open because of a word match",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "records of the loop; a `prebound` or `would_bind` record now always holds the rule `line`, and no setting, verb or declaration changes"},
+      "proof": ["PBD-AC4", "PBD-AC6", "PBD-AC7", "PBD-AC8"],
+      "note": "An open issue the loop did not open that names a cause only by a whole token of its cause code or criterion id is no longer pre-bound. The loop opens its own issue for the cause (a dry run leaves `would_file` records) and lists that issue under `## Possibly related` as `#<n>`, with no word of its text, and writes nothing on it. A pre-bind now needs the line `tempergraph:bind=<workflow>/<cause code>` in the issue; `prebound` and `would_bind` records hold only the rule `line`. A comment on the loop's own open issue and on the open target of a duplicate close are unchanged (PBD-B4, PBD-B5, PBD-B7, PBD-B9)."
     }
   ]
 }
