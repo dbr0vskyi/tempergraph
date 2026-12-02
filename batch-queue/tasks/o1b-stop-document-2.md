@@ -6,7 +6,7 @@ If a criterion conflicts with an accepted decision record or spec, stop and ask 
 
 ## Measured
 
-On 2026-12-01, trunk engine 0.8.0 (unreleased), `why` beside `why.sh` on the threads of the day. Every fact below is in the detail document or the run log today (`observe/detail.py`: `budgets`, `events_tail`, the units' `cost`, an attempt's `gate` and `repeat_cause`, the run's `engine`, `segment` and `last_seq`; the `pause` record: `pause_kind`, `reason`); the stop document does not print it:
+On 2026-12-01, the trunk's unreleased engine (its version is assigned at merge), `why` beside `why.sh` on the threads of the day. Every fact below is in the detail document or the run log today (`observe/detail.py`: `budgets`, `events_tail`, the units' `cost`, an attempt's `gate` and `repeat_cause`, the run's `engine`, `segment` and `last_seq`; the `pause` record: `pause_kind`, `reason`); the stop document does not print it:
 
 | Fact `why.sh` prints and `why` lacks | The operator uses it to |
 |---|---|
