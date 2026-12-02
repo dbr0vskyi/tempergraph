@@ -1,7 +1,7 @@
 ---
 task: frule
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md, plugins/tempergraph/docs/specs/friction-causes.spec.md, plugins/tempergraph/docs/specs/loop-summary-and-review-retries.spec.md, plugins/tempergraph/docs/specs/self-improvement.spec.md]
 ---
 
@@ -108,7 +108,7 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 6.1 | docs | R8 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In "What happens on its own" (lines 7 and 11) state that a judged finding files, as an issue or a "seen again" comment, only when it names a unit and a failing thing (a criterion id, a tool name, a refusal class, a capability, or a failed id it holds) and is otherwise recorded `no_failing_thing`; that `trip_back`, `loop_budget_spent`, `answer_overrode:environment` and a judge block the gate answered by sending the run back are class `designed` and file nothing; change the sentence on the answer causes so `answer_overrode:environment` is no longer listed as class `fault` that files by its count; and state that a dry run decides a held-back finding the same way and that the loop's summary counts the findings recorded instead of filed by reason (`held_back`) | |
+| 6.1 | docs | R8 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In "What happens on its own" (lines 7 and 11) state that a judged finding files, as an issue or a "seen again" comment, only when it names a unit and a failing thing (a criterion id, a tool name, a refusal class, a capability, or a failed id it holds) and is otherwise recorded `no_failing_thing`; that `trip_back`, `loop_budget_spent`, `answer_overrode:environment` and a judge block the gate answered by sending the run back are class `designed` and file nothing; change the sentence on the answer causes so `answer_overrode:environment` is no longer listed as class `fault` that files by its count; and state that a dry run decides a held-back finding the same way and that the loop's summary counts the findings recorded instead of filed by reason (`held_back`) | ✓ 2026-12-02 |
 
 ## 3. Verification
 
