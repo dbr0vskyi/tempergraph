@@ -1,4 +1,4 @@
-// tempergraph site: theme toggle, copy buttons, reveal on scroll. The pages read fully without it.
+// tempergraph site: theme toggle, phone menu, blog filter, copy buttons, reveal on scroll. The pages read fully without it.
 (function () {
   var root = document.documentElement;
   root.classList.add("js");
@@ -24,6 +24,36 @@
         root.setAttribute("data-theme", next);
         store(next);
         label();
+      });
+    }
+
+    var header = document.querySelector(".site-header");
+    var menu = document.querySelector(".menu-toggle");
+    if (header && menu) {
+      var setMenu = function (open) {
+        header.classList.toggle("menu-open", open);
+        menu.setAttribute("aria-expanded", open ? "true" : "false");
+        menu.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+      };
+      menu.addEventListener("click", function () { setMenu(!header.classList.contains("menu-open")); });
+      header.querySelectorAll(".nav-links a").forEach(function (a) { a.addEventListener("click", function () { setMenu(false); }); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") setMenu(false); });
+    }
+
+    var filter = document.querySelector(".post-filter");
+    if (filter) {
+      filter.hidden = false;
+      filter.querySelectorAll("button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          var kind = b.getAttribute("data-kind");
+          filter.querySelectorAll("button").forEach(function (o) { o.setAttribute("aria-pressed", o === b ? "true" : "false"); });
+          document.querySelectorAll("[data-post-kind]").forEach(function (row) {
+            row.hidden = kind !== "all" && row.getAttribute("data-post-kind") !== kind;
+          });
+          document.querySelectorAll(".post-year").forEach(function (y) {
+            y.hidden = !y.querySelector("[data-post-kind]:not([hidden])");
+          });
+        });
       });
     }
 

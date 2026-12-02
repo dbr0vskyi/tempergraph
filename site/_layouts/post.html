@@ -12,7 +12,7 @@
 <meta property="article:published_time" content="{{date}}">
 <meta name="tg-section" content="blog">
 <script type="application/ld+json">
-{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "{{title}}", "datePublished": "{{date}}", "url": "{site}blog/{{slug}}/", "image": "{site}assets/social-preview.png", "author": {"@type": "Person", "name": "Yevhenii Dubrovskyi", "url": "https://github.com/dbr0vskyi"}, "publisher": {"@type": "Organization", "name": "tempergraph", "url": "{site}"}}
+{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "{{title}}", "datePublished": "{{date}}", "url": "{site}blog/{{slug}}/", "image": "{site}assets/social-preview.png", "author": {{author_ld}}, "publisher": {"@type": "Organization", "name": "tempergraph", "url": "{site}"}}
 </script>
 </head>
 <body>
@@ -23,14 +23,20 @@
     <p class="crumbs"><a href="{root}blog/index.html">Blog</a> · {{kind}}</p>
     <h1>{{title}}</h1>
     <p class="lede">{{summary}}</p>
-    <p class="post-meta"><time datetime="{{date}}">{{date_human}}</time> · <a href="{root}blog/rss.xml">RSS feed</a></p>
+    <div class="post-head">
+      {{byline}}
+      <p class="post-meta"><time datetime="{{date}}">{{date_human}}</time> · {{minutes}} min read</p>
+    </div>
   </div>
 </div>
 <section>
   <article class="wrap narrow prose">
+{{toc}}
 {{body}}
   </article>
   <div class="wrap narrow">
+    <p class="post-tags">{{tags}}</p>
+    <nav class="post-nav" aria-label="More posts">{{newer}}{{older}}</nav>
     <p class="source">Follow new releases and articles with the <a href="{root}blog/rss.xml">RSS feed</a>, or watch releases on <a href="https://github.com/dbr0vskyi/tempergraph">GitHub</a>. <a href="{root}blog/index.html">All posts</a>.</p>
   </div>
 </section>
