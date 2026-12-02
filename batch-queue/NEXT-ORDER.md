@@ -1,6 +1,136 @@
 # Order of the next runs
 
-## Top of the queue (2026-12-01, late; third round of owner decisions)
+## Top of the queue (2026-12-02, loop reporting sequence added)
+
+Everything in the sections below holds, except where this one says otherwise. It adds the loop reporting requests directly after `i134` ∥ `o3-detach` and `d1`, ahead of the remaining operator requests and the attention requests, and moves `s1-overview-index` up beside `d1`. Owner, 2026-12-02: loop reports are on by default from any project and for every caller, with the modes on, review and off; "one of the most important features we have, we need to do it right" (hand-over, "Decided 2026-12-02", row "Loop reporting"). Wanted soon, after critical work.
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `d1-interface-decisions-record` ∥ `s1-overview-index` → `f4a-dry-run-record` → `i196c-0-token-never-binds` → `f1a-safe-form-and-modes` → `f8-no-mention-and-marker` → `f-rule-filing-rule` → `f-body-dropped-facts` → `f2a-publish-check` → `f5-review-mode` (second slot beside these: `f-lens-end-commit`, then `i307b`) → first filing test on this repository (operator, on the owner's word) → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `f1b-notice-and-listing` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `i210b-report-fields` → `i208b-loop-switches` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c` (rebased on `i196c-0`); after the P1 queue, not drafted as requests: #355 (after `d1` has merged), #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `f4a-dry-run-record.md` | #369, part 1 | ready | 4 | any request that edits `improve/filing.py` or `improve/child.py`: the other loop reporting requests, `i196c`, `i210`, `i-filing-baserate`, `i-filing-cap`, `i301b`, `i255b`, `i228a` |
+| `i196c-0-token-never-binds.md` | #196, quick slice of `i196c` | ready, after `f4a` merges | 3 | `improve/filing.py`, `improve/prebinding.py`: the other loop reporting requests, `i196c`, `i210`, `i-filing-baserate`, `i-filing-cap` |
+| `f1a-safe-form-and-modes.md` | #367, slice 1 | ready, after `i196c-0` merges; after `s1` if it adds a spec | 5 | the other loop reporting requests; `cli/main.py`, `settings.py`: `o1b`, `o2`, `o2b`, `o3`, `o1c`, `i208b`, `i295b`, `i296`, `i277c-cost-signal`, `i256`; `contracts.py`: `i301a`; `i301b`; `d1` and any request that adds an engine decision record or spec |
+| `f8-no-mention-and-marker.md` | #371 | ready, after `f1a` merges | 4 | `improve/filing.py`, `improve/issue_context.py`: the other loop reporting requests, `i196c`, `i210`, `i-filing-baserate`, `i-filing-cap` |
+| `f-rule-filing-rule.md` | #372 | ready, after `f8` merges | 4 | `improve/filing.py`, `improve/causes.py`: the other loop reporting requests, `i196c`, `i210`, `i255b`, `i-filing-baserate`, `i-filing-cap` |
+| `f-body-dropped-facts.md` | #210, slice 2 | ready, after `f-rule` merges | 5 | `improve/issue_context.py`, `improve/causes.py`, `improve/filing.py`: the other loop reporting requests, `i196c`, `i210`, `i255b`, `i-filing-baserate` |
+| `f2a-publish-check.md` | #368, slice 1 | ready, after `f-body` and `s1` merge | 5 | the other loop reporting requests; `improve/loop_summary.py`: `i255b`, `i228a`; `security.spec.md` and a new spec: `i301a`, `a3`, `i283`, `i280`; `d1` |
+| `f5-review-mode.md` | #370 | ready, after `f2a` merges | 5 | the other loop reporting requests; `cli/improve.py`: `i295b`, `i296`, `i256`; `i301b`; `i-filing-baserate`, `i-filing-cap` |
+| `f-lens-end-commit.md` | #373 | ready | 4 | a request that edits `improve/pr_later.py`, `improve/artifact.py` or `run/finalize.py` (`i124b` if launched again); beside every loop reporting request by files |
+| `f1b-notice-and-listing.md` | #367, slice 2 | draft until `f1a` and `f2a` merge | 4 | `cli/improve.py`, `improve/child.py`: `f5`, `f4b`, `f2b`, `i301b`, `i295b`, `i296`, `i256` |
+| `f4b-report-grades.md` | #369, part 2 | draft until `f4a` merges and the owner answers the open decision on #369 | 5 | `cli/improve.py`: `f5`, `f1b`, `i295b`, `i296`, `i256` |
+| `f2b-gate-judge-and-criteria.md` | #368, slice 2 | draft until `f2a` merges and the first filing test has run | 5 | `improve/child.py`, `improve/publish_gate.py`, `settings.py`: `f1b`, `f5`, `i301b`, `i255b`, `i228a`, `i208b` |
+| `i210b-report-fields.md` | #210, slice 3 | draft until `f2a` merges | 5 | any request that edits `improve/filing.py`, `improve/issue_context.py` or `run/runner.py` |
+| `i208b-loop-switches.md` | #208, addition | draft until `f1a` merges | 5 | `cli/main.py`, `settings.py`, `run/runner.py`: `o1b`, `o2`, `o2b`, `o3`, `o1c`, `a2`, `f5`, `f2b`, `i295b`, `i296`, `i277c-cost-signal`, `i256`; `improve/child.py`: `f1b`, `i301b`; `contracts.py`: `i301a` |
+
+- The eight requests from `f4a` to `f5` all edit `improve/filing.py` or a file beside it (research path E): they run one after another, each launched from a trunk that holds the one before. None runs beside `i301b` (`improve/child.py`); `f1a` and `f2a` not beside `i301a` (`contracts.py`, `security.spec.md`, a new spec).
+- Second slot beside them: `f-lens-end-commit` (engine, no shared file), then `i307b` (package only). `d1` and `s1-overview-index` (documents only) may still be live beside `f4a` and `i196c-0`; not beside `f1a` or `f2a`, which may add a decision record and a spec. An operator request may take the slot only where its files allow: `o1b` beside `f4a`, `i196c-0`, `f8`, `f-rule` or `f-body`; none beside `f1a` (`cli/main.py`).
+- `s1-overview-index` moves up beside `d1` (it was before `a3`): `f1a` and `f2a` are now the first queued requests that may add an engine spec, and `self-improvement.spec.md` (30,705 of 30,720 bytes) and `loop-issues.spec.md` (29,199) have no room for their behaviours.
+- `i196c-0` is criterion 3 of `i196c.md` taken ahead; `i196c.md` keeps its place and its file is not edited: at launch it is rebased and its criterion 3 reads as already met.
+- First filing test on this repository: after `f5` merges, in review mode with a cause allow-list, issue cap 1, on the owner's word (live check #40). This repository's choice as an operator; the product default is `on`. Rule 10 holds until then; the held outbox files stay discarded. temperspec's declared `loop_dry_run=True` is removed only when 20 reports are graded and the bar reads met, or on the owner's word.
+- The five later requests (`f1b`, `f4b`, `f2b`, `i210b`, `i208b`) are placed after the operator requests and before the attention requests as a default; the owner may move them. Before reporting is announced as on by default in a release: `f1a`, `f2a`, `f1b` and `f2b` merged.
+- Expected lanes: quick for `f4a`, `i196c-0`, `f8`, `f-lens`, and `f-rule` if its sizes fit; standard for the rest.
+- Two owner decisions are open with a recommended default each (hand-over, "Open owner decisions"): the thread id, machine id and kernel string in a report (#367); ids and numbers only (#368). Each request is built on the default.
+- Drafts, research and the superseded first drafts: tools folder, `drafts/loop-filing/` and `drafts/loop-filing-superseded-2026-12-02/`.
+
+## Top of the queue (2026-12-02, decision record for interfaces made for people added)
+
+Everything in the sections below holds, except where this one says otherwise; it adds one request after `i134` ∥ `o3-detach`. Owner, 2026-12-02: a new decision record is needed for interfaces created for people only (hand-over, "Decided 2026-12-02", row "Attention page, 2b").
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `d1-interface-decisions-record` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `a1-attention-document` → `a2-question-shape` → `s1-overview-index` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the P1 queue, not drafted as requests: #355 (after `d1` has merged), #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `d1-interface-decisions-record.md` | #363 | ready (owner read the draft on 2026-12-02: the draft stands) | 5 | `i255b` (`caller-provenance.spec.md`); any request that adds an engine decision record or edits `docs/adr/README.md`; a request that edits `gate-and-human.spec.md` if the run cites the record there |
+
+- What it adds: the record `a-decision-given-through-an-interface-made-for-people-is-a-persons` (full draft in the request, 10,237 bytes), one pointer line in `a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence` (its body byte-identical), the interface case in PRV-B14 and PRV-B16 marked not built with #355, one index row. Documents only.
+- It does not edit `overview.spec.md` (OVR-B8 says "only from a person", which a page answer is), so it does not wait for `s1-overview-index` and may run beside it. If discovery finds OVR-B8's wording must change, the run stops and the request moves after `s1`.
+- Expected lane: standard. The sizes fit the quick lane, but a quick run takes no added or changed decision record.
+- A free second slot may take it beside `i134` or `o3-detach`; it may also run beside `o1b`, `o2`, `o4`, `o2b`, `o1c`, `a1`, `a2`, `a3`, `a3b`, `s1-overview-index`, `i307b`, `i303` and `r3-suite-reuse`.
+- The merge puts the record on the base branch, and the decision rule counts it as accepted from then. The owner read the draft on 2026-12-02 and it stands. One point is open and is asked by the run only if the rule refuses: partial replacement of the host-turn-evidence record (see the request, under the conflict line).
+
+## Top of the queue (2026-12-02, overview index request added)
+
+Everything in the sections below holds, except where this one says otherwise; it adds one request before `a3-attention-page-file`, the first queued request that adds an engine spec. Decided 2026-12-02: the index of `plugins/tempergraph/docs/specs/overview.spec.md` is compressed, as the spec rule allows; no owner decision is open on it.
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `a1-attention-document` → `a2-question-shape` → `s1-overview-index` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the P1 queue, not drafted as requests: #355, #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `s1-overview-index.md` | #361 | ready | 5 | every request that adds an engine spec: `a3`, `i301a`, `i283`, `i280`, `i277c-cost-signal`, `i296`, `i211a`, `i282`; `r3-suite-reuse` if it takes a new engine spec |
+
+- Measured on trunk `d65ac429`: the overview is 30,710 of 30,720 bytes; its 109 index lines take 15,585 bytes, 8,845 of them descriptions. Link and prefix only frees 8,845 bytes; descriptions held to 40 bytes free 4,735. The request asks for at least 4,400 bytes free and room for 40 more index lines.
+- Expected lane: standard (109 changed spec lines against the quick limit of 60). Documents and one test; no source file.
+- A free second slot may take it earlier, beside `i134`, `o3`, `o1b`, `o2`, `o4`, `o2b`, `o1c`, `a1`, `a2`, `i307b` or `i303`. `a3` waits for its merge; the notes below that say no compression request exists are replaced by this.
+- Later candidates, no request yet (bytes of 30,720): `executor-claude-code.spec.md` 30,719, `check-contract-and-command-runs.spec.md` 30,717, `session-review.spec.md` 30,711, `self-improvement.spec.md` 30,705, `run-settings-and-overrides.spec.md` 30,600, `improvement-proposals.spec.md` 30,521.
+
+## Top of the queue (2026-12-02, attention page requests added)
+
+Everything in the section below holds; this section adds four requests between `o1c-stop-document-3` and `i307b` (owner, 2026-12-02; hand-over, "Decided 2026-12-02", rows "Attention page").
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the P1 queue, not drafted as requests: #355, #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `a1-attention-document.md` | #352 | ready, after `o1c` merges | 5 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a2`, `a3`, `a3b`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i282` |
+| `a2-question-shape.md` | #353 | ready, after `a1` merges (shared files only) | 5 | `i300`, `i303`, `i211a`, `i255b`, `r3-suite-reuse` (`run/nodes.py`); `o1b`, `o1c`, `o2`, `a1`, `a3`, `a3b`; `i228a` |
+| `a3-attention-page-file.md` | #354, part 1 | ready, after `a1`, `a2` and `s1-overview-index` merge | 5 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a1`, `a2`, `a3b`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282`; any request that adds an engine spec |
+| `a3b-attention-page-progress.md` | #354, part 2 | ready, after `a3` merges | 4 | `o1b`, `o1c`, `o2`, `o2b`, `o3`, `a1`, `a2`, `a3`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282` |
+
+- `a3` was split before launch (rules 4 and 16): #354 has five dense criteria; the counts and the running line are `a3b`.
+- `a3` adds the spec `attention-page`: it waits until `s1-overview-index.md` (#361, section above) has merged; until then `a3` and `a3b` wait and `i307b` and `r3-suite-reuse` go ahead of them.
+- `a1`, `a3` and `a3b` may run beside `i307b`, `i134`, `i303` and `r3-suite-reuse`; `a2` beside `i307b` and `i134` only.
+
+## Top of the queue (2026-12-02; owner decisions of the day, `i300` and `i307a` being landed)
+
+State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`.
+
+- No run is live. The landing of `i300` (#300) and `i307a` (#307) is in progress; nothing else lands or starts until both are on the trunk. Another agent wants to land #86 (`executor-antigravity.spec.md`, `executors/capabilities.py`, tests, fixtures): only when no run is live.
+- Next: `i134` with `o3-detach` beside it.
+- Owner, 2026-12-02: "follow with recommended" (hand-over, "Decided 2026-12-02"). New requests: `i307b.md` (#307 slice 2), `o2b-wait-timeout.md` (#320 slice 2). Made ready: `o1c-stop-document-3.md`; `i134j-judge-retry.md` is ready after the measure of `i134`.
+- Rule 16: a scope question from a run is not answered with a slice; the request file is split before launch.
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `o2b-wait-timeout.md` | #320, slice 2 | ready, after `o2` and `o4` merge | 5 | `o1b`, `o2`, `o3`, `o1c`, `o4`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282` |
+| `o1c-stop-document-3.md` | #319, slice 2 part 2 | ready, after `o1b` and `o2` merge | 5 | `i300`, `i303`, `i211a`, `i255b`, `r3-suite-reuse` (records in `run/nodes.py`, `run/runner.py`); `o1b`, `o2`, `o2b`, `o3`, `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i282` |
+| `i307b.md` | #307, slice 2 | ready, after `i307a` merges | 5 | `i134`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`, `i197b`, `i206b`; may run beside the engine-only requests |
+| `i134j-judge-retry.md` | #134, slice 2 | ready after `i134` is measured over 10 runs | 5 | the list of `i134.md` |
+
+- `o2b` and `o1c` are placed with the operator requests, before `r3-suite-reuse` (third round of 2026-12-01: the operator requests run before it); `o1c` does not run beside `r3-suite-reuse`.
+- The rows of `o3`, `o1b`, `o2` and `o4` in the table of the section below still hold; the row of `o1c` there is replaced by the one above.
+
+## Top of the queue (2026-12-02, early; `i189c` landed, `i300` and `i307a` live) — superseded by the section above where they differ
+
+State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`.
+
+- `main` at `c4b09fbb`: stage 7 pull request #323 merged by the owner (engine 0.7.0, temperspec-tgraph 0.6.0; tags and releases are the owner's, #276).
+- Trunk `dbr0vskyi/trunk` at `dcedfdc4`, pushed = `main` + `o1` (#319 slice 1) + the fix of the flaky `tests/test_command_killed.py` (#326, `0d8e7e79`) + `i189c` (#189 slice 3, merge `97d08d04`, fix `718eb551`). Engine 0.8.0 and temperspec-tgraph 0.7.0, unreleased. Stage 8 pull request #327, draft; CI on `dcedfdc4` was pending: check the result first.
+- Installed engine 0.8.0 (digest `afe4841a969a`), temperspec-tgraph 0.7.0; `tempergraph why` is installed.
+- Live: `temperspec/i300` (#300, P0) and `temperspec/i307a` (#307), both started 2026-12-02 from trunk `dcedfdc4`. Nothing lands on the trunk while a run is live: hold the first to finish until the other stops, or land both together (hand-over rule 14; #291, #207).
+- `i189c` finished at 20.84 USD with 3 pauses, all caused by the operator or the flaky file (evidence on #291). Loop proposal `c5cd99849caf` (#279): `o1` and `i189c` are runs 1 and 2 of 5 after the change.
+- `why.sh` is not deleted yet: it goes when `o1b` lands. Use `tempergraph why` beside `why.sh` on each live pause.
+- `overview.spec.md` of the engine is 10 bytes under its size budget: an owner decision is open (hand-over, "Open owner decisions") and is needed before the next new spec.
+
+Order: live `i300` ∥ `i307a` → `i134` → `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; parked: `r1-discovery` (#316), `i134j-judge-retry` (draft), `o1c-stop-document-3` (draft), `i134a`, `i134b`.
+
+A free second slot may take the next request that shares no file with the live run: `o3-detach` may run beside `i300`; `i134` does not run beside `i307a`. Two runs at most.
+
+| Request | Issue | State | Criteria | Removes | Must not run beside |
+|---|---|---|---|---|---|
+| `o1-stop-document.md` | #319, slice 1 | landed (`5a892519`) | 5 | nothing yet: the verb `why` lacks facts `why.sh` prints | |
+| `o3-detach.md` | #321 | ready | 6 | `launch.sh` (its temp folder goes into the caller's environment; clearing old temp stays a hand step until #296) | `o1b`, `o2`; `i295b`, `i296`, `i256`, `i211a`, `i255b`, `i277c-cost-signal`, `i301a`, `i282` |
+| `o1b-stop-document-2.md` | #319, slice 2 part 1 | ready | 5 | `why.sh`, and the second read at a stop | `o2`, `o3`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i211a`; `i282` only if it edits `engine-cli.spec.md` |
+| `o2-wait-for-agents.md` | #320, slice 1 | ready, after `o1b` merges | 5 | `waitany.sh` | `o1b`, `o3`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282` |
+| `o4-operate-skill.md` | #324 | ready, after `o1b`, `o2`, `o3` merge | 5 | `after.sh` and the one-page loop of `OPERATING.md`, but for the facts no verb prints yet (reason words, check durations: `o1c`) | `o1b`, `o2`, `o3` (it needs their merges); `i295b`, `i282` |
+| `o1c-stop-document-3.md` | #319, slice 2 part 2 | DRAFT: the CLI-B12 owner decision (read verbs writing for a lost runner) | 5 | the two facts `after.sh` is kept for | changes records in `run/nodes.py`, `run/runner.py`: `i300`, `i303`, `i211a`, `i255b`, `i189c`, `r3-suite-reuse`; and every request in the `o1b` cell |
+
+- Where `o1b` sits: its files (`observe/stop_document.py`, `cli/main.py`, the stop document spec) keep it from running beside `o3` and `o2`; `o2` prints the document, so `o1b` merges before `o2` starts. It reads existing records only, so it may run beside `i134`, `i300`, `i303` and `r3-suite-reuse.md`.
+- Saw against missed for 2026-12-01 to early 2026-12-02: 4 runs landed (`i304`, `i189b`, `o1`, `i189c`) and the gates passed all four; the landing reviews found 6 product defects and 3 test gaps, all behind tests on synthetic or bypassing paths; the loop recorded only process findings (36 for `i189c`). Evidence and the #277 candidate (a merge-time review lens: run the new behaviour on real state): hand-over, "Saw against missed".
+
+## Top of the queue (2026-12-01, late; third round of owner decisions) — superseded by the section above where they differ
 
 State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`. Live: `i189c` (#189) and `o1` (#319), both started 2026-12-01. `o1` took the second slot because `i189c` runs alone among the runs that edit `run/checks.py` or `run/nodes.py` (so not beside `i300`) and shares package files with `i307a`; `o1` shares no file with `i189c`. Landed and pushed on the trunk (tip `44778b8a`): `i304` (#304), `i189b` (#189 slice 2), the restored decision record `the-engine-names-no-workflow` (#306), loop proposal `c5cd99849caf` (#279; the measure runs over the next 5 runs, counted from `i189c` and `o1`). Engine 0.7.0, unreleased; stage 7 pull request #323, draft. Two runs at most: two standard runs that share no files.
 
