@@ -1123,7 +1123,7 @@
           "id": "ts-dis-previewed",
           "severity": "warning",
           "verified_by": "check",
-          "text": "A preview of the discovery gate's check reads the hand-off `<task id>.handoff.md` beside the triage note and every document the run changed, whether or not the session's files are committed, and lists each failing finding with the criterion, place and fix that the gate's check gives for the same files (CHK-B17)",
+          "text": "A preview of the discovery gate's check lists each failing finding with the criterion, place and fix that the gate's check gives for the same files: the hand-off `<task id>.handoff.md` beside the triage note plus the run's changed documents, committed or not (CHK-B17)",
           "check_method": "Proved by the package's tests, which run the check as a preview and as the gate on the same files; the gate's check records it not applicable",
           "source": "created",
           "verifier": {
