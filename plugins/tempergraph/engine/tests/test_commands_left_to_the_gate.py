@@ -284,6 +284,12 @@ def test_ltg_ac5_ltg_ac7_a_preview_prints_what_it_did_not_finish_and_counts_its_
     assert "python -m timeit" in first and "none recorded" in first and "2 s given" in first
     assert "1000000000" not in first and "-n 2" not in first  # no argument text
     assert "not finished" in second and "recorded run" in second and "1000000000" not in second
+    # PRM-AC11, LTG-AC5: the prompt tells the session what to do with a command "the preview reports as left to the
+    # gate", so each line the preview prints for such a command holds those words, for a kill and for a command not started
+    assert ex.request is not None and "the preview reports as left to the gate" in ex.request.prompt
+    lines = [ln for ln in (first + second).splitlines() if ln.startswith("not finished")]
+    assert len(lines) == 4 and all("left to the gate" in ln for ln in lines), lines
+    assert [("killed at its limit" in ln) for ln in lines] == [True, False, False, False], lines
     r1, r2 = _records(repo)
     assert r1["commands"] == {"run": 1, "reused": 1, "killed": 1, "left_to_gate": 1}
     # the session wrote plan.md between the calls, so the tree changed and the first command started again

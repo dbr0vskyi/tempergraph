@@ -67,9 +67,11 @@ def _secs(x: Any) -> str:
 
 
 def _unfinished_line(e: dict[str, Any]) -> str:
-    """LTG-B5: one command a preview killed or left, with its facts and no argument text."""
+    """LTG-B5: one command a preview killed or left, with its facts and no argument text. The line holds the words
+    the prompt section uses for such a command, "left to the gate" (PRM-B15), for a kill and for a command not started."""
     last = _secs(e["last_finished_s"]) if e.get("last_finished_s") is not None else "none recorded"
-    text = (f"not finished, run by the gate: `{e['prefix']}` in `{e.get('cwd') or '.'}`: {_secs(e.get('limit_s') or 0)} given, "
+    how = "left to the gate" if e.get("left") else "killed at its limit and left to the gate"
+    text = (f"not finished, {how}: `{e['prefix']}` in `{e.get('cwd') or '.'}`: {_secs(e.get('limit_s') or 0)} given, "
             f"{_secs(e.get('elapsed_s') or 0)} ran, last finished {last}")
     if e.get("left") and e.get("recorded_s") is not None:
         text += f", recorded run {_secs(e['recorded_s'])}"
