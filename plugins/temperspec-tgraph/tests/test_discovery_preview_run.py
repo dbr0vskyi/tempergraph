@@ -80,9 +80,7 @@ class Stand:
             (ticket,) = set(re.findall(r"tempergraph self-check ([0-9a-f]{32})", req.prompt))
             out = io.StringIO()
             self.previews.append((selfcheck.run(state_root_path(self.repo), ticket, out), out.getvalue()))
-            if self.mend and (first or self.mend_on_retry):
-                hand.write_text(good, encoding="utf-8")
-            elif not first:
+            if (self.mend and (first or self.mend_on_retry)) or not first:
                 hand.write_text(good, encoding="utf-8")
             return answer(f"Closed.\nARTIFACT handoff: {HAND}", session_id=f"s-discovery-{n}")
         if unit == "plan":
