@@ -1038,7 +1038,9 @@ def test_the_code_step_declares_the_preview_and_its_prompt_runs_the_commands_thr
     step = SPEC.units["code"].step
     assert step is not None and step.self_check is True
     assert all(SPEC.units[u].step.self_check is False for u in SPEC.order  # type: ignore[union-attr]
-               if u != "code" and SPEC.units[u].kind == "step")
+               if u not in ("code", "discovery") and SPEC.units[u].kind == "step")
+    discovery = SPEC.units["discovery"].step
+    assert discovery is not None and discovery.self_check is True  # ts-dis-preview
     text = _code_prompt()
     assert ('make that one run through the preview command that the engine names under "check your work before you '
             'end"') in text.lower()

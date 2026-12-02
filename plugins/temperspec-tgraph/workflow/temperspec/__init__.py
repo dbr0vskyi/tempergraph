@@ -256,7 +256,7 @@ def workflow() -> Any:
                 prompt=text("prompts/discovery.md"), summary="Close each gap with a spec, record or research note",
                 **_sized("discovery"), timeout_s=3600,
                 tools=[*READ, "edit", "write", "web_search", "web_fetch"], produces={"handoff": "file"},
-                after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
+                self_check=True, after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
                 gate=Gate(check=discovery_check, judge=_judge("discovery", {"handoff": "required", "triage_note": "required",
                                                           "answers": "optional"}),
                           on_budget_spent="stop")),

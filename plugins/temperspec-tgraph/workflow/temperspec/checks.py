@@ -72,6 +72,10 @@ PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ts-dis-narrow": ("discovery*.md", ("search for ids and names", "line ranges you need instead of whole files",
                                         "stop reading once each gap has its answer")),
+    "ts-dis-preview": ("discovery.md", ("after the last document and the hand-off are written",
+                                        "no failing finding",
+                                        "its limit for the attempt",
+                                        "a `maybe` line is a lead and no failure")),
     "ts-plan-reading": ("plan.md", ("start from the hand-off's reading list",
                                     "open another file only for what the list does not answer")),
     "ts-code-once": ("code.md", ("after each phase, run only the test files that the phase's rows name",
@@ -1042,6 +1046,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _uncertain(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
+    found += _prompt_says("ts-dis-preview")
     found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
     if ctx.preview:
         found += [_find("n_a", cid, message="the session's own preview is not visible to the gate; the package's "
