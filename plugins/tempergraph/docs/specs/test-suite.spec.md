@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The engine's own tests, started with `python -m pytest` in the engine folder, are what every change to the engine must pass and what a gate runs again after each change, so the suite's wall time is paid by every run that edits the engine. By default the suite spreads its tests over a few worker processes, at most four; it runs in one process when asked or when the parallel runner is missing; it runs the own tests of each workflow package one test file to a case, so that workers share them; it keeps each test to its own folders so that workers share no file; it hides the sign-in of whoever started it from every test; and the engine's `dev` extra installs the runner. Developers and every workflow that changes the engine depend on it. Where the engine is installed, the tests of any package that imports the engine, and the code that runs outside the tests, start with a home folder of their own and the self-improvement loop off, wherever pytest starts; `-p no:tempergraph.pytest_plugin` switches that off. A suite result a gate already holds for the same tree is reused, not run again ([CHK-B13](check-contract-and-command-runs.spec.md)); a test session fails if any test leaves state in the real state root, apart from what the threads running beside it write there ([WSP-AC2](workspace-and-concurrency.spec.md)).
+The engine's own tests, started with `python -m pytest` in the engine folder, are what every change to the engine must pass and what a gate runs again after each change, so the suite's wall time is paid by every run that edits the engine. By default the suite spreads its tests over a few worker processes, at most four; it runs in one process when asked or when the parallel runner is missing; it runs the own tests of each workflow package one test file to a case, so that workers share them; on request it runs one of several shares of its tests, so that several machines run the suite side by side; it keeps each test to its own folders so that workers share no file; it hides the sign-in of whoever started it from every test; and the engine's `dev` extra installs the runner. Developers and every workflow that changes the engine depend on it. Where the engine is installed, the tests of any package that imports the engine, and the code that runs outside the tests, start with a home folder of their own and the self-improvement loop off, wherever pytest starts; `-p no:tempergraph.pytest_plugin` switches that off. A suite result a gate already holds for the same tree is reused, not run again ([CHK-B13](check-contract-and-command-runs.spec.md)); a test session fails if any test leaves state in the real state root, apart from what the threads running beside it write there ([WSP-AC2](workspace-and-concurrency.spec.md)).
 
 ## Depends on
 
@@ -167,6 +167,13 @@ WHEN a line that an excused shared file did not hold before the run contains the
 - GIVEN a held lock and a row added to the machine index whose path lies under the temporary base folder WHEN the run ends THEN the comparison fails and names the machine index
 - GIVEN a held lock and rows that other running threads added to the machine index and the ledger, naming other folders WHEN the run ends THEN the comparison passes
 
+### TST-B21 One share of the suite on request
+
+WHEN a developer runs the command with `--shard K/N`, where 1 ≤ K ≤ N, THE suite SHALL run only the K-th of N shares of the collected tests, the N shares together holding every test exactly once, on workers or in one process alike; any other value SHALL stop the run with a usage error that names the option.
+
+- GIVEN twelve tests WHEN `--shard 1/3`, `--shard 2/3` and `--shard 3/3` run THEN each runs four of them and the three runs together run each test once
+- GIVEN `--shard 4/3` WHEN the command starts THEN it stops with a usage error that names `--shard` and runs no test
+
 ## Acceptance criteria
 
 - TST-AC1 (TST-B1): `python -m pytest -v` with no worker option prints test lines from as many workers (`gw0`, `gw1`, …) as the machine has processors, and from no more than four
@@ -201,3 +208,5 @@ WHEN a line that an excused shared file did not hold before the run contains the
 - TST-AC30 (TST-B20): With the lock of a fixture thread held, a row added to the machine index that names a folder under the temporary base folder fails the isolation test and the session, naming the machine index
 - TST-AC31 (TST-B14, TST-B17): On a fixture package with a test file under `build`, one under a sub-folder whose name starts with a dot and one under another sub-folder, its cases are named for exactly the files that hold the tests one collection of its whole `tests` folder yields
 - TST-AC32 (TST-B14): On a fixture package whose pytest configuration sets `norecursedirs` to the name of one sub-folder, a test file under that sub-folder gets no case and a test file under `build` gets one
+- TST-AC33 (TST-B21): On twelve tests, `--shard 1/3`, `--shard 2/3` and `--shard 3/3` each pass four, with `-n 0` and on two workers, and the three runs together pass each of the twelve once
+- TST-AC34 (TST-B21): `--shard` with `0/3`, `4/3`, `2`, `a/b` or `1/0` stops the run with a usage error that names `--shard`
