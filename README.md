@@ -13,7 +13,7 @@ Build AI workflows you can trust: state the good outcome first, check every step
 ![built on LangGraph](https://img.shields.io/badge/built%20on-LangGraph-8A5CB0)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-E3B04B)
 
-[Website](https://dbr0vskyi.github.io/tempergraph/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
+[Website](https://tempergraph.dev/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
 
 </div>
 

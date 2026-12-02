@@ -8,7 +8,7 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - marks the header link whose `data-key` matches the page's `tg-section` meta with `aria-current="page"`;
 - copies `site/assets/` and the shared images from the repository's `assets/` (logo, social preview, the flow
   diagram the README also shows), so the site and the README never carry two copies;
-- writes `robots.txt`, `sitemap.xml` and `.nojekyll`;
+- writes `robots.txt`, `llms.txt`, `sitemap.xml` and `.nojekyll`;
 - then checks the result and exits 1 on any problem: a local link or image that resolves to no file, a `#fragment`
   with no matching id, a placeholder left unfilled, or a stylesheet, script or image loaded from another host.
 
@@ -29,7 +29,7 @@ SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
 PARTIALS = SITE / "_partials"
 SHARED = ("logo.svg", "social-preview.png", "how-it-works-light.svg", "how-it-works-dark.svg")
-DEFAULT_URL = "https://dbr0vskyi.github.io/tempergraph/"
+DEFAULT_URL = "https://tempergraph.dev/"
 INCLUDE = re.compile(r"<!--\s*include:\s*([a-z0-9-]+)\s*-->")
 SECTION = re.compile(r'<meta name="tg-section" content="([a-z0-9-]+)">')
 
@@ -126,7 +126,8 @@ def build(out: Path, site_url: str) -> list[str]:
     shutil.copytree(SITE / "assets", out / "assets")
     for name in SHARED:
         shutil.copy2(REPO / "assets" / name, out / "assets" / name)
-    (out / "robots.txt").write_text((SITE / "robots.txt").read_text(encoding="utf-8").replace("{site}", site_url), encoding="utf-8")
+    for name in ("robots.txt", "llms.txt"):
+        (out / name).write_text((SITE / name).read_text(encoding="utf-8").replace("{site}", site_url), encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
     urls = []
     for page in pages():
