@@ -15,7 +15,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from tempergraph.api import CheckResult
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import CallableRef, SessionRequest, SessionResult

@@ -15,14 +15,13 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from tempergraph.constants import ExitCode
 
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 tir = importlib.import_module("test_independent_review")
 checks = importlib.import_module("tgwf_temperspec.checks")
-
-from tempergraph.constants import ExitCode
 
 SPECS = 3
 

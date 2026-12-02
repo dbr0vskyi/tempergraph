@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from tempergraph.api import Gate, Judge
 from tempergraph.catalog import Catalog
 from tempergraph.cli.main import main
