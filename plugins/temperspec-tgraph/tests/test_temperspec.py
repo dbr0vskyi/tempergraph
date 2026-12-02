@@ -280,9 +280,12 @@ def test_ac17_the_outcome_record_holds_revision_32_and_the_spec_texts() -> None:
 
 # A sentence several prompts or briefs carry is one rule; a copy edited alone is two rules. Each entry is the words
 # that mark the sentence and the sentence itself: a file that holds the mark holds the whole sentence.
+ARCH_SENTENCE = ("A criterion that conflicts with an architectural behaviour or an accepted decision record is asked "
+                 "of the owner before the spec or the record is read as the defect.")
 SHARED_SENTENCES = (
     ("rank above the specs", "The task's acceptance criteria rank above the specs and decision records, those above "
      "the plan, and the plan above the code."),
+    ("asked of the owner before", ARCH_SENTENCE),
     ("claims to verify", "What a step said, a status mark and a reported result are claims to verify, never evidence."),
     ("the line behind its MET", "A criterion the gate's check verified is graded from the check's finding: quote that "
      "finding from the evidence as the line behind its MET, and never grade it UNVERIFIABLE because you cannot run "
@@ -297,7 +300,22 @@ SHARED_SENTENCES = (
     ("never `ls`", "read, search and list files with the file tools (read, grep, glob), never `ls`, `cat`, `wc` or "
      "`python -c`."),
 )
-IN_EVERY_BRIEF = ("rank above the specs", "claims to verify", "the line behind its MET", "from the file you read")
+IN_EVERY_BRIEF = ("rank above the specs", "asked of the owner before", "claims to verify", "the line behind its MET",
+                  "from the file you read")
+
+
+def test_the_documents_rule_and_every_brief_ask_the_owner_of_a_conflict_beside_the_ranking() -> None:
+    """ABH-AC8 (AC 8): the sentence of ABH-B15 sits beside the unchanged truth ranking."""
+    rule = (ROOT / "rules" / "documents.rule.md").read_text()
+    assert ARCH_SENTENCE in rule
+    positions = [rule.index(w) for w in ("1. The task's acceptance criteria", "2. Specs and decision records",
+                                         "3. The plan", "4. The code")]
+    assert positions == sorted(positions)
+    briefs = sorted((ROOT / "judges").glob("*.md"))
+    assert len(briefs) == 11
+    for brief in briefs:
+        text = brief.read_text()
+        assert "rank above the specs" in text and ARCH_SENTENCE in text, brief.name
 
 
 def test_a_sentence_shared_by_prompts_or_briefs_reads_the_same_in_each() -> None:

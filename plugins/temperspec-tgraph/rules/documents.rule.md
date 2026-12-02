@@ -25,6 +25,8 @@ When two sources disagree, the higher one wins and the lower one is the defect:
 3. The plan.
 4. The code.
 
+A criterion that conflicts with an architectural behaviour or an accepted decision record is asked of the owner before the spec or the record is read as the defect.
+
 A change to code that makes a document false changes that document in the same run.
 
 ## Rules against cascade edits
