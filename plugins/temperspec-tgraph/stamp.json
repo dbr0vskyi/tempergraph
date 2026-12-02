@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "engine_version": "0.8.0",
+  "engine_version": "0.8.1",
   "workflow_api": 1,
   "workflow_version": "0.7.0+94a0db44cb17",
   "docs_digest": "fa73f2b72eb586e097ebf46cd4543823707e4db333c5f44ce53eff2dc41a392d",
@@ -161,5 +161,5 @@
     "error": 0,
     "warning": 44
   },
-  "stamped_at": "2026-12-02T00:32:03.420Z"
+  "stamped_at": "2026-12-02T04:01:14.732Z"
 }
