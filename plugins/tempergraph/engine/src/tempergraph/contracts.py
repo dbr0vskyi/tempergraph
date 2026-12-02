@@ -683,8 +683,8 @@ class SessionRequest:
     session_dir: Path | None = None  # where the launcher writes raw.jsonl, stderr.log (LOS-B7, LOS-B8, LOS-B9)
     enforce_tools: bool = False
     in_engine_worktree: bool = False
-    plugin_dir: Path | None = None  # PKG-B23, PKG-B24: step sessions only
-    read_roots: tuple[Path, ...] = ()  # CAN-B20: folders a `read` session may also read; executors without it ignore it
+    plugin_dir: Path | None = None  # PKG-B23, PKG-B24, GRD-B11: step sessions and a gate's judge sessions; a judge reads it by a path rule, never loads it
+    read_roots: tuple[Path, ...] = ()  # CAN-B20: folders a `read` session may also read (a judge launch sends a rule for each); executors without it ignore it
 
 
 @dataclass(frozen=True, kw_only=True)
