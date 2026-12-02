@@ -2,7 +2,7 @@
 
 ## Purpose
 
-At a thread's final exit the loop is in one of three states: it files its findings, it shows what it would file and files nothing (a dry run), or it only records them (held). This spec owns the run setting `loop_dry_run` that makes a dry run, what decides the state and in what order, and the two words, `filing` and `filing_source`, that the loop child's summary keeps for the exit. It also owns what a dry run leaves: a record for each write it shows and a draft of the text a filing would send, kept on the machine. Operators read the two words to see afterwards whether an exit filed, ran dry or was held, and which input decided it, and anyone who reads the text of a report finds in the drafts what a filing would have sent, with no code host to ask.
+At a thread's final exit the loop is in one of three states: it files its findings, it shows what it would file and files nothing (a dry run), or it only records them (held). This spec owns the run setting `loop_dry_run` that makes a dry run, what decides the state and in what order, and the two words, `filing` and `filing_source`, that the loop child's summary keeps for the exit. It also owns what a dry run leaves: the records of what it would file, comment on or pre-bind, and a draft of each write a filing would send, kept on the machine. Operators read the two words to see afterwards whether an exit filed, ran dry or was held, and which input decided it, and anyone who needs the text that a filing would send finds it in the drafts, with no code host to ask.
 
 ## Depends on
 
@@ -11,7 +11,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11); the operator's setting lowers the autonomy at each final exit (PRP-B31)
 - `local-observability-store.spec.md`: the run folder and the owner-only modes of what it holds (LOS-B7, LOS-B8)
 - `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); what a dry run shows for the cap (ICAP-B11)
-- `loop-issues.spec.md`: the labels, the body and the "seen again" comment a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10)
+- `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10)
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52)
 - `run-events.spec.md`: settings and workflow changes (EVT-B11)
 - `run-options.spec.md`: dry run and no dry run on start and on resume (ROP-B9, ROP-B14)
@@ -89,7 +89,7 @@ WHEN `filing` is `file` or `dry_run` THE loop child SHALL give `filing_source` t
 
 ### LFS-B8 A cause that matches an open loop issue shows as a would-be comment
 
-WHEN the loop runs dry and a cause's findings match an open loop issue (SIL-B2) THE loop SHALL write for each finding one `loop_result` record with op `would_comment` that holds the repository (`repo`), the issue's number (`number`), the fingerprint and the reason, and no `would_file` record.
+WHEN the loop runs dry and a cause's findings match an open loop issue (SIL-B2) THE loop SHALL write, in place of the `would_file` record of each finding, one `loop_result` record with op `would_comment` that holds the repository (`repo`), the issue's number (`number`), the fingerprint and the reason.
 
 - GIVEN an open loop issue of a cause that has findings at two units WHEN the loop child of a dry run ends THEN each of the two findings has one `would_comment` record that holds the repository, the issue's number, its fingerprint and its reason, and neither has a `would_file` record
 - GIVEN a cause that no open loop issue holds WHEN the loop child of a dry run ends THEN its findings have `would_file` records and no `would_comment` record
@@ -146,3 +146,7 @@ WHEN a thread runs dry at a final exit after an earlier final exit of the thread
 - LFS-AC11 (LFS-B10, LFS-B11): Each record of a fixture dry run for a would-be issue, comment and pre-bind holds `draft` with the path of an existing file inside the thread's run folder, the findings of one cause hold the same path, no record holds a body or comment text, and a canary placed in a fixture run log as ISS-B10 describes is in no record of the dry run and in no draft
 - LFS-AC12 (LFS-B12): A fixture dry run on a POSIX machine leaves each draft as a JSON file of its own in the thread's run folder with mode 0600 and folders of mode 0700, holding `op`, `repo`, `title`, `labels` and `body` for an issue and `op`, `repo`, `number` and `body` for a comment, and a code host that records every request receives no write
 - LFS-AC13 (LFS-B13): A fixture thread that runs dry at two final exits leaves the drafts of both in its run folder, the first exit's files unchanged by the second, and the records of each exit name the drafts of their own exit
+
+## Open questions
+
+- Should a dry run decide as a filing does for a cause that a closed duplicate binds to a target and for a comment over the day's bound of comments to an issue, so that the draft of such a cause is what a filing sends? Until answered: no, a dry run decides from the open issues alone and keeps the draft of the write it shows. Owner: owner.
