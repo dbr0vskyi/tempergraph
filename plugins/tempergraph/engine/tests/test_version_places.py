@@ -61,6 +61,13 @@ def test_the_four_places_of_the_engine_version_agree_in_this_repository() -> Non
     assert differing_places(ENGINE_PLUGIN) == []
 
 
+def test_the_engine_version_has_a_change_note_with_an_entry() -> None:  # VER-B21, AC 9
+    version = engine_places(ENGINE_PLUGIN)["plugin.json"]
+    note = ENGINE_PLUGIN / "engine" / "src" / "tempergraph" / "data" / "changelog" / f"{version}.json"
+    assert note.is_file(), f"no change note for {version}"
+    assert json.loads(note.read_text())["entries"]
+
+
 def test_four_equal_places_give_no_difference(tmp_path: Path) -> None:  # VER-AC16, AC 1
     assert differing_places(scratch_plugin(tmp_path)) == []
 
