@@ -126,6 +126,13 @@ WHEN `tempergraph --help` or `tempergraph help` is given THE engine CLI SHALL li
 - GIVEN `tempergraph --help` WHEN it runs THEN `run`, `resume`, `attention`, `status`, `wait`, `events` and `logs` are listed under `Operate runs`, which comes first
 - GIVEN `tempergraph help` WHEN it runs THEN it prints what `tempergraph --help` prints and exits 0
 
+### CLI-B31 Every command and option says what it does
+
+WHEN `--help` is given to `tempergraph` or to any of its verbs or sub-verbs THE engine CLI SHALL show a non-empty help text for every verb, sub-verb, argument and option it accepts, except one hidden from help, and no help text SHALL carry a behaviour id such as `CLI-B6` or a spec code in parentheses such as `(EVT)`.
+
+- GIVEN `tempergraph resume --help` WHEN it runs THEN `workflow`, `thread`, `--feedback` and `--model` each have a help text
+- GIVEN `tempergraph attention --help` or `tempergraph --help` WHEN it runs THEN no line names a behaviour id
+
 ### CLI-B8 Read-only verbs write nothing
 
 WHEN a verb this spec marks read-only runs THE engine CLI SHALL leave the state root unchanged and start no session, except that `status` and `attention` hand a lost runner to the loop ([SIL-B29](runs-without-a-final-exit.spec.md)); the read-only verbs are `run --check`, `rerun --check`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `facts`, `stats` (but `stats flush`, `stats sync` and `stats forget`), `outcome`, `upgrade --check` and `install --check` and `update --check`.
@@ -260,6 +267,7 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC5 (CLI-B6): `attention` lists every pause of a fixture state root exactly once, oldest first, each with a resume command that `resume` accepts, and leaves the state root unchanged
 - CLI-AC16 (CLI-B27): A fixture run that pauses at a unit prints `next` with that unit's detail read and `attention`, a fixture run that exits 5 for an infrastructure cause prints its detail read and its log list, each printed command exits 0, and a finished fixture run prints none
 - CLI-AC17 (CLI-B28): `tempergraph --help` lists every verb of the built CLI once under the four groups, `Operate runs` first and holding `run`, `resume`, `attention`, `status`, `wait`, `events` and `logs`, and `tempergraph help` prints the same text with exit 0
+- CLI-AC22 (CLI-B31): Walking the built parser, every verb, sub-verb, argument and option not hidden from help has a non-empty help text, and neither any help text nor the help printed for `tempergraph` or any verb or sub-verb names a behaviour id or a parenthesised spec code
 - CLI-AC18 (CLI-B29): On a fixture state root with the thread `w/t-1`, `status t-1` and `facts t-1` exit 2 naming `w/t-1`, a selector that matches no task id exits 2 with no thread named, and `status w` exits 0
 - CLI-AC6 (CLI-B3): `executors --probe` lists every registered executor's capabilities, version and probe facts with their states, and calls no model
 - CLI-AC7 (CLI-B9, CLI-B10, CLI-B11, CLI-B12, CLI-B13, CLI-B14): Every long option the built CLI accepts is named in the engine's specs

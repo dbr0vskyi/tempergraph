@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import IntEnum
 
-ENGINE_VERSION = "0.8.0"
+ENGINE_VERSION = "0.8.1"
 RELEASE = 2  # the release this engine builds (ADR `first-release-is-simple-trusted-workflows-on-one-machine`, ADR `release-two-adds-upgrade-ladders-judge-risk-and-complexity-routing`)
 WORKFLOW_API = 1  # the declaration interface level (PKG-B13, VER-B8)
 LOADS_WORKFLOW_API_FROM = 1

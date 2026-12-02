@@ -32,11 +32,14 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tempergraph update")
     p.add_argument("--check", action="store_true", help="plan only; read-only")
     p.add_argument("--dry-run", action="store_true", help="print the plan with every write it would make")
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--with", dest="extras", action="append", default=[], choices=EXTRAS)
-    p.add_argument("--rollback", action="store_true")
-    p.add_argument("--restore-backups", action="store_true")
-    p.add_argument("--prune-engines", action="store_true")
+    p.add_argument("--json", action="store_true", help="print the plan and the report as JSON")
+    p.add_argument("--with", dest="extras", action="append", default=[], choices=EXTRAS,
+                   help="also install an optional executor's packages; repeatable")
+    p.add_argument("--rollback", action="store_true", help="go back to the previous engine release")
+    p.add_argument("--restore-backups", action="store_true",
+                   help="with --rollback: restore the pre-migration backup of a state root the older engine cannot read")
+    p.add_argument("--prune-engines", action="store_true",
+                   help="remove old engine environments that nothing is pinned to or running on")
     return p
 
 

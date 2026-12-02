@@ -9,14 +9,14 @@ from tempergraph.install.bootstrap import install, parser
 
 
 def add_parsers(sub: Any) -> None:
-    sub.add_parser("install", help="first install of the engine (UPD-B18, UPD-B19)", parents=[parser()], add_help=False)
+    sub.add_parser("install", help="first install of the engine", parents=[parser()], add_help=False)
     add_update(sub)
 
 
 def add_update(sub: Any) -> None:
     from tempergraph.install.update import parser as update_parser
 
-    sub.add_parser("update", help="move to the plugin copy's engine release; rollback; prune (UPD-B14, UPD-B6)",
+    sub.add_parser("update", help="move to the engine release staged in the plugin; roll back; prune old engines",
                    parents=[update_parser()], add_help=False)
 
 

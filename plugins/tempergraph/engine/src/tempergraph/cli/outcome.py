@@ -13,13 +13,18 @@ WINDOW = re.compile(r"^(\d{1,4})d$")
 def add_parser(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     o = sub.add_parser("outcome", help="the good outcome, its measures and revision candidates")
     osub = o.add_subparsers(dest="action", parser_class=parser_class)
-    sh = osub.add_parser("show")
-    sh.add_argument("workflow")
+    sh = osub.add_parser("show",
+                         help="the workflow's good outcome: statement, criteria and how often runs meet "
+                              "them")
+    sh.add_argument("workflow", help="the workflow")
     sh.add_argument("--runs", nargs="?", const="all", default=None, metavar="WINDOW", help="all, or <days>d")
-    sh.add_argument("--json", action="store_true")
-    ca = osub.add_parser("candidates")
-    ca.add_argument("workflow")
-    ca.add_argument("--window", type=int, default=None, metavar="DAYS")
+    sh.add_argument("--json", action="store_true", help="print the outcome as JSON")
+    ca = osub.add_parser("candidates",
+                         help="changes to the outcome that recent runs suggest, such as a criterion that "
+                              "never fails")
+    ca.add_argument("workflow", help="the workflow")
+    ca.add_argument("--window", type=int, default=None, metavar="DAYS",
+                    help="read runs from this many days back")
 
 
 def _since(window: str | int | None) -> str | None:
