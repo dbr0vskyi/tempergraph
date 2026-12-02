@@ -22,6 +22,8 @@
   "license": "https://www.apache.org/licenses/LICENSE-2.0",
   "isAccessibleForFree": true,
   "codeRepository": "https://github.com/dbr0vskyi/tempergraph",
+  "downloadUrl": "https://pypi.org/project/tempergraph/",
+  "softwareVersion": "{stat:engine}",
   "programmingLanguage": "Python",
   "author": {"@type": "Person", "name": "Yevhenii Dubrovskyi", "url": "https://github.com/dbr0vskyi"},
   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
@@ -573,6 +575,7 @@
 <pre><code>claude plugin marketplace add dbr0vskyi/tempergraph
 claude plugin install tempergraph@tempergraph</code></pre></div>
           <p class="prompt">Install tempergraph, and prepare this repository for it.</p>
+          <p style="color:var(--ink-2)">The engine alone is on <a href="https://pypi.org/project/tempergraph/">PyPI</a>: <code>python -m pip install tempergraph</code>.</p>
         </div>
       </div>
       <div class="step-row reveal">
@@ -596,6 +599,46 @@ tempergraph attention                        <span class="c"># everything waitin
       </div>
     </div>
     <p class="reveal" style="margin-top:28px">Each step has a guide: <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/getting-started.guide.md">getting started</a>, <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/running-workflows.guide.md">running workflows</a>, <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/authoring-workflows.guide.md">authoring workflows</a> and <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/guides/improving-workflows.guide.md">improving workflows</a>.</p>
+  </div>
+</section>
+
+<!-- Story -->
+<section id="story">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">The story so far</div>
+      <h2>Designed in docs, then built by running it on itself.</h2>
+      <p>In under two weeks tempergraph went from a first spec to its third release, which is being built now. Most of that code was delivered by its own delivery workflow, working through the project's issues.</p>
+    </div>
+    <div class="grid g2">
+      <figure class="card founder reveal">
+        <blockquote>
+          <p>Chaining model calls was never the hard part. Trusting the result was. I wanted a framework that makes good practice the default: write down what a good result is before the first step runs, check every step with rules where rules can decide and with an independent judge where they can't, and keep a record of every run so a workflow gets better instead of just getting rerun.</p>
+          <p>The plan is to temper a workflow on your own machine until it needs you less and less, then move it into the pipeline. Every number on this site comes from real runs, and the records are public.</p>
+        </blockquote>
+        <figcaption><strong>Yevhenii Dubrovskyi</strong><span>Creator of tempergraph</span></figcaption>
+      </figure>
+      <ol class="journey reveal" aria-label="Project timeline">
+        <li><time datetime="2026-11-19">19 Nov 2026</time><span>Design starts in documents: an overview spec, component specs and decision records.</span></li>
+        <li><time datetime="2026-11-20">20 Nov</time><span>Release 1: trusted workflows on one machine, authoring, full observability and the self-improvement loop.</span></li>
+        <li><time datetime="2026-11-21">21 Nov</time><span>Release 2, and temperspec, the delivery workflow, written through the engine's own authoring path.</span></li>
+        <li><time datetime="2026-11-22">22 Nov</time><span>Release 3 starts, built by temperspec runs on the project's own issues.</span></li>
+        <li><time datetime="2026-11-25">25 to 27 Nov</time><span>21 measured runs on one Raspberry Pi 5: <a href="blog/731-verdicts/index.html">731 verdicts</a>.</span></li>
+        <li><time datetime="2026-12-02">2 Dec</time><span>tempergraph.dev, this blog and its <a href="blog/rss.xml">RSS feed</a>.</span></li>
+      </ol>
+    </div>
+    <div class="stats reveal" style="margin-top:40px">
+      <div class="stat"><div class="num">{stat:engine}</div><div class="what">engine version, after {stat:releases} releases with change notes</div></div>
+      <div class="stat"><div class="num">{stat:specs}</div><div class="what">behaviour specs, each criterion with an id that tests carry</div></div>
+      <div class="stat"><div class="num">{stat:adrs}</div><div class="what">decision records, every choice with its reasons</div></div>
+      <div class="stat"><div class="num">{stat:tests}</div><div class="what">offline tests across the engine and {stat:packages} workflow packages</div></div>
+    </div>
+    <p class="source reveal">Counted from the repository each time this site is built.</p>
+
+    <div class="latest reveal">
+      <div class="latest-head"><h3>From the blog</h3><a href="blog/index.html">All posts</a><a href="blog/rss.xml">RSS</a></div>
+      <!-- blog: latest -->
+    </div>
   </div>
 </section>
 
