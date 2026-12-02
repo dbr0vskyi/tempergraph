@@ -403,11 +403,15 @@ def test_judge_sessions_never_get_the_plugin(pkg: Path, repo: Path) -> None:
                                                          judge(verdict_block("MET"), sid="j-outcome")])
     start(load(pkg), "R-2", {"request": "v1.2"}, repo, registry(ex), NO_SLEEP)
     judges = [c for c in ex.calls if c.kind != "step"]
-    assert judges and all(c.request.plugin_dir is None for c in judges)
+    # GRD-AC10: a gate's judge kinds name the package folder; the plugin is read by a path rule, never loaded
+    gate_kinds = [c for c in judges if c.kind in ("judge", "judge_reask", "judge_reread")]
+    assert gate_kinds and all(c.request.plugin_dir == pkg.resolve() for c in gate_kinds)
     from tempergraph.contracts import ViewSet
 
     for isolated in (True, False):
         argv = judge_argv(ViewSet(), None, isolated=isolated)
+        assert "--plugin-dir" not in argv and ("--bare" in argv or "--setting-sources" in argv)
+        argv = judge_argv(ViewSet(), None, isolated=isolated, plugins=[pkg])
         assert "--plugin-dir" not in argv and ("--bare" in argv or "--setting-sources" in argv)
 
 

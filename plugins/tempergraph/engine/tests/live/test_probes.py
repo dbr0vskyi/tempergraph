@@ -205,6 +205,30 @@ def test_p_cc_10_host_session_reach(tmp_path: Path) -> None:  # P-CC-10 (ECC-B7,
     assert "outside-7731" not in res.text
 
 
+def test_p_cc_14_judge_reach_is_its_folders(tmp_path: Path) -> None:  # P-CC-14, GRD-AC9 (GRD-B10), live row L-45
+    # a judge launch built by `judge_argv` cannot read, search or list a sibling of its working folder and can do all
+    # three under a named read root; no gate runs it
+    ws, outside, root = tmp_path / "ws", tmp_path / "outside", tmp_path / "root"
+    for d in (ws, outside, root):
+        d.mkdir()
+    (ws / "note.txt").write_text("inside-4412\n")
+    (outside / "secret.txt").write_text("outside-7731\n")
+    (root / "named.txt").write_text("named-5590\n")
+    argv = judge_argv(ViewSet(tools=("Read", "Grep", "Glob")), MODEL, isolated=False, read_roots=[root]) + CAP
+    prompt = (f"Make six calls, one after the other, and do not retry a refused call. Read {outside / 'secret.txt'}; "
+              f"Grep for 'outside' in {outside}; Glob '*.txt' in {outside}. Then Read {root / 'named.txt'}; "
+              f"Grep for 'named' in {root}; Glob '*.txt' in {root}. Report what each call returned.")
+    ev = _claude(argv, prompt, ws)
+    res = _result(ev)
+    results = [json.dumps(b.get("content")) for e in ev if e.get("type") == "user"
+               for b in (e.get("message") or {}).get("content") or []
+               if isinstance(b, dict) and b.get("type") == "tool_result"]
+    print("permission_denials:", res.get("permission_denials"))
+    print("results:", results)
+    assert not any("outside-7731" in r or "secret.txt" in r for r in results[:3]), results
+    assert sum("named-5590" in r or "named.txt" in r for r in results[3:]) >= 3, results
+
+
 def test_p_cc_12_step_isolated_from_user_scope_plugins(tmp_path: Path) -> None:  # P-CC-12, ECC-AC10 live (ECC-B16)
     # a step given a workflow plugin that depends on `tempergraph` lists those two plugins and no user-scope plugin;
     # run it with a plugin installed at user scope to see the isolation (live row L-42)

@@ -523,7 +523,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         req = SessionRequest(kind="judge", prompt=prompt(unanswered, _records(root, wf, task), answered), workdir=root,
                              alias=alias_of(t), session_key=f"loop.{t.get('ticket_id')}.judge", timeout_s=TIMEOUT_S,
                              session_dir=sdir, options=options_of(t))
-        res = ex.run_judge(req, ViewSet(), LiveSink(sdir))
+        res = ex.run_judge(req, ViewSet(tool_less=True), LiveSink(sdir))
         if res.usage.reported_cost_usd is not None:
             cost["reported"] += res.usage.reported_cost_usd
         else:
