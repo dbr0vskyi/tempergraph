@@ -8,6 +8,7 @@ A built-in program that reads every finished run's record, judges it with an ind
 
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 - `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
+- `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
 
 ## Does not own
 
@@ -119,7 +120,7 @@ WHEN an outcome finding comes from a judge with no calibration score for the gat
 
 ### SIL-B17 The loop child
 
-WHEN the loop child claims a ticket THE loop child SHALL run one friction judge session on the run's judge executor, on the run setting `loop_model` (default `medium`, [RST-B18, RST-B19, RST-B20, RST-B21](run-settings-and-overrides.spec.md)) at the run setting `loop_effort` (default `max`, [the decision record](../adr/the-loop-thinks-at-max-effort-on-the-medium-tier.adr.md)) for 1800 s with no tools, over the findings' metadata and the segment's record kinds and never the evidence file, then run the session review when planned, decide and file each finding, write `loop_started`, `loop_judged`, `issue_filed`, `issue_commented`, the review records (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`) and `loop_summary` (SIL-B22) and, at autonomy `propose` or `trial`, `loop_proposed`, `loop_trialled`, `loop_opened` and `loop_skipped` ([PRP-B23](improvement-proposals.spec.md)) to the thread's `loop.jsonl`, and add one `loop` ledger row with its cost.
+WHEN the loop child claims a ticket THE loop child SHALL run one friction judge session on the run's judge executor, on the run setting `loop_model` (default `medium`, [RST-B18](run-settings-and-overrides.spec.md)) at the run setting `loop_effort` (default `max`, [the decision record](../adr/the-loop-thinks-at-max-effort-on-the-medium-tier.adr.md)) for 1800 s with no tools, over the findings' metadata and the segment's record kinds and never the evidence file, then run the session review when planned, decide and file each finding, write `loop_started`, `loop_judged`, `issue_filed`, `issue_commented`, the review records (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`) and `loop_summary` (SIL-B22) and, at autonomy `propose` or `trial`, `loop_proposed`, `loop_trialled`, `loop_opened` and `loop_skipped` to the thread's `loop.jsonl`, and add one `loop` ledger row with its cost.
 
 - GIVEN a ticket WHEN the child ends THEN `loop.jsonl` holds `loop_started` and `loop_judged`, and the ledger holds one `loop` row with its cost
 

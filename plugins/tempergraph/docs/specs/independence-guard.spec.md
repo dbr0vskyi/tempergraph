@@ -87,7 +87,7 @@ WHEN a judge session on `claude` launches THE engine SHALL let it read, search a
 
 ### GRD-B11 A gate's judge reads its workflow's plugin folders
 
-WHEN a judge session of a gate in a run launches on `claude`, a re-ask, a re-read ([JDG-B18](judge-and-verdict.spec.md)) or an audit of the judge included, THE engine SHALL let it read, besides its working folder, only the workflow plugin's folder, when the workflow has one, and the folder of each plugin that plugin depends on and that is found beside it ([ECC-B16](executor-claude-code.spec.md)).
+WHEN a judge session of a gate in a run launches on `claude`, a re-ask, a re-read ([JDG-B18](judge-and-verdict.spec.md)) or an audit of the judge included, THE engine SHALL let it read, besides its working folder, only the workflow plugin's folder, when the workflow has one, and the folder of each plugin that plugin depends on and that is found beside it ([ECC-B16](executor-claude-code.spec.md)), leaving out a folder that GRD-B13 excludes.
 
 - GIVEN a workflow plugin that depends on a plugin found beside it WHEN its gate's judge reads a file in either plugin's folder THEN the read succeeds
 - GIVEN a workflow plugin whose dependency is found nowhere WHEN its gate's judge launches THEN the workflow plugin's folder is the only folder it reads besides its working folder
@@ -118,14 +118,14 @@ WHEN a judge is launched with no tools on `claude` THE engine SHALL give its ses
 
 WHEN a call to a tool of a judge's view set is refused because its path lies outside the folders of GRD-B10 THE guard SHALL leave the judgement standing.
 
-- GIVEN a judge whose `Read` of a path outside its folders was refused and that then graded every criterion WHEN the guard runs THEN the judgement is not discarded and the refusal is recorded as a `denied` event ([ECC-B11](executor-claude-code.spec.md))
+- GIVEN a judge whose `Read` of a path outside its folders was refused and that then graded every criterion WHEN the guard runs THEN the judgement is not discarded
 - GIVEN a judge that called a tool outside its view set and was refused WHEN the guard runs THEN the judgement is discarded as GRD-B2 says
 
 ## Acceptance criteria
 
 - GRD-AC1 (GRD-B1, GRD-B7): Every catalog entry is keyed by full executor tool name; a source test forbids pattern matching in the catalog
 - GRD-AC2 (GRD-B2, GRD-B3, GRD-B4, GRD-B5, GRD-B6, GRD-B8): Each guard case is covered for every executor's tool names
-- GRD-AC7 (GRD-B3, EXI-B30): A declared launcher-owned path that changes during a judge session does not cause the guard to discard the judgement
+- GRD-AC7 (GRD-B3): A declared launcher-owned path that changes during a judge session does not cause the guard to discard the judgement
 - GRD-AC3 (GRD-B9): A discarded judgement never routes PROCEED
 - GRD-AC4 (GRD-B9): The run log records, per judgement, the view set used and the guard status
 - GRD-AC5 (GRD-B2): A planted subagent call in a judge stream is detected on the stream fixtures of every executor that maps `subagent`
