@@ -1090,7 +1090,7 @@
           "id": "ts-dis-conflict",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Each owner decision about a conflict with an architectural behaviour or accepted decision record is closed as ABH-B11 and ABH-B12 state",
+          "text": "Each owner decision about a conflict is closed in the hand-off as the architectural behaviours spec states (ABH-B11, ABH-B12)",
           "check_method": "Read each `conflicts` row of the triage note: its state in the hand-off is not met, and a kept row leaves no spec, decision record or research note under Changed documents",
           "source": "created",
           "verifier": {

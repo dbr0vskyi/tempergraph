@@ -30,4 +30,4 @@ Part of the [overview](overview.spec.md). A triage note that lists two or more r
 - [ ] ts-dis-reading The hand-off of a task that goes on to a plan has a reading list with one item for each file the plan will need, naming an existing file, the line ranges or ids that matter and one line on why
 - [ ] ts-dis-uncertain Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or an assumption with what it costs if wrong
 - [ ] ts-dis-architectural The hand-off of a task whose triage note lists architectural behaviours has a section `Architectural behaviours` with the state of each listed id, and the discovery check fails a hand-off with no line for a listed id (ABH-B13, ABH-B14)
-- [ ] ts-dis-conflict Each owner decision about a conflict with an architectural behaviour or accepted decision record is closed as ABH-B11 and ABH-B12 state
+- [ ] ts-dis-conflict Each owner decision about a conflict is closed in the hand-off as the architectural behaviours spec states (ABH-B11, ABH-B12)
