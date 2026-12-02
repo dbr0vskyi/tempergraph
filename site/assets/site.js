@@ -83,7 +83,6 @@
         if (index) return Promise.resolve(index);
         return fetch(base + "docs/search.json").then(function (r) { return r.json(); }).then(function (d) { index = d; return d; });
       };
-      var esc = function (t) { return t.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
       var href = function (u) { var i = u.indexOf("#"); return base + (i < 0 ? u + "index.html" : u.slice(0, i) + "index.html" + u.slice(i)); };
       var show = function () {
         var words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -108,9 +107,22 @@
         scored.sort(function (a, b) { return b.s - a.s; });
         hits = scored.slice(0, 10);
         sel = -1;
-        list.innerHTML = hits.length ? hits.map(function (h, i) {
-          return '<li><a id="doc-hit-' + i + '" href="' + href(h.e.u) + '">' + esc(h.e.h ? h.e.t + " › " + h.e.h : h.e.t) + "<span>" + esc(h.snip) + "</span></a></li>";
-        }).join("") : '<li class="none">No match</li>';
+        list.textContent = "";
+        if (!hits.length) {
+          var none = document.createElement("li");
+          none.className = "none";
+          none.textContent = "No match";
+          list.appendChild(none);
+        }
+        hits.forEach(function (h) {
+          var li = document.createElement("li"), a = document.createElement("a"), small = document.createElement("span");
+          a.href = href(h.e.u);
+          a.textContent = h.e.h ? h.e.t + " › " + h.e.h : h.e.t;
+          small.textContent = h.snip;
+          a.appendChild(small);
+          li.appendChild(a);
+          list.appendChild(li);
+        });
         list.hidden = false;
       };
       var pick = function (i) {
