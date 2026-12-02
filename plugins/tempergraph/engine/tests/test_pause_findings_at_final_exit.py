@@ -399,6 +399,7 @@ def test_an_issue_and_a_comment_are_built_from_the_paused_segment(
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
     ex = paused_on_gap(repo, "F-40", monkeypatch)
     finish(repo, "F-40", ex)
+    name_a_failing_thing(repo, "F-40", "gap_escalation")  # FFD-AC17
     f = finding_of(repo, "F-40", "gap_escalation")
     host = MemoryCodeHost()
     child.drain(registry=registry(standin("claude", judges=[gap_only])), host=lambda: host)
@@ -444,6 +445,7 @@ def test_an_issue_shows_the_pauses_reason_when_no_facts_row_was_made(
     monkeypatch.setattr(pause_facts, "of", broken)
     ex = paused_on_gap(repo, "F-42", monkeypatch)
     finish(repo, "F-42", ex)
+    name_a_failing_thing(repo, "F-42", "gap_escalation")  # FFD-AC17
     host = MemoryCodeHost()
     child.drain(registry=registry(standin("claude", judges=[gap_only])), host=lambda: host)
     (issue,) = host.issues
