@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 33,
+  "revision": 34,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -2273,6 +2273,12 @@
       "origin": "authored",
       "at": "2026-11-29T12:00:00.000Z",
       "note": "issue 291: the checks measure the run's change from its own base, so the merge of the base branch is not counted (ts-traced, ts-collateral, ts-code-lane, ts-code-changed, ts-phs-changed), and ts-traced reports an existing gap as a warning (specs side-by-side-runs, overview)"
+    },
+    {
+      "revision": 34,
+      "origin": "authored",
+      "at": "2026-12-02T12:00:00.000Z",
+      "note": "issue 307: on a repository with a spec marked `Kind: architecture` the triage note lists the architectural behaviours a task touches and a conflict is an owner decision (ts-tri-architectural, ts-tri-conflict, ts-dis-architectural, ts-dis-conflict; spec architectural-behaviours). The triage gate holds 10 blocker criteria; the owner accepted the audit finding `oversized-step` at triage on 2026-12-02, as for discovery and code"
     }
   ]
 }
