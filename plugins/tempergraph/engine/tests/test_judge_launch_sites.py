@@ -94,8 +94,26 @@ def test_grd_ac10_the_gate_judge_and_its_reask_name_the_package_folder_and_its_d
         assert "--plugin-dir" not in argv
 
 
-def test_grd_ac11_the_audit_request_keeps_the_plugin_folder_of_its_judge(tmp_path: Path, repo: Path) -> None:
-    # GRD-AC11 (a dataclasses.replace of the gate judge's request)
+def test_grd_ac10_the_reread_of_a_gate_judge_names_the_package_folder_and_its_dependency(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC10 (GRD-B11; JDG-B18): a judgement that marks a gap as not read starts one re-read, launched as its judge is
+    from .test_judge_reread import CLEAN, block
+
+    pkg = minimal_package(tmp_path / "market")
+    dep = pkg.parent / "tempergraph"
+    write(dep, ".claude-plugin/plugin.json", {"name": "tempergraph"})
+    marked = block([("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=True, summary="open notes.md")
+    ex = standin("claude", steps=[writes_notes],
+                 judges=[judge(marked), judge(CLEAN), judge(verdict_block("MET"), sid="j-outcome")])
+    start(load(pkg), "R-2", {"request": "v1.2"}, repo, registry(ex), NO_SLEEP)
+    (reread,) = [c for c in ex.calls if c.request.kind == "judge_reread"]
+    assert reread.request.plugin_dir == pkg.resolve() and not reread.request.read_roots
+    argv = argv_of(reread.request, reread.views, tmp_path / "rr", monkeypatch)
+    assert allowed(argv) == ["Read(./**)", read_rule(pkg), read_rule(dep)] and "--plugin-dir" not in argv
+
+
+def test_grd_ac10_the_audit_request_keeps_the_plugin_folder_of_its_judge(tmp_path: Path, repo: Path) -> None:
+    # GRD-AC10 (a dataclasses.replace of the gate judge's request)
     pkg, _, calls = gate_calls(tmp_path, repo)
     first = next(c.request for c in calls if c.request.kind == "judge")
     audit = dataclasses.replace(first, kind="judge_audit")
@@ -168,8 +186,8 @@ def test_grd_ac10_a_workflow_with_no_package_folder_names_none(tmp_path: Path, r
     assert judges and all(c.request.plugin_dir is None and not c.request.read_roots for c in judges)
 
 
-def test_grd_ac12_the_calibration_judge_names_no_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC12, ECC-AC4, task AC 2, AC 6
+def test_grd_ac11_the_calibration_judge_names_no_folder(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC11 (GRD-B12), GRD-AC12, ECC-AC4, task AC 2, AC 6
     from tempergraph.improve import calibration as cal
 
     spec = load(minimal_package(tmp_path / "c"))
@@ -186,8 +204,8 @@ def test_grd_ac12_the_calibration_judge_names_no_folder(tmp_path: Path, monkeypa
     assert allowed(argv) == ["Read(./**)"] and flag(argv, "--tools") == "Read,Grep,Glob"
 
 
-def test_grd_ac12_the_proposal_judge_names_no_folder(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC12, ECC-AC4, task AC 2, AC 6
+def test_grd_ac11_the_proposal_judge_names_no_folder(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC11 (GRD-B12), GRD-AC12, ECC-AC4, task AC 2, AC 6
     from tempergraph.improve import proposals as prp
 
     pkg = minimal_package(repo / "workflows")

@@ -46,7 +46,7 @@ def test_grd_ac8_a_path_outside_the_folders_is_refused_and_recorded(
 
 def test_grd_ac8_the_same_folder_as_a_read_root_is_served(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC8 (GRD-B12)
+    # GRD-AC8 (GRD-B10)
     outside = tmp_path / "outside"
     outside.mkdir()
     res = _launch(tmp_path, monkeypatch, [str(outside / "secret.txt")], read_roots=(outside,))
