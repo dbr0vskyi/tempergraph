@@ -47,7 +47,7 @@ Checked: `engine-workflow-boundary.spec.md` (EWB-B2, EWB-B6: the engine holds no
 
 ## Later slices
 
-Slice 2 (`o2b`, DRAFT: it waits on an owner decision):
+Slice 2 is request `o2b-wait-timeout.md` (ready; owner decision of 2026-12-02: yes to the question below, code 124). As first listed here:
 
 - A `wait` that ends because its time limit passed exits with a code that no run outcome uses, and the code is in the exit-code tables of the spec, the guide and the skills. A run that failed with exit 5 and a wait that timed out can be told apart by the exit code alone.
 - `wait` can be told to wait without a time limit, and the way to say so is in its help.

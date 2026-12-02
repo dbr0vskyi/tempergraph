@@ -1,6 +1,27 @@
 # Order of the next runs
 
-## Top of the queue (2026-12-02, early; `i189c` landed, `i300` and `i307a` live)
+## Top of the queue (2026-12-02; owner decisions of the day, `i300` and `i307a` being landed)
+
+State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`.
+
+- No run is live. The landing of `i300` (#300) and `i307a` (#307) is in progress; nothing else lands or starts until both are on the trunk. Another agent wants to land #86 (`executor-antigravity.spec.md`, `executors/capabilities.py`, tests, fixtures): only when no run is live.
+- Next: `i134` with `o3-detach` beside it.
+- Owner, 2026-12-02: "follow with recommended" (hand-over, "Decided 2026-12-02"). New requests: `i307b.md` (#307 slice 2), `o2b-wait-timeout.md` (#320 slice 2). Made ready: `o1c-stop-document-3.md`; `i134j-judge-retry.md` is ready after the measure of `i134`.
+- Rule 16: a scope question from a run is not answered with a slice; the request file is split before launch.
+
+Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b` (behind `i134j`).
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `o2b-wait-timeout.md` | #320, slice 2 | ready, after `o2` and `o4` merge | 5 | `o1b`, `o2`, `o3`, `o1c`, `o4`; `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i282` |
+| `o1c-stop-document-3.md` | #319, slice 2 part 2 | ready, after `o1b` and `o2` merge | 5 | `i300`, `i303`, `i211a`, `i255b`, `r3-suite-reuse` (records in `run/nodes.py`, `run/runner.py`); `o1b`, `o2`, `o2b`, `o3`, `i295b`, `i296`, `i277c-cost-signal`, `i256`, `i228a`, `i282` |
+| `i307b.md` | #307, slice 2 | ready, after `i307a` merges | 5 | `i134`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`, `i197b`, `i206b`; may run beside the engine-only requests |
+| `i134j-judge-retry.md` | #134, slice 2 | ready after `i134` is measured over 10 runs | 5 | the list of `i134.md` |
+
+- `o2b` and `o1c` are placed with the operator requests, before `r3-suite-reuse` (third round of 2026-12-01: the operator requests run before it); `o1c` does not run beside `r3-suite-reuse`.
+- The rows of `o3`, `o1b`, `o2` and `o4` in the table of the section below still hold; the row of `o1c` there is replaced by the one above.
+
+## Top of the queue (2026-12-02, early; `i189c` landed, `i300` and `i307a` live) — superseded by the section above where they differ
 
 State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`.
 
