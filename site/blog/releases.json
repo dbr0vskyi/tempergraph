@@ -30,5 +30,9 @@
   "0.7.1": {
     "date": "2026-12-02",
     "intro": "Package and plugin metadata, so PyPI and plugin directories can describe and link the project."
+  },
+  "0.8.0": {
+    "date": "2026-12-02",
+    "intro": "The engine's own test suite can run one of several shares with the option --shard K/N, so CI runs it on several machines side by side."
   }
 }
