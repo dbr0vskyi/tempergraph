@@ -161,6 +161,25 @@ def test_lfs_ac9_a_cause_a_filing_would_mute_has_no_draft(tmp_path: Path) -> Non
     assert sorted(p.name for p in (tmp_path / "run" / "loop" / "drafts").iterdir()) == ["t1-1.json"]
 
 
+def test_lfs_ac9_a_muted_cause_with_one_candidate_issue_is_not_pre_bound_and_has_no_draft(
+        tmp_path: Path) -> None:  # LFS-AC9, PBD-AC8
+    ds = [decide(friction(cause="slow_step", fingerprint="0" * 16), [], REPO)]
+
+    def muted_host() -> Recorder:
+        host = prebind_host()
+        host.create(REPO, "old", filing.body(ds, None, []), [LOOP_LABEL])
+        host.close(REPO, 2, "not_planned", (NOW - timedelta(days=1)).isoformat())
+        host.writes.clear()
+        return host
+
+    res = dry(ds, muted_host(), tmp_path)
+    assert [r["op"] for r in res] == ["would_file"] and "draft" not in res[0]
+    assert not (tmp_path / "run" / "loop" / "drafts").exists()
+    sent = muted_host()
+    real(ds, sent, tmp_path)
+    assert not sent.comments and len(sent.issues) == 2  # a filing mutes the cause: no comment, no create
+
+
 def test_lfs_ac12_a_draft_is_an_owner_only_file_in_owner_only_folders(tmp_path: Path) -> None:  # LFS-AC12
     host = Recorder(clock=lambda: NOW)
     res = dry(causes(1), host, tmp_path)

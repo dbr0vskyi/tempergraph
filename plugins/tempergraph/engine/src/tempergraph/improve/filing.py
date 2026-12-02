@@ -849,12 +849,15 @@ def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps:
     each finding, with the note when a read failed twice; a create over the cap, or one whose count cannot be read,
     adds `capped` `true` (and the note `count_unreadable`). With `drafts` given, each write has a draft built by
     the builders a filing uses and kept in a file, and each of its records holds `draft`, the path; a cause a filing
-    would mute has none."""
+    would mute has none, and is not pre-bound either: the mute is read before the pre-bind, as a filing does."""
     f = ds[0].candidate.finding
     units = list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))
     note: str | None = None
     counts = counts if counts is not None else {}
     related: list[int] = []
+    at = now or datetime.now(UTC)  # ICAP-B11: the group is one create, counted once
+    last: Mapping[str, Any] | None = None
+    muted = False
 
     def keep(draft: dict[str, Any]) -> dict[str, Any]:
         path = drafts.keep(draft) if drafts is not None else None
@@ -870,39 +873,39 @@ def _dry_group(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps:
         return [{"op": "would_comment", "repo": repo, "number": int(hit["number"]),
                  "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason, **where} for x in ds]
     else:
-        if (repo, "others") not in listed:
-            listed[(repo, "others")] = prebinding.read_open(host, repo)
-        others, ofailed = listed[(repo, "others")]
-        if ofailed:
-            note = "prebind_search_failed"
-        elif others:
-            def read_comments(n: int) -> Any:
-                return host.issue_comments(repo, n)  # type: ignore[attr-defined]
-
-            found = prebinding.candidates(others, f, read_comments)
-            if found.failed:
+        if (repo, "closed") not in listed:  # ISS-B3: a filing reads the closed list before it looks for a pre-bind
+            listed[(repo, "closed")] = _read(host, repo, "closed")
+        closed, cfailed = listed[(repo, "closed")]
+        mine = [] if cfailed else [i for i in closed or []
+                                   if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key)])]
+        last = max(mine, key=_closed_at) if mine else None
+        muted = (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
+                 and at - _closed_at(last) < timedelta(days=float(params.value("mute.days"))))
+        if not muted:  # a filing mutes the cause before it pre-binds: no comment, so no `would_bind` and no draft
+            if (repo, "others") not in listed:
+                listed[(repo, "others")] = prebinding.read_open(host, repo)
+            others, ofailed = listed[(repo, "others")]
+            if ofailed:
                 note = "prebind_search_failed"
-            elif len(found.issues) == 1 and found.rule is not None:
-                number = int(found.issues[0]["number"])
-                text = (prebinding.opening_sentence(str(f.get("workflow")), str(f.get("cause")), units)
-                        + "\n" + comment_body(ds))  # PBD-B4: as a filing builds it
-                return [{"op": "would_bind", "cause_key": key, "repo": repo, "number": number, "rule": found.rule,
-                         **keep({"op": "comment", "repo": repo, "number": number, "body": text})}]
-            else:
-                related = found.numbers
+            elif others:
+                def read_comments(n: int) -> Any:
+                    return host.issue_comments(repo, n)  # type: ignore[attr-defined]
+
+                found = prebinding.candidates(others, f, read_comments)
+                if found.failed:
+                    note = "prebind_search_failed"
+                elif len(found.issues) == 1 and found.rule is not None:
+                    number = int(found.issues[0]["number"])
+                    text = (prebinding.opening_sentence(str(f.get("workflow")), str(f.get("cause")), units)
+                            + "\n" + comment_body(ds))  # PBD-B4: as a filing builds it
+                    return [{"op": "would_bind", "cause_key": key, "repo": repo, "number": number, "rule": found.rule,
+                             **keep({"op": "comment", "repo": repo, "number": number, "body": text})}]
+                else:
+                    related = found.numbers
     capped = False
-    muted = False
     regression: int | None = None
-    at = now or datetime.now(UTC)  # ICAP-B11: the group is one create, counted once
-    today = _today(host, repo, listed, at, counts)
-    closed, cfailed = listed.get((repo, "closed"), (None, True))
-    mine = [] if cfailed else [i for i in closed or []
-                               if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key)])]
-    last = max(mine, key=_closed_at) if mine else None
-    if (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
-            and at - _closed_at(last) < timedelta(days=float(params.value("mute.days")))):
-        muted = True  # ISS-B3: a filing would mute this cause and send no create, so it takes no place under the cap
-    else:
+    if not muted:  # ISS-B3: a cause a filing would mute sends no create, so it takes no place under the cap
+        today = _today(host, repo, listed, at, counts)
         if last is not None and str(last.get("state_reason") or "") == "completed" and last.get("number") is not None:
             regression = int(last["number"])  # ISS-B4
         if today is None or today >= issue_cap:

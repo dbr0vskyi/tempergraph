@@ -510,8 +510,9 @@ def test_pbd_ac8_a_dry_run_reads_the_lists_and_comments_and_writes_nothing(
     host.calls.clear()
     results, root = run_one(tmp_path, monkeypatch, host, ticket=DRY)
     assert _ops(results) == ["would_bind"]
-    assert host.calls == ["loop_open", "open_issues", f"comments_{n}"]
-    assert "loop_closed" not in host.calls and len(host.issues) == 1 and not host.comments  # ICAP-AC11: no create to count
+    # LFS-B9: the closed list is read first, as a filing does, to tell a cause it would mute (no comment, no draft)
+    assert host.calls == ["loop_open", "loop_closed", "open_issues", f"comments_{n}"]
+    assert len(host.issues) == 1 and not host.comments  # ICAP-AC11: no create to count
     (row,) = results
     assert row["number"] == n and row["rule"] == "token" and row["repo"] == TEAM
     assert row["cause_key"] == filing.cause_key({"side": "workflow", "workflow": "demo", "cause": "slow_step"})
