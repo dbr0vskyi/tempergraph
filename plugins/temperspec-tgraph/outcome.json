@@ -1107,6 +1107,61 @@
             "check": "tgwf_temperspec.checks:discovery_check"
           },
           "severity": "warning"
+        },
+        {
+          "id": "ts-dis-preview",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "The engine's check preview is declared on the discovery step, and the discovery prompt tells the session to call it after its last document and the hand-off are written, and to end when the preview lists no failing finding or says that its limit for the attempt is reached (CHK-B17)",
+          "check_method": "Read the discovery prompt file of the package for the instructions, phrase by phrase; the step's declaration is read by the package's tests",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-previewed",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A preview of the discovery gate's check lists each failing finding with the criterion, place and fix that the gate's check gives for the same files: the hand-off `<task id>.handoff.md` beside the triage note plus the run's changed documents, committed or not (CHK-B17)",
+          "check_method": "Proved by the package's tests, which run the check as a preview and as the gate on the same files; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-pending",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A preview of the discovery gate's check lists no failure for what only the end of the session settles: the commit that follows the session, the path of the hand-off that the session has not handed over yet, and a criterion that needs the record of the finished session, so that a workspace which the gate's check passes gets no failing finding from the preview (CHK-B25, SRC-B8)",
+          "check_method": "Proved by the package's tests, which preview a workspace the gate's check passes; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-gate",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "The discovery gate's check grades each criterion of the gate with the severity and the verifier the package declares for it, whether or not the session called the preview (CHK-B17)",
+          "check_method": "Proved by the package's tests, which hold each declared criterion and the step's and judge's sizing to the trunk's; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-mended",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A discovery attempt whose session mended each failing finding its preview listed passes the discovery gate's check, so that no retry session follows the check, and an attempt whose session left a failing finding in place fails the check with that finding",
+          "check_method": "Proved by the package's fixture run with a scripted session; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
         }
       ]
     },
