@@ -135,8 +135,8 @@ def _questions(work: Path, conversation: str) -> tuple[dict[str, str], list[dict
 
 
 def test_the_note_for_the_conflicting_request_passes_the_triage_gate(tmp_path: Path) -> None:  # ABH-AC4 AC 11
-    found = _gate(_workspace(tmp_path), "triage", {"ts-tri-form", "ts-tri-owner"})
-    assert found == {"ts-tri-form": {"pass"}, "ts-tri-owner": {"pass"}}
+    found = _gate(_workspace(tmp_path), "triage", {"ts-tri-architectural", "ts-tri-conflict", "ts-tri-owner"})
+    assert found == {"ts-tri-architectural": {"pass"}, "ts-tri-conflict": {"pass"}, "ts-tri-owner": {"pass"}}
 
 
 @pytest.mark.parametrize("conversation", ["blocking", "always"])

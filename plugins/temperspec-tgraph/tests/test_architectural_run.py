@@ -190,7 +190,7 @@ def test_a_run_whose_note_has_no_list_does_not_pass_triage(tmp_path: Path) -> No
     start_at, end_at = NOTE.index("## Architectural behaviours"), NOTE.index("## Uncertainties")
     ex = Stand(NOTE[:start_at] + NOTE[end_at:])
     out = _begin(_repo(tmp_path / "r"), ex)
-    assert "ts-tri-form" in _failed(tmp_path / "r")
+    assert "ts-tri-architectural" in _failed(tmp_path / "r")
     assert "read_gap" not in ex.units and (out is None or (out.payload or {}).get("kind") != "input")
 
 
@@ -202,7 +202,7 @@ def test_a_run_whose_conflicts_row_is_not_in_the_row_form_does_not_pass_triage(t
                         "## Owner decisions\n\nNone\n\n")
     ex = Stand(note)
     out = _begin(_repo(tmp_path / "r"), ex)
-    assert "ts-tri-form" in _failed(tmp_path / "r")
+    assert "ts-tri-architectural" in _failed(tmp_path / "r")
     assert "read_gap" not in ex.units and (out is None or (out.payload or {}).get("kind") != "input")
 
 

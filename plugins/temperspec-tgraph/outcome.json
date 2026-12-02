@@ -420,8 +420,8 @@
           "id": "ts-tri-form",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "The triage note has each section the triage rule requires, states the task's intent (goal, in scope, out of scope, assumptions each with what it costs if wrong) and lists each open question as a row with one of the fixed categories, an impact (Blocks, Shapes or Detail) and a route (code, docs, source, owner or plan), a Detail row and no other going to plan, and on a repository with an architectural spec it has a section `Architectural behaviours` that holds `None` or rows in the rule's form, each naming an id that an architectural spec defines (ABH-B1, ABH-B2, ABH-B3, ABH-B16)",
-          "check_method": "Read the note's headings against the rule's list, and its Intent and Uncertainties sections against the rule's fields, categories, impacts and routes; on a repository with a spec that carries the line `Kind: architecture`, read the note's `Architectural behaviours` section: `None`, or each list item in the row form with its id among the behaviours of the marked specs",
+          "text": "The triage note has each section the triage rule requires, states the task's intent (goal, in scope, out of scope, assumptions each with what it costs if wrong) and lists each open question as a row with one of the fixed categories, an impact (Blocks, Shapes or Detail) and a route (code, docs, source, owner or plan), a Detail row and no other going to plan",
+          "check_method": "Read the note's headings against the rule's list, and its Intent and Uncertainties sections against the rule's fields, categories, impacts and routes",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:triage_check"
@@ -556,8 +556,30 @@
           "id": "ts-tri-owner",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "With the conversation setting `never`, `blocking` or `always`, the triage note says for every gap row whether the gap is findable or an owner decision, and its `Owner decisions` section gives each owner decision a question, two to four options, a default that is one of them and what a wrong default costs, or says `None`, and each `conflicts` row of the section `Architectural behaviours` names its criterion by number and has an owner decision that names its id and each of those numbers, with the two options and the default that keep what exists, as a criterion that conflicts with an accepted decision record has (ABH-B4 to ABH-B10)",
-          "check_method": "When the conversation value is `never`, `blocking` or `always`, read the sort at the end of each gap row and each entry of the `Owner decisions` section: its question, its options, its default and its cost; read each `conflicts` row of the `Architectural behaviours` section under any conversation value: the criterion numbers it names, and a gap row sorted Owner decision that cites its id and those numbers",
+          "text": "With the conversation setting `never`, `blocking` or `always`, the triage note says for every gap row whether the gap is findable or an owner decision, and its `Owner decisions` section gives each owner decision a question, two to four options, a default that is one of them and what a wrong default costs, or says `None`",
+          "check_method": "When the conversation value is `never`, `blocking` or `always`, read the sort at the end of each gap row and each entry of the `Owner decisions` section: its question, its options, its default and its cost",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
+        },
+        {
+          "id": "ts-tri-architectural",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "On a repository with an architectural spec the triage note lists the architectural behaviours the task touches in a section `Architectural behaviours`, and the triage check fails a note with no such section, a list item of the section that is not in the row form and a row whose id no architectural spec defines (ABH-B1, ABH-B2, ABH-B3, ABH-B16)",
+          "check_method": "Read the specs of the checkout for the line `Kind: architecture`; read the note's `Architectural behaviours` section: `None`, or each list item in the row form with its id among the behaviours of the marked specs",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
+        },
+        {
+          "id": "ts-tri-conflict",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "A row that says `conflicts` names its criterion, leaves that criterion as the task states it and has an owner decision with the two options and the default that keep what exists, a criterion that conflicts with an accepted decision record has one too, and the triage check fails a `conflicts` row with no owner decision (ABH-B4 to ABH-B10)",
+          "check_method": "Read each `conflicts` row of the `Architectural behaviours` section: the criterion numbers it names, and a gap row sorted Owner decision that cites its id and those numbers",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:triage_check"
