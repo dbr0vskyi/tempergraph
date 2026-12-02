@@ -431,7 +431,7 @@ def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; AC 3
     sent.clear()
     assert [step(_day(2))["op"] for _ in range(3)] == ["commented", "commented", "comment_capped"]
     (dry,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
-    assert dry["op"] == "would_file"  # a dry run is never capped
+    assert dry["op"] == "would_comment"  # a dry run is never capped by the comment bound
     fresh = MemoryCodeHost()
     (new,) = filed(fresh, tmp_path / "fresh", now=NOW, comments_today={(REPO, 1): 9})
     assert new["op"] == "filed"  # a new issue is never capped

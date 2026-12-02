@@ -604,8 +604,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             today: dict[tuple[str, int], int] | None = filing.comments_by_day(root, None, filed_at)
         except Exception:  # noqa: BLE001 - best effort (SIL-B1)
             today = None
+        drafts = filing.Drafts(run_dir(root, wf, task), str(t.get("ticket_id") or "exit")) \
+            if t.get("dry_run") else None  # LFS-B10, LFS-B12: a dry run keeps a draft of each write in the run folder
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
-                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t))
+                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t), drafts=drafts)
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
         kind = {"filed": "issue_filed", "commented": "issue_commented"}.get(str(r.get("op")), "loop_result")
