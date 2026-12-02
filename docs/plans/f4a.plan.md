@@ -69,8 +69,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 3.1 | test | R6 | `plugins/tempergraph/engine/tests/test_hold_filing_guide.py` | LFS-AC8 | In `test_the_guide_names_the_holds_the_cli_and_the_catalog_have` the words checked in the section gain `would_comment` and `drafts`; `would_file` stays | |
-| 3.2 | docs | R6 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In the dry-run sentence of the section on holds (line 31) say a finding of a cause that matches an open loop issue is a `would_comment` record, every other finding that would file a `would_file` record, a pre-bind a `would_bind` record, and each write has a draft (repository, and title, labels and body, or number and comment text) kept as a JSON file under the run's `loop/drafts/` folder, owner-only, written to no code host, named by `draft` in the record; keep the word `would_file` | |
+| 3.1 | test | R6 | `plugins/tempergraph/engine/tests/test_hold_filing_guide.py` | LFS-AC8 | In `test_the_guide_names_the_holds_the_cli_and_the_catalog_have` the words checked in the section gain `would_comment` and `drafts`; `would_file` stays | ✓ 2026-12-02 |
+| 3.2 | docs | R6 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In the dry-run sentence of the section on holds (line 31) say a finding of a cause that matches an open loop issue is a `would_comment` record, every other finding that would file a `would_file` record, a pre-bind a `would_bind` record, and each write has a draft (repository, and title, labels and body, or number and comment text) kept as a JSON file under the run's `loop/drafts/` folder, owner-only, written to no code host, named by `draft` in the record; keep the word `would_file` | ✓ 2026-12-02 |
 
 ## 3. Verification
 
