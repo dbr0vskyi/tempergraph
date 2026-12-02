@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.8.0",
+  "entries": [
+    {
+      "id": "E0.8.0-1",
+      "audience": "integration",
+      "kind": "added",
+      "breaking": false,
+      "surface": "capability",
+      "subject": "the engine's own test suite runs one of several shares with --shard K/N",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "an option of the engine's own test suite; no behaviour, declaration or document of a run changes"},
+      "proof": ["TST-AC33", "TST-AC34"],
+      "note": "`python -m pytest --shard K/N` in the engine folder runs the K-th of N shares of the collected tests, and the N shares together run every test once (TST-B21), so CI runs the suite on several machines side by side."
+    }
+  ]
+}
