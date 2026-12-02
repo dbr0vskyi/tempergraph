@@ -342,3 +342,64 @@ def test_ltg_ac5_a_worker_ended_at_its_limit_prints_no_not_finished_line(repo: P
     assert "FAIL" in ex.seen[0][1] and "not finished" not in ex.seen[0][1]
     (r,) = _records(repo)
     assert r["commands"] == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
+
+
+# --- the whole path: the setting, the ticket, the worker, the print, the record and the gate (LTG-B3 to LTG-B7) ---
+
+NAPS = "python naps.py"
+
+
+def napping(ctx: Any) -> Any:
+    """Asks for the declared script with reuse; a run left to the gate is a `maybe`, a failing exit a `fail`."""
+    from tempergraph.api import CheckResult
+    from tempergraph.contracts import CheckFinding
+
+    r = ctx.run(NAPS, timeout_s=100, reuse=True)
+    status = "maybe" if r.left_to_gate else "pass" if r.finished and r.exit_code == 0 else "fail"
+    return CheckResult(result={"maybe": "MAYBE", "pass": "PASS", "fail": "FAIL"}[status],
+                       evidence=f"preview={ctx.preview} left={r.left_to_gate} reused={r.reused}",
+                       findings=[CheckFinding(status=status, criterion="c1", place="naps.py", message="the script")])
+
+
+def test_ltg_ac3_ltg_ac6_a_script_recorded_over_the_share_is_left_by_the_next_preview_and_started_once_by_the_gate(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # LTG-AC3, LTG-AC5, LTG-AC6, LTG-AC7 (LTG-B3 to LTG-B7), AC 3, AC 4, AC 7: nothing is seeded by hand. The share
+    # is the run's setting, the record is the row the first preview's own run left, and every call goes through the
+    # ticket and a check worker. The script naps 1.5 s; the share 0.01 of its 100 s is 1 s.
+    from tempergraph.api import Gate, Judge, Routing, Step, Workflow
+    from tempergraph.constants import ExitCode
+    from tempergraph.run.runner import RunSettings, start
+    from tempergraph.store.layout import run_dir, state_root_path
+
+    from .fixtures.workflows import crit, named
+    from .test_run import registry
+    from .test_self_check import Previewing
+
+    counter = tmp_path / "starts.txt"
+    monkeypatch.setenv("NAPS_COUNT", str(counter))
+    commit(repo, "naps.py", "import os, time\nwith open(os.environ['NAPS_COUNT'], 'a') as f:\n    f.write('x\\n')\n"
+                            "time.sleep(1.5)\n")
+    units = {"expand": Step(prompt="Expand {request}", tools=["read", "write"], self_check=True,
+                            gate=Gate(check=napping, judge=Judge(stance="V."), criteria=[crit("c1")]))}
+    spec = dataclasses.replace(named(Workflow(order=["expand"], units=units, issue_repository="acme/x",
+                                              routing=Routing(description="Expand a plan"))),
+                               allow_commands=(NAPS,))
+    ex = Previewing(repo, 2)  # the session changes the tree between its two previews
+    (repo / ".gitignore").write_text("plan.md\n")
+    out = start(spec, "S-1", {"request": "x"}, repo, registry(ex),
+                RunSettings(sleep=lambda s: None, flags={"run.self_check_defer_share": 0.01}))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (_, first), (_, second) = ex.seen
+    assert "self-check 1 of 3: PASS" in first and "not finished" not in first  # no record: it starts
+    assert "self-check 2 of 3: MAYBE" in second and "FAIL" not in second  # left on its own recorded run
+    (line,) = [ln for ln in second.splitlines() if ln.startswith("not finished")]
+    assert f"`{NAPS}` in `.`" in line and "100 s given, 0 s ran" in line and "recorded run 1." in line
+    assert "the gate runs it after you end" in line
+    r1, r2 = _records(repo)
+    assert r1["commands"] == {"run": 1, "reused": 0, "killed": 0, "left_to_gate": 0}
+    assert r2["commands"] == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 1}
+    assert r2["result"] == "MAYBE" and r2["findings"] == {"pass": 0, "fail": 0, "maybe": 1}
+    assert _starts(counter) == 2  # the first preview and the gate: the second preview started nothing
+    folder = run_dir(state_root_path(repo), "demo", "S-1")
+    (check,) = [r for r in map(json.loads, (folder / "run.jsonl").read_text().splitlines()) if r["kind"] == "check"]
+    assert check["result"] == "PASS" and "preview=False left=False reused=False" in check["evidence"]
