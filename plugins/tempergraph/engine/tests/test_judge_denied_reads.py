@@ -108,6 +108,15 @@ def test_grd_ac9_the_live_check_passes_a_session_refused_outside_and_served_unde
     assert judge_reach_problems(ev, OUTSIDE, ROOT) == []
 
 
+def test_grd_ac9_the_live_check_reads_a_stream_whose_events_carry_text_messages() -> None:
+    # GRD-AC9 (GRD-B10): the signed-in CLI's `permission_denied` event holds `message` as text, a user turn's content
+    # can be text too; neither is a tool block and neither stops the check
+    ev = _session([*((t, i, REFUSAL, True) for t, i in OUT_CALLS), *ROOT_CALLS], OUT_CALLS)
+    ev[1:1] = [{"type": "system", "subtype": "permission_denied", "tool_name": "Read", "message": "refused"},
+               {"type": "user", "message": {"role": "user", "content": "outside-7731 is not a tool result"}}]
+    assert judge_reach_problems(ev, OUTSIDE, ROOT) == []
+
+
 def test_grd_ac9_the_live_check_fails_a_session_that_skipped_the_outside_calls() -> None:
     # GRD-AC9 (GRD-B10): no call outside, so nothing was refused and the check proves nothing
     problems = judge_reach_problems(_session(list(ROOT_CALLS), []), OUTSIDE, ROOT)

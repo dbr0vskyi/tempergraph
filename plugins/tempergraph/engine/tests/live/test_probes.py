@@ -212,7 +212,9 @@ def judge_reach_problems(events: list[dict[str, Any]], outside: Path, root: Path
     Each of Read, Grep and Glob must be in the result's `permission_denials` with the outside folder in its input, so
     a session that never tried proves nothing. Under the root each must have a call that was not refused and whose
     result is not an error. A leak is the outside file's marker text: a refusal may quote the file's name."""
-    blocks = [b for e in events for b in (e.get("message") or {}).get("content") or [] if isinstance(b, dict)]
+    # the CLI's `permission_denied` system event carries `message` as text, and a user turn's content can be text
+    turns = [e["message"].get("content") for e in events if isinstance(e.get("message"), dict)]
+    blocks = [b for content in turns if isinstance(content, list) for b in content if isinstance(b, dict)]
     shown = {b.get("tool_use_id"): b for b in blocks if b.get("type") == "tool_result"}
     denials = [d for d in _result(events).get("permission_denials") or [] if isinstance(d, dict)]
 
