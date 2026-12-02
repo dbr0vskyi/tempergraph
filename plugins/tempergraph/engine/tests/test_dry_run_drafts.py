@@ -10,8 +10,6 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import pytest
-
 from tempergraph.improve import filing
 from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
 from tempergraph.improve.filing import Outbox, decide
@@ -262,7 +260,37 @@ def test_lfs_ac13_an_unwritable_draft_leaves_no_draft_and_stops_no_later_group(t
     (tmp_path / "run").write_text("a file where the run folder should be", encoding="utf-8")
     res = dry(causes(2), Recorder(clock=lambda: NOW), tmp_path)
     assert [r["op"] for r in res] == ["would_file", "would_file"]  # SIL-B1: the records stay, with no `draft`
-    assert all("draft" not in r for r in res)
+    assert all("draft" not in r and r["draft_failed"] is True for r in res)  # LFS-AC11: and each says so
+    ds = [decide(friction(cause="same", fingerprint="a" * 16), [], REPO)]
+    assert [(r["op"], r.get("draft_failed")) for r in dry(ds, seeded(ds), tmp_path)] == [("would_comment", True)]
+    one = [decide(friction(cause="slow_step", fingerprint="0" * 16), [], REPO)]
+    assert [(r["op"], r.get("draft_failed")) for r in dry(one, prebind_host(), tmp_path)] == [("would_bind", True)]
+
+
+def test_lfs_ac11_a_record_with_a_draft_or_with_no_write_to_draft_says_no_failure(tmp_path: Path) -> None:  # LFS-AC11
+    ds = causes(2)
+    host = Recorder(clock=lambda: NOW)
+    host.create(REPO, "old", filing.body([ds[0]], None, []), [LOOP_LABEL])
+    host.close(REPO, 1, "not_planned", (NOW - timedelta(days=1)).isoformat())
+    muted, drafted = dry(ds, host, tmp_path)
+    assert "draft" not in muted and "draft" in drafted and "draft_failed" not in muted and "draft_failed" not in drafted
+    assert all("draft_failed" not in r for r in dry(causes(1), Recorder(clock=lambda: NOW), tmp_path, keeper=False))
+
+
+def test_lfs_ac14_a_dry_run_leaves_the_outbox_and_does_not_count_what_waits_there(tmp_path: Path) -> None:  # LFS-AC14
+    first, second = causes(2)
+    box = Outbox.at(tmp_path / "box")
+    filing.file([first], Recorder(clock=lambda: NOW), box, issue_cap=0, now=NOW, home=tmp_path / "home")
+    waiting = box.entries()
+    assert [e["op"] for e in waiting] == ["create"]  # the first cause's create waits, kept by a cap of 0
+    res = dry([second], Recorder(clock=lambda: NOW), tmp_path, cap=1)
+    assert box.entries() == waiting  # the dry run neither takes nor sends what waits
+    assert [(r["op"], r.get("capped")) for r in res] == [("would_file", None)]
+    host = Recorder(clock=lambda: NOW)
+    real_res = filing.file([second], host, box, issue_cap=1, now=NOW, home=tmp_path / "home")
+    # a filing sends the waiting create first, so the day's count is at the cap and the new create is kept
+    assert [s["title"] for s in host.sent] == [waiting[0]["title"]]
+    assert [r["op"] for r in real_res if r["op"] == "capped"] == ["capped"] and len(host.sent) == 1
 
 
 def test_lfs_ac12_a_missing_run_folder_is_made_with_owner_only_folders(tmp_path: Path) -> None:  # LFS-AC12
@@ -276,13 +304,12 @@ def test_lfs_ac12_a_missing_run_folder_is_made_with_owner_only_folders(tmp_path:
             assert stat.S_IMODE(made.stat().st_mode) == 0o700, made
 
 
-def test_lfs_ac13_a_draft_never_replaces_a_file_that_appeared_after_the_check(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC13
+def test_lfs_ac13_a_draft_never_replaces_a_file_that_appeared_after_the_check(tmp_path: Path) -> None:  # LFS-AC13
     keeper = filing.Drafts(tmp_path / "run", "t1")
     first = keeper.keep({"op": "comment", "repo": REPO, "number": 1, "body": "first"})
     path = tmp_path / "run" / str(first)
     before = path.read_bytes()
-    monkeypatch.setattr(Path, "exists", lambda self: False)  # a second writer's file the first check did not see
+    # the file of another writer holds the first name: the exclusive create fails there and takes the next name
     second = filing.Drafts(tmp_path / "run", "t1").keep({"op": "comment", "repo": REPO, "number": 2, "body": "second"})
     assert first == "loop/drafts/t1-1.json" and second == "loop/drafts/t1-2.json" and path.read_bytes() == before
     if os.name == "posix":
