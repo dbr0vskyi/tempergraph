@@ -77,7 +77,8 @@
     if (search) {
       var q = search.querySelector("input");
       var list = search.querySelector(".doc-results");
-      var base = search.getAttribute("data-root") || "";
+      // The site root, from this page's own path: every docs page sits under /docs/.
+      var path = location.pathname, base = path.slice(0, path.lastIndexOf("/docs/") + 1) || "/";
       var index = null, hits = [], sel = -1;
       var load = function () {
         if (index) return Promise.resolve(index);
