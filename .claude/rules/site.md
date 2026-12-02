@@ -37,6 +37,8 @@ something falls behind; run it before every commit that touches the site.
 - A new change-note file in `plugins/tempergraph/engine/src/tempergraph/data/changelog/` becomes a blog post. Add
   its date (and, if useful, a `title` and `intro` in plain words) to `site/blog/releases.json`; the build fails
   while the date is missing. The Pages workflow runs on change notes, so the post goes live with the release.
+- Every post has an author from `site/blog/authors.json`; the build fails on an unknown one. A post a person did
+  not write (a release post) carries the automated author, never a person's name.
 
 ## Never
 
