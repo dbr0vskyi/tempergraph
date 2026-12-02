@@ -280,7 +280,7 @@ def test_outcome_json_states_ts_traced_and_the_own_base() -> None:  # AC 12, SBS
     gates = {c["id"]: c for gate in doc.values() if isinstance(gate, (dict, list)) for c in _criteria(gate)}
     for cid in ("ts-traced", "ts-collateral", "ts-code-lane", "ts-code-changed", "ts-phs-changed"):
         assert "own base" in gates[cid]["check_method"], cid
-    assert any(e["revision"] == doc["revision"] and "own base" in e["note"] for e in doc["revisions"])
+    assert any("own base" in e.get("note", "") for e in doc["revisions"])  # the revision that made the change, not the newest
     assert any("own base" in a for a in doc["assumptions"])
 
 
