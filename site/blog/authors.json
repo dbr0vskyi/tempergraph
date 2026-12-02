@@ -1,11 +1,13 @@
 {
   "yevhenii": {
     "name": "Yevhenii Dubrovskyi",
-    "role": "Creator of tempergraph",
-    "bio": "Creator of tempergraph. Designs it in specs and decision records, and builds it with its own delivery workflow.",
+    "role": "Creator of tempergraph · Tech Lead & Engineering Manager",
     "url": "https://github.com/dbr0vskyi",
     "photo": "assets/author-yevhenii.jpg",
-    "links": {"GitHub": "https://github.com/dbr0vskyi", "tempergraph": "https://github.com/dbr0vskyi/tempergraph"}
+    "links": {
+      "GitHub": "https://github.com/dbr0vskyi",
+      "tempergraph": "https://github.com/dbr0vskyi/tempergraph"
+    }
   },
   "release-notes": {
     "name": "tempergraph release notes",

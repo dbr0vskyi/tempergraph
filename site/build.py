@@ -236,7 +236,7 @@ def author_card(key: str) -> str:
     a = authors()[key]
     links = " · ".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in a.get("links", {}).items())
     return (f'<div class="author-card">{avatar(key, 72)}<div><strong>{html.escape(a["name"])}</strong>'
-            f'<span>{html.escape(a.get("bio", a["role"]))}</span>'
+            f'<span>{"<br>".join(html.escape(x) for x in a.get("bio", a["role"]).split(" · "))}</span>'
             + (f'<span class="author-links">{links}</span>' if links else "") + "</div></div>")
 
 
