@@ -8,7 +8,7 @@ from typing import Any
 
 from tempergraph.constants import ExitCode
 from tempergraph.docs import append_jsonl
-from tempergraph.executors.standins import standin
+from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, loop_summary
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.record import append_findings
@@ -112,11 +112,34 @@ def test_sil_ac65_no_recorded_result_gives_an_empty_count_and_no_reason_counts_a
 
 
 def test_sil_ac65_the_child_writes_held_back_in_its_summary(tmp_path: Path) -> None:  # SIL-AC65
+    from tempergraph.improve import record
+
+    from .test_loop_child import friction_ticket
+
     root = tmp_path / ".tempergraph"
-    child.process(outcome_ticket(root, 1, calibrated=False), registry(standin("claude")), MemoryCodeHost())
-    (s,) = summaries(root, "O-1")
-    assert s["filed"] == 0 and s["recorded"] == 1
-    assert s["held_back"] and sum(s["held_back"].values()) == 1
+    for n in (1, 2):  # two earlier runs of the same finding, each with its own request
+        friction_ticket(root, n)
+    ticket_3 = friction_ticket(root, 3, causes=("slow_step", "trip_back:a", "wasted_step"))
+    path = record.findings_path(root, "demo", "F-3")
+    doc = json.loads(path.read_text())
+    for f in doc["findings"]:
+        if f["cause"] == "slow_step":
+            del f["failed"]  # the count is met and it names no failing thing
+        if f["cause"] == "trip_back:a":
+            f["class"] = "designed"
+    path.write_text(json.dumps(doc))
+    sure = record.fingerprint("workflow", "demo", "slow_step", "draft")
+
+    def judged(req: Any) -> Any:  # confident about the slow step only; the others are below the filing floor
+        fps = [ln.split("`")[1] for ln in req.prompt.splitlines() if ln.startswith("- `") and "cause" in ln]
+        rows = [{"fingerprint": fp, "attributed": True, "confidence": 0.9 if fp == sure else 0.5} for fp in fps]
+        return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
+
+    reg = registry(standin("claude", judges=[judged]))
+    child.process(ticket_3, reg, MemoryCodeHost())
+    (s,) = summaries(root, "F-3")
+    assert s["filed"] == 0 and s["recorded"] == 3
+    assert s["held_back"] == {"no_failing_thing": 1, "designed": 1, "below_count": 1}
 
 
 def failed(key: str | None, cls: str | None) -> dict[str, Any]:
