@@ -1026,6 +1026,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
     found.append(_committed(ctx, "ts-dis-commit"))
@@ -1086,6 +1087,52 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
     return found or [_ok(crit, path)]
+
+
+def _architectural_handoff(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-architectural, ts-dis-conflict: each behaviour the triage note lists has one line under the hand-off's
+    `Architectural behaviours` with the state `met`, `changed` or `kept`; a `conflicts` row is never `met`, and a
+    `kept` row leaves every spec, record and research note unchanged."""
+    listing, closing = "ts-dis-architectural", "ts-dis-conflict"
+    note_text, _ = _read(ctx, "triage_note")
+    rows = fmt.parse_triage(note_text or "").arch_rows
+    if not rows:
+        why = "the triage note lists no architectural behaviour"
+        return [_find("n_a", listing, path, why), _find("n_a", closing, path, why)]
+    states = fmt.parse_architectural_handoff(text)
+    section = fmt.ARCH_SECTION
+    found: list[CheckFinding] = []
+    ids = list(dict.fromkeys(r.id for r in rows))
+    if not any(h.lower() == section.lower() for h in fmt.sections(text)):
+        found.append(_find("fail", listing, path, f"hand-off section `## {section}` is missing; the note lists "
+                           f"{', '.join(ids)}", f"add `## {section}` after `## Decisions` with one line for each id"))
+    else:
+        for bid in ids:
+            if bid not in states:
+                found.append(_find("fail", listing, bid, f"`## {section}` has no line for {bid}",
+                                   f"add `- {bid}: met|changed|kept. <why>`"))
+            elif states[bid] not in fmt.ARCH_STATES:
+                found.append(_find("fail", listing, bid, f"the line for {bid} says `{states[bid]}`, not `met`, "
+                                   "`changed` or `kept`", "write one of the three states"))
+    changed = [p for p in _changed_docs(ctx) if p.endswith((".spec.md", ".adr.md", ".rsrch.md"))]
+    problems: list[CheckFinding] = []
+    for row in rows:
+        if row.word != "conflicts":
+            continue
+        state = states.get(row.id)
+        if state == "met":
+            problems.append(_find("fail", closing, row.id, f"the row of `{row.id}` says `conflicts` and its hand-off "
+                                  "line says `met`", "write `changed` or `kept`"))
+        elif state == "kept" and changed:
+            problems.append(_find("fail", closing, changed[0], f"`{row.id}` is `kept` and the step changed "
+                                  f"`{changed[0]}`", "write no spec, record or research note when keeping"))
+    found += problems
+    if not any(f.criterion == listing for f in found):
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(closing, path) if any(r.word == "conflicts" for r in rows)
+                     else _find("n_a", closing, path, "no `conflicts` row"))
+    return found
 
 
 # The spec rule's `General rules, not cases`: words that narrate a change, and an issue reference. Leads for the
