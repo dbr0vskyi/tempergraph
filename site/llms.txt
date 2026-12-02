@@ -18,4 +18,5 @@
 ## Optional
 
 - [Source](https://github.com/dbr0vskyi/tempergraph)
+- [PyPI](https://pypi.org/project/tempergraph/): the engine and its `tempergraph` command, `python -m pip install tempergraph`
 - [Issues](https://github.com/dbr0vskyi/tempergraph/issues)

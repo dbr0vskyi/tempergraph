@@ -12,8 +12,9 @@ Build AI workflows you can trust: state the good outcome first, check every step
 ![python 3.11+](https://img.shields.io/badge/python-3.11%2B-4A7FC1)
 ![built on LangGraph](https://img.shields.io/badge/built%20on-LangGraph-8A5CB0)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-E3B04B)
+[![PyPI](https://img.shields.io/pypi/v/tempergraph?label=PyPI&color=4A7FC1)](https://pypi.org/project/tempergraph/)
 
-[Website](https://tempergraph.dev/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
+[Website](https://tempergraph.dev/) · [Blog](https://tempergraph.dev/blog/) ([RSS](https://tempergraph.dev/blog/rss.xml)) · [PyPI](https://pypi.org/project/tempergraph/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
 
 </div>
 
@@ -30,6 +31,8 @@ You need macOS or Linux, Python 3.11+, git and a signed-in [Claude Code](https:/
 claude plugin marketplace add dbr0vskyi/tempergraph
 claude plugin install tempergraph@tempergraph
 ```
+
+The engine alone, without the plugin, is on PyPI: `python -m pip install tempergraph`, then `tempergraph --help`.
 
 To work from a clone instead (the CLI example in step 2 registers an example from it), run `git clone https://github.com/dbr0vskyi/tempergraph.git` and add the marketplace with `claude plugin marketplace add ./tempergraph`.
 
