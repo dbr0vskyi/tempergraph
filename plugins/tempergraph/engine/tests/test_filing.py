@@ -19,7 +19,7 @@ CANARY = "zebra-canary-91"
 def finding(**kw: Any) -> dict[str, Any]:
     base = {"thread": "demo/T-1", "workflow": "demo", "workflow_version": "v1", "machine": "m1", "unit": "draft",
             "cause": "retry_burst", "class": "fault", "side": "workflow", "count": 3, "fingerprint": "ab12cd34ef56ab78",
-            "remedy": "Three or more retries", "at": "2026-11-20T10:00:00+00:00"}
+            "remedy": "Three or more retries", "failed": ["c-fixture"], "at": "2026-11-20T10:00:00+00:00"}
     return {**base, **kw}
 
 

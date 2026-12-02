@@ -19,7 +19,14 @@ from tempergraph.store.layout import home_path, state_root_path
 
 from .fixtures.workflows import two_step
 from .test_loop_child import earlier_judged, friction_ticket, judge_says
-from .test_pause_findings_at_final_exit import finding_of, finish, gap_only, held, paused_on_gap
+from .test_pause_findings_at_final_exit import (
+    finding_of,
+    finish,
+    gap_only,
+    held,
+    name_a_failing_thing,
+    paused_on_gap,
+)
 from .test_run import NO_SLEEP, REVIEW, judge, registry
 from .test_stop_at_pause import stop, tickets
 
@@ -173,6 +180,7 @@ def test_a_recorded_answer_is_used_without_a_second_judgement(
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
     ex = paused_on_gap(repo, "H-rec", monkeypatch)
     finish(repo, "H-rec", ex)
+    name_a_failing_thing(repo, "H-rec", "gap_escalation")
     fp = finding_of(repo, "H-rec", "gap_escalation")["fingerprint"]
     log = child.loop_log(state_root_path(repo), "demo", "H-rec")
     log.parent.mkdir(parents=True, exist_ok=True)

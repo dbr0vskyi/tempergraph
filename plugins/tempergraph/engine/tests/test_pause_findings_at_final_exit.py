@@ -13,7 +13,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, filing, pause_facts, review
 from tempergraph.improve.codehost import MemoryCodeHost
-from tempergraph.improve.record import read_findings
+from tempergraph.improve.record import findings_path, read_findings
 from tempergraph.run.runner import resume, start
 from tempergraph.store.layout import state_root_path
 
@@ -45,6 +45,16 @@ def finish(repo: Path, task: str, ex: Any, decision: str = "proceed", spec: Any 
 def finding_of(repo: Path, task: str, cause: str) -> dict[str, Any]:
     return next(f for f in read_findings(state_root_path(repo), "demo", task)
                 if f["cause"] == cause and f.get("segment_exit") == 3)
+
+
+def name_a_failing_thing(repo: Path, task: str, cause: str) -> None:
+    """Rewrite the thread's findings so every finding of `cause` names a failing thing (`failed` holds an id)."""
+    path = findings_path(state_root_path(repo), "demo", task)
+    doc = json.loads(path.read_text())
+    for f in doc["findings"]:
+        if f.get("cause") == cause:
+            f["failed"] = ["c-fixture"]
+    path.write_text(json.dumps(doc))
 
 
 def held(doc: dict[str, Any]) -> set[str]:
@@ -101,6 +111,7 @@ def drain_with_issue(repo: Path, task: str, how: str, monkeypatch: pytest.Monkey
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)  # a machine setting of `record` would only record
     ex = paused_on_gap(repo, task, monkeypatch)
     finish(repo, task, ex)
+    name_a_failing_thing(repo, task, "gap_escalation")
     f = finding_of(repo, task, "gap_escalation")
     body = f"<!-- {filing.marker(f['fingerprint'])} -->" if how == "fingerprint" \
         else f"<!-- tempergraph:cause={filing.cause_key(f)} -->"

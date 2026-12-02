@@ -212,7 +212,7 @@ def friction_ticket(root: Path, n: int, causes: tuple[str, ...] = ("slow_step",)
     for cause in causes:
         fp = record.fingerprint("workflow", "demo", cause, "draft")
         rows.append({"kind": "finding", "thread": f"demo/F-{n}", "workflow": "demo", "unit": "draft", "cause": cause,
-                     "class": "fault", "side": "workflow", "count": 1, "remedy": "r", "fingerprint": fp,
+                     "class": "fault", "side": "workflow", "count": 1, "remedy": "r", "fingerprint": fp, "failed": ["c-fixture"],
                      "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": f"r{n}", "machine": "m"})
     path = record.findings_path(root, "demo", f"F-{n}")
     path.parent.mkdir(parents=True, exist_ok=True)

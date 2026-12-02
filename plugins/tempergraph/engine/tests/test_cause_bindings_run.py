@@ -253,7 +253,7 @@ def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_th
     fp = record.fingerprint("workflow", "other", "slow_step", "draft")
     row = {"kind": "finding", "thread": "other/F-2", "workflow": "other", "unit": "draft", "cause": "slow_step",
            "class": "fault", "side": "workflow", "count": 1, "remedy": "r", "fingerprint": fp,
-           "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": "r2", "machine": "m"}
+           "failed": ["c-fixture"], "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": "r2", "machine": "m"}
     path = record.findings_path(root, "other", "F-2")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"schema_version": 1, "thread": "other/F-2", "findings": [row]}))

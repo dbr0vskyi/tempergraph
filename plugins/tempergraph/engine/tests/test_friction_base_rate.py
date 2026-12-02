@@ -23,7 +23,7 @@ REPO = "team/notes"
 def finding(cause: str = "idle_burn", *, thread: str = "demo/T-1", **extra: Any) -> dict[str, Any]:
     return {"kind": "finding", "thread": thread, "workflow": "demo", "unit": "draft", "cause": cause,
             "class": "fault", "side": "workflow", "count": 1, "remedy": "r", "fingerprint": f"fp-{cause}",
-            "at": NOW.isoformat(), "request_digest": "r1", "machine": "m", **extra}
+            "at": NOW.isoformat(), "request_digest": "r1", "machine": "m", "failed": ["c-fixture"], **extra}
 
 
 def hist(cause: str, ns: list[int], *, recovered: dict[int, bool] | None = None) -> list[dict[str, Any]]:

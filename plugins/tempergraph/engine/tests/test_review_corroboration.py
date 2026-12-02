@@ -37,7 +37,7 @@ def run_with_finding(root: Path, task: str, unit: str = "code", with_finding: bo
             "kind": "finding", "thread": f"demo/{task}", "workflow": "demo", "workflow_version": "0.0.0",
             "segment_exit": 0, "unit": unit, "cause": "tool_repeat", "class": "fault", "side": "workflow", "count": 4,
             "remedy": "The step repeated one failing call: say what to do instead", "fingerprint": fp,
-            "at": "2026-11-24T00:00:00+00:00"}])
+            "failed": ["c-fixture"], "at": "2026-11-24T00:00:00+00:00"}])
     return fp
 
 
