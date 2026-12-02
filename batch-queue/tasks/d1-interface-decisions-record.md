@@ -1,8 +1,10 @@
 A decision record says that a decision given through an interface made for people is a person's, whoever started the interface (issue: #363)
 
-Ready once the owner has read the draft below (2026-12-02). Engine documents only (`plugins/tempergraph/docs`); no source file changes; the engine names no workflow. #355 (the served attention page) waits on this record; #356 and #357 use the same rule.
+Ready. Owner read the draft on 2026-12-02: the draft stands. Engine documents only (`plugins/tempergraph/docs`); no source file changes; the engine names no workflow. #355 (the served attention page) waits on this record; #356 and #357 use the same rule.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
+
+One point the owner has not ruled on: the decision rule (`plugins/temperspec-tgraph/rules/decision.rule.md`) knows only whole replacement of a record, and the draft replaces the host-turn-evidence record for the interface case only. If the rule or its check reads that partial replacement as un-accepting the whole older record, stop and ask the owner, offering two options. Recommended by the orchestrator: the new record restates the host-turn rule in full with the interface case added and replaces the old record whole (no rule change). The other: a rule change that allows partial replacement. Do not choose between them without the owner.
 
 Owner decision of 2026-12-02, verbatim: "For adr - we need to have new, which will clarify cases such as interfaces created for humans only, despite interface startup could be initiated by agent, human is using interface and providing decision, which propagates back to run and agent who orchestrate it". Earlier the same day, on #355: "html is for person, so in case decisions made from html it's human".
 

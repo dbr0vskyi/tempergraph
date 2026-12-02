@@ -8,13 +8,13 @@ Order: landing `i300`, `i307a` → `i134` ∥ `o3-detach` → `d1-interface-deci
 
 | Request | Issue | State | Criteria | Must not run beside |
 |---|---|---|---|---|
-| `d1-interface-decisions-record.md` | #363 | ready once the owner has read the draft in the file | 5 | `i255b` (`caller-provenance.spec.md`); any request that adds an engine decision record or edits `docs/adr/README.md`; a request that edits `gate-and-human.spec.md` if the run cites the record there |
+| `d1-interface-decisions-record.md` | #363 | ready (owner read the draft on 2026-12-02: the draft stands) | 5 | `i255b` (`caller-provenance.spec.md`); any request that adds an engine decision record or edits `docs/adr/README.md`; a request that edits `gate-and-human.spec.md` if the run cites the record there |
 
 - What it adds: the record `a-decision-given-through-an-interface-made-for-people-is-a-persons` (full draft in the request, 10,237 bytes), one pointer line in `a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence` (its body byte-identical), the interface case in PRV-B14 and PRV-B16 marked not built with #355, one index row. Documents only.
 - It does not edit `overview.spec.md` (OVR-B8 says "only from a person", which a page answer is), so it does not wait for `s1-overview-index` and may run beside it. If discovery finds OVR-B8's wording must change, the run stops and the request moves after `s1`.
 - Expected lane: standard. The sizes fit the quick lane, but a quick run takes no added or changed decision record.
 - A free second slot may take it beside `i134` or `o3-detach`; it may also run beside `o1b`, `o2`, `o4`, `o2b`, `o1c`, `a1`, `a2`, `a3`, `a3b`, `s1-overview-index`, `i307b`, `i303` and `r3-suite-reuse`.
-- The merge puts the record on the base branch, and the decision rule counts it as accepted from then: the owner reads the draft before the run is launched.
+- The merge puts the record on the base branch, and the decision rule counts it as accepted from then. The owner read the draft on 2026-12-02 and it stands. One point is open and is asked by the run only if the rule refuses: partial replacement of the host-turn-evidence record (see the request, under the conflict line).
 
 ## Top of the queue (2026-12-02, overview index request added)
 
