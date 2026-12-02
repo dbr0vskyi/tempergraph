@@ -1027,8 +1027,8 @@ def discovery_check(ctx: Any) -> Any:
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
     hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
-    `docs/tasks/`); the commit is left out, and ts-dis-previewed, ts-dis-pending, ts-dis-gate and ts-dis-mended are
-    recorded n_a: the package's tests prove them."""
+    `docs/tasks/`); and the commit is left out. ts-dis-previewed, ts-dis-pending, ts-dis-gate and ts-dis-mended are
+    recorded n_a by the gate and by a preview: the package's tests prove them."""
     text, path = _preview_handoff(ctx) if ctx.preview else _read(ctx, "handoff")
     if text is None:
         return checks.result([_find("fail", "ts-dis-form", path, "the hand-off cannot be read",
@@ -1049,11 +1049,9 @@ def discovery_check(ctx: Any) -> Any:
     found += _prompt_says("ts-dis-narrow")
     found += _prompt_says("ts-dis-preview")
     found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
-    if ctx.preview:
-        found += [_find("n_a", cid, message="the session's own preview is not visible to the gate; the package's "
-                        "tests prove it") for cid in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate",
-                                                      "ts-dis-mended")]
-    else:
+    found += [_find("n_a", cid, message="the session's own preview is not visible to the gate; the package's "
+                    "tests prove it") for cid in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended")]
+    if not ctx.preview:
         found.append(_committed(ctx, "ts-dis-commit"))
     return _result(ctx, found)
 

@@ -4,6 +4,7 @@ ts-dis-pending). `AC <n>` are the task's."""
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import time
@@ -193,6 +194,25 @@ def test_a_preview_records_the_criteria_only_a_package_test_proves_as_not_applic
     found = _run(_ctx(tmp_path, preview=True))
     for crit in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended"):
         assert [f.status for f in found if f.criterion == crit] == ["n_a"]
+
+
+def test_the_gate_records_the_criteria_only_a_package_test_proves_as_not_applicable(tmp_path: Path) -> None:
+    # ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended: what their `check_method` says the gate records
+    _copy(PASSING, tmp_path)
+    found = _run(_ctx(tmp_path, preview=False))
+    for crit in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended"):
+        assert [f.status for f in found if f.criterion == crit] == ["n_a"]
+    outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    said = {c["id"]: c["check_method"] for c in _criteria(outcome)}
+    for crit in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended"):
+        assert "the gate's check records it not applicable" in said[crit]
+
+
+def _criteria(node: Any) -> list[dict[str, Any]]:
+    if isinstance(node, dict):
+        own = [node] if "check_method" in node and "id" in node else []
+        return own + [c for v in node.values() for c in _criteria(v)]
+    return [c for v in node for c in _criteria(v)] if isinstance(node, list) else []
 
 
 def test_a_maybe_lead_never_fails_the_preview(tmp_path: Path) -> None:
