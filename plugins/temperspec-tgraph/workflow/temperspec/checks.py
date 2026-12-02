@@ -109,7 +109,7 @@ def _prompt_says(criterion: str) -> list[CheckFinding]:
     return found or [_ok(criterion, ", ".join(f"prompts/{f.name}" for f in files))]
 
 
-# What the session record shows (engine CHK-B24, CHK-B25; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
+# What the session record shows (the engine's session record; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
 # attempt's session made: `{name, capability, target, ok}` each, in order, or None where there is no record. A finding
 # built from it names a rule file, a row, a path or a phase taken from the prompt and the plan, never a call's target.
 # `ctx.visit_session` is the calls of every session of the step's visit (VSR-B1): `ts-exp-opened` reads it, one finding
@@ -840,6 +840,7 @@ def triage_check(ctx: Any) -> Any:
               for b in bad] or [
         _ok("ts-tri-route", path)]
     found += _covered(ctx, note, path)
+    found += _architectural(ctx, note, path)
     found += _ruleread(ctx, "triage", "ts-tri-ruleread")
     found += _owner(ctx, note, path)
     found.append(_committed(ctx, "ts-tri-commit"))
@@ -929,6 +930,64 @@ def _covered(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
     return [_find("n_a", crit, path, "no gap row says `Covered by`")]
 
 
+CRITERION_NUMBERS = re.compile(r"criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*)", re.I)
+
+
+def _architectural(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
+    """ts-tri-architectural, ts-tri-conflict: on a repository with a marked spec the note lists the architectural
+    behaviours the task touches, each id one a marked spec defines, and each `conflicts` row names criteria of the
+    note and is paired with a gap row sorted `Owner decision` that cites its id and each of those numbers."""
+    listing, pairing = "ts-tri-architectural", "ts-tri-conflict"
+    pairs = [(p, _read_path(ctx, p) or "") for p in _walk(ctx) if p.endswith(".spec.md")]
+    ids = fmt.architectural_ids(pairs)
+    if not ids:
+        return [_find("n_a", listing, path, "no spec of the repository is marked architectural"),
+                _find("n_a", pairing, path, "no spec of the repository is marked architectural")]
+    mark = (f"a spec is marked by the exact line `{fmt.ARCH_MARK}` as the first non-blank line after its title, "
+            "and a retired or moved id is not one")
+    bad: list[tuple[str, str, str]] = []
+    if not note.arch_section:
+        bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` is missing; a spec of the repository is marked",
+                    f"add `## {fmt.ARCH_SECTION}` after `## Existing documents` with a row for each behaviour the task "
+                    "touches, or `None`"))
+    for row in note.arch_rows:
+        if row.id not in ids:
+            bad.append((row.id, f"`{row.id}` is no behaviour of a marked spec; {mark}",
+                        f"name a behaviour of a marked spec ({', '.join(sorted(ids)[:6])}) or drop the row"))
+    found = [_find("fail", listing, place, message, fix) for place, message, fix in bad]
+    problems: list[tuple[str, str, str]] = []
+    conflicts = [r for r in note.arch_rows if r.word == "conflicts"]
+    for row in conflicts:
+        missing = [n for n in row.criteria if n not in note.criteria]
+        if not row.criteria:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names no criterion by its number",
+                             "write `conflicts criterion <n>` with the number of each criterion that conflicts"))
+        elif missing:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names criterion {missing[0]}, which the "
+                             "note does not have", "name a criterion number of the note"))
+        token = re.compile(rf"(?<![A-Za-z0-9-]){re.escape(row.id)}(?!\d)")
+        cited: set[int] = set()
+        for gap, sort in note.sorts.items():
+            text = note.gap_text.get(gap, "")
+            if sort == "owner decision" and token.search(text):
+                for m in CRITERION_NUMBERS.finditer(text):
+                    cited |= {int(n) for n in re.findall(r"\d+", m.group(1))}
+        if not any(note.sorts.get(g) == "owner decision" and token.search(t) for g, t in note.gap_text.items()):
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` has no gap row sorted `Owner decision` "
+                             "that names its id", f"add a `decision needed` gap row ending `Owner decision` that names "
+                             f"`{row.id}` and the criterion number, with its entry"))
+        elif row.criteria and not set(row.criteria) <= cited:
+            left = sorted(set(row.criteria) - cited)
+            problems.append((row.id, f"no owner decision names `{row.id}` with criterion {left[0]}",
+                             "name each criterion of the row in a decision that cites the id"))
+    found += [_find("fail", pairing, place, message, fix) for place, message, fix in problems]
+    if not any(f.criterion == listing for f in found):
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(pairing, path) if conflicts else _find("n_a", pairing, path, "no `conflicts` row"))
+    return found
+
+
 # ---------------------------------------------------------------------------------------------
 # discovery
 
@@ -968,6 +1027,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
     found.append(_committed(ctx, "ts-dis-commit"))
@@ -1028,6 +1088,52 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
     return found or [_ok(crit, path)]
+
+
+def _architectural_handoff(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-architectural, ts-dis-conflict: each behaviour the triage note lists has one line under the hand-off's
+    `Architectural behaviours` with the state `met`, `changed` or `kept`; a `conflicts` row is never `met`, and a
+    `kept` row leaves every spec, record and research note unchanged."""
+    listing, closing = "ts-dis-architectural", "ts-dis-conflict"
+    note_text, _ = _read(ctx, "triage_note")
+    rows = fmt.parse_triage(note_text or "").arch_rows
+    if not rows:
+        why = "the triage note lists no architectural behaviour"
+        return [_find("n_a", listing, path, why), _find("n_a", closing, path, why)]
+    states = fmt.parse_architectural_handoff(text)
+    section = fmt.ARCH_SECTION
+    found: list[CheckFinding] = []
+    ids = list(dict.fromkeys(r.id for r in rows))
+    if not any(h.lower() == section.lower() for h in fmt.sections(text)):
+        found.append(_find("fail", listing, path, f"hand-off section `## {section}` is missing; the note lists "
+                           f"{', '.join(ids)}", f"add `## {section}` after `## Decisions` with one line for each id"))
+    else:
+        for bid in ids:
+            if bid not in states:
+                found.append(_find("fail", listing, bid, f"`## {section}` has no line for {bid}",
+                                   f"add `- {bid}: met|changed|kept. <why>`"))
+            elif states[bid] not in fmt.ARCH_STATES:
+                found.append(_find("fail", listing, bid, f"the line for {bid} says `{states[bid]}`, not `met`, "
+                                   "`changed` or `kept`", "write one of the three states"))
+    changed = [p for p in _changed_docs(ctx) if p.endswith((".spec.md", ".adr.md", ".rsrch.md"))]
+    problems: list[CheckFinding] = []
+    for row in rows:
+        if row.word != "conflicts":
+            continue
+        state = states.get(row.id)
+        if state == "met":
+            problems.append(_find("fail", closing, row.id, f"the row of `{row.id}` says `conflicts` and its hand-off "
+                                  "line says `met`", "write `changed` or `kept`"))
+        elif state == "kept" and changed:
+            problems.append(_find("fail", closing, changed[0], f"`{row.id}` is `kept` and the step changed "
+                                  f"`{changed[0]}`", "write no spec, record or research note when keeping"))
+    found += problems
+    if not any(f.criterion == listing for f in found):
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(closing, path) if any(r.word == "conflicts" for r in rows)
+                     else _find("n_a", closing, path, "no `conflicts` row"))
+    return found
 
 
 # The spec rule's `General rules, not cases`: words that narrate a change, and an issue reference. Leads for the
@@ -1849,12 +1955,12 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
     lines: list[str] = []
     for cmd in plan.commands:
         run = ctx.run(cmd, reuse=True)
-        if ctx.preview and getattr(run, "left_to_gate", False):  # LTG-B1: the gate runs it, so no failure here
+        if ctx.preview and getattr(run, "left_to_gate", False):  # the engine leaves it to the gate, so no failure here
             lines.append(f"`{cmd}`: not run")
             found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
                                "after the session; it is not previewed again"))
             continue
-        if ctx.preview and run.timed_out:  # KIL-B17: killed at its limit, not a failure of the change
+        if ctx.preview and run.timed_out:  # killed at its limit, not a failure of the change
             lines.append(f"`{cmd}`: run")
             found.append(_find("maybe", criterion, cmd[:80], "the command was killed at its limit in the preview; "
                                "the gate runs it after the session"))
@@ -2366,7 +2472,7 @@ def review_check(ctx: Any) -> Any:
 
 
 def owner_answers_check(answers: dict[str, Any]) -> list[str]:
-    """The answers check of the pause `ask_owner` (OWQ-B5, ASK-B11): a pure function of the answers. One problem for
+    """The answers check of the pause `ask_owner` (OWQ-B5): a pure function of the answers. One problem for
     each reading of a gap answered `wrong`, naming the gap and saying that the run can be stopped to correct the task
     or the answer changed to `right`; an owner decision is never refused, and no `wrong` gives an empty list."""
     return [f"the reading of {name.upper()} is called wrong: stop the run to correct the task, or answer `{name}` "

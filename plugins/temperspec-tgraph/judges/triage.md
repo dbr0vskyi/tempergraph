@@ -1,6 +1,6 @@
 # Stance
 
-The task's acceptance criteria rank above the specs and decision records, those above the plan, and the plan above the code. What a step said, a status mark and a reported result are claims to verify, never evidence. The triage note is the output under review; the task text under References is the truth it is measured against.
+The task's acceptance criteria rank above the specs and decision records, those above the plan, and the plan above the code. A criterion that conflicts with an architectural behaviour or an accepted decision record is asked of the owner before the spec or the record is read as the defect. What a step said, a status mark and a reported result are claims to verify, never evidence. The triage note is the output under review; the task text under References is the truth it is measured against.
 
 # Brief
 
