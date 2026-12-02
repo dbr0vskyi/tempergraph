@@ -19,7 +19,7 @@ from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.store.layout import run_dir
 
 from . import test_cause_bindings_run as bnd
-from .test_cause_bindings_run import DAY, REPO, rows_of, run_one, seed
+from .test_cause_bindings_run import CANARY, DAY, REPO, rows_of, run_one, seed
 from .test_cause_prebinding import _person
 from .test_loop_child import friction_ticket
 
@@ -57,6 +57,16 @@ def _person_issue(host: Sent, root: Path) -> None:
     _person(host, f"bug: {CAUSE}", f"it is slow\ntempergraph:bind=demo/{CAUSE}")  # the one open issue that holds the bind line (PBD-B4)
 
 
+def _token_issue(host: Sent, root: Path) -> None:
+    """A person's open issue names the cause by a word only, with a canary and a mention in its text (PBD-B7)."""
+    _person(host, f"bug: {CAUSE} {CANARY}", f"it is slow, ask @someone {CANARY}")
+
+
+def _two_token_issues(host: Sent, root: Path) -> None:
+    _token_issue(host, root)
+    _person(host, f"{CAUSE} again {CANARY}", f"@someone {CANARY}")
+
+
 def _comment_bound(host: Sent, root: Path) -> None:
     """The open loop issue has had the day's bound of comments from other threads of the state root (ISS-B13)."""
     n = seed(host, [], closed_days_ago=None, people=0)
@@ -80,6 +90,8 @@ CASES: dict[str, Case] = {
     "new_issue": (_new, {}, "would_file", "filed"),
     "comment_on_open_loop_issue": (_open_loop_issue, {}, "would_comment", "commented"),
     "pre_bind_comment": (_person_issue, {}, "would_bind", "commented"),
+    "token_candidate_is_listed": (_token_issue, {}, "would_file", "filed"),
+    "two_token_candidates_are_listed": (_two_token_issues, {}, "would_file", "filed"),
     "comment_capped": (_comment_bound, {}, "comment_capped", "comment_capped"),
     "closed_duplicate_binding": (_closed_duplicate, {}, "would_comment", "commented"),
     "muted_by_not_planned": (_not_planned, {}, "would_file", "muted"),
@@ -170,3 +182,22 @@ def test_lfs_ac14_a_dry_run_records_what_a_filing_of_the_same_findings_publishes
         assert rec["number"] == published["number"] == pub["number"]
     else:
         assert rec["title"] == published["title"]
+
+
+@pytest.mark.parametrize(("name", "numbers"), [("token_candidate_is_listed", [1]), ("two_token_candidates_are_listed", [1, 2])])
+def test_pbd_ac7_a_token_candidate_is_listed_by_number_and_never_written_on(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, numbers: list[int]) -> None:  # PBD-AC7, PBD-AC8
+    """Through the loop child, dry and filing: a person's open issue that names the cause by a word only gets no
+    comment, and the new issue lists it as `#<n>` with no word of its text and no mention."""
+    dry, real, dry_host, real_host, dry_root, real_root = _both(tmp_path, monkeypatch, name)
+    assert [r["op"] for r in dry] == ["would_file"] and [r["op"] for r in real] == ["filed"]
+    assert not dry_host.sent and not dry_host.comments and not real_host.comments
+    assert [w["op"] for w in real_host.sent] == ["create"] and real[0]["related"] == numbers
+    (draft,) = _drafts(dry_root)
+    logs = "".join(p.read_text(encoding="utf-8") for root in (dry_root, real_root) for p in root.rglob("loop.jsonl"))
+    for body in (draft["body"], real_host.sent[0]["body"]):
+        section = body.split("## Possibly related\n", 1)[1].split("\n## ", 1)[0].strip().splitlines()
+        assert section == [f"- #{n}" for n in numbers]
+        assert CANARY not in body and "@" not in body
+    assert CANARY not in logs and "@someone" not in logs
+    assert not any(r.get("op") in ("would_bind", "prebound") for r in [*rows_of(dry_root, 1), *rows_of(real_root, 1)])
