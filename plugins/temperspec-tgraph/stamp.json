@@ -2,8 +2,8 @@
   "schema_version": 1,
   "engine_version": "0.10.0",
   "workflow_api": 1,
-  "workflow_version": "0.7.0+e37f985f6806",
-  "docs_digest": "0fd1534ea70e5b7cfd5d439a686e21c9a25b08ab306178eafe91ee7bec053af5",
+  "workflow_version": "0.7.0+1db3502e587d",
+  "docs_digest": "01c2ef19f588bfdf2bcb413a9d3fc0a55731b945f336ff039523aaa27576160d",
   "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
   "entries_applied": [
     {
@@ -157,10 +157,10 @@
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 34,
+  "outcome_revision": 35,
   "baseline": {
     "error": 0,
-    "warning": 44
+    "warning": 45
   },
-  "stamped_at": "2026-12-02T17:43:06.537Z"
+  "stamped_at": "2026-12-02T18:02:55.002Z"
 }
