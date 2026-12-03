@@ -635,8 +635,12 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     try:  # PRP-B11: the loop's own proposal and trial, after its judges and within the day's room
         repeats = [str(f["fingerprint"]) for f in read_findings(root, wf, task)  # SRV-B28: the review's own findings
                    if f.get("lens") == "review" and f.get("class") == "fault" and f.get("fingerprint")]  # go to the proposer
-        acted = autonomy.act({**t, "fingerprints": sorted({*map(str, t.get("fingerprints") or ()), *repeats})},
-                             registry, host, log)
+        result_rows: list[dict[str, Any]] = []  # LFS-B16: a trial's result comment is a report like the others
+        try:
+            acted = autonomy.act({**t, "fingerprints": sorted({*map(str, t.get("fingerprints") or ()), *repeats})},
+                                 registry, host, log, reports=result_rows)
+        finally:
+            report_rows = [*report_rows, *result_rows]
     except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
         append_jsonl(log, {"ts": now_iso(), "kind": "loop_skipped", "step": "propose", "reason": "error",
                            "error": type(exc).__name__})

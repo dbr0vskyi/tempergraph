@@ -25,6 +25,8 @@ from tempergraph.improve import filing
 FILE = "reports.jsonl"
 NEW_ISSUE = "new issue"
 COMMENT = "comment"
+RESULT = "result comment"  # the result of a trial, left on each issue of the trialled cluster (PRP-B25)
+RESULT_CAUSE = "trial_result"
 REASONS = ("autonomy_record", "dry_run", "muted", "comment_capped", "expired")
 
 _NUMBER = re.compile(r"/(?:issues|pull)/(\d+)")
@@ -106,7 +108,30 @@ def _entry_cause(entry: Mapping[str, Any]) -> str:
 
 def _kind(entry: Mapping[str, Any]) -> str | None:
     op = entry.get("op")
+    if op == "comment" and entry.get("report") == RESULT:
+        return RESULT
     return NEW_ISSUE if op == "create" else COMMENT if op == "comment" else None
+
+
+def result_fingerprint(trial_id: Any, repo: Any, number: Any) -> str:
+    """The id a trial's result comment on one issue is kept under, in the outbox and in the ledger."""
+    return f"trial:{trial_id}:{repo}#{number}"
+
+
+def record_results(root: Path, results: Sequence[Mapping[str, Any]], now: datetime, *, trial_id: Any,
+                   thread: str = "") -> list[dict[str, Any]]:
+    """LFS-B16: the rows of a trial's result comments (`trials.comment_result`), one for each issue: `sent` with the
+    issue's number and link, or `waiting` when the host refused the comment and the outbox holds it."""
+    at = stamp(now)
+    rows: list[dict[str, Any]] = []
+    for r in results:
+        state = {"commented": "sent", "queued": "waiting"}.get(str(r.get("op")))
+        if state is None:
+            continue
+        fp = result_fingerprint(trial_id, r.get("repo"), r.get("number"))
+        rows.append(_row(state, RESULT, r.get("repo"), RESULT_CAUSE, at, f"{r.get('repo')}|{fp}",
+                         number=r.get("number"), url=r.get("url"), fingerprint=fp, thread=thread))
+    return _append(root, rows)
 
 
 def _outbox_now(root: Path) -> list[dict[str, Any]]:
@@ -192,7 +217,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             if e is None or kind is None:
                 continue
             rows.append(_row("sent", kind, e.get("repo"), _entry_cause(e) or cause_of(fp), at,
-                             f"{e.get('repo')}|{fp}", number=e.get("number") if kind == COMMENT else _number(r.get("url")),
+                             f"{e.get('repo')}|{fp}", number=_number(r.get("url")) if kind == NEW_ISSUE else e.get("number"),
                              url=r.get("url"), fingerprint=fp))
         elif op in ("capped", "queued"):
             d = by_fp.get(str(fp))
@@ -232,7 +257,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             kind = (_kind(e) if e else None) or NEW_ISSUE
             withheld(str(r.get("reason") or "expired"), kind, (e or {}).get("repo") or r.get("repo"),
                      _entry_cause(e) if e else "", f"{(e or {}).get('repo') or r.get('repo')}|{fp}",
-                     number=(e or {}).get("number") if kind == COMMENT else None, fingerprint=fp)
+                     number=(e or {}).get("number") if kind != NEW_ISSUE else None, fingerprint=fp)
         elif dry_run and op in ("would_file", "would_comment", "would_bind"):
             d = by_fp.get(str(fp)) if op != "would_bind" else by_cause.get(str(r.get("cause_key")))
             cause = (filing._cause_shown(d.candidate.finding.get("cause")) if d is not None
@@ -325,5 +350,5 @@ def waiting_reports(root: Path) -> list[dict[str, Any]]:
             continue
         rows.append(_row("waiting", kind, e.get("repo"), _entry_cause(e), str(e.get("queued_at") or ""),
                          f"{e.get('repo')}|{e.get('fingerprint')}",
-                         number=e.get("number") if kind == COMMENT else None, fingerprint=e.get("fingerprint")))
+                         number=e.get("number") if kind != NEW_ISSUE else None, fingerprint=e.get("fingerprint")))
     return rows

@@ -436,8 +436,13 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
                             judge_executor=judge)
             from tempergraph.improve.codehost import CodeHostError
 
+            made: list[dict[str, Any]] = []
             with contextlib.suppress(CodeHostError):  # PRP-B25: a host that is down leaves the comment in the outbox
-                trl.comment_result(root, out, _host(), autonomy=prp.autonomy(spec, os.environ.get("TEMPERGRAPH_AUTONOMY")))
+                trl.comment_result(root, out, _host(), autonomy=prp.autonomy(spec, os.environ.get("TEMPERGRAPH_AUTONOMY")),
+                                   rows=made)
+            told = _notice(env, root, made)  # SIL-B57: a result comment on another repository's issue is a report
+            if told:
+                out = {**out, "notice": told}
             _out(env, a, out, f"trial {out['trial_id']}: {out['decision']}"
                  + (f" ({out['reason']})" if out.get("reason") else "")
                  + f", {out['counts']['wins']} wins {out['counts']['losses']} losses {out['counts']['ties']} ties")
@@ -468,6 +473,28 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
     except (prp.ProposalError, trl.TrialRefused, ana.AnalysisRefused) as exc:
         raise _usage(str(exc)) from exc
     raise _usage("improve needs backlog, propose, analyse, trial, aa, open, show, outbox or reports")
+
+
+def _notice(env: Any, root: Any, rows: list[dict[str, Any]]) -> str | None:
+    """SIL-B57, SIL-B58, ICAP-B14: the notice for the rows a command sent to a repository other than the state root's
+    own, printed on standard error and returned; None when none is due. It never changes what was sent: a notice
+    that cannot be made or printed is left out."""
+    try:
+        from pathlib import Path
+
+        from tempergraph.git import main_checkout
+        from tempergraph.identity import repo_slug
+        from tempergraph.improve import reports
+
+        other = reports.other_repositories(rows, repo_slug(main_checkout(Path(root).parent)))
+        if not other:
+            return None
+        text = reports.notice(other)
+        with contextlib.suppress(Exception):
+            env.err.write(text + "\n")
+        return text
+    except Exception:  # noqa: BLE001 - best effort
+        return None
 
 
 def _age_days(entry: dict[str, Any], now: Any) -> float | None:
@@ -532,17 +559,9 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
             made = reports.record_filing(root, [], results, before, datetime.now(UTC)) if results else []
         except Exception:  # noqa: BLE001 - best effort
             made = []
-        try:  # SIL-B58, ICAP-B14: the notice never changes what was sent
-            from tempergraph.git import main_checkout
-            from tempergraph.identity import repo_slug
-
-            other = reports.other_repositories(made, repo_slug(main_checkout(env.cwd)))
-            if other:
-                text = reports.notice(other)
-                env.err.write(text + "\n")
-                doc["notice"] = text
-        except Exception:  # noqa: BLE001 - best effort
-            pass
+        text = _notice(env, root, made)
+        if text:
+            doc["notice"] = text
         _emit(env, doc)
         return 0
     raise _usage("improve outbox needs list, clear or send")
