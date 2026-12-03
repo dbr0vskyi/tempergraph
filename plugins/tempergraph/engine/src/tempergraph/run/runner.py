@@ -63,6 +63,7 @@ from tempergraph.workspace import (
     attach_workspace,
     file_missing_at_base,
     prepare_workspace,
+    refusal_of_prepare,
     release_workspace,
     resolve_workspace,
     take_pause_mark,
@@ -856,8 +857,19 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
             carry_remote = carrymod.remote_of(root.parent)
         except carrymod.CarryRefused as exc:
             return _refuse(exc.code, str(exc), tid=tid)
-    if probe:  # the lock is only read; the alias claim and the workspace preparation write
-        return _refuse("running", f"{tid} is running", tid=tid) if is_held(lock_path(root, spec.name, task_id)) else None
+    if probe:  # DTR-B4: the lock is only read, the alias and the workspace are checked and nothing is claimed or made
+        if is_held(lock_path(root, spec.name, task_id)):
+            return _refuse("running", f"{tid} is running", tid=tid)
+        if settings.alias:
+            try:
+                aliases.check(root, settings.alias, tid, lambda t: _live(root, spec, t))
+            except (aliases.AliasTaken, aliases.AliasInvalid) as exc:
+                return _refuse("alias", str(exc), tid=tid)
+        try:
+            refusal_of_prepare(plan, spec.worktree)
+        except WorkspaceRefused as exc:
+            return _refuse(exc.word, str(exc), tid=tid)
+        return None
     ensure_state_root(root)
     lock = RunLock(lock_path(root, spec.name, task_id))
     try:

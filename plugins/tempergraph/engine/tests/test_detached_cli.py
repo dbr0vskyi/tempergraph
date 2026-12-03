@@ -6,6 +6,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,7 @@ from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import ScriptedExecutor, standin
 from tempergraph.run.runner import ledger_rows
 from tempergraph.store.layout import lock_path, run_dir, state_root_path
+from tempergraph.workspace import run_branch
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
@@ -115,6 +117,34 @@ def test_refused_resumes_are_refused_first_DTR_AC3(repo: Path, monkeypatch: pyte
         refused_alike(repo, monkeypatch, ("resume", "demo", "T-1", "--decision", "proceed"))
     finally:
         holder.release()
+
+
+def test_an_abbreviated_option_is_not_replayed_by_the_process_DTR_AC1(  # DTR-AC1, DTR-B7
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`--det` is `--detach` to the parser; the ticket must not carry it, or the process would detach again."""
+    spawned: list[str] = []
+
+    def spawn(ticket_id: str, home: Path, *, cwd: Path) -> bool:  # what the process would start a second time
+        spawned.append(ticket_id)
+        return False
+
+    monkeypatch.setattr("tempergraph.detach.start_detached", spawn)
+    for short in ("--det", "--deta", "--detac"):
+        starter = Starter(repo, pausing())
+        task = f"T-{len(short)}"
+        code, _, err = det(repo, pausing(), "run", "demo", "Release", "notes", "--task-id", task, short,
+                           starter=starter, monkeypatch=monkeypatch)
+        assert code == 0 and starter.calls == 1 and spawned == [], (short, err)
+        assert tickets(repo) == []
+
+
+def test_an_alias_and_a_workspace_that_are_refused_are_refused_first_DTR_AC3(  # DTR-AC3
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert cli(repo, pausing(), *RUN, "--alias", "nick")[0] == 3
+    refused_alike(repo, monkeypatch, ("run", "demo", "Release", "notes", "--task-id", "T-2", "--alias", "nick"))
+    refused_alike(repo, monkeypatch, ("run", "demo", "Release", "notes", "--task-id", "T-3", "--alias", "not valid!"))
+    subprocess.run(["git", "branch", run_branch("demo", "T-4")], cwd=repo, check=True, capture_output=True)
+    refused_alike(repo, monkeypatch, ("run", "demo", "Release", "notes", "--task-id", "T-4"))
 
 
 def test_one_report_and_one_refusal_for_one_new_thread_DTR_AC4(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC4

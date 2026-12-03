@@ -323,6 +323,19 @@ def _repo_lock(state_root: Path, wait_s: float = 30.0) -> RunLock:
             time.sleep(0.1)
 
 
+def refusal_of_prepare(plan: WorkspacePlan, decl: WorktreeDecl | None, run_command: RunCommand | None = None) -> None:
+    """The refusals `prepare_workspace` gives that need no write: a branch or a path that exists, a root that is not
+    writable, and setup commands with no runner. Raises `WorkspaceRefused` and creates nothing (DTR-B4). A submodule
+    or a setup command that fails when run can only be seen by preparing."""
+    if plan.mode != "worktree" or plan.main is None:
+        return
+    problems = check_plan(plan)
+    if problems:
+        raise WorkspaceRefused(problems[0].split(":", 1)[0], "; ".join(problems))
+    if (decl or WorktreeDecl()).setup and run_command is None:
+        raise WorkspaceRefused("bootstrap_failed", "setup commands need the command runner")
+
+
 def prepare_workspace(thread: str, plan: WorkspacePlan, decl: WorktreeDecl | None, state_root: Path,
                       run_command: RunCommand | None = None, *, read_include: bool = True) -> WorkspaceRecord:
     if plan.mode == "in_place":

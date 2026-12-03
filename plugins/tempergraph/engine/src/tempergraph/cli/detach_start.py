@@ -26,10 +26,20 @@ SILENT_SECONDS = 120.0  # a free lock with no `run_started` and no result for th
 
 
 def _words(env: Any, a: argparse.Namespace) -> list[str]:
-    """The command's words after its verb, without `--detach` (a top-level option before the verb stays out)."""
+    """The command's words after its verb, without `--detach` or an abbreviation the parser takes for it (`--det`):
+    the process replays these words and must not detach again. A top-level option before the verb stays out, and
+    nothing after a bare `--` is an option."""
     given = list(env.argv)
     at = given.index(a.verb) if a.verb in given else -1
-    return [w for w in given[at + 1:] if w != "--detach"]
+    words: list[str] = []
+    options = True
+    for w in given[at + 1:]:
+        if options and w == "--":
+            options = False
+        elif options and len(w) > 2 and "--detach".startswith(w):  # the parser took it for `--detach`: it is unique
+            continue
+        words.append(w)
+    return words
 
 
 def _files(env: Any, words: list[str]) -> dict[str, str]:

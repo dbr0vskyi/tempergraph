@@ -11,12 +11,14 @@ import pytest
 
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import WorktreeDecl
+from tempergraph.durability import alias as aliases
 from tempergraph.durability import carry
 from tempergraph.durability.lock import RunLock, is_held
 from tempergraph.executors.standins import standin
 from tempergraph.run.log import RunLog
 from tempergraph.run.runner import RunOutcome, RunSettings, probe_resume, probe_start, resume, start
 from tempergraph.store.layout import lock_path, run_dir, state_root_path
+from tempergraph.workspace import run_branch
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
@@ -190,6 +192,62 @@ def test_probe_resume_of_a_carry_that_is_accepted_writes_no_marker_DTR_AC3(world
     assert probe_resume(two_step(), "t1", b, reg(), decision="proceed", settings=NO_SLEEP) is None
     assert hash_tree(state) == before
     assert world.manifest()["lease"] is None
+
+
+# -- the two refusals `_start` gives after the lock: the alias claim and the workspace preparation (DTR-B4, DTR-AC3) -----
+
+
+def _probed_like_start(repo: Path, task: str, reason: str, settings: RunSettings = NO_SLEEP) -> None:
+    """The probe gives the refusal `start` gives, with the state folder byte-identical after it."""
+    state = state_root_path(repo)
+    before = hash_tree(state)
+    probed = probe_start(two_step(), task, INPUTS, repo, reg(), settings)
+    assert hash_tree(state) == before
+    assert probed is not None and probed.reason == reason
+    same(probed, start(two_step(), task, INPUTS, repo, reg(), settings))
+
+
+def test_probe_start_refuses_an_alias_held_by_a_live_thread_and_claims_nothing_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    paused_on_retries(repo, "T-1")
+    state = state_root_path(repo)
+    aliases.claim(state, "nick", "demo/T-1", lambda t: False)  # held by a paused thread, which is live
+    _probed_like_start(repo, "T-2", "alias", dataclasses.replace(NO_SLEEP, alias="nick"))
+    assert not run_dir(state, "demo", "T-2").exists()
+
+
+def test_probe_start_refuses_an_invalid_alias_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    paused_on_retries(repo, "T-1")
+    _probed_like_start(repo, "T-2", "alias", dataclasses.replace(NO_SLEEP, alias="not valid!"))
+
+
+def test_probe_start_of_a_free_alias_is_none_and_claims_nothing_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    paused_on_retries(repo, "T-1")
+    state = state_root_path(repo)
+    before = hash_tree(state)
+    assert probe_start(two_step(), "T-2", INPUTS, repo, reg(), dataclasses.replace(NO_SLEEP, alias="free")) is None
+    assert hash_tree(state) == before
+    assert aliases.alias_of(state, "demo/T-2") is None
+
+
+def test_probe_start_refuses_a_run_branch_that_exists_and_creates_nothing_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    paused_on_retries(repo, "T-1")
+    branch = run_branch("demo", "T-2")
+    subprocess.run(["git", "branch", branch], cwd=repo, check=True, capture_output=True)
+    _probed_like_start(repo, "T-2", "branch_exists")
+    assert not run_dir(state_root_path(repo), "demo", "T-2").exists()
+    assert subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=repo, check=True, capture_output=True,
+                          text=True).stdout.count("T-2") == 0
+
+
+def test_probe_start_refuses_a_workspace_whose_setup_has_no_runner_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    paused_on_retries(repo, "T-1")
+    spec = dataclasses.replace(two_step(), worktree=WorktreeDecl(setup=(("make", "setup"),)))
+    state = state_root_path(repo)
+    before = hash_tree(state)
+    probed = probe_start(spec, "T-2", INPUTS, repo, reg(), NO_SLEEP)
+    assert hash_tree(state) == before
+    assert probed is not None and probed.reason == "bootstrap_failed"
+    same(probed, start(spec, "T-2", INPUTS, repo, reg(), NO_SLEEP))
 
 
 def test_probe_resume_refuses_a_worktree_to_attach_whose_setup_has_no_runner_DTR_AC3(repo: Path) -> None:  # DTR-AC3
