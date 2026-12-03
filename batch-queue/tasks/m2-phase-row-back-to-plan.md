@@ -42,4 +42,4 @@ Must not run beside: a request that edits the package's `workflow/temperspec/__i
 
 After it lands: `ts-phs-change` blocks with `defect_in: phases` that end in a pause are counted over the next 10 runs that reach `phase` and stated on #384.
 
-Order: slot 2, after `m3`.
+Order: slot 2, after `f10`.

@@ -8,7 +8,9 @@ Owner: the second run slot goes first to issues the loop reported itself, to tes
 - Slot 2: first, open issues the loop filed itself that graded actionable, and what blocks the loop from fixing them (the `m*` requests). It falls back to the queue when none of them is ready.
 - A fix of a machine-filed issue is followed by a recurrence check over the next runs that reach its unit (10 unless the request says otherwise). Until `m5` lands the orchestrator counts it from the cluster's run records and states it on the issue.
 - Code and outcome gates still run one run at a time on this machine: slot 2's run is started so that its suite does not overlap slot 1's.
-- Order of slot 2 now: `m1-output-over-cap` (#391) → `m3-proposal-judge-reads` (#394) → `m2-phase-row-back-to-plan` (#392) → `m4-block-cleared-by-retry` (#396, under Q21) → `m5-cause-rate-per-version` (#395, slice 1) → `m6-proposer-inputs` (draft; #278, #283).
+- Order of slot 2 now: `m1-output-over-cap` (#391, live) → `m3-proposal-judge-reads` (#394) → `m4-polish-or-avoidable-repeat` (#396) → `f9-no-issue-cap` (#398) → `f10-first-line-wording` (#371) → `m2-phase-row-back-to-plan` (#392) → `m5-cause-rate-per-version` (#395, slice 1) → `m6-proposer-inputs` (draft; #278, #283).
+- Until `f9` lands, runs are started with `--set run.loop_issue_cap=50`, the highest value the setting allows (owner: no cap).
+- `f1b` was stopped at its review by the operator on 2026-12-03 (38.52 USD; one criterion could not be met in the default mode) and is being landed with a review on a side branch.
 
 Where this comes from: the loop's second half was run on its own issues #384 and #382 on 2026-12-03 (engine 0.11.0; 6.11 USD: analyses 2.38 and 1.75, proposer runs 1.55 and 0.43) and produced no usable proposal.
 
@@ -19,7 +21,7 @@ Where this comes from: the loop's second half was run on its own issues #384 and
 
 ## Decided 2026-12-03
 
-The owner's words in substance; each is recorded as a comment "Owner decision of 2026-12-03" on its issue and written into the requests.
+The owner's words in substance; each is recorded as a comment "Owner decision of 2026-12-03" on its issue and written into the requests. D9 to D15 were given late on 2026-12-03 as answers to `OWNER-QUESTIONS.md`; Q1 and Q5 were not answered ("I don't understand this one") and are asked again there in plainer words.
 
 | Decision | Where |
 |---|---|
@@ -31,6 +33,13 @@ The owner's words in substance; each is recorded as a comment "Owner decision of
 | D6. `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | landed, merge `9f86b2ca`; the run had written `page` (the defaults), fixed in `f7dfe12d` (#287) |
 | D7. Stage 8 is merged: the owner merged pull request #327 on 2026-12-03 | `main` `729263d1`; tags for engine 0.10.0 and `temperspec-tgraph` 0.7.0 |
 | D8. GitHub Releases (was Q6): create the missing ones now and automate them ("let's create github release - I thought it was automated") | created by hand on 2026-12-03 for the nine tags without one; #276 (comment of 2026-12-03); `rel1-releases-follow-tags.md` |
+| D9 (was Q21). Whether a repeat is filed depends on its kind: "it should depend on type of retry, if retry was caused by something we could fix to avoid next time fill it, if it is retry which returned feedback and forced step to polish the work, it should be fine. Explain what type of retries we have." A repeat that only made the step polish its own work is not filed; one with a cause that can be fixed is filed. The kinds of repeat are listed for the owner on #396 | #396 (comment with the table of kinds), #372; `m4-polish-or-avoidable-repeat.md` (ready) |
+| D10 (was Q2). A cause of the machine or the environment: "we should analyze if issue is potentially fixable, then fill, if not and it's completely locally, we can omit". Filed when it can be fixed in the engine, the workflow or the repository; recorded and not filed when it is of one machine only; where the records do not decide, the loop's judge decides, and "cannot tell" is not filed | #372, #368; `m4-polish-or-avoidable-repeat.md` (criterion 4), `f2b-gate-judge-and-criteria.md` (criterion 1) |
+| D11 (was Q3). The daily cap on new loop issues: "do not set cap." No cap by default; a cap stays a setting. Until the request lands, runs start with `--set run.loop_issue_cap=50`, the highest value the setting allows | #398 (new), #271, #369; `f9-no-issue-cap.md` (ready) |
+| D12 (was Q20). Loop issue #383: "go with recommended, keep open". Kept open with its grade comment; closed when the split per check id (#389) lands | #383 |
+| D13 (was Q4). First line of the loop's issues and comments: "shorter line". It reads "Written by tempergraph's improvement loop (unconfirmed)." or "… (confirmed)."; labels unchanged | #371; `f10-first-line-wording.md` (ready) |
+| D14 (was Q7). PyPI: "go with recommendations". The publish follows the engine tag by itself, with one approval step the owner clicks (a protected environment; the owner sets its required reviewers in the repository settings) | #276; `rel1-releases-follow-tags.md` (criterion 5 ready) |
+| D15 (was Q22). Width of a loop proposal: "recommended approach." Flow changes and artifact shapes next, in that order; a step together with its gate after them; then skills and prompt decomposition, lanes and dynamic adjustment | #397; `p1-proposal-flow-changes.md` (DRAFT, slice 1, for the owner to read) |
 
 Earlier (2026-12-02): loop reporting is on by default for every project and caller, modes on, review and off, agents may report and confirm.
 
@@ -38,7 +47,7 @@ Earlier (2026-12-02): loop reporting is on by default for every project and call
 
 - `main` at `729263d1`: stage 8 (#327) merged by the owner on 2026-12-03. CI tagged engine 0.10.0 and `temperspec-tgraph` 0.7.0. Loop filing is live for every temperspec run since this merge.
 - GitHub Releases: created by hand on 2026-12-03 for the nine tags that had none (engine 0.7.0, 0.7.1, 0.8.0, 0.8.1, 0.9.0, 0.10.0; `temperspec-tgraph` 0.6.0, 0.7.0; `tempergraph-monitor` 0.4.1), bodies from each version's change notes at the tag, in the form of the older ones. All 20 tags on the remote have a release; "Latest" is `tempergraph--v0.10.0`. CI still creates tags only: until `rel1-releases-follow-tags` lands, the release of each new tag is made by hand in the same form (title `<plugin> <version>`; only the newest engine release marked latest).
-- PyPI: `tempergraph` 0.7.1 (2026-12-02) and 0.10.0 (2026-12-03, a manual run of the publish workflow on `729263d1`); 0.8.0, 0.8.1 and 0.9.0 were never published. The publish stays the owner's manual step (Q7).
+- PyPI: `tempergraph` 0.7.1 (2026-12-02) and 0.10.0 (2026-12-03, a manual run of the publish workflow on `729263d1`); 0.8.0, 0.8.1 and 0.9.0 were never published. The publish is the owner's manual step until `rel1` lands; then it follows the engine tag with one approval (D14).
 - Trunk `dbr0vskyi/trunk` at `0edacbc2`, pushed: `main` plus the stage 9 landings `d1` (#363, merge `9f86b2ca`), `fbody` (#210 slice 2, merge `20cc0a04`), `o3` (#321, merge `4314940f`), plus the restored `batch-queue/`. Engine 0.11.0, unreleased (notes `E0.11.0-1` to `E0.11.0-3`); `temperspec-tgraph` 0.7.0 (released).
 - Stage 9 pull request: #385, draft. Its Pages check is red until engine 0.11.0 has a date in `site/blog/releases.json` (added when the merge is prepared; the date is the owner's). `batch-queue/` is removed before the merge.
 - Installed: engine 0.11.0, digest `6ba5cde7a1c2`. The plugins in Claude Code are at 0.10.0 / 0.7.0 / 0.4.1 and take effect in a new session.
@@ -62,7 +71,7 @@ The first live loop issues, graded 2026-12-03 from the run records. All three we
 | Issue | Cause | Unit | Runs | Grade | Action |
 |---|---|---|---|---|---|
 | #382 | `judge_blocked:ts-rdg-answers` | `read_gap` | 24 | actionable (weak) | open; the body omits the item (`G3`, `PARTIAL`, met on the retry) |
-| #383 | `check_fail:expand` | `expand` | 15 | vague | open; two unrelated failed ids (`ts-exp-links`, `ts-exp-opened`) in one cause; candidate to close as not planned once split (Q20); related #212, #149 |
+| #383 | `check_fail:expand` | `expand` | 15 | vague | open; two unrelated failed ids (`ts-exp-links`, `ts-exp-opened`) in one cause; kept open by the owner (D12); closed when the split (#389) lands; related #212, #149 |
 | #384 | `judge_blocked:ts-phs-change` | `phase` | 23 | actionable | open; related #203, #192 (not a duplicate) |
 
 - Rates, n=3: 2 of 3 actionable, 1 vague, 0 misleading or noise. The bar is read over 20 graded; 3 of the first 10 are graded.

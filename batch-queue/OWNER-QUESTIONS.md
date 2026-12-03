@@ -2,7 +2,7 @@
 
 The single list of everything that waits on the owner, in priority order.
 
-- How to answer: reply with ids and choices, e.g. `Q1 keep, Q2 a`.
+- How to answer: reply with ids and choices, e.g. `Q1 keep, Q5 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
@@ -14,142 +14,53 @@ The single list of everything that waits on the owner, in priority order.
 
 ### Q1. Detached-start tickets (#321)
 
-Behaviour DTR-B11, added at landing on 2026-12-03: a detached process
-refuses a ticket whose caller facts contradict its environment.
+Asked again in plainer words on 2026-12-03 (the owner: "I don't
+understand this one").
 
-- a. keep (recommended): closes a way to record an agent's decision
-  as a person's; an unusual launcher gets a refusal.
-- b. relax to a warning: nothing refused; the forgery is recorded,
+When a run is started in the background, the engine writes a small
+file (a ticket) that tells the background process who started it: a
+person or an agent. Someone could write such a file by hand and say
+"a person", so that an agent's decision is recorded as a person's.
+Since 2026-12-03 the background process checks the ticket against
+what it can see itself and refuses to start if they disagree
+(DTR-B11). Keep that refusal, or only warn?
+
+- a. keep the refusal (recommended): an agent's decision cannot be
+  recorded as a person's this way; an unusual way of starting a run
+  may be refused.
+- b. only warn: nothing is refused; the false ticket is recorded,
   not prevented.
 
 Meanwhile: kept.
 
 Answer:
 
-### Q2. Operator override with the word `environment` (#372, #210)
+### Q5. When the paperwork for three decisions of 2026-12-03 is done
 
-An operator override of a failed check whose reason word was
-`environment` still files a public loop issue.
+Asked again in plainer words on 2026-12-03 (the owner: "I don't
+understand this one").
 
-- a. do not file (recommended): the operator said the machine was the
-  cause; 4 of 4 such records here were noise.
-- b. keep filing: a workflow fault hidden behind the word is not lost.
+Three of your decisions of 2026-12-03 say something different from
+what older written rules say:
 
-Meanwhile: files.
+1. A report may carry a cause sentence. An older rule says reports
+   carry ids and numbers only (SEC-B9, ISS-B10, record
+   `one-loop-issue-per-cause-read-from-the-label-list`).
+2. A report keeps the thread id everywhere. An older rule says
+   anything that leaves a machine uses digests (proposed record
+   `improvement-data-is-a-requirement-on-the-run-store`).
+3. Reports go upstream by default. An older record says only
+   metadata rows leave a machine (accepted record
+   `own-observability-first-export-deferred`).
 
-Answer:
+Your decisions win. The question is only when the paperwork is done:
 
-### Q3. Daily cap on new loop issues (`loop_issue_cap`)
-
-The default is 3 new loop issues per repository per day.
-
-- a. keep 3 (recommended for the first week): clean-up manageable.
-- b. raise for this repository only, e.g. 10: faster data for grading;
-  more clean-up.
-
-Meanwhile: 3.
-
-Answer:
-
-### Q4. First line and label of public loop issues (#371)
-
-Now: "Filed by tempergraph's improvement loop, sent with no
-confirmation." / "… sent after a confirmation."; labels
-`tempergraph-loop` and `machine-filed`.
-
-- a. keep (recommended).
-- b. shorter line: "Written by tempergraph's improvement loop
-  (unconfirmed)."
-- c. label `tempergraph-loop` only.
-- d. label `filed-by-tempergraph-loop`.
-
-Meanwhile: as now.
-
-Answer:
-
-### Q5. Specs and records the decisions of 2026-12-03 contradict
-
-Three contradictions:
-ids-only publishing (SEC-B9, ISS-B10, record
-`one-loop-issue-per-cause-read-from-the-label-list`) against the
-allowed cause sentence;
-the thread id leaving the machine against proposed record
-`improvement-data-is-a-requirement-on-the-run-store`;
-a second export route against accepted record
-`own-observability-first-export-deferred`.
-
-- a. a superseding record inside each request that builds the
-  behaviour (recommended).
-- b. one record now covering all three: closes the contradiction
-  today, costs a run ahead of the notice and the publish check.
+- a. a new record written inside each request that builds the
+  behaviour (recommended; no extra run).
+- b. one new record now for all three: one extra run before the
+  notice and the publish check.
 
 Meanwhile: inside each request.
-
-Answer:
-
-### Q7. PyPI publish: manual, or following the engine tag
-
-The package `tempergraph` on PyPI is at 0.10.0 (published 2026-12-03
-by the manual workflow; before it 0.7.1, 2026-12-02). 0.8.0, 0.8.1
-and 0.9.0 were tagged and never published: the publish happens only
-when the owner starts it.
-This is the open question of request `rel1-releases-follow-tags`
-(#276), its criterion 5; the request builds the GitHub Release part
-without an answer and the PyPI part only as answered.
-
-- a. manual stays: the owner runs the publish after each stage merge
-  (the workflow is manual by design); criterion 5 is removed.
-- b. the publish follows a new engine tag automatically
-  (recommended; trusted publishing is already set up).
-- c. as b, with an approval step in front (required reviewers on the
-  environment `pypi`, set by the owner in the repository settings).
-
-Meanwhile: the owner's manual step; criterion 5 is not built.
-
-Answer:
-
-### Q20. Loop issue #383 (`check_fail:expand`, graded vague)
-
-Close #383 as not planned (mutes the cause `check_fail:expand` for
-30 days) or keep it open until the per-check split lands (#389)?
-
-- a. close as not planned now.
-- b. keep open with the grade comment; close when the split request
-  lands (recommended).
-
-Meanwhile: open.
-
-Answer:
-
-### Q21. A judge block that one retry clears: fault or the gate working? (#396, #372)
-
-The loop files `judge_blocked:<criterion>` as a named failing thing.
-On #384 the item's next judgement no longer blocks in 27 of 38 cases;
-on #382 in 32 of 34.
-
-- a. not filed (recommended; request `m4`): the loop files a judge
-  block that ends in a pause, repeats past the retry, or where the
-  judge said it could not read; the rest is counted as recovered.
-- b. filed as today.
-
-Meanwhile: filed.
-
-Answer:
-
-### Q22. How wide may a loop proposal be? (#397)
-
-Today: prompt, lessons, limits, model, tools, declared step files;
-judge brief, criterion and check.
-
-- a. flow changes (new unit, route, a step split into passes) and
-  artifact shapes next, in that order; a step together with its gate
-  after them; skills, lanes and dynamic adjustment after that
-  (recommended order).
-- b. another order, or a kind left out: name it.
-
-Confirm or reorder.
-
-Meanwhile: as today; no slice of #397 starts.
 
 Answer:
 

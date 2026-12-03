@@ -7,18 +7,26 @@
 - A fix of a machine-filed issue is followed by a recurrence check over the next runs (until `m5` lands: counted by the orchestrator from the cluster's records and stated on the issue).
 - Code and outcome gates still run one at a time on this machine: slot 2's run is started so its suite does not overlap slot 1's.
 
-Order of slot 2: `m1-output-over-cap` → `m3-proposal-judge-reads` → `m2-phase-row-back-to-plan` → `m4-block-cleared-by-retry` → `m5-cause-rate-per-version` → `m6-proposer-inputs`.
+Order of slot 2 (owner decisions of 2026-12-03, late: hand-over, D9 to D15): `m1-output-over-cap` (live) → `m3-proposal-judge-reads` → `m4-polish-or-avoidable-repeat` → `f9-no-issue-cap` → `f10-first-line-wording` → `m2-phase-row-back-to-plan` → `m5-cause-rate-per-version` → `m6-proposer-inputs`.
+
+Order of slot 1: `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `rel1-releases-follow-tags` → `i325` → the rest as in the section below.
+
+- `f1b-notice-and-listing` was stopped at its review by the operator on 2026-12-03 (38.52 USD; one criterion could not be met in the default mode) and is being landed with a review on a side branch; it is no longer live in slot 1.
+- Until `f9` lands, every run is started with `--set run.loop_issue_cap=50` (the highest value the setting allows; owner: "do not set cap.").
+- `p1-proposal-flow-changes.md` (#397, slice 1) is a DRAFT for the owner to read and is in no slot.
 
 | Request | Issue | State | Criteria | Must not run beside |
 |---|---|---|---|---|
 | `m1-output-over-cap.md` | #391 (part of #382) | ready (drafted 2026-12-03) | 4 | `run/nodes.py`, `render/`: `i303`, `i295a`, `i295b`, `o1b`, `o1c`; the package's `__init__.py` and reading prompts: `r2`, `r4`, `r5`, `r6`, `i134j`, `i83b`, `i83c`, `m2`; may run beside `f1b`; expected lane quick if its sizes fit, else standard |
 | `m3-proposal-judge-reads.md` | #394 | ready (drafted 2026-12-03) | 4 | `improve/proposals.py`: `i283`, `i282`, `i228a`, `m6`; `cli/improve.py`: `f1b`, `f5`, `f4b`, `i295b`, `i296`, `i256`, `m5` (beside `f1b` only if the print of criterion 3 is left to the landing); expected lane standard |
+| `m4-polish-or-avoidable-repeat.md` | #396 | ready (owner decisions D9, D10 of 2026-12-03) | 5 | `improve/filing.py`, `improve/causes.py`, `improve/loop_summary.py`: `f1a`, `f2a`, `f5`, `f4b`, `f2b`, `f9`, `f10`, `i196c`, `i210b`, `i255b`, `i228a`; `run/nodes.py`: `m1`, `i303`, `i295a`, `i295b`, `o1b`, `o1c`; may run beside `f1b`; expected lane standard |
+| `f9-no-issue-cap.md` | #398 | ready (owner decision D11) | 4 | `improve/filing.py`, `improve/child.py`, `improve/loop_summary.py`, `settings.py`: `f1a`, `f1b`, `f2a`, `f2b`, `f5`, `f4b`, `m4`, `f10`, `i208b`, `i210b`, `i196c`; expected lane standard |
+| `f10-first-line-wording.md` | #371 | ready (owner decision D13) | 3 | `improve/loop_text.py`, `improve/bindings.py`, `loop-issue-text.spec.md`, `CONTRIBUTING.md` section 5 (`i307b`: check the section); expected lane quick if its sizes fit |
 | `m2-phase-row-back-to-plan.md` | #392 (third group of #384; #203 item 3) | ready; open point for discovery: package only, or an engine change to MAP-B11 (then stop and ask the owner) | 5 | the package's `__init__.py`, `checks.py`, `judges/phase.md`, `phase-coding.spec.md`: `i325`, `i307b`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`, `m1`; expected lane standard |
-| `m4-block-cleared-by-retry.md` | #396 | ready under Q21: its result does not land before the owner answers | 4 | `improve/filing.py`, `improve/causes.py`, `improve/loop_summary.py`: `f1a`, `f2a`, `f5`, `f4b`, `f2b`, `i196c`, `i210b`, `i255b`, `i228a`, `i-filing-cap`; may run beside `f1b`; expected lane standard |
 | `m5-cause-rate-per-version.md` | #395, slice 1 | ready (slice 2, the "stopped" comment and the hand merge: DRAFT inside the file, three open questions) | 4 | `cli/improve.py`, `improve/loop_report.py`: `f1b`, `f5`, `f4b`, `i295b`, `i296`, `i256`, `m3`; expected lane standard |
 | `m6-proposer-inputs.md` | #278 slice 2, #283 | DRAFT: a request of its own, or additions to `i283` and to the reading folder after `i301a` (recommended)? Not before `i301a` and `i283` merge | 4 | `i283`, `i282`, `i301a`, `i301b`, `i303`, `m3`; expected lane standard |
 
-With `f1b` live in slot 1 (`cli/improve.py`, `improve/child.py`): `m1` can start now; `m3` after `f1b` lands, or beside it without the print of its criterion 3.
+`m1` is live. `m3` (`cli/improve.py`) starts after the side-branch landing of `f1b`, or before it without the print of its criterion 3.
 
 ## State on 2026-12-03, evening (this section holds where the ones below differ)
 
@@ -32,8 +40,8 @@ Order: `f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-pu
 
 | Request | Issue | State | Criteria | Must not run beside |
 |---|---|---|---|---|
-| `f1b-notice-and-listing.md` | #367, slice 2 | live since 2026-12-03 (trunk `0edacbc2`) | 4 | `cli/improve.py`, `improve/child.py`: `f5`, `f4b`, `f2b`, `i301b`, `i295b`, `i296`, `i256` |
-| `rel1-releases-follow-tags.md` | #276, releases slice | ready (drafted 2026-12-03); criterion 5 (PyPI) waits on Q7 | 5 | a request that edits `.github/`, `version-tags.spec.md` or the versions section of `CONTRIBUTING.md` (`i307b`: check the section); may run beside an engine-source or package run; expected lane standard |
+| `f1b-notice-and-listing.md` | #367, slice 2 | stopped at its review by the operator on 2026-12-03 (38.52 USD); being landed with a review on a side branch | 4 | `cli/improve.py`, `improve/child.py`: `f5`, `f4b`, `f2b`, `i301b`, `i295b`, `i296`, `i256` |
+| `rel1-releases-follow-tags.md` | #276, releases slice | ready, all 5 criteria (owner decision D14: the PyPI publish follows the engine tag, with one approval) | 5 | a request that edits `.github/`, `version-tags.spec.md` or the versions section of `CONTRIBUTING.md` (`i307b`: check the section); may run beside an engine-source or package run; expected lane standard |
 | `i325.md` | #325 | ready (drafted 2026-12-03) | 4 | a request that edits the package's `checks.py`, `discovery.spec.md` or `judges/discovery.md`: `i307b`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`; may run beside an engine-only run |
 
 Rules of the day:
