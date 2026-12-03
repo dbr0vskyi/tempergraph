@@ -54,8 +54,9 @@ def test_sil_ac70_lists_withheld_sent_waiting_newest_first_in_text_and_json(repo
         "new issue", "acme/other", "big_diff", WAITING_ENTRY["queued_at"])
     code, text, err = cli(repo, None, "improve", "reports")
     assert code == 0, err
-    lines = [x for x in str(text).splitlines() if x.strip()]
-    assert len(lines) == 3
+    head, *lines, foot = [x for x in str(text).splitlines() if x.strip()]
+    assert head == "  ".join(reports.COLUMNS) and foot == "1 sent, 1 waiting, 1 withheld"
+    assert len(lines) == 3 and "  waiting  " in lines[2]  # a new issue that waits has no number yet
     assert lines[0].startswith("withheld") and "muted" in lines[0] and "flaky_check" in lines[0]
     assert lines[1].startswith("sent") and "#41" in lines[1] and SENT["url"] in lines[1] and "slow_gate" in lines[1]
     assert lines[2].startswith("waiting") and "acme/other" in lines[2] and "big_diff" in lines[2]

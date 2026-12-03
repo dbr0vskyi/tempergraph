@@ -618,7 +618,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         from tempergraph.improve import reports
 
         report_rows = reports.record_filing(root, decisions, results, outbox_before, datetime.now(UTC),
-                                            held=t.get("autonomy") == "record", dry_run=bool(t.get("dry_run")))
+                                            held=t.get("autonomy") == "record", dry_run=bool(t.get("dry_run")),
+                                            thread=thread)
     except Exception:  # noqa: BLE001 - best effort (SIL-B1, SIL-B58)
         report_rows = []
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}

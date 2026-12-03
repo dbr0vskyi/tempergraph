@@ -372,7 +372,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
 
         rows = reports.listing(roots(env, bool(a.all_roots)))
         if a.json:
-            _emit(env, {"schema_version": 1, "reports": rows})
+            _emit(env, {"schema_version": 1, "reports": rows, "counts": reports.counts(rows)})
         else:
             env.out.write(reports.listing_text(rows))
         return 0

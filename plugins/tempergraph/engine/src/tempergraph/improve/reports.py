@@ -62,17 +62,24 @@ def sent_members(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
             for r in rows if r.get("state") == "sent"]
 
 
-def report_line(row: Mapping[str, Any]) -> str:
-    """One report in the words of the listing (SIL-B60): state, kind, repository, cause, then the number and link
-    of a sent report or the reason of a withheld one."""
+COLUMNS = ("state", "kind", "target", "issue", "cause", "unit", "thread", "time", "link or reason")
+
+
+def report_line(row: Mapping[str, Any], full: bool = False) -> str:
+    """One report in the words of the listing (SIL-B60): state, kind, repository, the issue's number (`waiting` for a
+    new issue that waits), cause, unit, thread and time, then the link of a sent report or the reason of a withheld
+    one. A fact the row does not hold is left out, or shown as `-` in the listing's own lines (`full`)."""
     state = str(row.get("state") or "sent")
-    num = f" #{row['number']}" if row.get("number") is not None else ""
-    tail = f" {row['url']}" if row.get("url") else ""
-    if state == "withheld":
-        tail = f" ({row.get('reason') or 'withheld'})"
-    cause = f" {row['cause']}" if row.get("cause") else ""
-    when = f" {row['at']}" if row.get("at") else ""
-    return f"{state}  {row.get('kind')}  {row.get('repo')}{num}{cause}{when}{tail}"
+    num = f"#{row['number']}" if row.get("number") is not None else "waiting" if state == "waiting" else ""
+    tail = f"({row.get('reason') or 'withheld'})" if state == "withheld" else str(row.get("url") or "")
+    fields = [state, row.get("kind"), row.get("repo"), num, row.get("cause"), row.get("unit"), row.get("thread"),
+              row.get("at"), tail]
+    return "  ".join(str(x) if x not in (None, "") else "-" for x in fields if full or x not in (None, ""))
+
+
+def counts(rows: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """The numbers of reports sent, waiting and withheld among the rows."""
+    return {k: sum(1 for r in rows if r.get("state") == k) for k in ("sent", "waiting", "withheld")}
 
 
 def stamp(when: datetime) -> str:
@@ -150,13 +157,15 @@ def _row(state: str, kind: str, repo: Any, cause: str, at: str, key: str, **more
 
 def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Sequence[Mapping[str, Any]],
                   outbox_before: Sequence[Mapping[str, Any]], now: datetime, *, held: bool = False,
-                  dry_run: bool = False) -> list[dict[str, Any]]:
+                  dry_run: bool = False, thread: str = "") -> list[dict[str, Any]]:
     """Appends the rows of one filing to the ledger and returns them. `held` is an exit held at the level `record`
     (each decision that would file is withheld as `autonomy_record`); `dry_run` reads the `would_*` results as
     withheld reports of reason `dry_run`, or `muted` for a `would_file` that holds `muted` `true` (the dry run recorded
     that a closed issue mutes the cause). A report that waited and is sent
-    is one row when the ledger is read (`ledger_rows`)."""
+    is one row when the ledger is read (`ledger_rows`). Each row holds the unit and the thread of its finding
+    (`thread` when the finding names none); a report that waited keeps those of the row it left when it was kept."""
     at = stamp(now)
+    prior = {str(r.get("key")): r for r in ledger_rows(root) if r.get("state") == "waiting"}
     by_fp: dict[str, filing.Decision] = {}
     by_cause: dict[str, filing.Decision] = {}
     for x in decisions:
@@ -181,6 +190,21 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
         e = next((e for e in entries if e.get("fingerprint") == fp), None)
         return _entry_cause(e) if e else ""
 
+    def placed(row: dict[str, Any]) -> dict[str, Any]:
+        """The row with the unit and the thread it came from: the finding's, else those of the row it waited as."""
+        fp = row.get("fingerprint")
+        d = by_fp.get(str(fp)) if fp is not None else by_cause.get(str(row.get("key") or "").split("|", 1)[-1])
+        old = prior.get(str(row.get("key"))) or {}
+        if d is not None and not old:
+            f = d.candidate.finding
+            where = {"unit": filing._unit(f), "thread": str(f.get("thread") or thread)}
+        else:
+            e = next((x for x in entries if fp is not None and x.get("fingerprint") == fp), {})
+            units = e.get("units")
+            where = {"unit": old.get("unit") or (", ".join(map(str, units)) if isinstance(units, list) else ""),
+                     "thread": old.get("thread") or ""}
+        return {**row, **{k: v for k, v in where.items() if v and k not in row}}
+
     rows: list[dict[str, Any]] = []
     seen: set[tuple[Any, ...]] = set()
 
@@ -199,7 +223,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
                 fp = h.candidate.finding.get("fingerprint")
                 withheld("autonomy_record", NEW_ISSUE, h.repo, filing._cause_shown(h.candidate.finding.get("cause")),
                          f"{h.repo}|{fp}", fingerprint=fp)
-        return _append(root, rows)
+        return _append(root, [placed(r) for r in rows])
 
     for r in results:
         op = r.get("op")
@@ -268,7 +292,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             muted = op == "would_file" and r.get("muted") is True
             withheld("muted" if muted else "dry_run", NEW_ISSUE if op == "would_file" else COMMENT, repo, cause,
                      f"{repo}|{fp or r.get('cause_key')}", number=r.get("number"), fingerprint=fp)
-    return _append(root, rows)
+    return _append(root, [placed(r) for r in rows])
 
 
 def _append(root: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -336,8 +360,13 @@ def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
 
 
 def listing_text(rows: Sequence[Mapping[str, Any]]) -> str:
-    """The text form of the listing: one `report_line` for each report, or one line when there is none."""
-    return "".join(report_line(r) + "\n" for r in rows) or "no report was sent, kept waiting or withheld\n"
+    """The text form of the listing: the columns' names, one `report_line` for each report and the numbers sent,
+    waiting and withheld; one line when there is no report."""
+    if not rows:
+        return "no report was sent, kept waiting or withheld\n"
+    n = counts(rows)
+    return ("  ".join(COLUMNS) + "\n" + "".join(report_line(r, full=True) + "\n" for r in rows)
+            + f"{n['sent']} sent, {n['waiting']} waiting, {n['withheld']} withheld\n")
 
 
 def waiting_reports(root: Path) -> list[dict[str, Any]]:
@@ -348,7 +377,9 @@ def waiting_reports(root: Path) -> list[dict[str, Any]]:
         kind = _kind(e)
         if kind is None:
             continue
+        units = e.get("units")
         rows.append(_row("waiting", kind, e.get("repo"), _entry_cause(e), str(e.get("queued_at") or ""),
                          f"{e.get('repo')}|{e.get('fingerprint')}",
+                         unit=", ".join(map(str, units)) if isinstance(units, list) else None,
                          number=e.get("number") if kind != NEW_ISSUE else None, fingerprint=e.get("fingerprint")))
     return rows
