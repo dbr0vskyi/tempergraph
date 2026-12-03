@@ -90,15 +90,32 @@ def start_commit(root: Path, workflow: str, task: str) -> str:
     return ""
 
 
+def _branch(root: Path, workflow: str, task: str) -> str:
+    """The branch of a run: the `branch` of the latest `workspace` record of its run log that holds one; empty when
+    the log or the field is missing."""
+    try:
+        lines = (run_dir(root, workflow, task) / "run.jsonl").read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return ""
+    name = ""
+    for ln in lines:
+        with contextlib.suppress(ValueError):
+            r = json.loads(ln)
+            if isinstance(r, dict) and r.get("kind") == "workspace" and r.get("branch"):
+                name = str(r["branch"])
+    return name
+
+
 def end_commit(root: Path, workflow: str, thread: str) -> str:
-    """The end commit of a run: `pull_request.commit` of the thread's latest `run_segment` ledger row; empty when no
-    row or no commit is recorded."""
+    """ALN-B30: the end of a run's branch: `pull_request.commit` of the thread's latest `run_segment` ledger row and,
+    when none is recorded, the commit the branch of the run's `workspace` record names now, read from the refs of the
+    repository of the state root; empty when neither is known."""
     commit = ""
     for r in _rows(root):
         if r.get("kind") == "run_segment" and r.get("workflow") == workflow and r.get("thread_id") == thread:
             pr = r.get("pull_request")
             commit = str(pr.get("commit") or "") if isinstance(pr, Mapping) else ""
-    return commit
+    return commit or gitmod.branch_commit(root.parent, _branch(root, workflow, _task(thread)))
 
 
 def _wrote(root: Path, workflow: str, task: str, end: str) -> set[str]:

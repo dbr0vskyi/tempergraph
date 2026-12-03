@@ -166,7 +166,90 @@ def test_aln_ac1_end_commit_is_the_latest_run_segment_pull_request_commit(tmp_pa
     assert pr_later.end_commit(root, "wf", "wf/t1") == "2" * 40
     assert pr_later.end_commit(root, "wf", "wf/t9") == ""
     _ledger(root, [{"kind": "run_segment", "workflow": "wf", "thread_id": "wf/t1"}])
-    assert pr_later.end_commit(root, "wf", "wf/t1") == ""  # no recorded pull request: the no_commit inputs
+    assert pr_later.end_commit(root, "wf", "wf/t1") == ""  # no recorded pull request and no branch: unknown
+
+
+def _run_row(**extra: object) -> dict[str, object]:
+    return {"kind": "run_segment", "workflow": "wf", "thread_id": "wf/t1", **extra}
+
+
+def _branch_repo(tmp_path: Path) -> tuple[Path, str, str]:
+    """A repository with a base commit on `main` and a run branch `tg/wf/t1` with one more commit."""
+    repo = _repo(tmp_path)
+    (repo / "a.txt").write_text("a\n")
+    base = _commit(repo)
+    _g(repo, "checkout", "-q", "-b", "tg/wf/t1")
+    (repo / "a.txt").write_text("a\nb\n")
+    end = _commit(repo)
+    return repo, base, end
+
+
+def test_aln_ac20_end_commit_is_the_recorded_one_also_after_the_branch_gained_a_commit(tmp_path: Path) -> None:
+    # ALN-AC20 (ALN-B30): a recorded end commit wins over the branch
+    repo, base, end = _branch_repo(tmp_path)
+    root = repo / ".tempergraph"
+    _runlog(root, "wf", "t1", [{"kind": "workspace", "base_commit": base, "branch": "tg/wf/t1"}])
+    (repo / "a.txt").write_text("a\nb\nc\n")
+    _commit(repo)
+    _ledger(root, [_run_row(pull_request={"repo": "o/r", "number": 1, "commit": end})])
+    assert pr_later.end_commit(root, "wf", "wf/t1") == end != _g(repo, "rev-parse", "tg/wf/t1")
+
+
+def test_aln_ac20_end_commit_is_the_commit_the_branch_names_when_none_is_recorded(tmp_path: Path) -> None:
+    # ALN-AC20 (ALN-B30), U6: a ledger row of an older run holds no pull request, the run log names the branch
+    repo, base, end = _branch_repo(tmp_path)
+    root = repo / ".tempergraph"
+    _runlog(root, "wf", "t1", [{"kind": "workspace", "base_commit": base},
+                               {"kind": "workspace", "branch": "tg/wf/t1"}])
+    _ledger(root, [_run_row()])
+    assert pr_later.end_commit(root, "wf", "wf/t1") == end  # committed on the branch, nothing pushed
+    bare = tmp_path / "remote.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True, capture_output=True)
+    _g(repo, "remote", "add", "origin", str(bare))
+    _g(repo, "push", "-q", "origin", "tg/wf/t1")
+    _g(repo, "checkout", "-q", "-")
+    _g(repo, "branch", "-q", "-D", "tg/wf/t1")  # only the remote-tracking ref names the branch now
+    assert pr_later.end_commit(root, "wf", "wf/t1") == end
+
+
+def test_aln_ac20_end_commit_is_empty_when_no_branch_is_named_or_no_ref_names_it(tmp_path: Path) -> None:
+    # ALN-AC20, ALN-AC21 (ALN-B30, ALN-B31)
+    repo, base, _end = _branch_repo(tmp_path)
+    root = repo / ".tempergraph"
+    _ledger(root, [_run_row()])
+    _runlog(root, "wf", "t1", [{"kind": "workspace", "base_commit": base}])  # a run in place: no branch
+    assert pr_later.end_commit(root, "wf", "wf/t1") == ""
+    _runlog(root, "wf", "t1", [{"kind": "workspace", "base_commit": base, "branch": "tg/never/pushed"}])
+    assert pr_later.end_commit(root, "wf", "wf/t1") == ""  # no ref names it
+    missing = tmp_path / "gone" / ".tempergraph"
+    _ledger(missing, [_run_row()])
+    _runlog(missing, "wf", "t1", [{"kind": "workspace", "branch": "tg/wf/t1"}])
+    assert pr_later.end_commit(missing, "wf", "wf/t1") == ""  # a state root that is not a repository
+
+
+def test_aln_ac21_a_commit_is_readable_only_when_the_repository_holds_it(tmp_path: Path) -> None:
+    # ALN-AC21 (ALN-B31)
+    repo, base, end = _branch_repo(tmp_path)
+    assert gitmod.readable_commit(repo, base) and gitmod.readable_commit(repo, end)
+    for bad in ("", "base", end[:7], "z" * 40, "0" * 40, "--output=x"):
+        assert not gitmod.readable_commit(repo, bad), bad
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert not gitmod.readable_commit(plain, end)
+    assert not gitmod.readable_commit(tmp_path / "missing", end)
+
+
+def test_ac4_the_three_specs_stay_within_their_budgets_and_define_the_new_ids() -> None:
+    # AC 4: the budget of the docs README (30 KB, 400 lines) and the ids the change added
+    from .conftest import DOCS
+
+    text = ""
+    for stem in ("artifact-lens", "artifact-review-view", "finalizer-contract"):
+        data = (DOCS / "specs" / f"{stem}.spec.md").read_bytes()
+        assert len(data) <= 30 * 1024 and data.count(b"\n") <= 400, (stem, len(data), data.count(b"\n"))
+        text += data.decode("utf-8")
+    for ident in ("ALN-B30", "ALN-B31", "ALN-B32", "ALN-AC20", "ALN-AC21", "ALN-AC22"):
+        assert f"{ident} " in text, ident
 
 
 def test_aln_ac1_read_still_counts_the_files_of_a_run_over_the_pr_run_files_fixtures(repo: Path) -> None:
@@ -563,6 +646,7 @@ def _run_artifact(root: Path, monkeypatch: pytest.MonkeyPatch, request: str) -> 
 
     monkeypatch.setattr(pr_later, "start_commit", lambda *a, **k: "base")
     monkeypatch.setattr(pr_later, "end_commit", lambda *a, **k: "end")
+    monkeypatch.setattr(gitmod, "readable_commit", lambda *a, **k: True)  # the patched commits are words
     monkeypatch.setattr(gitmod, "own_base", lambda *a, **k: "base")
     monkeypatch.setattr(gitmod, "diff_added", lambda *a, **k: _diffs())
     monkeypatch.setattr(artifact, "_request", lambda *a, **k: request)

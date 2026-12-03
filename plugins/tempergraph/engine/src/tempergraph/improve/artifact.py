@@ -292,17 +292,20 @@ def _standards(t: Mapping[str, Any], patterns: Sequence[str]) -> dict[str, str |
 
 
 def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -> dict[str, Any]:
-    """ALN-B1, ALN-B2, ALN-B15 to ALN-B19: decide, pay for, run and record the artifact review of one final exit.
+    """ALN-B1, ALN-B2, ALN-B15 to ALN-B19, ALN-B30 to ALN-B32: decide, pay for, run and record the artifact review of
+    one final exit.
 
     Writes exactly one `artifact_review_skipped`, `_failed` or `_done` record to `log` and, for a readable block,
-    `evidence/artifact-review.json`. Opens no code host and writes no finding."""
+    `evidence/artifact-review.json`. A `no_commit` record names the unknown commits in `unknown`. Opens no code host
+    and writes no finding."""
     a: Mapping[str, Any] = t.get("artifact") or {}
     root = Path(str(t["state_root"]))
     wf, task = str(t["workflow"]), str(t["task_id"])
     cost = {"reported": 0.0, "estimated_only": 0.0}
 
-    def skip(reason: str) -> dict[str, Any]:
-        append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": reason})
+    def skip(reason: str, unknown: list[str] | None = None) -> dict[str, Any]:
+        append_jsonl(log, {"ts": now_iso(), "kind": "artifact_review_skipped", "reason": reason,
+                           **({"unknown": unknown} if reason == "no_commit" else {})})
         return {"cost": cost, "record": "artifact_review_skipped"}
 
     if not a.get("mode_ok"):
@@ -310,11 +313,14 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
     if a.get("setting") == "off":
         return skip("setting_off")
     base, end = pr_later.start_commit(root, wf, task), pr_later.end_commit(root, wf, str(t.get("thread") or f"{wf}/{task}"))
-    if base and end:
-        base = gitmod.own_base(root.parent, base, str(a.get("base_branch") or ""), head=end)
-    diff = gitmod.diff_added(root.parent, base, end) if base and end else None
-    if diff is None:
-        return skip("no_commit")
+    unknown = [name for name, commit in (("base", base), ("end", end))
+               if not commit or not gitmod.readable_commit(root.parent, commit)]  # ALN-B31
+    if unknown:
+        return skip("no_commit", unknown)
+    base = gitmod.own_base(root.parent, base, str(a.get("base_branch") or ""), head=end)
+    diff = gitmod.diff_added(root.parent, base, end)
+    if diff is None:  # git failed with both commits readable: the repository cannot read them
+        return skip("no_commit", ["base", "end"])
     if not diff:
         return skip("no_change")
     criteria = [c for c in a.get("criteria") or [] if isinstance(c, Mapping)]
