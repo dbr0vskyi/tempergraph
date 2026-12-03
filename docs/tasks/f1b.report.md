@@ -1,0 +1,31 @@
+# Code report: f1b
+
+## Verification
+
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_report_ledger.py tests/test_report_withheld.py tests/test_report_notice.py tests/test_loop_summary.py tests/test_outbox_verbs.py tests/test_report_listing.py tests/test_improving_guide_reports.py`: the phases ran these files as they were built (phase 1: 9 passed; phase 2: notice, loop-summary and outbox-verb tests passed, the notice test having failed first for the missing `notice` key; phase 3: 9 passed in the listing and guide tests, and 24 passed with the issue-cap guide test and the outbox verbs). The final run is the preview's, then the gate's.
+- `cd plugins/tempergraph/engine && python -m pytest`: not run in a phase; run once through the preview and then by the gate.
+- `cd plugins/tempergraph/engine && ruff check src tests`: phase 2 fixed an import order in `test_report_notice.py` and did not re-run it; phase 3 did not run it. Run once through the preview.
+- `cd plugins/tempergraph/engine && mypy`: clean after phase 2; not run after phase 3. Run once through the preview.
+
+## Deviations
+
+- `improve/reports.py` gains helpers the plan does not name:
+  - `ledger_rows(root)` reads the ledger and drops a waiting row once a later row has the same repository and fingerprint, so a report that waited and was then sent is one row (R5).
+  - `listing_text` builds the text form of the listing (row 3.4).
+  - `record_filing` takes an optional `drafts` keyword, so an all-muted dry run can be told from a dry run that keeps no drafts.
+- The `cause` of a waiting report read from the outbox is the entry's `cause` field, else the hidden cause-line key. A ledger row made from a decision carries the finding's cause as the filing shows it.
+- The "loop log cannot be written" case of row 2.2 is a patched `loop_summary.build` that raises. An unwritable `loop.jsonl` already fails `process` at its first record, before the notice, as it did before this change.
+- `repo_slug` returns the last two path parts of the normalized remote.
+- The guide quotes the notice with `<repositories>` as the placeholder. A plain `improve reports` prints text, not JSON.
+- Every row of the plan is marked (phases 1, 2 and 3, each marked 2026-12-03). No row is left unmarked.
+
+## Specs read beyond the plan's front matter
+
+Searched the spec folder for `loop_summary`, `improve outbox send`, `improve reports` and `loop[]`, and read the behaviours found:
+
+- `engine-cli.spec.md` (CLI-B20, CLI-AC10, CLI-AC11): the `loop[]` entry gains `sent`, `waiting`, `withheld` and `notice`; the behaviour lists the fields it requires and the new members are additive, so it stays true. An entry is still shown only when it holds findings, observations, failed reviews, or now a sent, waiting or withheld report or a notice.
+- `durability-and-resume.spec.md` (DUR-B17, DUR-AC15): the `status` row fields come from the summary and are unchanged.
+- `friction-filing-decisions.spec.md` (FFD-B14, FFD-AC14): the count of the threads of a workflow reads `loop_summary` records and is unchanged.
+- `run-detail-document.spec.md` (the `loop` member of the detail document) and `self-improvement.spec.md` (the records the loop child writes): read in full after the search cut the lines off. The first takes the thread's newest `loop_summary` record as it is and the second lists `loop_summary` among the records written, so the new members break neither, and the plan's note that `observe/detail.py` passes the newest summary through and needs no row holds.
+
+No spec is found false by this change, and no spec was edited.
