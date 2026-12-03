@@ -112,8 +112,11 @@ def test_val_ac6_an_over_size_value_fails_the_attempt_and_the_retry_prompt_holds
     assert retry.request.kind == "retry"
     assert "note" in retry.request.prompt and "101" in retry.request.prompt and "100" in retry.request.prompt
     assert "value_overflow:note" in retry.request.prompt
-    judgements = [r for r in records(repo, "O-1") if r.get("reason") == "output_contract"]
-    assert judgements or "value_overflow" in retry.request.prompt  # the rung's reason is output_contract
+    recs = records(repo, "O-1")
+    gates = [r["verdict"] for r in recs if r["kind"] == "gate"]
+    assert gates == ["RETRY", "PROCEED"]  # the refused attempt is retried, the next one proceeds
+    # the refused attempt failed the built-in output contract, so no judge was consulted for it
+    assert len([r for r in recs if r["kind"] == "judgement"]) == 1
 
 
 def test_val_ac6_a_value_of_exactly_its_size_is_stored_whole_with_no_finding(repo: Path) -> None:
