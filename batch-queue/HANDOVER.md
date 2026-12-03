@@ -6,7 +6,7 @@
 - Trunk `dbr0vskyi/trunk` at `0e69912e` (fetched 2026-12-04).
 - Runs are started with `tempergraph run … --detach --set run.loop_issue_cap=50` until `f9` lands.
 - `--pause-before` does not survive a resume (seen on `m1`), so it cannot be used to stagger suites. Until `g1` lands the orchestrator starts the second run only when the first is past its code gate, or accepts the risk for a run whose verification is short.
-- The owner answered every item of `OWNER-QUESTIONS.md` on 2026-12-03 and 2026-12-04 ("Decided 2026-12-03 and 2026-12-04" below). What is open now is in that file: three points of the draft `p1`, one point of `d2`, and the actions only the owner can take.
+- The owner answered every item of `OWNER-QUESTIONS.md` on 2026-12-03 and 2026-12-04 ("Decided 2026-12-03 and 2026-12-04" below). He answered Q23 to Q26 later on 2026-12-04 ("Decided 2026-12-04, later" below). What is open now is in that file: Q27 (the first rule set for structural changes, `drafts/structure-change-rules.md`) and the actions only the owner can take.
 - Old engine copies on this machine were pruned on 2026-12-04; 4 remain.
 - New requests of 2026-12-04: `d2-loop-reporting-record` (#399), `i287` (#287), `g1-gates-share-the-machine` (#400), `i301b` (#301 slice 2); `r1-discovery` (#316) is unparked and rewritten in the request form. Changed: `f9` (criterion 5, the test of #195), `f2b`, `f4b` (the owner's answers written in).
 
@@ -14,10 +14,10 @@
 
 Slot 1 (the queue): `d2-loop-reporting-record` → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `rel1-releases-follow-tags` → `i287` → `i325` → `r1-discovery` → `g1-gates-share-the-machine` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` → the rest as before: `i210b-report-fields` → `i208b-loop-switches` → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `i134a`, `i134b`.
 
-Slot 2 (the loop's own issues and what blocks the loop from fixing them): `m3-proposal-judge-reads` → `m4-polish-or-avoidable-repeat` → `f9-no-issue-cap` → `f10-first-line-wording` → `m2-phase-row-back-to-plan` → `m5-cause-rate-per-version` → `m6-proposer-inputs`, falling back to slot 1's next request that shares no file with the run in slot 1.
+Slot 2 (the loop's own issues and what blocks the loop from fixing them): `m3-proposal-judge-reads` → `m4-polish-or-avoidable-repeat` → `f9-no-issue-cap` → `f10-first-line-wording` → `m2-phase-row-back-to-plan` → `m5-cause-rate-per-version` → `m6-proposer-inputs` → `p1-proposal-flow-changes` (two runs, `p1a` then `p1b`), falling back to slot 1's next request that shares no file with the run in slot 1.
 
 - `d2` shares spec files with `f1a`, `f2a`, `f2b`, `f5`, `f9`, `f10` and `m4`: none of them runs beside it. `m3` may.
-- `p1-proposal-flow-changes` (#397 slice 1) is a DRAFT and is in no slot: its three open points are Q23 to Q25.
+- `p1-proposal-flow-changes` (#397 slice 1) is ready (D30 to D32) and is last in slot 2, after `m6` and not earlier: it shares `improve/proposals.py` with `m3` and `m6` (and with `i283`, `i282`, `i228a`), and it adds a decision record, so it also waits for `d2` to merge. Its rule set is the draft `drafts/structure-change-rules.md` (Q27; the recommendation, accept as a first version, is in force).
 - Not drafted as requests, after the P1 queue: #355 (its first step is the record that supersedes `observers-read-files-not-sockets`, D29), #356, #357, #358.
 
 ## Decided 2026-12-03 and 2026-12-04 (the rest of `OWNER-QUESTIONS.md`)
@@ -26,12 +26,12 @@ The owner's words: "Q1: keep recommended. Q5: do now. Q8, Q9, Q10, Q11, Q12, Q19
 
 | Decision | Where |
 |---|---|
-| D16 (was Q5). The paperwork for the owner's overriding decisions on loop reporting is done at once ("do now"), as one decision record, before the requests that build the behaviour | #399 (new); `d2-loop-reporting-record.md` (ready, first in slot 1; one open point, Q26) |
+| D16 (was Q5). The paperwork for the owner's overriding decisions on loop reporting is done at once ("do now"), as one decision record, before the requests that build the behaviour | #399 (new); `d2-loop-reporting-record.md` (ready, first in slot 1; Q26 answered, D33) |
 | D17 (was Q8). #287 and #325 run right after the loop-filing sequence | `i287.md` (new, ready), `i325.md` (kept) |
 | D18 (was Q9). Proportional discovery (#316) is unparked after the loop sequence; the risk the owner accepts is thinner discovery where it was needed, so a run that turns out larger returns to triage and takes the bigger flow | `r1-discovery.md` (ready, 5 criteria; criterion 3) |
 | D19 (was Q10). A request lets two runs' gates share the machine; one run at a time by hand until it lands | #400 (new; related #189); `g1-gates-share-the-machine.md` (ready) |
 | D20 (was Q11). Friction judge: it runs on paused segments only; the owner marks a filed finding actionable or noise until 20 are graded; the money cap stays 0.25 USD per judged exit | `i301b.md` (new, ready once `i301a` has merged) |
-| D21 (was Q12). The decision rule keeps whole replacement only; `decision.rule.md` is not changed | `d2-loop-reporting-record.md` ("Open point"), rule 13 |
+| D21 (was Q12). The decision rule keeps whole replacement only; `decision.rule.md` is not changed | `d2-loop-reporting-record.md` ("Which records the new record replaces"), rule 13 |
 | D22 (was Q19). (a) A package or an operator may add publish-gate criteria; an added criterion may withhold or require, never loosen. (b) The owner's grade counts toward the bar; an agent's is a suggestion. (c) A first graded sample of 9 is enough for a first test in review mode; the bar's 20 are waited for before a declared dry run is dropped for good. (d) #195 gets a test with two overlapping filings of one cause and is then closed | `f2b-gate-judge-and-criteria.md` (criterion 4), `f4b-report-grades.md` (criteria 2 and 3), `f9-no-issue-cap.md` (criterion 5: it edits the filing lock) |
 | D23 (was Q1). The refusal of a detached-start ticket that disagrees with what the process sees itself is kept ("keep recommended") | DTR-B11 (`detached-runs.spec.md`), #321; no request |
 | D24 (was Q13). The prepared executor answers are posted as the owner's decisions ("do"): an API key is the supported sign-in and an own sign-in is for attended probes only (#35); API and cloud credentials only (#37); the gateway wrapper is a launch route of `claude`, its plugin on step sessions only (#107) | #35, #37, #107 |
@@ -41,10 +41,29 @@ The owner's words: "Q1: keep recommended. Q5: do now. Q8, Q9, Q10, Q11, Q12, Q19
 | D28 (was Q17). Old engine copies on this machine: "prune". Pruned on 2026-12-04; 4 remain | this machine |
 | D29 (was Q18). The attention page's server gets a record that supersedes `observers-read-files-not-sockets`; that record's status text does not make it open to amendment | #355 (its first step) |
 
+## Decided 2026-12-04, later (Q23 to Q26)
+
+The owner's words: Q26: "in case they are about same, keep one, no otherwise". Q23: "go with recommendation with further re review of decision." Q24: "go with recommended but we should define criteria for something like splitting and other operations, like 'new node should have verifiable outcome', I think we will need to create a whole set of rules and extend them with the time with loop". Q25: "go with recommendation".
+
+| Decision | Where |
+|---|---|
+| D30 (was Q23). A flow change that fewer than 8 recorded cases of the case set reach lands on a person's review with no trial required, and says so with the count. The decision is re-reviewed ("To re-review" below) | #397; `p1-proposal-flow-changes.md` (criterion 3) |
+| D31 (was Q24). A proposed new unit, or a pass of a split, comes with its own gate and is admitted as a whole unit. And the owner asks for criteria for splitting and the other structural operations, as a set of rules that grows through the loop | #397; `p1-proposal-flow-changes.md` (criteria 4, 5 and 6); first rule set drafted in `drafts/structure-change-rules.md` (Q27) |
+| D32 (was Q25). The reviewed case set (#180) is needed only before the first trial; until then every flow or artifact proposal is review only | #397, #180; `p1-proposal-flow-changes.md` (criterion 3) |
+| D33 (was Q26). The orchestrator's reading of the owner's words: a new decision record replaces whole only the older records on the same subject; a record on another subject that is touched in one point of its decision gets a small record of its own that restates it with that point changed and replaces it whole; one touched outside its decision is left as it is, with the reason stated. For `d2`: `one-loop-issue-per-cause-read-from-the-label-list` is replaced; `improvement-data-is-a-requirement-on-the-run-store` and `own-observability-first-export-deferred` are left as they are | #399; `d2-loop-reporting-record.md` ("Which records the new record replaces", criteria 2 and 4) |
+
+## To re-review
+
+Decisions the owner took with a re-review. Each is put to him again on its line's condition, as an item of `OWNER-QUESTIONS.md`.
+
+- 2026-12-04, D30 (Q23, review with no trial below 8 reaching cases): re-review after the first 5 flow proposals have been reviewed, or on 2027-01-03, whichever comes first.
+
 ## Rules added 2026-12-04
 
 - Until `g1` lands: the second run starts only when the first is past its code gate, or the risk is accepted for a run whose verification is short. `--pause-before` is not a way to stagger (it does not survive a resume).
 - Until `i287` lands: compare the hand-off with the answers at every landing of a run that had an `ask` pause.
+- A new decision record replaces whole only the older records on the same subject (D33). Before a request names a record as replaced, read that record's Decision and write the sentence that settles its subject into the request.
+- A structural change of a workflow (a new unit, a split, a route, an arm, an artifact's shape, a moved criterion) is read against `drafts/structure-change-rules.md` until `p1` has built the rule file.
 - When `d2` has merged, each request that builds a point of its record (`f1a`, `f2a`, `f2b`, `f9`, `f10`, `m4`) removes the mark "changes with request <id>" the record's run left in the spec it rewrites.
 
 # Hand-over: state on 2026-12-03, evening (superseded by the section above where they differ)

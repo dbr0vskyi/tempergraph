@@ -1,26 +1,29 @@
-One decision record states the owner's decisions of 2026-12-02 and 2026-12-03 on loop reporting and replaces the records that say otherwise (issue: #399)
+One decision record states the owner's decisions of 2026-12-02 and 2026-12-03 on loop reporting and replaces the one older record on the same subject (issue: #399)
 
-Ready (2026-12-04). Owner answer of 2026-12-04 to Q5 ("When the paperwork for three decisions of 2026-12-03 is done"): "do now". The paperwork is done at once, as one decision record, before the requests that build the behaviour. Engine documents only (`plugins/tempergraph/docs`); no source file changes; the engine names no workflow. First in slot 1.
+Ready (2026-12-04). Owner answer of 2026-12-04 to Q5 ("When the paperwork for three decisions of 2026-12-03 is done"): "do now". The paperwork is done at once, as one decision record, before the requests that build the behaviour. Owner answer of 2026-12-04 to Q26 (which older records it replaces): "in case they are about same, keep one, no otherwise"; nothing is open. Engine documents only (`plugins/tempergraph/docs`); no source file changes; the engine names no workflow. First in slot 1.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
-## Open point (for the owner; the run does not choose)
+## Which records the new record replaces (owner, 2026-12-04, was Q26)
 
-Asked as Q26 in `OWNER-QUESTIONS.md`. Until the owner answers, (a) is in force.
+The owner's words: "in case they are about same, keep one, no otherwise".
 
-The decision rule (`plugins/temperspec-tgraph/rules/decision.rule.md`) knows only whole replacement of a record (kept so by the owner's answer to Q12) and asks for one decision per record. This record replaces three, and of each only a part is changed by the owner's decision:
+The orchestrator's reading of them, which is the rule for this run:
 
-| Record | What the owner's decision changes in it | What stands of it |
-|---|---|---|
-| `one-loop-issue-per-cause-read-from-the-label-list` | Decision, third bullet: "Any other value, and any value with a space or a slash in it, is left out" (a cause sentence is now allowed behind the scan) | the cause key, the read from the label list, the body built from the run log |
-| `improvement-data-is-a-requirement-on-the-run-store` | Decision: "Every record that may leave a machine is metadata only, keyed by a pseudonymous machine id, a repository digest and a keyed request digest" (a report keeps the thread id and may hold a sentence) | no store of the loop's own; requirements on the shared run store |
-| `own-observability-first-export-deferred` | Assumptions: "only metadata rows cross machines, through the owner's own shared folder" (reports go upstream by default) | own observability first; the telemetry exporter deferred |
+- The new record replaces whole only an older record that is about the same subject as it: how a loop report is filed and what it carries.
+- An older record that is mainly about another subject and is touched in one point is not replaced by it. If the touched point is part of that record's decision, a separate small record restates that record unchanged except for the point and replaces it whole. If the touched point is not part of its decision (its context, an assumption or an example), the record is left as it is and the new record says why.
 
-- (a) Recommended, and how the draft below is written: the one record replaces all three whole and restates in one sentence each what stands, as `d1` did for the host-turn record; the replaced records keep their options and reasons and gain a pointer line. Cost: the new record carries three restated rules beside its own decision, and a reader of the index sees three records "replaced" whose main decisions still hold.
-- (b) The record replaces only `one-loop-issue-per-cause-read-from-the-label-list` (the one whose Decision the owner changed in so many words) and says in its Context that a loop report is neither a row of the run store nor a telemetry export, so the other two are not contradicted and are not touched. Cost: the two records keep sentences that read against the owner's decision, with no pointer.
-- (c) Three records, one for each replaced record. Cost: three runs and the owner's decision split over three files; against "as ONE decision record".
+The three records, read on the trunk at `0e69912e`, each with the sentence of its Decision that settles its subject:
 
-If the rule's check or the discovery judge reads (a) as against "one decision per record", stop and ask the owner with these three options.
+| Record | Decision says | Subject | What this run does |
+|---|---|---|---|
+| `one-loop-issue-per-cause-read-from-the-label-list` | "We will key a loop issue by its cause, read the loop's issues from the label list, and fill each issue and comment from the run log through an allow-list" | the same: how a loop report is filed and what it carries | replaced whole by the new record, which restates its rules (the cause key, the read from the label list, the body from fixed record keys) and changes one point: beside those keys a report may hold one scanned cause sentence. One pointer line under its title |
+| `improvement-data-is-a-requirement-on-the-run-store` | "We will design no store for the loop. [IMD] lists the records, fields, events, retention and privacy split the loop needs, as numbered requirements on the run store that the observability design owns." | another: where the loop's data is kept | not replaced and not edited; no small record. Its sentence "Every record that may leave a machine is metadata only, keyed by a pseudonymous machine id, a repository digest and a keyed request digest; evidence text never leaves" is about the records of that store (the rows IMD-B20 lets cross to the aggregate). A loop report is an issue on a code host, not one of those records (its body is SEC-B9 and ISS-B8 to ISS-B11), and the owner's decision changes no row of the store. The new record says so in its Context |
+| `own-observability-first-export-deferred` | "We will ship the local store [...], the monitor and the directory sink with its home fleet copy [...] in the first release, and **defer** the OTLP exporter." | another: which observability ships first | not replaced and not edited; no small record. The touched words, "only metadata rows cross machines, through the owner's own shared folder", stand under Assumptions and explain "gathering everything we could" for sink rows; they are not part of the decision. The new record says so in its Context |
+
+So no separate small record is drafted. The second row is the close one: its sentence stands in the Decision section and can be read as covering everything that leaves a machine. If discovery, the decision rule's check or a judge reads it so, or reads the one replacement above as against the rule ("One decision per record"; whole replacement only, D21), stop and ask the owner with these options: (a) as above; (b) a small record that restates `improvement-data-is-a-requirement-on-the-run-store` unchanged except that its metadata-only sentence names the rows of the run store and excludes a loop report, and replaces it whole. The run does not choose.
+
+`one-loop-issue-per-cause-read-from-the-label-list` says in its own Context that it replaces the choice of read of `a-closed-loop-issue-mutes-its-fingerprint-or-links-a-regression` and that the mapping of close reasons stands. The new record keeps the read from the label list, so nothing changes for that older record and it gets no line.
 
 ## Read on the trunk (2026-12-04, `origin/dbr0vskyi/trunk` at `0e69912e`)
 
@@ -50,27 +53,27 @@ Behaviours (each id exists on the trunk; what it says today, and what the record
 
 - The notice (shown at every upstream report, never blocking) and the listing are `f1b` (#367 slice 2), stopped at its review and being landed on the side branch `land/f1b`; when this run starts, read what the trunk then holds and cite it under "Current state".
 - Spec sizes against the 30,720-byte budget: `self-improvement.spec.md` 30,687 (33 bytes free), `friction-filing-decisions.spec.md` 30,180, `loop-issues.spec.md` 29,769, `friction-causes.spec.md` 29,675, `loop-issue-cap.spec.md` 19,580, `security.spec.md` 12,754, `loop-issue-text.spec.md` 7,957. A mark for SIL-B11 has to fit in 33 bytes or the spec is compressed as the spec rule allows; if neither holds, stop and ask the owner.
-- Index: `plugins/tempergraph/docs/adr/README.md` (one row per record: link, decision, status; the row of `d1`'s record names the record it replaces).
+- Index: `plugins/tempergraph/docs/adr/README.md` (one row per record: link, decision, status; the row of `d1`'s record names the record it replaces). The rows of `improvement-data-is-a-requirement-on-the-run-store` (status text `proposed`) and `own-observability-first-export-deferred` (`accepted`) stay as they are.
 - Tests that read records or these specs (`plugins/tempergraph/engine/tests/`): `test_contract_tables.py` (suffix and slug of every file in `docs/adr`, at most 80 characters: the name below has 69), `test_decision_revisit.py` (the `Revisit when` forms), `test_spec_form.py`, `test_spec_budget.py`, `test_docs.py`, `test_interface_decision_record.py`.
 
 ## Acceptance criteria
 
 1. The record `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` exists in the form the decision rule asks for and states the owner's decisions of 2026-12-02 and 2026-12-03 as drafted below: on by default for every project and caller, with the modes on, review and off and agents allowed to report and confirm; no daily cap by default; the identifiers kept everywhere; ids and numbers with one cause sentence behind a deny-scan that fails closed; the gate in the loop's own flow; the notice at every upstream report that never blocks; what is filed; the first line; safety from the form, the gate and visibility, not from consent. The owner's wording in the draft is kept; a change to its sense is a question for the owner.
-2. Each record the new record replaces carries one pointer line to it directly under its title, and every other byte of each is as on the base branch. No other decision record changes.
+2. The new record replaces exactly one record, `one-loop-issue-per-cause-read-from-the-label-list`: it says so in its Context with a link and restates that record's rules, and that record carries one pointer line to it directly under its title, every other byte as on the base branch. `improvement-data-is-a-requirement-on-the-run-store` and `own-observability-first-export-deferred` are byte for byte as on the base branch, and the new record's Context says why neither is replaced. No other decision record changes.
 3. No spec silently contradicts the record. Each behaviour in the table above either says the same thing as the record, or a reader of its spec finds at the behaviour, or in the spec's "Not built yet" line, that it changes with the named queued request (`f1a`, `f2a`, `f2b`, `f9`, `f10`, `m4`). Every spec stays within its byte budget, and no acceptance criterion of a spec claims a test that does not exist.
-4. The index `plugins/tempergraph/docs/adr/README.md` lists the record with its decision, its status and the records it replaces.
+4. The index `plugins/tempergraph/docs/adr/README.md` lists the record with its decision, its status and the one record it replaces; the rows of the two records left in place are unchanged.
 5. The tests that read decision records and specs pass with their assertions unchanged, and the engine suite, `ruff check src tests` and `mypy` pass.
 
 Generated files: stamps, `authoring.json`, the diagram and the outcome revision are renewed by the regeneration step or by the operator at merge; version numbers and change-note ids are assigned at merge. No criterion depends on a step running the verification verb, a generator script or a command outside `tempergraph.commands.json`.
 
-Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_contract_tables.py tests/test_decision_revisit.py tests/test_spec_form.py tests/test_spec_budget.py tests/test_docs.py tests/test_interface_decision_record.py` (the full suite runs at the code gate), `cd plugins/tempergraph/engine && ruff check src tests` and `cd plugins/tempergraph/engine && mypy`; and for criterion 2, from the repository root, for each of the three replaced records, `git diff --numstat <base> -- plugins/tempergraph/docs/adr/<record>.adr.md` shows lines added and none removed, all directly under the title.
+Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_contract_tables.py tests/test_decision_revisit.py tests/test_spec_form.py tests/test_spec_budget.py tests/test_docs.py tests/test_interface_decision_record.py` (the full suite runs at the code gate), `cd plugins/tempergraph/engine && ruff check src tests` and `cd plugins/tempergraph/engine && mypy`; and for criterion 2, from the repository root, `git diff --numstat <base> -- plugins/tempergraph/docs/adr/one-loop-issue-per-cause-read-from-the-label-list.adr.md` shows lines added and none removed, all directly under the title, and `git diff --stat <base> -- plugins/tempergraph/docs/adr/improvement-data-is-a-requirement-on-the-run-store.adr.md plugins/tempergraph/docs/adr/own-observability-first-export-deferred.adr.md` prints nothing.
 
 ## Proposed design (not binding)
 
 Checked: the records and behaviours under "Read on the trunk"; `plugins/temperspec-tgraph/rules/decision.rule.md` and `spec.rule.md`; `lifecycle-hooks.spec.md` (HOK-B2, HOK-B5: not changed, the gate is not a hook); `loop-filing-state.spec.md` (LFS-B1 to LFS-B7); `improvement-data.spec.md`; the hand-over's decision tables (rows D2, D3, D4, D5, D9, D10, D11, D13 of 2026-12-03 and the row "Loop reporting" of 2026-12-02); requests `f1a`, `f1b`, `f2a`, `f2b`, `f9`, `f10`, `m4`; issues #367 to #372, #396, #398. Discovery may choose otherwise and says why.
 
 - The record is the draft below, as a new file. "Current state" is brought to what the base branch holds when the run starts (the notice of `f1b`, if landed).
-- Pointer line for each replaced record, after the precedent of `a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence.adr.md` (one line under the title, the table and body untouched), proposed: "Replaced by [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`](loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md), which restates this record's rule on <what stands> unchanged and changes <what changes>. This record stays as it was accepted and holds the reasons."
+- Pointer line for the one replaced record, after the precedent of `a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence.adr.md` (one line under the title, the body untouched), proposed: "Replaced by [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`](loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md), which restates this record's rules on the cause key, the read from the label list and the body built from fixed record keys unchanged, and allows one scanned cause sentence beside them. This record stays as it was accepted and holds the reasons."
 - Spec marks, smallest change: where a spec has a "Not built yet" line, one clause there names the ids and the request ("SIL-B11: changes with request `m4`"); a behaviour's own text is not rewritten by this request, since the requests that build the behaviour rewrite it with its tests. FFD-B8 and SIL-B18 need no mark.
 - Not in this request: any source file; any behaviour's new text; the notice's behaviours (`f1b`); the request digest (not decided by D2, unchanged).
 - An accepted record is never rewritten: pointer or superseding record only, or ask the owner.
@@ -79,9 +82,10 @@ Checked: the records and behaviours under "Read on the trunk"; `plugins/tempersp
 
 - Building any point of the decision (`f1a`, `f1b`, `f2a`, `f2b`, `f5`, `f9`, `f10`, `m4`).
 - Any change to `decision.rule.md` (owner, Q12: whole replacement only) or to a spec's byte budget.
-- Bringing a replaced record to the ten-section form (#233: accepted records are not edited).
+- Bringing the replaced record to the ten-section form (#233: accepted records are not edited).
+- Any line in, or record for, `improvement-data-is-a-requirement-on-the-run-store` or `own-observability-first-export-deferred` (owner, 2026-12-04: another subject is not replaced).
 
-Likely files: `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` (new); one line in each of the three replaced records; `plugins/tempergraph/docs/adr/README.md` (one row); a clause in `security.spec.md`, `loop-issues.spec.md`, `self-improvement.spec.md`, `friction-filing-decisions.spec.md`, `friction-causes.spec.md`, `loop-issue-cap.spec.md`, `loop-issue-text.spec.md`; perhaps one test; the version files and one change note. No file under `engine/src/`.
+Likely files: `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` (new); one line in the one replaced record; `plugins/tempergraph/docs/adr/README.md` (one row); a clause in `security.spec.md`, `loop-issues.spec.md`, `self-improvement.spec.md`, `friction-filing-decisions.spec.md`, `friction-causes.spec.md`, `loop-issue-cap.spec.md`, `loop-issue-text.spec.md`; perhaps one test; the version files and one change note. No file under `engine/src/`.
 
 Must not run beside: any request that adds an engine decision record or edits `docs/adr/README.md`; a request that edits one of the seven specs above (`f1a`, `f2a`, `f2b`, `f5`, `f9`, `f10`, `m4`, `i301a`, `i210b`, `i255b`); the landing of `f1b` (land it first or after). May run beside `m3` (`improve/proposals.py`, `improvement-proposals.spec.md`), a package-only run (`i325`, `i307b`) and `rel1`. Expected lane: standard (a quick run takes no added or changed decision record; seven spec files).
 
@@ -89,7 +93,7 @@ Order: first in slot 1, before `f1a`.
 
 ## Draft of the record (owner's wording to be kept)
 
-File: `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` (9,847 bytes; the rule's lead is at 10,240). Index row: status `proposed` until the merge; the rule counts it as accepted from then. The hand-over's rows it states: "Loop reporting" (2026-12-02), D2 ("keep everywhere"), D3 ("both"), D4 (enabled now), D5 ("notice every time, non blocking always"), D9 and D10 (what is filed), D11 ("do not set cap."), D13 ("shorter line").
+File: `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` (10,070 bytes; the rule's lead is at 10,240, so 170 bytes are free). Index row: status `proposed` until the merge; the rule counts it as accepted from then. The hand-over's rows it states: "Loop reporting" (2026-12-02), D2 ("keep everywhere"), D3 ("both"), D4 (enabled now), D5 ("notice every time, non blocking always"), D9 and D10 (what is filed), D11 ("do not set cap."), D13 ("shorter line").
 
 Everything from the next line to the end of this file is the record.
 
@@ -97,9 +101,9 @@ Everything from the next line to the end of this file is the record.
 
 ## Context
 
-The improvement loop files what it finds as issues. The written rules treated a report as something to hold back: ids and numbers only, digests for whatever leaves a machine, only metadata rows across machines. The owner decided otherwise on 2026-12-02: "without findings for engine it will not progress/be improved, it should be enabled by default; with option to disable or enable with confirmation/review. let agents to report, especially if it is orchestrator on top of tempergraph [...] we need to do it right, not to force users disable it or being afraid of it." On 2026-12-03 he added, in his words: the identifiers stay ("keep everywhere"); a report may carry "both", ids and a cause sentence; "do not set cap."; "notice every time, non blocking always"; a repeat is filed "if retry was caused by something we could fix to avoid next time" and not when it "forced step to polish the work"; a cause of the machine is filed when "potentially fixable" and left out when "completely locally"; the first line is the "shorter line".
+The improvement loop files what it finds as issues. The written rules treated a report as something to hold back: ids and numbers only, no free text, a cap of 3 new issues a day. The owner decided otherwise on 2026-12-02: "without findings for engine it will not progress/be improved, it should be enabled by default; with option to disable or enable with confirmation/review. let agents to report, especially if it is orchestrator on top of tempergraph [...] we need to do it right, not to force users disable it or being afraid of it." On 2026-12-03 he added, in his words: the identifiers stay ("keep everywhere"); a report may carry "both", ids and a cause sentence; "do not set cap."; "notice every time, non blocking always"; a repeat is filed "if retry was caused by something we could fix to avoid next time" and not when it "forced step to polish the work"; a cause of the machine is filed when "potentially fixable" and left out when "completely locally"; the first line is the "shorter line".
 
-This record replaces three records whole, as the decision rule reads a replacement: [`one-loop-issue-per-cause-read-from-the-label-list`](one-loop-issue-per-cause-read-from-the-label-list.adr.md), [`improvement-data-is-a-requirement-on-the-run-store`](improvement-data-is-a-requirement-on-the-run-store.adr.md) and [`own-observability-first-export-deferred`](own-observability-first-export-deferred.adr.md). What stands of each is restated under Decision; their options and reasons stay in them.
+This record replaces [`one-loop-issue-per-cause-read-from-the-label-list`](one-loop-issue-per-cause-read-from-the-label-list.adr.md) whole: it is the record on the same subject, how a loop report is filed and what it carries. Its rules are restated under Decision; its options and reasons stay in it. Two records on other subjects stay as accepted. [`improvement-data-is-a-requirement-on-the-run-store`](improvement-data-is-a-requirement-on-the-run-store.adr.md) decides where the loop's data is kept, and its metadata-only rule is for the rows of that store ([IMD-B20](../specs/improvement-data.spec.md)). [`own-observability-first-export-deferred`](own-observability-first-export-deferred.adr.md) decides what ships first, and its words on metadata rows are an assumption about sink rows. A loop report is neither kind of row.
 
 ## Current state
 
@@ -155,13 +159,13 @@ We will take option C. The improvement loop reports what it finds upstream by de
 6. What is filed. A repeat with a cause that can be avoided is filed; one that only made a step polish its own work is not. A cause of the environment is filed when it can be fixed in the engine, the workflow or the repository, and recorded only when it is local to one machine. Trips back and spent loop budgets follow the same rule. What the records and the judge cannot tell is not filed.
 7. First line. Every issue and comment of the loop begins "Written by tempergraph's improvement loop (unconfirmed)." or "Written by tempergraph's improvement loop (confirmed).".
 
-Restated unchanged from the replaced records: a loop issue is keyed by its cause, the loop's issues are read from the label list, and a body is built from the run log through a list of fixed keys (ISS-B7, ISS-B9); the loop designs no store of its own and states its data needs as requirements on the shared run store, whose rows stay metadata keyed by digests when they leave a machine ([IMD](../specs/improvement-data.spec.md)); tempergraph's own observability ships first and the telemetry exporter stays deferred ([TEL](../specs/telemetry-export.spec.md)). A loop report is neither a row of the run store nor a telemetry export.
+Restated unchanged from the replaced record: a loop issue is keyed by its cause without the unit, so the findings of one cause make one issue or one comment that lists every unit; the loop's issues are read from the label list and matched on the machine; a body and a comment are built from the run log through fixed record keys, and a value of such a key that holds a space or a slash is left out (ISS-B7 to ISS-B10). Changed in it: the cause sentence of point 3 is the one field of free text.
 
 ## Decision rationale
 
 - C1 holds: the default is `on` for every caller, and no step of consent stands before a report.
 - C2 holds by the form and the gate: the fields are a fixed list and the one sentence is scanned.
-- C3 holds: each replaced record gains one pointer line.
+- C3 holds: the replaced record gains one pointer line; no other record is touched.
 - F1 is met by the identifiers and the cause sentence.
 - F2 is given up as a guarantee and served by visibility: the notice, the draft, the listing, and the modes `review` and `off`.
 - F3 is met by the filing rule on the kind of cause and by the judge, not by a cap.
