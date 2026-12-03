@@ -1,6 +1,28 @@
 # Order of the next runs
 
-## Two slots (owner, 2026-12-03, night; holds over the sections below)
+## State and order on 2026-12-04 (holds over the sections below)
+
+- No run is live. `m1` (#391) finished on 2026-12-03 (13.70 USD); `f1b` was stopped at its review; both are being landed with reviews on the side branch `land/f1b`.
+- Runs are started with `tempergraph run … --detach --set run.loop_issue_cap=50` until `f9` lands.
+- `--pause-before` does not survive a resume (seen on `m1`), so it cannot stagger suites: until `g1` lands the second run starts only when the first is past its code gate, or the risk is accepted for a run whose verification is short.
+- Owner answers of 2026-12-03 and 2026-12-04: hand-over, D16 to D29. Open: Q23 to Q26 in `OWNER-QUESTIONS.md`.
+
+Slot 1 (the queue): `d2` → `f1a` → `f2a` → `f5` → `f4b` → `f2b` → `rel1` → `i287` → `i325` → `r1-discovery` → `g1` → `o1b` → `o2` → `o4` → `o2b` → `o1c` → `s1` → `a1` → `a2` → `a3` → `a3b` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` → the rest as before (`i210b` → `i208b` → `i283` → `i228a` → `i83b`, `i83c` → `r6`, `r4`, `r2`, `r5` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134`: `i134j`; parked: `i134a`, `i134b`).
+
+Slot 2 (the loop's own issues and what blocks the loop from fixing them): `m3` → `m4` → `f9` → `f10` → `m2` → `m5` → `m6`, falling back to slot 1's next request that shares no file.
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `d2-loop-reporting-record.md` | #399 | ready (owner, D16: "do now"); open point Q26, recommendation in force | 5 | a request that adds an engine decision record or edits `docs/adr/README.md`; the seven loop specs it marks: `f1a`, `f2a`, `f2b`, `f5`, `f9`, `f10`, `m4`, `i301a`, `i210b`, `i255b`; the landing of `f1b`; may run beside `m3`, `i325`, `i307b`, `rel1`; expected lane standard |
+| `i287.md` | #287 | ready (owner, D17) | 5 | `run/nodes.py`, `run/gate.py`, `render/`: `m1`, `m4`, `i303`, `i295a`, `i295b`, `o1b`, `o1c`, `a2`; the package's `checks.py`, `discovery.spec.md`, `prompts/discovery.md`: `i325`, `i307b`, `i134j`, `r1-discovery`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `m2`, `r2`, `r4`, `r5`, `r6`; expected lane standard; split into `i287a` and `i287b` before launch if triage finds it too large |
+| `i325.md` | #325 | ready (kept) | 4 | as below |
+| `r1-discovery.md` | #316 | ready (owner, D18: unparked; rewritten to 5 criteria) | 5 | the package's `checks.py`, `specfmt.py`, `routing.py`, `outcome.json`, `prompts/triage.md`, `triage.spec.md`: `i287`, `i325`, `i307b`, `i134j`, `i83b`, `i83c`, `i203b`, `i134a`, `i134b`, `m2`, `r2`, `r4`, `r5`, `r6`, `r3-suite-reuse`; a request that adds a package decision record; expected lane standard |
+| `g1-gates-share-the-machine.md` | #400 (related #189) | ready (owner, D19) | 5 | `run/gate.py` and the command runner: `r3-suite-reuse`, `a2`, `i287`, `i303`, `i211a`, `i255b`; `settings.py`: `f9`, `i208b`; the stop document and `status`: `o1b`, `o1c`, `o2`, `i295b`; expected lane standard |
+| `i301b.md` | #301, slice 2 | ready once `i301a` has merged (owner, D20) | 5 | `improve/child.py`, `improve/filing.py`, `improve/reading.py`: `f1a`, `f1b`, `f2a`, `f2b`, `f5`, `f9`, `m4`, `m6`, `i301a`, `i255b`, `i228a`, `i210b`, `i196c`; `improve/loop_report.py`: `m5`; expected lane standard |
+| `f9-no-issue-cap.md` | #398 (and #195) | ready; criterion 5 added (D22 (d): two overlapping filings of one cause, then #195 is closed) | 5 | as below |
+| `p1-proposal-flow-changes.md` | #397, slice 1 | DRAFT, in no slot; Q23 to Q25 | 5 | `m3`, `m6`, `i283`, `i282`, `i228a` |
+
+## Two slots (owner, 2026-12-03, night; superseded by the section above where they differ)
 
 - Slot 1: the queue as ordered below.
 - Slot 2: first, open issues the loop filed itself that graded actionable, and what blocks the loop from fixing them (the `m*` requests); it falls back to the queue when none is ready.

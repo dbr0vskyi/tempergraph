@@ -2,7 +2,9 @@
 
 The single list of everything that waits on the owner, in priority order.
 
-- How to answer: reply with ids and choices, e.g. `Q1 keep, Q5 a`.
+State on 2026-12-04: every item asked up to Q22 is answered (hand-over, "Decided 2026-12-03" and "Decided 2026-12-03 and 2026-12-04"). Four questions are open, none of them holds a ready request back: Q23 to Q25 belong to the draft `p1` (not launched until answered), Q26 to `d2` (ready; it runs on the recommendation and stops only if the rule's check objects). Two actions wait that only the owner can take.
+
+- How to answer: reply with ids and choices, e.g. `Q23 a, Q24 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
@@ -10,232 +12,112 @@ The single list of everything that waits on the owner, in priority order.
   Until an answer, the line "Meanwhile" is in force.
 - Ids are stable: a removed id is not reused.
 
-## A. Live for users today
+## A. Loop proposals: the draft `p1-proposal-flow-changes` (#397, slice 1)
 
-### Q1. Detached-start tickets (#321)
+The slice lets a loop proposal change the flow of a workflow (a new
+unit, a route, a step split into passes) or the shape of an artifact.
+Every such proposal opens for a person's review and is never applied
+by the loop. Three points decide what the slice builds.
 
-Asked again in plainer words on 2026-12-03 (the owner: "I don't
-understand this one").
+### Q23. A flow change that few cases reach: trial, or review only?
 
-When a run is started in the background, the engine writes a small
-file (a ticket) that tells the background process who started it: a
-person or an agent. Someone could write such a file by hand and say
-"a person", so that an agent's decision is recorded as a person's.
-Since 2026-12-03 the background process checks the ticket against
-what it can see itself and refuses to start if they disagree
-(DTR-B11). Keep that refusal, or only warn?
+A paired trial compares runs with and without the change on a fixed
+set of cases. A changed route is reached by only some of them.
 
-- a. keep the refusal (recommended): an agent's decision cannot be
-  recorded as a person's this way; an unusual way of starting a run
-  may be refused.
-- b. only warn: nothing is refused; the false ticket is recorded,
-  not prevented.
+- a. Below a minimum, review only (recommended): when fewer than 8
+  cases of the set reach the changed route, the proposal opens for
+  review with no trial and says so, with the count. 8 is what a
+  trial needs to say anything (#180: 8 untied pairs). No trial money
+  is spent on a figure nobody should trust; the person reviews with
+  less evidence.
+- b. Always trial, and state the count: some data on every
+  proposal; a result on 2 or 3 cases looks like evidence and is not,
+  and each trial costs runs.
+- c. Below the minimum, no proposal at all: nothing weak reaches the
+  person; a rare route (often where the fault is) can never be
+  improved by the loop.
 
-Meanwhile: kept.
-
-Answer:
-
-### Q5. When the paperwork for three decisions of 2026-12-03 is done
-
-Asked again in plainer words on 2026-12-03 (the owner: "I don't
-understand this one").
-
-Three of your decisions of 2026-12-03 say something different from
-what older written rules say:
-
-1. A report may carry a cause sentence. An older rule says reports
-   carry ids and numbers only (SEC-B9, ISS-B10, record
-   `one-loop-issue-per-cause-read-from-the-label-list`).
-2. A report keeps the thread id everywhere. An older rule says
-   anything that leaves a machine uses digests (proposed record
-   `improvement-data-is-a-requirement-on-the-run-store`).
-3. Reports go upstream by default. An older record says only
-   metadata rows leave a machine (accepted record
-   `own-observability-first-export-deferred`).
-
-Your decisions win. The question is only when the paperwork is done:
-
-- a. a new record written inside each request that builds the
-  behaviour (recommended; no extra run).
-- b. one new record now for all three: one extra run before the
-  notice and the publish check.
-
-Meanwhile: inside each request.
+Meanwhile: `p1` is a draft and is not launched.
 
 Answer:
 
-## B. Queue and cost
+### Q24. A new unit brings its own gate: in this slice, or later?
 
-### Q8. #287 and #325
+In this engine every unit has a gate. A proposal that adds a unit, or
+splits a step into passes, therefore writes a step and the gate that
+grades it together. The rule so far keeps steps and their graders
+apart (a proposal changes one side).
 
-#287: a session cannot read its answers file and silently takes the
-defaults; fourth occurrence, on 2026-12-03 it put `page` into a spec
-where the owner answered `interface`.
-#325: an older accepted record fails the form check when a run adds a
-pointer; it stopped `d1`.
+- a. Admit it in this slice, only as a whole new unit or pass
+  (recommended): flow changes are what the slice is for, and a new
+  unit without a gate cannot exist. The new gate has no reliability
+  figure, so it never grades its own trial (the outcome gate does)
+  and a person reviews it. Risk: the loop writes a lenient gate for
+  its own step; limited by those two.
+- b. Leave it to slice 3, with the rule on a step and its existing
+  gate: this slice then holds route changes and artifact shapes
+  only; the two issues that started it (#384 needed a route, #382 an
+  artifact shape) are still served, new units and splits wait.
 
-- a. run both right after the loop-filing sequence (recommended).
-- b. leave in the backlog.
-
-Meanwhile: `i325` is drafted and placed after the loop sequence;
-#287 is not queued.
-
-Answer:
-
-### Q9. Discovery cost on small requests (#316, parked behind #134)
-
-Discovery costs 6 to 8 USD of a 20 USD run; the one run that skipped
-it cost 3.62 USD in total.
-
-- a. unpark #316 after the loop sequence (recommended): largest cost
-  lever seen this week; risk of thinner discovery.
-- b. keep parked until #134 is measured over 10 runs.
-
-Meanwhile: parked.
+Meanwhile: `p1` is a draft and is not launched.
 
 Answer:
 
-### Q10. Two test suites cannot run at once on this machine (#189)
+### Q25. Is a reviewed case set (#180) needed before this slice, or only before its first trial?
 
-Two runs' suites ended each other at the 1,800 s limit twice on
-2026-12-03.
+- a. Only before the first trial (recommended): the slice is built
+  and tested on fixtures now; until #180 exists every flow or
+  artifact proposal opens for review with no trial. The loop can
+  express these changes sooner; the first ones are judged by a
+  person alone.
+- b. Before the slice: nothing is built until #180 lands; no
+  proposal of the new kinds is ever seen without trial evidence; the
+  slice waits on a request that is not drafted.
 
-- a. one run at a time through code and outcome gates: in force;
-  throughput about halved.
-- b. queue a request to let the gates use suite sharding
-  (recommended; `--shard K/N` exists since engine 0.8.0).
-- c. raise the limit: hides the problem.
-
-Meanwhile: one at a time.
-
-Answer:
-
-### Q11. Friction judge (#301, `i301b`)
-
-Two parts. The money cap 0.25 USD is decided.
-
-(a) When it runs:
-- a1. paused segments only (recommended).
-- a2. every final exit: about 0.08 USD a run.
-
-(b) Who marks a filed finding actionable or noise:
-- b1. the owner until 20 are graded (recommended).
-- b2. an agent with spot checks.
-
-Meanwhile: `i301b` not drafted.
+Meanwhile: `p1` is a draft and is not launched.
 
 Answer:
 
-### Q12. Partial replacement of a decision record
+## B. Decision records
 
-The decision rule knows only whole replacement of a record. `d1` used
-whole replacement (owner's answer). Open only as a rule question:
-should the rule allow partial replacement in future?
+### Q26. One record that replaces three (`d2`, #399)
 
-- a. no, keep whole replacement (recommended).
-- b. add partial replacement to `decision.rule.md`.
+You asked for the paperwork of your loop-reporting decisions now, as
+one record. Your decisions change one part of each of three older
+records; the rest of each still holds. The decision rule knows only
+"a new record replaces an old one whole" (your answer to Q12 keeps it
+so) and asks for one decision per record.
 
-Meanwhile: whole only.
+- a. One record replaces all three and repeats in one sentence each
+  what still holds of them (recommended; `d1` did the same for one
+  record). The old records keep their reasons and gain a pointer
+  line. The index then shows three records as replaced although
+  their main decisions hold.
+- b. The record replaces only
+  `one-loop-issue-per-cause-read-from-the-label-list` and says that a
+  loop report is neither a row of the run store nor a telemetry
+  export, so the other two are not touched. Two records keep a
+  sentence that reads against your decision, with no pointer.
+- c. Three records, one for each old record: three runs, and your
+  decision is split over three files.
 
-Answer:
-
-### Q19. Loop reports, other points (#368, #369, #195)
-
-Carried over from the hand-over's older table. Four parts; filing
-itself is already enabled.
-
-- (a) May a package or an operator add gate criteria (#368)?
-  Recommended: yes, criteria that withhold or require, never loosen.
-- (b) Whose grade of a report counts toward the bar (#369)?
-  Recommended: the owner's; an agent's is a suggestion.
-- (c) Is a first graded sample of 9 enough, or is the bar's 20
-  waited for (#369)? Recommended: 9 for the first test in review
-  mode; 20 before a declared dry run is dropped for good.
-- (d) #195: recommended: a test with two overlapping filings of one
-  cause, then close it.
-
-For each part: accept the recommendation / say otherwise.
-Priorities of these issues are in Q16.
-
-Meanwhile: built on the recommendations (`f2b`, `f4b`).
+Meanwhile: (a), as the draft in `tasks/d2-loop-reporting-record.md`
+is written; the run stops and asks if the rule's check reads it as
+against the rule.
 
 Answer:
 
-## C. Hygiene and actions only the owner can take
+## C. Actions only the owner can take
 
-### Q13. Executor track (#35, #37, #107)
+No answer is needed; each is done by the owner when the time comes.
 
-Prepared answers exist:
-#35: an API key is the supported auth, own sign-in only for attended
-probes.
-#37: API and cloud credentials only.
-#107: the gateway wrapper is a launch route of `claude`, its plugin
-on step sessions only.
-
-- a. the orchestrator posts them as the owner's decisions.
-- b. the owner posts or edits them.
-
-Meanwhile: not posted.
-
-Answer:
-
-### Q14. Close as completed: #173, #271, #281
-
-All three are on main: #173 by merge `d5122a27`, #271 by `aed3ee13`,
-#281 by `35490ce5`.
-
-- a. the orchestrator closes them (recommended).
-- b. leave open.
-
-Also kept as they are unless told otherwise: #114 and #117 are not
-duplicates; #39 is kept for the question counts (its probe half is #44).
-
-Meanwhile: open.
-
-Answer:
-
-### Q15. Release dates of future stages in `site/blog/releases.json`
-
-- a. the orchestrator picks the merge day each time, as for 0.10.0
-  (recommended): the Pages check is red on a stage pull request until
-  merge preparation.
-- b. the owner gives each date.
-
-Meanwhile: the orchestrator picks at merge preparation.
-
-Answer:
-
-### Q16. Triage of the issues filed 2026-12-01 to 12-03
-
-They carry `needs-triage` with suggested priorities: #352–#358, #361,
-#367–#373, #379–#381, #386–#388.
-
-- a. accept the suggestions in bulk (recommended).
-- b. review one by one.
-
-Meanwhile: suggestions stand, label kept.
-
-Answer:
-
-### Q17. 54 old engine copies on this machine
-
-- a. prune (`tempergraph update --prune-engines`): none is used by a
-  run, thread or workflow.
-- b. keep.
-
-Meanwhile: kept.
-
-Answer:
-
-### Q18. A listening socket for the attention page (#355)
-
-The attention page's server needs a listening socket, which record
-`observers-read-files-not-sockets` forbids. By the decision rule that
-record counts as accepted, so #355 writes a superseding record.
-
-- a. confirm (recommended).
-- b. treat its "proposed" status text as meaning it may be amended.
-
-Meanwhile: superseding record.
-
-Answer:
+- PyPI publish approval (#276, `rel1-releases-follow-tags`, D14): in
+  the repository settings, set the required reviewers of the
+  protected environment the publish job uses. Until it is set, the
+  publish that follows an engine tag has no approval step to wait
+  on. Until `rel1` lands the publish stays the owner's manual run of
+  the publish workflow.
+- Merge of a stage pull request (now #385, draft): the permission
+  system refuses `gh pr ready` and `gh pr merge` from an agent. The
+  orchestrator prepares it (the release date is the merge day, D26)
+  and says when it is ready.

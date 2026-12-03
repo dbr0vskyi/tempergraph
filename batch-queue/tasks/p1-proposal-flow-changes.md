@@ -31,7 +31,7 @@ Version numbers and change-note ids are assigned at merge.
 | Step split into passes | `flow`, detail `step_split`; each pass has a gate | the passes' artifacts cover the old step's `produces` | paired on the same cases; cost and time compared, since a split adds sessions |
 | Artifact size or kind | new class (for example `artifact`), producer side | readers still load; the size is within the engine's bounds | readers' prompt size counted (PTG-B2, PTG-B3); the gate that reads the artifact grades both arms |
 
-Open points for the owner:
+Open points for the owner (asked as Q23, Q24 and Q25 in `OWNER-QUESTIONS.md` on 2026-12-04, with options and a recommendation; this draft is not launched before they are answered):
 
 - (a) Trial or review only: is a flow change trialled when fewer than a set share of the cases reach the changed route, or opened for review with no trial?
 - (b) A new unit brings its own gate. Is that admitted in slice 1 (as above), or left to slice 3 with the rule on a step and its gate?

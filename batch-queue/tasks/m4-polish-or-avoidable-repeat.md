@@ -4,6 +4,8 @@ Ready (2026-12-03). Owner decision of 2026-12-03 (was Q21; hand-over, "Decided 2
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Known before the start, for the owner (not resolved here): FRC-B1, FRC-B19, FRC-B20 and FFD-B18 record a trip back, the judge block before it and a spent loop budget as `designed` and never file them; FFD-B11 and FFD-B15 never file a `check_fail` its retry repaired; SIL-B11 records every `infra` and `host` cause without filing. The owner's rule files some of each. The specs are changed by this request; no accepted decision record is known to be moved.
 
+Decision record (2026-12-04): `d2-loop-reporting-record` (#399) runs first and writes the record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`, which states the owner's decision this request builds. Once it has merged, this request follows that record, and where it rewrites a behaviour that carries the mark "changes with request <id>" naming this request, it removes the mark.
+
 ## Measured
 
 Engine 0.11.0, one machine's records on 2026-12-03:

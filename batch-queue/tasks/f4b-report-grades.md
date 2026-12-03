@@ -1,6 +1,6 @@
 A verb lists would-be and sent loop reports, takes a grade for each, and reports whether the filing bar holds (issue: #369, part 2)
 
-Ready: `f4a-dry-run-record` has merged. Owner decision of 2026-12-03 (D4): filing is enabled without the graded sample and grading continues on live issues, so this verb grades sent reports first: the review of the first 10 live loop issues is recorded with it once it exists, and by hand on the issues until then. Still open on the issue: whose grade counts (default: the owner's grade counts, an agent's is a suggestion). Engine only; the engine names no workflow; writes nothing to a code host.
+Ready: `f4a-dry-run-record` has merged. Owner decision of 2026-12-03 (D4): filing is enabled without the graded sample and grading continues on live issues, so this verb grades sent reports first: the review of the first 10 live loop issues is recorded with it once it exists, and by hand on the issues until then. Owner decision of 2026-12-04 (Q19 (b) and (c), "go with recommendation"): the owner's grade counts toward the bar and an agent's is a suggestion (criterion 2); a first graded sample of 9 is enough for a first test in review mode, and the bar's 20 are waited for before a declared dry run is dropped for good (criterion 3 reads the bar over 20). Engine only; the engine names no workflow; writes nothing to a code host.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 

@@ -1,8 +1,10 @@
 A judge in the loop's own flow grades whether a report that passed the check can be acted on, and may only withhold; a package and an operator add criteria by declaration (issue: #368, slice 2)
 
-Owner decision of 2026-12-03 (D10, was Q2): "we should analyze if issue is potentially fixable, then fill, if not and it's completely locally, we can omit"; criterion 1 holds the judge's part of it. Draft until `f2a-publish-check` has merged and the first 10 live loop issues have been reviewed and graded (owner decision of 2026-12-03, D4: filing is enabled without the graded sample; their grades say what this judge must withhold). Engine only (`plugins/tempergraph`); the engine names no workflow.
+Owner decision of 2026-12-03 (D10, was Q2): "we should analyze if issue is potentially fixable, then fill, if not and it's completely locally, we can omit"; criterion 1 holds the judge's part of it. Owner decision of 2026-12-04 (Q19 (a), "go with recommendation"): a workflow package and an operator may add publish-gate criteria, and an added criterion may withhold a report or require a field, never loosen: none removes a built-in criterion or admits what the check refused (criterion 4; no longer an open point). Draft until `f2a-publish-check` has merged and the first 10 live loop issues have been reviewed and graded (owner decision of 2026-12-03, D4: filing is enabled without the graded sample; their grades say what this judge must withhold). Engine only (`plugins/tempergraph`); the engine names no workflow.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
+
+Decision record (2026-12-04): `d2-loop-reporting-record` (#399) runs first and writes the record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`, which states the owner's decision this request builds. Once it has merged, this request follows that record, and where it rewrites a behaviour that carries the mark "changes with request <id>" naming this request, it removes the mark.
 
 ## Measured
 

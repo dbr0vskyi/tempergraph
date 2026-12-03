@@ -4,6 +4,8 @@ Ready once `f-body-dropped-facts` has merged (shared files; it checks the forms 
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
+Decision record (2026-12-04): `d2-loop-reporting-record` (#399) runs first and writes the record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`, which states the owner's decision this request builds. Once it has merged, this request follows that record, and where it rewrites a behaviour that carries the mark "changes with request <id>" naming this request, it removes the mark.
+
 ## Measured
 
 On the trunk at `d65ac429` (2026-12-02): no scrub or check call in `improve/filing.py`, `improve/issue_context.py`, `improve/codehost.py`, `improve/prebinding.py`, `improve/child.py`; the only filter is `_safe` with one pattern over a fixed key list (`issue_context.py:20-48`); `Outbox.add` stores the body as built (`filing.py:470-477`); outbox entries are redelivered with no new decision (`filing.py:919-920`). 133 rebuilt bodies and 46 held payloads held no free text (research note of the set, F17, F18).

@@ -4,6 +4,8 @@ Ready (2026-12-03), small. Owner decision of 2026-12-03 (D13, was Q4): "shorter 
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
+Decision record (2026-12-04): `d2-loop-reporting-record` (#399) runs first and writes the record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`, which states the owner's decision this request builds. Once it has merged, this request follows that record, and where it rewrites a behaviour that carries the mark "changes with request <id>" naming this request, it removes the mark.
+
 ## Measured
 
 Engine 0.11.0: `improve/loop_text.py:12-13` returns "Filed by tempergraph's improvement loop, sent with no confirmation." or "… sent after a confirmation." (LIT-B1 to LIT-B5; change note `E0.10.0-8`). Issues #382, #383 and #384 were filed with the first of the two. `CONTRIBUTING.md`, section 5.4, and the guide `improving-workflows` describe the line.
