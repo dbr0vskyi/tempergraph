@@ -16,6 +16,7 @@ A judge can read every system its step can change and can change nothing. The en
 ## Does not own
 
 - What a step may read, search and list: `executor-claude-code.spec.md`
+- The files a proposal's judge is given to read, and what its prompt says about them: `proposal-judge.spec.md`
 
 ## Behaviours
 
@@ -93,12 +94,13 @@ WHEN a judge session of a gate in a run launches on `claude`, a re-ask, a re-rea
 - GIVEN a workflow plugin whose dependency is found nowhere WHEN its gate's judge launches THEN the workflow plugin's folder is the only folder it reads besides its working folder
 - GIVEN a gate's judge that is re-read WHEN the re-read reads a file in the workflow plugin's folder THEN the read succeeds
 
-### GRD-B12 A judge outside every gate of a run reads its working folder only
+### GRD-B12 A judge outside every gate of a run reads its working folder and its read roots only
 
-WHEN a judge session that belongs to no gate of a run launches on `claude` with tools THE engine SHALL let it read, search and list inside its working folder only.
+WHEN a judge session that belongs to no gate of a run launches on `claude` with tools THE engine SHALL name no plugin folder in its request, so that it reads, searches and lists inside its working folder and the read roots its request names only.
 
 - GIVEN a judge that grades a calibration case of a workflow's gate WHEN it reads a file in that workflow plugin's folder THEN the read is refused
-- GIVEN a judge that grades a proposal's patch WHEN it reads a path in a sibling of its working folder THEN the read is refused
+- GIVEN a judge that grades a proposal's patch WHEN it reads a path in the proposal's worktree outside its working folder and its read root THEN the read is refused
+- GIVEN a judge that grades a proposal's patch WHEN it reads a file in its read root THEN the read succeeds
 
 ### GRD-B13 A judge's request names no folder of engine state or above its working folder
 
@@ -133,7 +135,7 @@ WHEN a call to a tool of a judge's view set is refused because its path lies out
 - GRD-AC8 (GRD-B10): Against a stand-in `claude` that lets a call on a path inside the working folder or an allow rule's folder succeed and refuses any other with the CLI's `permission_denied` line, a judge launch whose scripted call names a path outside its folders gets the refusal and a session record holding one `denied` event ([ECC-B11](executor-claude-code.spec.md)), and the same launch with that folder named as a read root succeeds
 - GRD-AC9 (GRD-B10): Live, on the signed-in `claude`, a judge launch with one read root cannot read, search or list a sibling of its working folder and can do all three under the root
 - GRD-AC10 (GRD-B11): The requests of a gate's judge, its re-ask, its re-read and its audit name the workflow plugin's folder and the folders of its dependencies found beside it as plugin folders and no read root, and no judge argv holds `--plugin-dir` ([PKG-B23](workflow-package.spec.md))
-- GRD-AC11 (GRD-B12): The request of a judge that grades a calibration case and the request of one that grades a proposal's patch name no plugin folder and no read root
+- GRD-AC11 (GRD-B12): The request of a judge that grades a calibration case names no plugin folder and no read root, and the request of one that grades a proposal's patch names no plugin folder and one read root
 - GRD-AC12 (GRD-B13): The request of each judge launch site, built from a fixture, names no plugin folder or read root that is the state root, a run's folder or a folder above its working folder
 - GRD-AC13 (GRD-B14): On every launch site that gives a judge no tools, the argv holds `--tools` with an empty value and `--strict-mcp-config` and holds no `--allowedTools`
 - GRD-AC14 (GRD-B15): The guard returns `clean` for a session whose `Read` of a path outside its folders was refused and `discarded` for a session that called a tool outside its view set
