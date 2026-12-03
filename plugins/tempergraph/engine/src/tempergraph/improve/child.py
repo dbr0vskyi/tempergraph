@@ -142,7 +142,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
              loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False,
-             issue_cap: int = 3, base_branch: str = "", own_repository: str | None = None) -> Path | None:
+             issue_cap: int = 3, base_branch: str = "", own_repository: str | None = None,
+             told: dict[str, Any] | None = None) -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
     a `signals` review whose plan has no depth (a clean first-pass stable run) writes none (SIL-B1, SRV-B4)."""
@@ -218,6 +219,8 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
         ticket["artifact"] = artifact_block
     path = tickets_dir(home or home_path()) / f"{tid}.json"
     write_json(path, ticket)
+    if told is not None:  # SIL-B64: what the exit says of the loop that follows it
+        told.update({k: ticket[k] for k in ("filing", "watch_only", "issue_repository")})
     return path
 
 

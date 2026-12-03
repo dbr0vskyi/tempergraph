@@ -199,6 +199,9 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
         newest = loop_summary.thread_newest(state_root, spec.name, split_thread(tid)[1]) or {}
         r.update({k: newest[k] for k in ("filing", "filing_source") if newest.get(k)})
         r.update({k: newest[k] for k in ("capped", "issue_cap") if newest.get(k) is not None})  # a 0 is shown
+        if isinstance(newest.get("sent"), list):  # SIL-B65: the reports of the thread's newest exit, with their links
+            r["reports"] = {"sent": [dict(x) for x in newest["sent"] if isinstance(x, dict)],
+                            "waiting": int(newest.get("waiting") or 0), "withheld": int(newest.get("withheld") or 0)}
     except Exception:  # noqa: BLE001 - a status row never fails on the loop's files (DUR-B10)
         pass
     ws = (snap.values.get("workspace") or {})

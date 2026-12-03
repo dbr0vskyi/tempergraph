@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Split from [self-improvement](self-improvement.spec.md) by capability, keeping its ids: what the loop child does when a session review it ran failed on a usage limit (a retry once the limit has passed, and no wait for a limit that will not pass soon), and the one `loop_summary` record it writes when it ends, with the findings it left, the filings it made and each report it sent, the numbers of reports waiting and withheld, the notice that goes with a send to another repository, the findings it held back, the observations it kept and the reviews that ended failed. Operators who read `attention` and the run's detail document depend on it. It also owns the verb that lists the loop's reports, so that a person who was not at an exit can see what the loop sent, kept waiting and withheld, and the lines that the output of `run`, `resume` and `rerun` adds for the reports of an exit whose loop ran inline. How a review is planned, run and classed is not owned here: that is [session review](session-review.spec.md).
+Split from [self-improvement](self-improvement.spec.md) by capability, keeping its ids: what the loop child does when a session review it ran failed on a usage limit (a retry once the limit has passed, and no wait for a limit that will not pass soon), and the one `loop_summary` record it writes when it ends, with the findings it left, the filings it made and each report it sent, the numbers of reports waiting and withheld, the notice that goes with a send to another repository, the findings it held back, the observations it kept and the reviews that ended failed. Operators who read `attention` and the run's detail document depend on it. It also owns the verb that lists the loop's reports, so that a person who was not at an exit can see what the loop sent, kept waiting and withheld, and what the output of `run`, `resume` and `rerun` says of the reports of a final exit: the reports themselves when the loop ran inline, and one line when the loop files after the exit has printed. How a review is planned, run and classed is not owned here: that is [session review](session-review.spec.md).
 
 ## Depends on
 
@@ -10,6 +10,7 @@ Split from [self-improvement](self-improvement.spec.md) by capability, keeping i
 - `central-run-stats.spec.md`: the machine index (CST-B8)
 - `friction-filing-decisions.spec.md`: the reasons a finding is recorded without filing (FFD-B17, FFD-B18)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
+- `durability-and-resume.spec.md`: the status row that shows how the loop filed (DUR-B17)
 - `loop-filing-state.spec.md`: the words `filing` and `filing_source` (LFS-B5, LFS-B6, LFS-B7); the facts a report leaves and the reasons it is withheld (LFS-B16, LFS-B17)
 - `loop-issue-cap.spec.md`: the issue cap an exit files under (ICAP-B2); the creates kept for it wait in the outbox (ICAP-B5, ICAP-B6)
 - `security.spec.md`: what an issue body may hold (SEC-B9)
@@ -84,7 +85,7 @@ WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record
 
 ### SIL-B55 The summary names each report sent at the exit
 
-WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record `sent`, one entry for each report it sent at this exit, in the order it sent them, each with the kind, repository, issue number and link that [LFS-B16](loop-filing-state.spec.md) keeps, and an empty `sent` when it sent none.
+WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record `sent`, one entry for each report it sent at this exit, a trial's result comment included, in the order it sent them, each with the kind, repository, issue number and link that [LFS-B16](loop-filing-state.spec.md) keeps, and an empty `sent` when it sent none.
 
 - GIVEN a child that opens one issue and comments on one open issue WHEN it ends THEN `sent` holds two entries in that order, a `new issue` and a `comment`, each with its repository, issue number and link
 - GIVEN a child that sends a create that waited since an earlier exit WHEN it ends THEN `sent` holds that report
@@ -100,11 +101,12 @@ WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record
 
 ### SIL-B57 The summary of an exit that sent to another repository holds the notice
 
-WHEN the loop child has sent a report to a repository other than the run's own THE loop child SHALL write in its `loop_summary` record `notice`: what a report holds ([SEC-B9](security.spec.md)), the repositories the reports went to, that the code-host account signed in on the machine authors each issue or comment, the verb that lists reports and how to turn reporting off or keep it from publishing: `--dry-run`, `loop_dry_run`, `TEMPERGRAPH_AUTONOMY=record` and `TEMPERGRAPH_LOOP=off`.
+WHEN the loop child has sent a report to a repository other than the run's own THE loop child SHALL write in its `loop_summary` record `notice`: what a report holds ([SEC-B9](security.spec.md)), the repositories the reports went to, that the code-host account signed in on the machine authors each issue or comment, the verb that lists reports and how to turn reporting off or keep it from publishing with the switches the engine has: `--dry-run`, `loop_dry_run`, `TEMPERGRAPH_AUTONOMY=record`, `TEMPERGRAPH_LOOP=off` and `loop_autonomy` at `record`.
 
 - GIVEN two exits that each send one report to another repository WHEN both loop children have ended THEN the summary of each holds `notice`, so the notice is given twice and not once for the machine
 - GIVEN an exit whose reports all go to the repository the run worked in, and an exit that sends none WHEN each child ends THEN its summary holds no `notice`
 - GIVEN a run whose repository cannot be read WHEN its child sends a report THEN the report counts as sent to another repository and the summary holds `notice`
+- GIVEN a ticket that names no repository of the run, written by an earlier engine WHEN its child sends a report THEN the run's repository is read from the state root's checkout, whatever directory the child runs in
 
 ### SIL-B58 The notice never holds up the loop
 
@@ -122,10 +124,11 @@ WHEN a notice is given THE loop child SHALL give the same words whichever kind o
 
 ### SIL-B60 The reports of the machine are listed
 
-WHEN `improve reports [--json] [--all-roots]` is given THE engine CLI SHALL list each report of the state root (of every state root in the machine index with `--all-roots`) once, newest first, with its state (`sent`, `waiting` or `withheld`), kind (`new issue` or `comment`), repository, cause and time, and its issue number and link when sent or its reason when withheld, in text or in one `--json` document holding the same facts.
+WHEN `improve reports [--json] [--all-roots]` is given THE engine CLI SHALL list each report of the state root (of every state root in the machine index with `--all-roots`) once, newest first by the time and not by its text, with its state (`sent`, `waiting` or `withheld`), kind (`new issue`, `comment` or `result comment`), repository, cause, unit, thread and time, and its issue number and link when sent or its reason when withheld, followed by the numbers sent, waiting and withheld, in text or in one `--json` document holding the same facts (`reports` and `counts`).
 
 - GIVEN a report sent at 10:00, one waiting since 09:00 and one withheld at 11:00 as `muted` ([LFS-B17](loop-filing-state.spec.md)) WHEN `improve reports` runs THEN it lists the withheld report, the sent one and the waiting one in that order, each with its state, kind, repository, cause and time, the sent one with its issue number and link and the withheld one with its reason
 - GIVEN a create that waited in the outbox at one exit and was sent at the next WHEN `improve reports` runs THEN it is listed once, as `sent`
+- GIVEN a report that a thread's loop log says was sent and that the ledger does not hold, as one sent before the ledger existed WHEN `improve reports` runs THEN it is listed as `sent` with its link, thread and time
 - GIVEN reports in two state roots of the machine index ([CST-B8](central-run-stats.spec.md)) WHEN `improve reports --all-roots` runs THEN it lists the reports of both roots in one newest-first list, and without the option it lists those of the current root only
 
 ### SIL-B61 The listing of reports writes nothing
@@ -146,8 +149,23 @@ WHEN `attention` prints the loop summary of an exit THE engine CLI SHALL add to 
 WHEN `run`, `resume` or `rerun` ends in a final exit ([SIL-B9](self-improvement.spec.md)) whose loop ran inline in the command's own process ([SIL-B1](self-improvement.spec.md)) THE engine CLI SHALL print on standard error, after the outcome line, each report that loop sent with its kind, repository, issue number and link, the numbers waiting and withheld and the notice when the exit's summary holds one, in the words of SIL-B60, and in `--json` as `loop`.
 
 - GIVEN `TEMPERGRAPH_LOOP=inline` and a loop that sent a new issue and a comment to another repository and left one report waiting WHEN `run` ends in a final exit THEN standard error holds, after the outcome line, the two reports with their links, 1 waiting, 0 withheld and the notice, and `--json` holds `loop` with `sent`, `waiting`, `withheld` and `notice`
-- GIVEN a loop started detached, as it is by default, that has not ended when `resume` prints its outcome WHEN the output is printed THEN it names no report of that exit and `--json` holds no `loop`, and `attention`, `status <thread> --detail` and `improve reports` name the reports once the loop child has ended (SIL-B62, SIL-B60)
+- GIVEN a loop started detached, as it is by default, that has not ended when `resume` prints its outcome WHEN the output is printed THEN it names no report of that exit, because none is sent yet, and says what SIL-B64 states
 - GIVEN `TEMPERGRAPH_LOOP=inline` and a loop that sent nothing and found nothing waiting or withheld WHEN `rerun` ends in a final exit THEN the output holds no line about reports and `--json` holds no `loop`
+
+### SIL-B64 The output of a final exit says that the loop files after it
+
+WHEN `run`, `resume` or `rerun` ends in a final exit ([SIL-B9](self-improvement.spec.md)) that handed the loop a ticket whose `filing` is `file` ([LFS-B5](loop-filing-state.spec.md)) and whose loop child ends after the command has printed THE engine CLI SHALL print on standard error, after the outcome line, one line saying that the improvement loop runs after this exit, that unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`) it may file reports to the named repositories from the code-host account signed in on the machine, and that `improve reports` lists what was filed, and SHALL hold the same in `--json` as `loop` with `after_exit` `true`, `repositories` and `notice`, with no wait for input and no change to the exit when the line cannot be made or printed.
+
+- GIVEN a loop started detached, as it is by default WHEN `resume` ends in a final exit that files THEN standard error holds the line once, naming the engine's repository and the workflow's issue repository, and `--json` holds `loop` with `after_exit`, `repositories` and `notice`
+- GIVEN an exit that is a dry run, an exit held at the level `record`, a process with `TEMPERGRAPH_LOOP=off` and a pause WHEN each prints its output THEN none holds the line and `--json` holds no `loop`
+- GIVEN a line that cannot be made WHEN the exit prints THEN the outcome line and the exit code are those the run had
+
+### SIL-B65 `status` names the reports of a thread's newest exit
+
+WHEN `status` shows the row of a thread whose loop child has ended THE engine CLI SHALL hold in the row `reports`, with `sent`, each report of the newest `loop_summary` with its kind, repository, issue number and link, and the numbers `waiting` and `withheld` (SIL-B55, SIL-B56).
+
+- GIVEN a thread whose detached loop child sent one new issue after the exit printed WHEN `status <thread>`, `attention` and `improve reports` run THEN each names that report with its link, and the three agree on 0 waiting and 0 withheld
+- GIVEN a thread with no loop child WHEN `status` shows its row THEN the row holds no `reports`
 
 ## Acceptance criteria
 
@@ -161,8 +179,11 @@ WHEN `run`, `resume` or `rerun` ends in a final exit ([SIL-B9](self-improvement.
 - SIL-AC67 (SIL-B57): Two fixture exits that each send one report to another repository leave two `loop_summary` records that each hold `notice` naming the repository, the signed-in account, the verb `improve reports` and the switches `--dry-run`, `loop_dry_run`, `TEMPERGRAPH_AUTONOMY=record` and `TEMPERGRAPH_LOOP=off`, a fixture exit that sends only to the run's own repository or sends nothing leaves none, a run whose repository cannot be read gets the notice, and `status <thread> --detail` shows it in its `loop` block
 - SIL-AC68 (SIL-B58): A fixture loop child with standard input closed, and one whose loop log cannot be written, each send a report to another repository against a memory code host, end with no wait for input, leave the report on the host and leave the thread's exit code as it was
 - SIL-AC69 (SIL-B59): Fixture threads started by a person, an agent, a pipeline job and a caller of kind `unknown`, each sending to the same other repository, leave equal `notice` values
-- SIL-AC70 (SIL-B60): `improve reports` on a fixture state root that holds a sent, a waiting and a withheld report prints them newest first, in text and in `--json` with the same facts, lists a report that waited and was then sent once, and with `--all-roots` lists the reports of every root of a fixture machine index
+- SIL-AC70 (SIL-B60): `improve reports` on a fixture state root that holds a sent, a waiting and a withheld report prints them newest first by the time, in text and in `--json` with the same facts, lists the reports of real fixture exits with their unit and thread and with `counts` equal to the newest summary's `waiting`, lists a report that waited and was then sent once, lists a send that only a loop log holds, and with `--all-roots` lists the reports of every root of a fixture machine index
 - SIL-AC71 (SIL-B61): `improve reports`, in both forms, on a fixture state root against a code host that records every request, leaves the state root's hash unchanged and sends the host no request
 - SIL-AC72 (SIL-B62): After a fixture loop child has ended having sent two reports to another repository and left one waiting, `attention` shows both reports with their links, 1 waiting, 0 withheld and the notice, carries `sent`, `waiting`, `withheld` and `notice` in its `loop[]` entry with `--json`, and leaves the state root unchanged
 - SIL-AC73 (SIL-B63): A fixture `run`, `resume` and `rerun` with `TEMPERGRAPH_LOOP=inline` that each end in a final exit whose loop sent two reports to another repository and left one waiting print, after the outcome line, each report with its link, `1 waiting, 0 withheld` and the notice, and hold them as `loop` with `--json`
-- SIL-AC74 (SIL-B63): A fixture `run` whose loop was started detached and has not ended when the command prints, and a fixture `resume` with `TEMPERGRAPH_LOOP=inline` whose loop sent nothing and left nothing waiting or withheld, print no line about reports, hold no `loop` with `--json` and exit with the code the run had
+- SIL-AC74 (SIL-B63): A fixture `resume` with `TEMPERGRAPH_LOOP=inline` whose loop sent nothing and left nothing waiting or withheld, and one whose only summary is of an earlier exit, print no line about reports, hold no `loop` with `--json` and exit with the code the run had
+- SIL-AC75 (SIL-B64): A fixture `run` paused and resumed to a final exit that files, with the loop detached by default, prints the one line once on standard error after the outcome line, in the text form and with `--json`, naming the repositories, the signed-in account, `--dry-run`, `TEMPERGRAPH_LOOP=off` and `improve reports`, holds `loop` with `after_exit`, `repositories` and `notice`, prints none at the pause, and exits with the run's code when the line cannot be made
+- SIL-AC76 (SIL-B64): The same fixture thread ended with `--dry-run`, with a declared `loop_dry_run`, with `loop_dry_run` or `loop_autonomy` at `record` in a settings file, with `TEMPERGRAPH_AUTONOMY=record`, with a declared level `record` and with `TEMPERGRAPH_LOOP=off` prints no such line and holds no `loop`
+- SIL-AC77 (SIL-B65, SIL-B62, SIL-B60): After the detached loop child of a fixture exit has sent one new issue to another repository against a memory code host, `status <thread>` holds `reports` with that report and its link, `attention` shows the report, `0 waiting, 0 withheld` and the notice, and `improve reports` lists it with its thread and equal `counts`

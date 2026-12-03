@@ -449,7 +449,7 @@ def test_sil_ac74_a_command_in_the_default_mode_names_no_report_and_the_reads_sh
     monkeypatch.setattr(child, "drain", lambda **_: [])
     ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
     code, doc, err = cli(repo, ex, "run", "demo", "notes", "--task-id", "D-1", "--json")
-    assert code == 0 and "loop" not in doc and "waiting" not in err and "x.test" not in err
+    assert code == 0 and "sent" not in (doc.get("loop") or {}) and "waiting" not in err and "x.test" not in err
     append_jsonl(run_dir(state_root_path(repo), "demo", "D-1") / "loop.jsonl", {
         "ts": "2999-01-01T00:00:00Z", "kind": "loop_summary", "thread": "demo/D-1", "recorded": 0, "filed": 1,
         "top": [], "review_failed": {}, "sent": sent, "waiting": 0, "withheld": 0})

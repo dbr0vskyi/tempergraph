@@ -39,10 +39,23 @@ NOTICE = (
     "finding, as the filing's checks show them. The issue or comment is authored by the code-host account signed in "
     "on this machine. `tempergraph improve reports` lists the reports of this checkout's state root that were sent, "
     "kept waiting or withheld, and `--all-roots` those of every state root on this machine. "
-    "To stop reports: `--dry-run` on one run, `loop_dry_run` in the settings for a workflow, "
-    "`TEMPERGRAPH_AUTONOMY=record` in the environment of one run, `TEMPERGRAPH_LOOP=off` for the loop of one "
-    "process, or `loop_autonomy` at `record` for a whole machine."
+    "To stop reports: `--dry-run` on one run, `loop_dry_run` in a workflow's definition or a settings file, "
+    "`TEMPERGRAPH_AUTONOMY=record` or `TEMPERGRAPH_LOOP=off` in the environment of the processes that end runs, or "
+    "the run setting `loop_autonomy` at `record` in a settings file."
 )
+
+
+EXIT_LINE = (
+    "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file "
+    "reports to {repositories} from the code-host account signed in on this machine; `tempergraph improve reports` "
+    "lists what was filed."
+)
+
+
+def exit_line(repos: Sequence[str]) -> str:
+    """The one line of SIL-B64 for a final exit whose loop files after the exit has printed: the notice a person
+    reads at the exit, naming the repositories a report may go to, the account, two switches and the listing verb."""
+    return EXIT_LINE.format(repositories=", ".join(sorted({str(r) for r in repos if r})) or "the workflow's tracker")
 
 
 def notice(repos: Sequence[str]) -> str:

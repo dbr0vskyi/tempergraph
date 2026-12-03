@@ -7,6 +7,7 @@ Exit codes are the caller contract (CON-B12, CON-B13, ADR `exit-codes-as-caller-
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import json
 import logging
@@ -584,8 +585,20 @@ def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
            "message": out.message, "payload": out.payload, "refusals": out.refusals, "warnings": out.warnings,
            "next": after}
     loop = _loop_exit(env, out, since)
+    later: str | None = None
     if loop is not None:
         doc["loop"] = loop
+    else:  # SIL-B64: the loop files after this exit has printed; one line says so, and where a report may go
+        try:
+            handed = getattr(out, "loop_after", None)
+            if handed:
+                from tempergraph.improve import reports
+
+                later = reports.exit_line(handed.get("repositories") or [])
+                doc["loop"] = {"after_exit": True, "repositories": list(handed.get("repositories") or []),
+                               "notice": later}
+        except Exception:  # noqa: BLE001 - the exit's own result stands
+            later = None
     if as_json:
         _emit(env, doc)
     line = out.message or out.reason or ExitCode(out.exit_code).name.lower()
@@ -598,6 +611,9 @@ def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
         env.err.write(f"  {loop['waiting']} waiting, {loop['withheld']} withheld\n")
         if loop.get("notice"):
             env.err.write(f"  {loop['notice']}\n")
+    if later:
+        with contextlib.suppress(Exception):  # SIL-B58: a line that cannot be printed never changes the exit
+            env.err.write(f"  {later}\n")
     if out.payload and out.payload.get("resume"):
         env.err.write(f"  {out.payload['resume']}\n")
     for i, cmd in enumerate(after):  # CLI-B27

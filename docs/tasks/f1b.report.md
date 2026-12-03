@@ -94,3 +94,14 @@ Searched the spec folder for `loop_summary`, `improve outbox send`, `improve rep
 - `run-detail-document.spec.md` (the `loop` member of the detail document) and `self-improvement.spec.md` (the records the loop child writes): read in full after the search cut the lines off. The first takes the thread's newest `loop_summary` record as it is and the second lists `loop_summary` among the records written, so the new members break neither, and the plan's note that `observe/detail.py` passes the newest summary through and needs no row holds.
 
 No spec is found false by this change, and no spec was edited.
+
+## Landing (operator's amendment and the landing review)
+
+The run was stopped at its seventh independent review: criterion 3 as written ("the exit output of a final exit names each report sent at that exit") cannot be met in the normal mode, where the loop child files after the exit has printed. The landing amends it and the change follows the amended wording:
+
+- Criterion 3, amended: the exit output of a final exit that files says in one line that the improvement loop runs after this exit, that it may file reports from the account signed in on the machine to the named repositories unless turned off, and names `improve reports` (SIL-B64); `attention`, `status <thread>` and `improve reports` name each report sent, with its link, and the numbers waiting and withheld (SIL-B62, SIL-B65, SIL-B60); with the loop inline the exit names them itself (SIL-B63).
+- Criterion 1, amended by the operator: the modes `on`, `review` and `off` (request `f1a`) are not on this base, so the notice names the switches the engine has today (`--dry-run`, `loop_dry_run`, `TEMPERGRAPH_AUTONOMY=record`, `TEMPERGRAPH_LOOP=off`, `loop_autonomy`); `f1a` updates the wording when it lands.
+
+Fixed at the landing, each with a test that fails without it: the listing orders by the parsed time and a filing writes one form of it; a dry run records `muted` and the ledger reads it; a ticket with no `own_repository` reads the run's repository from the state root's checkout; a trial's result comment is a report (kind `result comment`); each row holds its unit and thread and the listing ends with its numbers; a send that only a loop log holds is listed; the exit line.
+
+Left: the loop's draft pull request (`improve/proposals.py`, `open_pr`) and an entry that reopens an issue (`improve/filing.py`, `_deliver`) are written from the same account and are no report in the ledger; the exit line names the engine's repository and the workflow's issue repository and not a child workflow's.
