@@ -93,7 +93,7 @@ Order: first in slot 1, before `f1a`.
 
 ## Draft of the record (owner's wording to be kept)
 
-File: `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` (10,070 bytes; the rule's lead is at 10,240, so 170 bytes are free). Index row: status `proposed` until the merge; the rule counts it as accepted from then. The hand-over's rows it states: "Loop reporting" (2026-12-02), D2 ("keep everywhere"), D3 ("both"), D4 (enabled now), D5 ("notice every time, non blocking always"), D9 and D10 (what is filed), D11 ("do not set cap."), D13 ("shorter line").
+File: `plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md` (10,038 bytes; the rule's lead is at 10,240, so 202 bytes are free). Index row: status `proposed` until the merge; the rule counts it as accepted from then. The hand-over's rows it states: "Loop reporting" (2026-12-02), D2 ("keep everywhere"), D3 ("both"), D4 (enabled now), D5 ("notice every time, non blocking always"), D9 and D10 (what is filed), D11 ("do not set cap."), D13 ("shorter line").
 
 Everything from the next line to the end of this file is the record.
 
