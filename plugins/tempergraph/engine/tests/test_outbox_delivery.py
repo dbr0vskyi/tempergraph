@@ -6,9 +6,11 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.executors.standins import standin
 from tempergraph.improve import child, filing
-from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.codehost import CodeHostError, MemoryCodeHost
 from tempergraph.improve.filing import Outbox, decide
 
 from .test_filing import NOW, friction
@@ -315,3 +317,90 @@ def test_delivery_changes_nothing_else_of_an_old_entry(tmp_path: Path) -> None: 
     filing.file([], host, box, now=NOW)
     assert host.issues[0]["labels"] == ["tempergraph-loop", "bug", "side:workflow", "machine-filed"]
     assert host.issues[0]["body"] == LINE + "\n" + p["body"]
+
+
+@pytest.mark.parametrize("cause", ["unknown_tool_name:my tool", "unknown_tool_name:a@b"])
+def test_an_old_create_shows_a_cause_detail_that_is_no_id_as_redacted(tmp_path: Path, cause: str) -> None:
+    # LIT-AC3, AC 1
+    d = decision()
+    host = MemoryCodeHost()
+    old = create_entry(d)
+    old["title"] = f"[loop] demo: {cause}"
+    Outbox.at(tmp_path).add(old)
+    filing.file([], host, Outbox.at(tmp_path), now=NOW)
+    assert host.issues[0]["title"] == "[loop] demo: unknown_tool_name:redacted"
+    old["title"] = f"[loop] de@mo: {cause}"  # a workflow that holds `@` is left out
+    box, host2 = Outbox.at(tmp_path / "second"), MemoryCodeHost()
+    box.add(old)
+    filing.file([], host2, box, now=NOW)
+    assert host2.issues[0]["title"] == "[loop] unknown_tool_name:redacted"
+
+
+def test_a_cause_read_back_from_an_old_title_shows_as_redacted_in_the_bound_comment(tmp_path: Path) -> None:
+    # LIT-AC3, BND-AC10, AC 1
+    from .test_cause_bindings_outbox import waiting
+
+    host, box, then, _ = waiting(tmp_path, [("person", "Duplicate of #1")], strip=True)
+    (entry,) = box.take()
+    entry["title"] = "[loop] de@mo: retry_burst:a tool"
+    box.add(entry)
+    filing.file([], host, box, now=then)
+    (comment,) = host.comments
+    assert "`retry_burst:redacted`" in comment["body"] and "a tool" not in comment["body"]
+    assert "@" not in comment["body"]
+
+
+def _stored_texts(box: Outbox) -> list[str]:
+    return [str(e.get("body") or "") + "\n" + str(e.get("comment") or "") for e in box.entries()]
+
+
+def test_an_entry_kept_for_the_cap_by_a_by_hand_send_never_says_a_person_confirmed_it(tmp_path: Path) -> None:
+    # LIT-AC5, AC 2
+    host = MemoryCodeHost(clock=lambda: NOW)
+    box = Outbox.at(tmp_path)
+    for i in range(3):
+        box.add(create_entry(decide(friction(cause=f"cause_{i}", fingerprint=f"{i:016x}"), [], REPO)))
+    res = filing.file([], host, box, issue_cap=1, now=NOW, confirmation="by hand")
+    assert [r["op"] for r in res].count("redelivered") == 1 and [r["op"] for r in res].count("capped") == 2
+    assert host.issues[0]["body"].startswith(SENT + "\n")
+    kept = _stored_texts(box)
+    assert len(kept) == 2 and all("after a confirmation" not in t and LINE in t for t in kept)
+    filing.file([], host, box, issue_cap=3, now=NOW)  # the loop's own filing sends them later
+    later = [i["body"] for i in host.issues[1:]]
+    assert len(later) == 2 and all(b.startswith(LINE + "\n") and "after a confirmation" not in b for b in later)
+
+
+class _Refusing(MemoryCodeHost):
+    refuse = False
+
+    def create(self, repo: str, title: str, body: str, labels: list[str]) -> str:
+        if self.refuse:
+            raise CodeHostError("refused")
+        return super().create(repo, title, body, labels)
+
+    def comment(self, repo: str, number: int, body: str) -> str:
+        if self.refuse:
+            raise CodeHostError("refused")
+        return super().comment(repo, number, body)
+
+
+def test_an_entry_put_back_after_a_refused_by_hand_send_never_says_a_person_confirmed_it(tmp_path: Path) -> None:
+    # LIT-AC5, AC 2
+    host = _Refusing(clock=lambda: NOW)
+    d = decision()
+    other = decide(friction(cause="cause_x", fingerprint="f" * 16), [], REPO)
+    open_issue(host, filing.body(d))
+    box = Outbox.at(tmp_path)
+    to_comment = create_entry(d)  # becomes a comment on the open issue
+    to_comment["comment"] = filing.comment_body([d])
+    box.add(to_comment)
+    box.add(create_entry(other))  # a create
+    box.add({"op": "comment", "repo": REPO, "number": 1, "body": LINE + "\nnote"})  # a queued comment
+    host.refuse = True
+    filing.file([], host, box, now=NOW, confirmation="by hand")
+    assert len(box.entries()) == 3 and not host.comments and len(host.issues) == 1
+    assert all("after a confirmation" not in t and LINE in t for t in _stored_texts(box))
+    host.refuse = False
+    filing.file([], host, box, now=NOW)  # the loop's own filing sends them later
+    sent = [c["body"] for c in host.comments] + [i["body"] for i in host.issues[1:]]
+    assert len(sent) == 3 and all(t.startswith(LINE + "\n") and "after a confirmation" not in t for t in sent)

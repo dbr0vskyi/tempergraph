@@ -23,7 +23,7 @@ from typing import Any
 
 from tempergraph.improve import bindings, causes, params, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
-from tempergraph.improve.loop_text import first_line
+from tempergraph.improve.loop_text import first_line, place_line
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
 MACHINE_LABEL = "machine-filed"  # ISS-B1: every new issue carries it beside `tempergraph-loop`
@@ -748,9 +748,11 @@ def _queue_order(p: Mapping[str, Any]) -> tuple[int, datetime]:
 
 def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: CodeHost, outbox: Outbox,
                    results: list[dict[str, Any]], comments_today: Mapping[tuple[str, int], int] | None,
-                   sent_now: dict[tuple[str, int], int], confirmation: str | None = None) -> None:
+                   sent_now: dict[tuple[str, int], int], confirmation: str | None = None,
+                   queued_title: str | None = None) -> None:
     """BND-B11: a waiting create of a bound cause is one comment on the open target within the day bound (BND-B3);
-    its opening sentence is built from the payload, or from its title and `Seen again` line when it lacks the fields."""
+    its opening sentence is built from the payload, or from its title (as queued) and `Seen again` line when it lacks
+    the fields; every value of it passes the checks of LIT-B2 and LIT-B3."""
     repo = str(p.get("repo"))
     fp = p.get("fingerprint")
     ident = (repo, int(got.number or 0))
@@ -759,14 +761,14 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
         results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
         return
     comment = _with_line(str(p.get("comment") or "**Seen again**"), confirmation)
-    m = re.match(r"\[loop\] (.*?): (.*)$", str(p.get("title") or ""))
-    workflow = str(p.get("workflow") or (m.group(1) if m else ""))
-    cause = str(p.get("cause") or (m.group(2) if m else ""))
+    m = re.match(r"\[loop\] (.*?): (.*)$", str(queued_title if queued_title is not None else p.get("title") or ""))
+    workflow = _noat(p.get("workflow") or (m.group(1) if m else ""))  # LIT-B2, LIT-B3: checked like a new write's
+    cause = _cause_shown(p.get("cause") or (m.group(2) if m else ""))
     units = p.get("units")
     if not isinstance(units, list):
         seen = re.search(r"\*\*Seen again\*\*: .*? at (.*)\.$", comment, re.MULTILINE)
         units = re.findall(r"`([^`]+)`", seen.group(1)) if seen else []
-    sentence = bindings.opening_sentence(workflow, cause, [str(u) for u in units], source)
+    sentence = bindings.opening_sentence(workflow, cause, [u for u in (_noat(u) for u in units) if u], source)
     line, rest = comment.split("\n", 1) if "\n" in comment else (comment, "")  # LIT-B1: the line, then the sentence
     c = {"op": "comment", "repo": repo, "number": ident[1], "fingerprint": fp,
          "body": line + "\n" + sentence + ("\n" + rest if rest else ""), "queued_at": p.get("queued_at")}
@@ -782,20 +784,25 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
 def _with_line(text: str, confirmation: str | None = None) -> str:
     """LIT-B1, LIT-B2: the text with no `@` and the visible line first (added when missing). With a confirmation a
     line already first is replaced by the confirmed one; with none it is kept as it is."""
-    text = text.replace("@", "")
-    line = first_line(confirmation)
-    fixed = (first_line(), first_line("confirmed"))
-    for held in fixed:
-        if text == held or text.startswith(held + "\n"):
-            return line + text[len(held):] if confirmation else text
-    return line + "\n" + text
+    return place_line(text.replace("@", ""), confirmation)
+
+
+def _old_title(title: str) -> str:
+    """LIT-B2, LIT-B3: the title of an entry queued before the checks: its workflow left out when it holds `@` and its
+    cause as a title shows it."""
+    m = re.match(r"\[loop\] (.*?): (.*)$", title)
+    cause = _cause_shown(m.group(2) if m else title[len("[loop] "):]) if title.startswith("[loop] ") else ""
+    if not cause:  # no cause to show (or no loop title): the title as it is, without the character
+        return title.replace("@", "")
+    workflow = _noat(m.group(1)) if m else ""
+    return f"[loop] {workflow}: {cause}" if workflow else f"[loop] {cause}"
 
 
 def _current(p: dict[str, Any], confirmation: str | None = None) -> dict[str, Any]:
     """LIT-B1, LIT-B2, ISS-B1: a create queued before the line, the label and the check on `@` existed is brought to
     them when it is delivered; nothing else of the entry changes."""
     q = dict(p)
-    q["title"] = str(p.get("title") or "").replace("@", "")
+    q["title"] = _old_title(str(p.get("title") or ""))
     q["body"] = _with_line(str(p.get("body") or ""), confirmation)
     q["comment"] = _with_line(str(p.get("comment") or "\n".join(
         ln for ln in str(p.get("body") or "").splitlines()
@@ -827,7 +834,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         results.append({"op": "outbox_dropped", "reason": "expired", "entry_kind": p.get("op"), "repo": repo, **who})
         return
     if p.get("op") == "create":
-        p = _current(p, confirmation)
+        queued_title = str(p.get("title") or "")
+        p = _current(p)  # LIT-B1: a confirmation is put in only the text that is sent, never in an entry that stays
         lines = [ln for ln in str(p.get("body") or "").splitlines()
                  if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")]
         if (repo, "open") not in listed:
@@ -843,7 +851,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                         params.value("seen_again.max_per_issue_per_day")):
                     results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
                     return
-                text = str(p.get("comment") or "\n".join([*lines, "", "**Seen again**"]))
+                text = _with_line(str(p.get("comment") or "\n".join([*lines, "", "**Seen again**"])), confirmation)
                 c = {"op": "comment", "repo": repo, "number": ident[1], "fingerprint": fp, "body": text,
                      "queued_at": p.get("queued_at")}
                 try:
@@ -873,7 +881,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                                         "target": int(got.number or 0)})
                     if str(got.issue.get("state") or "") == "open":
                         _comment_bound(p, got, int(last["number"]), host, outbox, results, comments_today, sent_now,
-                                       confirmation)
+                                       confirmation, queued_title)
                         return
                     last = got.issue  # BND-B5: the closed target decides as a closed loop issue does
             if (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
@@ -884,16 +892,17 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         if today is None or today >= issue_cap:
             _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
             return
-    if confirmation and p.get("op") == "comment":  # LIT-B1: a queued comment sent by hand says so
-        p = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}
+    sent = p
+    if confirmation and p.get("op") in ("create", "comment"):  # LIT-B1: a write sent by hand says so
+        sent = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}
     try:
-        url = _deliver(host, p)
+        url = _deliver(host, sent)
     except CodeHostError:
-        outbox.add({k: v for k, v in p.items() if k != "capped"})
+        outbox.add({k: v for k, v in p.items() if k != "capped"})  # the entry as it was: no confirmation in it
         return
     if p.get("op") == "create":
         counts[repo] = counts.get(repo, 0) + 1
-    _refresh(listed, repo, p, url)
+    _refresh(listed, repo, sent, url)
     results.append({"op": "redelivered", "url": url, "fingerprint": p.get("fingerprint")})
 
 
