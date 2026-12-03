@@ -3,8 +3,8 @@
 A child started here outlives its parent in its own session, with stdin, stdout and stderr closed, so a slow
 share or a hung network never delays the process that started it. Release 1 starts two children: the stats
 flusher at `run_exit` (CST-B10, CST-B12, CST-B13) and the self-improvement loop after a final exit (SIL-B1); release 2 adds
-the lifecycle hook runner (HOK-B1 to HOK-B6). The schedule
-tick's `run` and `orchestrate start` join this site later.
+the lifecycle hook runner (HOK-B1 to HOK-B6). A detached `run` or `resume` starts
+`tempergraph.cli.detached <ticket id>` (DTR-B7). The schedule tick's `run` and `orchestrate start` join this site later.
 """
 
 from __future__ import annotations
@@ -22,6 +22,7 @@ DETACHED = {"tempergraph.observe.sinks": (("flush",),), "tempergraph.improve.chi
             "tempergraph.observe.hooks": (("drain",),)}
 CHECKED = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._@:/-]{0,200}$")  # a workflow name, a fire id, a task id: never a person's text
 LOOP_WORDS = (("schedule", "loop"),)
+DETACHED_RUN = "tempergraph.cli.detached"  # the process of a detached `run` or `resume`; its one word is a ticket id
 
 
 def _spawn(argv: list[str], env: Mapping[str, str], cwd: Path | None = None) -> bool:
@@ -56,6 +57,16 @@ def start_run(words: tuple[str, ...], home: Path, *, env: Mapping[str, str] | No
         return False
     return _spawn([sys.executable, "-m", "tempergraph", *words], {**os.environ, "TEMPERGRAPH_HOME": str(home), **(env or {})},
                   cwd)
+
+
+def start_detached(ticket_id: str, home: Path, *, cwd: Path) -> bool:
+    """A detached `run` or `resume` (DTR-B7): `python -m tempergraph.cli.detached <ticket id>`.
+
+    The one word is a checked id; everything a person wrote is in the ticket the process reads (SEC-B5, SEC-B6). The
+    process starts in `cwd`, the caller's working directory, with the whole environment of this process."""
+    if not CHECKED.match(ticket_id):
+        return False
+    return _spawn([sys.executable, "-m", DETACHED_RUN, ticket_id], {**os.environ, "TEMPERGRAPH_HOME": str(home)}, cwd)
 
 
 def start_loop(home: Path, shim: Path | None = None) -> bool:
