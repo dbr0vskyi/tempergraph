@@ -1,5 +1,7 @@
 # A relayed decision counts as a person's only with turn evidence from the host
 
+Replaced by [`a-decision-given-through-an-interface-made-for-people-is-a-persons`](a-decision-given-through-an-interface-made-for-people-is-a-persons.adr.md), which restates this record's rule for a relayed decision unchanged and adds the interface case. This record stays as it was accepted and holds the reasons.
+
 | | |
 |---|---|
 | Status | proposed |
