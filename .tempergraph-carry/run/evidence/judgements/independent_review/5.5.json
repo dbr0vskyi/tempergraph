@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 5,
+  "attempt": 5,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Blocking finding, findings.md:3: 1. `plugins/tempergraph/engine/src/tempergraph/improve/reports.py:165` blocking: `record_filing` infers whether a dry run kept drafts from the results (`drafts = any(\"draft\" in r ...)`), and `improve/child.py:620` does not pass `drafts`. A dry run whose only would-be report is a cause that a closed issue mutes (`would_file` with no draft, `filing.py` `_dry_…",
+      "fix": "Code step: have child.py:620 pass drafts explicitly to record_filing for dry runs, and add a test where the only would-be report is a muted cause."
+    }
+  ]
+}

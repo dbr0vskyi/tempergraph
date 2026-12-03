@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 6,
+  "attempt": 6,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: One finding is marked blocking. Finding 1, `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py:184`, reads: at autonomy `trial` the loop child posts a result comment through `trl.comment_result` on the issues of a cluster, which can be in another repository (`trials.py:474-497`, which also queues the comment in the outbox when the host refuses). No path of this change touches i…",
+      "fix": "Plan step: cover the trial result comment (`trl.comment_result`) in the report record, the notice, the `sent` count and the listing."
+    }
+  ]
+}
