@@ -1,5 +1,25 @@
 # Order of the next runs
 
+## Two slots (owner, 2026-12-03, night; holds over the sections below)
+
+- Slot 1: the queue as ordered below.
+- Slot 2: first, open issues the loop filed itself that graded actionable, and what blocks the loop from fixing them (the `m*` requests); it falls back to the queue when none is ready.
+- A fix of a machine-filed issue is followed by a recurrence check over the next runs (until `m5` lands: counted by the orchestrator from the cluster's records and stated on the issue).
+- Code and outcome gates still run one at a time on this machine: slot 2's run is started so its suite does not overlap slot 1's.
+
+Order of slot 2: `m1-output-over-cap` → `m3-proposal-judge-reads` → `m2-phase-row-back-to-plan` → `m4-block-cleared-by-retry` → `m5-cause-rate-per-version` → `m6-proposer-inputs`.
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `m1-output-over-cap.md` | #391 (part of #382) | ready (drafted 2026-12-03) | 4 | `run/nodes.py`, `render/`: `i303`, `i295a`, `i295b`, `o1b`, `o1c`; the package's `__init__.py` and reading prompts: `r2`, `r4`, `r5`, `r6`, `i134j`, `i83b`, `i83c`, `m2`; may run beside `f1b`; expected lane quick if its sizes fit, else standard |
+| `m3-proposal-judge-reads.md` | #394 | ready (drafted 2026-12-03) | 4 | `improve/proposals.py`: `i283`, `i282`, `i228a`, `m6`; `cli/improve.py`: `f1b`, `f5`, `f4b`, `i295b`, `i296`, `i256`, `m5` (beside `f1b` only if the print of criterion 3 is left to the landing); expected lane standard |
+| `m2-phase-row-back-to-plan.md` | #392 (third group of #384; #203 item 3) | ready; open point for discovery: package only, or an engine change to MAP-B11 (then stop and ask the owner) | 5 | the package's `__init__.py`, `checks.py`, `judges/phase.md`, `phase-coding.spec.md`: `i325`, `i307b`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`, `m1`; expected lane standard |
+| `m4-block-cleared-by-retry.md` | #396 | ready under Q21: its result does not land before the owner answers | 4 | `improve/filing.py`, `improve/causes.py`, `improve/loop_summary.py`: `f1a`, `f2a`, `f5`, `f4b`, `f2b`, `i196c`, `i210b`, `i255b`, `i228a`, `i-filing-cap`; may run beside `f1b`; expected lane standard |
+| `m5-cause-rate-per-version.md` | #395, slice 1 | ready (slice 2, the "stopped" comment and the hand merge: DRAFT inside the file, three open questions) | 4 | `cli/improve.py`, `improve/loop_report.py`: `f1b`, `f5`, `f4b`, `i295b`, `i296`, `i256`, `m3`; expected lane standard |
+| `m6-proposer-inputs.md` | #278 slice 2, #283 | DRAFT: a request of its own, or additions to `i283` and to the reading folder after `i301a` (recommended)? Not before `i301a` and `i283` merge | 4 | `i283`, `i282`, `i301a`, `i301b`, `i303`, `m3`; expected lane standard |
+
+With `f1b` live in slot 1 (`cli/improve.py`, `improve/child.py`): `m1` can start now; `m3` after `f1b` lands, or beside it without the print of its criterion 3.
+
 ## State on 2026-12-03, evening (this section holds where the ones below differ)
 
 - Stage 8 is merged: the owner merged #327 on 2026-12-03 (`main` `729263d1`; engine 0.10.0 and `temperspec-tgraph` 0.7.0 tagged). Loop filing is live for every temperspec run since the merge.

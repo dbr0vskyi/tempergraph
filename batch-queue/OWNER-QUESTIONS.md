@@ -121,6 +121,38 @@ Meanwhile: open.
 
 Answer:
 
+### Q21. A judge block that one retry clears: fault or the gate working? (#396, #372)
+
+The loop files `judge_blocked:<criterion>` as a named failing thing.
+On #384 the item's next judgement no longer blocks in 27 of 38 cases;
+on #382 in 32 of 34.
+
+- a. not filed (recommended; request `m4`): the loop files a judge
+  block that ends in a pause, repeats past the retry, or where the
+  judge said it could not read; the rest is counted as recovered.
+- b. filed as today.
+
+Meanwhile: filed.
+
+Answer:
+
+### Q22. How wide may a loop proposal be? (#397)
+
+Today: prompt, lessons, limits, model, tools, declared step files;
+judge brief, criterion and check.
+
+- a. flow changes (new unit, route, a step split into passes) and
+  artifact shapes next, in that order; a step together with its gate
+  after them; skills, lanes and dynamic adjustment after that
+  (recommended order).
+- b. another order, or a kind left out: name it.
+
+Confirm or reorder.
+
+Meanwhile: as today; no slice of #397 starts.
+
+Answer:
+
 ## B. Queue and cost
 
 ### Q8. #287 and #325

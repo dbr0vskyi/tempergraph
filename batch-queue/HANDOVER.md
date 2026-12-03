@@ -1,5 +1,22 @@
 # Hand-over: state on 2026-12-03, evening (read this section first; where it differs from the sections below, this one holds)
 
+## Two run slots (owner, 2026-12-03, night)
+
+Owner: the second run slot goes first to issues the loop reported itself, to test the self-improvement loop fully and to test that the issues being fixed do not occur again. Goal: a loop that needs no orchestration or babysitting and can improve any workflow, structure included (new units and lanes, adjustment, better prompts, prompts split into skills, judges that are robust and not narrow).
+
+- Slot 1: the queue as ordered (section "Order").
+- Slot 2: first, open issues the loop filed itself that graded actionable, and what blocks the loop from fixing them (the `m*` requests). It falls back to the queue when none of them is ready.
+- A fix of a machine-filed issue is followed by a recurrence check over the next runs that reach its unit (10 unless the request says otherwise). Until `m5` lands the orchestrator counts it from the cluster's run records and states it on the issue.
+- Code and outcome gates still run one run at a time on this machine: slot 2's run is started so that its suite does not overlap slot 1's.
+- Order of slot 2 now: `m1-output-over-cap` (#391) → `m3-proposal-judge-reads` (#394) → `m2-phase-row-back-to-plan` (#392) → `m4-block-cleared-by-retry` (#396, under Q21) → `m5-cause-rate-per-version` (#395, slice 1) → `m6-proposer-inputs` (draft; #278, #283).
+
+Where this comes from: the loop's second half was run on its own issues #384 and #382 on 2026-12-03 (engine 0.11.0; 6.11 USD: analyses 2.38 and 1.75, proposer runs 1.55 and 0.43) and produced no usable proposal.
+
+- Cause records `5b6668bc743f` (#384) and `460817b2afa4` (#382), both class `prompt`, confidence 0.5 and 0.55. Proposal `bb082eefa41a` refused `judge_not_met` (the proposal judge's reads were refused; the record keeps the verdict only); proposal `830062896004` refused `empty_patch` (the session ended on a connection error). Their worktrees `improve--bb082eefa41a` and `improve--830062896004` are left as they are, the first with its change staged.
+- A reading of the blocking judgements by hand gave three groups per issue (comments on #384 and #382). Filed from it: #391 (a value over its size is cut and nothing reads the note; 235 of 565 reading findings were over 1,500 characters), #392 (a phase item whose plan row is at fault has no route back), #393 (a judge that did not open its files is asked again on the engine's count; not queued), #394 (the proposal judge's reach and the refusal's reason), #395 (rate per version, the "stopped" comment, a hand merge), #396 (a block one retry clears is not filed), #397 (what a proposal can express: flow, artifact shape, a step with its gate; later skills, lanes, adjustment; not queued, Q22).
+- Evidence added to #283, #278 (sub-causes with shares; judgements in the reading folder), #282 (an infrastructure failure recorded as `empty_patch`), #180 (what a trial needs: 8 untied pairs, a base and a reviewer per case, labels for a judge-graded target), #372, #203, #204; rows for the track on #277.
+- Open owner questions from it: Q21 and Q22.
+
 ## Decided 2026-12-03
 
 The owner's words in substance; each is recorded as a comment "Owner decision of 2026-12-03" on its issue and written into the requests.
