@@ -165,3 +165,104 @@ temperspec/f1b: temperspec/f1b is waiting for a person
   tempergraph resume temperspec f1b --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/f1b --detail --unit independent_review
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/f1b",
+  "message": "temperspec/f1b is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "plan",
+    "item": null,
+    "reason": "retry_budget",
+    "artifacts": [
+      "complexity",
+      "plan"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-plan-form",
+        "text": "The plan has each section the plan rule requires, with the status `planned` and a completed mark only on a row that kept its mark through a trip back (KMK-B1 to KMK-B4), and every task row of a simple plan passes the row rules of PRW-B1 to PRW-B5",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-plan-trace",
+        "text": "Every acceptance criterion in the triage note is named by at least one plan requirement, and in a simple plan by a proof row with its test file and command",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-plan-links",
+        "text": "In a simple plan every task row names a requirement of the plan, every requirement is named by a row, and every document under Docs to update is the file of a docs row",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-plan-size",
+        "text": "The complexity value matches the plan's measured signs",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-plan-scope",
+        "text": "No requirement or task row says it does less than asked (a stub, a placeholder, for now, a later task)",
+        "severity": "warning"
+      },
+      {
+        "n": 6,
+        "id": "ts-plan-ruleread",
+        "text": "Each rule file the plan prompt names (plan.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-plan-commit",
+        "text": "Every file the plan step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-plan-spec",
+        "text": "No plan requirement contradicts a behaviour of a spec the plan references",
+        "severity": "blocker"
+      },
+      {
+        "n": 9,
+        "id": "ts-plan-reading",
+        "text": "The plan prompt tells the session to start from the hand-off's reading list and to open another file only for what the list does not answer",
+        "severity": "warning"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-plan-spec",
+        "place": "docs/plans/f1b.plan.md:52,72; plugins/tempergraph/docs/specs/local-observability-store.spec.md:39,148,150",
+        "problem": "PARTIAL: R1 to R12, R14 and R15 each follow from a behaviour: SIL-B55 to SIL-B63, LFS-B16, LFS-B17, ICAP-B14 and LOS-B7. R13 (plan line 52) requires `reports.jsonl` to be a shared file named by LOS-B7 and LOS-B19. The current spec text (local-observability-store.spec.md:148,150) says only `ledger.jsonl` etc. are written and that `ledger.jsonl` is the only top-level file that differs, and line 39 does not list `reports.jsonl`. The plan edits the spec itself in row 1.7, although its section 0 says no spec is edited.",
+        "fix": "Have discovery write `reports.jsonl` into LOS-B7 and LOS-B19 (and the LOS-B19 scenario) so R13 follows from a stated behaviour, or have the owner accept the plan editing the spec.",
+        "defect_in": "discovery"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:discovery",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--f1b",
+    "resume": "tempergraph resume temperspec f1b --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/f1b --detail --unit plan",
+    "tempergraph attention"
+  ]
+}
+temperspec/f1b: temperspec/f1b is waiting for a person
+  tempergraph resume temperspec f1b --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/f1b --detail --unit plan
+        tempergraph attention
