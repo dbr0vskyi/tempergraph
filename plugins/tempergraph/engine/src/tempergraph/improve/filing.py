@@ -297,13 +297,42 @@ def _judged(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, A
     return Decision(action="record", reason="below_count", candidate=c, counted=counts)
 
 
+REDACTED = "redacted"  # LIT-B3: the word shown for a cause detail that holds `@` or is no id
+
+
+def _noat(v: Any) -> str:
+    """LIT-B2: the value as text, or "" (left out) when it holds `@`."""
+    text = "" if v is None else str(v)
+    return "" if "@" in text else text
+
+
+def _cause_shown(cause: Any) -> str:
+    """LIT-B3: the cause as a title, summary or comment shows it: `<code>:redacted` when the detail holds `@` or is
+    no id; a cause with no `:` as it is. The fingerprint and the cause key read the cause as it is."""
+    text = "" if cause is None else str(cause)
+    code, sep, detail = text.partition(":")
+    if not sep:
+        return _noat(text)
+    if "@" in code:
+        return ""
+    return f"{code}:{detail if _ANSWERED_ID.match(detail) else REDACTED}"
+
+
 def title(f: Mapping[str, Any]) -> str:
-    """ISS-B7: the cause, not the unit: the issue holds the cause at every unit, listed in its body."""
-    return f"[loop] {f.get('workflow')}: {f.get('cause')}"[:200]
+    """ISS-B7: the cause, not the unit: the issue holds the cause at every unit, listed in its body. LIT-B2, LIT-B3:
+    a workflow name that holds `@` is left out and the cause detail is shown as the checked cause."""
+    workflow = _noat(f.get("workflow"))
+    return (f"[loop] {workflow}: {_cause_shown(f.get('cause'))}" if workflow
+            else f"[loop] {_cause_shown(f.get('cause'))}")[:200]
 
 
 def _unit(f: Mapping[str, Any]) -> str:
-    return f"{f['child']}/{f.get('unit') or '-'}" if f.get("child") else str(f.get("unit") or "-")
+    """The finding's unit as the loop writes it; "" (left out) when it holds `@`."""
+    return _noat(f"{f['child']}/{f.get('unit') or '-'}" if f.get("child") else str(f.get("unit") or "-"))
+
+
+def _units(ds: Sequence[Decision]) -> list[str]:
+    return [u for u in dict.fromkeys(_unit(x.candidate.finding) for x in ds) if u]
 
 
 def _context(ds: Sequence[Decision]) -> dict[str, Any]:
@@ -336,11 +365,11 @@ RUN_NAMES = (("thread", "Run"), ("started", "Segment started (UTC)"), ("exit_cod
 
 def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> list[str]:
     env = dict(ctx.get("environment") or {})
-    if f.get("workflow_version"):  # the finding's own workflow: a sub-workflow child's version, not its parent's
+    if _noat(f.get("workflow_version")):  # the finding's own workflow: a sub-workflow child's version, not its parent's
         if f.get("child") and env.get("workflow_version") not in (None, f["workflow_version"]):
             env["parent_version"] = env["workflow_version"]
         env["workflow_version"] = f["workflow_version"]
-    if f.get("executor_version"):
+    if _noat(f.get("executor_version")):
         env["executor_cli"] = sorted({*(env.get("executor_cli") or []), str(f["executor_version"])})
     return [f"- {name}: {_fmt(env[k])}" for k, name in ENV_NAMES if env.get(k) not in (None, "", [])]
 
@@ -353,9 +382,9 @@ def _run_rows(ctx: Mapping[str, Any]) -> list[str]:
 def _steps(ds: Sequence[Decision]) -> list[str]:
     """ISS-B8: what a person runs, on the machine that made the run, to see and repeat it."""
     f = ds[0].candidate.finding
-    thread = str(f.get("thread") or "")
-    wf = str(f.get("parent") or f.get("workflow") or "")
-    unit = str(f.get("unit") or "")
+    thread = _noat(f.get("thread") or "")
+    wf = _noat(f.get("parent") or f.get("workflow") or "")
+    unit = _noat(f.get("unit") or "")
     rows = ["On the machine that ran it (machine id above), in the repository the run worked in:", "",
             f"1. `tempergraph status {thread} --detail" + (f" --unit {unit}`" if unit else "`") + ": the run and the unit.",
             f"2. `tempergraph logs {thread} --kind run`: the run log the excerpt below comes from; "
@@ -378,16 +407,20 @@ def _log_rows(ctx: Mapping[str, Any]) -> list[str]:
 def _summary(ds: Sequence[Decision], regression_of: int | None) -> list[str]:
     d = ds[0]
     f = d.candidate.finding
-    units = list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))
-    summary = [f"**Cause** `{f.get('cause')}` ({f.get('class')}, side `{f.get('side')}`), lens {d.candidate.lens}.",
-               f"**Workflow** `{f.get('workflow')}`; " + ("unit " if len(units) == 1 else "units ")
+    units = _units(ds)
+    workflow = _noat(f.get("workflow"))
+    side = _noat(f.get("side"))
+    summary = [f"**Cause** `{_cause_shown(f.get('cause'))}` ({_noat(f.get('class'))}, side `{side}`), "
+               f"lens {d.candidate.lens}.",
+               (f"**Workflow** `{workflow}`; " if workflow else "") + ("unit " if len(units) == 1 else "units ")
                + ", ".join(f"`{u}`" for u in units) + "."]
     for x in ds:
         category = str(x.candidate.finding.get("review") or "").removeprefix("review:")
-        if category and category in x.candidate.review_categories:  # SRV-B7: the category code only, never a note
+        if category and category in x.candidate.review_categories and _unit(x.candidate.finding) \
+                and "@" not in category:  # SRV-B7: the category code only, never a note
             summary.append(f"A session review kept `review:{category}` on unit `{_unit(x.candidate.finding)}` "
                            "in this run.")
-    if f.get("child") and f.get("parent"):  # SWF-B9
+    if _noat(f.get("child")) and _noat(f.get("parent")):  # SWF-B9
         summary.append(f"**Parent** `{f.get('parent')}` ran this workflow as its sub-workflow unit `{f.get('child')}`.")
     if regression_of is not None:
         summary.append(f"Possible regression of #{int(regression_of)}: that issue was closed as completed and this "
@@ -399,14 +432,15 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
     rows = []
     for x in ds:
         f = x.candidate.finding
-        row = f"- `{_unit(f)}`: count {f.get('count')}, fingerprint `{f.get('fingerprint')}`"
+        unit = _unit(f)
+        row = (f"- `{unit}`: " if unit else "- ") + f"count {f.get('count')}, fingerprint `{f.get('fingerprint')}`"
         if x.counts:
             row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(x.counts.items()))
         rows.append(row + ".")
     return rows
 
 
-_ANSWERED_ID = re.compile(r"^[A-Za-z0-9_.:@+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
+_ANSWERED_ID = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
 
 
 def _counts(v: Any) -> str:
@@ -435,7 +469,8 @@ def _answered(ds: Sequence[Decision]) -> list[str]:
             parts.append(f"from unit `{from_unit}`")
         if x.counts:
             parts.append("runs " + str(x.counts.get("runs", 0)))
-        rows.append(f"- `{_unit(f)}`: " + ("; ".join(parts) or "nothing recorded") + ".")
+        unit = _unit(f)
+        rows.append((f"- `{unit}`: " if unit else "- ") + ("; ".join(parts) or "nothing recorded") + ".")
     return rows
 
 
@@ -457,7 +492,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
             *(["## What was answered", *_answered(ds), ""]
               if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else []),
             "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{cause_key(f)}`.", "",
-            "## Suggested remedy", f"{f.get('remedy')}", "",
+            "## Suggested remedy", _noat(f.get("remedy")), "",
             "An issue is evidence, not an order: a person decides (SIL-B8)."]
     return "\n".join(rows)
 
@@ -466,10 +501,10 @@ def comment_body(ds: Sequence[Decision]) -> str:
     """SIL-B2, ISS-B7: a "seen again" comment with the same context as a new issue (ISS-B8 to ISS-B10)."""
     f = ds[0].candidate.finding
     ctx = _context(ds)
-    units = ", ".join(f"`{_unit(x.candidate.finding)}`" for x in ds)
+    units = ", ".join(f"`{u}`" for u in _units(ds))
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     rows = [*(_marker_line(fp) for fp in fps), "",
-            f"**Seen again**: `{f.get('cause')}` at {units}.", "", "## Environment", *_env_rows(ctx, f), "",
+            f"**Seen again**: `{_cause_shown(f.get('cause'))}`" + (f" at {units}" if units else "") + ".", "", "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
             *_figures(ds)]
@@ -996,18 +1031,20 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
             return _Verdict("stop")
         text = comment_body(ds)
-        units = list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))
+        units = _units(ds)
         if source is not None:  # BND-B4: a comment on a target says where it comes from
-            text = bindings.opening_sentence(str(f.get("workflow")), str(f.get("cause")), units, source) + "\n" + text
+            text = bindings.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")), units,
+                                             source) + "\n" + text
         elif prebound is not None:  # PBD-B4: the opening sentence names workflow, cause and units
-            text = prebinding.opening_sentence(str(f.get("workflow")), str(f.get("cause")), units) + "\n" + text
+            text = prebinding.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")),
+                                               units) + "\n" + text
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
     else:
         p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression, related),
              "labels": _labels(f, ds[0].candidate.issue_labels), "fingerprint": fps[0],
              "comment": comment_body(ds),  # ISS-B16: a later send as a comment carries the same context
-             "workflow": str(f.get("workflow")), "cause": str(f.get("cause")),  # BND-B11: ids for the opening sentence
-             "units": list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))}
+             "workflow": _noat(f.get("workflow")), "cause": _cause_shown(f.get("cause")),  # BND-B11: checked ids
+             "units": _units(ds)}
     return _Verdict("send", p=p, note=note, related=related, prebound=prebound)
 
 
