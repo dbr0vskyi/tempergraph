@@ -37,6 +37,18 @@
       "migrate": {"action": "none", "reason": "a prompt, checks and criteria of the package; no declaration, setting or stored document of a run changes"},
       "proof": [],
       "note": "The discovery step declares the check preview and its prompt tells the session to call it after the last document and the hand-off are written, to mend each failing finding, and to end when none is listed or its limit for the attempt is reached; a `maybe` line is a lead and no failure (`ts-dis-preview`). The preview reads the hand-off and every document the run changed, committed or not, gives the gate's criterion, place and fix, and leaves out the commit and what only the finished session settles (`ts-dis-previewed`, `ts-dis-pending`); the gate grades every criterion as before (`ts-dis-gate`), so a defect mended through the preview passes the gate at attempt 1 (`ts-dis-mended`)."
+    },
+    {
+      "id": "E0.7.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the improvement loop files for this workflow: the declared dry run is removed",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "to keep the earlier behaviour start a run with `--dry-run`, or hold the machine with the run setting `loop_autonomy` or `TEMPERGRAPH_AUTONOMY` at `record`; no key a parent reads changed"},
+      "proof": [],
+      "note": "The workflow no longer declares `loop_dry_run`, so the engine's default applies: at every exit that is not a pause the loop files a finding that names a failing thing at one unit, as an issue in `dbr0vskyi/tempergraph` through the signed-in `gh` of the machine, within `loop_issue_cap` new issues a day (default 3), with the labels `tempergraph-loop`, `needs-triage`, `machine-filed` and the side label and a visible first line that says the loop filed it. `status` and the loop's summary show `filing` `file` from the source `default`. `--dry-run` holds one run, `loop_autonomy` or `TEMPERGRAPH_AUTONOMY` at `record` holds a machine, and `TEMPERGRAPH_LOOP=off` stops the loop. The README section `What a run files` says the same."
     }
   ]
 }

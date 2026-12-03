@@ -1,11 +1,13 @@
-"""The form of the hold on the loop's filing for this workflow: the package declares a dry run (`loop_dry_run` true,
-engine spec loop-filing-state, LFS-B1, LFS-B5) and no autonomy level, so a final exit of a thread records what it would
-have filed and files nothing, `--no-dry-run` files for one thread, and the operator's hold at `record` still holds
-everything. Each case is a fixture run of the package as committed through the engine's CLI, with stand-in sessions
-and a code host that lives in memory: nothing here reaches a real code host."""
+"""The loop's filing for this workflow: the package declares no dry run and no autonomy level, so the engine's default
+applies (engine spec loop-filing-state, LFS-B2, LFS-B7) and a final exit of a thread files its findings in the
+workflow's `issue_repository`. `--dry-run` holds one thread, a declared `loop_dry_run` holds the workflow, the
+operator's hold at `record` holds everything, and `TEMPERGRAPH_LOOP=off` hands nothing to the loop. Each case is a
+fixture run of the package as committed through the engine's CLI, with stand-in sessions and a code host that lives in
+memory: nothing here reaches a real code host."""
 
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import io
 import json
@@ -24,6 +26,7 @@ from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child
 from tempergraph.improve import proposals as prp
 from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.loop_text import first_line
 from tempergraph.improve.record import findings_path
 from tempergraph.package.loader import load_package
 from tempergraph.run.runner import RunSettings
@@ -54,12 +57,12 @@ def home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return folder
 
 
-def _cli(repo: Path, stand: Any, *argv: str) -> tuple[int, Any, str]:
+def _cli(repo: Path, stand: Any, *argv: str, spec: Any = None) -> tuple[int, Any, str]:
     registry = Registry()
     if stand is not None:
         registry.register(stand)
     out, err = io.StringIO(), io.StringIO()
-    code = main(list(argv), catalog=Catalog(specs={SPEC.name: phc._spec()}), registry=registry, cwd=repo, out=out,
+    code = main(list(argv), catalog=Catalog(specs={SPEC.name: spec or phc._spec()}), registry=registry, cwd=repo, out=out,
                 err=err, run_settings=lambda **kw: RunSettings(sleep=lambda s: None, **kw), signals=({}, True))
     text = out.getvalue()
     try:
@@ -85,12 +88,13 @@ def _name_a_failing_thing(repo: Path, task: str) -> None:
     path.write_text(json.dumps(doc), encoding="utf-8")
 
 
-def _exit(repo: Path, task: str, *argv: str) -> tuple[dict[str, Any], dict[str, Any], MemoryCodeHost]:
+def _exit(repo: Path, task: str, *argv: str, spec: Any = None) -> tuple[dict[str, Any], dict[str, Any],
+                                                                      MemoryCodeHost]:
     """One thread run to its final exit, with a phase whose first attempt fails its gate (a finding for the loop):
     the ticket as the exit wrote it, the loop child's result and the code host after the child ended."""
     stand = phc.Stand(phases=1, fail={"p1": 1})
     code, _, err = _cli(repo, stand, "run", SPEC.name, "x", "--task-id", task, "--set", "code_mode.arm=phases",
-                        "--json", *argv)
+                        "--json", *argv, spec=spec)
     assert code == ExitCode.FINISHED, err
     (path,) = sorted(child.tickets_dir(Path(os.environ["TEMPERGRAPH_HOME"])).glob("*.json"))
     doc = json.loads(path.read_text(encoding="utf-8"))
@@ -125,69 +129,104 @@ def _files_nothing(out: dict[str, Any], host: MemoryCodeHost) -> bool:
     return not host.issues and not host.comments and not {"filed", "commented"} & set(_ops(out))
 
 
-def test_the_package_declares_the_dry_run_and_no_autonomy_level() -> None:
-    # LFS-B1: the declaration is the workflow's own default of `run.loop_dry_run`
-    manifest = json.loads((ROOT / "tempergraph.json").read_text(encoding="utf-8"))
-    assert "autonomy" not in (manifest.get("improvement") or {})
-    assert SPEC.loop_dry_run is True
-    assert prp.autonomy(SPEC) == "file"  # the level is the default: the dry run is what holds the filing
-    assert phc._spec().loop_dry_run is True and phc._spec().package_root == SPEC.package_root
+def _declared_dry() -> Any:
+    """The package's workflow with the definition switch on: `loop_dry_run` declared true (LFS-B1)."""
+    return dataclasses.replace(phc._spec(), loop_dry_run=True)
 
 
-def test_config_show_names_the_workflow_as_the_layer_of_the_dry_run(repo: Path, home: Path) -> None:
-    # LFS-B1
-    code, doc, err = _cli(repo, None, "config", "show", SPEC.name)
-    assert code == 0, err
-    (row,) = [r for r in doc["rows"] if r["key"] == KEY]
-    assert row["value"] is True and row["layer"] == "workflow:default"
-
-
-@pytest.mark.parametrize("argv", [(), ("--dry-run",)], ids=["no-argument", "dry-run"])
-def test_a_final_exit_files_nothing_and_records_what_it_would_file(
-        repo: Path, home: Path, argv: tuple[str, ...]) -> None:
-    # LFS-B5, LFS-B7: no create and no comment; `would_file` with a title; the two words of the exit
-    doc, out, host = _exit(repo, "H-1", *argv)
-    source = "argument" if argv else "workflow"
-    assert doc["dry_run"] is True and doc["autonomy"] == "file"
-    assert (doc["filing"], doc["filing_source"]) == ("dry_run", source)
-    assert _files_nothing(out, host)
+def _would_file(repo: Path, task: str, out: dict[str, Any]) -> None:
     would = [r for r in out["results"] if r["op"] == "would_file"]
     assert would and all(r["title"] for r in would)
-    lines = child.loop_log(repo / ".tempergraph", SPEC.name, "H-1").read_text(encoding="utf-8").splitlines()
+    lines = child.loop_log(repo / ".tempergraph", SPEC.name, task).read_text(encoding="utf-8").splitlines()
     recorded = [r for r in map(json.loads, lines) if r.get("kind") == "loop_result" and r.get("op") == "would_file"]
     assert len(recorded) == len(would)
-    summary = _summary(repo, "H-1")
-    assert (summary["filing"], summary["filing_source"]) == ("dry_run", source) and not summary.get("filed")
-    row = _status(repo, "H-1")
-    assert (row["filing"], row["filing_source"]) == ("dry_run", source)
 
 
-def test_only_an_explicit_no_dry_run_files(repo: Path, home: Path) -> None:
-    # LFS-B5: the argument overrides the declared dry run for that thread
-    doc, out, host = _exit(repo, "H-2", "--no-dry-run")
-    assert doc["dry_run"] is False and (doc["filing"], doc["filing_source"]) == ("file", "argument")
+def test_the_package_declares_no_dry_run_and_no_autonomy_level() -> None:
+    # LFS-B2: nothing in the package holds the filing, so the engine's default (file) applies
+    manifest = json.loads((ROOT / "tempergraph.json").read_text(encoding="utf-8"))
+    assert "autonomy" not in (manifest.get("improvement") or {})
+    assert SPEC.loop_dry_run is None
+    assert prp.autonomy(SPEC) == "file"
+    assert SPEC.issue_repository == "dbr0vskyi/tempergraph"
+    assert phc._spec().loop_dry_run is None and phc._spec().package_root == SPEC.package_root
+
+
+def test_config_show_names_no_workflow_layer_for_the_dry_run(repo: Path, home: Path) -> None:
+    # LFS-B1: no layer of the package sets `run.loop_dry_run`
+    code, doc, err = _cli(repo, None, "config", "show", SPEC.name)
+    assert code == 0, err
+    rows = [r for r in doc["rows"] if r["key"] == KEY]
+    assert all(r["value"] is not True and not str(r["layer"]).startswith("workflow") for r in rows)
+
+
+def test_a_final_exit_files_by_default_and_shows_the_source(repo: Path, home: Path) -> None:
+    # LFS-B2, LFS-B7: no argument and no declaration: `filing` is `file` from the source `default`
+    doc, out, host = _exit(repo, "H-1")
+    assert doc["dry_run"] is False and doc["autonomy"] == "file"
+    assert (doc["filing"], doc["filing_source"]) == ("file", "default")
     assert "filed" in _ops(out) and host.issues and "would_file" not in _ops(out)
+    for issue in host.issues:  # where it goes, its labels and its visible first line
+        assert issue["repo"] == SPEC.issue_repository
+        assert {"tempergraph-loop", "machine-filed", "needs-triage", "side:workflow"} <= set(issue["labels"])
+        assert issue["title"].startswith(f"[loop] {SPEC.name}: ")
+        assert issue["body"].splitlines()[0] == first_line()
+    summary = _summary(repo, "H-1")
+    assert (summary["filing"], summary["filing_source"]) == ("file", "default") and summary.get("filed")
+    row = _status(repo, "H-1")
+    assert (row["filing"], row["filing_source"]) == ("file", "default")
+
+
+def test_dry_run_on_one_run_files_nothing_and_records_what_it_would_file(repo: Path, home: Path) -> None:
+    # LFS-B5, LFS-B7: the argument holds that thread: no create and no comment; `would_file` with a title
+    doc, out, host = _exit(repo, "H-2", "--dry-run")
+    assert doc["dry_run"] is True and (doc["filing"], doc["filing_source"]) == ("dry_run", "argument")
+    assert _files_nothing(out, host)
+    _would_file(repo, "H-2", out)
     summary = _summary(repo, "H-2")
-    assert (summary["filing"], summary["filing_source"]) == ("file", "argument")
+    assert (summary["filing"], summary["filing_source"]) == ("dry_run", "argument") and not summary.get("filed")
+    row = _status(repo, "H-2")
+    assert (row["filing"], row["filing_source"]) == ("dry_run", "argument")
+
+
+def test_a_declared_dry_run_still_holds_the_workflow_and_an_argument_lifts_it(repo: Path, home: Path) -> None:
+    # LFS-B1, LFS-B5: the definition switch works on this package: declared, a thread is dry from the source `workflow`
+    doc, out, host = _exit(repo, "H-3", spec=_declared_dry())
+    assert doc["dry_run"] is True and (doc["filing"], doc["filing_source"]) == ("dry_run", "workflow")
+    assert _files_nothing(out, host)
+    _would_file(repo, "H-3", out)
+    doc, out, host = _exit(repo, "H-4", "--no-dry-run", spec=_declared_dry())
+    assert doc["dry_run"] is False and (doc["filing"], doc["filing_source"]) == ("file", "argument")
+    assert "filed" in _ops(out) and host.issues
 
 
 @pytest.mark.parametrize("how", ["variable", "setting"])
 @pytest.mark.parametrize("argv", [(), ("--no-dry-run",)], ids=["no-argument", "no-dry-run"])
-def test_the_operators_hold_at_record_still_holds_everything(
+def test_the_operators_hold_at_record_holds_everything(
         repo: Path, home: Path, monkeypatch: pytest.MonkeyPatch, how: str, argv: tuple[str, ...]) -> None:
-    # LFS-B6: `TEMPERGRAPH_AUTONOMY=record` and `loop_autonomy` `record` win over the declaration and the argument
+    # LFS-B6: `TEMPERGRAPH_AUTONOMY=record` and `loop_autonomy` `record` win over the default and the argument
     if how == "variable":
         monkeypatch.setenv("TEMPERGRAPH_AUTONOMY", "record")
     else:
         (home / "config").mkdir(parents=True)
         (home / "config" / "settings.json").write_text(json.dumps(
             {"schema_version": 1, "defaults": {"run.loop_autonomy": "record"}}), encoding="utf-8")
-    doc, out, host = _exit(repo, "H-3", *argv)
+    doc, out, host = _exit(repo, "H-5", *argv)
     assert doc["autonomy"] == "record" and (doc["filing"], doc["filing_source"]) == ("held", "machine_hold")
     assert _files_nothing(out, host) and "would_file" not in _ops(out)
     assert {r["reason"] for r in out["results"]} == {"autonomy_record"}
-    summary = _summary(repo, "H-3")
+    summary = _summary(repo, "H-5")
     assert (summary["filing"], summary["filing_source"]) == ("held", "machine_hold")
+
+
+def test_the_loop_switched_off_is_handed_nothing(repo: Path, home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # engine SIL-B1: with `TEMPERGRAPH_LOOP=off` the loop does not run: no ticket, so no judge and no filing
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "off")
+    stand = phc.Stand(phases=1, fail={"p1": 1})
+    code, _, err = _cli(repo, stand, "run", SPEC.name, "x", "--task-id", "H-6", "--set", "code_mode.arm=phases",
+                        "--json")
+    assert code == ExitCode.FINISHED, err
+    assert not sorted(child.tickets_dir(Path(os.environ["TEMPERGRAPH_HOME"])).glob("*.json"))
 
 
 repo = phc.repo
