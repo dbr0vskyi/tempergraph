@@ -49,19 +49,9 @@ Earlier (2026-12-02): loop reporting is on by default for every project and call
 
 `f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `i325` (drafted from #325: an older accepted record must not fail the form check when a run adds a pointer) → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → the rest as in "Queue order" below.
 
-## Open owner decisions (2026-12-03, evening; the table further below holds for the rows not named here)
+## Open owner decisions (2026-12-03, evening)
 
-| Decision | Recommendation | Blocks |
-|---|---|---|
-| DTR-B11, new at the merge of `o3` (`bd6124f3`): a detached process refuses a ticket whose caller facts its own environment contradicts (`caller_conflict`). Is that the rule wanted | keep it: without it a hand-written ticket records an agent's decision as a person's | #321, #385 |
-| `answer_overrode:check` with the operator's word `environment`: files today, because the cause comes from the check record's `environmental` flag | it does not file | #210, #372 |
-| The wording and the label of the first line of a loop report (the defaults of the run's owner questions are in use) | keep the defaults until the owner words them | #371 |
-| Friction judge, two parts left: every final exit or only paused segments; who marks a filed finding actionable or noise | none stated; proposed when `i301b` is drafted | `i301b` (to draft) |
-| Issue hygiene closes: #173, #271, #281 | close each as completed (reasons in the table below) | issue hygiene |
-| Executor track: #35, #37, #107 | prepared answers exist; the owner posts them himself | the executor track |
-| Records the 2026-12-03 decisions contradict; each needs a superseding record when its request is built (an accepted record is never rewritten). Ids only (D3): SEC-B9, ISS-B10 and the record `one-loop-issue-per-cause-read-from-the-label-list`. The thread id (D2): the proposed record `improvement-data-is-a-requirement-on-the-run-store`. Also `own-observability-first-export-deferred` | a superseding record in the same change as the request (`f1a`, `f2a`); the owner reads each before its run starts | `f1a`, `f2a` |
-
-Answered and no longer open: the date of engine 0.10.0 (D1), loop reports (i), (ii) and (iii) (D2, D3, D5), the `d1` replacement (D6).
+All open owner decisions are in `batch-queue/OWNER-QUESTIONS.md` (ids Q1, Q2, …), each with its options, the recommendation and the default in force. Read `OWNER-QUESTIONS.md`; never answer one of its items yourself. When the owner answers an item, add it to "Decided" above and remove it from that file.
 
 # Hand-over: state on 2026-12-03, morning (superseded by the section above where they differ)
 
@@ -78,7 +68,7 @@ Start a new session per batch: the context stays small and the plugin skills loa
 
 ## First steps
 
-Read this file and the top of `batch-queue/NEXT-ORDER.md`; check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed (if not, stop and tell the owner); invoke `tempergraph:operate` before answering any pause. Then, in order:
+Read this file and the top of `batch-queue/NEXT-ORDER.md`; read `OWNER-QUESTIONS.md`; never answer one of its items yourself; check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed (if not, stop and tell the owner); invoke `tempergraph:operate` before answering any pause. Then, in order:
 
 1. Check the CI result of the stage 8 pull request #327 on `34d49003`. Its Pages check fails until the owner dates engine 0.9.0 in `site/blog/releases.json`; that failure is expected. The engine suite passed at the merge commit except one test, fixed in `89bc96b6`, and was not run again in full after that fix: read the suite result first.
 2. Stop report on each live thread: `tempergraph why <thread>` beside `why.sh <thread>` (the verb is installed; the script prints more until `o1b` lands).
@@ -227,24 +217,7 @@ live `i134` ∥ `f4a-dry-run-record` → `d1-interface-decisions-record` ∥ `s1
 
 ## Open owner decisions
 
-| Decision | Recommendation | Blocks |
-|---|---|---|
-| Friction judge, two parts left (the cap is decided): every final exit or only paused segments; who marks a filed finding actionable or noise | none stated in the queue or on #301; to be proposed when `i301b` is drafted | `i301b` (to draft) |
-| `d1`: the decision rule (`plugins/temperspec-tgraph/rules/decision.rule.md`) knows only whole replacement of a record; the draft replaces the host-turn-evidence record for the interface case only. Asked by the run only if the rule refuses | the new record restates the host-turn rule in full with the interface case added and replaces the old record whole (no rule change); the other option is a rule change that allows partial replacement | `d1-interface-decisions-record.md` (#363), only if the rule or its check reads the partial replacement as un-accepting the whole older record |
-| Loop reports (i): the thread id, the machine id and the kernel string in a report. ISS-B8, ISS-B11 and #210 item 1 require them in every body; reports now leave the run's repository by default | keep them only when the report is filed in the run's own repository; outside it a digest and the operating system family. Built on this default until answered | `f1a-safe-form-and-modes.md` (#367, #210), `i210b` |
-| Loop reports (ii): ISS-B10 and SEC-B9 publish ids and numbers only; "the facts crucial for a fix" could be read as a model-written cause sentence (#278) or check output | keep the rule, publish the failed ids, no free-text cause sentence. Built on this default until answered | `f-body-dropped-facts.md` (#210), `f2a`, `f2b` (#368); `f4a` (live) is built on the same default |
-| Loop reports, other points: a package or an operator may add gate criteria; whose grading counts toward the bar, and whether a first graded sample of the 9 distinct would-be issues that survive the new filing rule is enough or the bar's 20 is waited for; #195; priorities | criteria that withhold or require, never loosen (#368); the owner's grade counts, an agent's is a suggestion; the 9 for the first test in review mode, 20 before temperspec's declared dry run is removed (#369); #195 gets a test with two overlapping filings of one cause, then is closed; #367 P0; #368, #369, #370, #371, #372, #373, #196, #210 P1 (#196 and #210 not relabelled); the #208 addition P2 | `f2b`, `f4b`; the first filing test; labels |
-| Date of engine 0.9.0 in `site/blog/releases.json`: every engine change-note file needs a dated entry there, and the Pages check of #327 fails until it has one | the owner sets the date when stage 8 is ready to merge | the Pages check of #327; the stage 8 merge |
-| Loop reports (iii): a one-time notice at the first upstream report that does not block and says the issue is authored by the user's own code-host account | show it once, never block | `f1b-notice-and-listing.md` (#367 slice 2) |
-| Tags and PyPI for released versions (#276): CI tags each plugin version that reaches `main` and never moves a tag; the PyPI publish (`publish-pypi.yml`) is a manual step per release | the owner's | releases |
-| Executor track: #35, #37, #107 | another agent tracks them; prepared answers exist and the owner posts them himself | the executor track |
-| #114 a suspected duplicate? | not a duplicate, keep: it is the loop's one issue for cause `judge_unread_pass` (#115 and #116 are already closed into it); #201, #303 and #206 hold remedies, not the cause record | issue hygiene |
-| #117 a suspected duplicate? | not a duplicate, keep (checked 2026-12-01, comment on the issue): the loop's record of `check_fail:phase`; #203 owns only the `ts-phs-rows` part | issue hygiene |
-| #79 and #129 | done: #79 is closed as a duplicate of #129 and its content is carried over; keep #129 | issue hygiene |
-| #173 a suspected duplicate? | not a duplicate; close as completed: the review unit is built (merge `d5122a27`, on `main`), its defects are #206, and the live cost its last box asks for is recorded by later runs (`temperspec/i306a`: 2.03 USD) | issue hygiene |
-| #39 a suspected duplicate? | partly: its second half (probes P-MOD-2 to P-MOD-4) is #44. Keep #39 for the question counts in the monitor's views only and strike the probe half | issue hygiene |
-| Closing #271 | close as completed: merge `aed3ee13` is on `main` (engine 0.4.0, `loop_issue_cap`), criteria 1 to 13 pass; the overshoot of several machines is stated in the spec | issue hygiene |
-| Closing #281 | close as completed: merge `35490ce5` is on `main` (change note `E0.4.0-8`), the recorded refusal now passes; the gaps probed at merge are listed in its result comment and get an issue only when a proposal meets one | issue hygiene |
+Moved to `batch-queue/OWNER-QUESTIONS.md`, the single list of what waits on the owner. No open decision is kept in this file.
 
 ## Taken by default, owner may overrule
 
