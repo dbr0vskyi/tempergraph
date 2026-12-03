@@ -108,9 +108,11 @@ WHEN the signals are read THE engine SHALL take the first matching row of: S1 va
 
 ### PRV-B14 Decider
 
-WHEN a call decides something a person may be needed for (a decision at a pause, an answer to an ask, an approval node's answer, a grant, a ruling, a rewind, a rerun with feedback, a stop) THE engine SHALL record `decided_by` and `relay` apart from the caller: `person` and `direct` for a person; for an agent as PRV-B4; for a decision through an interface made for people only as PRV-B23; for an `orchestrator` carrying an `orchestrate answer` the answer's own block; the caller kind and `none` for `pipeline` and `engine`; and `unknown` with `none` or `claimed` for `unknown`; refusing `--relayed` on a call that decides nothing (`run` without feedback, `status`) with exit 2 `relay_not_applicable`.
+WHEN a call decides something a person may be needed for (a decision at a pause, an answer to an ask, an approval node's answer, a grant, a ruling, a rewind, a rerun with feedback, a stop) THE engine SHALL record `decided_by` and `relay` apart from the caller: `person` and `direct` for a person; for an agent as PRV-B4; `person` and `page` for a decision through an interface made for people only, whoever started it, with the starter's caller block beside it and no person turn asked for ([ADR `a-decision-given-through-an-interface-made-for-people-is-a-persons`](../adr/a-decision-given-through-an-interface-made-for-people-is-a-persons.adr.md) holds its conditions); for an `orchestrator` carrying an `orchestrate answer` the answer's own block; the caller kind and `none` for `pipeline` and `engine`; and `unknown` with `none` or `claimed` for `unknown`; refusing `--relayed` on a call that decides nothing (`run` without feedback, `status`) with exit 2 `relay_not_applicable`.
 
 - GIVEN `run` without feedback WHEN it is called with `--relayed` THEN it exits 2 `relay_not_applicable`
+- GIVEN an interface made for people only that a Claude Code session started WHEN a person submits `proceed` on it with no person turn in that session's host journal THEN the record holds `decided_by: person`, `relay: page` and a caller block with kind `agent`
+- GIVEN an interface that a schedule's fire can also start WHEN a person submits `proceed` on it THEN `relay` is not `page` and the decision is recorded by its caller
 
 ### PRV-B15 Person turns
 
@@ -120,7 +122,7 @@ WHEN a person submits a prompt in a host with person-turn hooks THE plugin's `Us
 
 ### PRV-B16 The caller block
 
-WHEN a mutating call on a thread is applied THE engine SHALL write one `Caller` block with `kind` and `confidence` (`attested`, `marked`, `observed`, `declared`, `none`); `decided_by` and `relay` (`direct`, `turn_named`, `turn_only`, `claimed`, `none`, and `page` for a decision through an interface made for people only, PRV-B23) for deciding calls, null otherwise; `host` (`terminal`, `claude-code`, `agent-sdk`, `messages-api-app`, `antigravity`, `ci:<system>`, `orchestration`, `schedule`, `engine`, `unknown`); `host_session` (an HMAC with the sink key in anything that leaves the machine, [CST](central-run-stats.spec.md)); `caller_app`; `parent` for `orchestrator`; `schedule` (`{schedule_id, fire_id, slot, created_by}` for `scheduler`, `{schedule_id, declared: true}` for a pipeline export, [TCK-B20](schedule-ticks-and-unattended-fires.spec.md)); `trace_id`; `evidence[]` (S-number and value class `set`, `unset`, `valid`, `invalid`, never a value other than the host and CI system names); and a random `call_id` for joining a host's journal entry ([SCO](supervision-cost.spec.md)); holding no request, prompt, feedback or command text ([SEC](security.spec.md)).
+WHEN a mutating call on a thread is applied THE engine SHALL write one `Caller` block with `kind` and `confidence` (`attested`, `marked`, `observed`, `declared`, `none`); `decided_by` and `relay` (`direct`, `turn_named`, `turn_only`, `claimed`, `none`, and `page` for a decision through an interface made for people only) for deciding calls, null otherwise; `host` (`terminal`, `claude-code`, `agent-sdk`, `messages-api-app`, `antigravity`, `ci:<system>`, `orchestration`, `schedule`, `engine`, `unknown`); `host_session` (an HMAC with the sink key in anything that leaves the machine, [CST](central-run-stats.spec.md)); `caller_app`; `parent` for `orchestrator`; `schedule` (`{schedule_id, fire_id, slot, created_by}` for `scheduler`, `{schedule_id, declared: true}` for a pipeline export, [TCK-B20](schedule-ticks-and-unattended-fires.spec.md)); `trace_id`; `evidence[]` (S-number and value class `set`, `unset`, `valid`, `invalid`, never a value other than the host and CI system names); and a random `call_id` for joining a host's journal entry ([SCO](supervision-cost.spec.md)); holding no request, prompt, feedback or command text ([SEC](security.spec.md)).
 
 - GIVEN a canary run WHEN its caller blocks are scanned THEN none holds the canary
 
@@ -160,26 +162,18 @@ WHEN provenance is used elsewhere THE engine SHALL record, never refuse, a decis
 
 - GIVEN an agent's own decision at an undesigned pause WHEN it is applied THEN it is recorded with `decided_by: agent` and not refused
 
-### PRV-B23 A decision through an interface made for people only
-
-WHEN a decision is submitted through an interface that only a command of its own starts, that is given with its address and secret to no engine session, step, judge or tool, that renders for a person to read and answer, and that the engine's skills for agents name as the person's THE engine SHALL record `decided_by: person` with `relay: page` beside the caller block of the process that started the interface, whoever that was and whether or not the host session's journal holds a person turn.
-
-- GIVEN an interface that holds each of these conditions and that a Claude Code session started WHEN a person submits `proceed` on it THEN the record holds `decided_by: person`, `relay: page` and a caller block with kind `agent` and host `claude-code`
-- GIVEN an interface that a schedule's fire can also start WHEN a person submits `proceed` on it THEN `relay` is not `page` and the decision is recorded by its caller as PRV-B14 says
-
 ## Acceptance criteria
 
-- PRV-AC1 (PRV-B1, PRV-B2, PRV-B3, PRV-B4, PRV-B6, PRV-B7, PRV-B8, PRV-B10, PRV-B11, PRV-B13, PRV-B14, PRV-B15): Every row of the classification and every relay case is reproduced by a fixture test over a stubbed environment, terminal and journal
+- PRV-AC1 (PRV-B1, PRV-B2, PRV-B3, PRV-B4, PRV-B6, PRV-B7, PRV-B8, PRV-B10, PRV-B11, PRV-B13, PRV-B14, PRV-B15): Every row of the classification and every relay case of PRV-B4 is reproduced by a fixture test over a stubbed environment, terminal and journal
 - PRV-AC2 (PRV-B12, PRV-B17, PRV-B19): Every mutating verb of [CLI](engine-cli.spec.md) writes exactly one `caller` block per call where PRV-B17 says, and no read-only verb reads the signals or the journal (source test plus the hash test of CLI-AC1)
 - PRV-AC3 (PRV-B16): No `caller` block in a canary run contains the canary, a prompt, a command or a feedback text ([SEC-B2](security.spec.md))
 - PRV-AC4 (PRV-B5, PRV-B18): A call with a host marker can never produce `kind: person`, whatever it declares (property test over all combinations of S2 to S6)
 - PRV-AC5 (PRV-B9, PRV-B21, PRV-B22): A widening on a resume is applied only when `decided_by` is `person` and, for an agent caller, `relay` is `turn_named`
 - PRV-AC6 (PRV-B20): P-SUP-1 (`CLAUDE_CODE_SESSION_ID` is in the Bash tool environment on the CLI, IDE, desktop and cloud surfaces and equals the hook input's `session_id`), P-SUP-2 (`UserPromptSubmit` input carries the prompt text to the hook; without it relays are `turn_only` at best) and P-SUP-4 (Bash children of an Agent SDK session carry the Claude Code markers) each have a recorded result with date, machine and Claude Code version before the Claude Code and Agent SDK host profiles leave `projected`; P-SUP-5 (Antigravity marks its tool children or exposes hooks with a session id) before the Antigravity profile does
-- PRV-AC7 (PRV-B23): A decision submitted through an interface that holds the conditions of PRV-B23 and that an agent session started, with no person turn in that session's host journal, is recorded with `decided_by: person`, `relay: page` and the agent session's caller block
 
 ## Open questions
 
 - Should an agent's own decision at an undesigned pause be refused once a delegation policy exists? Until answered: allowed and recorded. Owner: owner.
 - Should `turn_only` relays be enough for widening? Until answered: no. Owner: owner.
 - Not built yet: orchestrations and schedules do not exist yet, so S1 and S1s never match and any token is refused with its code; until the SCO hooks write a journal on a host, a relayed call there finds no person turns and records `relay: claimed`; probes P-SUP-1, P-SUP-2, P-SUP-4 and P-SUP-5 have not run. Owner: engine owner.
-- Not built yet: no interface made for people only exists (issue #355), so no decision is recorded with `relay: page`, the interface cases of PRV-B14 and PRV-B16 have no fixture test, PRV-AC1 does not cover them and PRV-AC7 is not met. Owner: engine owner.
+- Not built yet: no interface made for people only exists (issue #355), so no decision is recorded with `relay: page`, the interface case of PRV-B14 and PRV-B16 has no fixture test and PRV-AC1 does not cover it. Owner: engine owner.
