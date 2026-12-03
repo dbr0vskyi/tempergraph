@@ -247,7 +247,7 @@ def _answers(seg: Sequence[Mapping[str, Any]], ivs: Sequence[Mapping[str, Any]])
             f["criteria"] = dict(sorted(crit.items()))
             f["items"] = len({str(r["item"]) for r in rows if r.get("item") not in (None, "", "none")})
         elif crit:  # FRC-B21: the ids the decisions' answered facts name, for the filing rule to read
-            f["failed"] = sorted(crit)[:MAX_FAILED]
+            f["failed"] = sorted({_id(c) for c in crit} - {""})[:MAX_FAILED]
         if from_unit:
             f["from_unit"] = from_unit
         decisions: dict[str, int] = {}

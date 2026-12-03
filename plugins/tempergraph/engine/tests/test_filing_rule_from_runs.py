@@ -237,3 +237,11 @@ def test_a_retry_that_meets_the_same_blocker_names_it_and_files_by_the_count(rep
     rows = [json.loads(ln) for ln in child.loop_log(state_root_path(repo), "demo", "T-3").read_text().splitlines()]
     (held,) = [r for r in rows if r.get("kind") == "loop_result" and r.get("fingerprint") == no_unit["fingerprint"]]
     assert (held["op"], held["reason"]) == ("recorded", "no_failing_thing")  # FFD-AC17: a finding at no unit
+
+
+def test_the_ids_of_an_answered_decision_reach_a_finding_as_words_only() -> None:  # FFD-AC21, AC 1
+    iv = {"kind": "intervention", "unit": "a", "decision": "retry", "item": "none",
+          "answered": {"check": "FAIL", "environmental": False, "failed": ["c-x", "see /srv/notes.md line 3", " "]}}
+    recs = [{"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check"}]
+    (f,) = [x for x in causes.derive(recs, [iv]) if x["cause"] == "retry_same_failure"]
+    assert f["failed"] == ["c-x", "seesrvnotes.mdline3"]  # as the ids of a check record: no space, no path separator
