@@ -165,7 +165,7 @@ def main(argv: Sequence[str] | None = None, *, err: IO[str] | None = None, **sea
     writer = Writer(_locator(root, ticket["verb"], list(ticket["words"]), call_id, since))
     real_out, real_err = sys.stdout, sys.stderr
     code = 1
-    sys.stdout = sys.stderr = writer  # type: ignore[assignment]
+    sys.stdout = sys.stderr = writer
     try:
         code = cli_main.main([ticket["verb"], *words], out=writer, err=writer, caller_block=dict(ticket["caller"]), **seams)
     finally:

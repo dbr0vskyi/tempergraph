@@ -364,6 +364,7 @@ def _run_options(p: argparse.ArgumentParser, start: bool = True) -> None:
     _caller_options(p)
     p.add_argument("--schedule", metavar="FIRE_ID", help="reserved to the schedule tick: needs its fire token")
     p.add_argument("--json", action="store_true", help="print the outcome as JSON")
+    p.add_argument("--detach", action="store_true", help="start the run in the background and return once it has started")
     p.add_argument("--carry", action="store_true",
                    help="keep this thread's state on its own git branch so another machine can pick it up")
     _settings_options(p, resume=not start)
@@ -399,6 +400,7 @@ class Env:
     run_settings: Callable[..., Any] | None = None  # tests pass a factory to replace the backoff sleep
     signals: tuple[Mapping[str, str], bool] | None = None  # (environment, terminal); tests stub them (PRV-AC1)
     hand_over: Callable[[Path, list[str]], int] | None = None  # tests replace the pinned engine's launch
+    starter: Callable[..., bool] | None = None  # tests replace the launch of a detached run's process (DTR-B7)
     argv: tuple[str, ...] = ()  # this process's own arguments, handed unchanged to a pinned engine (MIG-B12, MIG-B13, MIG-B14)
 
     def caller(self, a: argparse.Namespace) -> dict[str, Any]:
@@ -668,7 +670,14 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             doc["message"] = res.message
         _emit(env, doc)
         return int(CHECK_EXIT[doc["status"]])
-    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, _settings(env, a))
+    settings = _settings(env, a)
+    if getattr(a, "detach", False):  # DTR-B1, DTR-B4: refused first, then the process starts the run
+        from tempergraph.cli import detach_start
+        from tempergraph.run.runner import probe_start
+
+        return detach_start.detach(env, a, "run", thread_id(spec.name, res.task_id),
+                                   lambda: probe_start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings))
+    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings)
     return _report(env, out, a.json)
 
 
@@ -707,6 +716,14 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         raise UsageError("one --decision a resume; only answer:<name>=<value> repeats")
     settings = dataclasses.replace(_settings(env, a), answers=answers, apply_deadline=bool(a.apply_deadline),
                                    unit=a.unit, operator_reason=a.operator_reason)
+    if getattr(a, "detach", False):  # DTR-B1, DTR-B4
+        from tempergraph.cli import detach_start
+        from tempergraph.run.runner import probe_resume
+
+        return detach_start.detach(env, a, "resume", thread_id(spec.name, task),
+                                   lambda: probe_resume(spec, task, env.cwd, env.registry,
+                                                        decision=words[0] if words else None, feedback=feedback,
+                                                        settings=settings))
     out = resume(spec, task, env.cwd, env.registry, decision=words[0] if words else None, feedback=feedback,
                  settings=settings)
     if out.exit_code == ExitCode.FINISHED:  # MIG-B12, MIG-B13, MIG-B14: a pin ends with its thread
@@ -1353,7 +1370,7 @@ def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, r
          cwd: Path | None = None, out: IO[str] | None = None, err: IO[str] | None = None,
          run_settings: Callable[..., Any] | None = None, signals: tuple[Mapping[str, str], bool] | None = None,
          hand_over: Callable[[Path, list[str]], int] | None = None,
-         caller_block: dict[str, Any] | None = None) -> int:
+         caller_block: dict[str, Any] | None = None, starter: Callable[..., bool] | None = None) -> int:
     out, err = out or sys.stdout, err or sys.stderr
     root_before = os.environ.get(ROOT_VAR)
     try:
@@ -1372,7 +1389,7 @@ def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, r
         env = Env(catalog=catalog if catalog is not None else Catalog() if light else from_registry(),
                   registry=registry if registry is not None else default_registry(),
                   cwd=(cwd or Path.cwd()).resolve(), out=out, err=err, run_settings=run_settings,
-                  signals=signals, argv=given, hand_over=hand_over)
+                  signals=signals, argv=given, hand_over=hand_over, starter=starter)
         return COMMANDS[a.verb](env, a)
     except UsageError as exc:
         err.write(f"tempergraph: {exc}\n")
