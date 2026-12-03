@@ -25,6 +25,7 @@ from tempergraph.improve import bindings, causes, params, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
+MACHINE_LABEL = "machine-filed"  # ISS-B1: every new issue carries it beside `tempergraph-loop`
 DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue_labels`
 COUNT_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure"})
 NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing"})  # FFD-B17: the detail names the failing thing
@@ -474,6 +475,13 @@ def _answered(ds: Sequence[Decision]) -> list[str]:
     return rows
 
 
+def first_line(confirmation: str | None = None) -> str:
+    """LIT-B1: the visible first line of every issue and comment the loop writes; fixed words, no run value. The
+    confirmation is none for every caller today (the modes that give one are not built)."""
+    return ("Filed by tempergraph's improvement loop, sent after a confirmation." if confirmation
+            else "Filed by tempergraph's improvement loop, sent with no confirmation.")
+
+
 def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = ()) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
@@ -483,7 +491,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     ctx = _context(ds)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     hidden = [_marker_line(fps[0]), _cause_line(cause_key(f)), *(_marker_line(fp) for fp in fps[1:])]
-    rows = [*hidden, "", "## Summary", *_summary(ds, regression_of), "",
+    rows = [first_line(), *hidden, "", "## Summary", *_summary(ds, regression_of), "",
             *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
             "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
@@ -503,7 +511,7 @@ def comment_body(ds: Sequence[Decision]) -> str:
     ctx = _context(ds)
     units = ", ".join(f"`{u}`" for u in _units(ds))
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
-    rows = [*(_marker_line(fp) for fp in fps), "",
+    rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
             f"**Seen again**: `{_cause_shown(f.get('cause'))}`" + (f" at {units}" if units else "") + ".", "", "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
@@ -526,7 +534,7 @@ def _labels(f: Mapping[str, Any], declared: Any = None) -> list[str]:
     if side == "workflow":
         base = _names(f.get("issue_labels")) if f.get("child") else _names(declared)
     out: list[str] = []
-    for name in [*(base or DEFAULT_LABELS), LOOP_LABEL, side if side.startswith("executor:") else f"side:{side}"]:
+    for name in [*(base or DEFAULT_LABELS), LOOP_LABEL, MACHINE_LABEL, side if side.startswith("executor:") else f"side:{side}"]:
         if name not in out:
             out.append(name)
     return out
@@ -1032,12 +1040,15 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             return _Verdict("stop")
         text = comment_body(ds)
         units = _units(ds)
+        sentence: str | None = None
         if source is not None:  # BND-B4: a comment on a target says where it comes from
-            text = bindings.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")), units,
-                                             source) + "\n" + text
+            sentence = bindings.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")), units,
+                                                 source)
         elif prebound is not None:  # PBD-B4: the opening sentence names workflow, cause and units
-            text = prebinding.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")),
-                                               units) + "\n" + text
+            sentence = prebinding.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")), units)
+        if sentence is not None:  # LIT-B1: the visible line first, then the sentence, then the hidden lines
+            line, rest = text.split("\n", 1)
+            text = line + "\n" + sentence + "\n" + rest
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
     else:
         p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression, related),

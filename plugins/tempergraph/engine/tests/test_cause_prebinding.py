@@ -261,7 +261,8 @@ def test_pbd_ac4_one_candidate_by_line_gets_the_comment_and_no_issue_opens(
     assert _ops(results) == ["prebound", "commented"] and len(host.issues) == 1
     (c,) = host.comments
     assert c["number"] == n and results[1]["number"] == n
-    first = c["body"].split("\n", 1)[0]
+    line, first = c["body"].split("\n", 2)[:2]
+    assert line == "Filed by tempergraph's improvement loop, sent with no confirmation."  # LIT-B1
     assert first == prebinding.opening_sentence("demo", "slow_step", ["draft"])
     assert "`demo`" in first and "`slow_step`" in first and "`draft`" in first
     assert "**Seen again**" in c["body"] and CANARY not in c["body"] and "duplicate of #" not in c["body"].lower()

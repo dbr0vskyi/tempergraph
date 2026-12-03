@@ -215,12 +215,21 @@ def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
     results, _ = run_one(tmp_path, monkeypatch, host, 1, causes=("slow_step",))
     assert [r["op"] for r in results] == ["commented"]
     (c,) = host.comments
-    first, rest = c["body"].split("\n", 1)
+    line, after = c["body"].split("\n", 1)
+    assert line == "Filed by tempergraph's improvement loop, sent with no confirmation."  # LIT-B1
+    first, rest = after.split("\n", 1)
     assert first == bindings.opening_sentence("demo", "slow_step", ["draft"], src)
     assert "improvement loop" in first and "`slow_step`" in first and "`demo`" in first and f"#{src}" in first
     assert "reopening" in first
     assert "**Seen again**" in rest and "## Environment" in rest and "## Evidence" in rest
     assert "duplicate of #" not in c["body"].lower() and CANARY not in c["body"]
+
+
+def test_a_comment_with_the_visible_line_and_a_hidden_line_is_not_a_persons() -> None:  # BND-AC13
+    line = "Filed by tempergraph's improvement loop, sent with no confirmation."
+    text = f"{line}\n<!-- tempergraph:fp=ab12cd34ef56ab78 -->\n\n**Seen again**"
+    assert bindings.is_loop_comment(text)
+    assert not bindings.is_loop_comment(line)  # the visible line alone proves nothing: the hidden lines decide
 
 
 def test_two_causes_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6

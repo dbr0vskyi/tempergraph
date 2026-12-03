@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import filing
+from tempergraph.improve import filing, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
 from tempergraph.improve.filing import Outbox, decide
 
@@ -146,8 +146,18 @@ def test_pbd_ac8_a_pre_bind_leaves_would_bind_and_a_draft_of_its_comment(tmp_pat
     assert [r["op"] for r in res] == ["would_bind"] and res[0]["number"] == 1
     c = draft_of(tmp_path, res[0])
     assert c["op"] == "comment" and c["number"] == 1 and c["repo"] == REPO
-    assert c["body"].endswith(filing.comment_body(ds)) and "\n" in c["body"]
+    line, sentence, rest = c["body"].split("\n", 2)
+    assert line == filing.first_line() and sentence == prebinding.opening_sentence("demo", "slow_step", ["draft"])
+    assert c["body"] == "\n".join([line, sentence, filing.comment_body(ds).split("\n", 1)[1]])
     assert not host.writes
+
+
+def test_lfs_ac9_the_create_draft_begins_with_the_line_and_holds_the_machine_label(tmp_path: Path) -> None:
+    # LFS-AC9, LIT-B1
+    res = dry(causes(1), Recorder(clock=lambda: NOW), tmp_path)
+    d = draft_of(tmp_path, res[0])
+    assert d["body"].splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+    assert "machine-filed" in d["labels"]
 
 
 def test_lfs_ac9_the_create_draft_equals_what_a_filing_sends(tmp_path: Path) -> None:  # LFS-AC9

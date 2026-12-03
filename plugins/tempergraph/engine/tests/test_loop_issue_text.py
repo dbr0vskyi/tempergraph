@@ -107,6 +107,67 @@ def test_lit_ac3_a_workflow_name_with_an_at_sign_is_left_out_of_the_title(tmp_pa
     assert "@" not in host.issues[0]["body"]
 
 
+LINE = "Filed by tempergraph's improvement loop, sent with no confirmation."
+
+
+def _hidden_on_their_own_lines(text: str) -> None:
+    lines = text.splitlines()
+    assert any(ln.startswith("<!-- tempergraph:fp=") and ln.endswith(" -->") for ln in lines)
+
+
+def test_lit_ac1_a_new_issue_and_a_comment_on_an_open_issue_begin_with_the_line(tmp_path: Path) -> None:
+    # LIT-AC1, AC 2
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, cand())
+    file_one(host, tmp_path, cand(fp="cd" * 8))
+    assert len(host.issues) == 1 and len(host.comments) == 1
+    for text in (host.issues[0]["body"], host.comments[0]["body"]):
+        assert text.splitlines()[0] == LINE == filing.first_line()
+        _hidden_on_their_own_lines(text)
+    assert host.issues[0]["body"].splitlines()[2].startswith("<!-- tempergraph:cause=")
+
+
+def test_lit_ac1_a_pre_bind_comment_begins_with_the_line_then_its_sentence(tmp_path: Path) -> None:
+    # LIT-AC1, AC 2
+    from tempergraph.improve import prebinding
+
+    host = MemoryCodeHost()
+    host.create(REPO, "a person's issue", "it is slow\ntempergraph:bind=demo/slow_step", ["bug"])
+    file_one(host, tmp_path, cand(cause="slow_step", side="workflow"))
+    lines = host.comments[0]["body"].splitlines()
+    assert lines[0] == LINE
+    assert lines[1] == prebinding.opening_sentence("demo", "slow_step", ["draft"])
+    assert lines[2].startswith("<!-- tempergraph:fp=")
+
+
+def test_lit_ac1_a_bound_comment_begins_with_the_line_then_its_sentence(tmp_path: Path) -> None:
+    # LIT-AC1, AC 2
+    from .test_cause_bindings_run import DAY, seed
+
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1")], closed_days_ago=31, cause="slow_step")
+    c = cand(cause="slow_step", side="workflow")
+    filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=DAY)
+    lines = host.comments[0]["body"].splitlines()
+    assert lines[0] == LINE and lines[1].startswith("This comment comes from tempergraph's improvement loop")
+    assert lines[2].startswith("<!-- tempergraph:fp=")
+
+
+def test_lit_ac1_a_confirmation_changes_only_the_ending_of_the_line() -> None:  # LIT-AC1, AC 2
+    assert filing.first_line(None) == LINE
+    assert filing.first_line("person") == "Filed by tempergraph's improvement loop, sent after a confirmation."
+
+
+def test_lit_ac1_free_text_of_the_run_is_in_no_first_line(tmp_path: Path) -> None:  # LIT-AC1, AC 2
+    from .test_filing import CANARY
+
+    host = MemoryCodeHost()
+    file_one(host, tmp_path, cand(request=CANARY, note=CANARY, cause="retry_burst"))
+    file_one(host, tmp_path, cand(fp="cd" * 8, request=CANARY, note=CANARY, cause="retry_burst"))
+    for text in (host.issues[0]["body"], host.comments[0]["body"]):
+        assert text.splitlines()[0] == LINE and CANARY not in text
+
+
 def _comments_hold_no_at(host: MemoryCodeHost, own: int) -> None:
     mine = [c for c in host.comments if c["number"] == own]
     assert mine and not any("@" in c["body"] for c in mine)
@@ -121,7 +182,7 @@ def test_lit_ac2_a_pre_bind_comment_holds_no_at_sign_and_shows_the_redacted_caus
     assert len(host.issues) == 1 and len(host.comments) == 1
     _comments_hold_no_at(host, 1)
     body = host.comments[0]["body"]
-    assert "`slow_step:redacted`" in body.split("\n", 1)[0] and "a@b" not in body
+    assert "`slow_step:redacted`" in body.split("\n", 2)[1] and "a@b" not in body
 
 
 def test_lit_ac2_a_bound_comment_holds_no_at_sign_and_shows_the_redacted_cause(tmp_path: Path) -> None:
@@ -136,4 +197,4 @@ def test_lit_ac2_a_bound_comment_holds_no_at_sign_and_shows_the_redacted_cause(t
     assert [r["op"] for r in got if r["op"] != "bound"] == ["commented"] and len(host.issues) == 2
     _comments_hold_no_at(host, 1)
     body = host.comments[0]["body"]
-    assert "`slow_step:redacted`" in body.split("\n", 1)[0] and "a@b" not in body
+    assert "`slow_step:redacted`" in body.split("\n", 2)[1] and "a@b" not in body
