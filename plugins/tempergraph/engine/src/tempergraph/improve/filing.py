@@ -893,8 +893,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
             return
     sent = p
-    if confirmation and p.get("op") in ("create", "comment"):  # LIT-B1: a write sent by hand says so
-        sent = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}
+    if p.get("op") in ("create", "comment"):  # LIT-B1, LIT-B2: a comment queued before the line gets it, with no `@`,
+        sent = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}  # and a write sent by hand says so
     try:
         url = _deliver(host, sent)
     except CodeHostError:
