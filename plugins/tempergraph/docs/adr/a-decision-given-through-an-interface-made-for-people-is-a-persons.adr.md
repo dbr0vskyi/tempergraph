@@ -2,11 +2,11 @@
 
 ## Context
 
-The [host-turn record](a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence.adr.md) ties a person's decision to a person turn in the host's journal whenever an agent carries it. When it was written every deciding call was a command: no interface existed that a person reads and answers in.
+This record replaces [the host-turn record](a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence.adr.md), which ties a person's decision to a person turn in the host's journal whenever an agent carries it. When that record was written every deciding call was a command; no interface existed for a person to answer in.
 
 The attention page with a submit is such an interface ([issue 355](https://github.com/dbr0vskyi/tempergraph/issues/355)). A person answers on it, and the process that serves it may have been started by an agent session. Read by the caller alone, such an answer would be the agent's own. The owner decided on 2026-12-02, on issue 355: "html is for person, so in case decisions made from html it's human", and the same day that a record must say so for interfaces created for people only, whoever started them.
 
-This record replaces the host-turn record, whole, as the decision rule reads a replacement. Its rule for a decision an agent carries with `--relayed` is restated under Decision unchanged, with the interface case added; its options and reasons stay in that record.
+The replacement is whole, as the decision rule reads one: the rule for a decision an agent carries with `--relayed` is restated under Decision unchanged, and the options and reasons of the replaced record stay in it.
 
 ## Current state
 
