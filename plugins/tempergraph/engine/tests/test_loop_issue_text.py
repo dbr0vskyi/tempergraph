@@ -105,3 +105,35 @@ def test_lit_ac3_a_workflow_name_with_an_at_sign_is_left_out_of_the_title(tmp_pa
     file_one(host, tmp_path, cand(workflow="de@mo", cause="retry_burst"))
     assert host.issues[0]["title"] == "[loop] retry_burst"
     assert "@" not in host.issues[0]["body"]
+
+
+def _comments_hold_no_at(host: MemoryCodeHost, own: int) -> None:
+    mine = [c for c in host.comments if c["number"] == own]
+    assert mine and not any("@" in c["body"] for c in mine)
+
+
+def test_lit_ac2_a_pre_bind_comment_holds_no_at_sign_and_shows_the_redacted_cause(tmp_path: Path) -> None:
+    # LIT-AC2, LIT-AC3, AC 1
+    host = MemoryCodeHost()
+    host.create(REPO, "a person's issue", "it is slow\ntempergraph:bind=demo/slow_step", ["bug"])
+    c = cand(unit="dr@ft", cause="slow_step:a@b", side="workflow", failed=["c@x"])
+    file_one(host, tmp_path, c)
+    assert len(host.issues) == 1 and len(host.comments) == 1
+    _comments_hold_no_at(host, 1)
+    body = host.comments[0]["body"]
+    assert "`slow_step:redacted`" in body.split("\n", 1)[0] and "a@b" not in body
+
+
+def test_lit_ac2_a_bound_comment_holds_no_at_sign_and_shows_the_redacted_cause(tmp_path: Path) -> None:
+    # LIT-AC2, LIT-AC3, AC 1
+    from .test_cause_bindings_run import DAY, seed
+
+    host = MemoryCodeHost()
+    cause = "slow_step:a@b"
+    seed(host, [("person", "duplicate of #1")], closed_days_ago=31, cause=cause)
+    c = cand(unit="dr@ft", cause=cause, side="workflow", failed=["c@x"])
+    got = filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=DAY)
+    assert [r["op"] for r in got if r["op"] != "bound"] == ["commented"] and len(host.issues) == 2
+    _comments_hold_no_at(host, 1)
+    body = host.comments[0]["body"]
+    assert "`slow_step:redacted`" in body.split("\n", 1)[0] and "a@b" not in body
