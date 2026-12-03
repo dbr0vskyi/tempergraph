@@ -177,3 +177,66 @@ def test_the_loop_child_writes_a_dropped_entry_as_a_loop_result(tmp_path: Path) 
     rows = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_result" and r["op"] == "outbox_dropped"]
     assert len(rows) == 1 and rows[0]["reason"] == "expired" and rows[0]["number"] == 4
     assert "body" not in rows[0] and "text" not in rows[0]
+
+
+LINE = "Filed by tempergraph's improvement loop, sent with no confirmation."
+
+
+def old_entry(d: filing.Decision) -> dict[str, Any]:
+    """A create queued before the change: hidden lines first, one label, an `@` in title and body."""
+    p = create_entry(d)
+    p["title"] = p["title"] + " @someone"
+    p["body"] = "\n".join(p["body"].split("\n")[1:]) + "\ncc @someone"
+    return p
+
+
+def test_an_old_create_is_sent_with_the_line_the_label_and_no_mention(tmp_path: Path) -> None:  # LIT-AC1, ISS-AC1
+    d = decision()
+    host = MemoryCodeHost()
+    box = Outbox.at(tmp_path)
+    old = old_entry(d)
+    assert not old["body"].startswith(LINE) and "@" in old["body"]
+    box.add(old)
+    res = filing.file([], host, box, now=NOW)
+    assert [r["op"] for r in res] == ["redelivered"]
+    (issue,) = host.issues
+    assert issue["body"].startswith(LINE + "\n<!-- tempergraph:")
+    assert issue["labels"] == ["tempergraph-loop", "machine-filed"]
+    assert "@" not in issue["title"] + issue["body"]
+    assert issue["title"].startswith(filing.title(d.candidate.finding))
+    assert issue["body"].count(LINE) == 1
+
+
+def test_an_old_create_that_becomes_a_comment_begins_with_the_line(tmp_path: Path) -> None:  # LIT-AC1, ISS-AC15
+    d = decision()
+    host = MemoryCodeHost()
+    number = open_issue(host, filing.body(d))
+    box = Outbox.at(tmp_path)
+    old = old_entry(d)
+    old["comment"] = "\n".join(filing.comment_body([d]).split("\n")[1:]) + "\ncc @someone"
+    box.add(old)
+    res = filing.file([], host, box, now=NOW)
+    assert [r["op"] for r in res] == ["commented"] and res[0]["number"] == number
+    text = host.comments[0]["body"]
+    assert text.startswith(LINE + "\n") and "@" not in text and text.count(LINE) == 1
+    bare = create_entry(d)  # no stored comment at all: the built one gets the line too
+    bare["body"] = old["body"]
+    host2 = MemoryCodeHost()
+    open_issue(host2, filing.body(d))
+    box2 = Outbox.at(tmp_path / "bare")
+    box2.add(bare)
+    filing.file([], host2, box2, now=NOW)
+    assert host2.comments[0]["body"].startswith(LINE + "\n")
+
+
+def test_delivery_changes_nothing_else_of_an_old_entry(tmp_path: Path) -> None:  # LIT-AC1
+    d = decision()
+    host = MemoryCodeHost()
+    box = Outbox.at(tmp_path)
+    p = create_entry(d)
+    p["labels"] = ["tempergraph-loop", "bug", "side:workflow"]
+    p["body"] = "\n".join(p["body"].split("\n")[1:])
+    box.add(p)
+    filing.file([], host, box, now=NOW)
+    assert host.issues[0]["labels"] == ["tempergraph-loop", "bug", "side:workflow", "machine-filed"]
+    assert host.issues[0]["body"] == LINE + "\n" + p["body"]

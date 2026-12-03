@@ -764,7 +764,7 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
             params.value("seen_again.max_per_issue_per_day")):
         results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
         return
-    comment = str(p.get("comment") or "")
+    comment = _with_line(str(p.get("comment") or "**Seen again**"))
     m = re.match(r"\[loop\] (.*?): (.*)$", str(p.get("title") or ""))
     workflow = str(p.get("workflow") or (m.group(1) if m else ""))
     cause = str(p.get("cause") or (m.group(2) if m else ""))
@@ -773,8 +773,9 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
         seen = re.search(r"\*\*Seen again\*\*: .*? at (.*)\.$", comment, re.MULTILINE)
         units = re.findall(r"`([^`]+)`", seen.group(1)) if seen else []
     sentence = bindings.opening_sentence(workflow, cause, [str(u) for u in units], source)
+    line, rest = comment.split("\n", 1) if "\n" in comment else (comment, "")  # LIT-B1: the line, then the sentence
     c = {"op": "comment", "repo": repo, "number": ident[1], "fingerprint": fp,
-         "body": sentence + "\n" + (comment or "**Seen again**"), "queued_at": p.get("queued_at")}
+         "body": line + "\n" + sentence + ("\n" + rest if rest else ""), "queued_at": p.get("queued_at")}
     try:
         url = _deliver(host, c)
     except CodeHostError:
@@ -782,6 +783,27 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
         return
     sent_now[ident] = sent_now.get(ident, 0) + 1
     results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
+
+
+def _with_line(text: str) -> str:
+    """LIT-B1, LIT-B2: the text with no `@` and the visible line first (added when missing)."""
+    text = text.replace("@", "")
+    line = first_line()
+    return text if text.startswith((line, first_line("confirmed"))) else line + "\n" + text
+
+
+def _current(p: dict[str, Any]) -> dict[str, Any]:
+    """LIT-B1, LIT-B2, ISS-B1: a create queued before the line, the label and the check on `@` existed is brought to
+    them when it is delivered; nothing else of the entry changes."""
+    q = dict(p)
+    q["title"] = str(p.get("title") or "").replace("@", "")
+    q["body"] = _with_line(str(p.get("body") or ""))
+    q["comment"] = _with_line(str(p.get("comment") or "\n".join(
+        ln for ln in str(p.get("body") or "").splitlines()
+        if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")) + "\n\n**Seen again**"))
+    labels = [str(x) for x in p.get("labels") or []]
+    q["labels"] = labels if MACHINE_LABEL in labels else [*labels, MACHINE_LABEL]
+    return q
 
 
 def _unmarked(p: Mapping[str, Any]) -> dict[str, Any]:
@@ -804,6 +826,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         results.append({"op": "outbox_dropped", "reason": "expired", "entry_kind": p.get("op"), "repo": repo, **who})
         return
     if p.get("op") == "create":
+        p = _current(p)
         lines = [ln for ln in str(p.get("body") or "").splitlines()
                  if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")]
         if (repo, "open") not in listed:
