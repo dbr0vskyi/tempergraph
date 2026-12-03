@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Verified in the files: `filing.py:646-652` `_deliver`; callers at `filing.py:818`, `900`, `941` and `1261`; `outbox.add` at the lines named; `filing.py:587` `filing-outbox.jsonl`; `filing.py:606-621` `entries()`; result records at `filing.py:823`, `905`, `948`; `codehost.py:1` \"GitHub through the person's own `gh` sign-in\"; `cli/improve.py:459-467` and `470-479`. No \"notice\" match under …",
+      "fix": "Add `trials.py:493`, `measure.py:114`, `release.py:57-59` and `proposals.py:928` to the list of upstream sends, and drop the claim that `_deliver` is the single path."
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Gap row U2 (docs/tasks/f1b.triage.md:39). batch-queue/tasks/f1b-notice-and-listing.md:14 'sent, waiting or withheld (with the reason)' is undefined, as claimed. i210.md:26 'which kinds of fact were withheld' confirmed. child.py:600 'reason: autonomy_record' confirmed. LFS-B5/B6/B14 exist (loop-filing-state.spec.md:67,75,136), but I did not read their bodies. Claim that plugins/tempergrap…",
+      "fix": "Remove the f8.handoff.md claim, complete the truncated ICAP sentence, and open LFS-B5/B6 (loop-filing-state.spec.md:67-80) to confirm the held and outbox statements."
+    },
+    {
+      "criterion": "ts-rdg-cited",
+      "evidence": "PARTIAL: Most claims name file and line or id (child.py:600, LFS-B5, f1a:25,27, i210.md:26). The ICAP claim cites only 'LFS spec header, line 14'. The f8.handoff path is cited but holds no match. Some G1 to G3 claims are cut off before their citations end.",
+      "fix": "Give ICAP-B5/B7 with file and lines in loop-issue-cap.spec.md, and finish the truncated citations."
+    }
+  ]
+}

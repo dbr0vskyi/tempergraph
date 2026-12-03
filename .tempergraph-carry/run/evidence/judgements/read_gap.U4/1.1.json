@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Row U4 (docs/tasks/f1b.triage.md:41) asks whether 'every kind of caller' means person, agent and CI. The findings' core claims check out. Criterion 1 at triage:9 is the only statement of 'same for every kind of caller'. The notice matches in the specs are unrelated: durability-and-resume.spec.md:49 and state-and-run-migration.spec.md:86-106. The scheduler ADR line 18 reads 'Add caller ki…",
+      "fix": "Cite PRV-B11 (caller-provenance.spec.md:93) with the full kind list and the CI-to-pipeline mapping. Keep 'Not answered' for the notice's invariance across kinds."
+    }
+  ]
+}
