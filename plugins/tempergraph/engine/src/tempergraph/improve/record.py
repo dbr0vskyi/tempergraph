@@ -157,7 +157,7 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
 
 
 ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "recovered",
-                 "failed")  # `failed`: the ids a finding names as failed (FRC-B21), ids only
+                 "failed")  # `failed`: the ids a finding names as failed (FFD-B20), ids only
 
 
 def _side(code: str, executor: str | None) -> str:

@@ -246,7 +246,7 @@ def _answers(seg: Sequence[Mapping[str, Any]], ivs: Sequence[Mapping[str, Any]])
         if code.startswith("answer_overrode"):
             f["criteria"] = dict(sorted(crit.items()))
             f["items"] = len({str(r["item"]) for r in rows if r.get("item") not in (None, "", "none")})
-        elif crit:  # FRC-B21: the ids the decisions' answered facts name, for the filing rule to read
+        elif crit:  # FFD-B20: the ids the decisions' answered facts name, for the filing rule to read
             f["failed"] = sorted({_id(c) for c in crit} - {""})[:MAX_FAILED]
         if from_unit:
             f["from_unit"] = from_unit
@@ -297,7 +297,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
         for cid in blocks:
             key = (child, unit, f"judge_blocked:{cid}", "")
             classes[key] = "designed" if sent_back and classes.get(key, "designed") == "designed" else "fault"
-    failed_ids: dict[tuple[str, str, str, str], set[str]] = {}  # FRC-B21: the ids a finding names, by finding key
+    failed_ids: dict[tuple[str, str, str, str], set[str]] = {}  # FFD-B20: the ids a finding names, by finding key
     last_failed: dict[tuple[str, str], set[str]] = {}  # the failed ids of the unit's last check record
     last_blockers: dict[tuple[str, str], set[str]] = {}  # the blockers of the unit's last judgement record
     for r in records:
@@ -386,7 +386,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             elif pk == "budget":
                 code = "loop_budget_spent" if reason == "loop_budget" else "retries_spent"
                 add(unit, code)
-                if code == "retries_spent":  # FRC-B21: the unmet criteria and failed checks the budget ran out on
+                if code == "retries_spent":  # FFD-B20: the unmet criteria and failed checks the budget ran out on
                     failed_ids.setdefault((child, unit, code, ""), set()).update(
                         last_failed.get(own, set()) | last_blockers.get(own, set()))
             elif pk == "approval":
