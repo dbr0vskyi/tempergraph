@@ -65,15 +65,15 @@ DELIVERIES = ("pull_request", "push", "branch", "none")
 
 
 class World:
-    """A finished run's records and repository. `delivery` is how the run delivered its commits: `pull_request` (the
+    """A finished run's records and repository. `delivered_by` is how the run delivered its commits: `pull_request` (the
     ledger row holds the end commit), `push` (the run's branch is on a bare remote and only its remote-tracking ref
     names it), `branch` (commits on the branch, never pushed) or `none` (no recorded commit and no branch named).
     `base=False` leaves the base commit out of the workspace record, as a run in place does; `named_branch` names
     another branch in the workspace record than the run's own."""
 
-    def __init__(self, tmp_path: Path, task: str, *, review_setting: str = "off", delivery: str = "pull_request",
+    def __init__(self, tmp_path: Path, task: str, *, review_setting: str = "off", delivered_by: str = "pull_request",
                  base: bool = True, named_branch: str | None = None) -> None:
-        assert delivery in DELIVERIES
+        assert delivered_by in DELIVERIES
         repo = tmp_path / "repo"
         repo.mkdir(parents=True, exist_ok=True)
         _g(repo, "init", "-q")
@@ -88,7 +88,7 @@ class World:
         _g(repo, "add", "-A")
         _g(repo, "commit", "-q", "-m", "end")
         self.end = _g(repo, "rev-parse", "HEAD")
-        if delivery == "push":
+        if delivered_by == "push":
             bare = tmp_path / "remote.git"
             subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True, capture_output=True)
             _g(repo, "remote", "add", "origin", str(bare))
@@ -108,7 +108,7 @@ class World:
             workspace: dict[str, Any] = {"kind": "workspace"}
             if base:
                 workspace["base_commit"] = self.base
-            if delivery != "none":
+            if delivered_by != "none":
                 workspace.update(branch=named_branch or self.branch, path=str(tmp_path / "removed-worktree"))
             for r in (workspace,
                       {"kind": "judgement", "unit": "draft", "statuses": [{"id": "c-file", "status": "MET"}]}):
@@ -117,7 +117,7 @@ class World:
         (rd / "evidence" / "record.json").write_text(json.dumps({"request": {"request": f"Write notes {CANARY}"}}))
         row: dict[str, Any] = {"kind": "run_segment", "workflow": "demo", "workflow_version": "1.0.0",
                                "thread_id": f"demo/{task}", "exit_code": 0, "cost": {"reported": 0.0}}
-        if delivery == "pull_request":
+        if delivered_by == "pull_request":
             row["pull_request"] = {"commit": self.end}
         self.add_ledger(row)
         self.ticket: dict[str, Any] = {
@@ -392,7 +392,7 @@ def test_aln_ac1_each_skip_writes_one_record_and_starts_no_session(tmp_path: Pat
         (rec,) = w.artifact_records()
         assert rec["kind"] == "artifact_review_skipped" and rec["reason"] == reason and ex.calls == []
         assert "unknown" not in rec  # ALN-AC22: only a no_commit record names the unknown commits
-    w = World(tmp_path / "nc", "S-nc", delivery="none")  # no recorded commit and no branch: the end is unknown
+    w = World(tmp_path / "nc", "S-nc", delivered_by="none")  # no recorded commit and no branch: the end is unknown
     ex = standin("claude")
     w.run(ex)
     (rec,) = w.artifact_records()
@@ -410,11 +410,11 @@ def test_aln_ac1_each_skip_writes_one_record_and_starts_no_session(tmp_path: Pat
 # -- the end of a run's branch at any delivery level (AC 1, AC 2; ALN-AC20 to ALN-AC22) ------------------------
 
 
-@pytest.mark.parametrize("delivery", ["pull_request", "push", "branch"])
+@pytest.mark.parametrize("delivered_by", ["pull_request", "push", "branch"])
 def test_aln_ac20_a_run_that_delivered_commits_at_any_level_is_reviewed_and_files_nothing(
-        tmp_path: Path, delivery: str) -> None:
+        tmp_path: Path, delivered_by: str) -> None:
     # AC 1, ALN-AC20 (ALN-B1, ALN-B30), ALN-AC11: a pull request, a pushed branch or commits on the branch alone
-    w = World(tmp_path, "L-1", delivery=delivery)
+    w = World(tmp_path, "L-1", delivered_by=delivered_by)
     ex = standin("claude", judges=[reply(kept_obs())])
     host = Recording()
     w.run(ex, host)
@@ -428,7 +428,7 @@ def test_aln_ac20_a_run_that_delivered_commits_at_any_level_is_reviewed_and_file
 
 def test_aln_ac21_a_run_whose_worktree_was_removed_and_whose_branch_is_kept_is_reviewed(tmp_path: Path) -> None:
     # AC 1, ALN-AC21 (ALN-B31): the workspace record names a folder that is gone, the branch is still named
-    w = World(tmp_path, "L-2", delivery="branch")
+    w = World(tmp_path, "L-2", delivered_by="branch")
     assert not (tmp_path / "removed-worktree").exists()
     ex = standin("claude", judges=[reply(kept_obs())])
     w.run(ex)
@@ -438,9 +438,9 @@ def test_aln_ac21_a_run_whose_worktree_was_removed_and_whose_branch_is_kept_is_r
 
 @pytest.mark.parametrize(("kw", "unknown"), [
     ({"base": False}, ["base"]),
-    ({"delivery": "none"}, ["end"]),
-    ({"delivery": "none", "base": False}, ["base", "end"]),  # a run in place
-    ({"delivery": "branch", "named_branch": "tg/no/ref"}, ["end"]),  # no ref of the repository names the branch
+    ({"delivered_by": "none"}, ["end"]),
+    ({"delivered_by": "none", "base": False}, ["base", "end"]),  # a run in place
+    ({"delivered_by": "branch", "named_branch": "tg/no/ref"}, ["end"]),  # no ref of the repository names the branch
 ])
 def test_aln_ac22_a_base_or_an_end_that_is_unknown_is_named_and_no_session_starts(
         tmp_path: Path, kw: dict[str, Any], unknown: list[str]) -> None:
@@ -491,7 +491,7 @@ def test_aln_ac22_a_diff_git_cannot_take_with_both_commits_readable_leaves_both_
 def test_aln_ac1_a_branch_at_the_base_commit_with_no_recorded_end_is_no_change_not_no_commit(
         tmp_path: Path) -> None:
     # AC 2, ALN-AC1 (ALN-B2): equal commits are `no_change`, which carries no `unknown`
-    w = World(tmp_path, "L-7", delivery="branch")
+    w = World(tmp_path, "L-7", delivered_by="branch")
     _g(tmp_path / "repo", "reset", "-q", "--hard", w.base)
     ex = standin("claude")
     w.run(ex)
