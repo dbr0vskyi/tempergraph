@@ -15,6 +15,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `complexity-routing.spec.md`: records and report (CXR-B13)
 - `contracts.spec.md`: thread states and decisions (CON-B12); exit codes (CON-B13)
 - `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24); an agent's decision names its reason (CLI-B30)
+- `detached-runs.spec.md`: the detached start of `run` and `resume` (DTR-B1, DTR-B3)
 - `durability-and-resume.spec.md`: durability and resume; wait (DUR-B5); wait for the first of several threads (DUR-B16)
 - `effort-ladder-and-model-escalation.spec.md`: escalation conditions (LAD-B12)
 - `engine-update.spec.md`: engine install and update
@@ -129,7 +130,7 @@ WHEN a verb this spec marks read-only runs THE engine CLI SHALL leave the state 
 
 ### CLI-B9 Run
 
-WHEN `run <workflow> <request…> [options]` is given THE engine CLI SHALL resolve the request, preflight the run and start it, printing the run's one-line outcome and its resume command on standard error.
+WHEN `run <workflow> <request…> [options]` is given THE engine CLI SHALL resolve the request, preflight the run and start it, printing the run's one-line outcome and its resume command on standard error, or with `--detach` returning and printing as [DTR-B1, DTR-B3](detached-runs.spec.md) say.
 
 - GIVEN a valid request WHEN `run` ends THEN standard error holds one outcome line and the command that resumes the thread
 

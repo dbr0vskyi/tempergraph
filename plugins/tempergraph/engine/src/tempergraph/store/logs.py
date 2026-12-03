@@ -25,7 +25,7 @@ from tempergraph.security.scrub import scrub
 from tempergraph.store.layout import lock_path, run_dir
 
 DAY = 86_400.0
-KINDS = ("run", "raw", "activity", "stderr", "check", "hook", "engine")
+KINDS = ("run", "raw", "activity", "stderr", "check", "hook", "process", "engine")
 
 #: LOS-B16: what `store prune` removes by default and after how many days.
 SESSION_LOGS = ("raw.jsonl", "activity.jsonl", "stderr.log", "output")
@@ -136,6 +136,8 @@ def log_path(root: Path, t: Thread, kind: str, session: str | None) -> list[Path
     if kind == "hook":
         base = t.folder / "hooks"
         return sorted(base.glob("*.log")) if base.exists() else []
+    if kind == "process":
+        return [t.folder / "process.log"]
     if kind == "engine":
         return sorted((root / "engine").glob("*.jsonl")) if (root / "engine").exists() else []
     raise LookupError(f"unknown --kind {kind!r}; one of {', '.join(KINDS)}")
