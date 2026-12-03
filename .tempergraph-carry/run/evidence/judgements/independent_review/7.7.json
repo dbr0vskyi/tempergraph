@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 7,
+  "attempt": 7,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Blocking finding 1, file plugins/tempergraph/engine/src/tempergraph/cli/main.py, line 554 (.tempergraph/review/findings.md:3): 'criterion 3 (the exit output of a final exit names each report sent at that exit, with its link, and the numbers waiting and withheld) is met only when `TEMPERGRAPH_LOOP=inline`. `_loop_exit` returns None unless `child.mode() == \"inline\"`. In the default mode the …",
+      "fix": "Make the final exit output of run, resume and rerun name the reports sent, their links, and the waiting and withheld counts, and show the notice, in the default loop mode too, not only when TEMPERGRAPH_LOOP=inline (cli/main.py:554)."
+    }
+  ]
+}
