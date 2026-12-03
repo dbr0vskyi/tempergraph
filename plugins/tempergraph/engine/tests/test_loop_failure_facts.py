@@ -225,6 +225,7 @@ def test_lff_ac11_the_failing_record_is_kept_when_60_others_follow(tmp_path: Pat
     assert "attempt=61" in lines[-1]  # the latest others fill the rest, in order
     for text in _reports(rec, tmp_path=tmp_path):
         assert "failed=c-first" in text and "22" in text and "records left out" in text
+        assert "earlier" not in text  # the records left out are not all earlier ones (row 3.8 writes the line)
 
 
 def test_lff_ac11_50_failed_checks_leave_the_latest_40() -> None:  # LFF-AC11, ISS-AC10, AC 3
@@ -241,4 +242,4 @@ def test_lff_ac11_a_cause_no_record_made_keeps_the_last_40(tmp_path: Path) -> No
     assert len(lines) == 40 and left == 20 and "attempt=59" in lines[-1]
     assert not any("c-old" in ln for ln in lines)
     for text in _reports(rec, cause="retry_burst", tmp_path=tmp_path):
-        assert "20" in text and "records left out" in text
+        assert "20" in text and "records left out" in text and "earlier" not in text
