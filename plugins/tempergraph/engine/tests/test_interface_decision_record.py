@@ -3,6 +3,7 @@ row and the provenance spec that follows it. Each test carries the task's criter
 
 from __future__ import annotations
 
+import hashlib
 import re
 
 from tempergraph.audit.revisit import parse
@@ -115,3 +116,30 @@ def test_ac5_the_record_and_the_spec_pass_the_existing_readers() -> None:
     spec_path = DOCS / "specs" / "caller-provenance.spec.md"
     assert len(spec_path.read_text(encoding="utf-8").splitlines()) <= 400
     assert len(spec_path.read_bytes()) <= 30720
+
+
+HOST_TURN_ACCEPTED_SHA256 = "1743a56a156c535bafee96c989f0b71cc7cc2d208646fc6a433ad0932f377f05"
+RESTATED = [
+    "records its decider apart from the caller (PRV-B14)",
+    "for a person turn after the pause was shown and before the call",
+    "matched locally, which of the open pauses' decision words it holds, never the text",
+    "A turn that names the decision gives `person` (`turn_named`)",
+    "a turn that names nothing checkable gives `person` (`turn_only`)",
+    "no turn gives the agent's own (`claimed`)",
+    "Widening tools needs `turn_named`.",
+    "Nothing else is refused on this basis in the first release.",
+]
+
+
+def test_ac1_the_rule_for_a_relayed_decision_is_restated_whole() -> None:
+    """Each sentence of the replaced record's decision has its clause in the new record's, limits included."""
+    decision = _section(_read(f"adr/{RECORD}"), "Decision")
+    paragraph = next(p for p in decision.split("\n\n") if "`--relayed`" in p)
+    for clause in RESTATED:
+        assert clause in paragraph, clause
+
+
+def test_ac2_the_host_turn_record_is_as_accepted_apart_from_its_pointer_line() -> None:
+    lines = (DOCS / "adr" / HOST_TURN).read_bytes().split(b"\n")
+    accepted = b"\n".join(lines[:2] + lines[4:])
+    assert hashlib.sha256(accepted).hexdigest() == HOST_TURN_ACCEPTED_SHA256
