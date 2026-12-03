@@ -4,6 +4,8 @@ Ready once `i196c-0-token-never-binds` has merged (shared file `improve/filing.p
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
+Decision record (2026-12-04): `d2-loop-reporting-record` (#399) runs first and writes the record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`, which states the owner's decision this request builds. Once it has merged, this request follows that record, and where it rewrites a behaviour that carries the mark "changes with request <id>" naming this request, it removes the mark.
+
 ## Measured
 
 On the trunk at `d65ac429` (2026-12-02), paths under `plugins/tempergraph/engine/src/tempergraph`:

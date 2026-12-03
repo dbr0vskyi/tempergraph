@@ -1,4 +1,73 @@
-# Hand-over: state on 2026-12-03, evening (read this section first; where it differs from the sections below, this one holds)
+# Hand-over: state on 2026-12-04 (read this section first; where it differs from the sections below, this one holds)
+
+## State
+
+- No run is live. `m1-output-over-cap` (#391) finished on 2026-12-03 (13.70 USD). `f1b-notice-and-listing` was stopped at its review. Both are being landed with their reviews on the side branch `land/f1b`.
+- Trunk `dbr0vskyi/trunk` at `0e69912e` (fetched 2026-12-04).
+- Runs are started with `tempergraph run … --detach --set run.loop_issue_cap=50` until `f9` lands.
+- `--pause-before` does not survive a resume (seen on `m1`), so it cannot be used to stagger suites. Until `g1` lands the orchestrator starts the second run only when the first is past its code gate, or accepts the risk for a run whose verification is short.
+- The owner answered every item of `OWNER-QUESTIONS.md` on 2026-12-03 and 2026-12-04 ("Decided 2026-12-03 and 2026-12-04" below). He answered Q23 to Q26 later on 2026-12-04 ("Decided 2026-12-04, later" below). What is open now is in that file: Q27 (the first rule set for structural changes, `drafts/structure-change-rules.md`) and the actions only the owner can take.
+- Old engine copies on this machine were pruned on 2026-12-04; 4 remain.
+- New requests of 2026-12-04: `d2-loop-reporting-record` (#399), `i287` (#287), `g1-gates-share-the-machine` (#400), `i301b` (#301 slice 2); `r1-discovery` (#316) is unparked and rewritten in the request form. Changed: `f9` (criterion 5, the test of #195), `f2b`, `f4b` (the owner's answers written in).
+
+## Order
+
+Slot 1 (the queue): `d2-loop-reporting-record` → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `rel1-releases-follow-tags` → `i287` → `i325` → `r1-discovery` → `g1-gates-share-the-machine` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` → the rest as before: `i210b-report-fields` → `i208b-loop-switches` → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `i134a`, `i134b`.
+
+Slot 2 (the loop's own issues and what blocks the loop from fixing them): `m3-proposal-judge-reads` → `m4-polish-or-avoidable-repeat` → `f9-no-issue-cap` → `f10-first-line-wording` → `m2-phase-row-back-to-plan` → `m5-cause-rate-per-version` → `m6-proposer-inputs` → `p1-proposal-flow-changes` (two runs, `p1a` then `p1b`), falling back to slot 1's next request that shares no file with the run in slot 1.
+
+- `d2` shares spec files with `f1a`, `f2a`, `f2b`, `f5`, `f9`, `f10` and `m4`: none of them runs beside it. `m3` may.
+- `p1-proposal-flow-changes` (#397 slice 1) is ready (D30 to D32) and is last in slot 2, after `m6` and not earlier: it shares `improve/proposals.py` with `m3` and `m6` (and with `i283`, `i282`, `i228a`), and it adds a decision record, so it also waits for `d2` to merge. Its rule set is the draft `drafts/structure-change-rules.md` (Q27; the recommendation, accept as a first version, is in force).
+- Not drafted as requests, after the P1 queue: #355 (its first step is the record that supersedes `observers-read-files-not-sockets`, D29), #356, #357, #358.
+
+## Decided 2026-12-03 and 2026-12-04 (the rest of `OWNER-QUESTIONS.md`)
+
+The owner's words: "Q1: keep recommended. Q5: do now. Q8, Q9, Q10, Q11, Q12, Q19: go with recommendation. Q13: do. Q14: do. Q15: do. Q16: go with recommendation. Q17: prune. Q18: go with recommendation." Another agent posts the decision comments on the issues.
+
+| Decision | Where |
+|---|---|
+| D16 (was Q5). The paperwork for the owner's overriding decisions on loop reporting is done at once ("do now"), as one decision record, before the requests that build the behaviour | #399 (new); `d2-loop-reporting-record.md` (ready, first in slot 1; Q26 answered, D33) |
+| D17 (was Q8). #287 and #325 run right after the loop-filing sequence | `i287.md` (new, ready), `i325.md` (kept) |
+| D18 (was Q9). Proportional discovery (#316) is unparked after the loop sequence; the risk the owner accepts is thinner discovery where it was needed, so a run that turns out larger returns to triage and takes the bigger flow | `r1-discovery.md` (ready, 5 criteria; criterion 3) |
+| D19 (was Q10). A request lets two runs' gates share the machine; one run at a time by hand until it lands | #400 (new; related #189); `g1-gates-share-the-machine.md` (ready) |
+| D20 (was Q11). Friction judge: it runs on paused segments only; the owner marks a filed finding actionable or noise until 20 are graded; the money cap stays 0.25 USD per judged exit | `i301b.md` (new, ready once `i301a` has merged) |
+| D21 (was Q12). The decision rule keeps whole replacement only; `decision.rule.md` is not changed | `d2-loop-reporting-record.md` ("Which records the new record replaces"), rule 13 |
+| D22 (was Q19). (a) A package or an operator may add publish-gate criteria; an added criterion may withhold or require, never loosen. (b) The owner's grade counts toward the bar; an agent's is a suggestion. (c) A first graded sample of 9 is enough for a first test in review mode; the bar's 20 are waited for before a declared dry run is dropped for good. (d) #195 gets a test with two overlapping filings of one cause and is then closed | `f2b-gate-judge-and-criteria.md` (criterion 4), `f4b-report-grades.md` (criteria 2 and 3), `f9-no-issue-cap.md` (criterion 5: it edits the filing lock) |
+| D23 (was Q1). The refusal of a detached-start ticket that disagrees with what the process sees itself is kept ("keep recommended") | DTR-B11 (`detached-runs.spec.md`), #321; no request |
+| D24 (was Q13). The prepared executor answers are posted as the owner's decisions ("do"): an API key is the supported sign-in and an own sign-in is for attended probes only (#35); API and cloud credentials only (#37); the gateway wrapper is a launch route of `claude`, its plugin on step sessions only (#107) | #35, #37, #107 |
+| D25 (was Q14). #173, #271 and #281 are closed as completed ("do"). #114 and #117 are not duplicates; #39 is kept for the question counts | #173, #271, #281 |
+| D26 (was Q15). The orchestrator picks the merge day as each stage's release date in `site/blog/releases.json` ("do"), as for 0.10.0 (D1) | rule 7; the stage pull request |
+| D27 (was Q16). The suggested priorities of the issues filed 2026-12-01 to 2026-12-03 are accepted in bulk; `needs-triage` comes off them | #352 to #358, #361, #367 to #373, #379 to #381, #386 to #388 |
+| D28 (was Q17). Old engine copies on this machine: "prune". Pruned on 2026-12-04; 4 remain | this machine |
+| D29 (was Q18). The attention page's server gets a record that supersedes `observers-read-files-not-sockets`; that record's status text does not make it open to amendment | #355 (its first step) |
+
+## Decided 2026-12-04, later (Q23 to Q26)
+
+The owner's words: Q26: "in case they are about same, keep one, no otherwise". Q23: "go with recommendation with further re review of decision." Q24: "go with recommended but we should define criteria for something like splitting and other operations, like 'new node should have verifiable outcome', I think we will need to create a whole set of rules and extend them with the time with loop". Q25: "go with recommendation".
+
+| Decision | Where |
+|---|---|
+| D30 (was Q23). A flow change that fewer than 8 recorded cases of the case set reach lands on a person's review with no trial required, and says so with the count. The decision is re-reviewed ("To re-review" below) | #397; `p1-proposal-flow-changes.md` (criterion 3) |
+| D31 (was Q24). A proposed new unit, or a pass of a split, comes with its own gate and is admitted as a whole unit. And the owner asks for criteria for splitting and the other structural operations, as a set of rules that grows through the loop | #397; `p1-proposal-flow-changes.md` (criteria 4, 5 and 6); first rule set drafted in `drafts/structure-change-rules.md` (Q27) |
+| D32 (was Q25). The reviewed case set (#180) is needed only before the first trial; until then every flow or artifact proposal is review only | #397, #180; `p1-proposal-flow-changes.md` (criterion 3) |
+| D33 (was Q26). The orchestrator's reading of the owner's words: a new decision record replaces whole only the older records on the same subject; a record on another subject that is touched in one point of its decision gets a small record of its own that restates it with that point changed and replaces it whole; one touched outside its decision is left as it is, with the reason stated. For `d2`: `one-loop-issue-per-cause-read-from-the-label-list` is replaced; `improvement-data-is-a-requirement-on-the-run-store` and `own-observability-first-export-deferred` are left as they are | #399; `d2-loop-reporting-record.md` ("Which records the new record replaces", criteria 2 and 4) |
+
+## To re-review
+
+Decisions the owner took with a re-review. Each is put to him again on its line's condition, as an item of `OWNER-QUESTIONS.md`.
+
+- 2026-12-04, D30 (Q23, review with no trial below 8 reaching cases): re-review after the first 5 flow proposals have been reviewed, or on 2027-01-03, whichever comes first.
+
+## Rules added 2026-12-04
+
+- Until `g1` lands: the second run starts only when the first is past its code gate, or the risk is accepted for a run whose verification is short. `--pause-before` is not a way to stagger (it does not survive a resume).
+- Until `i287` lands: compare the hand-off with the answers at every landing of a run that had an `ask` pause.
+- A new decision record replaces whole only the older records on the same subject (D33). Before a request names a record as replaced, read that record's Decision and write the sentence that settles its subject into the request.
+- A structural change of a workflow (a new unit, a split, a route, an arm, an artifact's shape, a moved criterion) is read against `drafts/structure-change-rules.md` until `p1` has built the rule file.
+- When `d2` has merged, each request that builds a point of its record (`f1a`, `f2a`, `f2b`, `f9`, `f10`, `m4`) removes the mark "changes with request <id>" the record's run left in the spec it rewrites.
+
+# Hand-over: state on 2026-12-03, evening (superseded by the section above where they differ)
+
 
 ## Two run slots (owner, 2026-12-03, night)
 
@@ -8,18 +77,20 @@ Owner: the second run slot goes first to issues the loop reported itself, to tes
 - Slot 2: first, open issues the loop filed itself that graded actionable, and what blocks the loop from fixing them (the `m*` requests). It falls back to the queue when none of them is ready.
 - A fix of a machine-filed issue is followed by a recurrence check over the next runs that reach its unit (10 unless the request says otherwise). Until `m5` lands the orchestrator counts it from the cluster's run records and states it on the issue.
 - Code and outcome gates still run one run at a time on this machine: slot 2's run is started so that its suite does not overlap slot 1's.
-- Order of slot 2 now: `m1-output-over-cap` (#391) → `m3-proposal-judge-reads` (#394) → `m2-phase-row-back-to-plan` (#392) → `m4-block-cleared-by-retry` (#396, under Q21) → `m5-cause-rate-per-version` (#395, slice 1) → `m6-proposer-inputs` (draft; #278, #283).
+- Order of slot 2 now: `m1-output-over-cap` (#391, live) → `m3-proposal-judge-reads` (#394) → `m4-polish-or-avoidable-repeat` (#396) → `f9-no-issue-cap` (#398) → `f10-first-line-wording` (#371) → `m2-phase-row-back-to-plan` (#392) → `m5-cause-rate-per-version` (#395, slice 1) → `m6-proposer-inputs` (draft; #278, #283).
+- Until `f9` lands, runs are started with `--set run.loop_issue_cap=50`, the highest value the setting allows (owner: no cap).
+- `f1b` was stopped at its review by the operator on 2026-12-03 (38.52 USD; one criterion could not be met in the default mode) and is being landed with a review on a side branch.
 
 Where this comes from: the loop's second half was run on its own issues #384 and #382 on 2026-12-03 (engine 0.11.0; 6.11 USD: analyses 2.38 and 1.75, proposer runs 1.55 and 0.43) and produced no usable proposal.
 
 - Cause records `5b6668bc743f` (#384) and `460817b2afa4` (#382), both class `prompt`, confidence 0.5 and 0.55. Proposal `bb082eefa41a` refused `judge_not_met` (the proposal judge's reads were refused; the record keeps the verdict only); proposal `830062896004` refused `empty_patch` (the session ended on a connection error). Their worktrees `improve--bb082eefa41a` and `improve--830062896004` are left as they are, the first with its change staged.
-- A reading of the blocking judgements by hand gave three groups per issue (comments on #384 and #382). Filed from it: #391 (a value over its size is cut and nothing reads the note; 235 of 565 reading findings were over 1,500 characters), #392 (a phase item whose plan row is at fault has no route back), #393 (a judge that did not open its files is asked again on the engine's count; not queued), #394 (the proposal judge's reach and the refusal's reason), #395 (rate per version, the "stopped" comment, a hand merge), #396 (a block one retry clears is not filed), #397 (what a proposal can express: flow, artifact shape, a step with its gate; later skills, lanes, adjustment; not queued, Q22).
+- A reading of the blocking judgements by hand gave three groups per issue (comments on #384 and #382). Filed from it: #391 (a value over its size is cut and nothing reads the note; 235 of 565 reading findings were over 1,500 characters), #392 (a phase item whose plan row is at fault has no route back), #393 (a judge that did not open its files is asked again on the engine's count; not queued), #394 (the proposal judge's reach and the refusal's reason), #395 (rate per version, the "stopped" comment, a hand merge), #396 (a repeat that only polished is not filed, one with a fixable cause is: D9), #397 (what a proposal can express: flow, artifact shape, a step with its gate; later skills, lanes, adjustment; order decided, D15; slice 1 drafted as `p1-proposal-flow-changes`, not queued).
 - Evidence added to #283, #278 (sub-causes with shares; judgements in the reading folder), #282 (an infrastructure failure recorded as `empty_patch`), #180 (what a trial needs: 8 untied pairs, a base and a reviewer per case, labels for a judge-graded target), #372, #203, #204; rows for the track on #277.
 - Open owner questions from it: Q21 and Q22.
 
 ## Decided 2026-12-03
 
-The owner's words in substance; each is recorded as a comment "Owner decision of 2026-12-03" on its issue and written into the requests.
+The owner's words in substance; each is recorded as a comment "Owner decision of 2026-12-03" on its issue and written into the requests. D9 to D15 were given late on 2026-12-03 as answers to `OWNER-QUESTIONS.md`; Q1 and Q5 were not answered ("I don't understand this one") and are asked again there in plainer words.
 
 | Decision | Where |
 |---|---|
@@ -31,6 +102,13 @@ The owner's words in substance; each is recorded as a comment "Owner decision of
 | D6. `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | landed, merge `9f86b2ca`; the run had written `page` (the defaults), fixed in `f7dfe12d` (#287) |
 | D7. Stage 8 is merged: the owner merged pull request #327 on 2026-12-03 | `main` `729263d1`; tags for engine 0.10.0 and `temperspec-tgraph` 0.7.0 |
 | D8. GitHub Releases (was Q6): create the missing ones now and automate them ("let's create github release - I thought it was automated") | created by hand on 2026-12-03 for the nine tags without one; #276 (comment of 2026-12-03); `rel1-releases-follow-tags.md` |
+| D9 (was Q21). Whether a repeat is filed depends on its kind: "it should depend on type of retry, if retry was caused by something we could fix to avoid next time fill it, if it is retry which returned feedback and forced step to polish the work, it should be fine. Explain what type of retries we have." A repeat that only made the step polish its own work is not filed; one with a cause that can be fixed is filed. The kinds of repeat are listed for the owner on #396 | #396 (comment with the table of kinds), #372; `m4-polish-or-avoidable-repeat.md` (ready) |
+| D10 (was Q2). A cause of the machine or the environment: "we should analyze if issue is potentially fixable, then fill, if not and it's completely locally, we can omit". Filed when it can be fixed in the engine, the workflow or the repository; recorded and not filed when it is of one machine only; where the records do not decide, the loop's judge decides, and "cannot tell" is not filed | #372, #368; `m4-polish-or-avoidable-repeat.md` (criterion 4), `f2b-gate-judge-and-criteria.md` (criterion 1) |
+| D11 (was Q3). The daily cap on new loop issues: "do not set cap." No cap by default; a cap stays a setting. Until the request lands, runs start with `--set run.loop_issue_cap=50`, the highest value the setting allows | #398 (new), #271, #369; `f9-no-issue-cap.md` (ready) |
+| D12 (was Q20). Loop issue #383: "go with recommended, keep open". Kept open with its grade comment; closed when the split per check id (#389) lands | #383 |
+| D13 (was Q4). First line of the loop's issues and comments: "shorter line". It reads "Written by tempergraph's improvement loop (unconfirmed)." or "… (confirmed)."; labels unchanged | #371; `f10-first-line-wording.md` (ready) |
+| D14 (was Q7). PyPI: "go with recommendations". The publish follows the engine tag by itself, with one approval step the owner clicks (a protected environment; the owner sets its required reviewers in the repository settings) | #276; `rel1-releases-follow-tags.md` (criterion 5 ready) |
+| D15 (was Q22). Width of a loop proposal: "recommended approach." Flow changes and artifact shapes next, in that order; a step together with its gate after them; then skills and prompt decomposition, lanes and dynamic adjustment | #397; `p1-proposal-flow-changes.md` (DRAFT, slice 1, for the owner to read) |
 
 Earlier (2026-12-02): loop reporting is on by default for every project and caller, modes on, review and off, agents may report and confirm.
 
@@ -38,7 +116,7 @@ Earlier (2026-12-02): loop reporting is on by default for every project and call
 
 - `main` at `729263d1`: stage 8 (#327) merged by the owner on 2026-12-03. CI tagged engine 0.10.0 and `temperspec-tgraph` 0.7.0. Loop filing is live for every temperspec run since this merge.
 - GitHub Releases: created by hand on 2026-12-03 for the nine tags that had none (engine 0.7.0, 0.7.1, 0.8.0, 0.8.1, 0.9.0, 0.10.0; `temperspec-tgraph` 0.6.0, 0.7.0; `tempergraph-monitor` 0.4.1), bodies from each version's change notes at the tag, in the form of the older ones. All 20 tags on the remote have a release; "Latest" is `tempergraph--v0.10.0`. CI still creates tags only: until `rel1-releases-follow-tags` lands, the release of each new tag is made by hand in the same form (title `<plugin> <version>`; only the newest engine release marked latest).
-- PyPI: `tempergraph` 0.7.1 (2026-12-02) and 0.10.0 (2026-12-03, a manual run of the publish workflow on `729263d1`); 0.8.0, 0.8.1 and 0.9.0 were never published. The publish stays the owner's manual step (Q7).
+- PyPI: `tempergraph` 0.7.1 (2026-12-02) and 0.10.0 (2026-12-03, a manual run of the publish workflow on `729263d1`); 0.8.0, 0.8.1 and 0.9.0 were never published. The publish is the owner's manual step until `rel1` lands; then it follows the engine tag with one approval (D14).
 - Trunk `dbr0vskyi/trunk` at `0edacbc2`, pushed: `main` plus the stage 9 landings `d1` (#363, merge `9f86b2ca`), `fbody` (#210 slice 2, merge `20cc0a04`), `o3` (#321, merge `4314940f`), plus the restored `batch-queue/`. Engine 0.11.0, unreleased (notes `E0.11.0-1` to `E0.11.0-3`); `temperspec-tgraph` 0.7.0 (released).
 - Stage 9 pull request: #385, draft. Its Pages check is red until engine 0.11.0 has a date in `site/blog/releases.json` (added when the merge is prepared; the date is the owner's). `batch-queue/` is removed before the merge.
 - Installed: engine 0.11.0, digest `6ba5cde7a1c2`. The plugins in Claude Code are at 0.10.0 / 0.7.0 / 0.4.1 and take effect in a new session.
@@ -62,7 +140,7 @@ The first live loop issues, graded 2026-12-03 from the run records. All three we
 | Issue | Cause | Unit | Runs | Grade | Action |
 |---|---|---|---|---|---|
 | #382 | `judge_blocked:ts-rdg-answers` | `read_gap` | 24 | actionable (weak) | open; the body omits the item (`G3`, `PARTIAL`, met on the retry) |
-| #383 | `check_fail:expand` | `expand` | 15 | vague | open; two unrelated failed ids (`ts-exp-links`, `ts-exp-opened`) in one cause; candidate to close as not planned once split (Q20); related #212, #149 |
+| #383 | `check_fail:expand` | `expand` | 15 | vague | open; two unrelated failed ids (`ts-exp-links`, `ts-exp-opened`) in one cause; kept open by the owner (D12); closed when the split (#389) lands; related #212, #149 |
 | #384 | `judge_blocked:ts-phs-change` | `phase` | 23 | actionable | open; related #203, #192 (not a duplicate) |
 
 - Rates, n=3: 2 of 3 actionable, 1 vague, 0 misleading or noise. The bar is read over 20 graded; 3 of the first 10 are graded.

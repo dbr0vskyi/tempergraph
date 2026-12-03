@@ -1,10 +1,14 @@
-PARKED 2026-12-01: after #134
+A run whose gaps are all findable edits of existing specs starts no writing session of discovery, keeps its hand-off, and has its spec edit checked like any other; a run that turns out larger gets the full discovery (issue: #316)
 
-A run whose gaps are all findable edits of existing specs starts no writing session of discovery, keeps its hand-off, and has its spec edit checked like any other (issue: #316)
+Ready (2026-12-04). Owner answer of 2026-12-04 to Q9: "go with recommendation": proportional discovery is unparked after the loop sequence (it was parked on 2026-12-01 behind #134). The owner's risk line: thinner discovery where it was needed. Criterion 3 answers it. Package only (`plugins/temperspec-tgraph`); no engine change. The lane analysis of 44 runs put discovery and its reading at 55% of all spend, with 42 of 44 runs on the full discovery. This request makes the cost of discovery follow the gaps for the runs whose gaps need no design, and keeps the full discovery for every other run.
 
-Draft of 2026-12-01, not yet ordered. Package only (`plugins/temperspec-tgraph`); no engine change. The lane analysis of 44 runs put discovery and its reading at 55% of all spend, with 42 of 44 runs on the full discovery. This request makes the cost of discovery follow the gaps for the runs whose gaps need no design, and keeps the full discovery for every other run.
+If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Two are known to bear on this request: the decision record `short-discovery-visit` (it limits the short visit to gaps marked `Covered by` and rejects skipping discovery, because the plan then has no hand-off and no reading list) and `model-and-effort-per-unit` (discovery thinks at `max` because nothing downstream rechecks its facts). Both are on the base branch, so both count as accepted: a change of the first is a new record that replaces it whole, the old one gaining a pointer line only.
 
-If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Two are known to bear on this request: the decision record `short-discovery-visit` (it limits the short visit to gaps marked `Covered by` and rejects skipping discovery, because the plan then has no hand-off and no reading list) and `model-and-effort-per-unit` (discovery thinks at `max` because nothing downstream rechecks its facts).
+## Evidence of this week (2026-12-01 to 2026-12-04)
+
+- Discovery cost 4.6 to 8.4 USD of each run that had it (8.08 USD in `frule`, 8.43 USD in `f4a`), and 11.5 USD on one run with three visits.
+- The one run that had no discovery (`i196c0`) cost 3.62 USD in total.
+- The measure of #134 slice 1 (`i134`, discovery form retries) over 10 runs is not finished; the owner unparked this request without waiting for it.
 
 Measured, trunk at `b02c34c8` (paths under `plugins/temperspec-tgraph`; 44 threads of this machine, 2026-11-25 to 11-30):
 
@@ -21,18 +25,15 @@ Measured, trunk at `b02c34c8` (paths under `plugins/temperspec-tgraph`; 44 threa
 
 ## Acceptance criteria
 
-1. A run whose triage note holds only gap rows of kind `spec update` or `existing behaviour`, each sorted `Findable` and naming an existing spec, and no owner decision, starts no writing session of the full discovery. A run with any other gap row, an owner decision, or a docs delivery takes the full discovery as today.
-2. Such a run still reaches the plan step with a hand-off in the form the task-notes rule requires: for each gap row the spec and the ids to add or reword, a reading list, and what is left to the plan. Reading sessions run for it under the rule that starts them today.
-3. The spec edit such a run needs is in the specs before any test or source file that depends on it is written, and the run's plan names it.
-4. Every spec the run changed passes the same deterministic spec criteria (structure, budget, links, wording leads, package naming) whichever step wrote it, and a failure goes back to the step that wrote it.
-5. A stated bound on the size of the spec edit holds for such a run; the request's design proposes the numbers and the code report says which of the 4 measured runs each number would have admitted. A run over the bound, a gap the reading finds not findable or not answered by the named spec, and a later gate that finds a gap each send the run to the full discovery, at most once per cause, and the record names the cause.
-6. The triage check holds the route to this rule deterministically: a note that qualifies and routes to the full discovery fails naming the rule, and a note that does not qualify cannot take the lighter path.
-7. Each run records which path it took after triage and what decided it, and a command over finished runs prints, per path: runs, discovery and reading cost per run, and returns to discovery from later gates.
-8. The run on a fixture of each of the 4 measured notes (their gap kinds, sorts and row counts, not their text) takes the path this request states for it, proved by tests that carry the ids of the spec criteria.
-9. The specs, the decision record that replaces or revises `short-discovery-visit`, the task-notes rule, the prompts and the README state one rule; no document still says that only covered gaps skip the writing session.
-10. The package's own tests, `ruff check` and `mypy` pass; each new test carries the id of the spec criterion it proves; the package version follows the repository's version rules.
+1. A run whose triage note holds only gap rows of kind `spec update` or `existing behaviour`, each sorted `Findable` and naming an existing spec, and no owner decision, starts no writing session of the full discovery; a run with any other gap row, an owner decision or a docs delivery takes the full discovery as today. The triage check holds the route to this rule with no model: a note that qualifies and routes to the full discovery fails naming the rule, and a note that does not qualify cannot take the lighter path.
+2. Such a run still reaches the plan step with a hand-off in the form the task-notes rule requires (for each gap row the spec and the ids to add or reword, a reading list, what is left to the plan), its spec edit is in the specs before any test or source file that depends on it is written, and every spec it changed passes the same deterministic spec criteria (structure, budget, links, wording leads, package naming) whichever step wrote it, a failure going back to the step that wrote it.
+3. A run that turns out larger gets the full discovery. A stated bound on the size of the spec edit holds for the lighter path; a run over the bound, a gap the reading finds not findable or not answered by the named spec, and a later gate that finds a gap each send the run back to triage, which routes it to the bigger flow through the existing return and route, at most once per cause; the record names the cause, and the full discovery is told what is already built and redoes none of it. The code report says which of the 4 measured runs each number of the bound would have admitted.
+4. Each run records which path it took after triage and what decided it, and a command over finished runs prints, per path: runs, discovery and reading cost per run, and returns to discovery from later gates. A fixture of each of the 4 measured notes (their gap kinds, sorts and row counts, not their text) takes the path this request states for it.
+5. The specs, the decision record that replaces `short-discovery-visit`, the task-notes rule, the prompts and the README state one rule, and no document still says that only covered gaps skip the writing session; the replaced record is byte-identical but for one pointer line; each new test carries the id of the spec criterion it proves; the package's tests and `ruff check` pass.
 
-Generated files: stamps, `authoring.json`, the diagram and the outcome revision are renewed by the regeneration step or by the operator at merge; no criterion depends on a step running the verification verb, a generator script or a command outside `tempergraph.commands.json`.
+Generated files: stamps, `authoring.json`, the diagram and the outcome revision are renewed by the regeneration step or by the operator at merge; version numbers and change-note ids are assigned at merge. No criterion depends on a step running the verification verb, a generator script or a command outside `tempergraph.commands.json`.
+
+Verify: `cd plugins/temperspec-tgraph && python -m pytest tests/test_temperspec.py tests/test_quick_lane_triage.py tests/test_intent_and_uncertainties.py tests/test_decision_format.py` with each test file the run creates, and `cd plugins/temperspec-tgraph && ruff check .`.
 
 ## Proposed design (not binding)
 
@@ -43,6 +44,8 @@ Checked: specs `triage`, `discovery`, `discovery-short`, `read-gap`, `parallel-r
 - The bound reuses `checks._spec_measure` with its own limits; a first proposal from the 4 runs: 3 spec files, 110 spec lines, 9 behaviour ids, no id removed, no new spec, no decision record.
 - A note with one gap row and no row to read may go straight to the plan only if the owner accepts a run with no hand-off; else it takes the short visit too.
 - The path and its cause are facts of the triage check and of the gate that sends a run back.
+- The way back for a run that turns out larger is the one the owner decided on 2026-12-01 for a run that leaves the quick lane (`r5-quick-escalation`): it returns to triage and takes the bigger flow, with no new mechanism, and the bigger flow knows what is built.
+- The new decision record follows the decision rule: whole replacement of `short-discovery-visit`, restating what stands of it; the old record gains a pointer line only. An accepted record is never rewritten.
 
 ## Out of scope
 
@@ -59,4 +62,6 @@ Checked: specs `triage`, `discovery`, `discovery-short`, `read-gap`, `parallel-r
 
 Likely files: `workflow/temperspec/routing.py`, `checks.py`, `specfmt.py`, `__init__.py`; `prompts/triage.md`, `discovery_short.md`, `plan.md`, `code.md`; `judges/discovery_short.md`; `rules/task-notes.rule.md`; `docs/specs/triage.spec.md`, `discovery-short.spec.md`, `plan.spec.md`, `code.spec.md`; one decision record; `outcome.json`, the diagram and the stamp; `evals/checks/`, `tests/`; the plugin manifest and one change note.
 
-Order: after the lane setting request (`r6-lane-setting.md`) if that one runs, and after or with the #134 slices, which the same history values higher (86 USD against 12 to 37 USD). Not beside any run that edits the package's `checks.py`, `specfmt.py`, `routing.py` or `outcome.json`: `i307a`, `i83b`, `i83c`, `i203b`, `i134a`, `i134b`, `r4-code-mode.md`, `r6-lane-setting.md`. Expected lane: full.
+Must not run beside: any run that edits the package's `checks.py`, `specfmt.py`, `routing.py`, `outcome.json`, `prompts/triage.md` or `triage.spec.md`: `i287`, `i325`, `i307b`, `i134j`, `i83b`, `i83c`, `i203b`, `i134a`, `i134b`, `m2`, `r2-quick-limits`, `r4-code-mode`, `r5-quick-escalation`, `r6-lane-setting`, `r3-suite-reuse`; any request that adds a decision record of the package. May run beside an engine-only run. Expected lane: standard (5 criteria; a decision record, so not quick).
+
+Order: slot 1, after `i325` and before `g1-gates-share-the-machine`.

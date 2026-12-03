@@ -41,4 +41,4 @@ Likely files: `improve/measure.py` or a new module, `improve/loop_report.py`, `c
 
 Must not run beside: a request that edits `cli/improve.py` or `improve/loop_report.py` (`f1b`, `f5`, `f4b`, `i295b`, `i296`, `i256`, `m3`). Expected lane: standard.
 
-Order: slot 2, after `m4`.
+Order: slot 2, after `m2`.

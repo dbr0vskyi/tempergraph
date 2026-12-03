@@ -1,24 +1,54 @@
 # Order of the next runs
 
-## Two slots (owner, 2026-12-03, night; holds over the sections below)
+## State and order on 2026-12-04 (holds over the sections below)
+
+- No run is live. `m1` (#391) finished on 2026-12-03 (13.70 USD); `f1b` was stopped at its review; both are being landed with reviews on the side branch `land/f1b`.
+- Runs are started with `tempergraph run … --detach --set run.loop_issue_cap=50` until `f9` lands.
+- `--pause-before` does not survive a resume (seen on `m1`), so it cannot stagger suites: until `g1` lands the second run starts only when the first is past its code gate, or the risk is accepted for a run whose verification is short.
+- Owner answers of 2026-12-03 and 2026-12-04: hand-over, D16 to D33. Open: Q27 in `OWNER-QUESTIONS.md` (the first rule set for structural changes; the recommendation is in force).
+
+Slot 1 (the queue): `d2` → `f1a` → `f2a` → `f5` → `f4b` → `f2b` → `rel1` → `i287` → `i325` → `r1-discovery` → `g1` → `o1b` → `o2` → `o4` → `o2b` → `o1c` → `s1` → `a1` → `a2` → `a3` → `a3b` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` → the rest as before (`i210b` → `i208b` → `i283` → `i228a` → `i83b`, `i83c` → `r6`, `r4`, `r2`, `r5` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134`: `i134j`; parked: `i134a`, `i134b`).
+
+Slot 2 (the loop's own issues and what blocks the loop from fixing them): `m3` → `m4` → `f9` → `f10` → `m2` → `m5` → `m6` → `p1` (`p1a`, then `p1b`; after `m6` because it shares `improve/proposals.py` with `m3` and `m6`, and after `d2` has merged), falling back to slot 1's next request that shares no file.
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `d2-loop-reporting-record.md` | #399 | ready (owner, D16: "do now"; D33: it replaces one record, the two on other subjects are left) | 5 | a request that adds an engine decision record or edits `docs/adr/README.md`; the seven loop specs it marks: `f1a`, `f2a`, `f2b`, `f5`, `f9`, `f10`, `m4`, `i301a`, `i210b`, `i255b`; the landing of `f1b`; may run beside `m3`, `i325`, `i307b`, `rel1`; expected lane standard |
+| `i287.md` | #287 | ready (owner, D17) | 5 | `run/nodes.py`, `run/gate.py`, `render/`: `m1`, `m4`, `i303`, `i295a`, `i295b`, `o1b`, `o1c`, `a2`; the package's `checks.py`, `discovery.spec.md`, `prompts/discovery.md`: `i325`, `i307b`, `i134j`, `r1-discovery`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `m2`, `r2`, `r4`, `r5`, `r6`; expected lane standard; split into `i287a` and `i287b` before launch if triage finds it too large |
+| `i325.md` | #325 | ready (kept) | 4 | as below |
+| `r1-discovery.md` | #316 | ready (owner, D18: unparked; rewritten to 5 criteria) | 5 | the package's `checks.py`, `specfmt.py`, `routing.py`, `outcome.json`, `prompts/triage.md`, `triage.spec.md`: `i287`, `i325`, `i307b`, `i134j`, `i83b`, `i83c`, `i203b`, `i134a`, `i134b`, `m2`, `r2`, `r4`, `r5`, `r6`, `r3-suite-reuse`; a request that adds a package decision record; expected lane standard |
+| `g1-gates-share-the-machine.md` | #400 (related #189) | ready (owner, D19) | 5 | `run/gate.py` and the command runner: `r3-suite-reuse`, `a2`, `i287`, `i303`, `i211a`, `i255b`; `settings.py`: `f9`, `i208b`; the stop document and `status`: `o1b`, `o1c`, `o2`, `i295b`; expected lane standard |
+| `i301b.md` | #301, slice 2 | ready once `i301a` has merged (owner, D20) | 5 | `improve/child.py`, `improve/filing.py`, `improve/reading.py`: `f1a`, `f1b`, `f2a`, `f2b`, `f5`, `f9`, `m4`, `m6`, `i301a`, `i255b`, `i228a`, `i210b`, `i196c`; `improve/loop_report.py`: `m5`; expected lane standard |
+| `f9-no-issue-cap.md` | #398 (and #195) | ready; criterion 5 added (D22 (d): two overlapping filings of one cause, then #195 is closed) | 5 | as below |
+| `p1-proposal-flow-changes.md` | #397, slice 1 | ready (owner, D30 to D32); slot 2, last; two runs (`p1a`, `p1b`); rule set `drafts/structure-change-rules.md` (Q27) | 6 | `improve/proposals.py`: `m3`, `m6`, `i283`, `i282`, `i228a`; `d2` or a request that adds an engine decision record or edits `docs/adr/README.md`; expected lane standard |
+
+## Two slots (owner, 2026-12-03, night; superseded by the section above where they differ)
 
 - Slot 1: the queue as ordered below.
 - Slot 2: first, open issues the loop filed itself that graded actionable, and what blocks the loop from fixing them (the `m*` requests); it falls back to the queue when none is ready.
 - A fix of a machine-filed issue is followed by a recurrence check over the next runs (until `m5` lands: counted by the orchestrator from the cluster's records and stated on the issue).
 - Code and outcome gates still run one at a time on this machine: slot 2's run is started so its suite does not overlap slot 1's.
 
-Order of slot 2: `m1-output-over-cap` → `m3-proposal-judge-reads` → `m2-phase-row-back-to-plan` → `m4-block-cleared-by-retry` → `m5-cause-rate-per-version` → `m6-proposer-inputs`.
+Order of slot 2 (owner decisions of 2026-12-03, late: hand-over, D9 to D15): `m1-output-over-cap` (live) → `m3-proposal-judge-reads` → `m4-polish-or-avoidable-repeat` → `f9-no-issue-cap` → `f10-first-line-wording` → `m2-phase-row-back-to-plan` → `m5-cause-rate-per-version` → `m6-proposer-inputs`.
+
+Order of slot 1: `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `rel1-releases-follow-tags` → `i325` → the rest as in the section below.
+
+- `f1b-notice-and-listing` was stopped at its review by the operator on 2026-12-03 (38.52 USD; one criterion could not be met in the default mode) and is being landed with a review on a side branch; it is no longer live in slot 1.
+- Until `f9` lands, every run is started with `--set run.loop_issue_cap=50` (the highest value the setting allows; owner: "do not set cap.").
+- `p1-proposal-flow-changes.md` (#397, slice 1) is a DRAFT for the owner to read and is in no slot.
 
 | Request | Issue | State | Criteria | Must not run beside |
 |---|---|---|---|---|
 | `m1-output-over-cap.md` | #391 (part of #382) | ready (drafted 2026-12-03) | 4 | `run/nodes.py`, `render/`: `i303`, `i295a`, `i295b`, `o1b`, `o1c`; the package's `__init__.py` and reading prompts: `r2`, `r4`, `r5`, `r6`, `i134j`, `i83b`, `i83c`, `m2`; may run beside `f1b`; expected lane quick if its sizes fit, else standard |
 | `m3-proposal-judge-reads.md` | #394 | ready (drafted 2026-12-03) | 4 | `improve/proposals.py`: `i283`, `i282`, `i228a`, `m6`; `cli/improve.py`: `f1b`, `f5`, `f4b`, `i295b`, `i296`, `i256`, `m5` (beside `f1b` only if the print of criterion 3 is left to the landing); expected lane standard |
+| `m4-polish-or-avoidable-repeat.md` | #396 | ready (owner decisions D9, D10 of 2026-12-03) | 5 | `improve/filing.py`, `improve/causes.py`, `improve/loop_summary.py`: `f1a`, `f2a`, `f5`, `f4b`, `f2b`, `f9`, `f10`, `i196c`, `i210b`, `i255b`, `i228a`; `run/nodes.py`: `m1`, `i303`, `i295a`, `i295b`, `o1b`, `o1c`; may run beside `f1b`; expected lane standard |
+| `f9-no-issue-cap.md` | #398 | ready (owner decision D11) | 4 | `improve/filing.py`, `improve/child.py`, `improve/loop_summary.py`, `settings.py`: `f1a`, `f1b`, `f2a`, `f2b`, `f5`, `f4b`, `m4`, `f10`, `i208b`, `i210b`, `i196c`; expected lane standard |
+| `f10-first-line-wording.md` | #371 | ready (owner decision D13) | 3 | `improve/loop_text.py`, `improve/bindings.py`, `loop-issue-text.spec.md`, `CONTRIBUTING.md` section 5 (`i307b`: check the section); expected lane quick if its sizes fit |
 | `m2-phase-row-back-to-plan.md` | #392 (third group of #384; #203 item 3) | ready; open point for discovery: package only, or an engine change to MAP-B11 (then stop and ask the owner) | 5 | the package's `__init__.py`, `checks.py`, `judges/phase.md`, `phase-coding.spec.md`: `i325`, `i307b`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`, `m1`; expected lane standard |
-| `m4-block-cleared-by-retry.md` | #396 | ready under Q21: its result does not land before the owner answers | 4 | `improve/filing.py`, `improve/causes.py`, `improve/loop_summary.py`: `f1a`, `f2a`, `f5`, `f4b`, `f2b`, `i196c`, `i210b`, `i255b`, `i228a`, `i-filing-cap`; may run beside `f1b`; expected lane standard |
 | `m5-cause-rate-per-version.md` | #395, slice 1 | ready (slice 2, the "stopped" comment and the hand merge: DRAFT inside the file, three open questions) | 4 | `cli/improve.py`, `improve/loop_report.py`: `f1b`, `f5`, `f4b`, `i295b`, `i296`, `i256`, `m3`; expected lane standard |
 | `m6-proposer-inputs.md` | #278 slice 2, #283 | DRAFT: a request of its own, or additions to `i283` and to the reading folder after `i301a` (recommended)? Not before `i301a` and `i283` merge | 4 | `i283`, `i282`, `i301a`, `i301b`, `i303`, `m3`; expected lane standard |
 
-With `f1b` live in slot 1 (`cli/improve.py`, `improve/child.py`): `m1` can start now; `m3` after `f1b` lands, or beside it without the print of its criterion 3.
+`m1` is live. `m3` (`cli/improve.py`) starts after the side-branch landing of `f1b`, or before it without the print of its criterion 3.
 
 ## State on 2026-12-03, evening (this section holds where the ones below differ)
 
@@ -32,8 +62,8 @@ Order: `f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-pu
 
 | Request | Issue | State | Criteria | Must not run beside |
 |---|---|---|---|---|
-| `f1b-notice-and-listing.md` | #367, slice 2 | live since 2026-12-03 (trunk `0edacbc2`) | 4 | `cli/improve.py`, `improve/child.py`: `f5`, `f4b`, `f2b`, `i301b`, `i295b`, `i296`, `i256` |
-| `rel1-releases-follow-tags.md` | #276, releases slice | ready (drafted 2026-12-03); criterion 5 (PyPI) waits on Q7 | 5 | a request that edits `.github/`, `version-tags.spec.md` or the versions section of `CONTRIBUTING.md` (`i307b`: check the section); may run beside an engine-source or package run; expected lane standard |
+| `f1b-notice-and-listing.md` | #367, slice 2 | stopped at its review by the operator on 2026-12-03 (38.52 USD); being landed with a review on a side branch | 4 | `cli/improve.py`, `improve/child.py`: `f5`, `f4b`, `f2b`, `i301b`, `i295b`, `i296`, `i256` |
+| `rel1-releases-follow-tags.md` | #276, releases slice | ready, all 5 criteria (owner decision D14: the PyPI publish follows the engine tag, with one approval) | 5 | a request that edits `.github/`, `version-tags.spec.md` or the versions section of `CONTRIBUTING.md` (`i307b`: check the section); may run beside an engine-source or package run; expected lane standard |
 | `i325.md` | #325 | ready (drafted 2026-12-03) | 4 | a request that edits the package's `checks.py`, `discovery.spec.md` or `judges/discovery.md`: `i307b`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`; may run beside an engine-only run |
 
 Rules of the day:

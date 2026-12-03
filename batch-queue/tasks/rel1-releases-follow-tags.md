@@ -1,6 +1,6 @@
 A plugin version that CI tags on `main` gets its GitHub Release with the version's change notes, without a person (issue: #276)
 
-Ready. Repository files only (`.github/`, the tag script's tests and spec, `CONTRIBUTING.md`); no engine source and no workflow package changes. Criterion 5 waits on the owner's answer to Q7 of `OWNER-QUESTIONS.md`: see "Open question".
+Ready, all five criteria. Repository files only (`.github/`, the tag script's tests and spec, `CONTRIBUTING.md`); no engine source and no workflow package changes. Owner decision of 2026-12-03 (D14, was Q7): "go with recommendations": the PyPI publish follows the engine tag by itself, with one approval step the owner clicks.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
@@ -19,15 +19,15 @@ If a criterion conflicts with an accepted decision record or spec, stop and ask 
 2. After the job, the release the repository shows as "Latest" is the release of the newest engine version; a release of another plugin, or of an older engine version, never takes that mark.
 3. A re-run of the job, and a run for a tag that already has a release, creates no second release and changes no title, body or mark of an existing release; a tag on `main`'s history that has no release yet gets one on the next run.
 4. A tag whose change notes are missing, unreadable or without an entry gets no release, the job fails and names the tag and the file, and the other plugins' releases are still created; a refusal by the code host fails the job the same way and is never passed over silently.
-5. A new engine tag is followed by the publish of that engine version to PyPI through the repository's trusted-publishing workflow, with the approval step the owner chooses; a version PyPI already holds is not a failure of the job; the manual start stays possible. (Open question below: built only as the owner answers Q7.)
+5. When an engine tag is created, the publish of that engine version to PyPI starts by itself through the repository's trusted-publishing workflow, and waits for one approval by the owner before anything is uploaded: the publish job runs in a protected environment (`pypi`) and uploads nothing before the approval. A tag of another plugin starts no publish; a version PyPI already holds is not a failure of the job; the manual start stays possible.
 
 Each new test carries the id of the criterion it proves and reads notes files as the repository holds them; the tests of the tag script and of the job's workflow file pass, and `ruff check` passes. No criterion depends on a command the run cannot start: the live proof is the first push to `main` after the merge, read by the operator.
 
 Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_repository_tags.py tests/test_ci_tags_job.py -n 0` with each test file the run creates, and `cd plugins/tempergraph/engine && ruff check .`; from the repository root, `python .github/check-versions.py`.
 
-## Open question (the owner's, Q7 of `OWNER-QUESTIONS.md`)
+## Decided (was Q7 of `OWNER-QUESTIONS.md`)
 
-The publish workflow is manual by design today. Whether the publish follows a new engine tag, and whether an approval step (required reviewers on the environment `pypi`) stays in front of it, is the owner's. Until the answer, criterion 5 is not built: the run delivers criteria 1 to 4 and says so; with the answer "manual stays" the criterion is removed, with "follow the tag" it is built as answered. Evidence: three engine versions of this week (0.8.0, 0.8.1, 0.9.0) never reached PyPI, and 0.10.0 reached it only by a manual run on the day of its merge.
+The publish follows a new engine tag, with an approval in front. The approval is the protection rule of the environment `pypi` (required reviewers), which the owner sets in the repository settings: it is not in a file, so no test of this request can prove it; the workflow file names the environment and the report says that the rule must be set before the first tag after the merge. Evidence for the change: three engine versions of one week (0.8.0, 0.8.1, 0.9.0) never reached PyPI, and 0.10.0 reached it only by a manual run on the day of its merge.
 
 ## Proposed design (not binding)
 
@@ -35,7 +35,7 @@ Checked: `version-tags.spec.md`, `CONTRIBUTING.md` ("Versions and change notes":
 
 - Extend `.github/tag-versions.py`, or add a script beside it that the job `tags` runs after it: for each plugin tag on the head's history that has no release, build the body from the notes at the tag and create the release with the tag verified; mark latest only for the engine tag with the highest version. `--dry-run` prints what it would create.
 - The job `tags` keeps `contents: write` on this job only and gains nothing else; `gh` with the job's own token, or the REST API. Actions stay pinned by SHA.
-- For criterion 5: a release event or a `workflow_call` from the tag job starts `publish-pypi.yml` for an engine tag; `id-token: write` stays on the publish job only; the approval is the environment's protection rule, set by the owner in the repository settings, not in a file.
+- For criterion 5: a release event or a `workflow_call` from the tag job starts `publish-pypi.yml` for an engine tag; `id-token: write` stays on the publish job only; the approval is the environment's protection rule, set by the owner in the repository settings, not in a file. A tag pushed with the job's own token starts no other workflow by a push event, so the start is a call from the tag job or a dispatch, not `on: push: tags`.
 - The body form is stated in `version-tags.spec.md` (or a spec beside it), so that the hand-made releases and the job's agree; `CONTRIBUTING.md`, "Version tags", says that the release follows the tag.
 - No tag is created, moved or deleted by the new part; no existing release is edited.
 
@@ -43,8 +43,8 @@ Checked: `version-tags.spec.md`, `CONTRIBUTING.md` ("Versions and change notes":
 
 Editing the 20 existing releases; `released_at` (#15); the site's release list (`site/blog/releases.json`); the three other "Wanted" points of #276 (the tag exists; the build's commit in the release record; the dependency range); publishing the engine versions PyPI skipped.
 
-Likely files: `.github/tag-versions.py` (or a new script beside it), `.github/workflows/ci.yml`, `.github/workflows/publish-pypi.yml` (criterion 5 only), `plugins/tempergraph/docs/specs/version-tags.spec.md`, `plugins/tempergraph/engine/tests/test_repository_tags.py`, `tests/test_ci_tags_job.py`, `CONTRIBUTING.md`.
+Likely files: `.github/tag-versions.py` (or a new script beside it), `.github/workflows/ci.yml`, `.github/workflows/publish-pypi.yml`, `plugins/tempergraph/docs/specs/version-tags.spec.md`, `plugins/tempergraph/engine/tests/test_repository_tags.py`, `tests/test_ci_tags_job.py`, `CONTRIBUTING.md`.
 
-Must not run beside: a request that edits `.github/` (workflow files, `tag-versions.py`, `check-versions.py`, `labels.yml`), `version-tags.spec.md` or the "Versions and change notes" section of `CONTRIBUTING.md` (`i307b` edits `CONTRIBUTING.md`: check the section). May run beside an engine-source or package run by files. Expected lane: standard. It does not fit the quick lane (`ts-tri-route`, `ts-code-lane`: at most 3 acceptance criteria, 2 code files, 200 changed lines, 2 behaviour ids, 30 spec lines): 4 or 5 criteria, a script, a workflow file and two test files, and more than 2 new behaviours in the spec.
+Must not run beside: a request that edits `.github/` (workflow files, `tag-versions.py`, `check-versions.py`, `labels.yml`), `version-tags.spec.md` or the "Versions and change notes" section of `CONTRIBUTING.md` (`i307b` edits `CONTRIBUTING.md`: check the section). May run beside an engine-source or package run by files. Expected lane: standard. It does not fit the quick lane (`ts-tri-route`, `ts-code-lane`: at most 3 acceptance criteria, 2 code files, 200 changed lines, 2 behaviour ids, 30 spec lines): 5 criteria, a script, a workflow file and two test files, and more than 2 new behaviours in the spec.
 
 Order: after `f2b-gate-judge-and-criteria`; before `i325`.
