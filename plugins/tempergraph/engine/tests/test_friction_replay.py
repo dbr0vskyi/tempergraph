@@ -5,6 +5,7 @@ run files one issue at the third exit and is commented within the bound (SIL-AC3
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -81,8 +82,6 @@ def test_the_five_runs_give_the_same_reasons_as_before_the_share_rule(tmp_path: 
 
 def working_case_ticket(root: Path, dry_run: bool) -> tuple[dict[str, Any], dict[str, str]]:
     """The ticket of one thread whose findings come from `causes.derive` on fixture records of the cases of FFD-AC20."""
-    from datetime import UTC, datetime
-
     from tempergraph.improve import causes
 
     def gate(unit: str, verdict: str, target: str = "") -> dict[str, Any]:
@@ -143,6 +142,110 @@ def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_one_would_file_and_write
     assert [c for c, r in by_cause.items() if r["op"] == "would_file"] == ["judge_blocked:c-b"]
     assert all(r["reason"] == "designed" for c, r in by_cause.items() if c != "judge_blocked:c-b")
     assert not host.issues and not host.comments
+
+
+def run_records_through_the_loop(tmp_path: Path, records: list[dict[str, Any]], dry_run: bool = False,
+                                 ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], MemoryCodeHost]:
+    """Fixture run records of one segment, through `record_exit` (so `causes.derive` and the findings line are the
+    engine's own), the thread's findings file and the loop child with a judge that attributes every finding at 0.9.
+    Returns the findings by cause, the child's results by cause and the host."""
+    from tempergraph.improve.record import read_findings, record_exit
+
+    from .test_run import with_outcome_spec
+
+    spec = with_outcome_spec()
+    root = tmp_path / ".tempergraph"
+    root.mkdir()
+    log = tmp_path / "run.jsonl"
+    log.write_text("", encoding="utf-8")
+    thread = f"{spec.name}/R-1"
+    row = {"thread_id": thread, "workflow": spec.name, "workflow_version": "v1", "exit_code": 3}
+    (root / "ledger.jsonl").write_text(json.dumps({"kind": "run_segment", **row}) + "\n", encoding="utf-8")
+    record_exit(root, spec, "R-1", log, {}, row, seg=records)
+    lines = read_findings(root, spec.name, "R-1")
+    ticket = {"ticket_id": "w1", "thread": thread, "workflow": spec.name, "task_id": "R-1", "state_root": str(root),
+              "issue_repository": "team/notes", "dry_run": dry_run, "executor": "claude",
+              "fingerprints": [x["fingerprint"] for x in lines], "lenses": {"friction": True, "outcome": False}}
+    host = MemoryCodeHost()
+    out = child.process(ticket, registry(standin("claude", judges=[attribute_all])), host)
+    by_fp = {r["fingerprint"]: r for r in out["results"] if "fingerprint" in r}
+    return {x["cause"]: x for x in lines}, {x["cause"]: by_fp[x["fingerprint"]] for x in lines}, host
+
+
+def test_ffd_ac21_findings_made_from_run_records_file_only_when_they_hold_an_id(
+        tmp_path: Path) -> None:  # FFD-AC21, FFD-AC17, AC 1
+    recs: list[dict[str, Any]] = [
+        {"kind": "unit_entered", "unit": "a"},
+        {"kind": "check", "unit": "a", "result": "FAIL", "environmental": False, "failed": ["c-x", "c-y"]},
+        {"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check"},  # a check failure that ended
+        {"kind": "unit_entered", "unit": "b"},
+        {"kind": "check", "unit": "b", "result": "FAIL", "environmental": False, "failed": []},  # no criterion id
+        {"kind": "pause", "unit": "b", "pause_kind": "escalation", "reason": "check"},
+        {"kind": "unit_entered", "unit": "c"},
+        {"kind": "check", "unit": "c", "result": "FAIL", "environmental": False, "failed": ["c-z"]},
+        {"kind": "pause", "unit": "c", "pause_kind": "budget", "reason": "retries"},  # the retry budget is spent
+        {"kind": "unit_entered", "unit": "d"},
+        {"kind": "pause", "unit": "d", "pause_kind": "escalation", "reason": "gap"},  # a gap names no id
+    ]
+    found, got, host = run_records_through_the_loop(tmp_path, recs)
+    assert found["check_fail:a"]["failed"] == ["c-x", "c-y"]  # ids only: no message, place or fix of a finding
+    assert found["check_fail:c"]["failed"] == ["c-z"] and found["retries_spent"]["failed"] == ["c-z"]
+    assert "failed" not in found["check_fail:b"] and "failed" not in found["gap_escalation"]
+    assert all(got[c]["op"] == "filed" for c in ("check_fail:a", "check_fail:c", "retries_spent"))
+    for cause in ("check_fail:b", "gap_escalation", "escalation:check"):
+        assert got[cause]["op"] == "recorded" and got[cause]["reason"] == "no_failing_thing", cause
+    assert len(host.issues) == 3
+
+
+def test_ffd_ac21_a_spent_retry_budget_holds_the_ids_of_the_last_failed_check(
+        tmp_path: Path) -> None:  # FFD-AC21, AC 1
+    recs: list[dict[str, Any]] = [
+        {"kind": "unit_entered", "unit": "c"},
+        {"kind": "check", "unit": "c", "result": "FAIL", "environmental": False, "failed": ["c-z"]},
+        {"kind": "judgement", "unit": "c", "blockers": ["c-w"]},
+        {"kind": "pause", "unit": "c", "pause_kind": "budget", "reason": "retries"},
+    ]
+    found, got, _ = run_records_through_the_loop(tmp_path, recs)
+    assert found["retries_spent"]["failed"] == ["c-w", "c-z"]
+    assert got["retries_spent"]["op"] == "filed"
+
+
+def test_ffd_ac17_the_dry_run_of_run_records_decides_the_same_way(tmp_path: Path) -> None:  # FFD-AC17, FFD-AC19, AC 3
+    recs: list[dict[str, Any]] = [
+        {"kind": "unit_entered", "unit": "a"},
+        {"kind": "check", "unit": "a", "result": "FAIL", "environmental": False, "failed": ["c-x"]},
+        {"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "gap"},
+    ]
+    _, got, host = run_records_through_the_loop(tmp_path, recs, dry_run=True)
+    assert got["check_fail:a"]["op"] == "would_file" and got["gap_escalation"]["reason"] == "no_failing_thing"
+    assert not host.issues and not host.comments
+
+
+def test_ffd_ac21_a_finding_of_a_decision_files_by_the_count_only_with_an_id(
+        tmp_path: Path) -> None:  # FFD-AC21, FFD-AC17, AC 1
+    """The count-only causes (FFD-B7, FFD-B8) name a failing thing as the others do: from the answered facts."""
+    from tempergraph.improve import causes, filing
+
+    def made(facts: dict[str, Any], decision: str = "proceed") -> dict[str, dict[str, Any]]:
+        iv = {"kind": "intervention", "unit": "a", "decision": decision, "item": "none", "answered": facts}
+        recs: list[dict[str, Any]] = [{"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check"}]
+        return {f["cause"]: f for f in causes.derive(recs, [iv])}
+
+    with_ids = made({"check": "FAIL", "environmental": False, "failed": ["c-x"], "blockers": ["c-y"]}, "retry")
+    assert with_ids["retry_same_failure"]["failed"] == ["c-x", "c-y"]
+    without = made({"check": "FAIL", "environmental": False, "failed": [], "blockers": "not recorded"}, "retry")
+    assert "failed" not in without["retry_same_failure"]
+    over = made({"check": "FAIL", "environmental": False, "failed": ["c-x"]})["answer_overrode:check"]
+    assert over["criteria"] == {"c-x": 1} and "failed" not in over  # the override already holds `criteria`
+    now = datetime(2026, 11, 24, tzinfo=UTC)
+    base = {"workflow": "demo", "class": "fault", "side": "workflow", "fingerprint": "fp", "machine": "m",
+            "at": "2026-11-20T10:00:00+00:00"}
+    for fnd, want in ((with_ids["retry_same_failure"], "pattern_met"), (without["retry_same_failure"], "no_failing_thing")):
+        cur = {**base, **fnd, "thread": "demo/T-1", "request_digest": "r1"}
+        hist = [{**cur, "thread": f"demo/T-{n}", "request_digest": f"r{n}"} for n in (2, 3)]
+        d = filing.decide(filing.Candidate(finding=cur, confidence=0.9, attributed=False, request_digest="r1"),
+                          hist, "team/notes", now=now)
+        assert d.reason == want, want
 
 
 def test_ffd_ac10_a_detector_in_most_threads_files_nothing_and_a_rare_one_files_once(

@@ -201,9 +201,9 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     files only when its judge attributed it and either its confidence is at or above the floor or its fingerprint
     meets the pattern rule on a majority of the recorded answers (SIL-B18); one that does not file carries one of
     `not_judged` (SIL-B35), `not_attributed`, `few_answers` or `below_count`. A finding of a class other than
-    `fault` is recorded under its class word (`designed` among them, FFD-B18). A friction finding that would file but
-    names no unit or no failing thing (a failed id, a criterion, or a naming cause's detail) is recorded
-    `no_failing_thing` (FFD-B17)."""
+    `fault` is recorded under its class word (`designed` among them, FFD-B18). A friction finding that would file,
+    by its judge's answers or by its count alone (FFD-B7, FFD-B8), but names no unit or no failing thing (a failed
+    id, a criterion, or a naming cause's detail) is recorded `no_failing_thing` (FFD-B17)."""
     f = c.finding
     repo = repository(f, issue_repository)
     if f.get("class") != "fault":
@@ -214,20 +214,8 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     if c.lens == "outcome" and not c.calibrated and not escape:
         return Decision(action="record", reason="uncalibrated", candidate=c)  # SIL-B7
     base = str(f.get("cause") or "").split(":", 1)[0]
-    if c.lens == "friction" and base in COUNT_CAUSES:  # FFD-B7: the pattern rule alone, whatever the judge answered
-        counts, met = _pattern(c, history, now)
-        if met:
-            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
-        return Decision(action="record", reason="below_count", candidate=c, counted=counts)
-    if c.lens == "friction" and base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
-        n = int(f.get("count") or 0) + sum(
-            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
-            and h.get("thread") == f.get("thread"))
-        if n >= 2:
-            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
-        return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
     if c.lens == "friction":
-        d = _judged(c, base, repo, history, now)
+        d = _counted(c, base, repo, history, now) or _judged(c, base, repo, history, now)
         if d.action == "file" and not _names_failing_thing(f):  # FFD-B17: no unit or no failing thing is held back
             return Decision(action="record", reason="no_failing_thing", candidate=c, counted=d.counted)
         return d
@@ -238,6 +226,26 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
                             counts={**counts, "scope_local": 1})
         return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts)
     return Decision(action="file", reason="fault", candidate=c, repo=repo)
+
+
+def _counted(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, Any]],
+             now: datetime | None) -> Decision | None:
+    """The decision of a friction finding that files by its count alone, whatever its judge answered (FFD-B7, FFD-B8),
+    or None for a finding its judge's answers decide."""
+    f = c.finding
+    if base in COUNT_CAUSES:  # FFD-B7: the pattern rule alone
+        counts, met = _pattern(c, history, now)
+        if met:
+            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
+        return Decision(action="record", reason="below_count", candidate=c, counted=counts)
+    if base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
+        n = int(f.get("count") or 0) + sum(
+            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
+            and h.get("thread") == f.get("thread"))
+        if n >= 2:
+            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
+        return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
+    return None
 
 
 def _names_failing_thing(f: Mapping[str, Any]) -> bool:

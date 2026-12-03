@@ -307,11 +307,21 @@ def test_ffd_ac17_a_finding_files_only_when_it_names_a_unit_and_a_failing_thing(
                           request_digest="r-now", earlier_answers=cand.earlier_answers)
         assert d(named, hist).reason == reason
     assert d(attributed(0.5, failed=[])).reason == "below_count"
-    count_cause = {"cause": "answer_overrode:check", "failed": []}
+    count_cause = {"cause": "answer_overrode:check", "failed": [], "criteria": {"c-1": 1}}  # files by the count alone
     cnt = d(attributed(0.5, **count_cause), seen("T-2", "T-3", **count_cause))
     assert cnt.action == "file" and cnt.reason == "pattern_met"
+    bare = {"cause": "answer_overrode:check", "failed": [], "criteria": {}}  # the count is met, no id is held
+    held = d(attributed(0.5, **bare), seen("T-2", "T-3", **bare))
+    assert held.action == "record" and held.reason == "no_failing_thing" and held.repo is None
+    assert d(attributed(0.5, **bare), seen("T-2", **bare)).reason == "below_count"  # a count not met keeps its reason
+    for cause in ("retry_same_failure", "upstream_confirmed:draft", "retry_passed_unchanged:budget"):
+        assert d(attributed(0.5, cause=cause, failed=[]), seen("T-2", "T-3", cause=cause, failed=[])).reason == \
+            "no_failing_thing", cause
+        assert d(attributed(0.5, cause=cause), seen("T-2", "T-3", cause=cause)).reason == "pattern_met", cause
     one = d(attributed(0.9, failed=[], cause="resume_no_progress", count=2))
-    assert one.action == "file"
+    assert one.action == "record" and one.reason == "no_failing_thing"  # a count of two names no failing thing
+    assert d(attributed(0.9, cause="resume_no_progress", count=2)).action == "file"  # one that holds an id files
+    assert d(attributed(0.9, failed=[], cause="resume_no_progress", count=1)).reason == "below_count"
 
 
 def test_ffd_ac18_a_designed_finding_is_recorded_designed_and_files_nothing(tmp_path: Path) -> None:  # FFD-AC18

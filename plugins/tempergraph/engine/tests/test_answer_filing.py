@@ -28,6 +28,7 @@ def seed(root: Path, n: int, cause: str, *, count: int = 1, rows: int = 1, side:
     fp = record.fingerprint(side, "demo", cause, "draft")
     lines = [{"kind": "finding", "thread": f"demo/F-{n}", "workflow": "demo", "unit": "draft", "cause": cause,
               "class": "fault", "side": side, "count": count, "remedy": "r", "fingerprint": fp,
+              "failed": ["c-fixture"],  # FFD-B17: the failed id that makes the finding file by its count
               "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": f"r{n}", "machine": "m",
               **({"segment_exit": segment_exit} if segment_exit is not None else {})} for _ in range(rows)]
     path = record.findings_path(root, "demo", f"F-{n}")

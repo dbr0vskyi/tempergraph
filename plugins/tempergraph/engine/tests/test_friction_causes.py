@@ -158,6 +158,23 @@ def test_frc_ac19_each_item_of_a_map_unit_is_paired_with_the_gate_of_its_own_ite
     assert g["class"] == "designed"
 
 
+def test_frc_ac19_a_gate_record_that_does_not_answer_the_judgement_makes_the_finding_a_fault() -> None:  # FRC-AC19, AC 2
+    """A gate record of the unit and item between the judgement and the trip back (an escalation, a retry) is the
+    judgement's own gate: the block is not read as answered by the trip back after it."""
+    judged = {"kind": "judgement", "unit": "review", "item": None, "blockers": ["c-review"]}
+    back = {"kind": "gate", "unit": "review", "item": None, "verdict": "BACK", "token": "BACK", "route_target": "draft"}
+    for between in ({"kind": "gate", "unit": "review", "item": None, "verdict": None, "token": "ESCALATE"},
+                    {"kind": "gate", "unit": "review", "item": None, "verdict": "UNMET", "token": "RETRY"}):
+        (f,) = [x for x in causes.derive([judged, between, back]) if x["cause"] == "judge_blocked:c-review"]
+        assert f["count"] == 1 and f["class"] == "fault", between
+    other_item = {"kind": "gate", "unit": "review", "item": "i9", "verdict": "BACK", "token": "BACK",
+                  "route_target": "draft"}
+    (g,) = [x for x in causes.derive([judged, other_item]) if x["cause"] == "judge_blocked:c-review"]
+    assert g["class"] == "fault"  # the gate of another item answers nothing
+    (h,) = [x for x in causes.derive([judged, back]) if x["cause"] == "judge_blocked:c-review"]
+    assert h["class"] == "designed"
+
+
 # ---- FRC-B20: a spent loop budget
 
 def test_frc_ac20_a_spent_loop_budget_is_designed_and_a_spent_retry_budget_is_a_fault(repo: Path) -> None:

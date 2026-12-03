@@ -6,7 +6,9 @@ How the answers of the loop's friction judge decide whether a friction finding f
 
 ## Depends on
 
+- `check-contract-and-command-runs.spec.md`: the criteria a check record names as failed (CHK-B26)
 - `friction-causes.spec.md`: the causes of what a decision answered (FRC-B7 to FRC-B12); the mark `rate` (FRC-B16); `recovered` (FRC-B17)
+- `gate-and-human.spec.md`: what a decision answered (HUM-B19)
 - `loop-filing-state.spec.md`: the records and drafts of a dry run (LFS-B8, LFS-B9)
 - `loop-summary-and-review-retries.spec.md`: the `loop_summary` record (SIL-B22)
 - `promotion-check.spec.md`: the runs that a window leaves out (PRO-B8)
@@ -69,17 +71,17 @@ WHEN the loop child asks the friction judge about findings THE loop child SHALL 
 
 ### FFD-B7 A finding of what a decision answered files by the pattern rule alone
 
-WHEN a finding of class `fault` and of cause `answer_overrode`, `upstream_confirmed`, `retry_passed_unchanged` or `retry_same_failure` ([FRC-B7 to FRC-B11](friction-causes.spec.md)) would file THE loop SHALL decide it by the pattern rule of [SIL-B3](self-improvement.spec.md) on its fingerprint alone, whatever its judge answered and whether it answered.
+WHEN a finding of class `fault` and of cause `answer_overrode`, `upstream_confirmed`, `retry_passed_unchanged` or `retry_same_failure` ([FRC-B7 to FRC-B11](friction-causes.spec.md)) would file THE loop SHALL decide it by the pattern rule of [SIL-B3](self-improvement.spec.md) on its fingerprint alone, whatever its judge answered and whether it answered, and file it only if it names a failing thing (FFD-B17).
 
-- GIVEN `answer_overrode:check` findings at one unit of three runs with three distinct requests in 30 days, and a judge that answered not attributed at 0.9 for them WHEN filing runs THEN one issue is filed
+- GIVEN `answer_overrode:check` findings that name a criterion, at one unit of three runs with three distinct requests in 30 days, and a judge that answered not attributed at 0.9 for them WHEN filing runs THEN one issue is filed
 - GIVEN such findings and a judge session that failed WHEN filing runs THEN one issue is filed
 - GIVEN a fixture loop child handed an `answer_overrode:check` finding WHEN the friction judge's session starts THEN its prompt lists the finding with its cause, unit and count
 
 ### FFD-B8 A finding of a resume that went nowhere files on its count in the thread
 
-WHEN a thread reaches a final exit THE loop SHALL file its findings of cause `resume_no_progress` ([FRC-B12](friction-causes.spec.md)) as a fault of the engine when they count 2 or more together over the thread, and record them `below_count` when they count fewer.
+WHEN a thread reaches a final exit THE loop SHALL file its findings of cause `resume_no_progress` ([FRC-B12](friction-causes.spec.md)) as a fault of the engine when they count 2 or more together over the thread and name a failing thing (FFD-B17), and record them `below_count` when they count fewer.
 
-- GIVEN a thread whose two segments each made `resume_no_progress` WHEN its final exit is recorded THEN one issue is filed to the engine's repository
+- GIVEN a thread whose two segments each made `resume_no_progress` with the id of a failed check finding WHEN its final exit is recorded THEN one issue is filed to the engine's repository
 - GIVEN a thread with one such segment WHEN its final exit is recorded THEN the finding is recorded `below_count` and nothing is filed
 - GIVEN two threads with one such segment each WHEN their final exits are recorded THEN each finding is recorded `below_count`
 
@@ -147,11 +149,11 @@ WHEN the loop writes a `loop_result` record for a friction finding of a cause ma
 
 ### FFD-B17 A friction finding files only when it names a failing thing at one unit
 
-WHEN a friction finding that its judge's answers decide ([SIL-B18](self-improvement.spec.md)) would file THE loop SHALL file it only if it names a unit and a failing thing, and SHALL record it `no_failing_thing` otherwise; a finding names a failing thing when its cause is `judge_blocked:<criterion id>`, `tool_access:<refusal class>`, `unknown_tool_name:<tool name>` or `grant_missing:<capability>`, or when it holds the id of a failed criterion or check finding.
+WHEN a friction finding would file, by its judge's answers ([SIL-B18](self-improvement.spec.md)) or by its count alone (FFD-B7, FFD-B8), THE loop SHALL file it only if it names a unit and a failing thing, and SHALL record it `no_failing_thing` otherwise; a finding names a failing thing when its cause is `judge_blocked:<criterion id>`, `tool_access:<refusal class>`, `unknown_tool_name:<tool name>` or `grant_missing:<capability>`, or when it holds the id of a failed criterion or check finding (FFD-B20).
 
 - GIVEN a `judge_blocked:c1` finding at a unit that its judge attributed at 0.9 WHEN filing runs THEN one issue is filed
 - GIVEN a `gap_escalation` finding at a unit, which carries no id, that its judge attributed at 0.9 WHEN filing runs THEN it is recorded `no_failing_thing` and no issue is filed
-- GIVEN a `judge_blocked:c1` finding that names no unit and that its judge attributed at 0.9 WHEN filing runs THEN it is recorded `no_failing_thing` and no issue is filed
+- GIVEN an `answer_overrode:check` finding that names no criterion, at one unit of three runs with three distinct requests WHEN filing runs THEN it is recorded `no_failing_thing` and no issue is filed
 
 ### FFD-B18 A finding that records the system working is recorded `designed`
 
@@ -168,6 +170,13 @@ WHEN the loop records a finding with a reason instead of filing it THE loop SHAL
 - GIVEN that finding WHEN the loop child of a dry run ends THEN its `loop_result` record holds the reason `no_failing_thing`, and no `would_file`, `would_comment` or `would_bind` record and no draft names it
 - GIVEN a finding recorded with a reason WHEN the loop child ends THEN the thread's findings hold it with the class and count it had
 
+### FFD-B20 A finding holds the ids of what failed
+
+WHEN the loop makes a finding `check_fail:<unit>`, `retries_spent` or one of [FRC-B9 to FRC-B12](friction-causes.spec.md) THE loop SHALL give it `failed`: the criterion ids that the unit's failing checks name as failed ([CHK-B26](check-contract-and-command-runs.spec.md)), with the blockers of its last judgement for `retries_spent`, or the ids that the answered facts of its decisions name as failed or as a blocker ([HUM-B19](gate-and-human.spec.md)); at most 20 ids, and no field when there is none.
+
+- GIVEN a unit whose check failed the criteria `a` and `b` and whose run then paused WHEN the segment exits THEN `check_fail:<unit>` holds `failed` `a` and `b`
+- GIVEN a unit whose check failed with no criterion id WHEN the segment exits THEN `check_fail:<unit>` holds no `failed`
+
 ## Acceptance criteria
 
 - FFD-AC1 (FFD-B1): Against a fake code host and the answers that earlier fixture runs recorded, a finding at 0.5 whose fingerprint meets the pattern rule files one issue on the answers attributed, not attributed, attributed (this exit's last), and files none on not attributed then attributed, and on one attributed answer recorded outside `pattern_rule.window_days`
@@ -176,8 +185,8 @@ WHEN the loop records a finding with a reason instead of filing it THE loop SHAL
 - FFD-AC4 (FFD-B4): The `loop_result` records of a fixture loop child for a recorded finding, for a finding that would file in a dry run and for a muted finding each hold `runs`, `requests` and `machines` as numbers equal to what the pattern rule counted
 - FFD-AC5 (FFD-B5): Against a fake code host, the `issue_filed` record of a friction finding that files by the pattern rule holds `pattern_met`, that of a finding attributed at 0.9 in one run holds `fault`, and the `issue_commented` record of a later comment holds the reason of the decision that commented
 - FFD-AC6 (FFD-B6): The prompt that a fixture friction judge session receives holds the sentence that an answer `attributed: true` can file a finding by the count whatever its confidence
-- FFD-AC7 (FFD-B7): Against a fake code host, fixture `answer_overrode:check` findings at one unit of three runs with three distinct requests file one issue when the friction judge answered not attributed for them and when its session failed, the same findings of two runs file none, and the prompt of a fixture friction judge session lists the finding with its cause, unit and count
-- FFD-AC8 (FFD-B8): Against a fake code host, a fixture thread whose two segments each made `resume_no_progress` files one issue to the engine's repository at its final exit, and a thread of one such segment and two threads of one each are recorded `below_count` and file none
+- FFD-AC7 (FFD-B7): Against a fake code host, fixture `answer_overrode:check` findings that name a criterion, at one unit of three runs with three distinct requests, file one issue when the friction judge answered not attributed for them and when its session failed, the same findings of two runs file none, and the prompt of a fixture friction judge session lists the finding with its cause, unit and count
+- FFD-AC8 (FFD-B8): Against a fake code host, a fixture thread whose two segments each made `resume_no_progress` with the id of a failed check finding files one issue to the engine's repository at its final exit, and a thread of one such segment and two threads of one each are recorded `below_count` and file none
 - FFD-AC9 (FFD-B9): The `loop_result` record of a fixture loop child for an `answer_overrode:check` finding of two runs holds the reason `below_count` and `runs`, `requests` and `machines` as numbers, and the `would_file` record of one that would file in a dry run holds the reason `pattern_met` and those numbers
 - FFD-AC10 (FFD-B10): Against a fake code host, a fixture finding of a `rate` cause that names a failing thing, whose fingerprint meets the pattern rule on a majority of its recorded answers, files one issue when 3 of the 8 threads that reached a final exit recorded it and none when 4 of the 8 did, a finding of a cause without the mark that names a failing thing and one of `answer_overrode:check` each file one issue when all 8 recorded theirs, and a replay of 18 fixture threads under distinct requests, in which two `rate` fingerprints are recorded in 15 threads and a third in 4, files nothing for the first two and one issue for the third
 - FFD-AC11 (FFD-B11): Against a fake code host, a fixture `check_fail` finding that holds the id of a failed check finding and is marked `recovered`, whose fingerprint meets the pattern rule on a majority of its recorded answers, files no issue and no comment, and the same finding not marked files one issue when the share allows
@@ -186,7 +195,8 @@ WHEN the loop records a finding with a reason instead of filing it THE loop SHAL
 - FFD-AC14 (FFD-B14): Against fixture `loop_summary` records, the count of the threads of a workflow that reached a final exit counts a thread with two records once, adds the thread of the exit when it has none, leaves out a thread whose newest record is 31 days old and a thread all of whose segments started as trials, and counts a thread with one trial segment and one other
 - FFD-AC15 (FFD-B11, FFD-B15): Against a fixture history, the pattern rule counts two runs and two requests and is not met when one of two earlier findings is marked `recovered`, counts three runs and three requests and is met when one of three is, and counts an earlier finding that has no `recovered` field; a replay of three fixture threads under three requests, each with a `check_fail` finding that holds the id of a failed check finding, files nothing when the finding is marked `recovered` and one issue when the check failure ended in a pause and the share allows
 - FFD-AC16 (FFD-B16): The `loop_result` records of a fixture loop child for `rate` findings hold `threads_with`, `threads_final` and `share` as numbers beside `runs`, `requests` and `machines`, with the share rounded to two places, and the `would_file` record of a dry run holds them and the reason when the finding files at a share of 0.496
-- FFD-AC17 (FFD-B17): Against a fake code host, a fixture friction finding `judge_blocked:c1` that its judge attributed at 0.9 files one issue, as do a `tool_access`, an `unknown_tool_name` and a `grant_missing` finding and a finding that holds the id of a failed check finding; the same `judge_blocked:c1` finding with no unit, a `gap_escalation` finding, a `retries_spent` finding and a `check_fail` finding that holds no such id, each attributed at 0.9, are recorded `no_failing_thing` with no issue and no comment; and a `gap_escalation` finding attributed at 0.5 in two runs is recorded `below_count`
+- FFD-AC17 (FFD-B17): Against a fake code host, a fixture friction finding `judge_blocked:c1` that its judge attributed at 0.9 files one issue, as do a `tool_access`, an `unknown_tool_name` and a `grant_missing` finding and a finding that holds the id of a failed check finding; the same `judge_blocked:c1` finding with no unit, a `gap_escalation` finding, a `retries_spent` finding and a `check_fail` finding that holds no such id, each attributed at 0.9, an `answer_overrode:check` finding that names no criterion, in three runs under three requests, and a `resume_no_progress` finding of count 2 that holds no id are recorded `no_failing_thing` with no issue and no comment; a `gap_escalation` finding attributed at 0.5 in two runs is recorded `below_count`
 - FFD-AC18 (FFD-B18): Against a fake code host, fixture findings `trip_back:a` and `answer_overrode:environment` of class `designed`, each recorded in three runs under three distinct requests and attributed by their judge at 0.9, are each recorded `designed` and file no issue and no comment
 - FFD-AC19 (FFD-B19): Against a fake code host that holds an open loop issue of a cause, a fixture finding of that cause recorded `no_failing_thing` gets no comment and leaves nothing in the outbox, a dry run of it leaves a `loop_result` record with that reason and no `would_file`, `would_comment` or `would_bind` record and no draft, and the thread's findings hold it with its class and count
 - FFD-AC20 (FFD-B17, FFD-B18, FFD-B19): A replay through the loop child of fixture records of one thread, holding a trip back, a judge block followed by a trip back, a `proceed` over an environmental FAIL, a spent loop budget and a judge block followed by a retry, with its judge attributing each finding at 0.9, files one issue, for the judge block followed by a retry, and records the other four `designed`, and the same replay in a dry run leaves one `would_file` record and writes nothing to the host
+- FFD-AC21 (FFD-B20, FFD-B17): Fixture run records of a unit whose check fails the criteria `a` and `b` then pauses, of a unit whose check fails with no criterion id, and of a spent retry budget over a failed check of `c` and a judgement blocking `d`, run through the loop with its judge attributing each at 0.9, leave `failed` `a`, `b`, none, and `c`, `d`, hold no message, place or fix of a finding, file one issue for the first and the third and record the second `no_failing_thing`; a `retry` whose answered facts name `a`, followed by a pause at its unit, leaves `retry_same_failure` with `failed` `a`
