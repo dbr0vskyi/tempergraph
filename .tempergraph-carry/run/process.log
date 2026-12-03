@@ -343,3 +343,80 @@ temperspec/f1b: temperspec/f1b is waiting for a person
   tempergraph resume temperspec f1b --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/f1b --detail --unit independent_review
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/f1b",
+  "message": "temperspec/f1b is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "independent_review",
+    "item": null,
+    "reason": "loop_budget",
+    "artifacts": [
+      "findings"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rev-form",
+        "text": "Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rev-session",
+        "text": "The reader opened no hand-over document of the run and wrote no file but its draft",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-rev-commit",
+        "text": "Every file the step left is committed, with nothing uncommitted in the workspace",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-rev-step",
+        "text": "In the quick lane every blocking finding sends the run to the code step, in any other lane a blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-rev-blockers",
+        "text": "No finding the reader marked blocking remains",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rev-blockers",
+        "place": ".tempergraph/review/findings.md:3",
+        "problem": "UNMET: Blocking finding 1, file plugins/tempergraph/engine/src/tempergraph/cli/main.py, line 554 (.tempergraph/review/findings.md:3): 'criterion 3 (the exit output of a final exit names each report sent at that exit, with its link, and the numbers waiting and withheld) is met only when `TEMPERGRAPH_LOOP=inline`. `_loop_exit` returns None unless `child.mode() == \"inline\"`. In the default mode the loop child ends after `run`, `resume` and `rerun` have printed, so their output, text and `--json`, names no report, no count and no notice. SIL-B63 and the guide state this narrowing themselves, but the acceptance criteria rank above the specs. The same gap applies to the criterion 1 notice, which the default exit does not show either.'",
+        "fix": "Make the final exit output of run, resume and rerun name the reports sent, their links, and the waiting and withheld counts, and show the notice, in the default loop mode too, not only when TEMPERGRAPH_LOOP=inline (cli/main.py:554).",
+        "defect_in": "code_report"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:code",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--f1b",
+    "resume": "tempergraph resume temperspec f1b --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/f1b --detail --unit independent_review",
+    "tempergraph attention"
+  ]
+}
+temperspec/f1b: temperspec/f1b is waiting for a person
+  tempergraph resume temperspec f1b --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/f1b --detail --unit independent_review
+        tempergraph attention
