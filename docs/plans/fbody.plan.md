@@ -53,21 +53,57 @@ specs: [plugins/tempergraph/docs/specs/loop-failure-facts.spec.md, plugins/tempe
 Goal: a finding `engine_error` holds `errors` and a finding made from session digests holds `sessions` with its figures, both written to the thread's findings, with no cause key or fingerprint changed.
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R9 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC1 | New file. A finding `engine_error` holds `errors`: one class gives that class; two classes are sorted, each once; 25 classes are cut to 20; a class with a space or an `@` is dropped and none valid gives no `errors`; two segments with different classes give one cause key and one fingerprint. Each test names LFF-AC1 and carries `AC 1` in a comment | |
+| 1.2 | test | R7 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC2 | Add tests of `digest.causes` `sessions`: `idle_burn` and `tool_repeat` (count 2 and count 21, cut to 20) hold `{session}`; `declared_unused` holds none; the judge causes hold `changed_read` and `changed_total`; `retry_same_path` holds `prior_overlap`; an entry whose key is no id is left out. Tests name LFF-AC2, LFF-AC3 and LFF-AC6 and carry `AC 3` in a comment | |
+| 1.3 | test | R7 | `plugins/tempergraph/engine/tests/test_session_review.py` | LFF-AC2 | The whole-output comparisons of `digest.causes` at lines 100-101 (`tool_repeat`) and 179 (`judge_unread_pass`) gain the `sessions` entry they now carry (session key `draft.1.step`, and for the judge cause `draft.p1.1.judge` with `changed_read` 0 and `changed_total` 1); the other tests there compare cause sets and need no change | |
+| 1.4 | code | R1, R9 | `plugins/tempergraph/engine/src/tempergraph/improve/causes.py` | | In `derive`, collect the `engine_error` records' classes per unit and write `errors` (each class once, sorted, at most `MAX_FAILED`, only values of the 1-to-64-character id shape of ISS-B10) on the finding `engine_error`, with the cause key and count unchanged. Add one constant beside `CAUSES` that says which cause holds which of the facts `failed`, `errors` and `sessions` (`failed` for `check_fail`, `retries_spent` and the causes of FRC-B9 to FRC-B12; `errors` for `engine_error`; `sessions` for each cause `digest.causes` makes except `declared_unused`), read by `filing.py` | |
+| 1.5 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/improve/digest.py` | | In `causes`, keep the digests each cause was made from and return, beside `unit`, `cause` and `count`, a `sessions` list of `{"session": <session_key>}` plus `changed_read` and `changed_total` (judge causes) or `prior_overlap` (`retry_same_path`); an entry whose key does not pass the id shape is left out, at most 20 entries, none for `declared_unused` | |
+| 1.6 | code | R1, R7 | `plugins/tempergraph/engine/src/tempergraph/improve/record.py` | | Add `errors` and `sessions` to `ANSWER_FIELDS` so the existing copy at the finding line writes them to the thread's findings; the cause key and fingerprint stay as they are | |
+
 ### Phase 2: The excerpt shows the facts of its records and keeps the records of the cause
 
 Goal: the run-log excerpt writes `failed`, `error`, `item` and each criterion's status on the lines of its records and keeps the records the findings were made from, saying how many it left out.
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 2.1 | test | R4, R5, R8 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC9 | Add tests of the excerpt lines, in an issue and in a "seen again" comment: a record's `failed` writes `failed=a,b` (at most 20 ids), `error` writes `error=item_model`, `item` writes `item=i2`; a value with a space, an `@` or a canary is left out. Tests name LFF-AC9 and carry `AC 1` in a comment | |
+| 2.2 | test | R5, R8, R9 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC10 | Add tests of a judgement line: `statuses` as a list of `{n, id, status}` and as a map both give `statuses=c1:UNMET,c2:MET` with blockers first; 25 graded give 20 and `statuses_left_out=5`; `N/A` is shown; an id of 65 to 80 characters is left out; a record with none gives `statuses=not recorded`. Tests name LFF-AC10 and carry `AC 2` in a comment | |
+| 2.3 | test | R6 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC11 | Add tests of the excerpt's choice: a failing `check` record followed by 60 other records is kept; 50 failed checks leave the latest 40; a finding of a cause no record made keeps the last 40; the count left out is written in the issue and the comment without the word "earlier". Tests name LFF-AC11 and ISS-AC10 and carry `AC 3` in a comment | |
+| 2.4 | test | R5, R6 | `plugins/tempergraph/engine/tests/test_loop_issue_context.py` | ISS-AC10 | Keep line 122 (`statuses=c-file:UNMET`) true; at lines 138-145 (55 `attempt_start` records, none made a cause) assert the last 40 stay and 16 are left out and add `LFF-AC11` to the test's id comment; at lines 207-220 add the list shape of `statuses` with an `@` id to the parametrized case and assert the pair that passes stays | |
+| 2.5 | code | R4, R5, R6 | `plugins/tempergraph/engine/src/tempergraph/improve/issue_context.py` | | Add `failed`, `error` and `item` to `LOG_KEYS` with `failed` clipped at 20 ids and not at 10; write `statuses` from a list or a map with the id shape and the status allow-list, blockers first, at most 20, `statuses_left_out=<n>` and `statuses=not recorded`; give `log_lines` a `findings` keyword (default none) that ranks first the records each finding's cause was made from (the derivation of `causes.derive` as the plan's hand-off lists it, the latest when they alone exceed 40), fills with the latest others, keeps the last 40 when no record made the cause, and returns the count left out; `build` passes the findings | |
 
 ### Phase 3: The evidence line and the filing rule
 
 Goal: an issue and a "seen again" comment write `failed`, `errors` and `sessions` on each finding's evidence line, `not recorded` where a given fact is missing, and the filing rule counts a held error class as a failing thing.
 Weight: heavy (large-context)
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 3.1 | test | R2, R3 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC4 | Add tests that the evidence line of the body and of a "seen again" comment write the `failed` ids of a finding, and the `errors` classes of an `engine_error` finding, with the same facts in both. Tests name LFF-AC4 and LFF-AC5 and carry `AC 1` in a comment | |
+| 3.2 | test | R7, R9 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC6 | Add tests that the evidence line names each `sessions` entry with its figures (`` `draft.1.judge` changed_read 0, changed_total 4 ``), writes `not recorded` where a cause that gives a fact has none (a finding made before the change), and shows none of the three for `gap_escalation` and `declared_unused`. Tests name LFF-AC6 and LFF-AC7 and carry `AC 3` and `AC 4` in comments | |
+| 3.3 | test | R8 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC8 | Add the canary test: the canary placed in `failed`, `errors`, a session key, an item, a status, and a check's `evidence` and `notes` reaches neither an issue body nor a comment. Carries `AC 4` in a comment | |
+| 3.4 | test | R10 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | AC 5 | Add one test that reads `loop-failure-facts.spec.md`, collects each `LFF-AC` id it defines and asserts each appears in this test file | |
+| 3.5 | test | R3 | `plugins/tempergraph/engine/tests/test_filing.py` | FFD-AC17 | In `test_ffd_ac17_a_finding_files_only_when_it_names_a_unit_and_a_failing_thing` (lines 285-324) add the `engine_error` cases: `errors` `["workspace_refused"]` with `failed=[]` and a unit files; `engine_error` with none is `no_failing_thing`; an empty unit is `no_failing_thing`. The `engine_error` findings of the tests at lines 51 and 172 stay true and need no change | |
+| 3.6 | code | R2, R3, R7, R8, R9 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | In `_figures` (used by the body and the comment) write `failed` ids, `errors` classes and each `sessions` entry with its figures on the finding's line, each value passed through the id shape of ISS-B10 or the status allow-list, and `not recorded` for a fact the cause's constant of `causes.py` says it gives and the finding lacks; a cause with none of the facts shows none | |
+| 3.7 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | In `_names_failing_thing` count a held `errors` list as a failing thing at a unit (FFD-B17) | |
+| 3.8 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | In `_log_rows` write "N records left out." without the word "earlier" | |
+
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
