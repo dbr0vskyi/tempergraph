@@ -65,6 +65,19 @@ The findings of this visit were already fixed in the tree by the visit above; th
 
 The sentence of the earlier visit that says SIL-B62 holds the detached scenario is out of date: the scenario is in SIL-B63. Phase test files run plain this visit: `test_report_ledger`, `test_report_notice`, `test_report_withheld`, `test_loop_summary`, `test_outbox_verbs`, `test_report_listing`, `test_improving_guide_reports` all passed. The final run is the preview's, then the gate's. The first preview found `ruff check src tests` failing (UP017, `timezone.utc` in `tests/test_shared_files.py`, written by an earlier visit); this visit changed it to `datetime.UTC` in that file, which row 1.4 already names, and `test_shared_files.py` passes. No other deviation from the plan; every row is marked.
 
+## Visit after the third independent review
+
+Blocking finding: `reports.record_filing` inferred whether a dry run kept drafts from its results, and `child.process` did not pass `drafts`. A dry run whose only would-be report is a cause a closed issue mutes has a `would_file` with no draft, so the inference said "no drafts" and the report was withheld as `dry_run`, not `muted` (LFS-B17, LFS-AC17). The earlier muted-in-dry-run test hid it by adding a second cause that had a draft.
+
+- Test written first: `tests/test_report_withheld.py::test_a_dry_run_exit_whose_only_cause_is_muted_is_withheld_as_muted` (LFS-AC17). It runs `child.process` with `dry_run` over a cause whose loop issue was closed `not_planned` a day ago, with no other cause. It failed with `('dry_run', 'slow_step') != ('muted', 'slow_step')`.
+- Fix: `improve/child.py` passes `drafts=bool(t.get("dry_run"))` to `reports.record_filing`, because `child.process` always builds a `filing.Drafts` for a dry run. The inference in `record_filing` stays for a caller that does not say.
+- Ran plain: `test_report_withheld`, `test_report_notice`, `test_loop_summary`, `test_report_ledger` (57 passed), and `ruff check src tests` (clean).
+
+Deviations of this visit:
+
+- `tests/test_report_withheld.py` imports `run_one` and `seed` from `tests/test_cause_bindings_run.py` for the new test; the file is row 1.2's file.
+- No plan row is changed and no row is left unmarked; the plan's status stays `completed`. No spec is edited. The earlier note that finding 6 (muted by inference) was "left as built" is now out of date.
+
 ## Specs read beyond the plan's front matter
 
 Searched the spec folder for `loop_summary`, `improve outbox send`, `improve reports` and `loop[]`, and read the behaviours found:

@@ -6,10 +6,14 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.improve import filing, reports
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Outbox, decide
 
+from .test_cause_bindings_run import run_one
+from .test_cause_bindings_run import seed as seed_cause
 from .test_filing import NOW, friction
 
 REPO = "team/notes"
@@ -70,6 +74,15 @@ def test_a_cause_a_closed_issue_mutes_is_withheld_as_muted_in_a_filing_and_a_dry
     reports.record_filing(tmp_path / "d", [d, other], dry, [], NOW, held=False, dry_run=True)
     got = {r["cause"]: r["reason"] for r in withheld(tmp_path / "d")}
     assert got == {"retry_burst": "muted", "other_cause": "dry_run"}
+
+
+def test_a_dry_run_exit_whose_only_cause_is_muted_is_withheld_as_muted(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC17
+    host = MemoryCodeHost()
+    seed_cause(host, [], closed_days_ago=1, reason="not_planned")
+    results, root = run_one(tmp_path, monkeypatch, host, ticket={"dry_run": True})
+    assert [r["op"] for r in results] == ["would_file"] and "draft" not in results[0]  # no draft: a muted cause
+    assert [(r["reason"], r["cause"]) for r in withheld(root)] == [("muted", "slow_step")]
 
 
 def test_a_comment_over_the_days_bound_is_withheld_as_comment_capped(tmp_path: Path) -> None:  # LFS-AC17
