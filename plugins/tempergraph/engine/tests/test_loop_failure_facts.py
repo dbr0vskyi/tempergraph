@@ -131,8 +131,8 @@ def _rec(n: int, kind: str, **kw: Any) -> dict[str, Any]:
     return {"kind": kind, "ts": f"2026-11-25T04:{n // 60:02d}:{n % 60:02d}+00:00", "unit": "plan", **kw}
 
 
-def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_path: Path | None = None
-             ) -> tuple[str, str]:
+def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_path: Path | None = None,
+             **kw: Any) -> tuple[str, str]:
     """The run-log section of an issue and of a "seen again" comment for one finding over `records`."""
     from tempergraph.improve import filing
     from tempergraph.improve.codehost import MemoryCodeHost
@@ -144,18 +144,18 @@ def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_
     host = MemoryCodeHost()
     assert tmp_path is not None
     for _ in range(2):
-        c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9"), confidence=0.9, attributed=True,
-                      records=records)
+        c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
+                      attributed=True, records=records)
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     return section(host.issues[0]["body"], "## Run log"), section(host.comments[0]["body"], "## Run log")
 
 
-def _lines(records: list[dict[str, Any]], cause: str = "check_fail:plan") -> tuple[list[str], int]:
+def _lines(records: list[dict[str, Any]], cause: str = "check_fail:plan", **kw: Any) -> tuple[list[str], int]:
     from tempergraph.improve import issue_context
 
     from .test_filing import finding
 
-    return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause)])
+    return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause, **kw)])
 
 
 def test_lff_ac9_failed_error_and_item_are_written_on_the_line(tmp_path: Path) -> None:  # LFF-AC9, AC 1
@@ -217,6 +217,29 @@ def test_lff_ac10_a_judgement_with_no_statuses_says_not_recorded() -> None:  # L
     assert "statuses=not recorded" in bare
 
 
+def test_lff_ac10_the_issue_and_the_comment_name_each_criterion_with_its_status(tmp_path: Path) -> None:  # LFF-AC10, AC 2
+    given = [{"n": 1, "id": "c3", "status": "PARTIAL"}, {"n": 2, "id": "c1", "status": "UNMET"},
+             {"n": 3, "id": "c2", "status": "MET"}]
+    for text in _reports(_judgement(given, ["c1"]), cause="judge_blocked:c1", tmp_path=tmp_path):
+        assert "statuses=c1:UNMET,c3:PARTIAL,c2:MET" in text and "statuses_left_out" not in text
+
+
+def test_lff_ac10_the_issue_and_the_comment_name_20_of_25_with_the_blockers_among_them(tmp_path: Path) -> None:
+    # LFF-AC10, AC 2
+    given = [{"n": n, "id": f"c{n:02d}", "status": "UNMET" if n >= 23 else "MET"} for n in range(25)]
+    for text in _reports(_judgement(given, ["c23", "c24"]), cause="judge_blocked:c23", tmp_path=tmp_path):
+        assert "statuses=c23:UNMET,c24:UNMET,c00:MET" in text and "c17:MET" in text and "c18:MET" not in text
+        assert "statuses_left_out=5" in text
+
+
+def test_lff_ac10_the_issue_and_the_comment_say_not_recorded_for_a_judgement_with_no_statuses(
+        tmp_path: Path) -> None:  # LFF-AC10, AC 2
+    for n, given in enumerate(([], {}, None)):
+        rec = [_START, _rec(1, "judgement")] if given is None else _judgement(given)
+        for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path / str(n)):
+            assert "statuses=not recorded" in text and "statuses=," not in text
+
+
 def test_lff_ac11_the_failing_record_is_kept_when_60_others_follow(tmp_path: Path) -> None:  # LFF-AC11, ISS-AC10, AC 3
     rec = [_START, _rec(1, "check", result="FAIL", failed=["c-first"])]
     rec += [_rec(n, "attempt_start", attempt=n) for n in range(2, 62)]
@@ -243,6 +266,50 @@ def test_lff_ac11_a_cause_no_record_made_keeps_the_last_40(tmp_path: Path) -> No
     assert not any("c-old" in ln for ln in lines)
     for text in _reports(rec, cause="retry_burst", tmp_path=tmp_path):
         assert "20" in text and "records left out" in text and "earlier" not in text
+
+
+def _others(first: int, n: int = 60) -> list[dict[str, Any]]:
+    return [_rec(k, "attempt_start", attempt=k) for k in range(first, first + n)]
+
+
+def test_lff_ac11_the_blocking_judgement_and_its_gate_are_kept_when_60_others_follow(
+        tmp_path: Path) -> None:  # LFF-AC11, ISS-AC10, AC 3
+    decoy = _rec(1, "judgement", blockers=["c9"], statuses=[{"n": 1, "id": "c9", "status": "UNMET"}])
+    blocking = _rec(2, "judgement", blockers=["c1"], statuses=[{"n": 1, "id": "c1", "status": "UNMET"}])
+    gate = _rec(3, "gate", reason="needs_owner")
+    rec = [_START, decoy, blocking, gate, *_others(4)]
+    lines, left = _lines(rec, cause="judge_blocked:c1")
+    assert len(lines) == 40 and left == 24
+    assert any("statuses=c1:UNMET" in ln for ln in lines) and any("gate" in ln and "needs_owner" in ln for ln in lines)
+    assert not any("c9:UNMET" in ln for ln in lines)
+    for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
+        assert "statuses=c1:UNMET" in text and "needs_owner" in text and "c9:UNMET" not in text
+        assert "24" in text and "records left out" in text
+
+
+def test_lff_ac11_the_engine_error_record_is_kept_when_60_others_follow(tmp_path: Path) -> None:
+    # LFF-AC11, ISS-AC10, AC 3
+    rec = [_START, _rec(1, "check", result="FAIL", failed=["c-decoy"]),
+           _rec(2, "engine_error", error="item_model"), *_others(3)]
+    lines, left = _lines(rec, cause="engine_error")
+    assert len(lines) == 40 and left == 23
+    assert any("error=item_model" in ln for ln in lines) and not any("c-decoy" in ln for ln in lines)
+    for text in _reports(rec, cause="engine_error", tmp_path=tmp_path):
+        assert "error=item_model" in text and "c-decoy" not in text
+        assert "23" in text and "records left out" in text
+
+
+def test_lff_ac11_the_records_of_the_sessions_of_a_finding_are_kept_when_60_others_follow(
+        tmp_path: Path) -> None:  # LFF-AC11, ISS-AC10, AC 3
+    sessions = [{"session": "plan.1.step"}]
+    rec = [_START, _rec(1, "session_opened", session_key="plan.1.step", model="m1"),
+           _rec(2, "session_opened", session_key="plan.2.step", model="m2"), *_others(3)]
+    lines, left = _lines(rec, cause="idle_burn", sessions=sessions)
+    assert len(lines) == 40 and left == 23
+    assert any("session_key=plan.1.step" in ln for ln in lines) and not any("plan.2.step" in ln for ln in lines)
+    for text in _reports(rec, cause="idle_burn", tmp_path=tmp_path, sessions=sessions):
+        assert "session_key=plan.1.step" in text and "plan.2.step" not in text
+        assert "23" in text and "records left out" in text
 
 
 # -- the evidence line (phase 3) ------------------------------------------------------------------------------
@@ -297,6 +364,14 @@ def test_lff_ac7_a_fact_that_is_not_held_is_not_recorded(tmp_path: Path) -> None
     for n, cause in enumerate(("gap_escalation", "declared_unused:helper")):
         for text in _evidence(tmp_path / f"g{n}", cause=cause):
             assert "not recorded" not in text, cause
+
+
+def test_lff_ac7_a_judgement_record_with_no_statuses_says_not_recorded_never_zero(tmp_path: Path) -> None:
+    # LFF-AC7, AC 4
+    rec = [_START, _rec(1, "judgement", blockers=["c1"])]
+    for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
+        assert "statuses=not recorded" in text
+        assert "statuses=0" not in text and "statuses=[]" not in text and "statuses=," not in text
 
 
 def test_lff_ac8_a_canary_in_any_new_field_reaches_no_issue_or_comment(tmp_path: Path) -> None:  # LFF-AC8, AC 4
