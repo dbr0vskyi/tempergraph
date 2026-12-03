@@ -2,6 +2,9 @@
 # without this file `ruff check` on the package runs ruff's own defaults.
 line-length = 110
 target-version = "py311"
+# The fixtures under `evals/` are case data (small repositories a check or a judge is run on), some wrong on purpose:
+# they are never linted, so `ruff check .` on the package passes.
+extend-exclude = ["evals"]
 
 [lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM"]
