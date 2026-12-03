@@ -255,7 +255,7 @@ def _names_failing_thing(f: Mapping[str, Any]) -> bool:
     criterion id, tool name, refusal class or capability after its code."""
     if not f.get("unit"):
         return False
-    if f.get("failed") or f.get("criteria"):
+    if f.get("failed") or f.get("criteria") or f.get("errors"):
         return True
     base, _, detail = str(f.get("cause") or "").partition(":")
     return base in NAMING_CAUSES and bool(detail)
@@ -402,7 +402,7 @@ def _log_rows(ctx: Mapping[str, Any]) -> list[str]:
     lines = list(ctx.get("log") or [])
     if not lines:
         return ["No run-log records of these units were found when the loop ran."]
-    head = [f"{ctx['log_left_out']} earlier records left out."] if ctx.get("log_left_out") else []
+    head = [f"{ctx['log_left_out']} records left out."] if ctx.get("log_left_out") else []
     return [*head, "```text", *lines, "```"]
 
 
@@ -430,12 +430,54 @@ def _summary(ds: Sequence[Decision], regression_of: int | None) -> list[str]:
     return summary
 
 
+_FACT_ID = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
+_FACT_LABEL = {"failed": "failed", "errors": "error classes", "sessions": "sessions"}
+_FIGURES = ("changed_read", "changed_total", "prior_overlap")
+
+
+def _ids(value: Any) -> list[str]:
+    if not isinstance(value, list | tuple):
+        return []
+    return [str(v) for v in value if isinstance(v, str) and _FACT_ID.match(v)][:20]
+
+
+def _session_entries(value: Any) -> list[str]:
+    """LFF-B6: each session's key and the numbers of its entry; an entry whose key is no id is left out."""
+    out: list[str] = []
+    for e in value if isinstance(value, list | tuple) else []:
+        if not isinstance(e, Mapping):
+            continue
+        key = e.get("session")
+        if not (isinstance(key, str) and _FACT_ID.match(key)):
+            continue
+        nums = [f"{k} {e[k]}" for k in _FIGURES
+                if isinstance(e.get(k), int | float) and not isinstance(e.get(k), bool)]
+        out.append(f"`{key}`" + (" " + ", ".join(nums) if nums else ""))
+    return out[:20]
+
+
+def _facts(f: Mapping[str, Any]) -> str:
+    """LFF-B4 to LFF-B7: the ids that failed, the error classes or the sessions a finding holds, `not recorded` when
+    its cause gives that fact and the finding lacks it, and nothing for a cause that gives none."""
+    fact = causes.CAUSE_FACTS.get(str(f.get("cause") or "").split(":", 1)[0])
+    if fact is None:
+        return ""
+    if fact == "sessions":
+        shown = _session_entries(f.get("sessions"))
+    else:
+        shown = [f"`{v}`" for v in _ids(f.get(fact))]
+    return f"{_FACT_LABEL[fact]} " + (", ".join(shown) if shown else "not recorded")
+
+
 def _figures(ds: Sequence[Decision]) -> list[str]:
     rows = []
     for x in ds:
         f = x.candidate.finding
         unit = _unit(f)
         row = (f"- `{unit}`: " if unit else "- ") + f"count {f.get('count')}, fingerprint `{f.get('fingerprint')}`"
+        facts = _facts(f)
+        if facts:
+            row += "; " + facts
         if x.counts:
             row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(x.counts.items()))
         rows.append(row + ".")

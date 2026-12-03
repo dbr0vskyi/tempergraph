@@ -9,6 +9,7 @@ Everything a repository's runs leave on the machine lives in one folder, the sta
 - `ask-unit.spec.md`: ask unit
 - `cause-bindings.spec.md`: the file that keeps a cause's binding (BND-B8)
 - `central-run-stats.spec.md`: central run stats
+- `detached-runs.spec.md`: what a detached run's process writes (DTR-B9)
 - `durability-and-resume.spec.md`: wait (DUR-B5)
 - `engine-update.spec.md`: engine install and update
 - `improvement-data.spec.md`: retention (IMD-B14)
@@ -41,7 +42,7 @@ WHEN a state root (layout version 1) is created THE engine SHALL lay out `manife
 
 ### LOS-B8 Run folder
 
-WHEN a thread runs THE engine SHALL keep in `runs/<workflow>/<task_id>/` the run log `run.jsonl` ([OBS](observability-and-cost.spec.md), with the envelope of [EVT-B8](run-events.spec.md)); `evidence/` (request, outputs, feedback, `review/<session_key>.json` from the session reviewer and `prompts/<session_key>.txt`, a step's scrubbed prompt for the review; local only, [SEC-B9](security.spec.md), [SRV](session-review.spec.md)); `findings.json`; `loop.jsonl` (the loop's records for the thread); `engine.json` (engines and workflow versions each process ran on, [MIG](state-and-run-migration.spec.md)); `control/stop.json` only while a stop is pending ([RCT](run-control.spec.md)); `exit.json` (the last segment's exit code and reason word, [DUR-B5](durability-and-resume.spec.md)); `lineage.json` ([RRN](reruns-and-feedback.spec.md)); `sessions/<session_key>/`; `checks/<unit>/<attempt>/<n>.out` (the n-th command a check ran, standard output and error together); `hooks/<event>-<seq>.<hook>.log` with `<event>-<seq>.facts.json` and `results.jsonl` beside it; and `answers/<unit>.json` ([ASK](ask-unit.spec.md)).
+WHEN a thread runs THE engine SHALL keep in `runs/<workflow>/<task_id>/` the run log `run.jsonl` ([OBS](observability-and-cost.spec.md), with the envelope of [EVT-B8](run-events.spec.md)); `evidence/` (request, outputs, feedback, `review/<session_key>.json` from the session reviewer and `prompts/<session_key>.txt`, a step's scrubbed prompt for the review; local only, [SEC-B9](security.spec.md), [SRV](session-review.spec.md)); `findings.json`; `loop.jsonl` (the loop's records for the thread); `engine.json` (engines and workflow versions each process ran on, [MIG](state-and-run-migration.spec.md)); `control/stop.json` only while a stop is pending ([RCT](run-control.spec.md)); `exit.json` (the last segment's exit code and reason word, [DUR-B5](durability-and-resume.spec.md)); `process.log` (what the thread's detached processes wrote, [DTR-B9](detached-runs.spec.md)); `lineage.json` ([RRN](reruns-and-feedback.spec.md)); `sessions/<session_key>/`; `checks/<unit>/<attempt>/<n>.out` (the n-th command a check ran, standard output and error together); `hooks/<event>-<seq>.<hook>.log` with `<event>-<seq>.facts.json` and `results.jsonl` beside it; and `answers/<unit>.json` ([ASK](ask-unit.spec.md)).
 
 - GIVEN a check that ran two commands WHEN its folder is read THEN it holds `1.out` and `2.out`
 
@@ -108,7 +109,7 @@ WHEN the engine logs THE engine SHALL write JSON lines, one file per process per
 
 ### LOS-B14 The logs verb
 
-WHEN `logs <selector> [--session <key>] [--kind run|raw|activity|stderr|check|hook|engine] [--follow] [--json]` runs THE engine SHALL print one log of the run, writing and spending nothing: with no `--kind` list the run's files with kinds and sizes; `raw`, `activity` and `stderr` need `--session <session_key>`, `check` takes `--session <unit>[.<attempt>]`, `engine` prints the thread's code-log lines, and `--follow` takes one file and ends when the thread's lock is free.
+WHEN `logs <selector> [--session <key>] [--kind run|raw|activity|stderr|check|hook|engine|process] [--follow] [--json]` runs THE engine SHALL print one log of the run, writing and spending nothing: with no `--kind` list the run's files with kinds and sizes; `raw`, `activity` and `stderr` need `--session <session_key>`, `check` takes `--session <unit>[.<attempt>]`, `engine` prints the thread's code-log lines, and `--follow` takes one file and ends when the thread's lock is free.
 
 - GIVEN `logs auth-fix --kind raw` without `--session` WHEN run THEN it exits 2
 
@@ -156,6 +157,12 @@ WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine
 - GIVEN an existing home folder that holds `request_key` and a thread that ends with the loop off and no sink configured WHEN the home folder is compared before and after THEN only `index.json` and files in `stats/` differ
 - GIVEN a first run on a machine with the loop off and no sink configured WHEN it ends THEN `manifest.json`, `machine.json`, `request_key`, `index.json` and files in `stats/` are the only files of the home folder it wrote
 
+### LOS-B21 The output of a detached run's processes is read with the logs verb
+
+WHEN `logs <selector> --kind process` is given THE engine SHALL print `process.log` of the thread's run folder, the text its detached processes wrote ([DTR-B9](detached-runs.spec.md)).
+
+- GIVEN a thread whose run was started with `--detach` and paused WHEN `logs <thread> --kind process` runs THEN it prints the outcome line the run printed at the pause and its resume command
+
 ## Acceptance criteria
 
 - LOS-AC1 (LOS-B7, LOS-B8, LOS-B9, LOS-B10, LOS-B11, LOS-B1, LOS-B2): A fixture run on each executor produces exactly the stated layout, by tree comparison, with owner-only modes on POSIX
@@ -164,6 +171,7 @@ WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine
 - LOS-AC4 (LOS-B18, LOS-B6): A failure injected into every write of this spec leaves the run's exit code unchanged
 - LOS-AC5 (LOS-B3, LOS-B4, LOS-B5, LOS-B12, LOS-B16, LOS-B17): Fixtures of a failing check, a repository without an ignore rule, a 40-day-old thread, a newer manifest and each lowered capture item give the stated results
 - LOS-AC6 (LOS-B19, LOS-B20): A fixture run started in a created state root and home folder changes, outside its run folder and lock files, only files that LOS-B19 and LOS-B20 name, by tree comparison before and after
+- LOS-AC7 (LOS-B21, LOS-B14): `logs <thread> --kind process` on a fixture detached run that paused prints the text of its `process.log` and leaves the state root unchanged, and `logs --kind process` is one of the kinds `logs` names
 
 ## Open questions
 

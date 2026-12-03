@@ -37,13 +37,19 @@ def _read(state_root: Path) -> dict[str, list[str]]:
     return {k: [str(t) for t in v] for k, v in (doc.get("aliases") or {}).items() if isinstance(v, list)}
 
 
-def claim(state_root: Path, alias: str, thread: str, is_live: Callable[[str], bool]) -> None:
+def check(state_root: Path, alias: str, thread: str, is_live: Callable[[str], bool]) -> dict[str, list[str]]:
+    """The refusal `claim` would give, raised without writing (DTR-B4); returns the table it read."""
     if not ALIAS_RE.match(alias):
         raise AliasInvalid(f"alias {alias!r}: letters, digits, '.', '_' and '-', at most 40")
     table = _read(state_root)
     for holder in table.get(alias, []):
         if holder != thread and is_live(holder):
             raise AliasTaken(alias, holder)
+    return table
+
+
+def claim(state_root: Path, alias: str, thread: str, is_live: Callable[[str], bool]) -> None:
+    table = check(state_root, alias, thread, is_live)
     threads = [t for t in table.get(alias, []) if t != thread] + [thread]
     table[alias] = threads
     write_json(_path(state_root), {"schema_version": 1, "aliases": table})

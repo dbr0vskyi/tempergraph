@@ -25,6 +25,7 @@ Which records of a run make which friction cause, with its class, side and fixed
 - How these findings file and what the records of that decision hold: `friction-filing-decisions.spec.md`
 - What the mark `rate` does to the filing of a finding: `friction-filing-decisions.spec.md`
 - What an issue for these findings shows: `loop-issues.spec.md`
+- The error classes of an engine error and the sessions of a digest cause that a finding holds: `loop-failure-facts.spec.md`
 
 ## Behaviours
 

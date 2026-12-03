@@ -293,11 +293,9 @@ class Pushed:
     lease: dict[str, Any] | None
 
 
-def push(root: Path, repo: Path, workflow: str, task_id: str, *, remote: str | None = None,
-         workflow_version: str | None = None, lease: Mapping[str, Any] | None = None,
-         machine: str | None = None, force: bool = False) -> Pushed:
-    """One new commit on the state branch, pushed. Refused when the remote holds a newer state or another
-    machine's lease; a non-fast-forward rejection keeps the local state and pushes nothing (CAR-B9, CAR-B4)."""
+def _push_checks(root: Path, repo: Path, workflow: str, task_id: str, *, remote: str | None,
+                 machine: str | None, force: bool) -> tuple[str, str, str | None, int]:
+    """The refusals of a push that need no write to the state folder: (remote, branch, remote tip, local seq)."""
     from tempergraph.run.log import last_seq
 
     remote = remote_of(repo, remote or marker(root, workflow, task_id).get("remote"))
@@ -311,6 +309,16 @@ def push(root: Path, repo: Path, workflow: str, task_id: str, *, remote: str | N
                                                f"machine's {seq}: `tempergraph carry pull {workflow} {task_id}` first")
         if _held_by_other(theirs.get("lease"), machine) and not force:
             raise CarryRefused("carry_leased", _lease_text(theirs["lease"]) + "; `carry pull --force` takes it")
+    return remote, branch, tip, seq
+
+
+def push(root: Path, repo: Path, workflow: str, task_id: str, *, remote: str | None = None,
+         workflow_version: str | None = None, lease: Mapping[str, Any] | None = None,
+         machine: str | None = None, force: bool = False) -> Pushed:
+    """One new commit on the state branch, pushed. Refused when the remote holds a newer state or another
+    machine's lease; a non-fast-forward rejection keeps the local state and pushes nothing (CAR-B9, CAR-B4)."""
+    remote, branch, tip, seq = _push_checks(root, repo, workflow, task_id, remote=remote, machine=machine,
+                                            force=force)
     with tempfile.TemporaryDirectory(prefix="tg-carry-") as tmp:
         files = collect(root, repo, workflow, task_id, workflow_version=workflow_version, lease=lease,
                         staging=Path(tmp))
@@ -510,10 +518,18 @@ def lease_of(machine: str | None) -> dict[str, Any]:
 
 
 def before_resume(root: Path, repo: Path, workflow: str, task_id: str, *, workflow_version: str | None,
-                  machine: str | None) -> list[str]:
+                  machine: str | None, probe: bool = False) -> list[str]:
     """Take the lease on the state branch before the first attempt. Refuses behind a newer remote state or
-    another machine's lease; an unreachable remote is a warning, and the push is left for later."""
+    another machine's lease; an unreachable remote is a warning, and the push is left for later.
+
+    With `probe` it gives the same refusals and writes nothing to the state folder (DTR-B4)."""
     m = marker(root, workflow, task_id)
+    if probe:
+        try:
+            _push_checks(root, repo, workflow, task_id, remote=None, machine=machine, force=bool(m.get("takeover")))
+        except CarryFailed:
+            return ["carry: unpushed (the lease could not be written)"]
+        return []
     try:
         push(root, repo, workflow, task_id, workflow_version=workflow_version, lease=lease_of(machine),
              machine=machine, force=bool(m.get("takeover")))

@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.0",
+  "entries": [
+    {
+      "id": "E0.11.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "run --detach and resume --detach",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new option of two verbs; a call without it behaves as before, and no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "DTR-AC1",
+        "DTR-AC2",
+        "DTR-AC3",
+        "DTR-AC4",
+        "DTR-AC5",
+        "DTR-AC6",
+        "DTR-AC7",
+        "DTR-AC8",
+        "SEC-AC10"
+      ],
+      "note": "`run … --detach` and `resume … --detach` start the run in a process of its own session and return with exit 0 once that process has written the `run_started` record; the run goes on after the command, its shell and its session end. The report names the thread, `tempergraph wait <thread>` and the two reads `tempergraph status <thread> --detail` and `tempergraph logs <thread> --kind process`, as lines on standard error or, with `--json`, as one JSON document on standard output (`schema_version`, `thread_id`, `detached`, `wait`, `read`). A call that would be refused with exit 2 without the option is refused by the command itself with the same message, before a ticket is written or a process started. A process that ends before the run has started gives its text and its exit code to the command; one that cannot be started is exit 5 `launch_failed`. The process gets the request, feedback, answers and settings through an owner-only ticket and never on a command line, runs on the command's engine, working directory and environment, and writes the command's caller block; it refuses a ticket whose caller its own environment contradicts (`caller_conflict`). `wait`, `status`, `attention`, `stop` and a second start treat a detached run as any other (DTR-B1 to DTR-B11, SEC-B6)."
+    },
+    {
+      "id": "E0.11.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "logs --kind process",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new kind of the `logs` verb and a new file of the run folder; no existing file or kind changes"
+      },
+      "proof": [
+        "LOS-AC7",
+        "DTR-AC6"
+      ],
+      "note": "What a detached run's process writes to standard output and standard error is kept, scrubbed line by line, in `process.log` of the thread's run folder, each later detached process of the thread adding to it, and `logs <thread> --kind process` prints it: the outcome line and the resume command of a paused, a stopped, a failed and a finished run (DTR-B9, LOS-B21)."
+    },
+    {
+      "id": "E0.11.0-3",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a loop report names what failed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "body text of the loop's issues and comments; fingerprints and cause keys are unchanged, issues and comments already on the code host are not rewritten, and no setting, verb or declaration changes"
+      },
+      "proof": [
+        "LFF-AC1",
+        "LFF-AC8",
+        "FFD-AC21"
+      ],
+      "note": "An issue and a \"seen again\" comment of the improvement loop name, under `## Evidence`, the ids a finding holds as failed, the error classes of an engine error and the sessions of a digest cause with their figures, or `not recorded`; a run-log line shows `failed`, `error`, `item` and each graded criterion with its status; the excerpt keeps the records the cause was made from and says how many it left out. An `engine_error` finding holds `errors` and counts as naming a failing thing. A failed id that is no id is left out of a finding, never squeezed into a word (LFF-B1 to LFF-B11, FFD-B20)."
+    }
+  ]
+}

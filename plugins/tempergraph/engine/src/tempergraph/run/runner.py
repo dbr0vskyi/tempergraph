@@ -63,6 +63,7 @@ from tempergraph.workspace import (
     attach_workspace,
     file_missing_at_base,
     prepare_workspace,
+    refusal_of_prepare,
     release_workspace,
     resolve_workspace,
     take_pause_mark,
@@ -769,8 +770,15 @@ def _settle(cw: Any, cfg: Mapping[str, Any], spec: WorkflowSpec, task_id: str, r
 def start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
           settings: RunSettings | None = None) -> RunOutcome:
     settings = settings or RunSettings()
-    return _reopening(_start(spec, task_id, inputs, target, registry, settings), spec, task_id, target, registry,
-                      settings)
+    out = _start(spec, task_id, inputs, target, registry, settings)
+    assert out is not None  # only a probe returns None
+    return _reopening(out, spec, task_id, target, registry, settings)
+
+
+def probe_start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
+                settings: RunSettings | None = None) -> RunOutcome | None:
+    """The exit 2 refusal `start` would give for the same call, or None; writes nothing (DTR-B4)."""
+    return _start(spec, task_id, inputs, target, registry, settings or RunSettings(), probe=True)
 
 
 def _bad_breakpoint(spec: WorkflowSpec, settings: RunSettings) -> RunOutcome | None:
@@ -796,7 +804,7 @@ def needs_git(spec: WorkflowSpec, settings: RunSettings) -> list[str]:
 
 
 def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
-           settings: RunSettings) -> RunOutcome:
+           settings: RunSettings, probe: bool = False) -> RunOutcome | None:
     tid = thread_id(spec.name, task_id)
     bad = _bad_breakpoint(spec, settings)
     if bad is not None:
@@ -849,6 +857,19 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
             carry_remote = carrymod.remote_of(root.parent)
         except carrymod.CarryRefused as exc:
             return _refuse(exc.code, str(exc), tid=tid)
+    if probe:  # DTR-B4: the lock is only read, the alias and the workspace are checked and nothing is claimed or made
+        if is_held(lock_path(root, spec.name, task_id)):
+            return _refuse("running", f"{tid} is running", tid=tid)
+        if settings.alias:
+            try:
+                aliases.check(root, settings.alias, tid, lambda t: _live(root, spec, t))
+            except (aliases.AliasTaken, aliases.AliasInvalid) as exc:
+                return _refuse("alias", str(exc), tid=tid)
+        try:
+            refusal_of_prepare(plan, spec.worktree)
+        except WorkspaceRefused as exc:
+            return _refuse(exc.word, str(exc), tid=tid)
+        return None
     ensure_state_root(root)
     lock = RunLock(lock_path(root, spec.name, task_id))
     try:
@@ -914,7 +935,15 @@ def resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *
            feedback: str | None = None, settings: RunSettings | None = None) -> RunOutcome:
     settings = settings or RunSettings()
     out = _resume(spec, task_id, target, registry, decision=decision, feedback=feedback, settings=settings)
+    assert out is not None  # only a probe returns None
     return _reopening(out, spec, task_id, target, registry, settings)
+
+
+def probe_resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *, decision: str | None = None,
+                 feedback: str | None = None, settings: RunSettings | None = None) -> RunOutcome | None:
+    """The exit 2 refusal `resume` would give for the same call, or None; writes nothing (DTR-B4)."""
+    return _resume(spec, task_id, target, registry, decision=decision, feedback=feedback,
+                   settings=settings or RunSettings(), probe=True)
 
 
 # BUD-B6: the stop reasons an automatic re-open answers (spent retries, a step timeout or an infra failure).
@@ -957,6 +986,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
                                      flags={}, profiles=None, unset=(), reload_settings=False, ruling=False,
                                      ruling_for=(), revoke_rulings=(), accept_external=False)
         nxt = _resume(spec, task_id, target, registry, decision="retry", feedback=None, settings=engine)
+        assert nxt is not None
         if nxt.exit_code is ExitCode.USAGE:
             warnings.append(f"auto_reopen_refused: {nxt.reason}")
             break
@@ -968,7 +998,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
 
 
 def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *, decision: str | None,
-            feedback: str | None, settings: RunSettings) -> RunOutcome:
+            feedback: str | None, settings: RunSettings, probe: bool = False) -> RunOutcome | None:
     tid = thread_id(spec.name, task_id)
     try:
         root = _root(target)
@@ -1007,14 +1037,18 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                      "ruling": {"applies_to": list(settings.ruling_for)} if settings.ruling else None,
                                      "revoke": list(settings.revoke_rulings)}
     declared = spec
-    ensure_state_root(root)  # MIG-B9, MIG-B10, MIG-B5: a resume is a writing verb, so an older layout moves forward here
     lock = RunLock(lock_path(root, spec.name, task_id))
+    if probe:  # the lock is only read, never taken; nothing below writes
+        if is_held(lock.path):
+            return _refuse("running", f"{tid} is running", tid=tid)
+    else:
+        ensure_state_root(root)  # MIG-B9, MIG-B10, MIG-B5: a resume is a writing verb, so an older layout moves forward
+        try:
+            lock.acquire()
+        except LockHeld:
+            return _refuse("running", f"{tid} is running", tid=tid)
     try:
-        lock.acquire()
-    except LockHeld:
-        return _refuse("running", f"{tid} is running", tid=tid)
-    try:
-        stale = take_stop(root, spec.name, task_id, stale=True)
+        stale = None if probe else take_stop(root, spec.name, task_id, stale=True)
         saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
         try:
             cw = compile_workflow(with_outcome(declared), _Inert(), saver)
@@ -1090,9 +1124,12 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if d is None or d.word not in ("proceed", "stop"):
                 return _refuse("decision_missing" if d is None else "decision_refused",
                                f"{tid} is paused before {unit}; pass --decision proceed or stop", tid=tid)
+            if probe and d.word == "stop":  # a stop is given no further refusal
+                return None
             touch = (unit, "breakpoint", "")
-            with contextlib.suppress(OSError):
-                breakpoint_file(root, spec.name, task_id).unlink()
+            if not probe:
+                with contextlib.suppress(OSError):
+                    breakpoint_file(root, spec.name, task_id).unlink()
             if d.word == "stop":  # the segment ends; the thread stays unfinished and a resume continues it
                 intervention(root, spec, task_id, touch, d, feedback, settings, settled)
                 stop_log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
@@ -1153,7 +1190,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                    + (f"; its deadline is {due}" if due else ""), tid=tid)
                 row_decision = "deadline"
                 d = Decision(word="proceed")  # only for the intervention row's shape; the node applies the deadline
-                if kind == "input" and (flow.deadline_of(spec, unit) or (0, ""))[1] == "defaults":  # ASK-B10
+                if (not probe and kind == "input"
+                        and (flow.deadline_of(spec, unit) or (0, ""))[1] == "defaults"):  # ASK-B10; it writes, so not in a probe
                     got = _deadline_answers(spec, task_id, root, unit, values, settings)
                     if isinstance(got, RunOutcome):  # the check refused the defaults: the ask stays open
                         intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision="deadline")
@@ -1162,7 +1200,9 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                     extra = got
                 first_input = resume_input({"decision": "deadline", **human_payload, **extra})
             elif kind == "input":
-                got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings)
+                got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings, probe=probe)
+                if probe and isinstance(got, RunOutcome):  # a refusal is given; still asking (exit 3) is accepted
+                    return None if got.exit_code is ExitCode.PAUSED else got
                 if isinstance(got, RunOutcome):
                     if got.exit_code is ExitCode.PAUSED:  # accepted, still asking: the graph does not move
                         intervention(root, spec, task_id, touch, Decision(word="answer", name="", value=""),
@@ -1235,30 +1275,36 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             reason = str(((values.get("run") or {}).get("stopped") or {}).get("reason") or "")
             touch = (unit, "stopped", reason)
         carry_warnings: list[str] = []
-        if settings.carry and not carrymod.is_on(root, spec.name, task_id):
+        carry_new = bool(settings.carry) and not carrymod.is_on(root, spec.name, task_id)
+        if carry_new:
             try:
-                carrymod.set_marker(root, spec.name, task_id, on=True, remote=carrymod.remote_of(root.parent),
-                                    state="on")
+                remote = carrymod.remote_of(root.parent)  # the refusal; the marker is written only outside a probe
+                if not probe:
+                    carrymod.set_marker(root, spec.name, task_id, on=True, remote=remote, state="on")
             except carrymod.CarryRefused as exc:
                 return _refuse(exc.code, str(exc), tid=tid)
         ws = values.get("workspace") or {}
-        if carrymod.is_on(root, spec.name, task_id):  # CAR-B9, CAR-B4: the lease, before the first attempt
+        if carrymod.is_on(root, spec.name, task_id) or (probe and carry_new):  # CAR-B9, CAR-B4: the lease
             try:
                 carry_warnings = carrymod.before_resume(
                     root, root.parent, spec.name, task_id, workflow_version=_content_version(declared),
-                    machine=join_keys(root, settings)["machine"])
+                    machine=join_keys(root, settings)["machine"], probe=probe)
             except carrymod.CarryRefused as exc:
                 return _refuse(exc.code, str(exc), tid=tid)
-            ws = carrymod.relocate(root, root.parent, spec.name, task_id, ws) if ws else ws
+            if not probe:
+                ws = carrymod.relocate(root, root.parent, spec.name, task_id, ws) if ws else ws
         if ws:
             try:
-                rec = attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root,
-                                       marked=take_pause_mark(pause_mark_file(root, spec.name, task_id)))
+                rec = attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root, probe=True) if probe \
+                    else attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root,
+                                          marked=take_pause_mark(pause_mark_file(root, spec.name, task_id)))
             except WorkspaceRefused as exc:
                 return _refuse(exc.word, str(exc), tid=tid)
             ws_update = rec.to_json()
         else:
             ws_update = None
+        if probe:  # every refusal is behind us; nothing was written
+            return None
         prior = before
         if touch is not None and d is not None:
             intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision=row_decision)
@@ -1362,9 +1408,10 @@ def touches(pause_kind: str, stop_reason: str, d: Decision) -> list[dict[str, st
 
 
 def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, values: Mapping[str, Any],
-                  d: Decision | None, settings: RunSettings) -> dict[str, Any] | RunOutcome:
+                  d: Decision | None, settings: RunSettings, probe: bool = False) -> dict[str, Any] | RunOutcome:
     """ASK-B8: validate and keep this resume's answers. Returns the human node's extra payload when the set
-    is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3)."""
+    is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3).
+    With `probe` it returns only a refusal, or an empty payload, and writes nothing."""
     from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
@@ -1390,10 +1437,14 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
     if d is not None and asking.unanswered(qs, merged, defaults=True):  # `proceed` needs the set complete
         return _refuse("answers_missing", f"{unit} still needs "
                        f"{', '.join(asking.unanswered(qs, merged, defaults=True))}", tid=tid)
-    log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
     missing = asking.unanswered(qs, merged, defaults=False) if d is None else []
     final = asking.complete(qs, merged)
     problems = [] if missing else asking.check_problems(u.ask, final)
+    if probe:  # every refusal of the step is behind us; the rest writes the answers and the ledger
+        if missing or problems:  # still asking: exit 3, not a refusal
+            return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", message=f"{tid}: still asking at {unit}")
+        return {}
+    log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
     log.write("answers", unit=unit, answered=sorted(new), missing=missing, check_passed=not problems and not missing,
               caller=dict(settings.caller))
     if missing or problems:

@@ -155,9 +155,22 @@ _WORD = re.compile(r"[^A-Za-z0-9_.:-]")
 MAX_FAILED = 20  # CHK-B26's cap: a finding names at most this many failed ids
 
 
+ID_SHAPE = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
+
+# LFF-B7: the fact each cause gives its finding (the others give none); `sessions` for each digest cause but one
+_FAILED_CAUSES = ("check_fail", "retries_spent", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure",
+                  "resume_no_progress")
+_SESSION_CAUSES = ("tool_repeat", "idle_burn", "shell_for_files", "context_bloat", "subagent_heavy",
+                   "skill_undeclared", "timeout", "judge_unread_pass", "judge_partial_read", "retry_same_path")
+CAUSE_FACTS: dict[str, str] = {
+    **dict.fromkeys(_FAILED_CAUSES, "failed"), "engine_error": "errors", **dict.fromkeys(_SESSION_CAUSES, "sessions"),
+}
+
+
 def _id(value: Any) -> str:
-    """A criterion id as a word: ids only reach a finding, never a message, a place or a fix."""
-    return _WORD.sub("", str(value))[:80]
+    """A criterion id, or "" for a value that is no id (ISS-B10): ids only reach a finding, never a message, a place
+    or a fix, and a value with a space or an `@` is left out, never squeezed into a word (FFD-B20)."""
+    return value if isinstance(value, str) and ID_SHAPE.match(value) else ""
 _UNCHANGED = ("prepared", "reused", "attached")  # the workspace actions that say nothing changed (WTR-B28)
 
 
@@ -298,6 +311,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             key = (child, unit, f"judge_blocked:{cid}", "")
             classes[key] = "designed" if sent_back and classes.get(key, "designed") == "designed" else "fault"
     failed_ids: dict[tuple[str, str, str, str], set[str]] = {}  # FFD-B20: the ids a finding names, by finding key
+    error_classes: dict[tuple[str, str, str, str], set[str]] = {}  # LFF-B1: the classes of a unit's engine errors
     last_failed: dict[tuple[str, str], set[str]] = {}  # the failed ids of the unit's last check record
     last_blockers: dict[tuple[str, str], set[str]] = {}  # the blockers of the unit's last judgement record
     for r in records:
@@ -374,6 +388,9 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             add(unit, "judge_unparsed")
         elif kind == "engine_error":
             add(unit, "engine_error")
+            cls = r.get("error")
+            if isinstance(cls, str) and ID_SHAPE.match(cls):  # LFF-B1: an id, never free text
+                error_classes.setdefault((child, unit, "engine_error", ""), set()).add(cls)
         elif kind == "pause":
             pk, reason = str(r.get("pause_kind") or ""), str(r.get("reason") or "")
             if reason == "usage_limit":  # FRC-B4: the refused session already made `usage_limit`
@@ -453,6 +470,8 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             **({"recovered": (ch, u) not in unrepaired} if code.startswith("check_fail:") else {}),
             **({"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
                else {}),
+            **({"errors": sorted(error_classes[(ch, u, code, ex)])[:MAX_FAILED]}
+               if error_classes.get((ch, u, code, ex)) else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),
             **({"executor_version": versions[(ch, u, code, ex)]} if (ch, u, code, ex) in versions else {})}
             for (ch, u, code, ex), n in out.items()] + _answers(records, ivs)

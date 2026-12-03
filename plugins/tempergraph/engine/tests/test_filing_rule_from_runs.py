@@ -107,6 +107,30 @@ def test_a_check_that_fails_named_criteria_leaves_their_ids_and_files(repo: Path
     no_canary(repo, "T-1", host)
 
 
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_a_failed_id_that_is_no_id_is_left_out_of_the_finding_and_the_report(repo: Path, dry_run: bool) -> None:
+    # FFD-AC21, LFF-AC8, ISS-B10, #210: a value with a space or an `@` is never squeezed into a word
+    plan(fail(finding(f"two words {CANARY}", CANARY), finding(f"me@{CANARY}", CANARY), finding("c-ok", CANARY)), PASS)
+    ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
+    assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
+    found, got, host = through_the_loop(repo, "T-1", dry_run)
+    assert found["check_fail:draft"]["failed"] == ["c-ok"]
+    assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
+    no_canary(repo, "T-1", host)
+    if not dry_run:
+        assert "failed `c-ok`." in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
+
+
+def test_a_check_that_fails_only_values_that_are_no_ids_is_held_back(repo: Path) -> None:  # FFD-AC21, FFD-AC17, #210
+    plan(fail(finding(f"two words {CANARY}", CANARY)), PASS)
+    ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
+    assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
+    found, got, host = through_the_loop(repo, "T-1")
+    assert "failed" not in found["check_fail:draft"]
+    assert (got["check_fail:draft"]["op"], got["check_fail:draft"]["reason"]) == ("recorded", "no_failing_thing")
+    no_canary(repo, "T-1", host)
+
+
 def test_a_check_that_fails_with_no_criterion_id_is_held_back(repo: Path) -> None:  # FFD-AC21, FFD-AC17, AC 1
     plan(fail(), PASS)
     ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
@@ -239,9 +263,9 @@ def test_a_retry_that_meets_the_same_blocker_names_it_and_files_by_the_count(rep
     assert (held["op"], held["reason"]) == ("recorded", "no_failing_thing")  # FFD-AC17: a finding at no unit
 
 
-def test_the_ids_of_an_answered_decision_reach_a_finding_as_words_only() -> None:  # FFD-AC21, AC 1
+def test_the_ids_of_an_answered_decision_reach_a_finding_as_ids_only() -> None:  # FFD-AC21, AC 1
     iv = {"kind": "intervention", "unit": "a", "decision": "retry", "item": "none",
           "answered": {"check": "FAIL", "environmental": False, "failed": ["c-x", "see /srv/notes.md line 3", " "]}}
     recs = [{"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check"}]
     (f,) = [x for x in causes.derive(recs, [iv]) if x["cause"] == "retry_same_failure"]
-    assert f["failed"] == ["c-x", "seesrvnotes.mdline3"]  # as the ids of a check record: no space, no path separator
+    assert f["failed"] == ["c-x"]  # a value that is no id is left out, never squeezed into a word (ISS-B10, #210)
