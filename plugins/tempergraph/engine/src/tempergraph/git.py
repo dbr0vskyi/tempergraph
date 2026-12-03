@@ -241,6 +241,17 @@ def is_commit_id(text: str) -> bool:
     return bool(_COMMIT_ID.fullmatch(text))
 
 
+def readable_commit(workdir: Path, commit: str) -> bool:
+    """ALN-B31: whether `commit` is a full commit id that the repository of `workdir` holds as a commit. An empty or
+    other word, an id the repository lacks, a folder that is not a repository and any git failure give False."""
+    if not is_commit_id(commit):
+        return False
+    try:
+        return bool(git(["rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}"], workdir, check=False).strip())
+    except (GitError, OSError):
+        return False
+
+
 def prefix(workdir: Path) -> str:
     """The folder of `workdir` inside its repository, `""` at the top, with no trailing slash."""
     return git(["rev-parse", "--show-prefix"], workdir, check=False).strip().rstrip("/")

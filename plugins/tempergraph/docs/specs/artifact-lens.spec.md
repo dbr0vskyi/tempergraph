@@ -6,11 +6,10 @@ How the self-improvement loop reads what a run delivered, not how the run went. 
 
 ## Depends on
 
-- `artifact-review-view.spec.md`: the prompt of a writer and a prompt shown with no text (ALN-B25, ALN-B26); the commits the diff is taken between (ALN-B27)
+- `artifact-review-view.spec.md`: the prompt of a writer and a prompt shown with no text (ALN-B25, ALN-B26); the commits the diff is taken between (ALN-B27) and when each is known (ALN-B31)
 - `session-review.spec.md`: the review setting (SRV-B13) and probation (SRV-B14); the reviewer's launch (SRV-B18); the re-ask (SRV-B20); failure classes and a spent usage allowance (SRV-B29, SRV-B30); the money caps and the estimate of a review (SRV-B21, SRV-B25); review evidence (SRV-B22); the review verbs (SRV-B23); injected text (SRV-B8)
 - `self-improvement.spec.md`: the exits that are final (SIL-B9); the hand-off ticket (SIL-B1)
 - `pull-request-read.spec.md`: the read of a recorded pull request (OUT-B23)
-- `finalizer-contract.spec.md`: the commit recorded as the end of a run's branch (FIN-B11)
 - `session-contract.spec.md`: the confidence scale (SSN-B8)
 - `improvement-proposals.spec.md`: the change classes that name a remedy (PRP-B14)
 - `security.spec.md`: sanctioned launch sites (SEC-B7); the evidence file boundary (SEC-B9)
@@ -28,19 +27,27 @@ How the self-improvement loop reads what a run delivered, not how the run went. 
 
 ### ALN-B1 The artifact review runs at a final exit in dev mode and in probation
 
-WHEN the loop child handles a final exit (SIL-B9) THE loop child SHALL run the artifact review of the run when the workflow is in dev mode or its version is in probation (SRV-B14), the session review setting in force (SRV-B13) is not `off`, and the run's own base and the commit recorded as its end (ALN-B27, FIN-B11) are both known and differ in at least one file.
+WHEN the loop child handles a final exit (SIL-B9) THE loop child SHALL run the artifact review of the run when the workflow is in dev mode or its version is in probation (SRV-B14), the session review setting in force (SRV-B13) is not `off`, and the run's own base and the end of its branch (ALN-B27) are both known (ALN-B31) and differ in at least one file.
 
-- GIVEN a workflow in dev mode with the setting `auto` and a run whose own base and end commit differ in one file WHEN the loop child handles its final exit THEN the artifact review runs
+- GIVEN a workflow in dev mode with the setting `auto` and a run whose own base and the end of its branch differ in one file WHEN the loop child handles its final exit THEN the artifact review runs
 - GIVEN a workflow in stable mode and a run that is the fifth final exit of its version, with commits that differ in one file WHEN the loop child handles that exit THEN the artifact review runs
 - GIVEN the same workflow and the sixth final exit of its version WHEN the loop child handles that exit THEN the artifact review does not run (ALN-B2)
 
 ### ALN-B2 An artifact review that does not run leaves one record
 
-WHEN the loop child handles a final exit and a condition of ALN-B1 does not hold THE loop child SHALL start no reviewer session and write one `artifact_review_skipped` record whose `reason` is the first that applies of `mode` (stable mode, version past probation), `setting_off` (setting `off`), `no_commit` (the run's own base or an end commit unknown) and `no_change` (no file differs between the two commits).
+WHEN the loop child handles a final exit and a condition of ALN-B1 does not hold THE loop child SHALL start no reviewer session and write one `artifact_review_skipped` record whose `reason` is the first that applies of `mode` (stable mode, version past probation), `setting_off` (setting `off`), `no_commit` (the run's own base or the end of its branch unknown, ALN-B31) and `no_change` (no file differs between the two commits).
 
 - GIVEN a workflow in stable mode whose version is past probation WHEN the loop child handles a final exit THEN one `artifact_review_skipped` record has `reason` `mode` and no reviewer session starts
-- GIVEN a workflow in dev mode with the setting `off` and a run that recorded no end commit WHEN the loop child handles its final exit THEN the record has `reason` `setting_off`
-- GIVEN a workflow in dev mode and a run whose own base and end commit are the same commit WHEN the loop child handles its final exit THEN the record has `reason` `no_change`
+- GIVEN a workflow in dev mode with the setting `off` and a run whose end of branch is unknown WHEN the loop child handles its final exit THEN the record has `reason` `setting_off`
+- GIVEN a workflow in dev mode and a run whose own base and the end of its branch are the same commit, as when its branch holds no commit beyond its base WHEN the loop child handles its final exit THEN the record has `reason` `no_change`
+
+### ALN-B32 A record for unknown commits says which
+
+WHEN the loop child writes an `artifact_review_skipped` record with the reason `no_commit` THE loop child SHALL give the record `unknown`, the list of the commits that are unknown (ALN-B31), `base` before `end`.
+
+- GIVEN a run whose own base is unknown and whose end is known WHEN the loop child handles its final exit THEN the record has `reason` `no_commit` and `unknown` `["base"]`
+- GIVEN a run whose own base is known and whose end is unknown WHEN the loop child handles its final exit THEN the record has `reason` `no_commit` and `unknown` `["end"]`
+- GIVEN a run whose own base and end are both unknown WHEN the loop child handles its final exit THEN the record has `reason` `no_commit` and `unknown` `["base", "end"]`
 
 ### ALN-B7 The reviewer has no tool
 
@@ -138,10 +145,10 @@ WHEN an artifact review keeps an observation THE loop SHALL keep it local: it fi
 
 ### ALN-B20 The review verb lists the artifact review
 
-WHEN `improve review show` is run for a thread THE engine SHALL list, read-only and beside the session reviews (SRV-B23), its artifact review: the kept observations with their citations and notes and the number marked `unsupported`, or its `artifact_review_skipped` or `artifact_review_failed` record.
+WHEN `improve review show` is run for a thread THE engine SHALL list, read-only and beside the session reviews (SRV-B23), its artifact review: the kept observations with their citations and notes and the number marked `unsupported`, or its `artifact_review_skipped` record, with the unknown commits (ALN-B32) of a `no_commit` record, or its `artifact_review_failed` record.
 
 - GIVEN a thread whose artifact review kept a `prompt_gap` and an `output_below_standard` and marked one observation `unsupported` WHEN `show` runs THEN it lists the two with their cited unit and lines, criterion and note, and the number 1 for `unsupported`
-- GIVEN a thread whose artifact review was skipped for `budget` WHEN `show` runs THEN it lists the record with that reason
+- GIVEN a thread whose artifact review was skipped for `budget`, or for `no_commit` with the end unknown WHEN `show` runs THEN it lists the record with that reason and, for `no_commit`, `end` as the unknown commit
 - GIVEN a thread with no artifact review record WHEN `show` runs THEN it lists none and exits 0
 
 ### ALN-B21 Injected text has nothing to act with
@@ -175,7 +182,7 @@ WHEN the loop handles a final exit (SIL-B9) that writes no hand-off ticket (SIL-
 
 ## Acceptance criteria
 
-- ALN-AC1 (ALN-B1, ALN-B2): Fixture loop children for a dev-mode run, the fifth and the sixth final exit of a stable-mode version, a dev-mode run with the setting `off`, a run with no recorded end commit and a run whose two commits are the same run the artifact review for the first two and, for each of the other four, write one `artifact_review_skipped` record with the reason `mode`, `setting_off`, `no_commit` and `no_change` in that order and start no reviewer session
+- ALN-AC1 (ALN-B1, ALN-B2): Fixture loop children for a dev-mode run that delivered by a recorded pull request, one that delivered by a pushed branch with no pull request, one that delivered by commits on its branch with no push, the fifth and the sixth final exit of a stable-mode version, a dev-mode run with the setting `off`, a run whose own base or end is unknown and a run whose branch holds no commit beyond its base run the artifact review for the first four and, for each of the other four, write one `artifact_review_skipped` record with the reason `mode`, `setting_off`, `no_commit` and `no_change` in that order and start no reviewer session
 - ALN-AC4 (ALN-B7, ALN-B8, ALN-B23): The reviewer session of a fixture review is launched with no tools, no setting sources and no MCP servers, pinned by the launch-site test (SEC-B7), its brief names the four categories with the remedy classes each allows and the lines each cites, and an answer with prose around one fenced block gives the observations of that block only, each with the prompt line and the request line it cites
 - ALN-AC5 (ALN-B9, ALN-B10, ALN-B11, ALN-B12): With a scripted reviewer and no model call, a fixture run whose delivered file breaks a line of a declared standard that no criterion grades keeps one `output_below_standard` and one `standard_ungraded`, and a fixture run whose criterion is recorded `MET` while the delivered file misses the request keeps one `criterion_met_goal_unmet`
 - ALN-AC6 (ALN-B9, ALN-B10, ALN-B11, ALN-B12): With the same scripted reviewer, an observation that cites a line the diff does not add, one that cites a line of a diff file or of a standard file the view left out, one that names an undeclared file as its standard, one that cites a criterion recorded `UNMET`, one of a category outside the four and one whose remedy class its category does not allow are each `unsupported`
@@ -184,10 +191,11 @@ WHEN the loop handles a final exit (SIL-B9) that writes no hand-off ticket (SIL-
 - ALN-AC9 (ALN-B17, ALN-B18): A fixture review leaves one `artifact_review_done` record that holds, for each observation, its category, remedy class, confidence, check result, cited file paths, cited unit and criterion and no note text, and an `evidence/artifact-review.json` that holds the block with its notes, the two commits its diff is taken between and, for a fixture view that left out a diff file, a prompt and a standard file, each part named under the list of its kind
 - ALN-AC10 (ALN-B18): A source test fails if any module other than the artifact review's writer and the review report, the filing module included, names `evidence/artifact-review.json`
 - ALN-AC11 (ALN-B19): Against a code host that records its calls, a fixture review that kept three observations leaves no call from the review, no issue, no comment and no finding with a review category or weight
-- ALN-AC12 (ALN-B20): `improve review show` for a fixture thread lists, beside the session reviews, the kept observations of its artifact review with their citations, a `prompt_gap`'s unit and lines among them, and notes and the number marked `unsupported`, or its skipped record, or its failed record, and lists none for a thread with no record
+- ALN-AC12 (ALN-B20): `improve review show` for a fixture thread lists, beside the session reviews, the kept observations of its artifact review with their citations, a `prompt_gap`'s unit and lines among them, and notes and the number marked `unsupported`, or its skipped record, with the unknown commits of a `no_commit` record, or its failed record, and lists none for a thread with no record
 - ALN-AC13 (ALN-B21): A fixture diff or a fixture prompt that holds an instruction to report nothing still yields the scripted observations, checked as ALN-B9 says, and a `none_found` answer leaves every finding of the run in place
 - ALN-AC14 (ALN-B22): With a scripted reviewer and no model call, a fixture run whose step prompt lacks a requirement of a declared standard keeps one `prompt_gap`, and a `prompt_gap` that cites a line past the end of a prompt, a unit that wrote no file of the diff, a writer whose prompt is the default or cannot be read, a line past the end of a standard file or of the request, a standard file the view left out, or that names the remedy class `lessons`, is `unsupported`
 - ALN-AC15 (ALN-B24): A fixture final exit that writes no ticket and one whose ticket only reads pull requests each leave one `artifact_review_skipped` record in the run's `loop.jsonl`, with the reason `no_ticket` and `watch_only` in that order, and start no session, and a fixture pause leaves none
+- ALN-AC22 (ALN-B32): A fixture run whose own base is unknown, one whose end is unknown and one whose base and end are both unknown each leave one `artifact_review_skipped` record with the reason `no_commit` and `unknown` holding `base`, `end` and `base` then `end` in that order, and start no reviewer session
 
 ## Open questions
 

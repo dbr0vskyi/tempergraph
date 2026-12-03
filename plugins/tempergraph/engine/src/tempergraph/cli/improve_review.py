@@ -53,7 +53,9 @@ def _text(doc: dict[str, Any]) -> str:
     if isinstance(art, dict):
         kind = str(art.get("kind"))
         if kind == "artifact_review_skipped":
-            lines.append(f"artifact review skipped: {art.get('reason')}")
+            unknown = [str(u) for u in art.get("unknown") or []]
+            lines.append(f"artifact review skipped: {art.get('reason')}"
+                         + (f" (unknown: {', '.join(unknown)})" if unknown else ""))
         elif kind == "artifact_review_failed":
             lines.append(f"artifact review failed: {art.get('error_class')}")
         else:
