@@ -123,3 +123,19 @@ def test_a_create_kept_for_the_cap_is_waiting_and_a_below_count_finding_leaves_n
     reports.record_filing(tmp_path, [d, low], results, [], NOW, held=False, dry_run=False)
     rows = reports.ledger_rows(tmp_path)
     assert [r["state"] for r in rows] == ["waiting"] and not withheld(tmp_path)
+
+
+def test_a_dry_run_reads_muted_from_the_recorded_reason_and_not_from_a_missing_draft(tmp_path: Path) -> None:
+    # LFS-AC17: a dry run that keeps no draft leaves every `would_file` without one; only the muted cause is `muted`
+    d = decision()
+    host = MemoryCodeHost(clock=lambda: NOW)
+    n = seed(host, d)
+    host.close(REPO, n, "not_planned", (NOW - timedelta(days=1)).isoformat())
+    other = decision(cause="other_cause", fingerprint="9999888877776666")
+    dry = filing.file([d, other], host, Outbox.at(tmp_path), dry_run=True, now=NOW)  # no drafts are kept
+    assert [r.get("muted") for r in dry] == [True, None] and not any("draft" in r for r in dry)
+    reports.record_filing(tmp_path, [d, other], dry, [], NOW, held=False, dry_run=True)
+    assert {r["cause"]: r["reason"] for r in withheld(tmp_path)} == {"retry_burst": "muted", "other_cause": "dry_run"}
+    bare = [{k: v for k, v in r.items() if k != "muted"} for r in dry]  # a `would_file` with no draft and no reason
+    reports.record_filing(tmp_path / "bare", [d, other], bare, [], NOW, held=False, dry_run=True)
+    assert {r["reason"] for r in withheld(tmp_path / "bare")} == {"dry_run"}

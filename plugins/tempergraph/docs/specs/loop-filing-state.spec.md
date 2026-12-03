@@ -103,7 +103,7 @@ WHEN a thread's final exit runs dry (LFS-B5) and a filing would send a cause's f
 
 - GIVEN a dry run of a cause that no open issue holds WHEN a filing of the same findings then runs against the same code host THEN the host receives the title, labels and body that the draft holds, byte for byte, for the repository the draft names
 - GIVEN a cause that an open loop issue holds and a second cause that a pre-bind would take WHEN a filing of the same findings then runs THEN each comment it sends has the text that its draft holds, byte for byte, on the issue the draft names
-- GIVEN a create that the cap keeps (ICAP-B11) and a cause that a filing would mute (ISS-B3) WHEN the loop child of a dry run ends THEN the first has a draft of its issue and the second has no draft
+- GIVEN a create that the cap keeps (ICAP-B11) and a cause that a filing would mute (ISS-B3) WHEN the loop child of a dry run ends THEN the first has a draft of its issue and the second has no draft and holds `muted` `true`
 
 ### LFS-B10 A dry-run record names its draft
 

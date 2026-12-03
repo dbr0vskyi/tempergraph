@@ -125,11 +125,11 @@ def _row(state: str, kind: str, repo: Any, cause: str, at: str, key: str, **more
 
 def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Sequence[Mapping[str, Any]],
                   outbox_before: Sequence[Mapping[str, Any]], now: datetime, *, held: bool = False,
-                  dry_run: bool = False, drafts: bool | None = None) -> list[dict[str, Any]]:
+                  dry_run: bool = False) -> list[dict[str, Any]]:
     """Appends the rows of one filing to the ledger and returns them. `held` is an exit held at the level `record`
     (each decision that would file is withheld as `autonomy_record`); `dry_run` reads the `would_*` results as
-    withheld reports of reason `dry_run`, or `muted` for a `would_file` with neither `draft` nor `draft_failed` in a
-    dry run that keeps drafts (`drafts`, inferred from the results when None). A report that waited and is sent
+    withheld reports of reason `dry_run`, or `muted` for a `would_file` that holds `muted` `true` (the dry run recorded
+    that a closed issue mutes the cause). A report that waited and is sent
     is one row when the ledger is read (`ledger_rows`)."""
     at = stamp(now)
     by_fp: dict[str, filing.Decision] = {}
@@ -176,8 +176,6 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
                          f"{h.repo}|{fp}", fingerprint=fp)
         return _append(root, rows)
 
-    if drafts is None:
-        drafts = any("draft" in r or "draft_failed" in r for r in results if str(r.get("op")).startswith("would_"))
     for r in results:
         op = r.get("op")
         fp = r.get("fingerprint")
@@ -242,7 +240,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             repo = r.get("repo")
             if not once("dry", repo, filing.cause_key(d.candidate.finding) if d is not None else r.get("cause_key")):
                 continue
-            muted = op == "would_file" and drafts and not ("draft" in r or "draft_failed" in r)
+            muted = op == "would_file" and r.get("muted") is True
             withheld("muted" if muted else "dry_run", NEW_ISSUE if op == "would_file" else COMMENT, repo, cause,
                      f"{repo}|{fp or r.get('cause_key')}", number=r.get("number"), fingerprint=fp)
     return _append(root, rows)
