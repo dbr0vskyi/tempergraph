@@ -266,3 +266,80 @@ temperspec/f1b: temperspec/f1b is waiting for a person
   tempergraph resume temperspec f1b --decision <proceed|retry|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/f1b --detail --unit plan
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/f1b",
+  "message": "temperspec/f1b is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "independent_review",
+    "item": null,
+    "reason": "loop_budget",
+    "artifacts": [
+      "findings"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rev-form",
+        "text": "Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rev-session",
+        "text": "The reader opened no hand-over document of the run and wrote no file but its draft",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-rev-commit",
+        "text": "Every file the step left is committed, with nothing uncommitted in the workspace",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-rev-step",
+        "text": "In the quick lane every blocking finding sends the run to the code step, in any other lane a blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-rev-blockers",
+        "text": "No finding the reader marked blocking remains",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rev-blockers",
+        "place": ".tempergraph/review/findings.md:3",
+        "problem": "UNMET: One finding is marked blocking. Finding 1, `plugins/tempergraph/engine/src/tempergraph/improve/autonomy.py:184`, reads: at autonomy `trial` the loop child posts a result comment through `trl.comment_result` on the issues of a cluster, which can be in another repository (`trials.py:474-497`, which also queues the comment in the outbox when the host refuses). No path of this change touches it: it writes no row to `reports.jsonl`, adds nothing to the summary's `sent`, and gives no notice. Criterion 1 says every report sent to another repository gets the notice, and criterion 2 says one verb lists the reports of the machine. This send is missing from both. If the comment is refused and queued, `improve reports` lists it as a waiting row of no kind or cause, because `waiting_reports` reads the outbox directly. The check evidence names the `plan` step for the return.",
+        "fix": "Plan step: cover the trial result comment (`trl.comment_result`) in the report record, the notice, the `sent` count and the listing.",
+        "defect_in": "plan"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:code",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--f1b",
+    "resume": "tempergraph resume temperspec f1b --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/f1b --detail --unit independent_review",
+    "tempergraph attention"
+  ]
+}
+temperspec/f1b: temperspec/f1b is waiting for a person
+  tempergraph resume temperspec f1b --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/f1b --detail --unit independent_review
+        tempergraph attention
