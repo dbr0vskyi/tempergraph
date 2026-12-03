@@ -93,13 +93,16 @@ STAR_POSITIONALS = ("request", "paths", "selectors")
 def _parse(given: list[str]) -> argparse.Namespace:
     """Parse the command line the same way on every supported Python. Python 3.11's argparse fills a `*` positional
     when it meets the first option and then refuses the positional words after that option
-    (`author start x --from sources templates`); 3.12 takes them. Those words join the positional here."""
+    (`author start x --from sources templates`); 3.12 takes them. Those words join the positional here. A bare `--`
+    ends the options on every version: the words after it join the positional as given, also when the positional was
+    filled before an option (`run demo --detach -- --answers x`, `run demo fix it --detach -- --answers x`)."""
     a, extra = _parser().parse_known_args(given)
     if extra:
         target = next((n for n in STAR_POSITIONALS if isinstance(getattr(a, n, None), list)), None)
-        if target is None or any(w.startswith("-") for w in extra):
+        end = extra.index("--") if "--" in extra else len(extra)
+        if target is None or any(w.startswith("-") for w in extra[:end]):
             raise UsageError(f"unrecognized arguments: {' '.join(extra)}")
-        getattr(a, target).extend(extra)
+        getattr(a, target).extend(extra[:end] + extra[end + 1:])
     return a
 
 

@@ -16,7 +16,7 @@ import pytest
 
 from tempergraph.catalog import Catalog
 from tempergraph.cli import detached, detached_ticket
-from tempergraph.cli.main import command_tree, main
+from tempergraph.cli.main import UsageError, _parse, command_tree, main
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import ScriptedExecutor, standin
@@ -193,6 +193,36 @@ def test_a_bare_double_dash_ends_the_options_of_a_ticket_DTR_AC5(  # DTR-AC5, DT
     [ticket] = spy.tickets
     assert ticket["files"] == {} and ticket["words"] == ["demo", "--task-id", "T-9", "--", "--answers", "x"]
     assert ticket["thread"] == "demo/T-9"
+
+
+@pytest.mark.parametrize(("given", "request_words"), [
+    (["run", "demo", "--task-id", "T-9", "--detach", "--", "--answers", "x"], ["--answers", "x"]),
+    (["run", "demo", "fix", "it", "--task-id", "T-9", "--detach", "--", "--answers", "x"], ["fix", "it", "--answers", "x"]),
+    (["run", "demo", "fix", "--task-id", "T-9", "--", "a", "--", "-b"], ["fix", "a", "--", "-b"]),
+    (["run", "demo", "--", "--answers", "x", "--task-id", "T-9"], ["--answers", "x", "--task-id", "T-9"]),
+])
+def test_the_words_after_a_bare_double_dash_join_the_request_on_every_python(  # DTR-B7
+        given: list[str], request_words: list[str]) -> None:
+    """Python 3.11's argparse fills the request before the first option and then leaves `-- …` unparsed, and every
+    version does when request words came before the option."""
+    a = _parse(given)
+    assert a.request == request_words
+    assert a.task_id == ("T-9" if "T-9" not in request_words else None)
+
+
+def test_an_option_like_word_before_the_double_dash_is_still_refused() -> None:
+    with pytest.raises(UsageError, match="unrecognized arguments: --nope -- x"):
+        _parse(["run", "demo", "fix", "--task-id", "T-9", "--nope", "--", "x"])
+
+
+def test_a_request_before_the_option_and_a_bare_double_dash_start_one_ticket_DTR_AC5(  # DTR-AC5, DTR-B7
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    spy = Spy(repo, pausing())
+    code, _, err = det(repo, pausing(), "run", "demo", "fix", "it", "--task-id", "T-9", "--detach", "--", "--answers", "x",
+                       starter=spy, monkeypatch=monkeypatch)
+    assert code == 0, err
+    [ticket] = spy.tickets
+    assert ticket["files"] == {} and ticket["words"] == ["demo", "fix", "it", "--task-id", "T-9", "--", "--answers", "x"]
 
 
 def test_an_abbreviated_file_option_is_snapshotted_in_the_ticket_DTR_AC5(  # DTR-AC5, DTR-B7
