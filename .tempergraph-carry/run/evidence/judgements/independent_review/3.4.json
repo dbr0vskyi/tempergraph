@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 3,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Blocking findings in .tempergraph/review/findings.md, in document order: (1) line 3, `plugins/tempergraph/engine/src/tempergraph/store/layout.py:145`: `reports.jsonl` is a new file at the top level of the state root, written by every loop child and by `improve outbox send` (`improve/reports.py:24`, `:242`). It is in neither `SHARED_STATE_ROOT_FILES` nor LOS-B19 (`local-observability-store.…",
+      "fix": "Send both blocking findings back to the plan step."
+    }
+  ]
+}

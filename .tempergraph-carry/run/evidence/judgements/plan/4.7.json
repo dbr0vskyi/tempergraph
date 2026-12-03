@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "visit": 4,
+  "attempt": 7,
+  "blockers": [
+    {
+      "criterion": "ts-plan-spec",
+      "evidence": "PARTIAL: R1 to R12, R14 and R15 each follow from a behaviour: SIL-B55 to SIL-B63, LFS-B16, LFS-B17, ICAP-B14 and LOS-B7. R13 (plan line 52) requires `reports.jsonl` to be a shared file named by LOS-B7 and LOS-B19. The current spec text (local-observability-store.spec.md:148,150) says only `ledger.jsonl` etc. are written and that `ledger.jsonl` is the only top-level file that differs, and line 39 …",
+      "fix": "Have discovery write `reports.jsonl` into LOS-B7 and LOS-B19 (and the LOS-B19 scenario) so R13 follows from a stated behaviour, or have the owner accept the plan editing the spec."
+    }
+  ]
+}

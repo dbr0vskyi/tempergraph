@@ -1,0 +1,116 @@
+{
+  "schema_version": 1,
+  "session_key": "code.3.step",
+  "kind": "step",
+  "unit": "code",
+  "attempt": 3,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 80,
+  "peak_context": 131507,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 103290,
+  "files_reread": 5,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 22,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.588
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.038
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 12,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.396
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 16,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.451
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 4,
+      "failures": 1,
+      "refused": 0,
+      "duration_s": 68.474
+    }
+  },
+  "declared_unused": [
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Read",
+      "target": "33c54e9a4e895744",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 12,
+      "last_turn": 14
+    },
+    {
+      "tool": "Edit",
+      "target": "9c5bca0cf2bdbac5",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 47,
+      "last_turn": 50
+    },
+    {
+      "tool": "Edit",
+      "target": "ff3f480fe5151ad4",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 52,
+      "last_turn": 54
+    },
+    {
+      "tool": "Edit",
+      "target": "25e09544b9aba690",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 58,
+      "last_turn": 62
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "12f0e97fafe7a79c",
+    "bdd55f4967026709",
+    "caac125290a3ac6a",
+    "cc8c01c172dab8ab"
+  ],
+  "_wrote": [
+    "2105d64f70f5494e",
+    "3b0bcb18d52d3868",
+    "a16e0214419bbab6",
+    "c9ed82c64e964c13",
+    "e4dc7ac0cd2af120",
+    "ecac1952498781a4",
+    "ff0bba34e714dc4c"
+  ]
+}
