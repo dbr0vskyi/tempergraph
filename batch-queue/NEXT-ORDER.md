@@ -1,5 +1,12 @@
 # Order of the next runs
 
+## State on 2026-12-03 (this section holds where the ones below differ)
+
+- Landed: `f4a`, `i196c-0`, `f-rule`. No run is live. `d1` is paused on two owner questions (deadline 2026-12-03T18:57Z, the defaults apply).
+- Order now: `f8-no-mention-and-marker` ∥ `f-lens-end-commit` → `f-body-dropped-facts` → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode`, then as below.
+- The trunk's engine is 0.10.0, unreleased; `main` releases independently: fetch `main` before each landing.
+- Evidence for #316: discovery cost 8.08 USD (`frule`) and 8.43 USD (`f4a`) of those runs; `i196c0` had no discovery and cost 3.62 USD in total.
+
 ## Top of the queue (2026-12-02, evening; `i134` and `f4a` live)
 
 Everything in the sections below holds, except where this one says otherwise. State, rules, to-dos and operating commands: `batch-queue/HANDOVER.md`.

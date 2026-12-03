@@ -1,3 +1,12 @@
+# Hand-over: state on 2026-12-03 (read this section first; where it differs from the sections below, this one holds)
+
+- Landed on the trunk since the text below was written: `f4a` (#369 part 1), `i196c-0` (#196) and `f-rule` (#372, change note `E0.10.0-6`). No run is live.
+- `temperspec/d1` is paused on two owner questions, deadline 2026-12-03T18:57Z; the defaults apply at the deadline. Do not answer it for the owner.
+- Next: `f8-no-mention-and-marker` with `f-lens-end-commit` beside it, then `f-body-dropped-facts` (trimmed on 2026-12-03 to what `f-rule` left), `f1a`, `f2a`, `f5`.
+- The trunk's engine is 0.10.0, unreleased (notes `E0.10.0-1` to `E0.10.0-6`); `main` releases independently. Before each landing: `git fetch origin main`, and merge it into the trunk first when it moved, keeping the trunk's unreleased engine one step ahead of the released version. Do not date engine 0.10.0 in `site/blog/releases.json`.
+- Evidence for #316 (cost of discovery): discovery cost 8.08 USD in `frule` and 8.43 USD in `f4a`; `i196c0`, which ran no discovery, cost 3.62 USD in total.
+- `f-rule` at merge: a judge block that met the spent loop budget was classed a fault and would have filed (fixed, `FRC-B19`); the loop's own review of the run recorded 2 findings, both about the code judge's reading, and neither this defect nor the first review's blocking one.
+
 # Hand-over for a fresh orchestrator session (2026-12-02, evening; `i134` and `f4a` live)
 
 Start a new session per batch: the context stays small and the plugin skills load only at session start.
