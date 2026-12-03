@@ -525,13 +525,18 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
         dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
         doc: dict[str, Any] = {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
                                "caller": caller}
-        try:  # LFS-B16, SIL-B58, ICAP-B14: the ledger and the notice never change what was sent
+        from tempergraph.improve import reports
+
+        made: list[dict[str, Any]] = []
+        try:  # LFS-B16: the ledger, in a guard of its own; a ledger that cannot be written changes no output
+            made = reports.record_filing(root, [], results, before, datetime.now(UTC)) if results else []
+        except Exception:  # noqa: BLE001 - best effort
+            made = []
+        try:  # SIL-B58, ICAP-B14: the notice never changes what was sent
             from tempergraph.git import main_checkout
             from tempergraph.identity import repo_slug
-            from tempergraph.improve import reports
 
-            rows = reports.record_filing(root, [], results, before, datetime.now(UTC)) if results else []
-            other = reports.other_repositories(rows, repo_slug(main_checkout(env.cwd)))
+            other = reports.other_repositories(made, repo_slug(main_checkout(env.cwd)))
             if other:
                 text = reports.notice(other)
                 env.err.write(text + "\n")

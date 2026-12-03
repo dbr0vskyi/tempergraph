@@ -267,8 +267,9 @@ def test_a_summary_with_nothing_in_it_shows_nothing(repo: Path) -> None:  # CLI-
     assert "Nothing is waiting" in cli(repo, None, "attention")[1]
 
 
-def scripted_exit(root: Path, monkeypatch: Any, own: str = "acme/self") -> dict[str, Any]:
-    """A child that opens one issue, comments on one and keeps a create for the cap, while one entry already waits."""
+def scripted_exit(root: Path, monkeypatch: Any, own: str = "acme/self", reopen: bool = False) -> dict[str, Any]:
+    """A child that opens one issue, comments on one and keeps a create for the cap, while one entry already waits
+    (and, with `reopen`, an entry that reopens an issue, which is no report)."""
     from datetime import UTC, datetime
 
     from tempergraph.improve.filing import Outbox
@@ -280,6 +281,8 @@ def scripted_exit(root: Path, monkeypatch: Any, own: str = "acme/self") -> dict[
     now = datetime.now(UTC).isoformat()
     Outbox.at(root).add({"op": "comment", "repo": "team/notes", "number": 9, "body": "b", "fingerprint": "old",
                          "queued_at": now})
+    if reopen:
+        Outbox.at(root).add({"op": "reopen", "repo": "team/notes", "number": 12, "queued_at": now})
 
     def fake(decisions: Any, host: Any, box: Any, **kw: Any) -> list[dict[str, Any]]:
         fp = decisions[0].candidate.finding["fingerprint"]
@@ -305,6 +308,12 @@ def test_sil_ac66_a_summary_names_what_was_sent_and_counts_waiting_and_withheld(
         {"kind": "new issue", "repo": "team/notes", "number": 5, "url": "https://example.test/team/notes/issues/5"},
         {"kind": "comment", "repo": "team/notes", "number": 2, "url": "https://example.test/team/notes/issues/2"}]
     assert s["waiting"] == 2 and s["withheld"] == 0 and s["filed"] == 2
+
+
+def test_sil_ac66_waiting_counts_reports_and_not_the_entries_that_reopen_an_issue(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC66 (AC 3)
+    s = scripted_exit(tmp_path / ".tempergraph", monkeypatch, reopen=True)
+    assert s["waiting"] == 2
 
 
 def test_sil_ac66_a_dry_run_counts_each_withheld_report_once_and_a_quiet_child_sends_nothing(
@@ -354,6 +363,57 @@ def test_sil_ac72_attention_names_each_sent_report_the_counts_and_the_notice(rep
     finished_run(repo, "N-2")  # nothing to report: still no entry
     write_summary(root, "N-2", "2026-11-22T11:00:00Z", 0, 0, [])
     assert cli(repo, None, "attention", "--json")[1]["loop"] == []  # the newest summary holds nothing
+
+
+def inline_exit(repo: Path, monkeypatch: pytest.MonkeyPatch, task: str, summary: dict[str, Any] | None,
+                before: dict[str, Any] | None = None) -> tuple[int, Any, str]:
+    """A `run` to its final exit whose loop child ends before the command does (`TEMPERGRAPH_LOOP=inline`); the
+    child is a stand-in that writes `summary` for the thread, and `before` is a summary of an earlier exit."""
+    from tempergraph.store.layout import now_iso
+
+    root = state_root_path(repo)
+    log = run_dir(root, "demo", task) / "loop.jsonl"
+    if before is not None:
+        append_jsonl(log, {"kind": "loop_summary", "thread": f"demo/{task}", **before})
+
+    def drain(**_: Any) -> list[Any]:
+        if summary is not None:
+            append_jsonl(log, {"ts": now_iso(), "kind": "loop_summary", "thread": f"demo/{task}", **summary})
+        return []
+
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
+    monkeypatch.setattr(child, "hand_off", lambda *a, **k: Path("ticket"))  # a ticket was written
+    monkeypatch.setattr(child, "drain", drain)
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    return cli(repo, ex, "run", "demo", "notes", "--task-id", task, "--json")
+
+
+def test_sil_ac72_a_final_exit_whose_child_ended_names_what_it_sent_and_the_counts(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC72 (AC 3)
+    from tempergraph.improve import reports
+
+    sent = [{"kind": "new issue", "repo": "acme/notes", "number": 5, "url": "https://x.test/acme/notes/issues/5"},
+            {"kind": "comment", "repo": "acme/notes", "number": 2, "url": "https://x.test/acme/notes/issues/2"}]
+    text = reports.notice(["acme/notes"])
+    code, doc, err = inline_exit(repo, monkeypatch, "X-1", {"recorded": 0, "filed": 2, "top": [], "review_failed": {},
+                                                            "sent": sent, "waiting": 1, "withheld": 0, "notice": text})
+    assert code == 0, err
+    for x in sent:
+        assert reports.report_line({**x, "state": "sent"}) in err
+    assert "1 waiting, 0 withheld" in err and text in err
+    assert doc["loop"] == {"sent": sent, "waiting": 1, "withheld": 0, "notice": text}
+
+
+def test_sil_ac72_a_final_exit_shows_no_report_of_an_earlier_exit_or_of_a_quiet_child(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC72 (AC 3)
+    old = {"ts": "2026-01-01T00:00:00Z", "recorded": 0, "filed": 1, "top": [], "review_failed": {},
+           "sent": [{"kind": "comment", "repo": "a/b", "number": 3, "url": "https://x.test/a/b/issues/3"}],
+           "waiting": 4, "withheld": 3}
+    code, doc, err = inline_exit(repo, monkeypatch, "X-2", None, before=old)  # the child wrote none this time
+    assert code == 0 and "loop" not in doc and "https://x.test/a/b/issues/3" not in err and "waiting" not in err
+    code, doc, err = inline_exit(repo, monkeypatch, "X-3", {"recorded": 0, "filed": 0, "top": [], "review_failed": {},
+                                                            "sent": [], "waiting": 0, "withheld": 0})
+    assert code == 0 and "loop" not in doc and "waiting" not in err
 
 
 def test_the_items_of_paused_threads_are_unchanged_beside_a_summary(repo: Path) -> None:  # CLI-AC10

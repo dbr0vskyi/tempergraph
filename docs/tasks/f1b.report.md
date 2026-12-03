@@ -19,6 +19,24 @@
 - The guide quotes the notice with `<repositories>` as the placeholder. A plain `improve reports` prints text, not JSON.
 - Every row of the plan is marked (phases 1, 2 and 3, each marked 2026-12-03). No row is left unmarked.
 
+## Visit after the independent review
+
+Five blocking findings, each fixed with a test written first that failed for the reason the finding gives:
+
+1. A ledger that cannot be written no longer empties `sent`, `withheld` and `notice` of the summary: `reports._append` keeps the rows it returns when the write raises `OSError` (`test_report_notice.py`, `test_sil_ac68_a_ledger_that_cannot_be_written_...`).
+2. `improve outbox send` writes the ledger and the notice in two guards (`cli/improve.py`), so a failed ledger leaves the notice on standard error and in the document (`test_outbox_verbs.py`, `test_icap_ac14_a_ledger_that_cannot_be_written_...`).
+3. `reports.listing` keeps a ledger `waiting` row only while the outbox still holds its entry, so a cleared entry is no longer listed as waiting (`test_report_listing.py`, `test_sil_ac70_a_waiting_report_the_outbox_no_longer_holds_...`).
+4. `waiting` of the summary is `len(reports.waiting_reports(root))`, so an entry that reopens an issue is not counted (`test_loop_summary.py`, `test_sil_ac66_waiting_counts_reports_...`).
+5. The exit output of `run` and `resume` names the reports of the exit's loop child when the child has ended before the command does (`TEMPERGRAPH_LOOP=inline`): `cli/main.py` `_loop_exit` reads the thread's newest `loop_summary`, written at or after the command started, and `_report` prints each sent report in the words of the listing, `N waiting, M withheld` and the notice on standard error, and holds them as `loop` in `--json` (`test_loop_summary.py`, `test_sil_ac72_a_final_exit_...`). In the default detached mode the child ends after the exit is printed, so `attention` and `status --detail` stay the places that show them; the guide says so.
+
+Non-blocking findings: 7 is fixed (the notice and the guide now say the verb lists this checkout's state root and `--all-roots` every root; the guide quotes the constant). 6 (a dry-run `would_file` becomes `muted` by inference) is left as built.
+
+Deviations of this visit:
+
+- `plugins/tempergraph/engine/src/tempergraph/cli/main.py` is changed, and no row names it (finding 5).
+- Tests of this visit are in files rows already name (`test_report_notice.py`, `test_outbox_verbs.py`, `test_report_listing.py`, `test_loop_summary.py`), and the guide row's file gained two sentences.
+- No spec is edited. SIL-B62 states the output of `attention`; the exit output of `run` and `resume` is not stated in a spec, and the plan should name it if the owner wants it as a behaviour.
+
 ## Specs read beyond the plan's front matter
 
 Searched the spec folder for `loop_summary`, `improve outbox send`, `improve reports` and `loop[]`, and read the behaviours found:

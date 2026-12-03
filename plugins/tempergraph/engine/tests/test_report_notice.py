@@ -93,3 +93,17 @@ def test_sil_ac68_a_child_with_no_input_and_no_writable_log_or_ledger_still_send
     monkeypatch.setattr(loop_summary, "build", lambda *a, **k: (_ for _ in ()).throw(OSError("log")))
     out = child.process({**outcome_ticket(root, 3, calibrated=True), "own_repository": "acme/self"}, reg, host)
     assert [r["op"] for r in out["results"]] == ["filed"] and len(host.issues) == 1
+
+
+def test_sil_ac68_a_ledger_that_cannot_be_written_leaves_the_sent_report_and_the_notice_in_the_summary(
+        tmp_path: Path) -> None:  # SIL-AC68, SIL-AC66 (AC 1)
+    root = tmp_path / ".tempergraph"
+    host = MemoryCodeHost()
+    reg = registry(standin("claude"))
+    child.process(outcome_ticket(root, 1, calibrated=True), reg, host)
+    child.process(outcome_ticket(root, 2, calibrated=True), reg, host)
+    (root / reports.FILE).mkdir(parents=True)  # the ledger cannot be written; the loop log can
+    child.process({**outcome_ticket(root, 3, calibrated=True), "own_repository": "acme/self"}, reg, host)
+    s = summary_of(root, "O-3")
+    assert len(host.issues) == 1 and [x["repo"] for x in s["sent"]] == ["team/notes"]
+    assert s["notice"] == reports.notice(["team/notes"])

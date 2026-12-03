@@ -238,6 +238,22 @@ def test_icap_ac14_send_to_another_repository_gives_the_notice_the_same_for_a_pe
     assert len(sent) == 2 and all(r["number"] and r["url"] for r in sent)
 
 
+def test_icap_ac14_a_ledger_that_cannot_be_written_leaves_the_notice_of_a_send(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC14 (AC 1)
+    from tempergraph.improve import reports
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    _set_cap(3)
+    (state_root_path(repo) / reports.FILE).mkdir(parents=True)  # the ledger cannot be written
+    write_outbox(repo, [{"op": "create", "repo": "acme/notes", "title": "[loop] c", "body": "body",
+                         "fingerprint": "fp1", "queued_at": _ago(1)}])
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0 and len(host.issues) == 1, err
+    assert doc["notice"] == reports.notice(["acme/notes"]) and doc["notice"] in err
+
+
 def test_icap_ac14_a_send_that_sends_nothing_carries_no_notice(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # ICAP-AC14
     from tempergraph.improve.codehost import MemoryCodeHost

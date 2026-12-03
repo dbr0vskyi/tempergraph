@@ -71,6 +71,17 @@ def test_sil_ac70_a_create_that_waited_and_was_sent_is_listed_once(repo: Path) -
     assert [(r["state"], r["number"]) for r in got] == [("sent", 41)]
 
 
+def test_sil_ac70_a_waiting_report_the_outbox_no_longer_holds_is_not_listed(repo: Path) -> None:  # SIL-AC70, AC 2
+    root = state_root_path(repo)
+    gone = {**SENT, "state": "waiting", "key": "acme/notes|gone", "fingerprint": "gone", "cause": "gone_cause"}
+    gone.pop("number"), gone.pop("url")
+    kept = {**gone, "key": "acme/other|fp3", "fingerprint": "fp3", "repo": "acme/other", "cause": "big_diff"}
+    write_ledger(root, [gone, kept])
+    write_outbox(root, [WAITING_ENTRY])  # the entry of `gone` was cleared; the one of `kept` is still there
+    got = listing(repo)
+    assert [(r["state"], r["cause"]) for r in got] == [("waiting", "big_diff")]
+
+
 def test_sil_ac70_all_roots_lists_both_roots_and_without_it_the_current_root_only(
         repo: Path, tmp_path: Path) -> None:  # SIL-AC70, AC 2
     here = state_root_path(repo)

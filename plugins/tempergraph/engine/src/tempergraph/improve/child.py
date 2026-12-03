@@ -645,8 +645,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         from tempergraph.improve import loop_summary, reports
 
         sent = reports.sent_members(report_rows)
-        try:  # SIL-B22, SIL-B55: the outbox's entries when the child ended
-            waiting = len(filing.Outbox.at(root).entries())
+        try:  # SIL-B56: the reports in the outbox when the child ended (an entry that reopens an issue is no report)
+            waiting = len(reports.waiting_reports(root))
         except Exception:  # noqa: BLE001
             waiting = 0
         other = reports.other_repositories([r for r in report_rows if r.get("state") == "sent"],

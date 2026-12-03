@@ -33,7 +33,8 @@ _CAUSE_LINE = re.compile(r"^<!-- tempergraph:cause=(\S+) -->$", re.MULTILINE)
 NOTICE = (
     "tempergraph's improvement loop sent a report to {repositories}. A report holds the cause, counts and ids of a "
     "finding, as the filing's checks show them. The issue or comment is authored by the code-host account signed in "
-    "on this machine. `tempergraph improve reports` lists the reports this machine sent, kept waiting or withheld. "
+    "on this machine. `tempergraph improve reports` lists the reports of this checkout's state root that were sent, "
+    "kept waiting or withheld, and `--all-roots` those of every state root on this machine. "
     "To stop reports: `--dry-run` on one run, `loop_dry_run` in the settings for a workflow, "
     "`TEMPERGRAPH_AUTONOMY=record` in the environment of one run, `TEMPERGRAPH_LOOP=off` for the loop of one "
     "process, or `loop_autonomy` at `record` for a whole machine."
@@ -216,11 +217,16 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
 
 
 def _append(root: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Writes the rows to the ledger and returns them. A ledger that cannot be written leaves the rows returned all
+    the same: the exit's summary and the notice come from them, and neither depends on the ledger (SIL-B58)."""
     if not rows:
         return rows
-    root.mkdir(parents=True, exist_ok=True, mode=0o700)
-    with open(root / FILE, "a", encoding="utf-8") as fh:
-        fh.write("".join(json.dumps(r) + "\n" for r in rows))
+    try:
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(root / FILE, "a", encoding="utf-8") as fh:
+            fh.write("".join(json.dumps(r) + "\n" for r in rows))
+    except OSError:
+        pass
     return rows
 
 
@@ -250,14 +256,18 @@ def ledger_rows(root: Path) -> list[dict[str, Any]]:
 
 def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
     """Each report of the roots once, newest first (SIL-B60): the ledger's rows plus the outbox's waiting reports,
-    where a sent row replaces the waiting report of its key. No bound, no filter, and nothing is written."""
+    where a sent row replaces the waiting report of its key. A report is waiting only while the outbox holds its
+    entry: a waiting row of the ledger whose entry is gone is not listed. No bound, no filter, and nothing is
+    written."""
     out: list[dict[str, Any]] = []
     for root in roots:
         rows = ledger_rows(root)
+        in_outbox = waiting_reports(root)
+        held_keys = {w["key"] for w in in_outbox}
         sent = {r.get("key") for r in rows if r.get("state") == "sent"}
         held = {r.get("key") for r in rows if r.get("state") == "waiting"}
-        out += [r for r in rows if r.get("state") != "waiting" or r.get("key") not in sent]
-        out += [w for w in waiting_reports(root) if w["key"] not in sent and w["key"] not in held]
+        out += [r for r in rows if r.get("state") != "waiting" or (r.get("key") not in sent and r.get("key") in held_keys)]
+        out += [w for w in in_outbox if w["key"] not in sent and w["key"] not in held]
     out.sort(key=lambda r: str(r.get("at") or ""), reverse=True)
     return out
 
