@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from tempergraph import docs
 from tempergraph.improve import filing
 
 FILE = "reports.jsonl"
@@ -239,8 +240,8 @@ def _append(root: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return rows
     try:
         root.mkdir(parents=True, exist_ok=True, mode=0o700)
-        with open(root / FILE, "a", encoding="utf-8") as fh:
-            fh.write("".join(json.dumps(r) + "\n" for r in rows))
+        for r in rows:  # created 0600, as every file of the state root (LOS-B7)
+            docs.append_jsonl(root / FILE, r)
     except OSError:
         pass
     return rows
