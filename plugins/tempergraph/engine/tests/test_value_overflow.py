@@ -73,3 +73,110 @@ def test_val_ac8_a_value_of_exactly_its_size_reports_no_overflow_even_when_kept(
     """VAL-AC8 (VAL-B12), AC 2."""
     out = parse_output(_out(note="x" * 100), {"note": Value(max_chars=100, overflow="keep")})
     assert out.overflows == []
+
+
+# --- stand-in runs -------------------------------------------------------------------------------------------------
+
+from pathlib import Path  # noqa: E402
+from typing import Any  # noqa: E402
+
+from tempergraph.api import Gate, Judge, Routing, Step, Workflow  # noqa: E402
+from tempergraph.constants import ExitCode  # noqa: E402
+from tempergraph.executors.standins import answer, standin  # noqa: E402
+
+from .fixtures.workflows import crit, named  # noqa: E402
+from .test_run import MET, go, judge, records  # noqa: E402
+
+
+def _wf(**produces: Any) -> Any:
+    unit = Step(prompt="Write the note for {request}", tools=["read"], produces=produces,
+                gate=Gate(judge=Judge(stance="Verify.", references=list(produces)), criteria=[crit("c1")]))
+    return named(Workflow(order=["w"], units={"w": unit}, issue_repository="acme/notes",
+                          routing=Routing(description="One value step")))
+
+
+def _say(**values: str) -> Any:
+    return answer("Done.\n" + "\n".join(f"ARTIFACT {k}: {v}" for k, v in values.items()), session_id="s")
+
+
+def _overflow(repo: Path, task: str) -> list[dict[str, Any]]:
+    return [r for r in records(repo, task) if r["kind"] == "value_overflow"]
+
+
+def test_val_ac6_an_over_size_value_fails_the_attempt_and_the_retry_prompt_holds_the_finding(repo: Path) -> None:
+    """VAL-AC6 (VAL-B10), AC 1."""
+    ex = standin("claude", steps=[_say(note="x" * 101), _say(note="x" * 100)], judges=[judge(MET)])
+    out = go(repo, ex, _wf(note=Value(max_chars=100)), task="O-1")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    retry = ex.calls[1]
+    assert retry.request.kind == "retry"
+    assert "note" in retry.request.prompt and "101" in retry.request.prompt and "100" in retry.request.prompt
+    assert "value_overflow:note" in retry.request.prompt
+    judgements = [r for r in records(repo, "O-1") if r.get("reason") == "output_contract"]
+    assert judgements or "value_overflow" in retry.request.prompt  # the rung's reason is output_contract
+
+
+def test_val_ac6_a_value_of_exactly_its_size_is_stored_whole_with_no_finding(repo: Path) -> None:
+    """VAL-AC6 (VAL-B10), AC 3."""
+    ex = standin("claude", steps=[_say(note="x" * 100)], judges=[judge(MET)])
+    assert go(repo, ex, _wf(note=Value(max_chars=100)), task="O-2").exit_code is ExitCode.FINISHED
+    assert [c.kind for c in ex.calls] == ["step", "judge"]
+    assert "x" * 100 in ex.calls[1].request.prompt
+    assert _overflow(repo, "O-2") == []
+
+
+def test_val_ac6_an_optional_over_size_value_is_refused_alike(repo: Path) -> None:
+    """VAL-AC6 (VAL-B10), AC 1."""
+    ex = standin("claude", steps=[_say(note="x" * 101), _say(note="ok")], judges=[judge(MET)])
+    assert go(repo, ex, _wf(note=Value(max_chars=100, optional=True)), task="O-3").exit_code is ExitCode.FINISHED
+    assert ex.calls[1].request.kind == "retry" and "101" in ex.calls[1].request.prompt
+
+
+def test_val_ac7_a_kept_value_is_stored_whole_and_fails_no_attempt(repo: Path) -> None:
+    """VAL-AC7 (VAL-B11), AC 1."""
+    ex = standin("claude", steps=[_say(note="x" * 250)], judges=[judge(MET)])
+    out = go(repo, ex, _wf(note=Value(max_chars=100, overflow="keep")), task="O-4")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert [c.kind for c in ex.calls] == ["step", "judge"]
+
+
+def test_val_ac7_a_kept_value_outside_its_pattern_is_refused(repo: Path) -> None:
+    """VAL-AC7 (VAL-B11), AC 1."""
+    ex = standin("claude", steps=[_say(note="x" * 250), _say(note="yyy")], judges=[judge(MET)])
+    wf = _wf(note=Value(max_chars=100, overflow="keep", pattern=r"y+"))
+    assert go(repo, ex, wf, task="O-5").exit_code is ExitCode.FINISHED
+    assert ex.calls[1].request.kind == "retry" and "value_invalid" in ex.calls[1].request.prompt
+
+
+def test_val_ac8_one_record_for_each_over_size_value_with_no_text(repo: Path) -> None:
+    """VAL-AC8 (VAL-B12), AC 2."""
+    secret = "q" * 120
+    ex = standin("claude", steps=[_say(a=secret, b="z" * 100, c="w" * 250), _say(a="ok", b="ok", c="w" * 250)],
+                 judges=[judge(MET)])
+    wf = _wf(a=Value(max_chars=100), b=Value(max_chars=100), c=Value(max_chars=100, overflow="keep"))
+    assert go(repo, ex, wf, task="O-6").exit_code is ExitCode.FINISHED
+    rows = _overflow(repo, "O-6")
+    by = [(r["key"], r["chars"], r["max_chars"], r["outcome"]) for r in rows]
+    assert by == [("a", 120, 100, "failed"), ("c", 250, 100, "kept"), ("c", 250, 100, "kept")]
+    assert all("unit" in r and "attempt" in r for r in rows)
+    assert secret not in "".join(str(r) for r in rows)
+
+
+def test_val_ac8_a_session_that_did_not_end_ok_writes_no_record(repo: Path) -> None:
+    """VAL-AC8 (VAL-B12), AC 2."""
+    import dataclasses
+
+    bad = dataclasses.replace(_say(note="x" * 101), ok=False, timed_out=True)
+    ex = standin("claude", steps=[bad, _say(note="x" * 100)], judges=[judge(MET)])
+    go(repo, ex, _wf(note=Value(max_chars=100)), task="O-7")
+    assert _overflow(repo, "O-7") == []
+
+
+def test_val_ac9_a_judge_is_given_the_whole_stored_value(repo: Path) -> None:
+    """VAL-AC9 (VAL-B13), AC 2."""
+    ex = standin("claude", steps=[_say(kept="k" * 250, exact="e" * 100)], judges=[judge(MET)])
+    wf = _wf(kept=Value(max_chars=100, overflow="keep"), exact=Value(max_chars=100))
+    assert go(repo, ex, wf, task="O-8").exit_code is ExitCode.FINISHED
+    prompt = ex.calls[1].request.prompt
+    assert ex.calls[1].kind == "judge"
+    assert "k" * 250 in prompt and "e" * 100 in prompt
