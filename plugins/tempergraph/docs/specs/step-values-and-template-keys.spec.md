@@ -48,6 +48,7 @@ WHEN a step ends with a value of more than `max_chars` characters, counted once 
 - GIVEN `max_chars` 100 and no `overflow` WHEN a step ends with a value of 101 characters THEN nothing is stored under its key and the next attempt is told the key, 101 and 100
 - GIVEN the same entry WHEN a step ends with a value of exactly 100 characters THEN the whole value is stored and no finding is made
 - GIVEN an `optional` value declared the same way WHEN a step ends with 101 characters of it THEN it is refused as a required value is
+- GIVEN the same entry, with no `choices` WHEN the step's first prompt is rendered THEN the line that asks for the value states the 100 characters allowed, and the line for a value kept whole (VAL-B11) or one with `choices` states no size
 
 ### VAL-B11 A value kept whole
 

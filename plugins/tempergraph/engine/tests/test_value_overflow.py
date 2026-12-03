@@ -183,3 +183,13 @@ def test_val_ac9_a_judge_is_given_the_whole_stored_value(repo: Path) -> None:
     prompt = ex.calls[1].request.prompt
     assert ex.calls[1].kind == "judge"
     assert "k" * 250 in prompt and "e" * 100 in prompt
+
+
+def test_val_ac6_the_first_prompt_states_the_size_where_it_asks_for_the_value(repo: Path) -> None:
+    """VAL-AC6 (VAL-B10), AC 1: a step is told its size before it can be refused for it."""
+    ex = standin("claude", steps=[_say(note="x" * 100)], judges=[judge(MET)])
+    assert go(repo, ex, _wf(note=Value(max_chars=100)), task="P-1").exit_code is ExitCode.FINISHED
+    assert "`ARTIFACT note: <one line of at most 100 characters>`" in ex.calls[0].request.prompt
+    ex = standin("claude", steps=[_say(note="x" * 250)], judges=[judge(MET)])
+    assert go(repo, ex, _wf(note=Value(max_chars=100, overflow="keep")), task="P-2").exit_code is ExitCode.FINISHED
+    assert "`ARTIFACT note: <one line>`" in ex.calls[0].request.prompt  # kept whole: no size to hold to
