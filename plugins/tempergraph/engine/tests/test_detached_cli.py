@@ -74,6 +74,7 @@ def tickets(repo: Path) -> list[Path]:
 def test_json_report_of_a_detached_run_DTR_AC2(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC2
     code, out, err = det(repo, pausing(), *RUN, "--detach", "--json", monkeypatch=monkeypatch)
     assert code == 0, err
+    assert err == ""  # DTR-B3: the lines on standard error are the report without `--json`
     doc = json.loads(out)
     assert next(iter(doc)) == "schema_version" and doc["thread_id"] == "demo/T-1" and doc["detached"] is True
     assert doc["wait"] == "tempergraph wait demo/T-1"

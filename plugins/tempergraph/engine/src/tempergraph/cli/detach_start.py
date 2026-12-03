@@ -68,6 +68,7 @@ def _report(env: Any, a: argparse.Namespace, thread: str) -> int:
     if a.json:
         env.out.write(json.dumps({"schema_version": 1, "thread_id": thread, "detached": True, "wait": wait,
                                   "read": read}, indent=2) + "\n")
+        return 0
     env.err.write(f"{thread}: started in the background\n  wait: {wait}\n  read: {read[0]}\n        {read[1]}\n")
     return 0
 
