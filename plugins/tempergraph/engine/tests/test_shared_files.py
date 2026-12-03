@@ -121,7 +121,7 @@ def test_the_matchers_accept_listed_files_and_the_files_beside_them() -> None:  
 
 def test_the_reports_ledger_is_a_shared_file_and_a_filing_changes_only_listed_files(tmp_path: Path) -> None:
     # LOS-AC6, AC 6
-    from datetime import datetime, timezone
+    from datetime import UTC, datetime
 
     from tempergraph.improve import filing, reports
     from tempergraph.improve.codehost import MemoryCodeHost
@@ -140,7 +140,7 @@ def test_the_reports_ledger_is_a_shared_file_and_a_filing_changes_only_listed_fi
     results = filing.file([sent], host, box, now=NOW, issue_cap=3, home=tmp_path / "home")
     reports.record_filing(root, [sent], results, [], NOW, held=False, dry_run=False)
     held = filing.decide(friction(cause="other_cause", fingerprint="1111222233334444"), [], "team/notes")
-    reports.record_filing(root, [held], [], [], datetime.now(timezone.utc), held=True, dry_run=False)
+    reports.record_filing(root, [held], [], [], datetime.now(UTC), held=True, dry_run=False)
     touched = changed(before, hash_tree(root))
     assert "reports.jsonl" in touched
     assert [rel for rel in touched if not shared_file_in_state_root(rel)] == []
