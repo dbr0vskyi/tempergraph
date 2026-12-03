@@ -7,6 +7,7 @@ The discovery and setup steps read before they write. When a step has two or mor
 ## Depends on
 
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: check first (JDG-B1); one re-ask (JDG-B2); one re-read (JDG-B17)
+- `../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md`: a value over its size is refused (VAL-B10)
 
 ## Behaviours
 
@@ -70,9 +71,9 @@ WHEN a reading session starts THE workflow SHALL brief it on one subject: the ro
 
 ### PRL-B9 A reading session ends with one line of findings
 
-WHEN a reading session is briefed THE workflow SHALL tell it to end with its findings as one line of at most 1,500 characters that names each file, with the line ranges or ids, its answer rests on, or what it searched when it found nothing.
+WHEN a reading session is briefed THE workflow SHALL tell it to end with its findings as one line of at most 2,400 characters that names each file, with the line ranges or ids, its answer rests on, or what it searched when it found nothing.
 
-- GIVEN a reading session of the discovery step WHEN its brief is read THEN it asks for one line of at most 1,500 characters that names the files with their line ranges or ids, or what was searched
+- GIVEN a reading session of the discovery step WHEN its brief is read THEN it asks for one line of at most 2,400 characters that names the files with their line ranges or ids, or what was searched
 - GIVEN a reading session of the setup step WHEN its brief is read THEN it asks for the same line
 
 ### PRL-B10 The writing session waits for every reading session
@@ -112,6 +113,13 @@ WHEN a gate of the workflow judges an attempt THE workflow SHALL start one judge
 - GIVEN a setup with three reading sessions WHEN the attempt of its writing session is judged THEN one judge session runs for the attempt
 - GIVEN a reading session WHEN its attempt is judged THEN one judge session runs for the attempt
 
+### PRL-B15 A finding is held to the size its brief states
+
+WHEN a reading session ends with a finding of more characters than its brief asks for THE workflow SHALL refuse the finding, so that the session is retried, told the size written and the size allowed ([VAL-B10](../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md)).
+
+- GIVEN a reading session whose finding has exactly the number of characters its brief asks for WHEN it ends THEN the finding is kept whole and the session is not retried for its size
+- GIVEN a reading session whose finding has one character more WHEN it ends THEN the finding is refused, the session is retried told both sizes, and the writing session has not started (PRL-B10)
+
 ## Acceptance criteria
 
 - PRL-AC1 (PRL-B1): In a stand-in run of the full discovery step on a triage note that lists three gaps, three reading sessions run, one for each gap; with two gaps two run; a run that takes the short visit starts none; the items read from a note with one gap and uncertainty rows routed to the code, to the owner and to the plan are the gap and the row routed to the code
@@ -122,12 +130,13 @@ WHEN a gate of the workflow judges an attempt THE workflow SHALL start one judge
 - PRL-AC6 (PRL-B6): The tools of a reading session of the discovery step read files, search them, list folders and search the web, those of a reading session of the setup step are the same without the web, and neither has a tool that writes a file or runs a command
 - PRL-AC7 (PRL-B7): In a stand-in run of the full discovery step on a triage note that lists five gaps, with each reading session held open for a moment, never more than three are open at once and all five run
 - PRL-AC8 (PRL-B8): The brief of the reading session of the second of two gaps carries that gap's row and the path of the triage note and not the row of the first gap, and the brief of the reading session of `tests` names `tests` and not `src`
-- PRL-AC9 (PRL-B9): The brief of a reading session of each step asks for its findings as one line of at most 1,500 characters that names the files with their line ranges or ids, or what it searched
+- PRL-AC9 (PRL-B9): The brief of a reading session of each step asks for its findings as one line of at most 2,400 characters that names the files with their line ranges or ids, or what it searched
 - PRL-AC10 (PRL-B10): In a stand-in run in which the reading session of the first gap ends last, the writing session starts after it, and a reading session that ends with no findings line runs again, alone, before the writing session starts
 - PRL-AC11 (PRL-B11): In a stand-in run in which the reading sessions of gaps G1, G2 and G3 end in the order G3, G1, G2, the brief of the writing session lists their findings in the order G1, G2, G3, each line led by its gap; in one of the setup step on the folders `src` and `tests` it lists the findings of `src` first; and in a run with no reading session it lists none and tells the session to read its subjects itself
 - PRL-AC12 (PRL-B12): The brief of a writing session that is given findings says that a finding is a claim to confirm in the file it names before a document rests on it
 - PRL-AC13 (PRL-B13): A stand-in run of a visit with three reading sessions holds three judge sessions for them, one for each, besides the judge session of the writing session, and a reading session whose findings the judge does not accept is the only one that runs again
 - PRL-AC14 (PRL-B14): A stand-in run of the full discovery step with three reading sessions and one of the setup step with three each start one judge session for each attempt of the writing session and one for each attempt of a reading session
+- PRL-AC15 (PRL-B15): For the reading finding of each step, the size declared on the step equals the number of characters its brief states, and in a stand-in run a finding of exactly that many characters is kept whole while one of one character more is refused, the session is retried told both sizes, and the writing session starts only after it has ended with a finding within the size
 
 ## Open questions
 

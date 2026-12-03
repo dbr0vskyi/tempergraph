@@ -1143,7 +1143,7 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
     """PBD-B9, ICAP-B11, LFS-B8 to LFS-B10: the records of a dry run for a decision that is not a stop. A comment
     is a `would_comment` record for each finding, or one `would_bind` record for a pre-bind; a create is a
     `would_file` record for each finding, with `capped` `true` when the cap would keep it (and the note
-    `count_unreadable` when the count cannot be read); a muted cause is a `would_file` with no draft. With `drafts`
+    `count_unreadable` when the count cannot be read); a muted cause is a `would_file` with `muted` `true` and no draft. With `drafts`
     each write has a draft made from the payload a filing sends, and its records hold `draft`, the path, or
     `draft_failed` `true` when the draft could not be written."""
     def named(draft: dict[str, Any]) -> dict[str, Any]:
@@ -1158,7 +1158,7 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
                  **({"note": note} if note else {})} for x in ds]
 
     if v.kind == "muted":
-        return would_file({}, v.note)
+        return would_file({"muted": True}, v.note)  # LFS-B17: the reason is recorded, not read from a missing draft
     p = v.p
     if p["op"] == "comment":  # a comment, not a create: the cap does not bound it, the day's comment bound did
         ident = (repo, int(p["number"]))

@@ -22,4 +22,4 @@ Your folder, `{item_id}`, named:
 
 ## What to hand over
 
-- `component_finding`: your findings as one line of at most 1,500 characters, with no line break. Name each file your answer rests on with the line ranges or ids that matter, or say what you searched when you found nothing. End your reply with `ARTIFACT component_finding: <that line>`.
+- `component_finding`: your findings as one line of at most 2,400 characters, with no line break. Name each file your answer rests on with the line ranges or ids that matter, or say what you searched when you found nothing. End your reply with `ARTIFACT component_finding: <that line>`.

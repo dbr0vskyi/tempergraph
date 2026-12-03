@@ -45,6 +45,16 @@ def repo_id(main: Path | None) -> str | None:
     return hashlib.sha256(normalize_remote(url).encode()).hexdigest()[:16]
 
 
+def repo_slug(main: Path | None) -> str | None:
+    """The `owner/name` of the main checkout's `origin` remote (lower case, host removed); None with no checkout or
+    no remote."""
+    if main is None:
+        return None
+    url = git(["config", "--get", "remote.origin.url"], main, check=False).strip()
+    parts = normalize_remote(url).split("/") if url else []
+    return "/".join(parts[-2:]) if len(parts) >= 2 and parts[-1] else None
+
+
 def request_digest(text: str, home: Path | None = None) -> str | None:
     """IMD-B16: a keyed hash with a per-installation key, so equal requests match without the text."""
     import hmac

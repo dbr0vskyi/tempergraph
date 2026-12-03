@@ -2,23 +2,24 @@
 
 ## Purpose
 
-At a thread's final exit the loop is in one of three states: it files its findings, it shows what it would file and files nothing (a dry run), or it only records them (held). This spec owns the run setting `loop_dry_run` that makes a dry run, what decides the state and in what order, and the two words, `filing` and `filing_source`, that the loop child's summary keeps for the exit. It also owns what a dry run leaves: the records of what it would file, comment on or pre-bind, and a draft of each write a filing would send, kept on the machine. Operators read the two words to see afterwards whether an exit filed, ran dry or was held, and which input decided it, and anyone who needs the text that a filing would send finds it in the drafts, with no code host to ask.
+At a thread's final exit the loop is in one of three states: it files its findings, it shows what it would file and files nothing (a dry run), or it only records them (held). This spec owns the run setting `loop_dry_run` that makes a dry run, what decides the state and in what order, and the two words, `filing` and `filing_source`, that the loop child's summary keeps for the exit. It also owns what a dry run leaves: the records of what it would file, comment on or pre-bind, and a draft of each write a filing would send, kept on the machine. Operators read the two words to see afterwards whether an exit filed, ran dry or was held, and which input decided it, and anyone who needs the text that a filing would send finds it in the drafts, with no code host to ask. It also owns what each report the loop writes leaves behind: the account that wrote it, the facts the machine keeps of it and the reasons a report is withheld.
 
 ## Depends on
 
 - `cause-bindings.spec.md`: the open target of a closed duplicate (BND-B1) and a binding that cannot be read (BND-B6)
 - `cause-prebinding.spec.md`: the comment a cause sent to an open issue gets (PBD-B4); what a dry run shows for such a cause (PBD-B9)
 - `contracts.spec.md`: workflow fields (CON-B4)
-- `improvement-proposals.spec.md`: autonomy level (PRP-B11); the operator's setting lowers the autonomy at each final exit (PRP-B31)
+- `improvement-proposals.spec.md`: autonomy level (PRP-B11); a trial's result comment (PRP-B25); the operator's setting lowers the autonomy at each final exit (PRP-B31)
 - `local-observability-store.spec.md`: the run folder and the owner-only modes of what it holds (LOS-B7, LOS-B8)
-- `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); what a dry run shows for the cap (ICAP-B11)
-- `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10); the day's bound of comments to one issue (ISS-B13)
+- `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); what a dry run shows for the cap (ICAP-B11); delivery by hand is a filing (ICAP-B13)
+- `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10); the day's bound of comments to one issue (ISS-B13); a waiting entry that is too old (ISS-B18)
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52)
 - `run-events.spec.md`: settings and workflow changes (EVT-B11)
 - `run-options.spec.md`: dry run and no dry run on start and on resume (ROP-B9, ROP-B14)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); snapshot and resume (RST-B26); the config verb (RST-B31); refusals before spend (RST-B32)
 - `security.spec.md`: what a ledger row may hold (SEC-B9)
-- `self-improvement.spec.md`: an open issue of the cause takes the comment (SIL-B2); filing by attribution or by count (SIL-B18); daily cap (SIL-B20); dry run files nothing (SIL-B6)
+- `self-improvement.spec.md`: an open issue of the cause takes the comment (SIL-B2); filing by attribution or by count (SIL-B18); a code host that cannot be reached keeps the payload (SIL-B19); daily cap (SIL-B20); dry run files nothing (SIL-B6)
+- Outside: the code host's command-line tool and the account signed in to it
 
 ## Does not own
 
@@ -29,6 +30,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - The layout of the run folder and the owner-only modes of its files: `local-observability-store.spec.md`
 - Which autonomy levels exist and how a machine lowers one: `improvement-proposals.spec.md`
 - How `status` shows the two words: `durability-and-resume.spec.md`
+- What the summary of an exit holds of the reports it sent, the notice that goes with them and the verb that lists reports: `loop-summary-and-review-retries.spec.md`
 
 ## Behaviours
 
@@ -101,7 +103,7 @@ WHEN a thread's final exit runs dry (LFS-B5) and a filing would send a cause's f
 
 - GIVEN a dry run of a cause that no open issue holds WHEN a filing of the same findings then runs against the same code host THEN the host receives the title, labels and body that the draft holds, byte for byte, for the repository the draft names
 - GIVEN a cause that an open loop issue holds and a second cause that a pre-bind would take WHEN a filing of the same findings then runs THEN each comment it sends has the text that its draft holds, byte for byte, on the issue the draft names
-- GIVEN a create that the cap keeps (ICAP-B11) and a cause that a filing would mute (ISS-B3) WHEN the loop child of a dry run ends THEN the first has a draft of its issue and the second has no draft
+- GIVEN a create that the cap keeps (ICAP-B11) and a cause that a filing would mute (ISS-B3) WHEN the loop child of a dry run ends THEN the first has a draft of its issue and the second has no draft and holds `muted` `true`
 
 ### LFS-B10 A dry-run record names its draft
 
@@ -142,6 +144,30 @@ WHEN the loop runs dry THE loop SHALL decide each cause by the reads and rules a
 - GIVEN a cause whose binding cannot be read (BND-B6) WHEN the loop child of a dry run ends THEN it leaves one `binding_unreadable` record and no draft
 - GIVEN a write that waits in the outbox WHEN the loop runs dry THEN the outbox is left as it is and the cause is decided without that write, where a filing sends it first and counts it toward the cap (ICAP-B8) and the day's bound
 
+### LFS-B15 A report is written as the signed-in account
+
+WHEN the loop opens an issue or adds a comment on a code host THE loop SHALL write it as the code-host account signed in on the machine, with no credential of its own.
+
+- GIVEN a machine signed in to the code host as one account WHEN the loop opens an issue THEN the host records that account as the issue's author
+- GIVEN a machine signed in to no account WHEN the loop opens an issue THEN the host refuses the write and the payload waits in the outbox ([SIL-B19](self-improvement.spec.md))
+
+### LFS-B16 A report leaves the facts that `improve reports` lists
+
+WHEN a filing, at a final exit or by `improve outbox send` ([ICAP-B13](loop-issue-cap.spec.md)), sends a report, keeps it waiting in the outbox or withholds it THE loop SHALL keep on the machine its kind (`new issue`, `comment`, or `result comment` for the result a trial leaves on an issue, [PRP-B25](improvement-proposals.spec.md)), repository, cause, unit, thread and time (UTC, to the second), with the issue's number and link for a sent report and the reason (LFS-B17) for a withheld one.
+
+- GIVEN a filing that opens one issue and comments on another WHEN it ends THEN the machine holds, for each, its kind, repository, cause, the time it was sent and the issue's number and link
+- GIVEN a create that the cap keeps ([ICAP-B5](loop-issue-cap.spec.md)) WHEN the filing ends THEN the machine holds its kind, repository, cause and the time it was first queued, and no number and no link
+- GIVEN a report kept waiting at one exit and sent at a later exit WHEN the later filing ends THEN the machine holds its kind, repository, cause, number and link as it does for a report sent directly, with the unit and the thread it was kept with
+- GIVEN a trial whose result comment one issue takes and another issue's host refuses WHEN the trial ends THEN the machine holds a sent `result comment` with its number and link and a waiting one, and the waiting one is one sent report once a later filing delivers it
+
+### LFS-B17 A report that is neither sent nor kept waiting is withheld with its reason
+
+WHEN the filing rules decide that a finding is sent as a report and the loop neither sends the report nor keeps it waiting in the outbox THE loop SHALL withhold it with the one reason that stopped it: `autonomy_record` (the exit is held, LFS-B5), `dry_run`, `muted` ([ISS-B3](loop-issues.spec.md); in a dry run, read from the `muted` its record holds and never from a missing draft), `comment_capped` ([ISS-B13](loop-issues.spec.md)) or `expired` ([ISS-B18](loop-issues.spec.md)).
+
+- GIVEN an exit held at the level `record` and a dry run, each with one finding that meets the filing rules WHEN their loop children end THEN each has one withheld report, with the reason `autonomy_record` and `dry_run` respectively
+- GIVEN a cause that a closed issue mutes, a comment over the day's bound and a waiting entry first queued more than `outbox.max_age_days` days earlier WHEN a filing runs THEN each is withheld, with the reason `muted`, `comment_capped` and `expired` respectively
+- GIVEN a create that the cap keeps and a finding recorded `below_count` WHEN a filing runs THEN the create is a waiting report, the finding is no report, and neither is withheld
+
 ## Acceptance criteria
 
 - LFS-AC1 (LFS-B1): `run.loop_dry_run` has a fixture value on each of the flag, profile, file and workflow layers that `config show` prints with its layer, its value with nothing set is `false`, and a value other than `true` or `false` is refused as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root
@@ -158,3 +184,6 @@ WHEN the loop runs dry THE loop SHALL decide each cause by the reads and rules a
 - LFS-AC12 (LFS-B12): A fixture dry run on a POSIX machine leaves each draft as a JSON file of its own in the thread's run folder with mode 0600 and folders of mode 0700, holding `op`, `repo`, `title`, `labels` and `body` for an issue and `op`, `repo`, `number` and `body` for a comment, and a code host that records every request receives no write
 - LFS-AC13 (LFS-B13): A fixture thread that runs dry at two final exits leaves the drafts of both in its run folder, the first exit's files unchanged by the second, and the records of each exit name the drafts of their own exit
 - LFS-AC14 (LFS-B14): Against a memory code host, a dry run and a filing of the same fixture findings agree, with the drafts equal to the writes the filing sends, for a cause over the day's bound of comments (one `comment_capped` record in both, no write, no draft), for a cause whose latest closed loop issue is a duplicate of an open issue (the draft is the comment the filing sends to that issue and the dry run leaves no binding record), for a cause whose binding cannot be read (one `binding_unreadable` record in both), for a cause that a closed duplicate target mutes (no draft) and for a second cause that the day's bound stops after a first comment to the same issue; a dry run leaves a write that waits in the outbox where it is and does not count it
+- LFS-AC15 (LFS-B15): Against a stand-in code-host tool signed in as a fixture account, an issue and a comment that the loop writes are written as that account, and with no account signed in each write is refused and its payload is in the outbox
+- LFS-AC16 (LFS-B16): Against a memory code host, a fixture filing that opens an issue, comments on another, keeps a create for the cap and sends a create kept at an earlier exit leaves, for each report, its kind, repository, cause and time and, for each sent one, its number and link, and `improve outbox send` on a fixture outbox leaves the same facts for each report it sends; a fixture trial's result comments leave a sent `result comment` for each issue, and a refused one waits with that kind and is one sent report after a later filing
+- LFS-AC17 (LFS-B17): A fixture exit held at the level `record`, a fixture dry run, a cause that a closed issue mutes, a comment over the day's bound and a waiting entry past `outbox.max_age_days` each leave one withheld report with the reason `autonomy_record`, `dry_run`, `muted`, `comment_capped` and `expired` respectively, a dry run that keeps no draft still withholds only the muted cause as `muted`, and a create kept for the cap leaves a waiting report and no withheld one

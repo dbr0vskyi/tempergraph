@@ -59,12 +59,16 @@ Severity = Literal["blocker", "warning"]
 
 @dataclass(frozen=True, kw_only=True)
 class ValueKind:
-    """A `value` artifact with optional `choices` and `pattern` (VAL-B5, VAL-B6)."""
+    """A `value` artifact with optional `choices` and `pattern` (VAL-B5, VAL-B6).
+
+    `overflow` is `fail` (a value over `max_chars` is refused) or `keep` (it is stored whole, VAL-B11); any other
+    word is refused at validation."""
 
     choices: tuple[str, ...] | None = None
     pattern: str | None = None
     max_chars: int = 500
     optional: bool = False
+    overflow: str = "fail"
 
 
 ProducesKind = ArtifactKind | ValueKind

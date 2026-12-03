@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "version": "0.8.0",
+  "entries": [
+    {
+      "id": "E0.8.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a reading finding has 2,400 characters and one over its size is refused and retried",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts and the size of two values of the package; it needs an engine that refuses a value over its size (0.11.0), and no declaration, setting or stored document of a run changes"
+      },
+      "proof": [
+        "PRL-AC9",
+        "PRL-AC15"
+      ],
+      "note": "The reading sessions of the setup and of the discovery are asked for their finding as one line of at most 2,400 characters (1,500 before), and the steps declare that size. Of 546 recorded findings of discovery reading sessions on one machine, 541 (99%) fit in 2,400 characters and 329 (60%) fitted in 1,500. A finding over the size is no longer stored cut: the engine refuses it and the session is retried, told the size it wrote and the size allowed, before the writing session starts (PRL-B9, PRL-B15)."
+    },
+    {
+      "id": "E0.8.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the README says how a filing is announced; ruff leaves the eval fixtures out",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a README section and the package's lint settings; nothing a run reads changes"
+      },
+      "proof": [],
+      "note": "The section \"What a run files\" of the README names the line a final exit prints when the loop files after it, the notice an exit carries when its loop sent a report to another repository, and `tempergraph improve reports`. `ruff check .` on the package passes: the case fixtures under `evals/` are not linted."
+    }
+  ]
+}

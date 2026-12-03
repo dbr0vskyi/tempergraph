@@ -84,6 +84,7 @@ class RunOutcome:
     warnings: list[str] = field(default_factory=list)
     refusals: list[str] = field(default_factory=list)
     auto_reopen: int = 0  # `run.auto_reopen` of the segment that ended (BUD-B6)
+    loop_after: dict[str, Any] | None = None  # SIL-B64: the loop files after this exit has printed, and where
 
 
 @dataclass(kw_only=True)
@@ -550,7 +551,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
 
                 summary["labels"] = after_exit(root, spec.name, task_id, seg_row)  # FBK-B9, FBK-B14
                 log.write("finding_recorded", **summary)
-                hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
+                outcome.loop_after = hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
                              operator_review=settled.run.get("session_review"),
                              run_cost_usd=cost.reported + cost.estimated_only,
                              daily_cap_usd=settled.run.get("daily_cap_usd"), loop_model=settled.run.get("loop_model"),
@@ -571,15 +572,17 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
                  settings: RunSettings | None, registry: Registry, judges: Mapping[str, str], *,
                  operator_review: str | None = None, run_cost_usd: float = 0.0, daily_cap_usd: float | None = None,
                  loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
-                 options: RunOptions | None = None, base_branch: str = "") -> None:
+                 options: RunOptions | None = None, base_branch: str = "") -> dict[str, Any] | None:
     """SIL-B1: hand the judged lenses to the detached loop child; `TEMPERGRAPH_LOOP=inline|off` for tests.
+    Returns, for a final exit whose ticket files (`filing` is `file`) and whose child ends after the command has
+    printed, the repositories a report may go to (SIL-B64); None for any other exit.
     `settings` is None for an exit no run of this process made (SIL-B29): not a trial, `--dry-run` read from the log.
     `options` is the thread's snapshot: resolved again against the settings files now, it gives the operator's
     `loop_autonomy` (PRP-B31)."""
     from tempergraph.improve import child
 
     if child.mode() == "off" or spec.builtin:
-        return
+        return None
     held: str | None = None
     issue_cap = 3  # ICAP-B2: the cap in force at this exit; 3 when the settings cannot be resolved
     if options is not None:
@@ -612,21 +615,37 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
     if dry and not value:
         source = "argument"  # the engine's own flag or a log written before the setting
     lift = layer == "flag" and not value
-    if child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,
-                      dry_source=source, lift=lift,
-                      operator_review=operator_review, run_cost_usd=run_cost_usd,
-                      trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
-                      loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held,
-                      issue_cap=issue_cap, base_branch=base_branch) is None:
-        return
+    own_repository: str | None = None
+    try:  # SIL-B57: the run's own repository; one that cannot be read counts as another
+        from tempergraph.identity import repo_slug
+
+        own_repository = repo_slug(main_checkout(root.parent))  # the state root's checkout, as `_drive` reads it
+    except Exception:  # noqa: BLE001 - best effort; the loop never stops a run
+        own_repository = None
+    told: dict[str, Any] = {}
+    ticket = child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,
+                            dry_source=source, lift=lift, told=told,
+                            operator_review=operator_review, run_cost_usd=run_cost_usd,
+                            trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
+                            loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held,
+                            issue_cap=issue_cap, base_branch=base_branch, own_repository=own_repository)
+    if ticket is None:
+        return None
     if child.mode() == "inline":
         child.drain(registry=registry)
-    else:
-        child.launch()
+        return None  # the child has ended: the exit names what it sent (SIL-B63)
+    after: dict[str, Any] | None = None
+    if "lenses" in summary and told.get("filing") == "file" and not told.get("watch_only"):  # SIL-B64
+        from tempergraph.improve.filing import ENGINE_REPOSITORY
+
+        after = {"repositories": sorted({r for r in (ENGINE_REPOSITORY, str(told.get("issue_repository") or "")) if r})}
+    child.launch()
+    return after
 
 
 def _record_stop(root: Path, spec: WorkflowSpec, task_id: str, log: RunLog, values: Mapping[str, Any],
-                 registry: Registry, settings: RunSettings, settled: Settled, judges: Mapping[str, str]) -> None:
+                 registry: Registry, settings: RunSettings, settled: Settled,
+                 judges: Mapping[str, str]) -> dict[str, Any] | None:
     """SIL-B27: a person's stop before a unit is an exit with code 4 and reason `person`: its ledger row, the records of
     SIL-B8 and the hand-off to the loop. The stop has no segment of its own, so the records it covers are those written
     after the paused segment's `run_exit` (the paused segment's findings were derived when it paused). Never changes
@@ -657,14 +676,16 @@ def _record_stop(root: Path, spec: WorkflowSpec, task_id: str, log: RunLog, valu
 
             summary["labels"] = after_exit(root, spec.name, task_id, seg_row)
             log.write("finding_recorded", **summary)
-            hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
-                         operator_review=settled.run.get("session_review"),
-                         run_cost_usd=cost.reported + cost.estimated_only,
-                         daily_cap_usd=settled.run.get("daily_cap_usd"), loop_model=settled.run.get("loop_model"),
-                         loop_effort=settled.run.get("loop_effort"), options=settled.options,
-                         base_branch=str((values.get("workspace") or {}).get("base_branch") or ""))
+            return hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
+                                operator_review=settled.run.get("session_review"),
+                                run_cost_usd=cost.reported + cost.estimated_only,
+                                daily_cap_usd=settled.run.get("daily_cap_usd"),
+                                loop_model=settled.run.get("loop_model"),
+                                loop_effort=settled.run.get("loop_effort"), options=settled.options,
+                                base_branch=str((values.get("workspace") or {}).get("base_branch") or ""))
     except Exception as exc:  # noqa: BLE001
         log.write("engine_error", scope="improve", error=type(exc).__name__)
+    return None
 
 
 def _log_records(path: Path) -> list[dict[str, Any]]:
@@ -1137,8 +1158,9 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 write_json(exit_file(root, spec.name, task_id), {"schema_version": 1,
                                                                   "exit_code": int(ExitCode.STOPPED),
                                                                   "reason": "person"})
-                _record_stop(root, spec, task_id, stop_log, values, registry, settings, settled, rep.judges)  # SIL-B27
-                return RunOutcome(exit_code=ExitCode.STOPPED, reason="person", thread_id=tid,
+                after = _record_stop(root, spec, task_id, stop_log, values, registry, settings, settled,
+                                     rep.judges)  # SIL-B27
+                return RunOutcome(exit_code=ExitCode.STOPPED, reason="person", thread_id=tid, loop_after=after,
                                   message=f"{tid} stopped before {unit}; resume continues it")
             first_input, before, skip_bp = None, None, unit
         elif state is ThreadState.PAUSED:

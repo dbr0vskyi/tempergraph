@@ -40,4 +40,4 @@ You do not own:
 
 ## What to hand over
 
-- `gap_finding`: your findings as one line of at most 1,500 characters, with no line break. Name each file your answer rests on with the line ranges or ids that matter, or say what you searched when you found nothing. End your reply with `ARTIFACT gap_finding: <that line>`.
+- `gap_finding`: your findings as one line of at most 2,400 characters, with no line break. Name each file your answer rests on with the line ranges or ids that matter, or say what you searched when you found nothing. End your reply with `ARTIFACT gap_finding: <that line>`.
