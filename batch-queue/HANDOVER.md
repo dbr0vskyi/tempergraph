@@ -1,4 +1,21 @@
-# Hand-over: state on 2026-12-03, afternoon (read this section first; where it differs from the sections below, this one holds)
+# Hand-over: state on 2026-12-03, evening (read this section first; where it differs from the sections below, this one holds)
+
+## Two run slots (owner, 2026-12-03, night)
+
+Owner: the second run slot goes first to issues the loop reported itself, to test the self-improvement loop fully and to test that the issues being fixed do not occur again. Goal: a loop that needs no orchestration or babysitting and can improve any workflow, structure included (new units and lanes, adjustment, better prompts, prompts split into skills, judges that are robust and not narrow).
+
+- Slot 1: the queue as ordered (section "Order").
+- Slot 2: first, open issues the loop filed itself that graded actionable, and what blocks the loop from fixing them (the `m*` requests). It falls back to the queue when none of them is ready.
+- A fix of a machine-filed issue is followed by a recurrence check over the next runs that reach its unit (10 unless the request says otherwise). Until `m5` lands the orchestrator counts it from the cluster's run records and states it on the issue.
+- Code and outcome gates still run one run at a time on this machine: slot 2's run is started so that its suite does not overlap slot 1's.
+- Order of slot 2 now: `m1-output-over-cap` (#391) → `m3-proposal-judge-reads` (#394) → `m2-phase-row-back-to-plan` (#392) → `m4-block-cleared-by-retry` (#396, under Q21) → `m5-cause-rate-per-version` (#395, slice 1) → `m6-proposer-inputs` (draft; #278, #283).
+
+Where this comes from: the loop's second half was run on its own issues #384 and #382 on 2026-12-03 (engine 0.11.0; 6.11 USD: analyses 2.38 and 1.75, proposer runs 1.55 and 0.43) and produced no usable proposal.
+
+- Cause records `5b6668bc743f` (#384) and `460817b2afa4` (#382), both class `prompt`, confidence 0.5 and 0.55. Proposal `bb082eefa41a` refused `judge_not_met` (the proposal judge's reads were refused; the record keeps the verdict only); proposal `830062896004` refused `empty_patch` (the session ended on a connection error). Their worktrees `improve--bb082eefa41a` and `improve--830062896004` are left as they are, the first with its change staged.
+- A reading of the blocking judgements by hand gave three groups per issue (comments on #384 and #382). Filed from it: #391 (a value over its size is cut and nothing reads the note; 235 of 565 reading findings were over 1,500 characters), #392 (a phase item whose plan row is at fault has no route back), #393 (a judge that did not open its files is asked again on the engine's count; not queued), #394 (the proposal judge's reach and the refusal's reason), #395 (rate per version, the "stopped" comment, a hand merge), #396 (a block one retry clears is not filed), #397 (what a proposal can express: flow, artifact shape, a step with its gate; later skills, lanes, adjustment; not queued, Q22).
+- Evidence added to #283, #278 (sub-causes with shares; judgements in the reading folder), #282 (an infrastructure failure recorded as `empty_patch`), #180 (what a trial needs: 8 untied pairs, a base and a reviewer per case, labels for a judge-graded target), #372, #203, #204; rows for the track on #277.
+- Open owner questions from it: Q21 and Q22.
 
 ## Decided 2026-12-03
 
@@ -6,35 +23,71 @@ The owner's words in substance; each is recorded as a comment "Owner decision of
 
 | Decision | Where |
 |---|---|
-| D1. Release date of engine 0.10.0: the orchestrator picks it; 2026-12-03, the day of the merge | `site/blog/releases.json` on the trunk (`a0689304`) |
+| D1. Release date of engine 0.10.0: the orchestrator picks it; 2026-12-03, the day of the merge | `site/blog/releases.json` (`a0689304`, on `main` with #327) |
 | D2. Loop reports keep the machine id, the thread id and the kernel string everywhere, also outside the run's own repository ("keep everywhere") | #367 (open decision (i) answered with (c)); `f1a-safe-form-and-modes.md` |
 | D3. A report may publish both: ids and numbers with the failed ids, and a cause sentence ("both"). The publish check then covers free text: the sentence passes a deny-scan (home paths, user and host names, e-mail, token shapes, mentions) that fails closed, and the privacy guarantee for the sentence rests on that scan | #368 (open decision (ii) answered), #210; `f2a-publish-check.md`, `f2b-gate-judge-and-criteria.md`, `f-body-dropped-facts.md` |
-| D4. Filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data, I would enable it with accepting that we might have more clean up for issues, but people are start trying it we SHOULD ALREADY have it" | #369, #208, #277; trunk `55c76ae7` (temperspec declares no `loop_dry_run`; change note `E0.7.0-4`); `f5-review-mode.md`, `f4b-report-grades.md` |
-| D5. The notice that a report is filed from the user's own account is shown every time and never blocks ("notice every time, non blocking always") | #367; `f1b-notice-and-listing.md` |
-| `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | thread `temperspec/d1`, running again |
+| D4. Filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data, I would enable it with accepting that we might have more clean up for issues, but people are start trying it we SHOULD ALREADY have it" | #369, #208, #277; `55c76ae7` (temperspec declares no `loop_dry_run`; change note `E0.7.0-4`); live for every temperspec run since the merge of #327; `f5-review-mode.md`, `f4b-report-grades.md` |
+| D5. The notice that a report is filed from the user's own account is shown every time and never blocks ("notice every time, non blocking always") | #367; `f1b-notice-and-listing.md` (live) |
+| D6. `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | landed, merge `9f86b2ca`; the run had written `page` (the defaults), fixed in `f7dfe12d` (#287) |
+| D7. Stage 8 is merged: the owner merged pull request #327 on 2026-12-03 | `main` `729263d1`; tags for engine 0.10.0 and `temperspec-tgraph` 0.7.0 |
+| D8. GitHub Releases (was Q6): create the missing ones now and automate them ("let's create github release - I thought it was automated") | created by hand on 2026-12-03 for the nine tags without one; #276 (comment of 2026-12-03); `rel1-releases-follow-tags.md` |
 
 Earlier (2026-12-02): loop reporting is on by default for every project and caller, modes on, review and off, agents may report and confirm.
 
-To put to the owner before `f1a` and `f2a` start (stated, not resolved): D3 meets SEC-B9 and ISS-B10 (an issue body holds only names, counts, hashes and words from fixed lists) and the record `one-loop-issue-per-cause-read-from-the-label-list` (a body value that is not an id, enum, number, version or model name is left out); D2 publishes the thread id, a name the user chooses, where the record `improvement-data-is-a-requirement-on-the-run-store` (status `proposed`) says a record that leaves a machine is keyed by pseudonymous ids and digests; D4 enables filing before the check of #368 and the notice of #367 exist, which #367 named as the condition of default-on for other people's projects.
-
 ## State
 
-- Trunk `dbr0vskyi/trunk` at `ae7a3bb1`, pushed. Since `d3861670`: `55c76ae7` (the declared dry run removed, README section "What a run files", `tests/test_loop_filing.py`), `f115e5f6` (stamps of the three packages), `a0689304` (engine 0.10.0 dated 2026-12-03), `ae7a3bb1` (`batch-queue/` removed). `main` at `c446e96b`, already merged in.
-- Stage 8 pull request #327: marked ready on 2026-12-03, body rewritten; the owner merges it on 2026-12-03. Its Pages `build` check passed at `ae7a3bb1`. The full engine suite and the package suite were NOT run locally at `ae7a3bb1` (`fbody` held the machine at its code gate for the 40 minutes waited); the pull request's `suite` jobs are the full run. Read their result first.
-- After the owner's merge: rebuild the trunk on `main`, restore `batch-queue/` on it, and update the installed engine (`tempergraph update`) once no run is live. Until then the installed engine is `0.10.0-e406c87a9b47` and the three live threads run on it.
-- Live: `temperspec/fbody` (#210 slice 2, at its code gate), `temperspec/d1` (running after the owner's answers), `temperspec/o3` (paused). None is in #327.
-- Filing is live for temperspec once a run uses the trunk's package (a run started with the installed package of before `55c76ae7` still holds its declared dry run). What a run files, where, under which cap and how to turn it off: README of `plugins/temperspec-tgraph`, section "What a run files". The outbox of this repository was empty on 2026-12-03. Read-only replay of the decision function over this repository's recorded findings (59 threads, trunk source, no model call): the causes that meet the filing rule are `answer_overrode:check`, `judge_blocked:<criterion id>` for 10 criterion ids, `retry_same_failure`, `check_fail:code` and `unknown_tool_name:Monitor` (side `executor:claude`); new issues are bounded by `loop_issue_cap` (3 a day).
-- The first filing test is no longer a gate. In its place: review the first 10 live loop issues and grade them (by hand on the issues until `f4b` lands).
+- `main` at `729263d1`: stage 8 (#327) merged by the owner on 2026-12-03. CI tagged engine 0.10.0 and `temperspec-tgraph` 0.7.0. Loop filing is live for every temperspec run since this merge.
+- GitHub Releases: created by hand on 2026-12-03 for the nine tags that had none (engine 0.7.0, 0.7.1, 0.8.0, 0.8.1, 0.9.0, 0.10.0; `temperspec-tgraph` 0.6.0, 0.7.0; `tempergraph-monitor` 0.4.1), bodies from each version's change notes at the tag, in the form of the older ones. All 20 tags on the remote have a release; "Latest" is `tempergraph--v0.10.0`. CI still creates tags only: until `rel1-releases-follow-tags` lands, the release of each new tag is made by hand in the same form (title `<plugin> <version>`; only the newest engine release marked latest).
+- PyPI: `tempergraph` 0.7.1 (2026-12-02) and 0.10.0 (2026-12-03, a manual run of the publish workflow on `729263d1`); 0.8.0, 0.8.1 and 0.9.0 were never published. The publish stays the owner's manual step (Q7).
+- Trunk `dbr0vskyi/trunk` at `0edacbc2`, pushed: `main` plus the stage 9 landings `d1` (#363, merge `9f86b2ca`), `fbody` (#210 slice 2, merge `20cc0a04`), `o3` (#321, merge `4314940f`), plus the restored `batch-queue/`. Engine 0.11.0, unreleased (notes `E0.11.0-1` to `E0.11.0-3`); `temperspec-tgraph` 0.7.0 (released).
+- Stage 9 pull request: #385, draft. Its Pages check is red until engine 0.11.0 has a date in `site/blog/releases.json` (added when the merge is prepared; the date is the owner's). `batch-queue/` is removed before the merge.
+- Installed: engine 0.11.0, digest `6ba5cde7a1c2`. The plugins in Claude Code are at 0.10.0 / 0.7.0 / 0.4.1 and take effect in a new session.
+- Live: `temperspec/f1b` (#367 part: the notice and the listing verb), started with the engine's own `tempergraph run ... --detach` (its first use; it worked).
+- Released on 2026-12-03: #363 (free; #355 builds on the record), #210 (queued; `i210b` remains), #321 (free). The worktrees of `d1`, `fbody` and `o3` are pruned; the side worktree and branch `stage9` are removed; stats published (201 rows).
+- Suites on the stage 9 branch: engine 4,893 passed, 1 failed (#386: a package test calls `python` from PATH; it fails on the trunk too and passes with the engine's environment first on PATH); package 1,214 passed.
+- Loop against landing review, 2026-12-03: these are the first runs where the artifact review ran (#373). `fbody` 47 observations, artifact review 1 finding; `d1` 16 and 3; `o3` 54 and 4. On `o3` the artifact review found 2 of the 3 defects the landing review fixed (the JSON on standard error, the secret split in two parts) and missed the forged caller in a ticket.
+- Operator answers: `o3` 8 (3 pauses with `ts-phs-scope` PARTIAL as the only blocker after a ruling had allowed the files, #360); `d1` 4 (the owner's two, the form check of #325, an outcome judge that could not diff); `fbody` 2 (both: the suite ended at its time limit while another run's suite ran, #189).
+
+## Left from the stage 9 landings
+
+- `d1`: the package check gives four findings of #325 on the older record (no test fails); request `i325` is drafted.
+- `fbody`: the id pattern is defined three times; `statuses_left_out` is miscounted at `improve/issue_context.py:88`; `answer_overrode:check` with the operator's word `environment` still files (owner decision open).
+- `o3`: `launch_failed` after 120 s while the process lives, and ticket file copies left after a kill (#387); the guide is not updated; `resume --detach` has no use on a real run yet. Older: a refused foreground `resume --carry` at a breakpoint deletes `breakpoint.json` (#388).
+- #287 (a session in worktree mode cannot read the run's answers file and takes the defaults) is now a correctness defect: it put a wrong value in `d1`'s record. Until it is fixed, compare the hand-off with the answers at every landing of a run that had an `ask` pause.
+
+## Live loop issues, graded
+
+The first live loop issues, graded 2026-12-03 from the run records. All three were filed by one loop pass of thread `temperspec/o3`, with bodies built before the body change of `fbody` (merge `20cc0a04`). Each has a comment "Grade of 2026-12-03" with the facts its body lacks.
+
+| Issue | Cause | Unit | Runs | Grade | Action |
+|---|---|---|---|---|---|
+| #382 | `judge_blocked:ts-rdg-answers` | `read_gap` | 24 | actionable (weak) | open; the body omits the item (`G3`, `PARTIAL`, met on the retry) |
+| #383 | `check_fail:expand` | `expand` | 15 | vague | open; two unrelated failed ids (`ts-exp-links`, `ts-exp-opened`) in one cause; candidate to close as not planned once split (Q20); related #212, #149 |
+| #384 | `judge_blocked:ts-phs-change` | `phase` | 23 | actionable | open; related #203, #192 (not a duplicate) |
+
+- Rates, n=3: 2 of 3 actionable, 1 vague, 0 misleading or noise. The bar is read over 20 graded; 3 of the first 10 are graded.
+- All three were created with an empty related list: the search reads title and body only and skips an issue that names two cause codes.
+- Rule: each landing is followed by grading what the run's loop pass filed (a grade comment on each issue, the table here extended, the outbox checked).
+- Filed from the grading: #389 (one finding per failed check id), #390 (the possibly-related search reads comments and issues that name two cause codes). Comments on #208 (the filing state changed at a resume boundary in `o3` and `d1` when the declared dry run was removed; an example under LFS-B7 and a line at the exit summary are asked for) and #210.
+- Outbox: one create waited (`retries_spent` at `phase`, fingerprint `5d0c63d4f9ddafc8`, built before the body change, overlapping #384); cleared by fingerprint on 2026-12-03. The outbox is empty.
 
 ## Rules added 2026-12-03
 
-- Code and outcome gates run one run at a time on this machine: two suites ended each other twice on 2026-12-03. Do not start the full engine suite, or anything with parallel test workers, while a run is at its code or outcome gate; single test files with `-n 0` are fine.
+- Runs are started with `tempergraph run ... --detach`. `launch.sh` is kept only for a resume, until `resume --detach` has been used once on a real run; then it is deleted.
+- Code and outcome gates run one run at a time on this machine: two suites ended each other twice on 2026-12-03. Hold the other run before those gates. Do not start the full engine suite, or anything with parallel test workers, while a run is at its code or outcome gate; single test files with `-n 0` are fine.
+- Nothing lands on the trunk while a stage pull request waits for the owner's merge: land on a side branch and merge it into the trunk after.
+- Fetch `main` before each landing.
+- After each landing: review and grade the loop issues the run filed, and clean up what should not have been filed. The first 10 live loop issues are graded by the owner's bar: actionable / duplicate / vague / misleading / noise.
 - The operator shim `gh` in the tools folder no longer holds `gh api` writes since 2026-12-03; its pull-request block stays. Held outbox files (`filing-outbox.held-*.jsonl` in the tools folder) are never restored, sent or cleared.
-- Do not date an engine version in `site/blog/releases.json` before the owner names the release; 0.10.0 is dated (D1).
+- Do not date an engine version in `site/blog/releases.json` before the owner names the release.
 
 ## Order
 
-`fbody` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f1b-notice-and-listing` (raised by D4 and D5: reports already go out with no notice) → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria`, with a small request in the second slot where files allow; `d1` and `o3` as they stand.
+`f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `rel1-releases-follow-tags` (#276: CI creates the GitHub Release with each tag) → `i325` (drafted from #325: an older accepted record must not fail the form check when a run adds a pointer) → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → the rest as in "Queue order" below.
+
+## Open owner decisions (2026-12-03, evening)
+
+All open owner decisions are in `batch-queue/OWNER-QUESTIONS.md` (ids Q1, Q2, …), each with its options, the recommendation and the default in force. Read `OWNER-QUESTIONS.md`; never answer one of its items yourself. When the owner answers an item, add it to "Decided" above and remove it from that file.
 
 # Hand-over: state on 2026-12-03, morning (superseded by the section above where they differ)
 
@@ -51,7 +104,7 @@ Start a new session per batch: the context stays small and the plugin skills loa
 
 ## First steps
 
-Read this file and the top of `batch-queue/NEXT-ORDER.md`; check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed (if not, stop and tell the owner); invoke `tempergraph:operate` before answering any pause. Then, in order:
+Read this file and the top of `batch-queue/NEXT-ORDER.md`; read `OWNER-QUESTIONS.md`; never answer one of its items yourself; check that the skills `tempergraph:operate`, `tempergraph:run` and `tempergraph:troubleshoot` are listed (if not, stop and tell the owner); invoke `tempergraph:operate` before answering any pause. Then, in order:
 
 1. Check the CI result of the stage 8 pull request #327 on `34d49003`. Its Pages check fails until the owner dates engine 0.9.0 in `site/blog/releases.json`; that failure is expected. The engine suite passed at the merge commit except one test, fixed in `89bc96b6`, and was not run again in full after that fix: read the suite result first.
 2. Stop report on each live thread: `tempergraph why <thread>` beside `why.sh <thread>` (the verb is installed; the script prints more until `o1b` lands).
@@ -200,24 +253,7 @@ live `i134` ∥ `f4a-dry-run-record` → `d1-interface-decisions-record` ∥ `s1
 
 ## Open owner decisions
 
-| Decision | Recommendation | Blocks |
-|---|---|---|
-| Friction judge, two parts left (the cap is decided): every final exit or only paused segments; who marks a filed finding actionable or noise | none stated in the queue or on #301; to be proposed when `i301b` is drafted | `i301b` (to draft) |
-| `d1`: the decision rule (`plugins/temperspec-tgraph/rules/decision.rule.md`) knows only whole replacement of a record; the draft replaces the host-turn-evidence record for the interface case only. Asked by the run only if the rule refuses | the new record restates the host-turn rule in full with the interface case added and replaces the old record whole (no rule change); the other option is a rule change that allows partial replacement | `d1-interface-decisions-record.md` (#363), only if the rule or its check reads the partial replacement as un-accepting the whole older record |
-| Loop reports (i): the thread id, the machine id and the kernel string in a report. ISS-B8, ISS-B11 and #210 item 1 require them in every body; reports now leave the run's repository by default | keep them only when the report is filed in the run's own repository; outside it a digest and the operating system family. Built on this default until answered | `f1a-safe-form-and-modes.md` (#367, #210), `i210b` |
-| Loop reports (ii): ISS-B10 and SEC-B9 publish ids and numbers only; "the facts crucial for a fix" could be read as a model-written cause sentence (#278) or check output | keep the rule, publish the failed ids, no free-text cause sentence. Built on this default until answered | `f-body-dropped-facts.md` (#210), `f2a`, `f2b` (#368); `f4a` (live) is built on the same default |
-| Loop reports, other points: a package or an operator may add gate criteria; whose grading counts toward the bar, and whether a first graded sample of the 9 distinct would-be issues that survive the new filing rule is enough or the bar's 20 is waited for; #195; priorities | criteria that withhold or require, never loosen (#368); the owner's grade counts, an agent's is a suggestion; the 9 for the first test in review mode, 20 before temperspec's declared dry run is removed (#369); #195 gets a test with two overlapping filings of one cause, then is closed; #367 P0; #368, #369, #370, #371, #372, #373, #196, #210 P1 (#196 and #210 not relabelled); the #208 addition P2 | `f2b`, `f4b`; the first filing test; labels |
-| Date of engine 0.9.0 in `site/blog/releases.json`: every engine change-note file needs a dated entry there, and the Pages check of #327 fails until it has one | the owner sets the date when stage 8 is ready to merge | the Pages check of #327; the stage 8 merge |
-| Loop reports (iii): a one-time notice at the first upstream report that does not block and says the issue is authored by the user's own code-host account | show it once, never block | `f1b-notice-and-listing.md` (#367 slice 2) |
-| Tags and PyPI for released versions (#276): CI tags each plugin version that reaches `main` and never moves a tag; the PyPI publish (`publish-pypi.yml`) is a manual step per release | the owner's | releases |
-| Executor track: #35, #37, #107 | another agent tracks them; prepared answers exist and the owner posts them himself | the executor track |
-| #114 a suspected duplicate? | not a duplicate, keep: it is the loop's one issue for cause `judge_unread_pass` (#115 and #116 are already closed into it); #201, #303 and #206 hold remedies, not the cause record | issue hygiene |
-| #117 a suspected duplicate? | not a duplicate, keep (checked 2026-12-01, comment on the issue): the loop's record of `check_fail:phase`; #203 owns only the `ts-phs-rows` part | issue hygiene |
-| #79 and #129 | done: #79 is closed as a duplicate of #129 and its content is carried over; keep #129 | issue hygiene |
-| #173 a suspected duplicate? | not a duplicate; close as completed: the review unit is built (merge `d5122a27`, on `main`), its defects are #206, and the live cost its last box asks for is recorded by later runs (`temperspec/i306a`: 2.03 USD) | issue hygiene |
-| #39 a suspected duplicate? | partly: its second half (probes P-MOD-2 to P-MOD-4) is #44. Keep #39 for the question counts in the monitor's views only and strike the probe half | issue hygiene |
-| Closing #271 | close as completed: merge `aed3ee13` is on `main` (engine 0.4.0, `loop_issue_cap`), criteria 1 to 13 pass; the overshoot of several machines is stated in the spec | issue hygiene |
-| Closing #281 | close as completed: merge `35490ce5` is on `main` (change note `E0.4.0-8`), the recorded refusal now passes; the gaps probed at merge are listed in its result comment and get an issue only when a proposal meets one | issue hygiene |
+Moved to `batch-queue/OWNER-QUESTIONS.md`, the single list of what waits on the owner. No open decision is kept in this file.
 
 ## Taken by default, owner may overrule
 
