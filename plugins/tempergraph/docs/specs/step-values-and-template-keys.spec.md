@@ -21,8 +21,8 @@ Steps hand work on as files ([PRM-B14](prompt-rendering.spec.md)), but a workflo
 
 ## Does not own
 
-- What a judge's prompt holds besides a value, and what it cuts: `judge-and-verdict.spec.md`
-- How many retries an attempt that fails its output contract has: `budgets-and-failures.spec.md`
+- What a judge's prompt holds besides a value: `judge-and-verdict.spec.md`
+- How many retries a visit has: `budgets-and-failures.spec.md`
 - The rung an attempt that fails its output contract runs at: `effort-ladder-and-model-escalation.spec.md`
 
 ## Behaviours
