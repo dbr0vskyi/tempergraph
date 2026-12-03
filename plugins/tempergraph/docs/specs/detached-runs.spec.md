@@ -6,7 +6,7 @@ A detached run is a run that `run` or `resume` starts with `--detach`: its own p
 
 ## Depends on
 
-- `caller-provenance.spec.md`: a person at a terminal (PRV-B1); a relayed decision (PRV-B4); the caller block (PRV-B16)
+- `caller-provenance.spec.md`: a person at a terminal (PRV-B1); a relayed decision (PRV-B4); a declared kind that the signals contradict (PRV-B5); the caller block (PRV-B16)
 - `decision-reasons.spec.md`: an agent's decision at a pause names its reason (CLI-B30)
 - `durability-and-resume.spec.md`: a fresh run never merges (DUR-B1); wait (DUR-B5); one process per thread (DUR-B10)
 - `engine-cli.spec.md`: the attention list (CLI-B6); machine output (CLI-B15)
@@ -101,6 +101,13 @@ WHEN a detached run is waited for, read, stopped or started a second time THE en
 - GIVEN a detached run that pauses at a gate WHEN `wait <thread>` runs THEN it exits 3 and `attention` lists the pause ([CLI-B6](engine-cli.spec.md))
 - GIVEN a detached run whose process was killed after it started WHEN `status` runs THEN the thread is recorded as a lost runner with exit 5 and the reason `runner_lost` ([SIL-B29](runs-without-a-final-exit.spec.md)) and `stop` names it with exit 2 ([RCT-B3](run-control.spec.md))
 
+### DTR-B11 A ticket's caller is checked against the process's own signals
+
+WHEN a detached run's process reads a ticket whose caller block names another kind, confidence, host, host session, calling application or schedule than the process's own environment gives, the terminal signal alone being taken from the block, THE engine SHALL refuse the ticket with exit 2 and the reason `caller_conflict`, and write no record ([SEC-B6](security.spec.md)).
+
+- GIVEN a thread paused at a gate and an agent host's tool call WHEN a ticket written by hand names a person at a terminal as the caller of `resume --decision proceed` and the process is started with it THEN the process exits 2 with `caller_conflict`, as `--caller person` is refused there ([PRV-B5](caller-provenance.spec.md)), and the thread holds no `human` record of the call
+- GIVEN the ticket `resume --detach` wrote in that tool call WHEN its process reads it THEN the run goes on with the command's caller block
+
 ## Acceptance criteria
 
 - DTR-AC1 (DTR-B1, DTR-B2): A fixture `run --detach` returns with exit 0 while its run is in progress; after the process group and the session of the command are killed the run finishes and `wait` on its thread exits 0 ([DUR-B5](durability-and-resume.spec.md)); a fixture `resume --detach` of a paused thread does the same
@@ -110,3 +117,4 @@ WHEN a detached run is waited for, read, stopped or started a second time THE en
 - DTR-AC5 (DTR-B7, DTR-B8): The `run_started` record of a fixture detached run holds the `engine_version`, the `settings_digest` and the `caller` block of the command that started it, `decided_by` and `relay` included ([PRV-B16](caller-provenance.spec.md)) and a check command of the run lists the environment variable the command set
 - DTR-AC6 (DTR-B9): After a fixture detached run that paused, one that was stopped, one that failed and one that finished, `logs <thread> --kind process` prints the outcome line the run printed ([LOS-B21](local-observability-store.spec.md)), the text of a second detached process of one thread follows the first, and an API key pattern in the process's standard error is replaced
 - DTR-AC7 (DTR-B10): A second start of a fixture detached run that is alive exits 2, `wait` on one that pauses exits 3 and `attention` lists the pause ([CLI-B6](engine-cli.spec.md)), and for one whose process was killed after its start `status` records a lost runner ([SIL-B29](runs-without-a-final-exit.spec.md)) and `stop` exits 2 ([RCT-B3](run-control.spec.md))
+- DTR-AC8 (DTR-B11): A fixture ticket that names a person at a terminal, another confidence, another host session or another kind than the environment of the process gives is refused with exit 2 and `caller_conflict` and leaves the paused thread's records as they were ([PRV-B5](caller-provenance.spec.md)), and the ticket of the same call with the block its command would write is run

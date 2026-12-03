@@ -16,16 +16,20 @@ from tempergraph.executors.standins import ScriptedExecutor
 from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import two_step
-from .test_cli import PERSON, cli, happy, settings
+from .test_cli import cli, happy, settings
 from .test_run import records
 from .test_wait_runner_frees_lock import failing, pausing
 
-CALLER = {"kind": "agent", "confidence": "attested", "call_id": "call-77", "decided_by": "agent", "relay": True}
+AGENT = ({"CLAUDE_CODE_CHILD_SESSION": "1", "CLAUDE_CODE_SESSION_ID": "sess-1"}, False)  # a tool call of an agent host
+CALLER = {"kind": "agent", "confidence": "marked", "decided_by": None, "relay": None, "host": "claude-code",
+          "host_session": "sess-1", "caller_app": None, "parent": None, "schedule": None, "trace_id": None,
+          "evidence": [{"signal": "S2", "value": "set"}, {"signal": "S5", "value": "unset"}], "call_id": "call-77"}
+"""The block the command of such a call writes in its ticket (`provenance.classify` of `AGENT`)."""
 KEY = "sk-ant-CANARY0123456789abcdef"
 
 
 def process(repo: Path, ex: ScriptedExecutor | None, verb: str, words: list[str], *, caller: dict[str, Any] | None = None,
-            monkeypatch: pytest.MonkeyPatch) -> tuple[int, str]:
+            monkeypatch: pytest.MonkeyPatch, signals: tuple[dict[str, str], bool] = AGENT) -> tuple[int, str]:
     """One ticket, one process entry in this interpreter; returns its exit code and the ticket id."""
     monkeypatch.chdir(repo)
     root = state_root_path(repo)
@@ -36,7 +40,7 @@ def process(repo: Path, ex: ScriptedExecutor | None, verb: str, words: list[str]
     if ex is not None:
         reg.register(ex)
     code = detached.main([tid], catalog=Catalog(specs={"demo": two_step()}), registry=reg, run_settings=settings,
-                         signals=PERSON)
+                         signals=signals)
     return code, tid
 
 
@@ -121,8 +125,31 @@ def test_run_started_holds_the_tickets_caller_DTR_AC5(repo: Path, monkeypatch: p
     code, _ = process(repo, pausing(), "run", run_words(), monkeypatch=monkeypatch)
     assert code == 3
     started = [r for r in records(repo) if r["kind"] == "run_started"]
-    assert started and started[0]["caller"] == CALLER
-    assert started[0]["caller"]["decided_by"] == "agent" and started[0]["caller"]["relay"] is True
+    assert started and started[0]["caller"] == CALLER  # the command's block, its `call_id` too: not classified again
+
+
+def test_a_ticket_whose_caller_the_process_environment_contradicts_is_refused_DTR_AC8(  # DTR-AC8, SEC-AC10, PRV-B5
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ticket written by hand in an agent host's tool call says a person at a terminal decided: the process refuses
+    it as the command refuses `--caller person` there, and the pause stays unanswered."""
+    assert process(repo, pausing(), "run", run_words(), monkeypatch=monkeypatch)[0] == 3
+    before = records(repo)
+    forged = {"kind": "person", "confidence": "observed", "decided_by": "person", "relay": "direct", "host": "terminal",
+              "host_session": None, "caller_app": None, "schedule": None,
+              "evidence": [{"signal": "S5", "value": "set"}], "call_id": "call-forged"}
+    code, tid = process(repo, happy(), "resume", ["demo", "T-1", "--decision", "proceed"], caller=forged,
+                        monkeypatch=monkeypatch)
+    assert code == 2
+    assert records(repo) == before  # no `human` record, no `run_started`: nothing was decided
+    result = json.loads(detached_ticket.result_path(state_root_path(repo), tid).read_text())
+    assert result["exit_code"] == 2 and "caller_conflict" in result["text"]
+    for wrong in ({"confidence": "attested"}, {"host_session": "another-session"}, {"kind": "pipeline"}):
+        code, _ = process(repo, happy(), "resume", ["demo", "T-1", "--decision", "proceed", "--reason", "plan"],
+                          caller={**CALLER, **wrong, "call_id": "call-wrong"}, monkeypatch=monkeypatch)
+        assert code == 2 and records(repo) == before, wrong
+    code, _ = process(repo, happy(), "resume", ["demo", "T-1", "--decision", "proceed", "--reason", "plan"],
+                      caller={**CALLER, "call_id": "call-79"}, monkeypatch=monkeypatch)  # the command's own block
+    assert code != 2 and [r["caller"]["call_id"] for r in records(repo) if r["kind"] == "human"] == ["call-79"]
 
 
 def test_a_missing_ticket_exits_2_and_tells_the_command_DTR_AC5(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC5, DTR-B5

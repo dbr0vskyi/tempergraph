@@ -1377,6 +1377,11 @@ def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, r
         given = tuple(argv if argv is not None else sys.argv[1:])
         a = _parse(list(given))
         if caller_block is not None:  # the detached process gives the ticket's caller block (`Env.caller` returns it as is)
+            from tempergraph.cli.detached import caller_refusal
+
+            refused = caller_refusal(a, caller_block, signals[0] if signals else os.environ)
+            if refused:  # DTR-B11, SEC-B6: a block this process's own signals contradict is no command's block
+                raise UsageError(refused)
             a.caller_block = caller_block
         if a.state_root:  # read by `state_root_path` outside git; inside a repository it changes nothing
             declared = Path(a.state_root).expanduser()

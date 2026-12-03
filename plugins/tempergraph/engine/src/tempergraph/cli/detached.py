@@ -17,7 +17,7 @@ import json
 import os
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import IO, Any, TextIO, cast
 
@@ -187,6 +187,34 @@ def _replace_files(words: list[str], files: dict[str, str], root: Path, ticket_i
             continue
         out.append(w)
     return out, made
+
+
+CALLER_KEYS = ("kind", "confidence", "host", "host_session", "caller_app", "schedule")
+
+
+def caller_refusal(a: argparse.Namespace, block: Mapping[str, Any], env: Mapping[str, str]) -> str | None:
+    """DTR-B11, SEC-B6: the ticket's caller block is checked like every other value of the ticket. The process has the
+    command's environment, so it classifies the call again from it, taking from the block only the one signal it cannot
+    see itself, the command's terminal (S5). A block that says another kind, confidence, host, host session, calling
+    application or schedule than that is not the block of a command given in this environment: a ticket written by
+    hand cannot make an agent's call a person's (PRV-B5)."""
+    from tempergraph.provenance import CallerRefused, classify
+    from tempergraph.schedule.token import entry_for_fire
+
+    seen = block.get("evidence")
+    tty = any(isinstance(e, dict) and e.get("signal") == "S5" and e.get("value") == "set"
+              for e in (seen if isinstance(seen, list) else []))
+    declared = getattr(a, "caller", None) or ("agent" if getattr(a, "as_agent", False) else None)
+    try:
+        own = classify(env, tty, declared=declared, caller_app=getattr(a, "caller_app", None),
+                       schedule=getattr(a, "schedule", None), entry_for_fire=entry_for_fire)
+    except CallerRefused as exc:
+        return f"{exc.code}: {exc}"
+    differs = [k for k in CALLER_KEYS if own.get(k) != block.get(k)]
+    if differs:
+        return ("caller_conflict: the detached ticket's caller is not the one this process's environment gives "
+                f"({', '.join(differs)}); a run is started detached with `run --detach` or `resume --detach` (PRV-B5)")
+    return None
 
 
 def _result(root: Path, ticket_id: str, code: int, text: str) -> None:
