@@ -213,6 +213,57 @@ def test_lit_ac1_send_by_hand_begins_an_issue_and_a_comment_with_the_confirmed_l
     assert host.comments[0]["body"].startswith(confirmed + "\n") and line not in host.comments[0]["body"]
 
 
+def test_icap_ac14_send_to_another_repository_gives_the_notice_the_same_for_a_person_and_an_agent(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC14 (AC 1, AC 2)
+    from tempergraph.improve import reports
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    _set_cap(3)
+    notices = []
+    agent = ({"CLAUDECODE": "1"}, False)
+    for n, signals in enumerate((({}, True), agent)):
+        write_outbox(repo, [{"op": "create", "repo": "acme/notes", "title": f"[loop] c{n}", "body": "body",
+                             "fingerprint": f"fp{n}", "queued_at": _ago(1)}])
+        code, doc, err = cli(repo, None, "improve", "outbox", "send", signals=signals)
+        assert code == 0, err
+        assert doc["notice"] in err and "acme/notes" in doc["notice"]
+        for word in ("--dry-run", "loop_dry_run", "TEMPERGRAPH_AUTONOMY=record", "TEMPERGRAPH_LOOP=off",
+                     "improve reports"):
+            assert word in doc["notice"]
+        notices.append(doc["notice"])
+    assert notices[0] == notices[1] == reports.notice(["acme/notes"])
+    sent = [r for r in reports.ledger_rows(state_root_path(repo)) if r["state"] == "sent"]
+    assert len(sent) == 2 and all(r["number"] and r["url"] for r in sent)
+
+
+def test_icap_ac14_a_ledger_that_cannot_be_written_leaves_the_notice_of_a_send(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC14 (AC 1)
+    from tempergraph.improve import reports
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    _set_cap(3)
+    (state_root_path(repo) / reports.FILE).mkdir(parents=True)  # the ledger cannot be written
+    write_outbox(repo, [{"op": "create", "repo": "acme/notes", "title": "[loop] c", "body": "body",
+                         "fingerprint": "fp1", "queued_at": _ago(1)}])
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0 and len(host.issues) == 1, err
+    assert doc["notice"] == reports.notice(["acme/notes"]) and doc["notice"] in err
+
+
+def test_icap_ac14_a_send_that_sends_nothing_carries_no_notice(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ICAP-AC14
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: MemoryCodeHost(down=True))
+    write_outbox(repo, _creates(2))
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0 and "notice" not in doc and err == ""
+
+
 def test_icap_ac13_send_of_twelve_creates_with_no_old_entry_drops_none(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
     from tempergraph.improve.codehost import MemoryCodeHost
 

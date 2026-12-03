@@ -2,15 +2,17 @@
 
 ## Purpose
 
-The loop opens at most a set number of new issues in one repository in one UTC day, the issue cap, so that one filing run cannot flood a repository. The day's count is made on the code host, so every state root and every machine that files in the repository shares it. A create, the one issue that a cause key opens ([ISS-B7](loop-issues.spec.md)), that the cap does not allow is not lost: it waits in the filing outbox ([SIL-B19](self-improvement.spec.md)) with the time it was first queued, and a later filing sends it, before any new create, when the day's count allows. This spec states the run setting that holds the number and when a filing reads it, how the day's count is made, what a create over the cap and a create whose count cannot be read leave behind, the order in which waiting and new creates meet the cap, how an outbox listing and a dry run show the cap, how two filings on one machine share it and the verb that delivers the outbox by hand. Maintainers of a repository that the loop files in and operators who run the loop depend on it.
+The loop opens at most a set number of new issues in one repository in one UTC day, the issue cap, so that one filing run cannot flood a repository. The day's count is made on the code host, so every state root and every machine that files in the repository shares it. A create, the one issue that a cause key opens ([ISS-B7](loop-issues.spec.md)), that the cap does not allow is not lost: it waits in the filing outbox ([SIL-B19](self-improvement.spec.md)) with the time it was first queued, and a later filing sends it, before any new create, when the day's count allows. This spec states the run setting that holds the number and when a filing reads it, how the day's count is made, what a create over the cap and a create whose count cannot be read leave behind, the order in which waiting and new creates meet the cap, how an outbox listing and a dry run show the cap, how two filings on one machine share it and the verb that delivers the outbox by hand, with the notice it gives. Maintainers of a repository that the loop files in and operators who run the loop depend on it.
 
 ## Depends on
 
+- `caller-provenance.spec.md`: the kinds of caller (PRV-B11)
 - `cause-prebinding.spec.md`: what a dry run shows for a cause that goes to an open issue (PBD-B9)
 - `engine-cli.spec.md`: the listing of the filing outbox (CLI-B21); mutating verbs record their caller (CLI-B16)
 - `improvement-proposals.spec.md`: the operator's setting is read at each final exit (PRP-B31)
 - `loop-filing-state.spec.md`: a cause that matches an open loop issue shows as a would-be comment (LFS-B8)
 - `loop-issues.spec.md`: the loop's label (ISS-B1); one issue per cause (ISS-B7); the label list (ISS-B9); the bound of comments a day (ISS-B13); waiting creates delivered as comments, dropped as muted or as too old (ISS-B16, ISS-B17, ISS-B18)
+- `loop-summary-and-review-retries.spec.md`: the notice an exit gives (SIL-B57)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb (RST-B31); its rows, which are those of `settings_resolved` and exist only for keys that a layer above `engine` sets (RST-B9, RST-B27); refusals before spend (RST-B32)
 - `self-improvement.spec.md`: a dry run files nothing (SIL-B6); a payload the code host refused waits in the outbox (SIL-B19)
 - Outside: the code host's list of a repository's issues, with the time each was created
@@ -129,6 +131,14 @@ WHEN `improve outbox send` is given THE engine CLI SHALL deliver the waiting ent
 - GIVEN the day's count at the cap WHEN `improve outbox send` runs THEN it sends no create and prints `stayed` as the number of entries waiting
 - GIVEN an entry first queued more than `outbox.max_age_days` days earlier WHEN `improve outbox send` runs THEN it prints `dropped` 1 and the entry has left the outbox
 
+### ICAP-B14 A delivery by hand gives the notice
+
+WHEN `improve outbox send` sends a report to a repository other than the one of the checkout it runs in THE engine CLI SHALL print the notice of [SIL-B57](loop-summary-and-review-retries.spec.md) on standard error and carry it as `notice` in the document it prints, with the same words for every kind of caller ([PRV-B11](caller-provenance.spec.md)) that ran it.
+
+- GIVEN a waiting create for another repository and a reachable code host WHEN `improve outbox send` runs THEN standard error holds the notice and the document holds `notice`, each naming that repository and the switches that SIL-B57 names
+- GIVEN waiting entries that all stay in the outbox or are dropped WHEN `improve outbox send` runs THEN the document holds no `notice`
+- GIVEN the same outbox sent once by a person's call and once by an agent's call to the same other repository WHEN both end THEN the two notices are equal
+
 ## Acceptance criteria
 
 - ICAP-AC1 (ICAP-B1): On a fixture workflow, `run.loop_issue_cap` has the value 3 and no row in `config show` when no flag, profile or settings file sets it, has a row of 0 with the layer of the file's entry when a settings file sets it to 0 and a row of 7 from `flag` for `--set run.loop_issue_cap=7`, and is refused at 51 as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root, while 50 is accepted
@@ -144,3 +154,4 @@ WHEN `improve outbox send` is given THE engine CLI SHALL deliver the waiting ent
 - ICAP-AC11 (ICAP-B11): Against a fake code host that records every request, a dry run of more causes than the cap allows, each of which would open an issue, gives `would_file` for each finding, with `capped` `true` on the findings of the creates beyond the cap, and sends no write, and with a read of closed issues, or of open issues, that fails twice each carries `capped` `true` and `count_unreadable` in its `note`, and a cause that a filing would mute, one that matches an open loop issue (`would_comment`) and one that a pre-bind would take each take no place under the cap
 - ICAP-AC12 (ICAP-B12): Two filings with state roots of their own, the second started before the first has ended, against one fake code host, each with more creates than the cap allows, leave the host holding as many new issues as the cap allows, and two such filings that send to different repositories leave that many new issues in each, and a filing that cannot get a repository's lock keeps each create of that repository with the note `count_unreadable`
 - ICAP-AC13 (ICAP-B13): `improve outbox send` on a fixture outbox that holds more creates than the cap in a settings file allows sends as many as the cap allows, prints `sent` as that number, `stayed` as the number left in the outbox and `dropped` 0 with its caller block, a second run on the same UTC day sends none, and an entry first queued more than `outbox.max_age_days` days earlier is counted under `dropped`
+- ICAP-AC14 (ICAP-B14): `improve outbox send` on a fixture outbox that holds a create for another repository, against a memory code host, prints the notice of SIL-B57 on standard error and carries `notice` in its document, each naming that repository and each switch that SIL-B57 names, equal for a person's call and an agent's call, and a send that sends no report carries none

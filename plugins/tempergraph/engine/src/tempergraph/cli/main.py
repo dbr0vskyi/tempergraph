@@ -551,15 +551,53 @@ def next_commands(out: Any) -> list[str]:
     return [f"tempergraph status {tid} --detail", f"tempergraph logs {tid}"]
 
 
-def _report(env: Env, out: Any, as_json: bool) -> int:
+def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
+    """SIL-B63 (and SIL-B62 for `attention`): what the loop child of this exit sent, kept waiting and withheld, when the child has ended before the
+    command does (`TEMPERGRAPH_LOOP=inline`). The summary is the thread's newest, written at or after `since`; none,
+    or one that holds nothing to report, gives None. Reads only, and never changes the exit (OVR-B4)."""
+    if since is None or not out.thread_id or "/" not in str(out.thread_id):
+        return None
+    try:
+        from tempergraph.improve import child, loop_summary
+
+        root = _root_or_none(env)
+        if child.mode() != "inline" or root is None:
+            return None
+        workflow, _, task = str(out.thread_id).partition("/")
+        s = loop_summary.thread_newest(root, workflow, task)
+        if s is None or str(s.get("ts") or "") < since:
+            return None
+        sent = [x for x in s.get("sent") or [] if isinstance(x, dict)] if isinstance(s.get("sent"), list) else []
+        waiting = int(s["waiting"]) if isinstance(s.get("waiting"), int) else 0
+        withheld = int(s["withheld"]) if isinstance(s.get("withheld"), int) else 0
+        notice = s.get("notice") if isinstance(s.get("notice"), str) and s.get("notice") else None
+        if not (sent or waiting or withheld or notice):
+            return None
+        return {"sent": sent, "waiting": waiting, "withheld": withheld, **({"notice": notice} if notice else {})}
+    except Exception:  # noqa: BLE001 - the exit's own result stands
+        return None
+
+
+def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
     after = next_commands(out)
     doc = {"schema_version": 1, "exit_code": int(out.exit_code), "reason": out.reason, "thread_id": out.thread_id,
            "message": out.message, "payload": out.payload, "refusals": out.refusals, "warnings": out.warnings,
            "next": after}
+    loop = _loop_exit(env, out, since)
+    if loop is not None:
+        doc["loop"] = loop
     if as_json:
         _emit(env, doc)
     line = out.message or out.reason or ExitCode(out.exit_code).name.lower()
     env.err.write(f"{out.thread_id or 'tempergraph'}: {line}\n")
+    if loop is not None:  # in the words of `improve reports` (SIL-B60)
+        from tempergraph.improve import reports
+
+        for x in loop["sent"]:
+            env.err.write(f"  {reports.report_line({**x, 'state': 'sent'})}\n")
+        env.err.write(f"  {loop['waiting']} waiting, {loop['withheld']} withheld\n")
+        if loop.get("notice"):
+            env.err.write(f"  {loop['notice']}\n")
     if out.payload and out.payload.get("resume"):
         env.err.write(f"  {out.payload['resume']}\n")
     for i, cmd in enumerate(after):  # CLI-B27
@@ -677,8 +715,11 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
 
         return detach_start.detach(env, a, "run", thread_id(spec.name, res.task_id),
                                    lambda: probe_start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings))
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()
     out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def cmd_resume(env: Env, a: argparse.Namespace) -> int:
@@ -724,6 +765,9 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
                                    lambda: probe_resume(spec, task, env.cwd, env.registry,
                                                         decision=words[0] if words else None, feedback=feedback,
                                                         settings=settings))
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()
     out = resume(spec, task, env.cwd, env.registry, decision=words[0] if words else None, feedback=feedback,
                  settings=settings)
     if out.exit_code == ExitCode.FINISHED:  # MIG-B12, MIG-B13, MIG-B14: a pin ends with its thread
@@ -732,7 +776,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         root = _root_or_none(env)
         if root is not None:
             engine_file.unpin(root, spec.name, task)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def _pinned_engine(env: Env, spec: WorkflowSpec, task: str, a: argparse.Namespace) -> int | None:
@@ -772,6 +816,9 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()  # SIL-B63: a summary older than this command is never named
     out = rerun(spec, task, env.cwd, env.registry, start_at=a.start_at, feedback=_feedback_text(env, a),
                 settings=_settings(env, a, mutating=not a.check), task_id=a.task_id, workspace_from=a.rerun_workspace,
                 same_branch=a.same_branch, drop_rulings=a.drop_rulings, accept_external=a.accept_external,
@@ -783,7 +830,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
         _emit(env, {"schema_version": 1, "status": "error", "reason": out.reason, "message": out.message,
                     "refusals": out.refusals or [out.message]})
         return int(out.exit_code)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def _root(env: Env) -> Path:

@@ -1,0 +1,316 @@
+"""The facts of the reports the loop sends, keeps waiting or withholds (LFS-B16, LFS-B17).
+
+This module is the one source of those facts. A filing at an exit and `improve outbox send` call `record_filing`,
+which appends one row for each report to `<state root>/reports.jsonl`, beside the outbox: its state (`sent`,
+`waiting` or `withheld`), kind (`new issue` or `comment`), repository, cause and time, the issue's number and link
+for a sent report and the reason for a withheld one. `waiting_reports` reads the outbox's entries as waiting reports.
+No result record of a filing changes shape: the rows are made from the results joined to the decisions and to a
+snapshot of the outbox taken before the filing.
+
+A row holds ids, enums, numbers and links, never request text (the cause is shown as the filing's checks show it).
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections.abc import Mapping, Sequence
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from tempergraph import docs
+from tempergraph.improve import filing
+
+FILE = "reports.jsonl"
+NEW_ISSUE = "new issue"
+COMMENT = "comment"
+REASONS = ("autonomy_record", "dry_run", "muted", "comment_capped", "expired")
+
+_NUMBER = re.compile(r"/(?:issues|pull)/(\d+)")
+_CAUSE_LINE = re.compile(r"^<!-- tempergraph:cause=(\S+) -->$", re.MULTILINE)
+
+
+NOTICE = (
+    "tempergraph's improvement loop sent a report to {repositories}. A report holds the cause, counts and ids of a "
+    "finding, as the filing's checks show them. The issue or comment is authored by the code-host account signed in "
+    "on this machine. `tempergraph improve reports` lists the reports of this checkout's state root that were sent, "
+    "kept waiting or withheld, and `--all-roots` those of every state root on this machine. "
+    "To stop reports: `--dry-run` on one run, `loop_dry_run` in the settings for a workflow, "
+    "`TEMPERGRAPH_AUTONOMY=record` in the environment of one run, `TEMPERGRAPH_LOOP=off` for the loop of one "
+    "process, or `loop_autonomy` at `record` for a whole machine."
+)
+
+
+def notice(repos: Sequence[str]) -> str:
+    """The notice of SIL-B57 for the repositories a report went to: one fixed text, the same for every caller."""
+    return NOTICE.format(repositories=", ".join(sorted({str(r) for r in repos})))
+
+
+def other_repositories(rows: Sequence[Mapping[str, Any]], own: str | None) -> list[str]:
+    """The repositories the sent rows went to other than the run's own; an own repository that is None (not
+    readable) counts every one as another."""
+    return sorted({str(r.get("repo")) for r in rows if r.get("state", "sent") == "sent" and r.get("repo")
+                   and (own is None or str(r.get("repo")).lower() != own.lower())})
+
+
+def sent_members(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The `sent` member of a loop summary (SIL-B55): each sent row in order with kind, repository, number and link."""
+    return [{"kind": r.get("kind"), "repo": r.get("repo"), "number": r.get("number"), "url": r.get("url")}
+            for r in rows if r.get("state") == "sent"]
+
+
+def report_line(row: Mapping[str, Any]) -> str:
+    """One report in the words of the listing (SIL-B60): state, kind, repository, cause, then the number and link
+    of a sent report or the reason of a withheld one."""
+    state = str(row.get("state") or "sent")
+    num = f" #{row['number']}" if row.get("number") is not None else ""
+    tail = f" {row['url']}" if row.get("url") else ""
+    if state == "withheld":
+        tail = f" ({row.get('reason') or 'withheld'})"
+    cause = f" {row['cause']}" if row.get("cause") else ""
+    when = f" {row['at']}" if row.get("at") else ""
+    return f"{state}  {row.get('kind')}  {row.get('repo')}{num}{cause}{when}{tail}"
+
+
+def _number(url: Any) -> int | None:
+    m = _NUMBER.search(str(url or ""))
+    return int(m.group(1)) if m else None
+
+
+def _entry_cause(entry: Mapping[str, Any]) -> str:
+    """The cause of an outbox entry: its `cause` field, else the key of its hidden cause line."""
+    if isinstance(entry.get("cause"), str) and entry["cause"]:
+        return str(entry["cause"])
+    for text in (entry.get("body"), entry.get("comment")):
+        m = _CAUSE_LINE.search(str(text or ""))
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _kind(entry: Mapping[str, Any]) -> str | None:
+    op = entry.get("op")
+    return NEW_ISSUE if op == "create" else COMMENT if op == "comment" else None
+
+
+def _outbox_now(root: Path) -> list[dict[str, Any]]:
+    """The outbox's entries as they stand now (after the filing); none when they cannot be read."""
+    try:
+        return [dict(e) for e in filing.Outbox.at(root).entries()]
+    except Exception:  # noqa: BLE001 - best effort: the ledger never stops a filing
+        return []
+
+
+def _row(state: str, kind: str, repo: Any, cause: str, at: str, key: str, **more: Any) -> dict[str, Any]:
+    row: dict[str, Any] = {"state": state, "kind": kind, "repo": str(repo or ""), "cause": cause, "at": at, "key": key}
+    row.update({k: v for k, v in more.items() if v is not None and v != ""})
+    return row
+
+
+def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Sequence[Mapping[str, Any]],
+                  outbox_before: Sequence[Mapping[str, Any]], now: datetime, *, held: bool = False,
+                  dry_run: bool = False, drafts: bool | None = None) -> list[dict[str, Any]]:
+    """Appends the rows of one filing to the ledger and returns them. `held` is an exit held at the level `record`
+    (each decision that would file is withheld as `autonomy_record`); `dry_run` reads the `would_*` results as
+    withheld reports of reason `dry_run`, or `muted` for a `would_file` with neither `draft` nor `draft_failed` in a
+    dry run that keeps drafts (`drafts`, inferred from the results when None). A report that waited and is sent
+    is one row when the ledger is read (`ledger_rows`)."""
+    at = now.isoformat()
+    by_fp: dict[str, filing.Decision] = {}
+    by_cause: dict[str, filing.Decision] = {}
+    for x in decisions:
+        by_fp.setdefault(str(x.candidate.finding.get("fingerprint")), x)
+        by_cause.setdefault(filing.cause_key(x.candidate.finding), x)
+    entries = [dict(e) for e in outbox_before]
+    used: set[int] = set()
+
+    def entry_for(fp: Any, ops: tuple[str, ...] = ("create", "comment")) -> dict[str, Any] | None:
+        if fp is None:
+            return None
+        for i, e in enumerate(entries):
+            if i not in used and e.get("fingerprint") == fp and e.get("op") in ops:
+                used.add(i)
+                return e
+        return None
+
+    def cause_of(fp: Any) -> str:
+        d = by_fp.get(str(fp))
+        if d is not None:
+            return filing._cause_shown(d.candidate.finding.get("cause"))
+        e = next((e for e in entries if e.get("fingerprint") == fp), None)
+        return _entry_cause(e) if e else ""
+
+    rows: list[dict[str, Any]] = []
+    seen: set[tuple[Any, ...]] = set()
+
+    def once(*ident: Any) -> bool:
+        if ident in seen:
+            return False
+        seen.add(ident)
+        return True
+
+    def withheld(reason: str, kind: str, repo: Any, cause: str, key: str, **more: Any) -> None:
+        rows.append(_row("withheld", kind, repo, cause, at, key, reason=reason, **more))
+
+    if held:
+        for h in decisions:
+            if h.action == "file" and h.repo and once("held", h.repo, filing.cause_key(h.candidate.finding)):
+                fp = h.candidate.finding.get("fingerprint")
+                withheld("autonomy_record", NEW_ISSUE, h.repo, filing._cause_shown(h.candidate.finding.get("cause")),
+                         f"{h.repo}|{fp}", fingerprint=fp)
+        return _append(root, rows)
+
+    if drafts is None:
+        drafts = any("draft" in r or "draft_failed" in r for r in results if str(r.get("op")).startswith("would_"))
+    for r in results:
+        op = r.get("op")
+        fp = r.get("fingerprint")
+        if op == "filed":
+            rows.append(_row("sent", NEW_ISSUE, r.get("repo"), cause_of(fp), at, f"{r.get('repo')}|{fp}",
+                             number=_number(r.get("url")), url=r.get("url"), fingerprint=fp))
+        elif op == "commented":
+            entry_for(fp)
+            rows.append(_row("sent", COMMENT, r.get("repo"), cause_of(fp), at, f"{r.get('repo')}|{fp}",
+                             number=r.get("number"), url=r.get("url"), fingerprint=fp))
+        elif op == "redelivered":
+            e = entry_for(fp)
+            kind = _kind(e) if e else None
+            if e is None or kind is None:
+                continue
+            rows.append(_row("sent", kind, e.get("repo"), _entry_cause(e) or cause_of(fp), at,
+                             f"{e.get('repo')}|{fp}", number=e.get("number") if kind == COMMENT else _number(r.get("url")),
+                             url=r.get("url"), fingerprint=fp))
+        elif op in ("capped", "queued"):
+            d = by_fp.get(str(fp))
+            e = entry_for(fp) if op == "capped" and d is None else None
+            if d is not None:
+                repo = d.repo or r.get("repo")
+                if not once("waiting", repo, filing.cause_key(d.candidate.finding)):
+                    continue
+                kind, number = NEW_ISSUE, None
+                if op == "queued":  # a refused write is the entry the outbox now holds: a create or a comment
+                    held_entry = next((x for x in reversed(_outbox_now(root))
+                                       if x.get("fingerprint") == fp and _kind(x) is not None), None)
+                    if held_entry is not None:
+                        kind = _kind(held_entry) or NEW_ISSUE
+                        number = held_entry.get("number") if kind == COMMENT else None
+                rows.append(_row("waiting", kind, repo, cause_of(fp), at, f"{repo}|{fp}", number=number,
+                                 fingerprint=fp))
+            elif e is not None:
+                rows.append(_row("waiting", _kind(e) or NEW_ISSUE, e.get("repo"), _entry_cause(e),
+                                 str(e.get("queued_at") or at), f"{e.get('repo')}|{fp}", fingerprint=fp))
+        elif op == "muted":
+            d = by_fp.get(str(fp))
+            if d is not None and d.repo and once("muted", d.repo, filing.cause_key(d.candidate.finding)):
+                withheld("muted", NEW_ISSUE, d.repo, cause_of(fp), f"{d.repo}|{fp}", fingerprint=fp)
+        elif op == "comment_capped":
+            if once("capped", r.get("repo"), r.get("number"), cause_of(fp)):
+                withheld("comment_capped", COMMENT, r.get("repo"), cause_of(fp), f"{r.get('repo')}|{fp}",
+                         number=r.get("number"), fingerprint=fp)
+        elif op == "outbox_dropped":
+            if r.get("entry_kind") == "reopen":
+                continue
+            if fp is not None:
+                e = entry_for(fp)
+            else:
+                e = next((x for x in entries if x.get("op") == r.get("entry_kind") and x.get("repo") == r.get("repo")
+                          and x.get("number") == r.get("number")), None)
+            kind = (_kind(e) if e else None) or NEW_ISSUE
+            withheld(str(r.get("reason") or "expired"), kind, (e or {}).get("repo") or r.get("repo"),
+                     _entry_cause(e) if e else "", f"{(e or {}).get('repo') or r.get('repo')}|{fp}",
+                     number=(e or {}).get("number") if kind == COMMENT else None, fingerprint=fp)
+        elif dry_run and op in ("would_file", "would_comment", "would_bind"):
+            d = by_fp.get(str(fp)) if op != "would_bind" else by_cause.get(str(r.get("cause_key")))
+            cause = (filing._cause_shown(d.candidate.finding.get("cause")) if d is not None
+                     else str(r.get("cause_key") or ""))
+            repo = r.get("repo")
+            if not once("dry", repo, filing.cause_key(d.candidate.finding) if d is not None else r.get("cause_key")):
+                continue
+            muted = op == "would_file" and drafts and not ("draft" in r or "draft_failed" in r)
+            withheld("muted" if muted else "dry_run", NEW_ISSUE if op == "would_file" else COMMENT, repo, cause,
+                     f"{repo}|{fp or r.get('cause_key')}", number=r.get("number"), fingerprint=fp)
+    return _append(root, rows)
+
+
+def _append(root: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Writes the rows to the ledger and returns them. A ledger that cannot be written leaves the rows returned all
+    the same: the exit's summary and the notice come from them, and neither depends on the ledger (SIL-B58)."""
+    if not rows:
+        return rows
+    try:
+        root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        for r in rows:  # created 0600, as every file of the state root (LOS-B7)
+            docs.append_jsonl(root / FILE, r)
+    except OSError:
+        pass
+    return rows
+
+
+def ledger_rows(root: Path) -> list[dict[str, Any]]:
+    """The ledger's rows in file order; a line that cannot be read is skipped, nothing is written. A waiting row
+    that a later row of the same key follows is dropped when that row is `sent` (the report that waited was sent, if
+    as a comment) or is of the same kind (the report was withheld, or waits again), so a report that waited and was
+    then sent is one row; a later row of another kind is another report and drops nothing."""
+    try:
+        lines = (root / FILE).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    rows: list[dict[str, Any]] = []
+    for ln in lines:
+        try:
+            got = json.loads(ln)
+        except ValueError:
+            continue
+        if isinstance(got, dict) and got.get("state") in ("sent", "waiting", "withheld"):
+            rows.append(got)
+    out: list[dict[str, Any]] = []
+    for i, r in enumerate(rows):
+        if r["state"] == "waiting" and any(
+                x.get("key") == r.get("key") and (x["state"] == "sent" or x.get("kind") == r.get("kind"))
+                for x in rows[i + 1:]):
+            continue
+        out.append(r)
+    return out
+
+
+def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
+    """Each report of the roots once, newest first (SIL-B60): the ledger's sent and withheld rows plus one waiting
+    report for each entry the outbox holds, so the waiting reports listed are exactly those `waiting_reports` counts
+    for the exit's summary. The outbox is the truth of what waits and of its kind and issue number; a waiting row of
+    the ledger of the same repository and fingerprint adds the cause as the filing showed it and the time it was
+    kept, and one whose entry is gone is not listed. A report that waits again after one of its fingerprint was sent
+    is listed twice, as two reports. No bound, no filter, and nothing is written."""
+    out: list[dict[str, Any]] = []
+    for root in roots:
+        rows = ledger_rows(root)
+        held = [r for r in rows if r.get("state") == "waiting"]
+        out += [r for r in rows if r.get("state") != "waiting"]
+        for w in waiting_reports(root):
+            mine = next((h for h in held if h.get("key") == w["key"]), None)
+            if mine is None:
+                out.append(w)
+                continue
+            held.remove(mine)
+            out.append({**mine, "kind": w["kind"], **({"number": w["number"]} if "number" in w else {})})
+    out.sort(key=lambda r: str(r.get("at") or ""), reverse=True)
+    return out
+
+
+def listing_text(rows: Sequence[Mapping[str, Any]]) -> str:
+    """The text form of the listing: one `report_line` for each report, or one line when there is none."""
+    return "".join(report_line(r) + "\n" for r in rows) or "no report was sent, kept waiting or withheld\n"
+
+
+def waiting_reports(root: Path) -> list[dict[str, Any]]:
+    """The outbox's entries as waiting reports: kind, repository, cause (the entry's, else the key of its hidden
+    cause line) and `queued_at` as the time; a reopen is no report."""
+    rows: list[dict[str, Any]] = []
+    for e in filing.Outbox.at(root).entries():
+        kind = _kind(e)
+        if kind is None:
+            continue
+        rows.append(_row("waiting", kind, e.get("repo"), _entry_cause(e), str(e.get("queued_at") or ""),
+                         f"{e.get('repo')}|{e.get('fingerprint')}",
+                         number=e.get("number") if kind == COMMENT else None, fingerprint=e.get("fingerprint")))
+    return rows

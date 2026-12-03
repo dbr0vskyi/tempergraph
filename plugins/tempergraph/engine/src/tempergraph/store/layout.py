@@ -143,7 +143,7 @@ def lock_path(root: Path, workflow: str, task_id: str) -> Path:
 
 
 SHARED_STATE_ROOT_FILES = (
-    "ledger.jsonl", "filing-outbox.jsonl", "filing-bindings.json", "runs/aliases.json", "checkpoints/",
+    "ledger.jsonl", "filing-outbox.jsonl", "reports.jsonl", "filing-bindings.json", "runs/aliases.json", "checkpoints/",
     "locks/repository.lock", "locks/pull-request-read/", "tickets/", "engine/", "scratch/", "improve/",
 )
 """What every thread's runs write in the state root outside the thread's run folder and lock files (LOS-B19), as paths

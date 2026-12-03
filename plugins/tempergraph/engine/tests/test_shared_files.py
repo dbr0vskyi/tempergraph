@@ -119,6 +119,33 @@ def test_the_matchers_accept_listed_files_and_the_files_beside_them() -> None:  
         assert shared_file_in_home(rel), rel
 
 
+def test_the_reports_ledger_is_a_shared_file_and_a_filing_changes_only_listed_files(tmp_path: Path) -> None:
+    # LOS-AC6, AC 6
+    from datetime import UTC, datetime
+
+    from tempergraph.improve import filing, reports
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    from .test_filing import NOW, friction
+
+    for rel in ("reports.jsonl", "reports.lock", ".reports.jsonl.k3j2h1"):
+        assert shared_file_in_state_root(rel), rel
+    assert not shared_file_in_state_root("reports.jsonl.bak")
+
+    root = ensure_state_root(tmp_path / "state")
+    host = MemoryCodeHost(clock=lambda: NOW)
+    box = filing.Outbox.at(root)
+    sent = filing.decide(friction(), [], "team/notes")
+    before = hash_tree(root)
+    results = filing.file([sent], host, box, now=NOW, issue_cap=3, home=tmp_path / "home")
+    reports.record_filing(root, [sent], results, [], NOW, held=False, dry_run=False)
+    held = filing.decide(friction(cause="other_cause", fingerprint="1111222233334444"), [], "team/notes")
+    reports.record_filing(root, [held], [], [], datetime.now(UTC), held=True, dry_run=False)
+    touched = changed(before, hash_tree(root))
+    assert "reports.jsonl" in touched
+    assert [rel for rel in touched if not shared_file_in_state_root(rel)] == []
+
+
 def test_the_matchers_refuse_what_is_not_on_the_list() -> None:  # LOS-AC6, AC 6
     for rel in ("stray.txt", "runs/other.json", "runs/demo/T-1/run.jsonl", "locks/demo/T-1.lock",
                 "locks/demo/T-1.holder.json", "locks/.migrate", "config/x.json", "manifest.json.bak",
