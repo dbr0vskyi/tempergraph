@@ -119,3 +119,19 @@ def test_sil_ac68_a_ledger_that_cannot_be_written_leaves_the_sent_report_and_the
     s = summary_of(root, "O-3")
     assert len(host.issues) == 1 and [x["repo"] for x in s["sent"]] == ["team/notes"]
     assert s["notice"] == reports.notice(["team/notes"])
+
+
+def test_sil_ac67_a_ticket_written_before_the_member_reads_the_own_repository_from_the_state_roots_checkout(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC67 (AC 1)
+    subprocess.run(["git", "remote", "add", "origin", "git@github.com:Team/Notes.git"], cwd=repo, check=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)  # the child runs from another directory
+    root = repo / ".tempergraph"
+    assert "own_repository" not in outcome_ticket(root, 9, calibrated=True)  # the shape of an older ticket
+    send_one(root, MemoryCodeHost())  # its report goes to `team/notes`, the checkout's own repository
+    s = summary_of(root, "O-3")
+    assert [x["repo"] for x in s["sent"]] == ["team/notes"] and "notice" not in s
+    other = tmp_path / "other" / ".tempergraph"  # no checkout to read: the repository counts as another
+    send_one(other, MemoryCodeHost())
+    assert "team/notes" in summary_of(other, "O-3")["notice"]

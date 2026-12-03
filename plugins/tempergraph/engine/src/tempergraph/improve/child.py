@@ -650,7 +650,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         except Exception:  # noqa: BLE001
             waiting = 0
         other = reports.other_repositories([r for r in report_rows if r.get("state") == "sent"],
-                                           t.get("own_repository"))
+                                           _own_repository(t, root))
         append_jsonl(log, loop_summary.build(root, wf, task, results, filing=t.get("filing"),
                                                   filing_source=t.get("filing_source"),
                                                   issue_cap=_ticket_cap(t), sent=sent, waiting=waiting,
@@ -662,6 +662,22 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                                "workflow_version": t.get("workflow_version"), "cost": cost,
                                                "ops": sorted({str(r.get("op")) for r in results})})
     return {"ticket": t.get("ticket_id"), "thread": thread, "results": results, "cost": cost, "acted": acted}
+
+
+def _own_repository(t: Mapping[str, Any], root: Path) -> str | None:
+    """SIL-B57: the run's own repository as its ticket holds it. A ticket written before the member existed holds
+    none, so it is read now from the state root's checkout, as the exit reads it; None (not readable) counts every
+    repository as another."""
+    if "own_repository" in t:
+        got = t.get("own_repository")
+        return str(got) if got else None
+    try:
+        from tempergraph.git import main_checkout
+        from tempergraph.identity import repo_slug
+
+        return repo_slug(main_checkout(root.parent))
+    except Exception:  # noqa: BLE001 - best effort (SIL-B1)
+        return None
 
 
 def main(argv: Sequence[str]) -> int:
