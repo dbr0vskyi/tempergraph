@@ -181,6 +181,22 @@ def test_lff_ac9_a_value_with_a_space_an_at_or_a_canary_is_left_out(tmp_path: Pa
         assert "item=" not in text and "error=" not in text
 
 
+def test_lff_ac9_item_is_on_the_line_of_its_record_and_on_no_other(tmp_path: Path) -> None:  # LFF-AC9, AC 1
+    rec = [_START,
+           _rec(1, "check", result="FAIL", failed=["a", "b"], item="i2"),
+           _rec(2, "engine_error", error="item_model", item="i2"),
+           _rec(3, "attempt_start", item="i3"),
+           _rec(4, "attempt_end", attempt=1)]  # a record of a unit with no items holds no `item`
+    for text in _reports(rec, tmp_path=tmp_path):
+        rows = {kind: [ln for ln in text.splitlines() if f" {kind} " in f" {ln} "] for kind in
+                ("check", "engine_error", "attempt_start", "attempt_end")}
+        assert all(len(v) == 1 for v in rows.values()), rows
+        assert "failed=a,b" in rows["check"][0] and "item=i2" in rows["check"][0]
+        assert "error=item_model" in rows["engine_error"][0] and "item=i2" in rows["engine_error"][0]
+        assert "item=i3" in rows["attempt_start"][0] and "i2" not in rows["attempt_start"][0]
+        assert "item=" not in rows["attempt_end"][0]
+
+
 def _judgement(statuses: Any, blockers: list[str] | None = None) -> list[dict[str, Any]]:
     kw: dict[str, Any] = {"blockers": blockers} if blockers else {}
     return [_START, _rec(1, "judgement", statuses=statuses, **kw)]
