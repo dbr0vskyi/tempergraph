@@ -63,6 +63,38 @@
         "FFD-AC21"
       ],
       "note": "An issue and a \"seen again\" comment of the improvement loop name, under `## Evidence`, the ids a finding holds as failed, the error classes of an engine error and the sessions of a digest cause with their figures, or `not recorded`; a run-log line shows `failed`, `error`, `item` and each graded criterion with its status; the excerpt keeps the records the cause was made from and says how many it left out. An `engine_error` finding holds `errors` and counts as naming a failing thing. A failed id that is no id is left out of a finding, never squeezed into a word (LFF-B1 to LFF-B11, FFD-B20)."
+    },
+    {
+      "id": "E0.11.0-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "improve reports, the notice at every upstream report and the exit line",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new read-only verb, new members of the loop summary, of the status row and of the exit document, and one new line of exit output; no setting, declaration or stored document of a workflow changes, and a ticket or an outbox entry written by an earlier engine is still read"
+      },
+      "proof": [
+        "SIL-AC66",
+        "SIL-AC67",
+        "SIL-AC68",
+        "SIL-AC69",
+        "SIL-AC70",
+        "SIL-AC71",
+        "SIL-AC72",
+        "SIL-AC73",
+        "SIL-AC74",
+        "SIL-AC75",
+        "SIL-AC76",
+        "SIL-AC77",
+        "LFS-AC15",
+        "LFS-AC16",
+        "LFS-AC17",
+        "ICAP-AC14"
+      ],
+      "note": "`tempergraph improve reports [--json] [--all-roots]` lists each report of the improvement loop once, newest first: sent, waiting or withheld (with the reason), its kind (`new issue`, `comment` or `result comment`), repository, issue number and link, cause, unit, thread and time, and the numbers of each; it reads the new ledger `reports.jsonl`, the outbox and the threads' loop logs, asks no code host and writes nothing. Every exit whose loop sent a report to a repository other than the run's own carries a notice in its `loop_summary` (shown by `attention` and `status --detail`), and `improve outbox send` and `improve trial` print it: what a report holds, where it went, that the code-host account signed in on the machine authors it, the listing verb and how to stop reports. The notice never waits and never changes a send or an exit. The modes `on`, `review` and `off` are not built, so the notice names the switches the engine has: `--dry-run`, `loop_dry_run`, `TEMPERGRAPH_AUTONOMY=record`, `TEMPERGRAPH_LOOP=off` and `loop_autonomy` at `record`. A final exit of `run`, `resume` or `rerun` that files prints one line saying that the loop runs after the exit and may file reports to the named repositories from that account unless turned off (`loop` with `after_exit` in `--json`); with `TEMPERGRAPH_LOOP=inline` it names the reports themselves. The `status` row holds `reports` for the thread's newest exit, and a dry run's `would_file` record of a muted cause holds `muted` (SIL-B55 to SIL-B65, LFS-B15 to LFS-B17, ICAP-B14)."
     }
   ]
 }
