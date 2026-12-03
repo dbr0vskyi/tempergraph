@@ -46,12 +46,18 @@ class Writer:
         if self.pending:
             self.append_to(self.find())
 
-    def append_to(self, path: Path | None) -> None:
-        """Appends what is held to `path` (scrubbed, owner-only); with no path it stays held."""
+    def append_to(self, path: Path | None, last: bool = False) -> None:
+        """Appends the whole lines held to `path` (scrubbed, owner-only); with no path they stay held. A line that
+        has not ended stays held until it ends or `last` is given, so a secret written in two parts is scrubbed as
+        one string (SEC-B8)."""
         if path is None or not self.pending:
             return
-        data = scrub("".join(self.pending))
-        self.pending = []
+        held = "".join(self.pending)
+        cut = len(held) if last else held.rfind("\n") + 1
+        self.pending = [held[cut:]] if held[cut:] else []
+        if not cut:
+            return
+        data = scrub(held[:cut])
         with contextlib.suppress(OSError):
             fresh = not path.exists()
             with open(path, "a", encoding="utf-8") as fh:
@@ -238,12 +244,12 @@ def main(argv: Sequence[str] | None = None, *, err: IO[str] | None = None, **sea
         for path in made:
             with contextlib.suppress(OSError):
                 path.unlink()
-        writer.flush()
         log = writer.find()
+        writer.append_to(log, last=True)
         if log is None:  # no `run_started` of this call: a refusal reaches only the command, any other end is kept too
             folder = folder_of(root, thread)
             if code != 2 and folder is not None and (folder / "run.jsonl").is_file():
-                writer.append_to(folder / "process.log")
+                writer.append_to(folder / "process.log", last=True)
             _result(root, ticket_id, code, writer.text)
     return code
 

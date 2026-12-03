@@ -93,6 +93,22 @@ def test_what_the_process_writes_is_scrubbed_DTR_AC6(repo: Path, monkeypatch: py
     assert KEY not in text and "leak" in text
 
 
+def test_a_secret_written_in_two_parts_is_scrubbed_as_one_DTR_AC6(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC6, SEC-B8
+    """A stream is written in pieces: the key pattern is matched in the whole line, never in each piece alone."""
+    process(repo, happy(), "run", run_words(), monkeypatch=monkeypatch)
+    log = run_dir(state_root_path(repo), "demo", "T-1") / "process.log"
+    before = log.read_text()
+    writer = detached.Writer(lambda: log)
+    writer.write(f"leak {KEY[:9]}")
+    writer.write(f"{KEY[9:]} done\n")
+    writer.write("no line end")
+    text = log.read_text()[len(before):]
+    assert KEY[9:] not in text and "leak" in text and "done" in text
+    assert "no line end" not in text  # held until its line ends
+    writer.append_to(log, last=True)  # the process's end writes what is held
+    assert log.read_text().endswith("no line end")
+
+
 def test_refused_start_writes_nothing_to_a_run_folder_DTR_AC6(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC6, DTR-AC4
     code, tid = process(repo, happy(), "run", run_words("T-5", "--pause-before", "nope"), monkeypatch=monkeypatch)
     assert code == 2
