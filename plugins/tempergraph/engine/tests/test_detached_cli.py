@@ -7,6 +7,7 @@ import io
 import json
 import re
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -14,7 +15,7 @@ from typing import Any
 import pytest
 
 from tempergraph.catalog import Catalog
-from tempergraph.cli import detached
+from tempergraph.cli import detached, detached_ticket
 from tempergraph.cli.main import command_tree, main
 from tempergraph.durability.lock import RunLock
 from tempergraph.executors.registry import Registry
@@ -25,6 +26,8 @@ from tempergraph.workspace import run_branch
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
+from .test_ask_wait import _expire, asking_wf, waiting_wf
+from .test_ask_wait import ex as ask_ex
 from .test_cli import PERSON, cli, settings
 from .test_run import DRAFT, judge
 from .test_wait_runner_frees_lock import pausing
@@ -35,8 +38,8 @@ RUN = ("run", "demo", "Release", "1.2", "notes", "--task-id", "T-1")
 class Starter:
     """The launch seam: runs the process entry in this interpreter and records each call."""
 
-    def __init__(self, repo: Path, ex: ScriptedExecutor | None, ok: bool = True) -> None:
-        self.repo, self.ex, self.ok, self.calls = repo, ex, ok, 0
+    def __init__(self, repo: Path, ex: ScriptedExecutor | None, ok: bool = True, spec: Any = None) -> None:
+        self.repo, self.ex, self.ok, self.spec, self.calls = repo, ex, ok, spec, 0
 
     def __call__(self, ticket_id: str, home: Path, *, cwd: Path) -> bool:
         self.calls += 1
@@ -45,20 +48,21 @@ class Starter:
         reg = Registry()
         if self.ex is not None:
             reg.register(self.ex)
-        detached.main([ticket_id], catalog=Catalog(specs={"demo": two_step()}), registry=reg, run_settings=settings,
-                      signals=PERSON)
+        detached.main([ticket_id], catalog=Catalog(specs={"demo": self.spec or two_step()}), registry=reg,
+                      run_settings=settings, signals=PERSON)
         return True
 
 
 def det(repo: Path, ex: ScriptedExecutor | None, *argv: str, starter: Callable[..., bool] | None = None,
-        monkeypatch: pytest.MonkeyPatch, signals: tuple[dict[str, str], bool] = PERSON) -> tuple[int, str, str]:
+        monkeypatch: pytest.MonkeyPatch, signals: tuple[dict[str, str], bool] = PERSON,
+        spec: Any = None) -> tuple[int, str, str]:
     monkeypatch.chdir(repo)
     out, err = io.StringIO(), io.StringIO()
     reg = Registry()
     if ex is not None:
         reg.register(ex)
-    code = main(list(argv), catalog=Catalog(specs={"demo": two_step()}), registry=reg, cwd=repo, out=out, err=err,
-                run_settings=settings, signals=signals, starter=starter or Starter(repo, ex))
+    code = main(list(argv), catalog=Catalog(specs={"demo": spec or two_step()}), registry=reg, cwd=repo, out=out, err=err,
+                run_settings=settings, signals=signals, starter=starter or Starter(repo, ex, spec=spec))
     return code, out.getvalue(), err.getvalue()
 
 
@@ -88,17 +92,21 @@ def test_text_report_of_a_detached_resume_DTR_AC2(repo: Path, monkeypatch: pytes
 
 
 def refused_alike(repo: Path, monkeypatch: pytest.MonkeyPatch, argv: tuple[str, ...], ex: ScriptedExecutor | None = None,
-                  signals: tuple[dict[str, str], bool] = PERSON) -> None:
+                  signals: tuple[dict[str, str], bool] = PERSON, spec: Any = None, plain_writes: bool = False) -> None:
+    """The detached form is refused first, with nothing written and no process started, and gives the exit code and
+    message of the same call without `--detach`. `plain_writes` is for a call whose plain form writes before it refuses."""
     before = hash_tree(state_root_path(repo))
-    plain = cli(repo, ex, *argv, signals=signals)
-    assert plain[0] == 2, plain
-    assert hash_tree(state_root_path(repo)) == before
-    starter = Starter(repo, ex)
-    code, out, err = det(repo, ex, *argv, "--detach", starter=starter, monkeypatch=monkeypatch, signals=signals)
-    assert (code, err) == (plain[0], plain[2])
-    assert out == ("" if plain[1] is None else out)
+    starter = Starter(repo, ex, spec=spec)
+    code, out, err = det(repo, ex, *argv, "--detach", starter=starter, monkeypatch=monkeypatch, signals=signals, spec=spec)
+    assert code == 2, (code, err)
     assert starter.calls == 0 and tickets(repo) == []
     assert hash_tree(state_root_path(repo)) == before
+    plain = cli(repo, ex, *argv, signals=signals, catalog=Catalog(specs={"demo": spec or two_step()}))
+    assert plain[0] == 2, plain
+    assert (code, err) == (plain[0], plain[2])
+    assert (json.loads(out) if out.strip() else None) == plain[1]
+    if not plain_writes:
+        assert hash_tree(state_root_path(repo)) == before
 
 
 def test_refused_runs_are_refused_first_DTR_AC3(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC3
@@ -119,6 +127,30 @@ def test_refused_resumes_are_refused_first_DTR_AC3(repo: Path, monkeypatch: pyte
         holder.release()
 
 
+def test_a_resume_at_a_breakpoint_is_refused_first_after_its_own_step_DTR_AC3(  # DTR-AC3
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert cli(repo, pausing(), *RUN, "--pause-before", "draft")[0] == 3
+    refused_alike(repo, monkeypatch, ("resume", "demo", "T-1", "--decision", "proceed", "--carry"), plain_writes=True)
+
+
+def test_a_resume_of_an_input_gate_is_refused_first_after_its_answers_step_DTR_AC3(  # DTR-AC3
+        repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    spec = asking_wf()
+    assert cli(repo, ask_ex(), "run", "demo", "x", "--task-id", "A-1", catalog=Catalog(specs={"demo": spec}))[0] == 3
+    answers = tmp_path / "answers.json"
+    answers.write_text(json.dumps({"env": "prod", "ticket": "PRJ-1"}))
+    argv = ("resume", "demo", "A-1", "--answers", str(answers), "--carry")
+    refused_alike(repo, monkeypatch, argv, ask_ex(), spec=spec, plain_writes=True)
+
+
+def test_a_resume_that_applies_a_deadline_is_refused_first_after_its_own_step_DTR_AC3(  # DTR-AC3
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = waiting_wf(deadline_s=60, on_deadline="stop")
+    assert cli(repo, ask_ex(), "run", "demo", "x", "--task-id", "A-1", catalog=Catalog(specs={"demo": spec}))[0] == 3
+    _expire(repo)
+    refused_alike(repo, monkeypatch, ("resume", "demo", "A-1", "--apply-deadline", "--carry"), ask_ex(), spec=spec)
+
+
 def test_an_abbreviated_option_is_not_replayed_by_the_process_DTR_AC1(  # DTR-AC1, DTR-B7
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """`--det` is `--detach` to the parser; the ticket must not carry it, or the process would detach again."""
@@ -136,6 +168,72 @@ def test_an_abbreviated_option_is_not_replayed_by_the_process_DTR_AC1(  # DTR-AC
                            starter=starter, monkeypatch=monkeypatch)
         assert code == 0 and starter.calls == 1 and spawned == [], (short, err)
         assert tickets(repo) == []
+
+
+class Spy(Starter):
+    """A starter that keeps what each ticket held when the process was started."""
+
+    def __init__(self, repo: Path, ex: ScriptedExecutor | None) -> None:
+        super().__init__(repo, ex)
+        self.tickets: list[dict[str, Any]] = []
+
+    def __call__(self, ticket_id: str, home: Path, *, cwd: Path) -> bool:
+        self.tickets.append(detached_ticket.read(state_root_path(self.repo), ticket_id, remove=False) or {})
+        return super().__call__(ticket_id, home, cwd=cwd)
+
+
+def test_a_bare_double_dash_ends_the_options_of_a_ticket_DTR_AC5(  # DTR-AC5, DTR-B7
+        repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    (tmp_path / "x").write_text("never read")
+    spy = Spy(repo, pausing())
+    code, _, err = det(repo, pausing(), "run", "demo", "--task-id", "T-9", "--detach", "--", "--answers", "x",
+                       starter=spy, monkeypatch=monkeypatch)
+    assert code == 0, err
+    [ticket] = spy.tickets
+    assert ticket["files"] == {} and ticket["words"] == ["demo", "--task-id", "T-9", "--", "--answers", "x"]
+    assert ticket["thread"] == "demo/T-9"
+
+
+def test_an_abbreviated_file_option_is_snapshotted_in_the_ticket_DTR_AC5(  # DTR-AC5, DTR-B7
+        repo: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    assert cli(repo, pausing(), *RUN)[0] == 3
+    note = tmp_path / "fb.md"
+    note.write_text("use the short form")
+    ex = standin("claude", steps=[DRAFT], judges=[judge()])
+    spy = Spy(repo, ex)
+    code, _, err = det(repo, ex, "resume", "demo", "T-1", "--decision", "proceed", "--feedback-f", str(note), "--detach",
+                       starter=spy, monkeypatch=monkeypatch)
+    assert code == 0, err
+    [ticket] = spy.tickets
+    assert ticket["files"] == {"--feedback-file": "use the short form"}
+    assert ticket["words"][-2:] == ["--feedback-f", str(note)]  # the words stay as given; the process names the option in full
+
+
+def test_a_process_that_ended_before_it_wrote_anything_is_reported_at_once_DTR_AC4(  # DTR-AC4
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("tempergraph.detach.ended", lambda ticket: 3)  # the process is gone and left no result
+    started = time.monotonic()
+    code, out, err = det(repo, pausing(), *RUN, "--detach", "--json", starter=lambda t, h, *, cwd: True,
+                         monkeypatch=monkeypatch)
+    assert time.monotonic() - started < 30  # not the silence limit
+    assert code == 5 and json.loads(out)["reason"] == "launch_failed" and "exit 3" in json.loads(out)["message"], err
+    assert tickets(repo) == [] and not run_dir(state_root_path(repo), "demo", "T-1").exists()
+
+
+def test_a_real_process_that_dies_at_import_is_reported_at_once_DTR_AC4(  # DTR-AC4
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("tempergraph.detach.DETACHED_RUN", "tempergraph_no_such_module")
+    monkeypatch.chdir(repo)
+    out, err = io.StringIO(), io.StringIO()
+    reg = Registry()
+    reg.register(pausing())
+    started = time.monotonic()
+    code = main([*RUN, "--detach"], catalog=Catalog(specs={"demo": two_step()}), registry=reg, cwd=repo, out=out,
+                err=err, run_settings=settings, signals=PERSON)  # no starter seam: the launcher starts a real process
+    assert code == 5, err.getvalue()
+    assert "ended" in err.getvalue() + out.getvalue()
+    assert time.monotonic() - started < 60
+    assert tickets(repo) == []
 
 
 def test_an_alias_and_a_workspace_that_are_refused_are_refused_first_DTR_AC3(  # DTR-AC3

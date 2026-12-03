@@ -6,13 +6,14 @@ import json
 import os
 import stat
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from tempergraph import detach
-from tempergraph.cli import detached_ticket
+from tempergraph.cli import detached, detached_ticket
 
 PLANTED = "PLANTED-person-text-7f3a"
 
@@ -101,6 +102,27 @@ def test_start_detached_refuses_an_unchecked_id_and_reports_a_failed_spawn_SEC_A
     assert seen == []
     monkeypatch.setattr(detach, "_spawn", lambda argv, env, cwd=None: False)
     assert detach.start_detached("abc123", tmp_path, cwd=tmp_path) is False
+
+
+def test_the_thread_of_a_ticket_is_two_checked_words_SEC_AC10(tmp_path: Path) -> None:  # SEC-AC10, DTR-B7
+    root = tmp_path / "state"
+    good = detached_ticket.write(root, {**doc(), "thread": "demo/T-1"})
+    assert (detached_ticket.read(root, good) or {}).get("thread") == "demo/T-1"
+    for bad in ("../..", "../x/y", "demo/../x", "demo", "demo/", "/etc/x", "a/b/c", "demo/T 1", 7):
+        tid = detached_ticket.write(root, {**doc(), "thread": bad})
+        assert detached_ticket.read(root, tid) is None, bad
+    assert detached.folder_of(root, "demo/T-1") == root / "runs" / "demo" / "T-1"
+    assert all(detached.folder_of(root, bad) is None for bad in ("../..", "demo/../x", "a/b/c", None, 7))
+
+
+def test_a_process_that_dies_at_once_is_seen_as_ended_DTR_AC4(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC4
+    monkeypatch.setattr(detach, "DETACHED_RUN", "tempergraph_no_such_module")  # `python -m` of it exits at once
+    assert detach.ended("dies1") is None  # nothing started for it
+    assert detach.start_detached("dies1", tmp_path, cwd=tmp_path) is True
+    deadline = time.monotonic() + 60
+    while detach.ended("dies1") is None and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert detach.ended("dies1") not in (None, 0)
 
 
 def test_the_new_module_uses_no_subprocess_SEC_AC10() -> None:  # SEC-AC10, SEC-AC1

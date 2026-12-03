@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 
 from tempergraph.package import registry
+from tempergraph.store.layout import state_root_path
 
 from .fixtures.packages import package_parts, write
 from .fixtures.subworkflows import home_dir
@@ -98,6 +99,28 @@ def test_a_detached_run_finishes_after_its_caller_is_killed_DTR_AC1(repo: Path, 
     assert code == 0, text
     assert mark.read_text() == "done"
     assert status_state(repo, env) == "finished"
+
+
+def test_two_detached_starts_of_one_new_thread_race_for_it_DTR_AC4(repo: Path, tmp_path: Path) -> None:  # DTR-AC4, DTR-B5
+    """Two real commands started together: one reports the run, the other is refused with exit 2, and what the loser's
+    process printed reaches only its own command, never the winner's `process.log`."""
+    install(tmp_path / "pkgs")
+    mark = tmp_path / "mark"
+    env = {**os.environ, MARK_VAR: str(mark)}
+    argv = [sys.executable, "-m", "tempergraph", "run", NAME, "go", "--task-id", "T-1", "--detach"]
+    kids = [subprocess.Popen(argv, cwd=repo, env=env, text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, start_new_session=True) for _ in range(2)]
+    outs = [kid.communicate(timeout=120) for kid in kids]
+    codes = [kid.returncode for kid in kids]
+    assert sorted(codes) == [0, 2], outs
+    loser = outs[codes.index(2)]
+    code, text, _ = tg(repo, env, "wait", f"{NAME}/T-1", "--timeout", "90")
+    assert code == 0, text
+    state = state_root_path(repo)
+    log = (state / "runs" / NAME / "T-1" / "process.log").read_text()
+    refusal = (loser[0] + loser[1]).strip()
+    assert refusal and refusal not in log
+    assert not list((state / "tickets").glob("*"))  # each process removed its ticket and its result
 
 
 def test_a_detached_resume_finishes_after_its_caller_is_killed_DTR_AC1(repo: Path, tmp_path: Path) -> None:  # DTR-AC1

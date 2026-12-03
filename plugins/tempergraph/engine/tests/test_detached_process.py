@@ -29,7 +29,9 @@ def process(repo: Path, ex: ScriptedExecutor | None, verb: str, words: list[str]
     """One ticket, one process entry in this interpreter; returns its exit code and the ticket id."""
     monkeypatch.chdir(repo)
     root = state_root_path(repo)
-    tid = detached_ticket.write(root, {"verb": verb, "words": words, "caller": caller or CALLER, "cwd": str(repo), "files": {}})
+    task = words[words.index("--task-id") + 1] if verb == "run" else words[1]
+    tid = detached_ticket.write(root, {"verb": verb, "words": words, "caller": caller or CALLER, "cwd": str(repo),
+                                       "thread": f"{words[0]}/{task}", "files": {}})
     reg = Registry()
     if ex is not None:
         reg.register(ex)
@@ -107,8 +109,56 @@ def test_run_started_holds_the_tickets_caller_DTR_AC5(repo: Path, monkeypatch: p
     assert started[0]["caller"]["decided_by"] == "agent" and started[0]["caller"]["relay"] is True
 
 
-def test_a_missing_ticket_exits_2_DTR_AC5(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC5
+def test_a_missing_ticket_exits_2_and_tells_the_command_DTR_AC5(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # DTR-AC5, DTR-B5
     monkeypatch.chdir(repo)
     err = io.StringIO()
     assert detached.main(["no-such-ticket"], err=err) == 2
     assert "ticket" in err.getvalue()
+    result = json.loads(detached_ticket.result_path(state_root_path(repo), "no-such-ticket").read_text())
+    assert result["exit_code"] == 2 and "ticket" in result["text"]  # the command need not wait for a silence limit
+
+
+def test_a_start_that_lost_the_race_writes_nothing_into_the_winners_log_DTR_AC6(  # DTR-AC6, DTR-AC4
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    code, _ = process(repo, pausing(), "run", run_words(), monkeypatch=monkeypatch)  # the winner
+    assert code == 3
+    winner = log_of(repo)
+    code, tid = process(repo, pausing(), "run", run_words(), caller={**CALLER, "call_id": "call-78"},
+                        monkeypatch=monkeypatch)  # the loser: the thread exists
+    assert code == 2
+    assert log_of(repo) == winner  # its refusal went to its own result file only
+    result = json.loads(detached_ticket.result_path(state_root_path(repo), tid).read_text())
+    assert result["exit_code"] == 2 and "demo/T-1" in result["text"] and result["text"] not in winner
+
+
+def test_the_log_is_found_from_the_resolved_thread_never_from_raw_words_DTR_AC6(  # DTR-AC6
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A request word such as `../..` is not a workflow: the folder comes from the ticket's checked thread."""
+    code, _ = process(repo, pausing(), "run", ["demo", "../..", "--task-id", "T-8"], monkeypatch=monkeypatch)
+    assert code == 3
+    assert "demo/T-8" in log_of(repo, "T-8")
+    assert not (state_root_path(repo).parent / "process.log").exists()
+    assert not (state_root_path(repo) / "process.log").exists()
+
+
+def test_a_file_option_is_found_by_its_parser_spelling_and_not_after_a_bare_double_dash_DTR_AC5() -> None:  # DTR-AC5, DTR-B7
+    run = ["demo", "--settings", "s.json", "--", "--settings", "x", "--answers=a.json"]
+    assert [(i, n) for i, n, _, _ in detached.file_words(run, "run")] == [(1, "--settings")]
+    resume = ["demo", "T-1", "--feedback-f", "fb.md", "--answ=a.json", "--feedback", "plain", "--feedback-file=g.md"]
+    assert detached.file_words(resume, "resume") == [(2, "--feedback-file", "", "fb.md"), (4, "--answers", "=", "a.json"),
+                                                     (7, "--feedback-file", "=", "g.md")]
+    assert detached.file_words(["demo", "T-1", "--f", "x"], "resume") == []  # ambiguous: the parser refuses it, no file
+
+
+def test_the_replay_names_each_file_by_its_full_option_DTR_AC5(  # DTR-AC5
+        repo: Path, tmp_path: Path) -> None:
+    root = state_root_path(repo)
+    (root / "tickets").mkdir(parents=True)
+    words = ["demo", "T-1", "--feedback-f", "fb.md", "--", "--answers", "after"]
+    got, made = detached._replace_files(words, {"--feedback-file": "kept"}, root, "tkt1", "resume")
+    try:
+        assert got[:3] == ["demo", "T-1", "--feedback-file"] and got[3] == str(made[0]) and got[4:] == ["--", "--answers", "after"]
+        assert made[0].read_text() == "kept" and len(made) == 1
+    finally:
+        for path in made:
+            path.unlink()

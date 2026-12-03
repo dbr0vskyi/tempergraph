@@ -18,6 +18,7 @@ from typing import Any
 
 VERBS = ("run", "resume")
 ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")
+THREAD = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,100}/[A-Za-z0-9][A-Za-z0-9._-]{0,100}$")  # `<workflow>/<task id>`
 
 
 def _folder(root: Path) -> Path:
@@ -49,7 +50,8 @@ def _valid(doc: Any, ticket_id: str) -> bool:
             and isinstance(doc.get("words"), list) and all(isinstance(w, str) for w in doc["words"])
             and isinstance(doc.get("caller"), dict) and isinstance(doc.get("cwd"), str)
             and isinstance(doc.get("files"), dict)
-            and all(isinstance(k, str) and isinstance(v, str) for k, v in doc["files"].items()))
+            and all(isinstance(k, str) and isinstance(v, str) for k, v in doc["files"].items())
+            and (doc.get("thread") is None or (isinstance(doc["thread"], str) and THREAD.match(doc["thread"]) is not None)))
 
 
 def read(root: Path, ticket_id: str, remove: bool = True) -> dict[str, Any] | None:

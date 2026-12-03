@@ -42,20 +42,23 @@ def _words(env: Any, a: argparse.Namespace) -> list[str]:
     return words
 
 
-def _files(env: Any, words: list[str]) -> dict[str, str]:
-    """The contents of the files the command read, which the process gets through the ticket."""
+def _files(env: Any, words: list[str], verb: str) -> dict[str, str]:
+    """The contents of the files the command read, which the process gets through the ticket, by the full option name:
+    the same words the process replaces (an abbreviation spells its option, nothing after a bare `--` is one)."""
     files: dict[str, str] = {}
-    for i, w in enumerate(words):
-        opt, eq, val = w.partition("=")
-        if opt not in detached.FILE_OPTIONS:
-            continue
-        if not eq:
-            val = words[i + 1] if i + 1 < len(words) else ""
+    for _, name, _, val in detached.file_words(words, verb):
         try:
-            files[opt] = (env.cwd / val).read_text(encoding="utf-8")
+            files[name] = (env.cwd / val).read_text(encoding="utf-8")
         except OSError:
             continue
     return files
+
+
+def start_detached_ended(ticket: str) -> int | None:
+    """The exit code of the process this command started for the ticket, once it has ended (see `detach.ended`)."""
+    from tempergraph import detach
+
+    return detach.ended(ticket)
 
 
 def _report(env: Any, a: argparse.Namespace, thread: str) -> int:
@@ -81,7 +84,7 @@ def detach(env: Any, a: argparse.Namespace, verb: str, thread: str, probe: Calla
     caller = env.caller(a)
     ensure_state_root(root)
     ticket = detached_ticket.write(root, {"verb": verb, "words": words, "caller": caller, "cwd": str(env.cwd),
-                                          "files": _files(env, words)})
+                                          "thread": thread, "files": _files(env, words, verb)})
     starter = env.starter
     if starter is None:
         from tempergraph.detach import start_detached
@@ -102,6 +105,16 @@ def detach(env: Any, a: argparse.Namespace, verb: str, thread: str, probe: Calla
             return _report(env, a, thread)
         if result.is_file():
             return _ended(env, root, ticket, result)
+        gone = start_detached_ended(ticket)
+        if gone is not None:  # the process ended; it may have written its result just before, so look once more
+            if call_id and detached._called(folder / "run.jsonl", call_id):
+                return _report(env, a, thread)
+            if result.is_file():
+                return _ended(env, root, ticket, result)
+            detached_ticket.discard(root, ticket)
+            return cli_main._report(env, RunOutcome(
+                exit_code=ExitCode.BUDGET_OR_INFRA, reason="launch_failed",
+                message=f"the run's process ended (exit {gone}) before the run started"), a.json)
         if is_held(lock):
             quiet_since = time.monotonic()
         elif time.monotonic() - quiet_since > SILENT_SECONDS:

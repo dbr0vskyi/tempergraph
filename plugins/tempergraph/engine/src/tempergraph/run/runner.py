@@ -1124,11 +1124,12 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if d is None or d.word not in ("proceed", "stop"):
                 return _refuse("decision_missing" if d is None else "decision_refused",
                                f"{tid} is paused before {unit}; pass --decision proceed or stop", tid=tid)
-            if probe:
+            if probe and d.word == "stop":  # a stop is given no further refusal
                 return None
             touch = (unit, "breakpoint", "")
-            with contextlib.suppress(OSError):
-                breakpoint_file(root, spec.name, task_id).unlink()
+            if not probe:
+                with contextlib.suppress(OSError):
+                    breakpoint_file(root, spec.name, task_id).unlink()
             if d.word == "stop":  # the segment ends; the thread stays unfinished and a resume continues it
                 intervention(root, spec, task_id, touch, d, feedback, settings, settled)
                 stop_log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
@@ -1187,11 +1188,10 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 if not due or datetime.fromisoformat(due) > datetime.now(datetime.fromisoformat(due).tzinfo):
                     return _refuse("deadline_not_passed", f"{tid} has no overdue pause at {unit}"
                                    + (f"; its deadline is {due}" if due else ""), tid=tid)
-                if probe:
-                    return None
                 row_decision = "deadline"
                 d = Decision(word="proceed")  # only for the intervention row's shape; the node applies the deadline
-                if kind == "input" and (flow.deadline_of(spec, unit) or (0, ""))[1] == "defaults":  # ASK-B10
+                if (not probe and kind == "input"
+                        and (flow.deadline_of(spec, unit) or (0, ""))[1] == "defaults"):  # ASK-B10; it writes, so not in a probe
                     got = _deadline_answers(spec, task_id, root, unit, values, settings)
                     if isinstance(got, RunOutcome):  # the check refused the defaults: the ask stays open
                         intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision="deadline")
@@ -1201,8 +1201,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 first_input = resume_input({"decision": "deadline", **human_payload, **extra})
             elif kind == "input":
                 got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings, probe=probe)
-                if probe:  # its refusals are given; the rest of the step writes
-                    return got if isinstance(got, RunOutcome) else None
+                if probe and isinstance(got, RunOutcome):  # a refusal is given; still asking (exit 3) is accepted
+                    return None if got.exit_code is ExitCode.PAUSED else got
                 if isinstance(got, RunOutcome):
                     if got.exit_code is ExitCode.PAUSED:  # accepted, still asking: the graph does not move
                         intervention(root, spec, task_id, touch, Decision(word="answer", name="", value=""),
@@ -1437,12 +1437,14 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
     if d is not None and asking.unanswered(qs, merged, defaults=True):  # `proceed` needs the set complete
         return _refuse("answers_missing", f"{unit} still needs "
                        f"{', '.join(asking.unanswered(qs, merged, defaults=True))}", tid=tid)
-    if probe:  # every refusal of the step is behind us; the rest writes the answers and the ledger
-        return {}
-    log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
     missing = asking.unanswered(qs, merged, defaults=False) if d is None else []
     final = asking.complete(qs, merged)
     problems = [] if missing else asking.check_problems(u.ask, final)
+    if probe:  # every refusal of the step is behind us; the rest writes the answers and the ledger
+        if missing or problems:  # still asking: exit 3, not a refusal
+            return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", message=f"{tid}: still asking at {unit}")
+        return {}
+    log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
     log.write("answers", unit=unit, answered=sorted(new), missing=missing, check_passed=not problems and not missing,
               caller=dict(settings.caller))
     if missing or problems:

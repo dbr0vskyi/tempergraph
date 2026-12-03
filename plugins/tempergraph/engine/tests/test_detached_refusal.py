@@ -22,8 +22,12 @@ from tempergraph.workspace import run_branch
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
+from .test_ask_wait import _expire, asking_wf, begin, defaults_wf, waiting_wf
 from .test_carry import World
 from .test_cli import cli
+from .test_fallback_breakpoint import PASS, WORK
+from .test_fallback_breakpoint import go as breakpoint_go
+from .test_fallback_breakpoint import wf as breakpoint_wf
 from .test_migration import paused, renamed
 from .test_run import registry
 from .test_stop_at_pause import paused_on_retries
@@ -144,14 +148,15 @@ def test_probe_resume_of_a_changed_workflow_DTR_AC3(repo: Path) -> None:  # DTR-
 # -- the three refusals `_resume` gives from a check that writes (DTR-B4, DTR-AC3) ---------------------------------------
 
 
-def _probed_like_resume(repo: Path, spec: Any, task: str, reason: str, settings: RunSettings = NO_SLEEP) -> None:
+def _probed_like_resume(repo: Path, spec: Any, task: str, reason: str, settings: RunSettings = NO_SLEEP,
+                        decision: str | None = "proceed") -> None:
     """The probe gives the refusal `resume` gives, with the state folder byte-identical after it."""
     state = state_root_path(repo)
     before = hash_tree(state)
-    probed = probe_resume(spec, task, repo, reg(), decision="proceed", settings=settings)
+    probed = probe_resume(spec, task, repo, reg(), decision=decision, settings=settings)
     assert hash_tree(state) == before
     assert probed is not None and probed.reason == reason
-    same(probed, resume(spec, task, repo, reg(), decision="proceed", settings=settings))
+    same(probed, resume(spec, task, repo, reg(), decision=decision, settings=settings))
 
 
 def test_probe_resume_refuses_a_carry_with_no_remote_and_writes_no_marker_DTR_AC3(repo: Path) -> None:  # DTR-AC3
@@ -261,3 +266,119 @@ def test_probe_resume_refuses_a_worktree_to_attach_whose_setup_has_no_runner_DTR
     assert not path.exists()  # the probe attached nothing
     assert probed is not None and probed.reason == "bootstrap_failed"
     _probed_like_resume(repo, spec, "T-1", "bootstrap_failed")
+
+
+# -- the paths of `_resume` that used to end the probe early: an input gate, a breakpoint, an applied deadline ------------
+# Each gives, in a probe, every refusal the foreground gives after its own step (DTR-B4, DTR-AC3).
+
+CARRY = dataclasses.replace(NO_SLEEP, carry=True)  # a repository with no remote: `carry_no_remote`
+ANSWERS = {"env": "prod", "ticket": "PRJ-1"}
+
+
+def _quiet(repo: Path, probed: RunOutcome | None, before: dict[str, str]) -> None:
+    assert probed is None
+    assert hash_tree(state_root_path(repo)) == before
+    assert not is_held(lock_path(state_root_path(repo), "demo", "A-1"))
+
+
+def _breakpoint(repo: Path, **changes: Any) -> Any:
+    spec = dataclasses.replace(breakpoint_wf(), **changes)
+    out = breakpoint_go(repo, spec, standin("claude", steps=[WORK] * 3, judges=[PASS] * 3), task="A-1",
+                        pause_before=("build",))
+    assert out.exit_code is ExitCode.PAUSED and out.reason == "breakpoint", out.message
+    return spec
+
+
+def _without_worktree(repo: Path) -> Path:
+    listed = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=repo, check=True, capture_output=True,
+                            text=True).stdout.splitlines()
+    path = next(Path(ln[9:]) for ln in listed if ln.startswith("worktree ") and Path(ln[9:]) != repo)
+    subprocess.run(["git", "worktree", "remove", "--force", "--force", str(path)], cwd=repo, check=True, capture_output=True)
+    return path
+
+
+def _workspace_refused(repo: Path, spec: Any, settings: RunSettings, decision: str | None) -> None:
+    """The worktree of the thread is gone and its setup has no runner: the probe attaches nothing and refuses as `resume`."""
+    path = _without_worktree(repo)
+    spec = dataclasses.replace(spec, worktree=WorktreeDecl(setup=(("make", "setup"),)))
+    probed = probe_resume(spec, "A-1", repo, reg(), decision=decision, settings=settings)
+    assert not path.exists()  # the probe attached nothing
+    assert probed is not None and probed.reason == "bootstrap_failed"
+    _probed_like_resume(repo, spec, "A-1", "bootstrap_failed", settings, decision)
+
+
+def test_probe_resume_of_an_input_gate_gives_the_carry_refusal_after_the_answers_step_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = asking_wf()
+    begin(repo, spec)
+    _probed_like_resume(repo, spec, "A-1", "carry_no_remote", dataclasses.replace(CARRY, answers=ANSWERS), decision=None)
+
+
+def test_probe_resume_of_an_input_gate_gives_the_workspace_refusal_after_the_answers_step_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = dataclasses.replace(asking_wf(), workspace="worktree")
+    assert begin(repo, spec).exit_code is ExitCode.PAUSED
+    _workspace_refused(repo, spec, dataclasses.replace(NO_SLEEP, answers=ANSWERS), None)
+
+
+def test_probe_resume_of_an_input_gate_that_is_accepted_or_still_asking_is_none_and_writes_nothing_DTR_AC3(
+        repo: Path) -> None:  # DTR-AC3
+    spec = asking_wf()
+    begin(repo, spec)
+    state = state_root_path(repo)
+    before = hash_tree(state)
+    complete = dataclasses.replace(NO_SLEEP, answers=ANSWERS)
+    _quiet(repo, probe_resume(spec, "A-1", repo, reg(), decision=None, settings=complete), before)
+    _quiet(repo, probe_resume(spec, "A-1", repo, reg(), decision="stop", settings=NO_SLEEP), before)
+    still = dataclasses.replace(NO_SLEEP, answers={"env": "prod"})  # the ask stays open: exit 3, not a refusal
+    _quiet(repo, probe_resume(spec, "A-1", repo, reg(), decision=None, settings=still), before)
+
+
+def test_probe_resume_of_an_input_gate_refuses_what_the_answers_step_refuses_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = asking_wf()
+    begin(repo, spec)
+    _probed_like_resume(repo, spec, "A-1", "answer_refused", dataclasses.replace(NO_SLEEP, answers={"env": "nowhere"}),
+                        decision=None)
+    _probed_like_resume(repo, spec, "A-1", "decision_refused", NO_SLEEP, decision="retry")
+
+
+def test_probe_resume_at_a_breakpoint_gives_the_carry_refusal_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = _breakpoint(repo)
+    _probed_like_resume(repo, spec, "A-1", "carry_no_remote", CARRY)
+
+
+def test_probe_resume_at_a_breakpoint_gives_the_workspace_refusal_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = _breakpoint(repo, workspace="worktree")
+    _workspace_refused(repo, spec, NO_SLEEP, "proceed")
+
+
+def test_probe_resume_at_a_breakpoint_that_is_accepted_is_none_and_keeps_the_breakpoint_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = _breakpoint(repo)
+    before = hash_tree(state_root_path(repo))
+    _quiet(repo, probe_resume(spec, "A-1", repo, reg(), decision="proceed", settings=NO_SLEEP), before)
+    _quiet(repo, probe_resume(spec, "A-1", repo, reg(), decision="stop", settings=NO_SLEEP), before)
+
+
+def test_probe_resume_of_an_applied_deadline_gives_the_carry_refusal_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = waiting_wf(deadline_s=60, on_deadline="stop")
+    begin(repo, spec)
+    _expire(repo)
+    _probed_like_resume(repo, spec, "A-1", "carry_no_remote", dataclasses.replace(CARRY, apply_deadline=True),
+                        decision=None)
+
+
+def test_probe_resume_of_an_applied_deadline_gives_the_workspace_refusal_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    spec = dataclasses.replace(waiting_wf(deadline_s=60, on_deadline="stop"), workspace="worktree")
+    begin(repo, spec)
+    _expire(repo)
+    _workspace_refused(repo, spec, dataclasses.replace(NO_SLEEP, apply_deadline=True), None)
+
+
+def test_probe_resume_of_an_applied_deadline_that_is_accepted_is_none_and_writes_nothing_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    for n, spec in enumerate((waiting_wf(deadline_s=60, on_deadline="stop"), defaults_wf())):
+        task = f"D-{n}"  # a thread of its own for each workflow
+        begin(repo, spec, task=task)
+        _expire(repo, task)
+        before = hash_tree(state_root_path(repo))
+        probed = probe_resume(spec, task, repo, reg(), decision=None,
+                              settings=dataclasses.replace(NO_SLEEP, apply_deadline=True))
+        assert probed is None and hash_tree(state_root_path(repo)) == before
+        assert not is_held(lock_path(state_root_path(repo), "demo", task))
