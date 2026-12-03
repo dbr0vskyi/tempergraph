@@ -168,6 +168,50 @@ def test_lit_ac1_free_text_of_the_run_is_in_no_first_line(tmp_path: Path) -> Non
         assert text.splitlines()[0] == LINE and CANARY not in text
 
 
+def _comparison(workflow: str, before: str, after: str, regressed: bool = False) -> dict[str, Any]:
+    def fig(version: str) -> dict[str, Any]:
+        return {"version": version, "runs": 3, "cost_per_run": 1.0, "gate_pass_rate": 0.9, "outcome_met_share": 0.8}
+
+    return {"workflow": workflow, "before": fig(before), "after": fig(after), "saved_per_run": 0.5,
+            "regressed": regressed, "dropped": ["gate_pass_rate"] if regressed else []}
+
+
+def test_lit_ac1_the_measurement_comment_begins_with_the_line_and_holds_no_at(  # LIT-AC1, LIT-AC2, AC 1, AC 2
+        tmp_path: Path) -> None:
+    from tempergraph.improve import measure
+
+    host = MemoryCodeHost()
+    host.create(REPO, "t", "b", [])
+    out = measure.report(_comparison("de@mo", "v@1", "v2"), host, REPO, 1)
+    assert out["reopened"] is False
+    (comment,) = host.comments
+    body = comment["body"]
+    assert body.startswith(LINE + "\n") and "@" not in body
+    assert "de@mo" not in body and "v@1" not in body and "demo" not in body
+    assert "v2" in body and "Quality held." in body
+
+
+def test_lit_ac1_a_measurement_comment_with_no_at_shows_its_names(tmp_path: Path) -> None:  # LIT-AC1, LIT-AC2, AC 2
+    from tempergraph.improve import measure
+
+    host = MemoryCodeHost()
+    host.create(REPO, "t", "b", [])
+    measure.report(_comparison("demo", "v1", "v2"), host, REPO, 1)
+    body = host.comments[0]["body"]
+    assert body.startswith(LINE + "\n") and "`demo`" in body and "v1" in body and "v2" in body
+
+
+def test_lit_ac1_a_fallen_quality_reopens_first_and_comments_once(tmp_path: Path) -> None:  # LIT-AC1, SIL-AC11, AC 2
+    from tempergraph.improve import measure
+
+    host = MemoryCodeHost()
+    host.create(REPO, "t", "b", [])
+    host.issues[0]["state"] = "closed"
+    out = measure.report(_comparison("demo", "v1", "v2", regressed=True), host, REPO, 1)
+    assert out["reopened"] and host.issues[0]["state"] == "open" and len(host.comments) == 1
+    assert host.comments[0]["body"].startswith(LINE + "\n") and "reopened" in host.comments[0]["body"]
+
+
 def _comments_hold_no_at(host: MemoryCodeHost, own: int) -> None:
     mine = [c for c in host.comments if c["number"] == own]
     assert mine and not any("@" in c["body"] for c in mine)

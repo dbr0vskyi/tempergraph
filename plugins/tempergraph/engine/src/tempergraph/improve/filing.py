@@ -23,6 +23,7 @@ from typing import Any
 
 from tempergraph.improve import bindings, causes, params, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
+from tempergraph.improve.loop_text import first_line
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
 MACHINE_LABEL = "machine-filed"  # ISS-B1: every new issue carries it beside `tempergraph-loop`
@@ -475,13 +476,6 @@ def _answered(ds: Sequence[Decision]) -> list[str]:
     return rows
 
 
-def first_line(confirmation: str | None = None) -> str:
-    """LIT-B1: the visible first line of every issue and comment the loop writes; fixed words, no run value. The
-    confirmation is none for every caller today (the modes that give one are not built)."""
-    return ("Filed by tempergraph's improvement loop, sent after a confirmation." if confirmation
-            else "Filed by tempergraph's improvement loop, sent with no confirmation.")
-
-
 def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = ()) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
@@ -754,7 +748,7 @@ def _queue_order(p: Mapping[str, Any]) -> tuple[int, datetime]:
 
 def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: CodeHost, outbox: Outbox,
                    results: list[dict[str, Any]], comments_today: Mapping[tuple[str, int], int] | None,
-                   sent_now: dict[tuple[str, int], int]) -> None:
+                   sent_now: dict[tuple[str, int], int], confirmation: str | None = None) -> None:
     """BND-B11: a waiting create of a bound cause is one comment on the open target within the day bound (BND-B3);
     its opening sentence is built from the payload, or from its title and `Seen again` line when it lacks the fields."""
     repo = str(p.get("repo"))
@@ -764,7 +758,7 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
             params.value("seen_again.max_per_issue_per_day")):
         results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
         return
-    comment = _with_line(str(p.get("comment") or "**Seen again**"))
+    comment = _with_line(str(p.get("comment") or "**Seen again**"), confirmation)
     m = re.match(r"\[loop\] (.*?): (.*)$", str(p.get("title") or ""))
     workflow = str(p.get("workflow") or (m.group(1) if m else ""))
     cause = str(p.get("cause") or (m.group(2) if m else ""))
@@ -785,22 +779,28 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
     results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
 
 
-def _with_line(text: str) -> str:
-    """LIT-B1, LIT-B2: the text with no `@` and the visible line first (added when missing)."""
+def _with_line(text: str, confirmation: str | None = None) -> str:
+    """LIT-B1, LIT-B2: the text with no `@` and the visible line first (added when missing). With a confirmation a
+    line already first is replaced by the confirmed one; with none it is kept as it is."""
     text = text.replace("@", "")
-    line = first_line()
-    return text if text.startswith((line, first_line("confirmed"))) else line + "\n" + text
+    line = first_line(confirmation)
+    fixed = (first_line(), first_line("confirmed"))
+    for held in fixed:
+        if text == held or text.startswith(held + "\n"):
+            return line + text[len(held):] if confirmation else text
+    return line + "\n" + text
 
 
-def _current(p: dict[str, Any]) -> dict[str, Any]:
+def _current(p: dict[str, Any], confirmation: str | None = None) -> dict[str, Any]:
     """LIT-B1, LIT-B2, ISS-B1: a create queued before the line, the label and the check on `@` existed is brought to
     them when it is delivered; nothing else of the entry changes."""
     q = dict(p)
     q["title"] = str(p.get("title") or "").replace("@", "")
-    q["body"] = _with_line(str(p.get("body") or ""))
+    q["body"] = _with_line(str(p.get("body") or ""), confirmation)
     q["comment"] = _with_line(str(p.get("comment") or "\n".join(
         ln for ln in str(p.get("body") or "").splitlines()
-        if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")) + "\n\n**Seen again**"))
+        if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")) + "\n\n**Seen again**"),
+        confirmation)
     labels = [str(x) for x in p.get("labels") or []]
     q["labels"] = [*labels, *(x for x in (LOOP_LABEL, MACHINE_LABEL) if x not in labels)]  # ISS-B1: both on every issue
     return q
@@ -814,7 +814,8 @@ def _unmarked(p: Mapping[str, Any]) -> dict[str, Any]:
 def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[dict[str, Any]], now: datetime,
                comments_today: Mapping[tuple[str, int], int] | None,
                listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]],
-               sent_now: dict[tuple[str, int], int], issue_cap: int = 3, counts: dict[str, int] | None = None) -> None:
+               sent_now: dict[tuple[str, int], int], issue_cap: int = 3, counts: dict[str, int] | None = None,
+               confirmation: str | None = None) -> None:
     """ISS-B16 to ISS-B18: one waiting entry, checked before it is sent: dropped when expired; a create becomes a
     comment on the open issue holding its fingerprint or cause line (within the day's bound), is dropped when its
     cause is muted, else is sent as queued while the day's count is under the cap (ICAP-B3) and kept otherwise. A
@@ -826,7 +827,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         results.append({"op": "outbox_dropped", "reason": "expired", "entry_kind": p.get("op"), "repo": repo, **who})
         return
     if p.get("op") == "create":
-        p = _current(p)
+        p = _current(p, confirmation)
         lines = [ln for ln in str(p.get("body") or "").splitlines()
                  if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")]
         if (repo, "open") not in listed:
@@ -871,7 +872,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                         results.append({"op": "bound", "cause_key": key, "repo": repo, "source": int(last["number"]),
                                         "target": int(got.number or 0)})
                     if str(got.issue.get("state") or "") == "open":
-                        _comment_bound(p, got, int(last["number"]), host, outbox, results, comments_today, sent_now)
+                        _comment_bound(p, got, int(last["number"]), host, outbox, results, comments_today, sent_now,
+                                       confirmation)
                         return
                     last = got.issue  # BND-B5: the closed target decides as a closed loop issue does
             if (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
@@ -882,6 +884,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         if today is None or today >= issue_cap:
             _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
             return
+    if confirmation and p.get("op") == "comment":  # LIT-B1: a queued comment sent by hand says so
+        p = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}
     try:
         url = _deliver(host, p)
     except CodeHostError:
@@ -1127,7 +1131,8 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
 
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
-         issue_cap: int = 3, home: Path | None = None, drafts: Drafts | None = None) -> list[dict[str, Any]]:
+         issue_cap: int = 3, home: Path | None = None, drafts: Drafts | None = None,
+         confirmation: str | None = None) -> list[dict[str, Any]]:
     """ICAP-B12: a filing works under one lock for each repository it may create in, kept in the engine's home
     folder (`home`, default the engine's home) and taken in repository order before any read, so the count and the
     creates of a repository are one step and filings on other repositories do not wait. A lock not got within its
@@ -1150,12 +1155,12 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
             except (lock.LockHeld, OSError):
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
         return _file(decisions, host, outbox, listed, dry_run=False, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap)
+                     issue_cap=issue_cap, confirmation=confirmation)
 
 
 def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,
           now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
-          issue_cap: int = 3, drafts: Drafts | None = None) -> list[dict[str, Any]]:
+          issue_cap: int = 3, drafts: Drafts | None = None, confirmation: str | None = None) -> list[dict[str, Any]]:
     """SIL-B2, ISS-B7: the findings of one cause key go to one issue: a comment on the open issue that holds one of
     their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate mutes, completed links a
     possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
@@ -1174,7 +1179,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
     counts: dict[str, int] = {}  # the day's count of each repository, read once and raised by each create sent
     if not dry_run:
         for p in sorted(outbox.take(), key=_queue_order):  # ICAP-B8: oldest queue time first, none last, before new creates
-            _redeliver(p, host, outbox, results, now, comments_today, listed, sent_now, issue_cap, counts)
+            _redeliver(p, host, outbox, results, now, comments_today, listed, sent_now, issue_cap, counts, confirmation)
     groups: dict[tuple[str, str], list[Decision]] = {}
     for d in decisions:
         f = d.candidate.finding

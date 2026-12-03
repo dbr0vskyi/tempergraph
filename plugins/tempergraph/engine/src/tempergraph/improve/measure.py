@@ -14,6 +14,7 @@ from typing import Any
 
 from tempergraph.improve import params
 from tempergraph.improve.codehost import CodeHost
+from tempergraph.improve.loop_text import first_line
 
 QUALITY_DROP = params.value("measure.quality_drop")  # provenance default_no_data (5 points, release 1 default)
 GUARD_COST = params.value("trial.guard_cost")  # PRP-B9: the cost margin of the post-release comparison (15 %)
@@ -112,7 +113,11 @@ def report(cmp: Mapping[str, Any], host: CodeHost, repo: str, issue: int) -> dic
     if cmp["regressed"]:
         host.reopen(repo, issue)
     saved = cmp["saved_per_run"]
-    lines = [f"Measured `{cmp['workflow']}` {a['version']} ({a['runs']} runs) against {b['version']} ({b['runs']} runs).",
+    named = [str(x) for x in (cmp["workflow"], a["version"], b["version"])]
+    name, before, after = (("" if "@" in x else x) for x in named)  # LIT-B2: a value that holds `@` is left out
+    lines = [first_line(),
+             "Measured " + (f"`{name}` " if name else "") + (f"{before} " if before else "") + f"({a['runs']} runs) "
+             + "against " + (f"{after} " if after else "") + f"({b['runs']} runs).",
              f"Cost per run {a['cost_per_run']} -> {b['cost_per_run']}" + (f" (saved {saved})." if saved else "."),
              f"Gate pass rate {a['gate_pass_rate']} -> {b['gate_pass_rate']}; outcome met share "
              f"{a['outcome_met_share']} -> {b['outcome_met_share']}.",

@@ -229,6 +229,81 @@ def test_an_old_create_that_becomes_a_comment_begins_with_the_line(tmp_path: Pat
     assert host2.comments[0]["body"].startswith(LINE + "\n")
 
 
+SENT = "Filed by tempergraph's improvement loop, sent after a confirmation."
+
+
+def _by_hand(tmp_path: Path, entries: list[dict[str, Any]], host: MemoryCodeHost, confirmation: str | None) -> None:
+    box = Outbox.at(tmp_path)
+    for e in entries:
+        box.add(e)
+    filing.file([], host, box, now=NOW, confirmation=confirmation)
+
+
+def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_queued_create(tmp_path: Path) -> None:  # LIT-AC1, AC 2
+    d = decision()
+    host = MemoryCodeHost()
+    queued = create_entry(d)
+    assert queued["body"].startswith(LINE)
+    queued["body"] += "\ncc @someone"
+    _by_hand(tmp_path, [queued], host, "by hand")
+    (issue,) = host.issues
+    assert issue["body"].startswith(SENT + "\n<!-- tempergraph:") and LINE not in issue["body"]
+    assert issue["body"].count("Filed by tempergraph's") == 1 and "@" not in issue["body"]
+
+
+def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_create_that_becomes_a_comment(tmp_path: Path) -> None:
+    # LIT-AC1, AC 2
+    d = decision()
+    host = MemoryCodeHost()
+    open_issue(host, filing.body(d))
+    queued = create_entry(d)
+    queued["comment"] = filing.comment_body([d]) + "\ncc @someone"
+    _by_hand(tmp_path, [queued], host, "by hand")
+    (comment,) = host.comments
+    assert comment["body"].startswith(SENT + "\n") and comment["body"].count("Filed by tempergraph's") == 1
+    assert "@" not in comment["body"] and LINE not in comment["body"]
+
+
+def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_bound_comment(tmp_path: Path) -> None:  # LIT-AC1, AC 2
+    from .test_cause_bindings_outbox import waiting
+
+    host, box, then, _ = waiting(tmp_path, [("person", "Duplicate of #1")])
+    filing.file([], host, box, now=then, confirmation="by hand")
+    texts = [c["body"] for c in host.comments]
+    assert len(texts) == 1 and texts[0].startswith(SENT + "\n") and texts[0].count("Filed by tempergraph's") == 1
+    assert "@" not in texts[0] and texts[0].split("\n")[1].startswith("This comment comes from tempergraph's")
+
+
+def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_queued_comment(tmp_path: Path) -> None:  # LIT-AC1, AC 2
+    host = MemoryCodeHost()
+    open_issue(host, "x")
+    queued_with = {"op": "comment", "repo": REPO, "number": 1, "body": LINE + "\nnote @me"}
+    queued_bare = {"op": "comment", "repo": REPO, "number": 1, "body": "bare note"}
+    _by_hand(tmp_path, [queued_with, queued_bare], host, "by hand")
+    bodies = [c["body"] for c in host.comments]
+    assert len(bodies) == 2
+    assert all(b.startswith(SENT + "\n") and b.count("Filed by tempergraph's") == 1 for b in bodies)
+    assert {b.split("\n", 1)[1].replace("@", "") for b in bodies} == {"note me", "bare note"}
+
+
+def test_with_no_confirmation_an_entry_keeps_its_line_and_one_with_none_gets_it(tmp_path: Path) -> None:
+    # LIT-AC1, AC 2
+    host = MemoryCodeHost()
+    open_issue(host, "x")
+    box = Outbox.at(tmp_path)
+    box.add({"op": "comment", "repo": REPO, "number": 1, "body": LINE + "\nkept"})
+    box.add({"op": "create", "repo": REPO, "title": "t", "body": SENT + "\nconfirmed", "labels": ["tempergraph-loop"],
+             "fingerprint": "zz"})
+    filing.file([], host, box, now=NOW)
+    assert host.comments[0]["body"] == LINE + "\nkept"
+    assert host.issues[-1]["body"] == SENT + "\nconfirmed"  # a run's own filing never rewrites an entry's line
+    bare = create_entry(decision())
+    bare["body"] = "\n".join(bare["body"].split("\n")[1:])
+    host2 = MemoryCodeHost()
+    _by_hand(tmp_path / "bare", [bare], host2, None)
+    assert host2.issues[0]["body"].startswith(LINE + "\n")
+
+
 def test_delivery_changes_nothing_else_of_an_old_entry(tmp_path: Path) -> None:  # LIT-AC1
     d = decision()
     host = MemoryCodeHost()
