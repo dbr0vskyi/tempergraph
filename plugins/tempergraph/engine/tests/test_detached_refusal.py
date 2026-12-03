@@ -3,17 +3,25 @@
 from __future__ import annotations
 
 import dataclasses
+import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.constants import ExitCode
+from tempergraph.contracts import WorktreeDecl
+from tempergraph.durability import carry
 from tempergraph.durability.lock import RunLock, is_held
 from tempergraph.executors.standins import standin
+from tempergraph.run.log import RunLog
 from tempergraph.run.runner import RunOutcome, RunSettings, probe_resume, probe_start, resume, start
-from tempergraph.store.layout import lock_path, state_root_path
+from tempergraph.store.layout import lock_path, run_dir, state_root_path
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
+from .test_carry import World
+from .test_cli import cli
 from .test_migration import paused, renamed
 from .test_run import registry
 from .test_stop_at_pause import paused_on_retries
@@ -26,6 +34,11 @@ AGENT = {"kind": "agent", "confidence": "attested", "call_id": "c-1"}
 def same(probed: RunOutcome | None, real: RunOutcome) -> None:
     assert probed is not None and real.exit_code is ExitCode.USAGE
     assert (probed.exit_code, probed.reason, probed.message) == (real.exit_code, real.reason, real.message)
+
+
+@pytest.fixture
+def world(tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> World:
+    return World(tmp_path, repo, monkeypatch)
 
 
 def reg() -> Any:
@@ -124,3 +137,69 @@ def test_probe_resume_of_a_changed_workflow_DTR_AC3(repo: Path) -> None:  # DTR-
     assert hash_tree(state) == before
     assert probed is not None and probed.reason == "workflow_changed"
     same(probed, resume(renamed(), "T-1", repo, reg(), decision="proceed", settings=NO_SLEEP))
+
+
+# -- the three refusals `_resume` gives from a check that writes (DTR-B4, DTR-AC3) ---------------------------------------
+
+
+def _probed_like_resume(repo: Path, spec: Any, task: str, reason: str, settings: RunSettings = NO_SLEEP) -> None:
+    """The probe gives the refusal `resume` gives, with the state folder byte-identical after it."""
+    state = state_root_path(repo)
+    before = hash_tree(state)
+    probed = probe_resume(spec, task, repo, reg(), decision="proceed", settings=settings)
+    assert hash_tree(state) == before
+    assert probed is not None and probed.reason == reason
+    same(probed, resume(spec, task, repo, reg(), decision="proceed", settings=settings))
+
+
+def test_probe_resume_refuses_a_carry_with_no_remote_and_writes_no_marker_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    paused_on_retries(repo, "T-1")
+    _probed_like_resume(repo, two_step(), "T-1", "carry_no_remote", dataclasses.replace(NO_SLEEP, carry=True))
+    assert not (state_root_path(repo) / "runs" / "demo" / "T-1" / "carry.local.json").exists()
+
+
+def test_probe_resume_refuses_a_carry_behind_the_remote_state_DTR_AC3(world: World) -> None:  # DTR-AC3
+    world.paused_on_a()
+    b = world.on("b")
+    assert cli(b, None, "carry", "pull", "demo", "t1")[0] == 0
+    world.on("a")
+    root_a = state_root_path(world.a)
+    RunLog(run_dir(root_a, "demo", "t1") / "run.jsonl").write("engine_error", scope="test", error="later record")
+    carry.push(root_a, world.a, "demo", "t1", lease=None, machine=world.machine("a"))
+    world.on("b")
+    _probed_like_resume(b, two_step(), "t1", "carry_behind")
+
+
+def test_probe_resume_refuses_another_machines_lease_and_writes_no_lease_DTR_AC3(world: World) -> None:  # DTR-AC3
+    world.paused_on_a()
+    b = world.on("b")
+    assert cli(b, None, "carry", "pull", "demo", "t1")[0] == 0
+    machine_a = world.machine("a")
+    carry.push(state_root_path(world.a), world.a, "demo", "t1", lease=carry.lease_of(machine_a), machine=machine_a)
+    world.on("b")
+    _probed_like_resume(b, two_step(), "t1", "carry_leased")
+    assert world.manifest()["lease"]["machine"] == machine_a  # the probe changed nothing on the remote either
+
+
+def test_probe_resume_of_a_carry_that_is_accepted_writes_no_marker_DTR_AC3(world: World) -> None:  # DTR-AC3
+    world.paused_on_a()
+    b = world.on("b")
+    assert cli(b, None, "carry", "pull", "demo", "t1")[0] == 0
+    state = state_root_path(b)
+    before = hash_tree(state)
+    assert probe_resume(two_step(), "t1", b, reg(), decision="proceed", settings=NO_SLEEP) is None
+    assert hash_tree(state) == before
+    assert world.manifest()["lease"] is None
+
+
+def test_probe_resume_refuses_a_worktree_to_attach_whose_setup_has_no_runner_DTR_AC3(repo: Path) -> None:  # DTR-AC3
+    paused_on_retries(repo, "T-1")
+    listed = subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=repo, check=True, capture_output=True,
+                            text=True).stdout.splitlines()
+    path = next(Path(ln.split(" ", 1)[1]) for ln in listed if ln.startswith("worktree ") and Path(ln[9:]) != repo)
+    subprocess.run(["git", "worktree", "remove", "--force", "--force", str(path)], cwd=repo, check=True, capture_output=True)
+    spec = dataclasses.replace(two_step(), worktree=WorktreeDecl(setup=(("make", "setup"),)))
+    probed = probe_resume(spec, "T-1", repo, reg(), decision="retry", settings=NO_SLEEP)
+    assert not path.exists()  # the probe attached nothing
+    assert probed is not None and probed.reason == "bootstrap_failed"
+    _probed_like_resume(repo, spec, "T-1", "bootstrap_failed")

@@ -525,9 +525,17 @@ def take_pause_mark(path: Path) -> dict[str, Any] | None:
 
 def attach_workspace(rec: WorkspaceRecord, thread: str, decl: WorktreeDecl | None, state_root: Path,
                      run_command: RunCommand | None = None, *,
-                     marked: Mapping[str, Any] | None = None) -> WorkspaceRecord:
+                     marked: Mapping[str, Any] | None = None, probe: bool = False) -> WorkspaceRecord:
     """On resume: reuse the worktree, or re-attach one to the run's branch (WSP-B1). With `marked`, the head and
-    status the paused segment left are what the worktree is compared with (WTR-B28)."""
+    status the paused segment left are what the worktree is compared with (WTR-B28).
+
+    With `probe` it raises the refusals that need no write (a worktree to re-attach whose setup commands have no
+    runner) and attaches, copies and removes nothing (DTR-B4)."""
+    if probe:
+        if rec.mode != "in_place" and not (Path(rec.path).exists() and branch(Path(rec.path)) == rec.branch) \
+                and (decl or WorktreeDecl()).setup and run_command is None:
+            raise WorkspaceRefused("bootstrap_failed", "setup commands need the command runner")
+        return rec
     if rec.mode == "in_place":
         rec.action = "reused"
         return rec

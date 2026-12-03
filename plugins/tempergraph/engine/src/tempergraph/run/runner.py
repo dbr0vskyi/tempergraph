@@ -1262,33 +1262,37 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             first_input, before = None, _human_update(spec, unit, values, d, human_payload)
             reason = str(((values.get("run") or {}).get("stopped") or {}).get("reason") or "")
             touch = (unit, "stopped", reason)
-        if probe:  # every refusal that needs no write is behind us
-            return None
         carry_warnings: list[str] = []
-        if settings.carry and not carrymod.is_on(root, spec.name, task_id):
+        carry_new = bool(settings.carry) and not carrymod.is_on(root, spec.name, task_id)
+        if carry_new:
             try:
-                carrymod.set_marker(root, spec.name, task_id, on=True, remote=carrymod.remote_of(root.parent),
-                                    state="on")
+                remote = carrymod.remote_of(root.parent)  # the refusal; the marker is written only outside a probe
+                if not probe:
+                    carrymod.set_marker(root, spec.name, task_id, on=True, remote=remote, state="on")
             except carrymod.CarryRefused as exc:
                 return _refuse(exc.code, str(exc), tid=tid)
         ws = values.get("workspace") or {}
-        if carrymod.is_on(root, spec.name, task_id):  # CAR-B9, CAR-B4: the lease, before the first attempt
+        if carrymod.is_on(root, spec.name, task_id) or (probe and carry_new):  # CAR-B9, CAR-B4: the lease
             try:
                 carry_warnings = carrymod.before_resume(
                     root, root.parent, spec.name, task_id, workflow_version=_content_version(declared),
-                    machine=join_keys(root, settings)["machine"])
+                    machine=join_keys(root, settings)["machine"], probe=probe)
             except carrymod.CarryRefused as exc:
                 return _refuse(exc.code, str(exc), tid=tid)
-            ws = carrymod.relocate(root, root.parent, spec.name, task_id, ws) if ws else ws
+            if not probe:
+                ws = carrymod.relocate(root, root.parent, spec.name, task_id, ws) if ws else ws
         if ws:
             try:
-                rec = attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root,
-                                       marked=take_pause_mark(pause_mark_file(root, spec.name, task_id)))
+                rec = attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root, probe=True) if probe \
+                    else attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root,
+                                          marked=take_pause_mark(pause_mark_file(root, spec.name, task_id)))
             except WorkspaceRefused as exc:
                 return _refuse(exc.word, str(exc), tid=tid)
             ws_update = rec.to_json()
         else:
             ws_update = None
+        if probe:  # every refusal is behind us; nothing was written
+            return None
         prior = before
         if touch is not None and d is not None:
             intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision=row_decision)
