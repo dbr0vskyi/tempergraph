@@ -22,12 +22,12 @@
   - A2: an `engine_error` finding that gets an error class keeps its cause key and fingerprint. If wrong: open issues stop matching and the fingerprint spec changes.
   - A3: a finding made before 2026-12-03 without `failed` shows "not recorded". If wrong: a backfill from check records is needed.
   - A4: "not recorded" is a fixed word, the same wherever a fact is missing. If wrong: the wording differs per field and the criteria name each.
-  - A5: no accepted decision record or architectural spec is contradicted (the task's proposed design says none is). If wrong: the run stops for the owner.
+  - A5: no accepted decision record or architectural spec is contradicted (the task's proposed design says none is; the capability list marks no spec `Kind: architecture`). If wrong: the run stops for the owner.
 
 ## Existing documents
 
 - `plugins/tempergraph/docs/specs/loop-issues.spec.md`: body sections (ISS-B2), environment and run (ISS-B8, ISS-B11), run-log excerpt with no free text, last 40 lines (ISS-B10, ISS-AC10), segment (ISS-B14), what answered the pause (ISS-B15), what was answered (ISS-B19). States no `failed`, error class, item or statuses in the body and takes the last 40 lines only.
-- `plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md`: a finding holds the ids of what failed (FFD-B20, FFD-AC21 in the task's reading), a finding files only when it names a failing thing (FFD-B17). The failing-thing list names no engine-error class.
+- `plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md`: a finding holds the ids of what failed (FFD-B20), a finding files only when it names a failing thing (FFD-B17). The failing-thing list names no engine-error class.
 - `plugins/tempergraph/docs/specs/friction-causes.spec.md`: the causes of findings; it states no error class for an engine error.
 - `plugins/tempergraph/docs/specs/loop-issue-text.spec.md`: first line, no `@`, a cause detail that is not an id is not shown (LIT-B1 to LIT-B3).
 - `plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: the check record names the criteria that failed (CHK-B26).
@@ -41,7 +41,7 @@
 - U4 failures: what is shown when a fact is missing ("shown as not recorded"): one fixed word or a per-field form, in the body and in the comment? Shapes the wording of the behaviours. Route: docs
 - U5 limits: how do the shown ids stay bounded (at most 20 failed ids exist; what of statuses, which hold one pair per criterion) in the body and in a comment with a size limit? Shapes ISS-B10 and the comment's size. Route: code
 - U6 existing behaviour: ISS-B10 and ISS-AC10 say "the last 40 lines" and a unit's own records only; criterion 3 changes the choice of lines. Which of the existing scenarios (55 records, last 40, 16 left out) remain true? Shapes a rewrite of ISS-B10. Route: docs
-- U7 limits: the specs have byte budgets and `loop-issues.spec.md` has little room; does the new behaviour go there or in a new capability spec? Shapes where behaviours are written. Route: plan
+- U7 limits: the specs have byte budgets and `loop-issues.spec.md` has little room; does the new behaviour go there or in a new capability spec? Shapes where behaviours are written. Route: docs
 - U8 terms: "the item" of a mapped unit: which field names it and in what form does a line show it? Detail of the line. Route: plan
 
 ## Gaps
