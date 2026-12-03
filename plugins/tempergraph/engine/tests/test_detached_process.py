@@ -51,7 +51,7 @@ def test_finished_run_is_kept_and_readable_DTR_AC6(repo: Path, monkeypatch: pyte
     code, _ = process(repo, happy(), "run", run_words(), monkeypatch=monkeypatch)
     assert code == 0
     text = log_of(repo)
-    assert "demo/T-1" in text and "next:" in text
+    assert "demo/T-1" in text and "finished" in text
     code, out, _ = cli(repo, None, "logs", "demo/T-1", "--kind", "process")
     assert code == 0 and "demo/T-1" in str(out)
 
@@ -74,8 +74,9 @@ def test_a_second_process_adds_after_the_first_and_a_stop_is_kept_DTR_AC6(  # DT
     code, _ = process(repo, pausing(), "run", run_words(), monkeypatch=monkeypatch)
     assert code == 3
     first = log_of(repo)
-    code, _ = process(repo, None, "resume", ["demo", "T-1", "--decision", "stop"], monkeypatch=monkeypatch)
-    assert code == 4
+    code, _ = process(repo, pausing(), "resume", ["demo", "T-1", "--decision", "stop", "--reason", "request"],
+                      monkeypatch=monkeypatch)
+    assert code == 4, log_of(repo)
     both = log_of(repo)
     assert both.startswith(first) and len(both) > len(first)
     assert "demo/T-1" in both[len(first):]

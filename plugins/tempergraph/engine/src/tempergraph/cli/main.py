@@ -1352,12 +1352,15 @@ def _improve() -> Any:
 def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, registry: Registry | None = None,
          cwd: Path | None = None, out: IO[str] | None = None, err: IO[str] | None = None,
          run_settings: Callable[..., Any] | None = None, signals: tuple[Mapping[str, str], bool] | None = None,
-         hand_over: Callable[[Path, list[str]], int] | None = None) -> int:
+         hand_over: Callable[[Path, list[str]], int] | None = None,
+         caller_block: dict[str, Any] | None = None) -> int:
     out, err = out or sys.stdout, err or sys.stderr
     root_before = os.environ.get(ROOT_VAR)
     try:
         given = tuple(argv if argv is not None else sys.argv[1:])
         a = _parse(list(given))
+        if caller_block is not None:  # the detached process gives the ticket's caller block (`Env.caller` returns it as is)
+            a.caller_block = caller_block
         if a.state_root:  # read by `state_root_path` outside git; inside a repository it changes nothing
             declared = Path(a.state_root).expanduser()
             os.environ[ROOT_VAR] = str((declared if declared.is_absolute() else (cwd or Path.cwd()) / declared).resolve())
