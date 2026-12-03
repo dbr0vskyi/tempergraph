@@ -1,13 +1,26 @@
 # Order of the next runs
 
-## State on 2026-12-03, afternoon (this section holds where the ones below differ)
+## State on 2026-12-03, evening (this section holds where the ones below differ)
 
-- Owner decisions of 2026-12-03 (hand-over, "Decided 2026-12-03"): D1 engine 0.10.0 dated 2026-12-03; D2 reports keep the machine id, the thread id and the kernel string everywhere; D3 a report may hold ids and numbers and a cause sentence, the sentence behind a deny-scan that fails closed; D4 filing enabled now, no graded sample first; D5 the notice at every upstream report, never blocking. `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface`.
-- Landed since the morning: `f8`, `f-lens-end-commit`, and on `55c76ae7` the removal of temperspec's declared dry run. Trunk `ae7a3bb1`, pushed; stage 8 pull request #327 marked ready, the owner merges it on 2026-12-03. After the merge: rebuild the trunk on `main`, restore `batch-queue/`, update the installed engine once no run is live.
-- Live: `fbody` (code gate), `d1` (running), `o3` (paused). Code and outcome gates run one run at a time on this machine (two suites ended each other twice on 2026-12-03).
-- The first filing test is no longer a gate: review the first 10 live loop issues and grade them. The requests `f1a`, `f1b`, `f2a`, `f2b`, `f5`, `f4b` and `f-body` are brought to D2 to D5.
-- Order now: `fbody` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f1b-notice-and-listing` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria`, then as below.
-- The operator shim `gh` no longer holds `gh api` writes since 2026-12-03 (the pull-request block stays); held outbox files are never restored.
+- Stage 8 is merged: the owner merged #327 on 2026-12-03 (`main` `729263d1`; engine 0.10.0 and `temperspec-tgraph` 0.7.0 tagged). Loop filing is live for every temperspec run since the merge.
+- Trunk `dbr0vskyi/trunk` at `0edacbc2`, pushed: `main` plus the stage 9 landings `d1` (#363), `fbody` (#210 slice 2) and `o3` (#321), plus `batch-queue/`. Engine 0.11.0, unreleased (`E0.11.0-1` to `E0.11.0-3`); `temperspec-tgraph` 0.7.0. Installed engine 0.11.0, digest `6ba5cde7a1c2`. Stage 9 pull request #385, draft.
+- Live: `temperspec/f1b` (#367 part), started with `tempergraph run ... --detach`.
+- Owner decisions of 2026-12-03: hand-over, "Decided 2026-12-03" (D1 to D7). Open ones: hand-over, "Open owner decisions (2026-12-03, evening)".
+
+Order: `f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `i325` → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → the rest as before: `i210b-report-fields` → `i208b-loop-switches` → `i303` → `i301a` → `i301b` (to draft) → `i283` → `i228a` → `i83b`, `i83c` → `r6-lane-setting`, `r4-code-mode`, `r2-quick-limits`, `r5-quick-escalation` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the P1 queue, not drafted as requests: #355 (`d1` has merged), #356, #357, #358; after the measure of `i134` (10 runs): `i134j-judge-retry`; parked: `r1-discovery` (#316), `i134a`, `i134b`.
+
+| Request | Issue | State | Criteria | Must not run beside |
+|---|---|---|---|---|
+| `f1b-notice-and-listing.md` | #367, slice 2 | live since 2026-12-03 (trunk `0edacbc2`) | 4 | `cli/improve.py`, `improve/child.py`: `f5`, `f4b`, `f2b`, `i301b`, `i295b`, `i296`, `i256` |
+| `i325.md` | #325 | ready (drafted 2026-12-03) | 4 | a request that edits the package's `checks.py`, `discovery.spec.md` or `judges/discovery.md`: `i307b`, `i134j`, `r3-suite-reuse`, `i83b`, `i83c`, `i203b`, `r2`, `r4`, `r5`, `r6`; may run beside an engine-only run |
+
+Rules of the day:
+
+- Runs are started with `tempergraph run ... --detach`; `launch.sh` is kept only for a resume until `resume --detach` has been used once, then deleted.
+- Code and outcome gates run one run at a time on this machine.
+- Nothing lands on the trunk while a stage pull request waits for the owner's merge: land on a side branch. Fetch `main` before each landing.
+- After each landing: review and grade the loop issues the run filed (the first 10 live loop issues by the owner's bar: actionable / duplicate / vague / misleading / noise) and clean up what should not have been filed.
+- Landed and no longer in the order: `d1`, `fbody`, `o3`, and before them `f8`, `f-lens-end-commit`, `f-rule`, `i196c-0`, `f4a`. Follow-ups filed on 2026-12-03: #386 (a package test calls `python` from PATH), #387 (`launch_failed` while the process lives; ticket copies after a kill), #388 (a refused `resume --carry` at a breakpoint deletes `breakpoint.json`); evidence on #287 (suggested first among the to-draft requests: it put a wrong value in `d1`'s record), #360, #325, #373, #189.
 
 ## State on 2026-12-03, morning
 

@@ -1,4 +1,4 @@
-# Hand-over: state on 2026-12-03, afternoon (read this section first; where it differs from the sections below, this one holds)
+# Hand-over: state on 2026-12-03, evening (read this section first; where it differs from the sections below, this one holds)
 
 ## Decided 2026-12-03
 
@@ -6,35 +6,62 @@ The owner's words in substance; each is recorded as a comment "Owner decision of
 
 | Decision | Where |
 |---|---|
-| D1. Release date of engine 0.10.0: the orchestrator picks it; 2026-12-03, the day of the merge | `site/blog/releases.json` on the trunk (`a0689304`) |
+| D1. Release date of engine 0.10.0: the orchestrator picks it; 2026-12-03, the day of the merge | `site/blog/releases.json` (`a0689304`, on `main` with #327) |
 | D2. Loop reports keep the machine id, the thread id and the kernel string everywhere, also outside the run's own repository ("keep everywhere") | #367 (open decision (i) answered with (c)); `f1a-safe-form-and-modes.md` |
 | D3. A report may publish both: ids and numbers with the failed ids, and a cause sentence ("both"). The publish check then covers free text: the sentence passes a deny-scan (home paths, user and host names, e-mail, token shapes, mentions) that fails closed, and the privacy guarantee for the sentence rests on that scan | #368 (open decision (ii) answered), #210; `f2a-publish-check.md`, `f2b-gate-judge-and-criteria.md`, `f-body-dropped-facts.md` |
-| D4. Filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data, I would enable it with accepting that we might have more clean up for issues, but people are start trying it we SHOULD ALREADY have it" | #369, #208, #277; trunk `55c76ae7` (temperspec declares no `loop_dry_run`; change note `E0.7.0-4`); `f5-review-mode.md`, `f4b-report-grades.md` |
-| D5. The notice that a report is filed from the user's own account is shown every time and never blocks ("notice every time, non blocking always") | #367; `f1b-notice-and-listing.md` |
-| `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | thread `temperspec/d1`, running again |
+| D4. Filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data, I would enable it with accepting that we might have more clean up for issues, but people are start trying it we SHOULD ALREADY have it" | #369, #208, #277; `55c76ae7` (temperspec declares no `loop_dry_run`; change note `E0.7.0-4`); live for every temperspec run since the merge of #327; `f5-review-mode.md`, `f4b-report-grades.md` |
+| D5. The notice that a report is filed from the user's own account is shown every time and never blocks ("notice every time, non blocking always") | #367; `f1b-notice-and-listing.md` (live) |
+| D6. `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | landed, merge `9f86b2ca`; the run had written `page` (the defaults), fixed in `f7dfe12d` (#287) |
+| D7. Stage 8 is merged: the owner merged pull request #327 on 2026-12-03 | `main` `729263d1`; tags for engine 0.10.0 and `temperspec-tgraph` 0.7.0 |
 
 Earlier (2026-12-02): loop reporting is on by default for every project and caller, modes on, review and off, agents may report and confirm.
 
-To put to the owner before `f1a` and `f2a` start (stated, not resolved): D3 meets SEC-B9 and ISS-B10 (an issue body holds only names, counts, hashes and words from fixed lists) and the record `one-loop-issue-per-cause-read-from-the-label-list` (a body value that is not an id, enum, number, version or model name is left out); D2 publishes the thread id, a name the user chooses, where the record `improvement-data-is-a-requirement-on-the-run-store` (status `proposed`) says a record that leaves a machine is keyed by pseudonymous ids and digests; D4 enables filing before the check of #368 and the notice of #367 exist, which #367 named as the condition of default-on for other people's projects.
-
 ## State
 
-- Trunk `dbr0vskyi/trunk` at `ae7a3bb1`, pushed. Since `d3861670`: `55c76ae7` (the declared dry run removed, README section "What a run files", `tests/test_loop_filing.py`), `f115e5f6` (stamps of the three packages), `a0689304` (engine 0.10.0 dated 2026-12-03), `ae7a3bb1` (`batch-queue/` removed). `main` at `c446e96b`, already merged in.
-- Stage 8 pull request #327: marked ready on 2026-12-03, body rewritten; the owner merges it on 2026-12-03. Its Pages `build` check passed at `ae7a3bb1`. The full engine suite and the package suite were NOT run locally at `ae7a3bb1` (`fbody` held the machine at its code gate for the 40 minutes waited); the pull request's `suite` jobs are the full run. Read their result first.
-- After the owner's merge: rebuild the trunk on `main`, restore `batch-queue/` on it, and update the installed engine (`tempergraph update`) once no run is live. Until then the installed engine is `0.10.0-e406c87a9b47` and the three live threads run on it.
-- Live: `temperspec/fbody` (#210 slice 2, at its code gate), `temperspec/d1` (running after the owner's answers), `temperspec/o3` (paused). None is in #327.
-- Filing is live for temperspec once a run uses the trunk's package (a run started with the installed package of before `55c76ae7` still holds its declared dry run). What a run files, where, under which cap and how to turn it off: README of `plugins/temperspec-tgraph`, section "What a run files". The outbox of this repository was empty on 2026-12-03. Read-only replay of the decision function over this repository's recorded findings (59 threads, trunk source, no model call): the causes that meet the filing rule are `answer_overrode:check`, `judge_blocked:<criterion id>` for 10 criterion ids, `retry_same_failure`, `check_fail:code` and `unknown_tool_name:Monitor` (side `executor:claude`); new issues are bounded by `loop_issue_cap` (3 a day).
-- The first filing test is no longer a gate. In its place: review the first 10 live loop issues and grade them (by hand on the issues until `f4b` lands).
+- `main` at `729263d1`: stage 8 (#327) merged by the owner on 2026-12-03. CI tagged engine 0.10.0 and `temperspec-tgraph` 0.7.0. Loop filing is live for every temperspec run since this merge.
+- Trunk `dbr0vskyi/trunk` at `0edacbc2`, pushed: `main` plus the stage 9 landings `d1` (#363, merge `9f86b2ca`), `fbody` (#210 slice 2, merge `20cc0a04`), `o3` (#321, merge `4314940f`), plus the restored `batch-queue/`. Engine 0.11.0, unreleased (notes `E0.11.0-1` to `E0.11.0-3`); `temperspec-tgraph` 0.7.0 (released).
+- Stage 9 pull request: #385, draft. Its Pages check is red until engine 0.11.0 has a date in `site/blog/releases.json` (added when the merge is prepared; the date is the owner's). `batch-queue/` is removed before the merge.
+- Installed: engine 0.11.0, digest `6ba5cde7a1c2`. The plugins in Claude Code are at 0.10.0 / 0.7.0 / 0.4.1 and take effect in a new session.
+- Live: `temperspec/f1b` (#367 part: the notice and the listing verb), started with the engine's own `tempergraph run ... --detach` (its first use; it worked).
+- Released on 2026-12-03: #363 (free; #355 builds on the record), #210 (queued; `i210b` remains), #321 (free). The worktrees of `d1`, `fbody` and `o3` are pruned; the side worktree and branch `stage9` are removed; stats published (201 rows).
+- Suites on the stage 9 branch: engine 4,893 passed, 1 failed (#386: a package test calls `python` from PATH; it fails on the trunk too and passes with the engine's environment first on PATH); package 1,214 passed.
+- Loop against landing review, 2026-12-03: these are the first runs where the artifact review ran (#373). `fbody` 47 observations, artifact review 1 finding; `d1` 16 and 3; `o3` 54 and 4. On `o3` the artifact review found 2 of the 3 defects the landing review fixed (the JSON on standard error, the secret split in two parts) and missed the forged caller in a ticket.
+- Operator answers: `o3` 8 (3 pauses with `ts-phs-scope` PARTIAL as the only blocker after a ruling had allowed the files, #360); `d1` 4 (the owner's two, the form check of #325, an outcome judge that could not diff); `fbody` 2 (both: the suite ended at its time limit while another run's suite ran, #189).
+
+## Left from the stage 9 landings
+
+- `d1`: the package check gives four findings of #325 on the older record (no test fails); request `i325` is drafted.
+- `fbody`: the id pattern is defined three times; `statuses_left_out` is miscounted at `improve/issue_context.py:88`; `answer_overrode:check` with the operator's word `environment` still files (owner decision open).
+- `o3`: `launch_failed` after 120 s while the process lives, and ticket file copies left after a kill (#387); the guide is not updated; `resume --detach` has no use on a real run yet. Older: a refused foreground `resume --carry` at a breakpoint deletes `breakpoint.json` (#388).
+- #287 (a session in worktree mode cannot read the run's answers file and takes the defaults) is now a correctness defect: it put a wrong value in `d1`'s record. Until it is fixed, compare the hand-off with the answers at every landing of a run that had an `ask` pause.
 
 ## Rules added 2026-12-03
 
-- Code and outcome gates run one run at a time on this machine: two suites ended each other twice on 2026-12-03. Do not start the full engine suite, or anything with parallel test workers, while a run is at its code or outcome gate; single test files with `-n 0` are fine.
+- Runs are started with `tempergraph run ... --detach`. `launch.sh` is kept only for a resume, until `resume --detach` has been used once on a real run; then it is deleted.
+- Code and outcome gates run one run at a time on this machine: two suites ended each other twice on 2026-12-03. Hold the other run before those gates. Do not start the full engine suite, or anything with parallel test workers, while a run is at its code or outcome gate; single test files with `-n 0` are fine.
+- Nothing lands on the trunk while a stage pull request waits for the owner's merge: land on a side branch and merge it into the trunk after.
+- Fetch `main` before each landing.
+- After each landing: review and grade the loop issues the run filed, and clean up what should not have been filed. The first 10 live loop issues are graded by the owner's bar: actionable / duplicate / vague / misleading / noise.
 - The operator shim `gh` in the tools folder no longer holds `gh api` writes since 2026-12-03; its pull-request block stays. Held outbox files (`filing-outbox.held-*.jsonl` in the tools folder) are never restored, sent or cleared.
-- Do not date an engine version in `site/blog/releases.json` before the owner names the release; 0.10.0 is dated (D1).
+- Do not date an engine version in `site/blog/releases.json` before the owner names the release.
 
 ## Order
 
-`fbody` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f1b-notice-and-listing` (raised by D4 and D5: reports already go out with no notice) → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria`, with a small request in the second slot where files allow; `d1` and `o3` as they stand.
+`f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `i325` (drafted from #325: an older accepted record must not fail the form check when a run adds a pointer) → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → the rest as in "Queue order" below.
+
+## Open owner decisions (2026-12-03, evening; the table further below holds for the rows not named here)
+
+| Decision | Recommendation | Blocks |
+|---|---|---|
+| DTR-B11, new at the merge of `o3` (`bd6124f3`): a detached process refuses a ticket whose caller facts its own environment contradicts (`caller_conflict`). Is that the rule wanted | keep it: without it a hand-written ticket records an agent's decision as a person's | #321, #385 |
+| `answer_overrode:check` with the operator's word `environment`: files today, because the cause comes from the check record's `environmental` flag | it does not file | #210, #372 |
+| The wording and the label of the first line of a loop report (the defaults of the run's owner questions are in use) | keep the defaults until the owner words them | #371 |
+| Friction judge, two parts left: every final exit or only paused segments; who marks a filed finding actionable or noise | none stated; proposed when `i301b` is drafted | `i301b` (to draft) |
+| Issue hygiene closes: #173, #271, #281 | close each as completed (reasons in the table below) | issue hygiene |
+| Executor track: #35, #37, #107 | prepared answers exist; the owner posts them himself | the executor track |
+| Records the 2026-12-03 decisions contradict; each needs a superseding record when its request is built (an accepted record is never rewritten). Ids only (D3): SEC-B9, ISS-B10 and the record `one-loop-issue-per-cause-read-from-the-label-list`. The thread id (D2): the proposed record `improvement-data-is-a-requirement-on-the-run-store`. Also `own-observability-first-export-deferred` | a superseding record in the same change as the request (`f1a`, `f2a`); the owner reads each before its run starts | `f1a`, `f2a` |
+
+Answered and no longer open: the date of engine 0.10.0 (D1), loop reports (i), (ii) and (iii) (D2, D3, D5), the `d1` replacement (D6).
 
 # Hand-over: state on 2026-12-03, morning (superseded by the section above where they differ)
 
