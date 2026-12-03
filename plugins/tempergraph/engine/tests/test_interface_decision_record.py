@@ -83,23 +83,23 @@ def test_ac3_the_provenance_spec_states_the_interface_case_and_claims_no_missing
     assert "PRV-B23" not in spec and "PRV-AC7" not in spec
 
     b14 = _behaviour(spec, "PRV-B14")
-    assert "`relay: page`" in b14 and "`decided_by: person`" in b14 and RECORD in b14
+    assert "`relay: interface`" in b14 and "`decided_by: person`" in b14 and RECORD in b14
     scenarios = re.findall(r"^- GIVEN ", b14, re.M)
     assert 2 <= len(scenarios) <= 3
-    assert any("`agent`" in s and "`relay: page`" in s for s in b14.splitlines() if s.startswith("- GIVEN "))
+    assert any("`agent`" in s and "`relay: interface`" in s for s in b14.splitlines() if s.startswith("- GIVEN "))
 
     b16 = _behaviour(spec, "PRV-B16")
-    assert re.search(r"`none`,? (and )?`page`", b16)
+    assert re.search(r"`none`,? (and )?`interface`", b16)
     assert "`claimed`" in _behaviour(spec, "PRV-B4")
 
     criteria = _section(spec, "Acceptance criteria")
-    assert "page" not in criteria
+    assert "`interface`" not in criteria and "page" not in criteria
     ac1 = next(line for line in criteria.splitlines() if line.startswith("- PRV-AC1 "))
     assert "every relay case of PRV-B4" in ac1
 
     questions = _section(spec, "Open questions")
     bullet = next(line for line in questions.splitlines() if "#355" in line)
-    assert "`relay: page`" in bullet and "no decision is recorded" in bullet
+    assert "`relay: interface`" in bullet and "no decision is recorded" in bullet
 
     overview = _read("specs/overview.spec.md")
     assert re.search(r"OVR-B8.*?only from a person", overview, re.S)
