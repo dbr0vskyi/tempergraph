@@ -23,8 +23,10 @@ from typing import Any
 
 from tempergraph.improve import bindings, causes, params, prebinding
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
+from tempergraph.improve.loop_text import first_line, place_line
 
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
+MACHINE_LABEL = "machine-filed"  # ISS-B1: every new issue carries it beside `tempergraph-loop`
 DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue_labels`
 COUNT_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure"})
 NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing"})  # FFD-B17: the detail names the failing thing
@@ -297,13 +299,42 @@ def _judged(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, A
     return Decision(action="record", reason="below_count", candidate=c, counted=counts)
 
 
+REDACTED = "redacted"  # LIT-B3: the word shown for a cause detail that holds `@` or is no id
+
+
+def _noat(v: Any) -> str:
+    """LIT-B2: the value as text, or "" (left out) when it holds `@`."""
+    text = "" if v is None else str(v)
+    return "" if "@" in text else text
+
+
+def _cause_shown(cause: Any) -> str:
+    """LIT-B3: the cause as a title, summary or comment shows it: `<code>:redacted` when the detail holds `@` or is
+    no id; a cause with no `:` as it is. The fingerprint and the cause key read the cause as it is."""
+    text = "" if cause is None else str(cause)
+    code, sep, detail = text.partition(":")
+    if not sep:
+        return _noat(text)
+    if "@" in code:
+        return ""
+    return f"{code}:{detail if _ANSWERED_ID.match(detail) else REDACTED}"
+
+
 def title(f: Mapping[str, Any]) -> str:
-    """ISS-B7: the cause, not the unit: the issue holds the cause at every unit, listed in its body."""
-    return f"[loop] {f.get('workflow')}: {f.get('cause')}"[:200]
+    """ISS-B7: the cause, not the unit: the issue holds the cause at every unit, listed in its body. LIT-B2, LIT-B3:
+    a workflow name that holds `@` is left out and the cause detail is shown as the checked cause."""
+    workflow = _noat(f.get("workflow"))
+    return (f"[loop] {workflow}: {_cause_shown(f.get('cause'))}" if workflow
+            else f"[loop] {_cause_shown(f.get('cause'))}")[:200]
 
 
 def _unit(f: Mapping[str, Any]) -> str:
-    return f"{f['child']}/{f.get('unit') or '-'}" if f.get("child") else str(f.get("unit") or "-")
+    """The finding's unit as the loop writes it; "" (left out) when it holds `@`."""
+    return _noat(f"{f['child']}/{f.get('unit') or '-'}" if f.get("child") else str(f.get("unit") or "-"))
+
+
+def _units(ds: Sequence[Decision]) -> list[str]:
+    return [u for u in dict.fromkeys(_unit(x.candidate.finding) for x in ds) if u]
 
 
 def _context(ds: Sequence[Decision]) -> dict[str, Any]:
@@ -336,11 +367,11 @@ RUN_NAMES = (("thread", "Run"), ("started", "Segment started (UTC)"), ("exit_cod
 
 def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> list[str]:
     env = dict(ctx.get("environment") or {})
-    if f.get("workflow_version"):  # the finding's own workflow: a sub-workflow child's version, not its parent's
+    if _noat(f.get("workflow_version")):  # the finding's own workflow: a sub-workflow child's version, not its parent's
         if f.get("child") and env.get("workflow_version") not in (None, f["workflow_version"]):
             env["parent_version"] = env["workflow_version"]
         env["workflow_version"] = f["workflow_version"]
-    if f.get("executor_version"):
+    if _noat(f.get("executor_version")):
         env["executor_cli"] = sorted({*(env.get("executor_cli") or []), str(f["executor_version"])})
     return [f"- {name}: {_fmt(env[k])}" for k, name in ENV_NAMES if env.get(k) not in (None, "", [])]
 
@@ -353,9 +384,9 @@ def _run_rows(ctx: Mapping[str, Any]) -> list[str]:
 def _steps(ds: Sequence[Decision]) -> list[str]:
     """ISS-B8: what a person runs, on the machine that made the run, to see and repeat it."""
     f = ds[0].candidate.finding
-    thread = str(f.get("thread") or "")
-    wf = str(f.get("parent") or f.get("workflow") or "")
-    unit = str(f.get("unit") or "")
+    thread = _noat(f.get("thread") or "")
+    wf = _noat(f.get("parent") or f.get("workflow") or "")
+    unit = _noat(f.get("unit") or "")
     rows = ["On the machine that ran it (machine id above), in the repository the run worked in:", "",
             f"1. `tempergraph status {thread} --detail" + (f" --unit {unit}`" if unit else "`") + ": the run and the unit.",
             f"2. `tempergraph logs {thread} --kind run`: the run log the excerpt below comes from; "
@@ -378,16 +409,20 @@ def _log_rows(ctx: Mapping[str, Any]) -> list[str]:
 def _summary(ds: Sequence[Decision], regression_of: int | None) -> list[str]:
     d = ds[0]
     f = d.candidate.finding
-    units = list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))
-    summary = [f"**Cause** `{f.get('cause')}` ({f.get('class')}, side `{f.get('side')}`), lens {d.candidate.lens}.",
-               f"**Workflow** `{f.get('workflow')}`; " + ("unit " if len(units) == 1 else "units ")
+    units = _units(ds)
+    workflow = _noat(f.get("workflow"))
+    side = _noat(f.get("side"))
+    summary = [f"**Cause** `{_cause_shown(f.get('cause'))}` ({_noat(f.get('class'))}, side `{side}`), "
+               f"lens {d.candidate.lens}.",
+               (f"**Workflow** `{workflow}`; " if workflow else "") + ("unit " if len(units) == 1 else "units ")
                + ", ".join(f"`{u}`" for u in units) + "."]
     for x in ds:
         category = str(x.candidate.finding.get("review") or "").removeprefix("review:")
-        if category and category in x.candidate.review_categories:  # SRV-B7: the category code only, never a note
+        if category and category in x.candidate.review_categories and _unit(x.candidate.finding) \
+                and "@" not in category:  # SRV-B7: the category code only, never a note
             summary.append(f"A session review kept `review:{category}` on unit `{_unit(x.candidate.finding)}` "
                            "in this run.")
-    if f.get("child") and f.get("parent"):  # SWF-B9
+    if _noat(f.get("child")) and _noat(f.get("parent")):  # SWF-B9
         summary.append(f"**Parent** `{f.get('parent')}` ran this workflow as its sub-workflow unit `{f.get('child')}`.")
     if regression_of is not None:
         summary.append(f"Possible regression of #{int(regression_of)}: that issue was closed as completed and this "
@@ -399,14 +434,15 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
     rows = []
     for x in ds:
         f = x.candidate.finding
-        row = f"- `{_unit(f)}`: count {f.get('count')}, fingerprint `{f.get('fingerprint')}`"
+        unit = _unit(f)
+        row = (f"- `{unit}`: " if unit else "- ") + f"count {f.get('count')}, fingerprint `{f.get('fingerprint')}`"
         if x.counts:
             row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(x.counts.items()))
         rows.append(row + ".")
     return rows
 
 
-_ANSWERED_ID = re.compile(r"^[A-Za-z0-9_.:@+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
+_ANSWERED_ID = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # ISS-B10: an id, enum or number, never free text
 
 
 def _counts(v: Any) -> str:
@@ -435,7 +471,8 @@ def _answered(ds: Sequence[Decision]) -> list[str]:
             parts.append(f"from unit `{from_unit}`")
         if x.counts:
             parts.append("runs " + str(x.counts.get("runs", 0)))
-        rows.append(f"- `{_unit(f)}`: " + ("; ".join(parts) or "nothing recorded") + ".")
+        unit = _unit(f)
+        rows.append((f"- `{unit}`: " if unit else "- ") + ("; ".join(parts) or "nothing recorded") + ".")
     return rows
 
 
@@ -448,7 +485,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     ctx = _context(ds)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     hidden = [_marker_line(fps[0]), _cause_line(cause_key(f)), *(_marker_line(fp) for fp in fps[1:])]
-    rows = [*hidden, "", "## Summary", *_summary(ds, regression_of), "",
+    rows = [first_line(), *hidden, "", "## Summary", *_summary(ds, regression_of), "",
             *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
             "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
@@ -457,7 +494,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
             *(["## What was answered", *_answered(ds), ""]
               if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else []),
             "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{cause_key(f)}`.", "",
-            "## Suggested remedy", f"{f.get('remedy')}", "",
+            "## Suggested remedy", _noat(f.get("remedy")), "",
             "An issue is evidence, not an order: a person decides (SIL-B8)."]
     return "\n".join(rows)
 
@@ -466,10 +503,10 @@ def comment_body(ds: Sequence[Decision]) -> str:
     """SIL-B2, ISS-B7: a "seen again" comment with the same context as a new issue (ISS-B8 to ISS-B10)."""
     f = ds[0].candidate.finding
     ctx = _context(ds)
-    units = ", ".join(f"`{_unit(x.candidate.finding)}`" for x in ds)
+    units = ", ".join(f"`{u}`" for u in _units(ds))
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
-    rows = [*(_marker_line(fp) for fp in fps), "",
-            f"**Seen again**: `{f.get('cause')}` at {units}.", "", "## Environment", *_env_rows(ctx, f), "",
+    rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
+            f"**Seen again**: `{_cause_shown(f.get('cause'))}`" + (f" at {units}" if units else "") + ".", "", "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
             *_figures(ds)]
@@ -491,7 +528,7 @@ def _labels(f: Mapping[str, Any], declared: Any = None) -> list[str]:
     if side == "workflow":
         base = _names(f.get("issue_labels")) if f.get("child") else _names(declared)
     out: list[str] = []
-    for name in [*(base or DEFAULT_LABELS), LOOP_LABEL, side if side.startswith("executor:") else f"side:{side}"]:
+    for name in [*(base or DEFAULT_LABELS), LOOP_LABEL, MACHINE_LABEL, side if side.startswith("executor:") else f"side:{side}"]:
         if name not in out:
             out.append(name)
     return out
@@ -711,9 +748,11 @@ def _queue_order(p: Mapping[str, Any]) -> tuple[int, datetime]:
 
 def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: CodeHost, outbox: Outbox,
                    results: list[dict[str, Any]], comments_today: Mapping[tuple[str, int], int] | None,
-                   sent_now: dict[tuple[str, int], int]) -> None:
+                   sent_now: dict[tuple[str, int], int], confirmation: str | None = None,
+                   queued_title: str | None = None) -> None:
     """BND-B11: a waiting create of a bound cause is one comment on the open target within the day bound (BND-B3);
-    its opening sentence is built from the payload, or from its title and `Seen again` line when it lacks the fields."""
+    its opening sentence is built from the payload, or from its title (as queued) and `Seen again` line when it lacks
+    the fields; every value of it passes the checks of LIT-B2 and LIT-B3."""
     repo = str(p.get("repo"))
     fp = p.get("fingerprint")
     ident = (repo, int(got.number or 0))
@@ -721,17 +760,18 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
             params.value("seen_again.max_per_issue_per_day")):
         results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
         return
-    comment = str(p.get("comment") or "")
-    m = re.match(r"\[loop\] (.*?): (.*)$", str(p.get("title") or ""))
-    workflow = str(p.get("workflow") or (m.group(1) if m else ""))
-    cause = str(p.get("cause") or (m.group(2) if m else ""))
+    comment = _with_line(str(p.get("comment") or "**Seen again**"), confirmation)
+    m = re.match(r"\[loop\] (.*?): (.*)$", str(queued_title if queued_title is not None else p.get("title") or ""))
+    workflow = _noat(p.get("workflow") or (m.group(1) if m else ""))  # LIT-B2, LIT-B3: checked like a new write's
+    cause = _cause_shown(p.get("cause") or (m.group(2) if m else ""))
     units = p.get("units")
     if not isinstance(units, list):
         seen = re.search(r"\*\*Seen again\*\*: .*? at (.*)\.$", comment, re.MULTILINE)
         units = re.findall(r"`([^`]+)`", seen.group(1)) if seen else []
-    sentence = bindings.opening_sentence(workflow, cause, [str(u) for u in units], source)
+    sentence = bindings.opening_sentence(workflow, cause, [u for u in (_noat(u) for u in units) if u], source)
+    line, rest = comment.split("\n", 1) if "\n" in comment else (comment, "")  # LIT-B1: the line, then the sentence
     c = {"op": "comment", "repo": repo, "number": ident[1], "fingerprint": fp,
-         "body": sentence + "\n" + (comment or "**Seen again**"), "queued_at": p.get("queued_at")}
+         "body": line + "\n" + sentence + ("\n" + rest if rest else ""), "queued_at": p.get("queued_at")}
     try:
         url = _deliver(host, c)
     except CodeHostError:
@@ -739,6 +779,38 @@ def _comment_bound(p: dict[str, Any], got: bindings.Binding, source: int, host: 
         return
     sent_now[ident] = sent_now.get(ident, 0) + 1
     results.append({"op": "commented", "url": url, "fingerprint": fp, "repo": repo, "number": ident[1]})
+
+
+def _with_line(text: str, confirmation: str | None = None) -> str:
+    """LIT-B1, LIT-B2: the text with no `@` and the visible line first (added when missing). With a confirmation a
+    line already first is replaced by the confirmed one; with none it is kept as it is."""
+    return place_line(text.replace("@", ""), confirmation)
+
+
+def _old_title(title: str) -> str:
+    """LIT-B2, LIT-B3: the title of an entry queued before the checks: its workflow left out when it holds `@` and its
+    cause as a title shows it."""
+    m = re.match(r"\[loop\] (.*?): (.*)$", title)
+    cause = _cause_shown(m.group(2) if m else title[len("[loop] "):]) if title.startswith("[loop] ") else ""
+    if not cause:  # no cause to show (or no loop title): the title as it is, without the character
+        return title.replace("@", "")
+    workflow = _noat(m.group(1)) if m else ""
+    return f"[loop] {workflow}: {cause}" if workflow else f"[loop] {cause}"
+
+
+def _current(p: dict[str, Any], confirmation: str | None = None) -> dict[str, Any]:
+    """LIT-B1, LIT-B2, ISS-B1: a create queued before the line, the label and the check on `@` existed is brought to
+    them when it is delivered; nothing else of the entry changes."""
+    q = dict(p)
+    q["title"] = _old_title(str(p.get("title") or ""))
+    q["body"] = _with_line(str(p.get("body") or ""), confirmation)
+    q["comment"] = _with_line(str(p.get("comment") or "\n".join(
+        ln for ln in str(p.get("body") or "").splitlines()
+        if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")) + "\n\n**Seen again**"),
+        confirmation)
+    labels = [str(x) for x in p.get("labels") or []]
+    q["labels"] = [*labels, *(x for x in (LOOP_LABEL, MACHINE_LABEL) if x not in labels)]  # ISS-B1: both on every issue
+    return q
 
 
 def _unmarked(p: Mapping[str, Any]) -> dict[str, Any]:
@@ -749,7 +821,8 @@ def _unmarked(p: Mapping[str, Any]) -> dict[str, Any]:
 def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[dict[str, Any]], now: datetime,
                comments_today: Mapping[tuple[str, int], int] | None,
                listed: dict[tuple[str, str], tuple[list[dict[str, Any]] | None, bool]],
-               sent_now: dict[tuple[str, int], int], issue_cap: int = 3, counts: dict[str, int] | None = None) -> None:
+               sent_now: dict[tuple[str, int], int], issue_cap: int = 3, counts: dict[str, int] | None = None,
+               confirmation: str | None = None) -> None:
     """ISS-B16 to ISS-B18: one waiting entry, checked before it is sent: dropped when expired; a create becomes a
     comment on the open issue holding its fingerprint or cause line (within the day's bound), is dropped when its
     cause is muted, else is sent as queued while the day's count is under the cap (ICAP-B3) and kept otherwise. A
@@ -761,6 +834,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         results.append({"op": "outbox_dropped", "reason": "expired", "entry_kind": p.get("op"), "repo": repo, **who})
         return
     if p.get("op") == "create":
+        queued_title = str(p.get("title") or "")
+        p = _current(p)  # LIT-B1: a confirmation is put in only the text that is sent, never in an entry that stays
         lines = [ln for ln in str(p.get("body") or "").splitlines()
                  if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")]
         if (repo, "open") not in listed:
@@ -776,7 +851,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                         params.value("seen_again.max_per_issue_per_day")):
                     results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fp})
                     return
-                text = str(p.get("comment") or "\n".join([*lines, "", "**Seen again**"]))
+                text = _with_line(str(p.get("comment") or "\n".join([*lines, "", "**Seen again**"])), confirmation)
                 c = {"op": "comment", "repo": repo, "number": ident[1], "fingerprint": fp, "body": text,
                      "queued_at": p.get("queued_at")}
                 try:
@@ -805,7 +880,8 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                         results.append({"op": "bound", "cause_key": key, "repo": repo, "source": int(last["number"]),
                                         "target": int(got.number or 0)})
                     if str(got.issue.get("state") or "") == "open":
-                        _comment_bound(p, got, int(last["number"]), host, outbox, results, comments_today, sent_now)
+                        _comment_bound(p, got, int(last["number"]), host, outbox, results, comments_today, sent_now,
+                                       confirmation, queued_title)
                         return
                     last = got.issue  # BND-B5: the closed target decides as a closed loop issue does
             if (last is not None and str(last.get("state_reason") or "") in ("not_planned", "duplicate")
@@ -816,14 +892,17 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         if today is None or today >= issue_cap:
             _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
             return
+    sent = p
+    if confirmation and p.get("op") in ("create", "comment"):  # LIT-B1: a write sent by hand says so
+        sent = {**p, "body": _with_line(str(p.get("body") or ""), confirmation)}
     try:
-        url = _deliver(host, p)
+        url = _deliver(host, sent)
     except CodeHostError:
-        outbox.add({k: v for k, v in p.items() if k != "capped"})
+        outbox.add({k: v for k, v in p.items() if k != "capped"})  # the entry as it was: no confirmation in it
         return
     if p.get("op") == "create":
         counts[repo] = counts.get(repo, 0) + 1
-    _refresh(listed, repo, p, url)
+    _refresh(listed, repo, sent, url)
     results.append({"op": "redelivered", "url": url, "fingerprint": p.get("fingerprint")})
 
 
@@ -996,18 +1075,23 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
             return _Verdict("stop")
         text = comment_body(ds)
-        units = list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))
+        units = _units(ds)
+        sentence: str | None = None
         if source is not None:  # BND-B4: a comment on a target says where it comes from
-            text = bindings.opening_sentence(str(f.get("workflow")), str(f.get("cause")), units, source) + "\n" + text
+            sentence = bindings.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")), units,
+                                                 source)
         elif prebound is not None:  # PBD-B4: the opening sentence names workflow, cause and units
-            text = prebinding.opening_sentence(str(f.get("workflow")), str(f.get("cause")), units) + "\n" + text
+            sentence = prebinding.opening_sentence(_noat(f.get("workflow")), _cause_shown(f.get("cause")), units)
+        if sentence is not None:  # LIT-B1: the visible line first, then the sentence, then the hidden lines
+            line, rest = text.split("\n", 1)
+            text = line + "\n" + sentence + "\n" + rest
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
     else:
         p = {"op": "create", "repo": repo, "title": title(f), "body": body(ds, regression, related),
              "labels": _labels(f, ds[0].candidate.issue_labels), "fingerprint": fps[0],
              "comment": comment_body(ds),  # ISS-B16: a later send as a comment carries the same context
-             "workflow": str(f.get("workflow")), "cause": str(f.get("cause")),  # BND-B11: ids for the opening sentence
-             "units": list(dict.fromkeys(_unit(x.candidate.finding) for x in ds))}
+             "workflow": _noat(f.get("workflow")), "cause": _cause_shown(f.get("cause")),  # BND-B11: checked ids
+             "units": _units(ds)}
     return _Verdict("send", p=p, note=note, related=related, prebound=prebound)
 
 
@@ -1056,7 +1140,8 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
 
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,
          now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
-         issue_cap: int = 3, home: Path | None = None, drafts: Drafts | None = None) -> list[dict[str, Any]]:
+         issue_cap: int = 3, home: Path | None = None, drafts: Drafts | None = None,
+         confirmation: str | None = None) -> list[dict[str, Any]]:
     """ICAP-B12: a filing works under one lock for each repository it may create in, kept in the engine's home
     folder (`home`, default the engine's home) and taken in repository order before any read, so the count and the
     creates of a repository are one step and filings on other repositories do not wait. A lock not got within its
@@ -1079,12 +1164,12 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
             except (lock.LockHeld, OSError):
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
         return _file(decisions, host, outbox, listed, dry_run=False, now=now, comments_today=comments_today,
-                     issue_cap=issue_cap)
+                     issue_cap=issue_cap, confirmation=confirmation)
 
 
 def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed: Listed, *, dry_run: bool = False,
           now: datetime | None = None, comments_today: Mapping[tuple[str, int], int] | None = None,
-          issue_cap: int = 3, drafts: Drafts | None = None) -> list[dict[str, Any]]:
+          issue_cap: int = 3, drafts: Drafts | None = None, confirmation: str | None = None) -> list[dict[str, Any]]:
     """SIL-B2, ISS-B7: the findings of one cause key go to one issue: a comment on the open issue that holds one of
     their fingerprints or the cause key, else (ISS-B3 to ISS-B6: not planned or duplicate mutes, completed links a
     possible regression) one new issue for all of them; ISS-B13: a comment over `seen_again.max_per_issue_per_day`
@@ -1103,7 +1188,7 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
     counts: dict[str, int] = {}  # the day's count of each repository, read once and raised by each create sent
     if not dry_run:
         for p in sorted(outbox.take(), key=_queue_order):  # ICAP-B8: oldest queue time first, none last, before new creates
-            _redeliver(p, host, outbox, results, now, comments_today, listed, sent_now, issue_cap, counts)
+            _redeliver(p, host, outbox, results, now, comments_today, listed, sent_now, issue_cap, counts, confirmation)
     groups: dict[tuple[str, str], list[Decision]] = {}
     for d in decisions:
         f = d.candidate.finding

@@ -145,7 +145,7 @@ WHEN the loop child asks the friction judge about findings THE loop child SHALL 
 
 ### SIL-B18 Filing by attribution or by count
 
-WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding (not FFD-B7 or FFD-B8) only when its judge attributed it (its side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), opening each issue body with the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
+WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding (not FFD-B7 or FFD-B8) only when its judge attributed it (its side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), carrying in each issue body the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
 
 - GIVEN a friction finding attributed at 0.6 whose fingerprint is recorded in two runs WHEN filing runs THEN it is recorded and not filed
 - GIVEN a `judge_blocked` finding attributed at 0.5 in each of three runs with three distinct requests in 30 days WHEN filing runs THEN one issue is filed

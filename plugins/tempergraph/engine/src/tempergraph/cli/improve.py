@@ -504,7 +504,8 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
 
         caller = env.caller(a)
         cap = _file_issue_cap(root)
-        results = filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC)) if box.entries() else []
+        results = (filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC), confirmation="by hand")
+                   if box.entries() else [])  # LIT-B1: a person or an agent sends it after the loop built it
         sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented"))
         dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
         _emit(env, {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,

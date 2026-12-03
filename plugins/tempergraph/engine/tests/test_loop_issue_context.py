@@ -204,6 +204,41 @@ def test_a_value_that_is_not_an_id_enum_or_number_is_left_out(value: Any) -> Non
     assert "reason=" not in line and "model=" not in line
 
 
+@pytest.mark.parametrize("value", ["claude-opus@x", "@someone", "a@b.c"])
+def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-AC10
+    rec = [{"kind": "run_started", "ts": "t"},
+           {"kind": "agent_run", "unit": "plan", "model": value, "executor": value, "reason": [value, "ok_one"],
+            "statuses": {value: "UNMET", "c-ok": "UNMET", "c-two": value}},
+           {"kind": "session_opened", "unit": "plan", "model": value},
+           {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value}]
+    lines, _ = issue_context.log_lines(rec, ["plan"])
+    assert lines and not any("@" in ln for ln in lines)
+    assert any("reason=ok_one" in ln for ln in lines)  # the element that passes stays
+    assert any("c-ok:UNMET" in ln for ln in lines)  # the pair that passes stays
+    env = issue_context.environment(rec, ["plan"], mode=value, judge_executor=value)
+    assert "@" not in json.dumps(env)
+    assert "executors" not in env and "judge_executor" not in env and "improvement_mode" not in env
+
+
+def test_a_unit_name_with_an_at_sign_is_left_out_of_the_log_and_the_unit_list() -> None:  # ISS-AC10
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "agent_run", "unit": "pl@n", "ok": True},
+           {"kind": "agent_run", "unit": "plan", "ok": True}]
+    lines, _ = issue_context.log_lines(rec, ["pl@n", "plan"])
+    assert not any("@" in ln for ln in lines)
+    assert any("unit=plan" in ln for ln in lines)
+    run = issue_context.run_facts(rec, {"thread": "demo/T-1"}, ["pl@n", "plan"])
+    assert "@" not in json.dumps(run)
+    assert "@" not in json.dumps(issue_context.run_facts(rec, {"thread": "d@mo/T-1", "rerun_of": "a@b"}, ["plan"]))
+
+
+def test_a_model_id_and_unit_name_without_an_at_sign_are_shown() -> None:  # ISS-AC10
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "session_opened", "unit": "plan", "model": "claude-opus-4-5"}]
+    env = issue_context.environment(rec, ["plan"])
+    assert env["models"] == ["claude-opus-4-5"]
+    lines, _ = issue_context.log_lines(rec, ["plan"])
+    assert any("unit=plan" in ln and "model=claude-opus-4-5" in ln for ln in lines)
+
+
 def test_a_loop_child_files_an_issue_with_the_runs_context(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # ISS-AC8, ISS-AC10: end to end through the loop's child
     from tempergraph.executors.standins import standin
@@ -224,3 +259,20 @@ def test_a_loop_child_files_an_issue_with_the_runs_context(repo: Path, monkeypat
     assert "demo/CX-1" in section(text, "## Run") and "tempergraph status demo/CX-1" in text
     assert "attempt_start unit=draft" in section(text, "## Run log") and "run_exit" in section(text, "## Run log")
     assert "Release 1.2 notes" not in text  # no request text
+    assert text.splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+
+
+def test_the_first_line_of_an_issue_and_a_comment_holds_none_of_the_runs_free_text(tmp_path: Path) -> None:
+    # ISS-AC10: the canary of the run's free text is in no first line and not in the run-log excerpt
+    records = [{"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00"},
+               {"kind": "agent_run", "ts": "2026-11-25T04:01:00+00:00", "unit": "draft",
+                "reason": f"two words {CANARY}", "model": f"two words {CANARY}", "note": f"a b {CANARY}", "ok": False}]
+    host = MemoryCodeHost()
+    for fp in ("ab12cd34ef56ab78", "cd34ef56ab78ab12"):
+        c = Candidate(finding=finding(fingerprint=fp, request=CANARY, note=CANARY, thread="demo/T-9"),
+                      confidence=0.9, attributed=True, records=records)
+        filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
+    assert len(host.issues) == 1 and len(host.comments) == 1
+    for text in (host.issues[0]["body"], host.comments[0]["body"]):
+        assert text.splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+        assert CANARY not in text.splitlines()[0] and CANARY not in section(text, "## Run log")
