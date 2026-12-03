@@ -6,7 +6,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import causes, digest
+import pytest
+
+from tempergraph.improve import causes, digest, filing, issue_context
 from tempergraph.improve.record import ANSWER_FIELDS, fingerprint
 
 
@@ -151,8 +153,6 @@ def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_
 
 
 def _lines(records: list[dict[str, Any]], cause: str = "check_fail:plan", **kw: Any) -> tuple[list[str], int]:
-    from tempergraph.improve import issue_context
-
     from .test_filing import finding
 
     return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause, **kw)])
@@ -326,6 +326,55 @@ def test_lff_ac11_the_records_of_the_sessions_of_a_finding_are_kept_when_60_othe
     for text in _reports(rec, cause="idle_burn", tmp_path=tmp_path, sessions=sessions):
         assert "session_key=plan.1.step" in text and "plan.2.step" not in text
         assert "23" in text and "records left out" in text
+
+
+# Each cause below is made from run-log records of its unit that `causes.derive` reads (a pause, a gate, a session
+# record, a decision's pause); with 60 later records of the unit the excerpt still holds them (LFF-B11).
+_MADE = [
+    ("trip_back:draft", [("gate", {"verdict": "BACK", "token": "BACK", "route_target": "draft"})]),
+    ("loop_budget_spent", [("pause", {"pause_kind": "budget", "reason": "loop_budget"})]),
+    ("approval", [("pause", {"pause_kind": "approval"})]),
+    ("input", [("pause", {"pause_kind": "input"})]),
+    ("gap_escalation", [("pause", {"reason": "unresolved_gap"})]),
+    ("no_change", [("pause", {"reason": "no_change"})]),
+    ("escalation:odd_reason", [("pause", {"reason": "odd_reason"})]),
+    ("blocked", [("pause", {"reason": "blocked"})]),
+    ("judge_unparsed", [("gate", {"token": "ESCALATE"})]),
+    ("guard:discarded", [("judgement", {"guard": "discarded"})]),
+    ("upstream_confirmed:draft", [("pause", {"reason": "blocked"})]),
+    ("retry_passed_unchanged:blocked", [("gate", {"token": "PROCEED"})]),
+    ("retry_same_failure", [("pause", {"reason": "blocked"})]),
+    ("resume_no_progress", [("pause", {"reason": "blocked"})]),
+    ("answer_overrode:check", [("pause", {"reason": "blocked"})]),
+    ("retry_burst", [("attempt_start", {"session_kind": "retry"})]),
+    ("usage_limit", [("agent_run", {"usage_limit": True})]),
+    ("slow_host", [("agent_run", {"infra_cause": "slow_host"})]),
+    ("infra:docker_down", [("agent_run", {"infra_cause": "docker_down"})]),
+    ("step_timeout", [("agent_run", {"timed_out": True, "session_kind": "step"})]),
+    ("executor_error:unknown", [("agent_run", {"error_kind": "unknown"})]),
+    ("unknown_tool_name:Zed", [("agent_run", {"unknown_tools": ["Zed"]})]),
+]
+
+
+@pytest.mark.parametrize(("cause", "made"), _MADE, ids=[c for c, _ in _MADE])
+def test_lff_ac11_the_records_of_any_derived_cause_are_kept_when_60_others_follow(
+        tmp_path: Path, cause: str, made: list[tuple[str, dict[str, Any]]]) -> None:  # LFF-AC11, ISS-AC10, AC 3
+    rec = [_START, _rec(1, "attempt_start", attempt=1, alias="decoy-a")]
+    rec += [_rec(2 + k, kind, alias="mark-a", **kw) for k, (kind, kw) in enumerate(made)]
+    rec += _others(2 + len(made))
+    lines, left = _lines(rec, cause=cause)
+    assert len(lines) == 40 and left > 0
+    assert sum("alias=mark-a" in ln for ln in lines) == len(made) and not any("decoy-a" in ln for ln in lines)
+    if cause.split(":")[0] in filing.COUNT_CAUSES:
+        return  # these file only on a pattern of runs (FFD-B7); the excerpt above is the one both writers show
+    for text in _reports(rec, cause=cause, tmp_path=tmp_path):
+        assert "alias=mark-a" in text and "decoy-a" not in text and "records left out" in text
+
+
+def test_lff_ac11_a_run_level_cause_keeps_the_run_exit() -> None:  # LFF-AC11, ISS-AC10, AC 3
+    rec = [_START, _rec(1, "run_exit", exit_code=4, reason="attempt_cap", unit=None), *_others(2)]
+    lines, left = issue_context.log_lines(rec, ["plan"], findings=[{"unit": "", "cause": "attempt_cap", "count": 1}])
+    assert left > 0 and any("run_exit" in ln for ln in lines)
 
 
 # -- the evidence line (phase 3) ------------------------------------------------------------------------------

@@ -94,6 +94,54 @@ def _statuses(r: Mapping[str, Any]) -> str:
     return text + (f" statuses_left_out={len(pairs) - MAX_IDS}" if len(pairs) > MAX_IDS else "")
 
 
+RUN_CAUSES = frozenset({"retries_spent", "person_stop", "cost_cap", "attempt_cap", "finalizer_undelivered"})
+DECISION_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure",
+                             "resume_no_progress", "agent_decided", "pushback"})  # made from a decision at a pause
+PAUSE_CAUSES = frozenset({"loop_budget_spent", "approval", "input", "blocked", "blocked_without_check",
+                          "gap_escalation", "no_change", "check_repeat", "refused", "auth", "environmental",
+                          "upstream", "judge_unparsed", "tool_access", "escalation", "guard"})
+
+
+def _paused_for(base: str, detail: str, r: Mapping[str, Any]) -> bool:
+    """Whether a `pause` record is the one `causes.derive` read for a pause cause (FRC-B5, FRC-B20, SIL-B14)."""
+    reason, kind = str(r.get("reason") or ""), str(r.get("pause_kind") or "")
+    if base in ("input", "approval"):
+        return kind == base
+    if base == "loop_budget_spent":
+        return kind == "budget" and reason == "loop_budget"
+    if base in ("blocked", "blocked_without_check"):
+        return reason == "blocked"
+    if base == "gap_escalation":
+        return "gap" in reason
+    if base == "judge_unparsed":
+        return reason == "unparsed"
+    if base == "escalation":
+        return (reason or "unknown") == detail
+    if base == "guard":
+        return reason.startswith("guard:")
+    return reason == base
+
+
+def _made_from_session(base: str, detail: str, r: Mapping[str, Any]) -> bool:
+    """Whether an `agent_run`, `attempt_start` or `judgement` record is one `causes.derive` read for `base`."""
+    kind = r.get("kind")
+    if base == "retry_burst":
+        return kind == "attempt_start" and r.get("session_kind") == "retry"
+    if base == "guard":
+        return kind == "judgement" and r.get("guard") == "discarded"
+    if kind != "agent_run":
+        return False
+    if base == "usage_limit":
+        return bool(r.get("usage_limit"))
+    if base in ("slow_host", "infra"):
+        return bool(r.get("infra_cause")) and not r.get("usage_limit")
+    if base == "step_timeout":
+        return bool(r.get("timed_out")) and not r.get("infra_cause") and not r.get("usage_limit")
+    if base == "executor_error":
+        return r.get("error_kind") == "unknown"
+    return base == "unknown_tool_name" and detail in [str(x) for x in r.get("unknown_tools") or ()]
+
+
 def _made_from(finding: Mapping[str, Any], seg: Sequence[Mapping[str, Any]]) -> set[int]:
     """LFF-B11: the indexes of the segment's records a finding's cause was made from (the reads of `causes.derive`)."""
     code = str(finding.get("cause") or "")
@@ -101,7 +149,26 @@ def _made_from(finding: Mapping[str, Any], seg: Sequence[Mapping[str, Any]]) -> 
     unit = _unit_of(finding)
     mine = [i for i, r in enumerate(seg) if _unit_of(r) == unit]
     got: set[int] = set()
-    if base == "check_fail":
+    if not unit and base in RUN_CAUSES:  # a cause of the run's exit (FRC-B2, FRC-B3) names no unit
+        got = {i for i, r in enumerate(seg) if r.get("kind") in ("run_exit", "finalize")}
+    elif base == "trip_back":
+        got = {i for i in mine if seg[i].get("kind") == "gate" and seg[i].get("verdict") == "BACK"}
+    elif base in DECISION_CAUSES:  # the pause or gate the decision answered, at the finding's unit
+        got = {i for i in mine if seg[i].get("kind") in ("pause", "gate")}
+    elif base in PAUSE_CAUSES:
+        got = {i for i in mine if (seg[i].get("kind") == "pause" and _paused_for(base, detail, seg[i]))
+               or (base == "loop_budget_spent" and seg[i].get("kind") == "gate" and seg[i].get("verdict") == "BACK")
+               or (base == "judge_unparsed" and seg[i].get("kind") == "gate" and seg[i].get("verdict") is None
+                   and seg[i].get("token") == "ESCALATE")}
+        if base in ("blocked", "blocked_without_check"):
+            checks = [i for i in mine if seg[i].get("kind") == "check"]
+            got |= set(checks[-1:])
+        if base == "guard":
+            got |= {i for i in mine if _made_from_session(base, detail, seg[i])}
+    elif base in ("retry_burst", "usage_limit", "slow_host", "infra", "step_timeout", "executor_error",
+                  "unknown_tool_name"):
+        got = {i for i in mine if _made_from_session(base, detail, seg[i])}
+    elif base == "check_fail":
         got = {i for i in mine if seg[i].get("kind") == "check" and seg[i].get("result") == "FAIL"
                and not seg[i].get("environmental")}
     elif base == "engine_error":
