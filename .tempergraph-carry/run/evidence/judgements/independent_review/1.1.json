@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Five findings are marked blocking, and the check evidence sends them back to the `code` step. 1. plugins/tempergraph/engine/src/tempergraph/improve/child.py:620 blocking: the sent list and the notice are both derived from the rows `reports.record_filing` returns, and `record_filing` returns nothing when its ledger append raises. The guard at line 623 then sets `report_rows = []`, so a repo…",
+      "fix": "Return to the code step and fix the five blocking findings."
+    }
+  ]
+}

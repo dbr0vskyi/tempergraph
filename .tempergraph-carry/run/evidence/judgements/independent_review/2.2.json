@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Two findings are marked blocking, and the check sends the run back to the `code` step. In the order of the document: (1) plugins/tempergraph/engine/src/tempergraph/improve/reports.py:175 blocking: a `queued` result (the code host refused the payload, `filing.py:1264`) is recorded as a waiting `new issue` for every decision. A refused comment on an open issue is therefore listed as `new iss…",
+      "fix": "Go back to the code step: record the real kind (comment or new issue) and issue number for a queued result, and stop `listing` from hiding a waiting report whose key matches an earlier sent row."
+    }
+  ]
+}
