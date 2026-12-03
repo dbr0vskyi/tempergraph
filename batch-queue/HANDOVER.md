@@ -13,12 +13,15 @@ The owner's words in substance; each is recorded as a comment "Owner decision of
 | D5. The notice that a report is filed from the user's own account is shown every time and never blocks ("notice every time, non blocking always") | #367; `f1b-notice-and-listing.md` (live) |
 | D6. `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | landed, merge `9f86b2ca`; the run had written `page` (the defaults), fixed in `f7dfe12d` (#287) |
 | D7. Stage 8 is merged: the owner merged pull request #327 on 2026-12-03 | `main` `729263d1`; tags for engine 0.10.0 and `temperspec-tgraph` 0.7.0 |
+| D8. GitHub Releases (was Q6): create the missing ones now and automate them ("let's create github release - I thought it was automated") | created by hand on 2026-12-03 for the nine tags without one; #276 (comment of 2026-12-03); `rel1-releases-follow-tags.md` |
 
 Earlier (2026-12-02): loop reporting is on by default for every project and caller, modes on, review and off, agents may report and confirm.
 
 ## State
 
 - `main` at `729263d1`: stage 8 (#327) merged by the owner on 2026-12-03. CI tagged engine 0.10.0 and `temperspec-tgraph` 0.7.0. Loop filing is live for every temperspec run since this merge.
+- GitHub Releases: created by hand on 2026-12-03 for the nine tags that had none (engine 0.7.0, 0.7.1, 0.8.0, 0.8.1, 0.9.0, 0.10.0; `temperspec-tgraph` 0.6.0, 0.7.0; `tempergraph-monitor` 0.4.1), bodies from each version's change notes at the tag, in the form of the older ones. All 20 tags on the remote have a release; "Latest" is `tempergraph--v0.10.0`. CI still creates tags only: until `rel1-releases-follow-tags` lands, the release of each new tag is made by hand in the same form (title `<plugin> <version>`; only the newest engine release marked latest).
+- PyPI: `tempergraph` 0.7.1 (2026-12-02) and 0.10.0 (2026-12-03, a manual run of the publish workflow on `729263d1`); 0.8.0, 0.8.1 and 0.9.0 were never published. The publish stays the owner's manual step (Q7).
 - Trunk `dbr0vskyi/trunk` at `0edacbc2`, pushed: `main` plus the stage 9 landings `d1` (#363, merge `9f86b2ca`), `fbody` (#210 slice 2, merge `20cc0a04`), `o3` (#321, merge `4314940f`), plus the restored `batch-queue/`. Engine 0.11.0, unreleased (notes `E0.11.0-1` to `E0.11.0-3`); `temperspec-tgraph` 0.7.0 (released).
 - Stage 9 pull request: #385, draft. Its Pages check is red until engine 0.11.0 has a date in `site/blog/releases.json` (added when the merge is prepared; the date is the owner's). `batch-queue/` is removed before the merge.
 - Installed: engine 0.11.0, digest `6ba5cde7a1c2`. The plugins in Claude Code are at 0.10.0 / 0.7.0 / 0.4.1 and take effect in a new session.
@@ -47,7 +50,7 @@ Earlier (2026-12-02): loop reporting is on by default for every project and call
 
 ## Order
 
-`f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `i325` (drafted from #325: an older accepted record must not fail the form check when a run adds a pointer) → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → the rest as in "Queue order" below.
+`f1b-notice-and-listing` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria` → `rel1-releases-follow-tags` (#276: CI creates the GitHub Release with each tag) → `i325` (drafted from #325: an older accepted record must not fail the form check when a run adds a pointer) → `o1b-stop-document-2` → `o2-wait-for-agents` → `o4-operate-skill` → `o2b-wait-timeout` → `o1c-stop-document-3` → `s1-overview-index` → `a1-attention-document` → `a2-question-shape` → `a3-attention-page-file` → `a3b-attention-page-progress` → `i307b` → `r3-suite-reuse` → the rest as in "Queue order" below.
 
 ## Open owner decisions (2026-12-03, evening)
 

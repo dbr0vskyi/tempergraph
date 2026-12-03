@@ -87,40 +87,24 @@ Meanwhile: inside each request.
 
 Answer:
 
-### Q6. GitHub Releases are not created by anything (#276)
+### Q7. PyPI publish: manual, or following the engine tag
 
-CI only tags. Checked 2026-12-03 after the stage 8 merge: tags
-`tempergraph--v0.10.0` and `temperspec-tgraph--v0.7.0` exist on the
-merge commit 729263d1 and every workflow on main passed, but the
-newest GitHub Release is `tempergraph--v0.6.0` (2026-12-01).
-None exists for engine 0.7.0, 0.7.1, 0.8.0, 0.8.1, 0.9.0, 0.10.0,
-temperspec-tgraph 0.6.0, 0.7.0 or tempergraph-monitor 0.4.1.
-"Latest" on the repository page shows 0.6.0.
+The package `tempergraph` on PyPI is at 0.10.0 (published 2026-12-03
+by the manual workflow; before it 0.7.1, 2026-12-02). 0.8.0, 0.8.1
+and 0.9.0 were tagged and never published: the publish happens only
+when the owner starts it.
+This is the open question of request `rel1-releases-follow-tags`
+(#276), its criterion 5; the request builds the GitHub Release part
+without an answer and the PyPI part only as answered.
 
-- a. the orchestrator creates the nine missing releases from the
-  change notes now, and a request makes CI create a release with
-  each tag (recommended; #276).
-- b. the owner creates them by hand.
-- c. no GitHub Releases: tags and the site's release list only.
+- a. manual stays: the owner runs the publish after each stage merge
+  (the workflow is manual by design); criterion 5 is removed.
+- b. the publish follows a new engine tag automatically
+  (recommended; trusted publishing is already set up).
+- c. as b, with an approval step in front (required reviewers on the
+  environment `pypi`, set by the owner in the repository settings).
 
-Meanwhile: nothing created.
-
-Answer:
-
-### Q7. PyPI is behind
-
-The package `tempergraph` on PyPI is at 0.7.1 (published 2026-12-02
-by the manual workflow); 0.8.0, 0.8.1, 0.9.0 and 0.10.0 are not
-published. Anyone installing from PyPI gets an engine without this
-week's changes.
-
-- a. the owner runs the manual publish for 0.10.0 now and after each
-  stage merge (the workflow is manual by design).
-- b. a request makes the publish follow the tag automatically
-  (recommended; trusted publishing is already set up), with the
-  owner's approval step kept if he wants one.
-
-Meanwhile: the owner's manual step.
+Meanwhile: the owner's manual step; criterion 5 is not built.
 
 Answer:
 
