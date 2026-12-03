@@ -1188,9 +1188,9 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                     extra = got
                 first_input = resume_input({"decision": "deadline", **human_payload, **extra})
             elif kind == "input":
-                if probe:  # the answers step writes; only the process can refuse here
-                    return None
-                got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings)
+                got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings, probe=probe)
+                if probe:  # its refusals are given; the rest of the step writes
+                    return got if isinstance(got, RunOutcome) else None
                 if isinstance(got, RunOutcome):
                     if got.exit_code is ExitCode.PAUSED:  # accepted, still asking: the graph does not move
                         intervention(root, spec, task_id, touch, Decision(word="answer", name="", value=""),
@@ -1392,9 +1392,10 @@ def touches(pause_kind: str, stop_reason: str, d: Decision) -> list[dict[str, st
 
 
 def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, values: Mapping[str, Any],
-                  d: Decision | None, settings: RunSettings) -> dict[str, Any] | RunOutcome:
+                  d: Decision | None, settings: RunSettings, probe: bool = False) -> dict[str, Any] | RunOutcome:
     """ASK-B8: validate and keep this resume's answers. Returns the human node's extra payload when the set
-    is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3)."""
+    is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3).
+    With `probe` it returns only a refusal, or an empty payload, and writes nothing."""
     from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
@@ -1420,6 +1421,8 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
     if d is not None and asking.unanswered(qs, merged, defaults=True):  # `proceed` needs the set complete
         return _refuse("answers_missing", f"{unit} still needs "
                        f"{', '.join(asking.unanswered(qs, merged, defaults=True))}", tid=tid)
+    if probe:  # every refusal of the step is behind us; the rest writes the answers and the ledger
+        return {}
     log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
     missing = asking.unanswered(qs, merged, defaults=False) if d is None else []
     final = asking.complete(qs, merged)
