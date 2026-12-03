@@ -90,3 +90,26 @@ def test_sil_ac70_a_pre_bound_comment_and_a_muted_cause_are_listed_as_what_they_
     (row,) = reports.listing([root])
     assert (row["state"], row["reason"], row["unit"]) == ("withheld", "muted", "draft")
     assert "notice" not in summary(root, 1) and summary(root, 1)["withheld"] == 1
+
+
+def test_sil_ac70_a_send_made_before_the_ledger_existed_is_listed_from_the_threads_loop_log(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC70 (AC 2)
+    from .conftest import hash_tree
+
+    host = MemoryCodeHost()
+    _results, root = run_one(tmp_path, monkeypatch, host, ticket=OWN)
+    run_one(tmp_path, monkeypatch, host, 2, root=root, ticket=OWN)
+    with_ledger = reports.listing([root])
+    assert [r["kind"] for r in with_ledger] == ["comment", "new issue"]  # each send once, though the log holds it too
+    (root / reports.FILE).unlink()  # a state root whose sends were made before the ledger existed
+    before = hash_tree(root)
+    got = reports.listing([root])
+    assert [(r["state"], r["kind"], r["repo"], r["number"], r["cause"], r["unit"], r["thread"]) for r in got] == [
+        ("sent", "comment", "team/notes", 1, "slow_step", "draft", "demo/F-2"),
+        ("sent", "new issue", "team/notes", 1, "slow_step", "draft", "demo/F-1")]
+    assert [r["url"] for r in got] == [r["url"] for r in with_ledger] and all(r["at"] for r in got)
+    assert hash_tree(root) == before
+    log = run_dir(root, "demo", "F-1") / "loop.jsonl"  # an older log names no repository: it is read from the link
+    rows = [json.loads(x) for x in log.read_text().splitlines()]
+    log.write_text("".join(json.dumps({k: v for k, v in r.items() if k != "repo"}) + "\n" for r in rows))
+    assert [r["repo"] for r in reports.listing([root])] == ["team/notes", "team/notes"]

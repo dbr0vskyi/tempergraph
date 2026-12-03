@@ -12,6 +12,7 @@ A row holds ids, enums, numbers and links, never request text (the cause is show
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 from collections.abc import Mapping, Sequence
@@ -336,13 +337,64 @@ def ledger_rows(root: Path) -> list[dict[str, Any]]:
     return out
 
 
+_SLUG = re.compile(r"://[^/]+/([^/]+/[^/]+)/(?:issues|pull)/\d+")
+
+
+def logged_reports(root: Path, known: set[str]) -> list[dict[str, Any]]:
+    """The reports that the loop logs of the root's threads say were sent and that the ledger does not hold (a send
+    made before the ledger existed, or one whose row could not be written): each `issue_filed` and
+    `issue_commented` record with a link not in `known`, with the time, the thread and, from the thread's findings,
+    the cause and the unit. Reads only; a log or a findings document that cannot be read gives none."""
+    from tempergraph.improve.record import read_findings
+
+    out: list[dict[str, Any]] = []
+    try:
+        logs = sorted((root / "runs").glob("*/*/loop.jsonl"))
+    except OSError:
+        return out
+    for log in logs:
+        try:
+            text = log.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        if '"issue_' not in text:
+            continue
+        workflow, task = log.parent.parent.name, log.parent.name
+        findings: dict[str, dict[str, Any]] | None = None
+        for ln in text.splitlines():
+            if '"issue_' not in ln:
+                continue
+            try:
+                r = json.loads(ln)
+            except ValueError:
+                continue
+            kind = {"issue_filed": NEW_ISSUE, "issue_commented": COMMENT}.get(str(r.get("kind"))) \
+                if isinstance(r, dict) else None
+            url = str(r.get("url") or "") if kind else ""
+            if not url or url in known:
+                continue
+            known.add(url)
+            if findings is None:
+                findings = {str(f.get("fingerprint")): f for f in read_findings(root, workflow, task)}
+            f = findings.get(str(r.get("fingerprint"))) or {}
+            m = _SLUG.search(url)
+            repo = r.get("repo") or (m.group(1) if m else "")
+            fp = r.get("fingerprint")
+            out.append(_row("sent", kind or NEW_ISSUE, repo, filing._cause_shown(f.get("cause")) if f else "",
+                            stamp(moment(r.get("ts"))) if r.get("ts") else "", f"{repo}|{fp}",
+                            number=r.get("number") if r.get("number") is not None else _number(url), url=url,
+                            fingerprint=fp, unit=filing._unit(f) if f else None, thread=f"{workflow}/{task}"))
+    return out
+
+
 def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
     """Each report of the roots once, newest first (SIL-B60): the ledger's sent and withheld rows plus one waiting
     report for each entry the outbox holds, so the waiting reports listed are exactly those `waiting_reports` counts
     for the exit's summary, ordered by the parsed time. The outbox is the truth of what waits and of its kind and issue number; a waiting row of
     the ledger of the same repository and fingerprint adds the cause as the filing showed it and the time it was
     kept, and one whose entry is gone is not listed. A report that waits again after one of its fingerprint was sent
-    is listed twice, as two reports. No bound, no filter, and nothing is written."""
+    is listed twice, as two reports. A send that only a thread's loop log holds (`logged_reports`) is listed too.
+    No bound, no filter, and nothing is written."""
     out: list[dict[str, Any]] = []
     for root in roots:
         rows = ledger_rows(root)
@@ -355,6 +407,8 @@ def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
                 continue
             held.remove(mine)
             out.append({**mine, "kind": w["kind"], **({"number": w["number"]} if "number" in w else {})})
+        with contextlib.suppress(Exception):  # the ledger's own rows are listed all the same
+            out += logged_reports(root, {str(r.get("url")) for r in rows if r.get("url")})
     order = sorted(range(len(out)), key=lambda i: (moment(out[i].get("at")), i), reverse=True)
     return [out[i] for i in order]  # by the moment, not by its text: two forms of one time sort as one
 
