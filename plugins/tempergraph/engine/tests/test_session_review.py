@@ -98,7 +98,7 @@ def test_srv_ac1_failed_repeats_among_others_give_tool_repeat_once(tmp_path: Pat
     d = digest.build(sdir, rec("draft.1.step"), {"tools": ["read", "edit", "shell"]})
     assert sorted(str(r["error_class"]) for r in d["repeats"]) == ["None", "not_found"]
     assert [c for c in digest.causes([d]) if c["cause"] == "tool_repeat"] == [
-        {"unit": "draft", "cause": "tool_repeat", "count": 1}]
+        {"unit": "draft", "cause": "tool_repeat", "count": 1, "sessions": [{"session": "draft.1.step"}]}]  # LFF-AC2
 
 
 @pytest.mark.parametrize(("calls", "decl", "want"), [
@@ -176,7 +176,9 @@ def test_causes_read_each_items_own_judgements(tmp_path: Path) -> None:  # SRV-A
     ds = [digest.build(session(tmp_path, "K-1", f"phase.{p}.1.judge", [read("other.md")]), rec(f"phase.{p}.1.judge"),
                        changed=["a.md"]) for p in ("p1", "p2")]
     judged = {"phase.p1": {"passed": True, "gave": [1]}, "phase.p2": {"passed": False, "gave": [1]}}
-    assert digest.causes(ds, judged=judged) == [{"unit": "phase", "cause": "judge_unread_pass", "count": 1}]
+    assert digest.causes(ds, judged=judged) == [  # LFF-AC2
+        {"unit": "phase", "cause": "judge_unread_pass", "count": 1,
+         "sessions": [{"session": "phase.p1.1.judge", "changed_read": 0, "changed_total": 1}]}]
 
 
 def test_judged_units_marks_the_attempts_that_gave_a_judgement() -> None:  # SRV-AC14, SRV-AC42

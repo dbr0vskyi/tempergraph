@@ -322,6 +322,11 @@ def test_ffd_ac17_a_finding_files_only_when_it_names_a_unit_and_a_failing_thing(
     assert one.action == "record" and one.reason == "no_failing_thing"  # a count of two names no failing thing
     assert d(attributed(0.9, cause="resume_no_progress", count=2)).action == "file"  # one that holds an id files
     assert d(attributed(0.9, failed=[], cause="resume_no_progress", count=1)).reason == "below_count"
+    err = d(attributed(0.9, failed=[], cause="engine_error", errors=["workspace_refused"]))
+    assert err.action == "file"  # a held error class is a failing thing at a unit
+    assert d(attributed(0.9, failed=[], cause="engine_error")).reason == "no_failing_thing"
+    assert d(attributed(0.9, failed=[], cause="engine_error", errors=["workspace_refused"], unit="")).reason == \
+        "no_failing_thing"
 
 
 def test_ffd_ac18_a_designed_finding_is_recorded_designed_and_files_nothing(tmp_path: Path) -> None:  # FFD-AC18
