@@ -414,37 +414,45 @@ def causes(digests: Sequence[Mapping[str, Any]], *, root: Path | None = None, wo
            judged: Mapping[str, Mapping[str, Any]] | None = None) -> list[dict[str, Any]]:
     """SRV-B12 cause codes from digest fields only: `{unit, cause, count}`. `judged` carries, per unit, `passed`
     (the last judgement had no blockers) and `gave` (the attempts that got a real judgement, SRV-B12, SRV-B31)."""
-    out: dict[tuple[str, str], int] = {}
+    from tempergraph.improve.causes import ID_SHAPE, MAX_FAILED
 
-    def add(unit: str, code: str) -> None:
+    out: dict[tuple[str, str], int] = {}
+    made_from: dict[tuple[str, str], list[dict[str, Any]]] = {}  # LFF-B2, LFF-B3: the sessions of each cause
+
+    def add(unit: str, code: str, d: Mapping[str, Any] | None = None, **figures: Any) -> None:
         out[(unit, code)] = out.get((unit, code), 0) + 1
+        key = str((d or {}).get("session_key") or "")
+        entries = made_from.setdefault((unit, code), [])
+        if d is not None and ID_SHAPE.match(key) and len(entries) < MAX_FAILED \
+                and all(e["session"] != key for e in entries):
+            entries.append({"session": key, **figures})
 
     for d in digests:
         unit, kind = str(d.get("unit")), str(d.get("kind"))
         step = kind in STEP_KINDS
         if step and any(rp.get("error_class") for rp in d.get("repeats") or ()):  # SRV-B2: failed calls only
-            add(unit, "tool_repeat")
+            add(unit, "tool_repeat", d)
         if d.get("idle_spans"):
-            add(unit, "idle_burn")
+            add(unit, "idle_burn", d)
         declared, _, _ = _decl((units or {}).get(unit))
         if step and int(d.get("shell_for_files") or 0) >= 3 and declared & FILE_CAPS:
-            add(unit, "shell_for_files")
+            add(unit, "shell_for_files", d)
         bloat = int(d.get("turns_over_200k") or 0) >= 1
         if not bloat and root is not None and step:
             peaks = [int(h.get("peak_context") or 0) for h in _history(root, workflow, version, unit)]
             if len(peaks) >= 10:
                 bloat = int(d.get("peak_context") or 0) > statistics.quantiles(peaks, n=10)[-1]
         if step and bloat:
-            add(unit, "context_bloat")
+            add(unit, "context_bloat", d)
         subs = d.get("subagents") or {}
         if any(float(v.get("token_share") or 0) > 0.5 for v in subs.values()):
-            add(unit, "subagent_heavy")
+            add(unit, "subagent_heavy", d)
         if kind in STEP_KINDS:
             for name in d.get("skills_undeclared") or ():
-                add(unit, f"skill_undeclared:{name}")  # TSA-B14: `denied`-class friction
+                add(unit, f"skill_undeclared:{name}", d)  # TSA-B14: `denied`-class friction
         end = d.get("end") or {}
         if end.get("state") == "timed_out":
-            add(unit, f"timeout:{end.get('timeout_shape') or 'mixed'}")
+            add(unit, f"timeout:{end.get('timeout_shape') or 'mixed'}", d)
         item = _item(str(d.get("session_key") or ""))
         held = judged or {}
         mine = held.get(f"{unit}.{item}") if item else None
@@ -452,14 +460,15 @@ def causes(digests: Sequence[Mapping[str, Any]], *, root: Path | None = None, wo
         if kind in JUDGE_KINDS and int(d.get("changed_total") or 0) > 0 and int(d.get("changed_read") or 0) == 0:
             j = mine or {}
             if j.get("passed"):
-                add(unit, "judge_unread_pass")
+                add(unit, "judge_unread_pass", d, changed_read=int(d.get("changed_read") or 0),
+                    changed_total=int(d.get("changed_total") or 0))
         if kind in JUDGE_KINDS and int(d.get("changed_total") or 0) > 0:  # SRV-B31: read some, but under the share
             read, total = int(d.get("changed_read") or 0), int(d.get("changed_total") or 0)
             gave = (mine or {}).get("gave") or ()
             if 1 <= read < float(params.value("digest.judge_read_share")) * total and int(d.get("attempt") or 1) in gave:
-                add(unit, "judge_partial_read")
+                add(unit, "judge_partial_read", d, changed_read=read, changed_total=total)
         if kind == "retry" and float(d.get("prior_overlap") or 0) >= float(params.value("digest.retry_overlap")):
-            add(unit, "retry_same_path")
+            add(unit, "retry_same_path", d, prior_overlap=float(d.get("prior_overlap") or 0))
     if root is not None:
         for unit in {str(d.get("unit")) for d in digests if d.get("kind") in STEP_KINDS}:
             hist = _history(root, workflow, version, unit)
@@ -469,4 +478,5 @@ def causes(digests: Sequence[Mapping[str, Any]], *, root: Path | None = None, wo
                 for name in sorted(skills | subs):
                     if all(name in (h.get("declared_unused") or ()) for h in hist):
                         add(unit, f"declared_unused:{name}")
-    return [{"unit": u, "cause": c, "count": n} for (u, c), n in out.items()]
+    return [{"unit": u, "cause": c, "count": n, **({"sessions": made_from[(u, c)]} if made_from.get((u, c)) else {})}
+            for (u, c), n in out.items()]
