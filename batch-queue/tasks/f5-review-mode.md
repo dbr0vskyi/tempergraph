@@ -1,6 +1,6 @@
 In review mode each would-be loop report waits in the outbox and is sent or dropped one at a time by a person or an agent, and an allow-list limits which causes may file (issue: #370)
 
-Ready once `f2a-publish-check` has merged (it needs the mode of `f1a`, the stored draft of `f4a` and the passed report of `f2a`). Engine only (`plugins/tempergraph`); the engine names no workflow. Owner decision of 2026-12-02: a confirmation may be given by a person or an agent. The filing hold of this repository stays until its first filing test, which uses this mode; never restore the held outbox files.
+Ready once `f2a-publish-check` has merged (it needs the mode of `f1a`, the stored draft of `f4a` and the passed report of `f2a`). Engine only (`plugins/tempergraph`); the engine names no workflow. Owner decision of 2026-12-02: a confirmation may be given by a person or an agent. Owner decision of 2026-12-03 (D4): filing is enabled now, so no filing test waits for this mode; the first 10 live loop issues are reviewed and graded instead. Never restore the held outbox files.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
@@ -36,4 +36,4 @@ Likely files: `improve/filing.py`, `cli/improve.py`, `improve/child.py`, `improv
 
 Must not run beside: any request that edits `improve/filing.py`, `improve/child.py` or `cli/improve.py` (`f4b`, `f1b`, `f2b`, `i210b`, `i196c`, `i301b`, `i295b`, `i296`, `i256`, `i-filing-baserate`, `i-filing-cap`), `settings.py` (`i208b`). May run beside a package-only run (`i307b`) and `f-lens-end-commit`. Expected lane: standard.
 
-Order: after `f2a-publish-check`; last request before the first filing test on this repository.
+Order: after `f2a-publish-check`.

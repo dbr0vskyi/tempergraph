@@ -1,6 +1,6 @@
 A judge in the loop's own flow grades whether a report that passed the check can be acted on, and may only withhold; a package and an operator add criteria by declaration (issue: #368, slice 2)
 
-Draft until `f2a-publish-check` has merged and the first filing test on this repository has run. Engine only (`plugins/tempergraph`); the engine names no workflow.
+Draft until `f2a-publish-check` has merged and the first 10 live loop issues have been reviewed and graded (owner decision of 2026-12-03, D4: filing is enabled without the graded sample; their grades say what this judge must withhold). Engine only (`plugins/tempergraph`); the engine names no workflow.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
@@ -29,10 +29,10 @@ Checked: `independence-guard.spec.md` (GRD-B12, GRD-B14), `self-improvement.spec
 
 ## Out of scope
 
-The deterministic check (`f2a`); grading by a person (`f4b-report-grades.md`); a cause sentence written by a model (open owner decision (ii) on the issue).
+The deterministic check (`f2a`), which also scans the cause sentence that a report may hold since the owner decision of 2026-12-03 (D3); who writes that sentence (#278); grading by a person (`f4b-report-grades.md`).
 
 Likely files: `improve/publish_gate.py`, `improve/child.py`, `package/manifest.py`, `settings.py`, specs, the guide, tests, the version files and one change note.
 
 Must not run beside: requests that edit `improve/child.py` or `improve/publish_gate.py` (`f1b`, `f5`, `i301b`, `i255b`, `i228a`), `settings.py` (`i208b`). Expected lane: standard.
 
-Order: after the first filing test; before reporting is announced as on by default in a release.
+Order: after the review of the first 10 live loop issues.

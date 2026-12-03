@@ -1,6 +1,6 @@
 A loop report names what failed: the failed check finding ids, the error class, the criterion statuses, the item and the record that shows the failure (issue: #210, slice 2)
 
-Ready: `f-rule-filing-rule` has merged (#372, change note `E0.10.0-6`). Engine only (`plugins/tempergraph`); the engine names no workflow. Slice 1 (`i210.md`) is not built and is not needed for this. The filing hold of this repository stays until its first filing test.
+Ready: `f-rule-filing-rule` has merged (#372, change note `E0.10.0-6`). Engine only (`plugins/tempergraph`); the engine names no workflow. Slice 1 (`i210.md`) is not built and is not needed for this. Owner decisions of 2026-12-03 (hand-over, "Decided 2026-12-03"): D3, a report may publish both the ids and numbers with the failed ids and a cause sentence; this request adds the ids and numbers, and the sentence waits for the scan of `f2a-publish-check`. D4: filing is enabled since 2026-12-03, so what this request adds reaches live issues at once.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
@@ -42,7 +42,7 @@ Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_loop_issue
 Checked: `loop-issues.spec.md` (ISS-B2, ISS-B8, ISS-B10, ISS-B14, ISS-B15), `friction-causes.spec.md`, `security.spec.md` (SEC-B9), `stop-document.spec.md` (the failed ids it already reads), `engine-workflow-boundary.spec.md` (EWB-B2); decision record `the-engine-names-no-workflow` (accepted). Discovery may choose otherwise and says why.
 
 - Add `failed`, `error`, `item` to the shown keys; show the finding's own `failed` in the body; render `statuses` as id and status pairs; choose the excerpt around the finding's own records before the tail; keep the cause key `check_fail:<unit>` and its fingerprint as they are, so open issues still match.
-- Open owner decision (ii) on the issue of the publish gate: ids and numbers only stays the rule until answered; no model-written sentence is added here.
+- Decision (ii) on the issue of the publish gate is answered (D3, "both"): the failed ids and numbers are published, and a cause sentence may be published behind the deny-scan of `f2a`. No sentence is added here, because that scan does not exist yet.
 - No accepted decision record is moved by this. An accepted record is never rewritten: pointer or superseding record only, or ask the owner.
 
 ## Out of scope

@@ -1,6 +1,15 @@
 # Order of the next runs
 
-## State on 2026-12-03 (this section holds where the ones below differ)
+## State on 2026-12-03, afternoon (this section holds where the ones below differ)
+
+- Owner decisions of 2026-12-03 (hand-over, "Decided 2026-12-03"): D1 engine 0.10.0 dated 2026-12-03; D2 reports keep the machine id, the thread id and the kernel string everywhere; D3 a report may hold ids and numbers and a cause sentence, the sentence behind a deny-scan that fails closed; D4 filing enabled now, no graded sample first; D5 the notice at every upstream report, never blocking. `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface`.
+- Landed since the morning: `f8`, `f-lens-end-commit`, and on `55c76ae7` the removal of temperspec's declared dry run. Trunk `ae7a3bb1`, pushed; stage 8 pull request #327 marked ready, the owner merges it on 2026-12-03. After the merge: rebuild the trunk on `main`, restore `batch-queue/`, update the installed engine once no run is live.
+- Live: `fbody` (code gate), `d1` (running), `o3` (paused). Code and outcome gates run one run at a time on this machine (two suites ended each other twice on 2026-12-03).
+- The first filing test is no longer a gate: review the first 10 live loop issues and grade them. The requests `f1a`, `f1b`, `f2a`, `f2b`, `f5`, `f4b` and `f-body` are brought to D2 to D5.
+- Order now: `fbody` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f1b-notice-and-listing` → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria`, then as below.
+- The operator shim `gh` no longer holds `gh api` writes since 2026-12-03 (the pull-request block stays); held outbox files are never restored.
+
+## State on 2026-12-03, morning
 
 - Landed: `f4a`, `i196c-0`, `f-rule`. No run is live. `d1` is paused on two owner questions (deadline 2026-12-03T18:57Z, the defaults apply).
 - Order now: `f8-no-mention-and-marker` ∥ `f-lens-end-commit` → `f-body-dropped-facts` → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f5-review-mode`, then as below.

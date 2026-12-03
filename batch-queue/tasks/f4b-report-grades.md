@@ -1,6 +1,6 @@
 A verb lists would-be and sent loop reports, takes a grade for each, and reports whether the filing bar holds (issue: #369, part 2)
 
-Draft until `f4a-dry-run-record` has merged and the owner has answered the open decision on the issue (default: the owner's grade counts, an agent's is a suggestion). Engine only; the engine names no workflow; writes nothing to a code host.
+Ready: `f4a-dry-run-record` has merged. Owner decision of 2026-12-03 (D4): filing is enabled without the graded sample and grading continues on live issues, so this verb grades sent reports first: the review of the first 10 live loop issues is recorded with it once it exists, and by hand on the issues until then. Still open on the issue: whose grade counts (default: the owner's grade counts, an agent's is a suggestion). Engine only; the engine names no workflow; writes nothing to a code host.
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
@@ -26,10 +26,10 @@ Checked: `engine-cli.spec.md` (CLI-B21 to CLI-B26), `caller-provenance.spec.md` 
 
 ## Out of scope
 
-Using the bar to remove a workflow's declared dry run by itself (a person decides); grading by a model (`f2b-gate-judge-and-criteria.md` only withholds).
+Using the bar to switch a workflow's filing on or off by itself (a person decides); grading by a model (`f2b-gate-judge-and-criteria.md` only withholds).
 
 Likely files: `cli/improve.py`, a new `improve/grades.py`, `improve/params.py`, specs, the guide, tests.
 
 Must not run beside: requests that edit `cli/improve.py` (`f5`, `f1b`, `i295b`, `i296`, `i256`). Expected lane: standard.
 
-Order: after `f5-review-mode`; before the graded review that removes this repository's declared dry run.
+Order: after `f5-review-mode`, or earlier when a slot is free (it shares `cli/improve.py` only): the first 10 live loop issues wait for it.

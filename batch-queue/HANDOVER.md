@@ -1,4 +1,42 @@
-# Hand-over: state on 2026-12-03 (read this section first; where it differs from the sections below, this one holds)
+# Hand-over: state on 2026-12-03, afternoon (read this section first; where it differs from the sections below, this one holds)
+
+## Decided 2026-12-03
+
+The owner's words in substance; each is recorded as a comment "Owner decision of 2026-12-03" on its issue and written into the requests.
+
+| Decision | Where |
+|---|---|
+| D1. Release date of engine 0.10.0: the orchestrator picks it; 2026-12-03, the day of the merge | `site/blog/releases.json` on the trunk (`a0689304`) |
+| D2. Loop reports keep the machine id, the thread id and the kernel string everywhere, also outside the run's own repository ("keep everywhere") | #367 (open decision (i) answered with (c)); `f1a-safe-form-and-modes.md` |
+| D3. A report may publish both: ids and numbers with the failed ids, and a cause sentence ("both"). The publish check then covers free text: the sentence passes a deny-scan (home paths, user and host names, e-mail, token shapes, mentions) that fails closed, and the privacy guarantee for the sentence rests on that scan | #368 (open decision (ii) answered), #210; `f2a-publish-check.md`, `f2b-gate-judge-and-criteria.md`, `f-body-dropped-facts.md` |
+| D4. Filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data, I would enable it with accepting that we might have more clean up for issues, but people are start trying it we SHOULD ALREADY have it" | #369, #208, #277; trunk `55c76ae7` (temperspec declares no `loop_dry_run`; change note `E0.7.0-4`); `f5-review-mode.md`, `f4b-report-grades.md` |
+| D5. The notice that a report is filed from the user's own account is shown every time and never blocks ("notice every time, non blocking always") | #367; `f1b-notice-and-listing.md` |
+| `d1` answered: the new record restates the host-turn rule and replaces the old record whole; relay value `interface` | thread `temperspec/d1`, running again |
+
+Earlier (2026-12-02): loop reporting is on by default for every project and caller, modes on, review and off, agents may report and confirm.
+
+To put to the owner before `f1a` and `f2a` start (stated, not resolved): D3 meets SEC-B9 and ISS-B10 (an issue body holds only names, counts, hashes and words from fixed lists) and the record `one-loop-issue-per-cause-read-from-the-label-list` (a body value that is not an id, enum, number, version or model name is left out); D2 publishes the thread id, a name the user chooses, where the record `improvement-data-is-a-requirement-on-the-run-store` (status `proposed`) says a record that leaves a machine is keyed by pseudonymous ids and digests; D4 enables filing before the check of #368 and the notice of #367 exist, which #367 named as the condition of default-on for other people's projects.
+
+## State
+
+- Trunk `dbr0vskyi/trunk` at `ae7a3bb1`, pushed. Since `d3861670`: `55c76ae7` (the declared dry run removed, README section "What a run files", `tests/test_loop_filing.py`), `f115e5f6` (stamps of the three packages), `a0689304` (engine 0.10.0 dated 2026-12-03), `ae7a3bb1` (`batch-queue/` removed). `main` at `c446e96b`, already merged in.
+- Stage 8 pull request #327: marked ready on 2026-12-03, body rewritten; the owner merges it on 2026-12-03. Its Pages `build` check passed at `ae7a3bb1`. The full engine suite and the package suite were NOT run locally at `ae7a3bb1` (`fbody` held the machine at its code gate for the 40 minutes waited); the pull request's `suite` jobs are the full run. Read their result first.
+- After the owner's merge: rebuild the trunk on `main`, restore `batch-queue/` on it, and update the installed engine (`tempergraph update`) once no run is live. Until then the installed engine is `0.10.0-e406c87a9b47` and the three live threads run on it.
+- Live: `temperspec/fbody` (#210 slice 2, at its code gate), `temperspec/d1` (running after the owner's answers), `temperspec/o3` (paused). None is in #327.
+- Filing is live for temperspec once a run uses the trunk's package (a run started with the installed package of before `55c76ae7` still holds its declared dry run). What a run files, where, under which cap and how to turn it off: README of `plugins/temperspec-tgraph`, section "What a run files". The outbox of this repository was empty on 2026-12-03. Read-only replay of the decision function over this repository's recorded findings (59 threads, trunk source, no model call): the causes that meet the filing rule are `answer_overrode:check`, `judge_blocked:<criterion id>` for 10 criterion ids, `retry_same_failure`, `check_fail:code` and `unknown_tool_name:Monitor` (side `executor:claude`); new issues are bounded by `loop_issue_cap` (3 a day).
+- The first filing test is no longer a gate. In its place: review the first 10 live loop issues and grade them (by hand on the issues until `f4b` lands).
+
+## Rules added 2026-12-03
+
+- Code and outcome gates run one run at a time on this machine: two suites ended each other twice on 2026-12-03. Do not start the full engine suite, or anything with parallel test workers, while a run is at its code or outcome gate; single test files with `-n 0` are fine.
+- The operator shim `gh` in the tools folder no longer holds `gh api` writes since 2026-12-03; its pull-request block stays. Held outbox files (`filing-outbox.held-*.jsonl` in the tools folder) are never restored, sent or cleared.
+- Do not date an engine version in `site/blog/releases.json` before the owner names the release; 0.10.0 is dated (D1).
+
+## Order
+
+`fbody` (live) → `f1a-safe-form-and-modes` → `f2a-publish-check` → `f1b-notice-and-listing` (raised by D4 and D5: reports already go out with no notice) → `f5-review-mode` → `f4b-report-grades` → `f2b-gate-judge-and-criteria`, with a small request in the second slot where files allow; `d1` and `o3` as they stand.
+
+# Hand-over: state on 2026-12-03, morning (superseded by the section above where they differ)
 
 - Landed on the trunk since the text below was written: `f4a` (#369 part 1), `i196c-0` (#196) and `f-rule` (#372, change note `E0.10.0-6`). No run is live.
 - `temperspec/d1` is paused on two owner questions, deadline 2026-12-03T18:57Z; the defaults apply at the deadline. Do not answer it for the owner.
