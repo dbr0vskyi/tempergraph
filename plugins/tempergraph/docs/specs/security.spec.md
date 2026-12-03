@@ -121,3 +121,4 @@ WHEN a check resolves a relative path or a git ref THE engine SHALL resolve the 
 ## Open questions
 
 - Do workspace `.agents/hooks.json` files of the repository run inside an Antigravity session whose home is isolated? Their effect on a judge must be known before Antigravity hosts judges. Owner: executor implementer (P-AG-1). Until answered: not reached, because `antigravity` ships in a later release ([ADR `first-release-ships-the-claude-executor-only`](../adr/first-release-ships-the-claude-executor-only.adr.md)) and hosts no judge until P-AG-1 passes.
+- Not built yet: SEC-B9, and the Purpose's line that anything published is metadata, change with request `f2a`: a published report may hold one cause sentence, which a deny-scan that fails closed checks first ([the decision record](../adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md)). Owner: engine owner.
