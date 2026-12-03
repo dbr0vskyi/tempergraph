@@ -168,8 +168,9 @@ CAUSE_FACTS: dict[str, str] = {
 
 
 def _id(value: Any) -> str:
-    """A criterion id as a word: ids only reach a finding, never a message, a place or a fix."""
-    return _WORD.sub("", str(value))[:80]
+    """A criterion id, or "" for a value that is no id (ISS-B10): ids only reach a finding, never a message, a place
+    or a fix, and a value with a space or an `@` is left out, never squeezed into a word (FFD-B20)."""
+    return value if isinstance(value, str) and ID_SHAPE.match(value) else ""
 _UNCHANGED = ("prepared", "reused", "attached")  # the workspace actions that say nothing changed (WTR-B28)
 
 
