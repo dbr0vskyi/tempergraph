@@ -248,6 +248,25 @@ def ledger_rows(root: Path) -> list[dict[str, Any]]:
     return out
 
 
+def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
+    """Each report of the roots once, newest first (SIL-B60): the ledger's rows plus the outbox's waiting reports,
+    where a sent row replaces the waiting report of its key. No bound, no filter, and nothing is written."""
+    out: list[dict[str, Any]] = []
+    for root in roots:
+        rows = ledger_rows(root)
+        sent = {r.get("key") for r in rows if r.get("state") == "sent"}
+        held = {r.get("key") for r in rows if r.get("state") == "waiting"}
+        out += [r for r in rows if r.get("state") != "waiting" or r.get("key") not in sent]
+        out += [w for w in waiting_reports(root) if w["key"] not in sent and w["key"] not in held]
+    out.sort(key=lambda r: str(r.get("at") or ""), reverse=True)
+    return out
+
+
+def listing_text(rows: Sequence[Mapping[str, Any]]) -> str:
+    """The text form of the listing: one `report_line` for each report, or one line when there is none."""
+    return "".join(report_line(r) + "\n" for r in rows) or "no report was sent, kept waiting or withheld\n"
+
+
 def waiting_reports(root: Path) -> list[dict[str, Any]]:
     """The outbox's entries as waiting reports: kind, repository, cause (the entry's, else the key of its hidden
     cause line) and `queued_at` as the time; a reopen is no report."""

@@ -144,6 +144,10 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     from tempergraph.cli.improve_review import add_review_parser
 
     add_review_parser(isub)  # SRV-B23
+    rp = isub.add_parser("reports", help="the reports the loop sent, kept waiting or withheld, newest first; "
+                                         "read-only")
+    rp.add_argument("--json", action="store_true", help="print the reports as JSON")
+    rp.add_argument("--all-roots", action="store_true", help="every state root of the machine index")
     ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
                                         "under the daily issue cap")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
@@ -362,6 +366,16 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
 
+    if a.action == "reports":  # SIL-B60, SIL-B61: read-only, no code host
+        from tempergraph.cli.observe_cli import roots
+        from tempergraph.improve import reports
+
+        rows = reports.listing(roots(env, bool(a.all_roots)))
+        if a.json:
+            _emit(env, {"schema_version": 1, "reports": rows})
+        else:
+            env.out.write(reports.listing_text(rows))
+        return 0
     root = _root(env)
     if a.action == "outbox":
         return _outbox(env, a, root)
@@ -453,7 +467,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             return 0
     except (prp.ProposalError, trl.TrialRefused, ana.AnalysisRefused) as exc:
         raise _usage(str(exc)) from exc
-    raise _usage("improve needs backlog, propose, analyse, trial, aa, open, show or outbox")
+    raise _usage("improve needs backlog, propose, analyse, trial, aa, open, show, outbox or reports")
 
 
 def _age_days(entry: dict[str, Any], now: Any) -> float | None:
