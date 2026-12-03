@@ -1,7 +1,7 @@
 ---
 task: fbody
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/loop-failure-facts.spec.md, plugins/tempergraph/docs/specs/loop-issues.spec.md, plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md]
 ---
 
