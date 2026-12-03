@@ -2,14 +2,19 @@
 
 ## State and order on 2026-12-04 (holds over the sections below)
 
-- No run is live. `m1` (#391) finished on 2026-12-03 (13.70 USD); `f1b` was stopped at its review; both are being landed with reviews on the side branch `land/f1b`.
+- Live: `d2` (#399, slot 1) beside `m3` (#394, slot 2), threads `temperspec/d2` and `temperspec/m3`.
+- Landed 2026-12-04: `f1b` (part of #367, merge `3d874fdc`; stopped by the operator at its seventh review visit, 38.52 USD, and landed with a review and the operator's amendment of criterion 3: see the hand-over) and `m1` (#391, merge `18c5f978`, 13.70 USD). Trunk `dbr0vskyi/trunk` at `3d645c33`; engine 0.11.0 and `temperspec-tgraph` 0.8.0, not released; installed engine 0.11.0, digest `78666624d210`; stage pull request #385 (draft).
+- Owed after the next runs: the recurrence count for #382 (the share of `gap_finding` values over 2,400, `value_overflow` records at `read_gap`, `judge_blocked:ts-rdg-answers` blocks per judgement), posted on #382.
+- First run after a landing: review and grade what the loop filed, read with `tempergraph improve reports`.
+- `launch.sh` is retired from the operator's tools: starts and resumes are `tempergraph run|resume … --detach`.
+- New issues of the landings: #401 (`--pause-before` is per call by design; documentation), #402 (a criterion that cannot be met), #403 (a draft pull request and a reopen are not reports), #404 (script results are not sized).
 - Runs are started with `tempergraph run … --detach --set run.loop_issue_cap=50` until `f9` lands.
-- `--pause-before` does not survive a resume (seen on `m1`), so it cannot stagger suites: until `g1` lands the second run starts only when the first is past its code gate, or the risk is accepted for a run whose verification is short.
+- `--pause-before` holds for the call that carries it only (by design; #401), so it does not survive a resume (seen on `m1`) and cannot stagger suites: until `g1` lands the second run starts only when the first is past its code gate, or the risk is accepted for a run whose verification is short.
 - Owner answers of 2026-12-03 and 2026-12-04: hand-over, D16 to D33. Open: Q27 in `OWNER-QUESTIONS.md` (the first rule set for structural changes; the recommendation is in force).
 
-Slot 1 (the queue): `d2` → `f1a` → `f2a` → `f5` → `f4b` → `f2b` → `rel1` → `i287` → `i325` → `r1-discovery` → `g1` → `o1b` → `o2` → `o4` → `o2b` → `o1c` → `s1` → `a1` → `a2` → `a3` → `a3b` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` → the rest as before (`i210b` → `i208b` → `i283` → `i228a` → `i83b`, `i83c` → `r6`, `r4`, `r2`, `r5` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134`: `i134j`; parked: `i134a`, `i134b`).
+Slot 1 (the queue): `d2` (live) → `f1a` → `f2a` → `f5` → `f4b` → `f2b` → `rel1` → `i287` → `i325` → `r1-discovery` → `g1` → `o1b` → `o2` → `o4` → `o2b` → `o1c` → `s1` → `a1` → `a2` → `a3` → `a3b` → `i307b` → `r3-suite-reuse` → `i303` → `i301a` → `i301b` → the rest as before (`i210b` → `i208b` → `i283` → `i228a` → `i83b`, `i83c` → `r6`, `r4`, `r2`, `r5` → `i280` → `i277c-cost-signal` → `i295b` → `i296`, `i256`, `i211a`, `i203b`, `i282`, `i255b`, `i196c`; after the measure of `i134`: `i134j`; parked: `i134a`, `i134b`).
 
-Slot 2 (the loop's own issues and what blocks the loop from fixing them): `m3` → `m4` → `f9` → `f10` → `m2` → `m5` → `m6` → `p1` (`p1a`, then `p1b`; after `m6` because it shares `improve/proposals.py` with `m3` and `m6`, and after `d2` has merged), falling back to slot 1's next request that shares no file.
+Slot 2 (the loop's own issues and what blocks the loop from fixing them): `m3` (live) → `m4` → `f9` → `f10` → `m2` → `m5` → `m6` → `p1` (`p1a`, then `p1b`; after `m6` because it shares `improve/proposals.py` with `m3` and `m6`, and after `d2` has merged), falling back to slot 1's next request that shares no file.
 
 | Request | Issue | State | Criteria | Must not run beside |
 |---|---|---|---|---|
