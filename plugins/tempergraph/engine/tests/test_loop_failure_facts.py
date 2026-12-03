@@ -120,3 +120,125 @@ def test_lff_ac6_retry_same_path_holds_prior_overlap_and_other_causes_no_figure(
     assert c["sessions"] == [{"session": "draft.2.retry", "prior_overlap": 0.9}]
     (i,) = digest.causes([_step("draft.1.step", idle_spans=[{"minutes": 9.0}])])
     assert i["sessions"] == [{"session": "draft.1.step"}]
+
+
+# -- the run-log excerpt (phase 2) --------------------------------------------------------------------------
+
+_START = {"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00", "workflow_version": "v1"}
+
+
+def _rec(n: int, kind: str, **kw: Any) -> dict[str, Any]:
+    return {"kind": kind, "ts": f"2026-11-25T04:{n // 60:02d}:{n % 60:02d}+00:00", "unit": "plan", **kw}
+
+
+def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_path: Path | None = None
+             ) -> tuple[str, str]:
+    """The run-log section of an issue and of a "seen again" comment for one finding over `records`."""
+    from tempergraph.improve import filing
+    from tempergraph.improve.codehost import MemoryCodeHost
+    from tempergraph.improve.filing import Candidate, Outbox, decide
+
+    from .test_filing import finding
+    from .test_loop_issues import NOW, REPO, section
+
+    host = MemoryCodeHost()
+    assert tmp_path is not None
+    for _ in range(2):
+        c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9"), confidence=0.9, attributed=True,
+                      records=records)
+        filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
+    return section(host.issues[0]["body"], "## Run log"), section(host.comments[0]["body"], "## Run log")
+
+
+def _lines(records: list[dict[str, Any]], cause: str = "check_fail:plan") -> tuple[list[str], int]:
+    from tempergraph.improve import issue_context
+
+    from .test_filing import finding
+
+    return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause)])
+
+
+def test_lff_ac9_failed_error_and_item_are_written_on_the_line(tmp_path: Path) -> None:  # LFF-AC9, AC 1
+    rec = [_START, _rec(1, "check", result="FAIL", failed=["c-a", "c-b"], item="i2"),
+           _rec(2, "engine_error", error="item_model")]
+    for text in _reports(rec, tmp_path=tmp_path):
+        assert "failed=c-a,c-b" in text and "item=i2" in text and "error=item_model" in text
+
+
+def test_lff_ac9_failed_is_cut_at_20_ids() -> None:  # LFF-AC9, AC 1
+    rec = [_START, _rec(1, "check", result="FAIL", failed=[f"c{n:02d}" for n in range(25)])]
+    line = _lines(rec)[0][1]
+    assert "c19" in line and "c20" not in line
+
+
+def test_lff_ac9_a_value_with_a_space_an_at_or_a_canary_is_left_out(tmp_path: Path) -> None:  # LFF-AC9, AC 1
+    from .test_filing import CANARY
+
+    rec = [_START, _rec(1, "check", result="FAIL", failed=[f"bad {CANARY}", "a@b", "c-ok"], item=f"x {CANARY}"),
+           _rec(2, "engine_error", error=f"two words {CANARY}")]
+    for text in _reports(rec, tmp_path=tmp_path):
+        assert "failed=c-ok" in text and CANARY not in text and "@" not in text
+        assert "item=" not in text and "error=" not in text
+
+
+def _judgement(statuses: Any, blockers: list[str] | None = None) -> list[dict[str, Any]]:
+    kw: dict[str, Any] = {"blockers": blockers} if blockers else {}
+    return [_START, _rec(1, "judgement", statuses=statuses, **kw)]
+
+
+def test_lff_ac10_a_list_and_a_map_of_statuses_give_one_line_blockers_first() -> None:  # LFF-AC10, AC 2
+    as_list = [{"n": 1, "id": "c2", "status": "MET"}, {"n": 2, "id": "c1", "status": "UNMET"}]
+    as_map = {"c2": "MET", "c1": "UNMET"}
+    for given in (as_list, as_map):
+        (line,) = _lines(_judgement(given, ["c1"]), cause="judge_blocked:c1")[0][1:]
+        assert "statuses=c1:UNMET,c2:MET" in line and "statuses_left_out" not in line
+
+
+def test_lff_ac10_25_graded_show_20_and_say_5_were_left_out() -> None:  # LFF-AC10, AC 2
+    given = [{"n": n, "id": f"c{n:02d}", "status": "MET"} for n in range(25)]
+    (line,) = _lines(_judgement(given))[0][1:]
+    assert "c19:MET" in line and "c20:MET" not in line and "statuses_left_out=5" in line
+
+
+def test_lff_ac10_not_applicable_is_shown_and_a_long_id_or_a_free_status_is_left_out() -> None:  # LFF-AC10, AC 2
+    from .test_filing import CANARY
+
+    given = [{"n": 1, "id": "c1", "status": "N/A"}, {"n": 2, "id": "x" * 65, "status": "MET"},
+             {"n": 3, "id": "c3", "status": f"MET {CANARY}"}, {"n": 4, "id": "c4", "status": "UNVERIFIABLE"}]
+    (line,) = _lines(_judgement(given))[0][1:]
+    assert "statuses=c1:N/A,c4:UNVERIFIABLE" in line and CANARY not in line and "x" * 65 not in line
+
+
+def test_lff_ac10_a_judgement_with_no_statuses_says_not_recorded() -> None:  # LFF-AC10, AC 2
+    for given in ([], {}, [{"n": 1, "id": "x" * 70, "status": "MET"}]):
+        (line,) = _lines(_judgement(given))[0][1:]
+        assert "statuses=not recorded" in line
+    (bare,) = _lines([_START, _rec(1, "judgement")])[0][1:]
+    assert "statuses=not recorded" in bare
+
+
+def test_lff_ac11_the_failing_record_is_kept_when_60_others_follow(tmp_path: Path) -> None:  # LFF-AC11, ISS-AC10, AC 3
+    rec = [_START, _rec(1, "check", result="FAIL", failed=["c-first"])]
+    rec += [_rec(n, "attempt_start", attempt=n) for n in range(2, 62)]
+    lines, left = _lines(rec)
+    assert len(lines) == 40 and left == 22 and any("failed=c-first" in ln for ln in lines)
+    assert "attempt=61" in lines[-1]  # the latest others fill the rest, in order
+    for text in _reports(rec, tmp_path=tmp_path):
+        assert "failed=c-first" in text and "22" in text and "records left out" in text
+
+
+def test_lff_ac11_50_failed_checks_leave_the_latest_40() -> None:  # LFF-AC11, ISS-AC10, AC 3
+    rec = [_START] + [_rec(n, "check", result="FAIL", failed=[f"c{n:02d}"]) for n in range(1, 51)]
+    lines, left = _lines(rec)
+    assert len(lines) == 40 and left == 11
+    assert "failed=c50" in lines[-1] and "failed=c11" in lines[0] and not any("failed=c10" in ln for ln in lines)
+
+
+def test_lff_ac11_a_cause_no_record_made_keeps_the_last_40(tmp_path: Path) -> None:  # LFF-AC11, ISS-AC10, AC 3
+    rec = [_START, _rec(1, "check", result="FAIL", failed=["c-old"])]
+    rec += [_rec(n, "attempt_start", attempt=n) for n in range(2, 60)]
+    lines, left = _lines(rec, cause="retry_burst")
+    assert len(lines) == 40 and left == 20 and "attempt=59" in lines[-1]
+    assert not any("c-old" in ln for ln in lines)
+    for text in _reports(rec, cause="retry_burst", tmp_path=tmp_path):
+        assert "20" in text and "records left out" in text
