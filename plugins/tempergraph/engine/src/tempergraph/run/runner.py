@@ -612,12 +612,19 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
     if dry and not value:
         source = "argument"  # the engine's own flag or a log written before the setting
     lift = layer == "flag" and not value
+    own_repository: str | None = None
+    try:  # SIL-B57: the run's own repository; one that cannot be read counts as another
+        from tempergraph.identity import repo_slug
+
+        own_repository = repo_slug(main_checkout(Path.cwd()))
+    except Exception:  # noqa: BLE001 - best effort; the loop never stops a run
+        own_repository = None
     if child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,
                       dry_source=source, lift=lift,
                       operator_review=operator_review, run_cost_usd=run_cost_usd,
                       trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
                       loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held,
-                      issue_cap=issue_cap, base_branch=base_branch) is None:
+                      issue_cap=issue_cap, base_branch=base_branch, own_repository=own_repository) is None:
         return
     if child.mode() == "inline":
         child.drain(registry=registry)

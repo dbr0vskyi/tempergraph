@@ -142,7 +142,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
              loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False,
-             issue_cap: int = 3, base_branch: str = "") -> Path | None:
+             issue_cap: int = 3, base_branch: str = "", own_repository: str | None = None) -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
     a `signals` review whose plan has no depth (a clean first-pass stable run) writes none (SIL-B1, SRV-B4)."""
@@ -213,7 +213,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
               "package_root": str(spec.package_root) if spec.package_root else None,
-              "issue_labels": declared_labels(spec)}
+              "issue_labels": declared_labels(spec), "own_repository": own_repository}
     if artifact_block is not None:
         ticket["artifact"] = artifact_block
     path = tickets_dir(home or home_path()) / f"{tid}.json"
@@ -596,6 +596,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                       **{**context, "records": _records(root, wf, etask)}))
     history = _history(root, wf, thread)
     decisions = [filing.decide(c, history, str(t.get("issue_repository") or "")) for c in cands]
+    try:  # LFS-B16: the outbox as it stood before the filing, for the ledger of reports
+        outbox_before = [dict(e) for e in filing.Outbox.at(root).entries()]
+    except Exception:  # noqa: BLE001 - best effort (SIL-B1)
+        outbox_before = []
     if t.get("autonomy") == "record":  # PRP-B11: findings, evidence and ledger rows only
         results = [{"op": "recorded", "fingerprint": d.candidate.finding.get("fingerprint"), "reason": "autonomy_record"}
                    for d in decisions]
@@ -609,6 +613,14 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             if t.get("dry_run") else None  # LFS-B10, LFS-B12: a dry run keeps a draft of each write in the run folder
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
                               now=filed_at, comments_today=today, issue_cap=_ticket_cap(t), drafts=drafts)
+    report_rows: list[dict[str, Any]] = []
+    try:  # LFS-B16, LFS-B17: after the send, in a guard of its own; a failure changes nothing that was sent
+        from tempergraph.improve import reports
+
+        report_rows = reports.record_filing(root, decisions, results, outbox_before, datetime.now(UTC),
+                                            held=t.get("autonomy") == "record", dry_run=bool(t.get("dry_run")))
+    except Exception:  # noqa: BLE001 - best effort (SIL-B1, SIL-B58)
+        report_rows = []
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
         kind = {"filed": "issue_filed", "commented": "issue_commented"}.get(str(r.get("op")), "loop_result")
@@ -630,11 +642,20 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                            "error": type(exc).__name__})
     _retry_usage_limited(t, registry, log, limited, cost, left)  # SIL-B25, SIL-B26: once, before the summary
     try:  # SIL-B22: one summary per ticket for `attention` and the detail document; never stops the loop
-        from tempergraph.improve import loop_summary
+        from tempergraph.improve import loop_summary, reports
 
+        sent = reports.sent_members(report_rows)
+        try:  # SIL-B22, SIL-B55: the outbox's entries when the child ended
+            waiting = len(filing.Outbox.at(root).entries())
+        except Exception:  # noqa: BLE001
+            waiting = 0
+        other = reports.other_repositories([r for r in report_rows if r.get("state") == "sent"],
+                                           t.get("own_repository"))
         append_jsonl(log, loop_summary.build(root, wf, task, results, filing=t.get("filing"),
                                                   filing_source=t.get("filing_source"),
-                                                  issue_cap=_ticket_cap(t)))
+                                                  issue_cap=_ticket_cap(t), sent=sent, waiting=waiting,
+                                                  withheld=sum(1 for r in report_rows if r.get("state") == "withheld"),
+                                                  notice=reports.notice(other) if other else None))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)
         pass
     Ledger(path=root / "ledger.jsonl").append({"kind": "loop", "thread_id": thread, "workflow": wf,

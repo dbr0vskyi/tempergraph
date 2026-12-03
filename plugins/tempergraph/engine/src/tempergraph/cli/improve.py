@@ -504,12 +504,27 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
 
         caller = env.caller(a)
         cap = _file_issue_cap(root)
+        before = [dict(e) for e in box.entries()]
         results = (filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC), confirmation="by hand")
-                   if box.entries() else [])  # LIT-B1: a person or an agent sends it after the loop built it
+                   if before else [])  # LIT-B1: a person or an agent sends it after the loop built it
         sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented"))
         dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
-        _emit(env, {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
-                    "caller": caller})
+        doc: dict[str, Any] = {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
+                               "caller": caller}
+        try:  # LFS-B16, SIL-B58, ICAP-B14: the ledger and the notice never change what was sent
+            from tempergraph.git import main_checkout
+            from tempergraph.identity import repo_slug
+            from tempergraph.improve import reports
+
+            rows = reports.record_filing(root, [], results, before, datetime.now(UTC)) if results else []
+            other = reports.other_repositories(rows, repo_slug(main_checkout(env.cwd)))
+            if other:
+                text = reports.notice(other)
+                env.err.write(text + "\n")
+                doc["notice"] = text
+        except Exception:  # noqa: BLE001 - best effort
+            pass
+        _emit(env, doc)
         return 0
     raise _usage("improve outbox needs list, clear or send")
 

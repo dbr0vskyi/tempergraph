@@ -62,17 +62,24 @@ def _held_back(results: Sequence[Mapping[str, Any]]) -> dict[str, int]:
 
 def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]], *,
           filing: str | None = None, filing_source: str | None = None,
-          issue_cap: int | None = None) -> dict[str, Any]:
+          issue_cap: int | None = None, sent: Sequence[Mapping[str, Any]] = (), waiting: int = 0,
+          withheld: int = 0, notice: str | None = None) -> dict[str, Any]:
     """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52).
 
-    `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's value (SIL-B53)."""
+    `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's value (SIL-B53).
+    `sent` is each report sent at this exit with kind, repository, number and link, `waiting` the outbox's entries when
+    the child ended, `withheld` the reports withheld at this exit and `notice` the text of SIL-B57, held only when
+    given (SIL-B55, SIL-B56)."""
     records = _jsonl(run_dir(root, workflow, task_id) / "loop.jsonl")
     out: dict[str, Any] = {"ts": now_iso(), "kind": "loop_summary", "thread": f"{workflow}/{task_id}",
                            "recorded": len(read_findings(root, workflow, task_id)),
                            "filed": sum(1 for r in results if r.get("op") in FILED_OPS), "top": _top(records),
                            "review_failed": _review_failed(records),
                            "capped": sum(1 for r in results if r.get("op") == "capped"),
-                           "held_back": _held_back(results)}
+                           "held_back": _held_back(results), "sent": [dict(r) for r in sent],
+                           "waiting": int(waiting), "withheld": int(withheld)}
+    if notice:
+        out["notice"] = notice
     if issue_cap is not None:
         out["issue_cap"] = issue_cap
     if filing is not None:

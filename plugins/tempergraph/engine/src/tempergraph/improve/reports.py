@@ -30,6 +30,47 @@ _NUMBER = re.compile(r"/(?:issues|pull)/(\d+)")
 _CAUSE_LINE = re.compile(r"^<!-- tempergraph:cause=(\S+) -->$", re.MULTILINE)
 
 
+NOTICE = (
+    "tempergraph's improvement loop sent a report to {repositories}. A report holds the cause, counts and ids of a "
+    "finding, as the filing's checks show them. The issue or comment is authored by the code-host account signed in "
+    "on this machine. `tempergraph improve reports` lists the reports this machine sent, kept waiting or withheld. "
+    "To stop reports: `--dry-run` on one run, `loop_dry_run` in the settings for a workflow, "
+    "`TEMPERGRAPH_AUTONOMY=record` in the environment of one run, `TEMPERGRAPH_LOOP=off` for the loop of one "
+    "process, or `loop_autonomy` at `record` for a whole machine."
+)
+
+
+def notice(repos: Sequence[str]) -> str:
+    """The notice of SIL-B57 for the repositories a report went to: one fixed text, the same for every caller."""
+    return NOTICE.format(repositories=", ".join(sorted({str(r) for r in repos})))
+
+
+def other_repositories(rows: Sequence[Mapping[str, Any]], own: str | None) -> list[str]:
+    """The repositories the sent rows went to other than the run's own; an own repository that is None (not
+    readable) counts every one as another."""
+    return sorted({str(r.get("repo")) for r in rows if r.get("state", "sent") == "sent" and r.get("repo")
+                   and (own is None or str(r.get("repo")).lower() != own.lower())})
+
+
+def sent_members(rows: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """The `sent` member of a loop summary (SIL-B55): each sent row in order with kind, repository, number and link."""
+    return [{"kind": r.get("kind"), "repo": r.get("repo"), "number": r.get("number"), "url": r.get("url")}
+            for r in rows if r.get("state") == "sent"]
+
+
+def report_line(row: Mapping[str, Any]) -> str:
+    """One report in the words of the listing (SIL-B60): state, kind, repository, cause, then the number and link
+    of a sent report or the reason of a withheld one."""
+    state = str(row.get("state") or "sent")
+    num = f" #{row['number']}" if row.get("number") is not None else ""
+    tail = f" {row['url']}" if row.get("url") else ""
+    if state == "withheld":
+        tail = f" ({row.get('reason') or 'withheld'})"
+    cause = f" {row['cause']}" if row.get("cause") else ""
+    when = f" {row['at']}" if row.get("at") else ""
+    return f"{state}  {row.get('kind')}  {row.get('repo')}{num}{cause}{when}{tail}"
+
+
 def _number(url: Any) -> int | None:
     m = _NUMBER.search(str(url or ""))
     return int(m.group(1)) if m else None

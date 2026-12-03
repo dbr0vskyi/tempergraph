@@ -6,6 +6,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.constants import ExitCode
 from tempergraph.docs import append_jsonl
 from tempergraph.executors.standins import answer, standin
@@ -263,6 +265,95 @@ def test_a_summary_with_nothing_in_it_shows_nothing(repo: Path) -> None:  # CLI-
     code, doc, _ = cli(repo, None, "attention", "--json")
     assert code == 0 and doc["loop"] == [] and doc["items"] == []
     assert "Nothing is waiting" in cli(repo, None, "attention")[1]
+
+
+def scripted_exit(root: Path, monkeypatch: Any, own: str = "acme/self") -> dict[str, Any]:
+    """A child that opens one issue, comments on one and keeps a create for the cap, while one entry already waits."""
+    from datetime import UTC, datetime
+
+    from tempergraph.improve.filing import Outbox
+
+    reg = registry(standin("claude"))
+    host = MemoryCodeHost()
+    child.process(outcome_ticket(root, 1, calibrated=True), reg, host)
+    child.process(outcome_ticket(root, 2, calibrated=True), reg, host)
+    now = datetime.now(UTC).isoformat()
+    Outbox.at(root).add({"op": "comment", "repo": "team/notes", "number": 9, "body": "b", "fingerprint": "old",
+                         "queued_at": now})
+
+    def fake(decisions: Any, host: Any, box: Any, **kw: Any) -> list[dict[str, Any]]:
+        fp = decisions[0].candidate.finding["fingerprint"]
+        box.add({"op": "create", "repo": "team/notes", "title": "t", "body": "b", "fingerprint": "capfp",
+                 "queued_at": now, "capped": True})
+        return [{"op": "filed", "repo": "team/notes", "url": "https://example.test/team/notes/issues/5",
+                 "fingerprint": fp},
+                {"op": "commented", "repo": "team/notes", "number": 2,
+                 "url": "https://example.test/team/notes/issues/2", "fingerprint": "other"},
+                {"op": "capped", "repo": "team/notes", "fingerprint": "capfp"}]
+
+    monkeypatch.setattr(child.filing, "file", fake)
+    child.process({**outcome_ticket(root, 3, calibrated=True), "own_repository": own}, reg, host)
+    (s,) = summaries(root, "O-3")
+    return s
+
+
+def test_sil_ac66_a_summary_names_what_was_sent_and_counts_waiting_and_withheld(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC66 (AC 3)
+    root = tmp_path / ".tempergraph"
+    s = scripted_exit(root, monkeypatch)
+    assert s["sent"] == [
+        {"kind": "new issue", "repo": "team/notes", "number": 5, "url": "https://example.test/team/notes/issues/5"},
+        {"kind": "comment", "repo": "team/notes", "number": 2, "url": "https://example.test/team/notes/issues/2"}]
+    assert s["waiting"] == 2 and s["withheld"] == 0 and s["filed"] == 2
+
+
+def test_sil_ac66_a_dry_run_counts_each_withheld_report_once_and_a_quiet_child_sends_nothing(
+        tmp_path: Path) -> None:  # SIL-AC66
+    root = tmp_path / ".tempergraph"
+    reg = registry(standin("claude"))
+    child.process(outcome_ticket(root, 1, calibrated=True), reg, MemoryCodeHost())
+    child.process(outcome_ticket(root, 2, calibrated=True), reg, MemoryCodeHost())
+    child.process({**outcome_ticket(root, 3, calibrated=True), "dry_run": True}, reg, MemoryCodeHost())
+    s = summaries(root, "O-3")[0]
+    assert s["withheld"] == 1 and s["sent"] == [] and s["waiting"] == 0
+    q = summaries(root, "O-1")[0]
+    assert (q["sent"], q["waiting"], q["withheld"]) == ([], 0, 0)
+
+
+def test_sil_ac66_status_detail_shows_the_three_in_its_loop_block(repo: Path) -> None:  # SIL-AC66
+    finished_run(repo, "D-1")
+    append_jsonl(run_dir(state_root_path(repo), "demo", "D-1") / "loop.jsonl", {
+        "ts": "2026-11-22T10:00:00Z", "kind": "loop_summary", "thread": "demo/D-1", "recorded": 1, "filed": 1,
+        "top": [], "review_failed": {}, "sent": [{"kind": "comment", "repo": "a/b", "number": 3, "url": "u"}],
+        "waiting": 2, "withheld": 1})
+    code, doc, _ = cli(repo, None, "status", "demo/D-1", "--detail", "--json")
+    assert code == 0 and doc["loop"]["sent"][0]["number"] == 3
+    assert (doc["loop"]["waiting"], doc["loop"]["withheld"]) == (2, 1)
+
+
+def test_sil_ac72_attention_names_each_sent_report_the_counts_and_the_notice(repo: Path) -> None:  # SIL-AC72 (AC 1, 3)
+    from tempergraph.improve import reports
+
+    finished_run(repo, "N-1")
+    root = state_root_path(repo)
+    text_notice = reports.notice(["acme/notes"])
+    append_jsonl(run_dir(root, "demo", "N-1") / "loop.jsonl", {
+        "ts": "2026-11-22T10:00:00Z", "kind": "loop_summary", "thread": "demo/N-1", "recorded": 0, "filed": 2,
+        "top": [], "review_failed": {}, "waiting": 1, "withheld": 0, "notice": text_notice,
+        "sent": [{"kind": "new issue", "repo": "acme/notes", "number": 5, "url": "https://x.test/acme/notes/issues/5"},
+                 {"kind": "comment", "repo": "acme/notes", "number": 2, "url": "https://x.test/acme/notes/issues/2"}]})
+    before = hash_tree(root)
+    code, doc, _ = cli(repo, None, "attention", "--json")
+    (entry,) = doc["loop"]
+    assert [x["number"] for x in entry["sent"]] == [5, 2] and entry["waiting"] == 1 and entry["withheld"] == 0
+    assert entry["notice"] == text_notice
+    text = cli(repo, None, "attention")[1]
+    assert "https://x.test/acme/notes/issues/5" in text and "https://x.test/acme/notes/issues/2" in text
+    assert "1 waiting" in text and "0 withheld" in text and "improve reports" in text
+    assert hash_tree(root) == before
+    finished_run(repo, "N-2")  # nothing to report: still no entry
+    write_summary(root, "N-2", "2026-11-22T11:00:00Z", 0, 0, [])
+    assert cli(repo, None, "attention", "--json")[1]["loop"] == []  # the newest summary holds nothing
 
 
 def test_the_items_of_paused_threads_are_unchanged_beside_a_summary(repo: Path) -> None:  # CLI-AC10
