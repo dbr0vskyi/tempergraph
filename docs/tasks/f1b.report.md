@@ -78,6 +78,12 @@ Deviations of this visit:
 - `tests/test_report_withheld.py` imports `run_one` and `seed` from `tests/test_cause_bindings_run.py` for the new test; the file is row 1.2's file.
 - No plan row is changed and no row is left unmarked; the plan's status stays `completed`. No spec is edited. The earlier note that finding 6 (muted by inference) was "left as built" is now out of date.
 
+## Visit after the third review, join of the phases
+
+The blocking finding (`record_filing` inferring `drafts` from the results, `child.py` not passing it) is already fixed in the tree by commit 15f6329d: `improve/child.py:620-622` passes `drafts=bool(t.get("dry_run"))`, which is always true for a dry run because `child.process` builds a `filing.Drafts` for it. I read the call and ran `tests/test_report_withheld.py` and `tests/test_report_ledger.py` plain (14 passed). `test_a_dry_run_exit_whose_only_cause_is_muted_is_withheld_as_muted` (LFS-AC17) goes through `child.process` with one muted cause and no second cause, and asserts `muted`. The inference in `record_filing` stays only for a caller that does not say; `cli/improve.py` calls it with `dry_run` false, so it never reaches it.
+
+The four phase notes (p1 to p4) found every row built and marked by their visits; this visit built no row. The plan's `status` was still `in-progress` and is now `completed`; all 32 rows carry `✓ 2026-12-03`. No source or test file changed in this visit. The phases' notes say they did not check whether earlier commits changed the files of rows 1.1 to 1.7, 2.x, 3.x and 4.x; the files of those rows were changed in the run's earlier commits (`git log` shows `feat(temperspec): phase for f1b` commits). The final run is the preview's, then the gate's.
+
 ## Specs read beyond the plan's front matter
 
 Searched the spec folder for `loop_summary`, `improve outbox send`, `improve reports` and `loop[]`, and read the behaviours found:
