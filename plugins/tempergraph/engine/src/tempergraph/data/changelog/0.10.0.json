@@ -61,6 +61,18 @@
       "migrate": {"action": "none", "reason": "records of the loop; a `prebound` or `would_bind` record now always holds the rule `line`, and no setting, verb or declaration changes"},
       "proof": ["PBD-AC4", "PBD-AC6", "PBD-AC7", "PBD-AC8"],
       "note": "An open issue the loop did not open that names a cause only by a whole token of its cause code or criterion id is no longer pre-bound. The loop opens its own issue for the cause (a dry run leaves `would_file` records) and lists that issue under `## Possibly related` as `#<n>`, with no word of its text, and writes nothing on it. A pre-bind now needs the line `tempergraph:bind=<workflow>/<cause code>` in the issue; `prebound` and `would_bind` records hold only the rule `line`. A comment on the loop's own open issue and on the open target of a duplicate close are unchanged (PBD-B4, PBD-B5, PBD-B7, PBD-B9)."
+    },
+    {
+      "id": "E0.10.0-6",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "decisions and records of the loop; findings of `trip_back`, `loop_budget_spent` and `answer_overrode:environment` now have class `designed`, some findings hold `failed`, a `loop_summary` holds `held_back`, and no setting, verb or declaration changes"},
+      "proof": ["FFD-AC17", "FFD-AC18", "FFD-AC19", "FFD-AC20", "FFD-AC21", "FRC-AC19", "FRC-AC20", "SIL-AC65"],
+      "note": "A friction finding now files, as an issue or as a \"seen again\" comment, only when it names a unit and a failing thing: a criterion id (`judge_blocked:<criterion id>`), a refusal class, a tool name, a capability, or the ids it holds in `failed` or `criteria`. One that does not is recorded `no_failing_thing`. `check_fail:<unit>`, `retries_spent` and the findings of an answered pause hold `failed`, the criterion ids that the run's check records, last judgement or answered facts name, at most 20, ids only. A cause that records the system working has class `designed` and is recorded `designed`: a trip back, a judge block that its gate answered by sending the run back or by pausing for its spent loop budget, a spent loop budget, and a `proceed` over a failure the check marked environmental. A finding recorded with a reason writes no issue, no comment, no outbox entry and, in a dry run, no `would_file`, `would_comment` or `would_bind` record and no draft; it stays in the thread's findings and the local backlog. The `loop_summary` record counts the findings held back by reason in `held_back` (FFD-B17 to FFD-B20, FRC-B19, FRC-B20, SIL-B54)."
     }
   ]
 }
