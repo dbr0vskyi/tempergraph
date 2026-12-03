@@ -73,6 +73,18 @@
       "migrate": {"action": "none", "reason": "decisions and records of the loop; findings of `trip_back`, `loop_budget_spent` and `answer_overrode:environment` now have class `designed`, some findings hold `failed`, a `loop_summary` holds `held_back`, and no setting, verb or declaration changes"},
       "proof": ["FFD-AC17", "FFD-AC18", "FFD-AC19", "FFD-AC20", "FFD-AC21", "FRC-AC19", "FRC-AC20", "SIL-AC65"],
       "note": "A friction finding now files, as an issue or as a \"seen again\" comment, only when it names a unit and a failing thing: a criterion id (`judge_blocked:<criterion id>`), a refusal class, a tool name, a capability, or the ids it holds in `failed` or `criteria`. One that does not is recorded `no_failing_thing`. `check_fail:<unit>`, `retries_spent` and the findings of an answered pause hold `failed`, the criterion ids that the run's check records, last judgement or answered facts name, at most 20, ids only. A cause that records the system working has class `designed` and is recorded `designed`: a trip back, a judge block that its gate answered by sending the run back or by pausing for its spent loop budget, a spent loop budget, and a `proceed` over a failure the check marked environmental. A finding recorded with a reason writes no issue, no comment, no outbox entry and, in a dry run, no `would_file`, `would_comment` or `would_bind` record and no draft; it stays in the thread's findings and the local backlog. The `loop_summary` record counts the findings held back by reason in `held_back` (FFD-B17 to FFD-B20, FRC-B19, FRC-B20, SIL-B54)."
+    },
+    {
+      "id": "E0.10.0-7",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the artifact review runs for a run that delivered commits by a pushed branch or by commits on its branch, not only by a recorded pull request",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "records of the loop; an `artifact_review_skipped` record with the reason `no_commit` now holds `unknown`, and a run that was skipped `no_commit` before may now start one reviewer session within the review caps; no setting, verb or declaration changes"},
+      "proof": ["ALN-AC1", "ALN-AC20", "ALN-AC21", "ALN-AC22", "ALN-AC12"],
+      "note": "The artifact review took the end of a run's branch only from the commit of a recorded pull request, so a run that delivered by pushing its branch, or by commits on its branch alone, was skipped with the reason `no_commit`. The end is now the commit the run recorded and, when it recorded none, the commit the branch of the run's workspace record names when the review starts, read from the repository's own refs with no fetch. A commit counts as known only when it is named and the repository can read it. A `no_commit` record names the unknown commits in `unknown` (`base`, `end`), and `improve review show` prints them. A branch with no commit beyond its base is `no_change`. The read of a pull request's later reviews still needs a recorded pull request (ALN-B1, ALN-B2, ALN-B20, ALN-B30 to ALN-B32)."
     }
   ]
 }
