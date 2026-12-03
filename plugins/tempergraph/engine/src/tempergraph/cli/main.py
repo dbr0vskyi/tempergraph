@@ -552,7 +552,7 @@ def next_commands(out: Any) -> list[str]:
 
 
 def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
-    """SIL-B62: what the loop child of this exit sent, kept waiting and withheld, when the child has ended before the
+    """SIL-B63 (and SIL-B62 for `attention`): what the loop child of this exit sent, kept waiting and withheld, when the child has ended before the
     command does (`TEMPERGRAPH_LOOP=inline`). The summary is the thread's newest, written at or after `since`; none,
     or one that holds nothing to report, gives None. Reads only, and never changes the exit (OVR-B4)."""
     if since is None or not out.thread_id or "/" not in str(out.thread_id):
@@ -816,6 +816,9 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()  # SIL-B63: a summary older than this command is never named
     out = rerun(spec, task, env.cwd, env.registry, start_at=a.start_at, feedback=_feedback_text(env, a),
                 settings=_settings(env, a, mutating=not a.check), task_id=a.task_id, workspace_from=a.rerun_workspace,
                 same_branch=a.same_branch, drop_rulings=a.drop_rulings, accept_external=a.accept_external,
@@ -827,7 +830,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
         _emit(env, {"schema_version": 1, "status": "error", "reason": out.reason, "message": out.message,
                     "refusals": out.refusals or [out.message]})
         return int(out.exit_code)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def _root(env: Env) -> Path:

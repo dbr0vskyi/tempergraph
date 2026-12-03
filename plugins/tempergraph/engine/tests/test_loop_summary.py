@@ -21,7 +21,7 @@ from .test_cli import cli
 from .test_loop_child import outcome_ticket
 from .test_reports import paused_run
 from .test_review_repeat import build_code_run, kept_block, write_reviews
-from .test_run import DRAFT, REVIEW, go, judge, registry
+from .test_run import DRAFT, REVIEW, go, judge, registry, verdict_block
 from .test_session_review import ticket
 
 NOTE = "NOTE-TEXT"  # the note the fixture reviews keep in their local evidence
@@ -366,37 +366,58 @@ def test_sil_ac72_attention_names_each_sent_report_the_counts_and_the_notice(rep
 
 
 def inline_exit(repo: Path, monkeypatch: pytest.MonkeyPatch, task: str, summary: dict[str, Any] | None,
-                before: dict[str, Any] | None = None) -> tuple[int, Any, str]:
-    """A `run` to its final exit whose loop child ends before the command does (`TEMPERGRAPH_LOOP=inline`); the
-    child is a stand-in that writes `summary` for the thread, and `before` is a summary of an earlier exit."""
+                before: dict[str, Any] | None = None, verb: str = "run", mode: str = "inline") -> tuple[int, Any, str]:
+    """The final exit of `run`, `resume` or `rerun` (`verb`) whose loop child ends before the command does
+    (`TEMPERGRAPH_LOOP=inline`); the child is a stand-in that writes `summary` for the thread, and `before` is a
+    summary of an earlier exit of that thread. `mode` is the loop mode of the command under test."""
     from tempergraph.store.layout import now_iso
 
     root = state_root_path(repo)
-    log = run_dir(root, "demo", task) / "loop.jsonl"
+    thread = f"{task}~r1" if verb == "rerun" else task
+    log = run_dir(root, "demo", thread) / "loop.jsonl"
     if before is not None:
-        append_jsonl(log, {"kind": "loop_summary", "thread": f"demo/{task}", **before})
+        append_jsonl(log, {"kind": "loop_summary", "thread": f"demo/{thread}", **before})
 
     def drain(**_: Any) -> list[Any]:
         if summary is not None:
-            append_jsonl(log, {"ts": now_iso(), "kind": "loop_summary", "thread": f"demo/{task}", **summary})
+            append_jsonl(log, {"ts": now_iso(), "kind": "loop_summary", "thread": f"demo/{thread}", **summary})
         return []
 
-    monkeypatch.setenv("TEMPERGRAPH_LOOP", "inline")
     monkeypatch.setattr(child, "hand_off", lambda *a, **k: Path("ticket"))  # a ticket was written
     monkeypatch.setattr(child, "drain", drain)
-    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
-    return cli(repo, ex, "run", "demo", "notes", "--task-id", task, "--json")
+    monkeypatch.setattr(child, "launch", lambda *a, **k: None, raising=False)  # a detached child is never started
+    if verb == "run":
+        monkeypatch.setenv("TEMPERGRAPH_LOOP", mode)
+        ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+        return cli(repo, ex, "run", "demo", "notes", "--task-id", task, "--json")
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", "off")  # the first run hands nothing to the loop
+    if verb == "resume":
+        first = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE", "MET"))])
+        assert go(repo, first, task=task).exit_code is ExitCode.PAUSED
+        monkeypatch.setenv("TEMPERGRAPH_LOOP", mode)
+        ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+        return cli(repo, ex, "resume", "demo", task, "--decision", "retry", "--json")
+    base = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    assert go(repo, base, task=task).exit_code is ExitCode.FINISHED
+    monkeypatch.setenv("TEMPERGRAPH_LOOP", mode)
+    ex = standin("claude", steps=[REVIEW], judges=[judge()])
+    return cli(repo, ex, "rerun", "demo", task, "--from", "review", "--task-id", thread, "--json")
 
 
-def test_sil_ac72_a_final_exit_whose_child_ended_names_what_it_sent_and_the_counts(
-        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC72 (AC 3)
+VERBS = ("run", "resume", "rerun")
+
+
+@pytest.mark.parametrize("verb", VERBS)
+def test_sil_ac73_a_final_exit_whose_child_ended_names_what_it_sent_and_the_counts(
+        repo: Path, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:  # SIL-AC73 (AC 3)
     from tempergraph.improve import reports
 
     sent = [{"kind": "new issue", "repo": "acme/notes", "number": 5, "url": "https://x.test/acme/notes/issues/5"},
             {"kind": "comment", "repo": "acme/notes", "number": 2, "url": "https://x.test/acme/notes/issues/2"}]
     text = reports.notice(["acme/notes"])
     code, doc, err = inline_exit(repo, monkeypatch, "X-1", {"recorded": 0, "filed": 2, "top": [], "review_failed": {},
-                                                            "sent": sent, "waiting": 1, "withheld": 0, "notice": text})
+                                                            "sent": sent, "waiting": 1, "withheld": 0, "notice": text},
+                                 verb=verb)
     assert code == 0, err
     for x in sent:
         assert reports.report_line({**x, "state": "sent"}) in err
@@ -404,16 +425,38 @@ def test_sil_ac72_a_final_exit_whose_child_ended_names_what_it_sent_and_the_coun
     assert doc["loop"] == {"sent": sent, "waiting": 1, "withheld": 0, "notice": text}
 
 
-def test_sil_ac72_a_final_exit_shows_no_report_of_an_earlier_exit_or_of_a_quiet_child(
-        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC72 (AC 3)
+@pytest.mark.parametrize("verb", VERBS)
+def test_sil_ac74_a_final_exit_shows_no_report_of_an_earlier_exit_or_of_a_quiet_child(
+        repo: Path, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:  # SIL-AC74 (AC 3)
     old = {"ts": "2026-01-01T00:00:00Z", "recorded": 0, "filed": 1, "top": [], "review_failed": {},
            "sent": [{"kind": "comment", "repo": "a/b", "number": 3, "url": "https://x.test/a/b/issues/3"}],
            "waiting": 4, "withheld": 3}
-    code, doc, err = inline_exit(repo, monkeypatch, "X-2", None, before=old)  # the child wrote none this time
+    code, doc, err = inline_exit(repo, monkeypatch, "X-2", None, before=old, verb=verb)  # the child wrote none now
     assert code == 0 and "loop" not in doc and "https://x.test/a/b/issues/3" not in err and "waiting" not in err
     code, doc, err = inline_exit(repo, monkeypatch, "X-3", {"recorded": 0, "filed": 0, "top": [], "review_failed": {},
-                                                            "sent": [], "waiting": 0, "withheld": 0})
+                                                            "sent": [], "waiting": 0, "withheld": 0}, verb=verb)
     assert code == 0 and "loop" not in doc and "waiting" not in err
+
+
+def test_sil_ac74_a_command_in_the_default_mode_names_no_report_and_the_reads_show_them_later(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC74 (AC 3)
+    from tempergraph.improve import reports
+
+    sent = [{"kind": "new issue", "repo": "acme/notes", "number": 5, "url": "https://x.test/acme/notes/issues/5"}]
+    monkeypatch.delenv("TEMPERGRAPH_LOOP", raising=False)
+    monkeypatch.setattr(child, "hand_off", lambda *a, **k: Path("ticket"))
+    monkeypatch.setattr(child, "launch", lambda *a, **k: None, raising=False)  # the child starts after the print
+    monkeypatch.setattr(child, "drain", lambda **_: [])
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()])
+    code, doc, err = cli(repo, ex, "run", "demo", "notes", "--task-id", "D-1", "--json")
+    assert code == 0 and "loop" not in doc and "waiting" not in err and "x.test" not in err
+    append_jsonl(run_dir(state_root_path(repo), "demo", "D-1") / "loop.jsonl", {
+        "ts": "2999-01-01T00:00:00Z", "kind": "loop_summary", "thread": "demo/D-1", "recorded": 0, "filed": 1,
+        "top": [], "review_failed": {}, "sent": sent, "waiting": 0, "withheld": 0})
+    assert "https://x.test/acme/notes/issues/5" in cli(repo, None, "attention")[1]
+    detail = cli(repo, None, "status", "demo/D-1", "--detail", "--json")[1]
+    assert detail["loop"]["sent"][0]["number"] == 5
+    assert reports.report_line({**sent[0], "state": "sent"}) in cli(repo, None, "attention")[1]
 
 
 def test_the_items_of_paused_threads_are_unchanged_beside_a_summary(repo: Path) -> None:  # CLI-AC10
