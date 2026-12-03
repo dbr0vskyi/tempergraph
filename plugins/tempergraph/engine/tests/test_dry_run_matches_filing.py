@@ -184,6 +184,41 @@ def test_lfs_ac14_a_dry_run_records_what_a_filing_of_the_same_findings_publishes
         assert rec["title"] == published["title"]
 
 
+def _without_failed(root: Path) -> None:
+    path = record.findings_path(root, "demo", "F-1")
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    for row in doc["findings"]:
+        row.pop("failed", None)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def test_ffd_ac19_a_held_back_finding_is_decided_alike_in_a_dry_run_and_a_filing(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # FFD-AC19
+    roots = [tmp_path / "dry" / ".tempergraph", tmp_path / "real" / ".tempergraph"]
+    out: list[tuple[list[dict[str, Any]], Sent]] = []
+    for root, dry in zip(roots, (True, False), strict=True):
+        host = Sent()
+        _open_loop_issue(host, root)
+        host.sent.clear()
+        friction_ticket(root, 1, (CAUSE,))
+        _without_failed(root)
+        monkeypatch.setattr(bnd, "friction_ticket", lambda r, n, causes, d=dry: {**_ticket(r), "dry_run": d})
+        results, _ = run_one(tmp_path, monkeypatch, host, 1, root=root, causes=(CAUSE,))
+        out.append((results, host))
+    for (results, host), root in zip(out, roots, strict=True):
+        assert [(r["op"], r["reason"]) for r in results] == [("recorded", "no_failing_thing")]
+        assert not host.sent and not host.comments and len(host.issues) == 1
+        assert not filing.Outbox.at(root).entries()
+        assert not _drafts(root)
+        assert not rows_of(root, 1, kind="issue_commented")
+        for op in ("would_file", "would_comment", "would_bind"):
+            assert not rows_of(root, 1, op)
+        (row,) = rows_of(root, 1, "recorded")
+        assert row["reason"] == "no_failing_thing"
+        (kept,) = json.loads(record.findings_path(root, "demo", "F-1").read_text(encoding="utf-8"))["findings"]
+        assert kept["class"] == "fault" and kept["count"] == 1
+
+
 @pytest.mark.parametrize(("name", "numbers"), [("token_candidate_is_listed", [1]), ("two_token_candidates_are_listed", [1, 2])])
 def test_pbd_ac7_a_token_candidate_is_listed_by_number_and_never_written_on(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, numbers: list[int]) -> None:  # PBD-AC7, PBD-AC8

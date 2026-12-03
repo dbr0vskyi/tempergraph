@@ -27,6 +27,7 @@ from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 ENGINE_REPOSITORY = "dbr0vskyi/tempergraph"  # engine and executor findings (SIL-B11)
 DEFAULT_LABELS = [LOOP_LABEL, "needs-triage"]  # ISS-B1: the engine's own `issue_labels`
 COUNT_CAUSES = frozenset({"answer_overrode", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure"})
+NAMING_CAUSES = frozenset({"judge_blocked", "tool_access", "unknown_tool_name", "grant_missing"})  # FFD-B17: the detail names the failing thing
 THREAD_COUNT_CAUSE = "resume_no_progress"  # FFD-B8: files on a count of 2 in the thread
 
 
@@ -199,7 +200,10 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     """Whether a candidate files, or is only recorded, and why (SIL-B12 to SIL-B16, B3, B7). A friction finding
     files only when its judge attributed it and either its confidence is at or above the floor or its fingerprint
     meets the pattern rule on a majority of the recorded answers (SIL-B18); one that does not file carries one of
-    `not_judged` (SIL-B35), `not_attributed`, `few_answers` or `below_count`."""
+    `not_judged` (SIL-B35), `not_attributed`, `few_answers` or `below_count`. A finding of a class other than
+    `fault` is recorded under its class word (`designed` among them, FFD-B18). A friction finding that would file,
+    by its judge's answers or by its count alone (FFD-B7, FFD-B8), but names no unit or no failing thing (a failed
+    id, a criterion, or a naming cause's detail) is recorded `no_failing_thing` (FFD-B17)."""
     f = c.finding
     repo = repository(f, issue_repository)
     if f.get("class") != "fault":
@@ -210,52 +214,11 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     if c.lens == "outcome" and not c.calibrated and not escape:
         return Decision(action="record", reason="uncalibrated", candidate=c)  # SIL-B7
     base = str(f.get("cause") or "").split(":", 1)[0]
-    if c.lens == "friction" and base in COUNT_CAUSES:  # FFD-B7: the pattern rule alone, whatever the judge answered
-        counts, met = _pattern(c, history, now)
-        if met:
-            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
-        return Decision(action="record", reason="below_count", candidate=c, counted=counts)
-    if c.lens == "friction" and base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
-        n = int(f.get("count") or 0) + sum(
-            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
-            and h.get("thread") == f.get("thread"))
-        if n >= 2:
-            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
-        return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
     if c.lens == "friction":
-        if c.confidence is None:
-            return Decision(action="record", reason="not_judged", candidate=c)  # SIL-B35
-        counts, met = _pattern(c, history, now)
-        if not c.attributed:
-            return Decision(action="record", reason="not_attributed", candidate=c, counted=counts)
-        answers = [*c.earlier_answers, True]
-        majority = len(answers) >= 2 and 2 * sum(answers) > len(answers)  # SIL-B18: more than half, two or more
-        if causes.cause_of(base).rate:  # FFD-B10 to FFD-B13, FFD-B16: the count files only under a share of threads
-            threads = c.threads_final or 0
-            share = counts["runs"] / threads if threads else 0.0
-            counted: dict[str, int | float] = {**counts, "threads_with": counts["runs"], "threads_final": threads,
-                                               "share": share}
-            recovered = f.get("recovered") is True
-            enough = threads >= params.value("base_rate.min_threads")
-            if met and majority and not recovered and enough and share < params.value("base_rate.max_share"):
-                return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
-                                counted=counted)
-            if c.confidence >= params.value("friction.file_confidence"):
-                return Decision(action="file", reason="fault", candidate=c, repo=repo, counted=counted)
-            if met and majority:
-                reason = "recovered" if recovered else "base_rate_unknown" if not enough else "base_rate"
-                return Decision(action="record", reason=reason, candidate=c, counted=counted)
-            reason = "few_answers" if met and len(answers) == 1 else "not_attributed" if met else "below_count"
-            return Decision(action="record", reason=reason, candidate=c, counted=counted)
-        if met and majority:  # the count files at any confidence
-            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
-                            counted=counts)
-        if c.confidence >= params.value("friction.file_confidence"):
-            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted=counts)
-        if met:
-            reason = "few_answers" if len(answers) == 1 else "not_attributed"
-            return Decision(action="record", reason=reason, candidate=c, counted=counts)
-        return Decision(action="record", reason="below_count", candidate=c, counted=counts)
+        d = _counted(c, base, repo, history, now) or _judged(c, base, repo, history, now)
+        if d.action == "file" and not _names_failing_thing(f):  # FFD-B17: no unit or no failing thing is held back
+            return Decision(action="record", reason="no_failing_thing", candidate=c, counted=d.counted)
+        return d
     if c.lens == "outcome" and f.get("side") == "workflow":  # SIL-B3; one clear engine fault is enough
         counts, met = _pattern(c, history, now)
         if not met:
@@ -263,6 +226,75 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
                             counts={**counts, "scope_local": 1})
         return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts)
     return Decision(action="file", reason="fault", candidate=c, repo=repo)
+
+
+def _counted(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, Any]],
+             now: datetime | None) -> Decision | None:
+    """The decision of a friction finding that files by its count alone, whatever its judge answered (FFD-B7, FFD-B8),
+    or None for a finding its judge's answers decide."""
+    f = c.finding
+    if base in COUNT_CAUSES:  # FFD-B7: the pattern rule alone
+        counts, met = _pattern(c, history, now)
+        if met:
+            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
+        return Decision(action="record", reason="below_count", candidate=c, counted=counts)
+    if base == THREAD_COUNT_CAUSE:  # FFD-B8: the thread's own count
+        n = int(f.get("count") or 0) + sum(
+            int(h.get("count") or 0) for h in history if h.get("fingerprint") == f.get("fingerprint")
+            and h.get("thread") == f.get("thread"))
+        if n >= 2:
+            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted={"count": n})
+        return Decision(action="record", reason="below_count", candidate=c, counted={"count": n})
+    return None
+
+
+def _names_failing_thing(f: Mapping[str, Any]) -> bool:
+    """FFD-B17: the finding names a unit and a failing thing: a failed id, a criterion, or a cause that carries a
+    criterion id, tool name, refusal class or capability after its code."""
+    if not f.get("unit"):
+        return False
+    if f.get("failed") or f.get("criteria"):
+        return True
+    base, _, detail = str(f.get("cause") or "").partition(":")
+    return base in NAMING_CAUSES and bool(detail)
+
+
+def _judged(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, Any]],
+            now: datetime | None) -> Decision:
+    """The decision of a friction finding by its judge's answers (SIL-B18, FFD-B10 to FFD-B13, FFD-B16)."""
+    f = c.finding
+    if c.confidence is None:
+        return Decision(action="record", reason="not_judged", candidate=c)  # SIL-B35
+    counts, met = _pattern(c, history, now)
+    if not c.attributed:
+        return Decision(action="record", reason="not_attributed", candidate=c, counted=counts)
+    answers = [*c.earlier_answers, True]
+    majority = len(answers) >= 2 and 2 * sum(answers) > len(answers)  # SIL-B18: more than half, two or more
+    if causes.cause_of(base).rate:  # FFD-B10 to FFD-B13, FFD-B16: the count files only under a share of threads
+        threads = c.threads_final or 0
+        share = counts["runs"] / threads if threads else 0.0
+        counted: dict[str, int | float] = {**counts, "threads_with": counts["runs"], "threads_final": threads,
+                                           "share": share}
+        recovered = f.get("recovered") is True
+        enough = threads >= params.value("base_rate.min_threads")
+        if met and majority and not recovered and enough and share < params.value("base_rate.max_share"):
+            return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
+                            counted=counted)
+        if c.confidence >= params.value("friction.file_confidence"):
+            return Decision(action="file", reason="fault", candidate=c, repo=repo, counted=counted)
+        if met and majority:
+            reason = "recovered" if recovered else "base_rate_unknown" if not enough else "base_rate"
+            return Decision(action="record", reason=reason, candidate=c, counted=counted)
+        reason = "few_answers" if met and len(answers) == 1 else "not_attributed" if met else "below_count"
+        return Decision(action="record", reason=reason, candidate=c, counted=counted)
+    if met and majority:  # the count files at any confidence
+        return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts, counted=counts)
+    if c.confidence >= params.value("friction.file_confidence"):
+        return Decision(action="file", reason="fault", candidate=c, repo=repo, counted=counts)
+    if met:
+        reason = "few_answers" if len(answers) == 1 else "not_attributed"
+        return Decision(action="record", reason=reason, candidate=c, counted=counts)
+    return Decision(action="record", reason="below_count", candidate=c, counted=counts)
 
 
 def title(f: Mapping[str, Any]) -> str:

@@ -24,6 +24,7 @@ from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child
 from tempergraph.improve import proposals as prp
 from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.record import findings_path
 from tempergraph.package.loader import load_package
 from tempergraph.run.runner import RunSettings
 
@@ -74,6 +75,16 @@ def _judge(req: Any) -> Any:
     return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
 
 
+def _name_a_failing_thing(repo: Path, task: str) -> None:
+    """The loop files a finding only when it names a unit and a failing thing (FFD-B17): the thread's findings hold a
+    failed id, the way a check finding that names the criterion it failed does."""
+    path = findings_path(repo / ".tempergraph", SPEC.name, task)
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    for f in doc["findings"]:
+        f["failed"] = ["c-fixture"]
+    path.write_text(json.dumps(doc), encoding="utf-8")
+
+
 def _exit(repo: Path, task: str, *argv: str) -> tuple[dict[str, Any], dict[str, Any], MemoryCodeHost]:
     """One thread run to its final exit, with a phase whose first attempt fails its gate (a finding for the loop):
     the ticket as the exit wrote it, the loop child's result and the code host after the child ended."""
@@ -84,6 +95,7 @@ def _exit(repo: Path, task: str, *argv: str) -> tuple[dict[str, Any], dict[str, 
     (path,) = sorted(child.tickets_dir(Path(os.environ["TEMPERGRAPH_HOME"])).glob("*.json"))
     doc = json.loads(path.read_text(encoding="utf-8"))
     path.write_text(json.dumps({**doc, "review": "off"}), encoding="utf-8")
+    _name_a_failing_thing(repo, task)
     host = MemoryCodeHost()
     registry = Registry()
     registry.register(standin("claude", judges=[_judge]))

@@ -23,7 +23,7 @@ REPO = "team/notes"
 def finding(cause: str = "idle_burn", *, thread: str = "demo/T-1", **extra: Any) -> dict[str, Any]:
     return {"kind": "finding", "thread": thread, "workflow": "demo", "unit": "draft", "cause": cause,
             "class": "fault", "side": "workflow", "count": 1, "remedy": "r", "fingerprint": f"fp-{cause}",
-            "at": NOW.isoformat(), "request_digest": "r1", "machine": "m", **extra}
+            "at": NOW.isoformat(), "request_digest": "r1", "machine": "m", "failed": ["c-fixture"], **extra}
 
 
 def hist(cause: str, ns: list[int], *, recovered: dict[int, bool] | None = None) -> list[dict[str, Any]]:
@@ -89,7 +89,7 @@ def test_ffd_ac14_the_threads_that_reached_a_final_exit_are_counted_once_each(tm
 
 # ---- the share rule ----
 
-def test_ffd_ac10_ffd_ac12_a_rate_finding_files_under_the_share_and_records_over_it() -> None:  # FFD-AC10, FFD-AC12, AC 4
+def test_ffd_ac10_ffd_ac12_a_rate_finding_files_under_the_share_and_records_over_it() -> None:  # FFD-AC10, FFD-AC12, AC 4, FFD-AC17
     h = hist("idle_burn", [2, 3])  # with the exit: 3 runs of 8 threads
     d = decide(cand(threads=8), h, REPO, now=NOW)
     assert (d.action, d.reason) == ("file", "pattern_met")

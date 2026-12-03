@@ -6,9 +6,13 @@ A built-in program that reads every finished run's record, judges it with an ind
 
 ## Depends on
 
+- `caller-provenance.spec.md`: PRV-B14
+- `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 - `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
 - `run-settings-and-overrides.spec.md`: the loop's settings (RST-B18)
+- `supervision-cost.spec.md`: SCO
+- `supervision-metrics.spec.md`: SUP-B9
 
 ## Does not own
 
@@ -100,10 +104,10 @@ WHEN a run had a pause on cause `tool_access` or a tool grant ([RST-B28, RST-B29
 
 ### SIL-B15 Agent rescues and supervision
 
-WHEN an agent decided a `rescue` touch on its own (SUP-B9, PRV-B14) THE loop SHALL make a friction finding `agent_decided:<pause cause>` clustered by workflow, unit and pause cause, file a workflow issue whose remedy is a check or an environmental cause for a cluster of faults whose decisions were mostly `proceed` with no workspace change, write `supervision{}` on the ledger row, and show supervision cost in the cost lens as its own figure, never in run cost ([SCO](supervision-cost.spec.md)).
+WHEN an agent decided a `rescue` touch on its own (SUP-B9, PRV-B14) THE loop SHALL make a friction finding `agent_decided:<pause cause>` clustered by workflow, unit and pause cause, write `supervision{}` on the ledger row, and show supervision cost in the cost lens as its own figure, never in run cost ([SCO](supervision-cost.spec.md)).
 
-- GIVEN ten `proceed` rescues on unit `test` with no workspace change, each decided by an agent other than the caller that started its run WHEN clustered THEN one workflow issue is filed
-- GIVEN ten such rescues, each decided by the caller that started its run WHEN clustered THEN their findings are of class `designed` ([FRC-B6](friction-causes.spec.md)) and no workflow issue is filed
+- GIVEN ten `proceed` rescues on unit `test` with no workspace change, each decided by an agent other than the caller that started its run WHEN clustered THEN they make one finding and file no issue (FFD-B17)
+- GIVEN ten such rescues, each decided by the caller that started its run WHEN clustered THEN their findings are of class `designed` (FRC-B6) and no workflow issue is filed
 
 ### SIL-B16 Review observations corroborate
 
@@ -144,7 +148,7 @@ WHEN the loop child asks the friction judge about findings THE loop child SHALL 
 WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding (not FFD-B7 or FFD-B8) only when its judge attributed it (its side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), opening each issue body with the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
 
 - GIVEN a friction finding attributed at 0.6 whose fingerprint is recorded in two runs WHEN filing runs THEN it is recorded and not filed
-- GIVEN a `gap_escalation` finding attributed at 0.5 in each of three runs with three distinct requests in 30 days WHEN filing runs THEN one issue is filed
+- GIVEN a `judge_blocked` finding attributed at 0.5 in each of three runs with three distinct requests in 30 days WHEN filing runs THEN one issue is filed
 - GIVEN that finding marked not attributed at 0.9 WHEN filing runs THEN it is recorded and not filed
 
 ### SIL-B35 A finding its judge gave no answer for is not filed

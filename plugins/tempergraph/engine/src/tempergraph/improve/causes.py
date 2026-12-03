@@ -34,8 +34,8 @@ CAUSES: dict[str, Cause] = {
     "grant_unused": Cause(klass="designed", side="workflow", remedy="Recorded only: the grant was never called"),
     "retries_spent": Cause(klass="fault", side="workflow",
                            remedy="Tighten the prompt or the check named by the blockers; the retry budget ran out"),
-    "loop_budget_spent": Cause(klass="fault", side="workflow",
-                               remedy="Strengthen the serving criterion upstream; trips back ran out"),
+    "loop_budget_spent": Cause(klass="designed", side="workflow",
+                               remedy="Recorded only: the gate's loop budget of trips back ran out, as designed"),
     "retry_burst": Cause(klass="fault", side="workflow",
                          remedy="Three or more retries in one visit: the prompt or check of the unit misses a rule"),
     "judge_blocked": Cause(klass="fault", side="workflow",
@@ -107,9 +107,8 @@ CAUSES: dict[str, Cause] = {
     "check_repeat": Cause(klass="fault", side="workflow",
                           remedy="The same check failure twice although the step changed files: "
                                  "a person decides whether the check, the environment or the prompt is wrong"),
-    "trip_back": Cause(klass="fault", side="workflow",
-                       remedy="Strengthen the gate criterion or the check of the unit that sent the run back, "
-                              "so the fault is caught before the run is sent back"),
+    "trip_back": Cause(klass="designed", side="workflow",
+                       remedy="Recorded only: a gate criterion or check sent the run back, as designed"),
     "attempt_cap": Cause(klass="fault", side="workflow",
                          remedy="Tighten the gate criterion or check that keeps sending the run back, "
                                 "or raise the run's attempt cap"),
@@ -140,6 +139,9 @@ def cause_of(code: str) -> Cause:
         return Cause(klass="infra", side="host", remedy="Recorded only: the session timed out on a slow host")
     if code == "review_repeat:environment_fault":  # SRV-B26: an environment fault is the host's, never the workflow's
         return Cause(klass="infra", side="host", remedy="Recorded only: reviews kept an environment fault")
+    if code == "answer_overrode:environment":  # FRC-B14: a proceed over a failure the check marked environmental
+        return Cause(klass="designed", side="workflow",
+                     remedy="Recorded only: an operator proceeded over a failure the check marked environmental")
     if code == "review_repeat:request_ambiguous":
         return Cause(klass="designed", side="workflow", remedy="Recorded only: reviews kept an ambiguous request")
     return CAUSES.get(code.split(":", 1)[0], Cause(klass="fault", side="engine", remedy="Unclassified cause"))
@@ -150,6 +152,12 @@ def _unit(session_key: str) -> str:
 
 
 _WORD = re.compile(r"[^A-Za-z0-9_.:-]")
+MAX_FAILED = 20  # CHK-B26's cap: a finding names at most this many failed ids
+
+
+def _id(value: Any) -> str:
+    """A criterion id as a word: ids only reach a finding, never a message, a place or a fix."""
+    return _WORD.sub("", str(value))[:80]
 _UNCHANGED = ("prepared", "reused", "attached")  # the workspace actions that say nothing changed (WTR-B28)
 
 
@@ -229,15 +237,17 @@ def _answers(seg: Sequence[Mapping[str, Any]], ivs: Sequence[Mapping[str, Any]])
     for (unit, code, from_unit), rows in groups.items():
         facts = [r["answered"] for r in rows if isinstance(r.get("answered"), Mapping)]
         f: dict[str, Any] = {"unit": unit, "cause": code, "count": 1 if code == "resume_no_progress" else len(rows)}
+        crit: dict[str, int] = {}
+        for fact in facts:
+            ids = {str(x) for k in ("failed", "blockers") for x in (fact.get(k) if isinstance(fact.get(k), list)
+                                                                    else ())}
+            for cid in ids:
+                crit[cid] = crit.get(cid, 0) + 1
         if code.startswith("answer_overrode"):
-            crit: dict[str, int] = {}
-            for fact in facts:
-                ids = {str(x) for k in ("failed", "blockers") for x in (fact.get(k) if isinstance(fact.get(k), list)
-                                                                        else ())}
-                for cid in ids:
-                    crit[cid] = crit.get(cid, 0) + 1
             f["criteria"] = dict(sorted(crit.items()))
             f["items"] = len({str(r["item"]) for r in rows if r.get("item") not in (None, "", "none")})
+        elif crit:  # FRC-B21: the ids the decisions' answered facts name, for the filing rule to read
+            f["failed"] = sorted(crit)[:MAX_FAILED]
         if from_unit:
             f["from_unit"] = from_unit
         decisions: dict[str, int] = {}
@@ -280,12 +290,21 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     finalized: Mapping[str, Any] = {}  # FRC-B3: the finalizer's recorded result
     open_fails: dict[tuple[str, str, str], int] = {}  # FRC-B17: failing checks not yet repaired, by (child, unit, item)
     unrepaired: set[tuple[str, str]] = set()  # (child, unit) with a failure a pause or a new visit cut off
+    pending: dict[tuple[str, str, str], list[str]] = {}  # FRC-B19: judge blocks the gate has not yet answered
+    failed_ids: dict[tuple[str, str, str, str], set[str]] = {}  # FRC-B21: the ids a finding names, by finding key
+    last_failed: dict[tuple[str, str], set[str]] = {}  # the failed ids of the unit's last check record
+    last_blockers: dict[tuple[str, str], set[str]] = {}  # the blockers of the unit's last judgement record
     for r in records:
         kind = r.get("kind")
         child = str(r.get("child") or "")
         unit = str(r.get("unit") or _unit(str(r.get("session_key") or "")))
         own = (child, unit)
         item_key = "" if r.get("item") in (None, "", "none") else str(r["item"])
+        if kind == "gate" and (blocks := pending.pop((child, unit, item_key), None)):
+            sent_back = r.get("verdict") == "BACK" and r.get("token") == "BACK"
+            for cid in blocks:
+                key = (child, unit, f"judge_blocked:{cid}", "")
+                classes[key] = "designed" if sent_back and classes.get(key, "designed") == "designed" else "fault"
         if kind == "check" and r.get("result") == "PASS":
             open_fails.pop((child, unit, item_key), None)
         elif kind == "pause" and open_fails.pop((child, unit, item_key), None):
@@ -328,12 +347,18 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                     str(r.get("cli_version") or ""))
         elif kind == "check":
             checks[own] = r
+            listed = r.get("failed")
+            ids = {_id(x) for x in listed} - {""} if isinstance(listed, list) else set()
+            last_failed[own] = ids if r.get("result") == "FAIL" else set()
             if r.get("result") == "FAIL" and not r.get("environmental"):
                 add(unit, f"check_fail:{unit}")
+                failed_ids.setdefault((child, unit, f"check_fail:{unit}", ""), set()).update(ids)
                 open_fails[(child, unit, item_key)] = open_fails.get((child, unit, item_key), 0) + 1
         elif kind == "judgement":
+            last_blockers[own] = {_id(x) for x in r.get("blockers") or ()} - {""}
             for cid in r.get("blockers") or ():
                 add(unit, f"judge_blocked:{cid}")
+                pending.setdefault((child, unit, item_key), []).append(str(cid))
             if r.get("guard") == "discarded":
                 add(unit, "guard:discarded")
         elif kind == "gate" and r.get("verdict") is None and r.get("token") == "ESCALATE":
@@ -350,7 +375,11 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             elif pk == "input":  # FRC-B5: an ask unit's designed pause
                 add(unit, "input")
             elif pk == "budget":
-                add(unit, "loop_budget_spent" if reason == "loop_budget" else "retries_spent")
+                code = "loop_budget_spent" if reason == "loop_budget" else "retries_spent"
+                add(unit, code)
+                if code == "retries_spent":  # FRC-B21: the unmet criteria and failed checks the budget ran out on
+                    failed_ids.setdefault((child, unit, code, ""), set()).update(
+                        last_failed.get(own, set()) | last_blockers.get(own, set()))
             elif pk == "approval":
                 add(unit, "approval")
             elif reason == "blocked":
@@ -383,6 +412,9 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                 outcome = str(finalized.get("outcome") or "")
                 if finalized.get("manual_steps") or outcome in ("skipped", "error", "invalid"):
                     add("", f"finalizer_undelivered:{outcome}")
+    for (ch, u, _item), blocks in pending.items():  # a judgement no gate record followed is not a trip back
+        for cid in blocks:
+            classes[(ch, u, f"judge_blocked:{cid}", "")] = "fault"
     for t in trips:  # FRC-B1: the finding of the gate's unit, with the sessions the trip back began
         child = t["child"]
         add(t["unit"], f"trip_back:{t['to']}", n=t["count"])
@@ -411,6 +443,8 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     return [{"unit": u, "cause": code, "count": n, **({"child": ch} if ch else {}),
             **({"executor": ex} if ex else {}),
             **({"recovered": (ch, u) not in unrepaired} if code.startswith("check_fail:") else {}),
+            **({"failed": sorted(failed_ids[(ch, u, code, ex)])[:MAX_FAILED]} if failed_ids.get((ch, u, code, ex))
+               else {}),
             **({"class": classes[(ch, u, code, ex)]} if (ch, u, code, ex) in classes else {}),
             **({"executor_version": versions[(ch, u, code, ex)]} if (ch, u, code, ex) in versions else {})}
             for (ch, u, code, ex), n in out.items()] + _answers(records, ivs)
