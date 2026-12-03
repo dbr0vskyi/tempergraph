@@ -85,6 +85,18 @@
       "migrate": {"action": "none", "reason": "records of the loop; an `artifact_review_skipped` record with the reason `no_commit` now holds `unknown`, and a run that was skipped `no_commit` before may now start one reviewer session within the review caps; no setting, verb or declaration changes"},
       "proof": ["ALN-AC1", "ALN-AC20", "ALN-AC21", "ALN-AC22", "ALN-AC12"],
       "note": "The artifact review took the end of a run's branch only from the commit of a recorded pull request, so a run that delivered by pushing its branch, or by commits on its branch alone, was skipped with the reason `no_commit`. The end is now the commit the run recorded and, when it recorded none, the commit the branch of the run's workspace record names when the review starts, read from the repository's own refs with no fetch. A commit counts as known only when it is named and the repository can read it. A `no_commit` record names the unknown commits in `unknown` (`base`, `end`), and `improve review show` prints them. A branch with no commit beyond its base is `no_change`. The read of a pull request's later reviews still needs a recorded pull request (ALN-B1, ALN-B2, ALN-B20, ALN-B30 to ALN-B32)."
+    },
+    {
+      "id": "E0.10.0-8",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "an issue or a comment of the improvement loop holds no `@`, begins with a visible line that says the loop filed it and whether anyone confirmed the send, and a new issue carries the label `machine-filed`",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "text and labels of the loop's issues and comments; create the label `machine-filed` in a repository the loop files to if labels are managed there; issues and comments already on the code host are not rewritten, and no setting, verb or declaration changes"},
+      "proof": ["LIT-AC1", "LIT-AC2", "LIT-AC3", "LIT-AC4", "LIT-AC5", "ISS-AC1"],
+      "note": "Every new issue and every comment the loop writes (on its own issue, on a pre-bound issue, on the target of a closed duplicate, a measurement comment and a trial's result comment) begins with `Filed by tempergraph's improvement loop, sent with no confirmation.`, or `... sent after a confirmation.` when it is sent by `improve outbox send`; a comment that starts with the hidden agent marker keeps the marker first and takes the line second. A confirmation is written only into the text that is sent: an entry kept for the daily cap or put back after a refusal keeps its text. No title, body or comment holds `@`: a value that holds one is left out, and a cause detail that holds one or is not an id is shown as `redacted` in the title, the summary and the comments, while the fingerprint and the cause key stay those of the cause as it is. A new issue carries `machine-filed` beside `tempergraph-loop`. An outbox entry queued before this change gets the line, the label and the checks when it is delivered. The loop still reads its own issues and comments by their hidden lines (LIT-B1 to LIT-B5, ISS-B1, ISS-B2, ISS-B10)."
     }
   ]
 }
