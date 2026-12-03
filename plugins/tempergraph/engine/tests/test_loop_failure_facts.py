@@ -243,3 +243,96 @@ def test_lff_ac11_a_cause_no_record_made_keeps_the_last_40(tmp_path: Path) -> No
     assert not any("c-old" in ln for ln in lines)
     for text in _reports(rec, cause="retry_burst", tmp_path=tmp_path):
         assert "20" in text and "records left out" in text and "earlier" not in text
+
+
+# -- the evidence line (phase 3) ------------------------------------------------------------------------------
+
+
+def _evidence(tmp_path: Path, records: list[dict[str, Any]] | None = None, **kw: Any) -> tuple[str, str]:
+    """The `## Evidence` section of an issue and of a "seen again" comment for one finding."""
+    from tempergraph.improve import filing
+    from tempergraph.improve.codehost import MemoryCodeHost
+    from tempergraph.improve.filing import Candidate, Outbox, decide
+
+    from .test_filing import finding
+    from .test_loop_issues import NOW, REPO
+
+    host = MemoryCodeHost()
+    base: dict[str, Any] = {"unit": "plan", "thread": "demo/T-9"}
+    for _ in range(2):
+        c = Candidate(finding=finding(**{**base, **kw}), confidence=0.9, attributed=True, records=records or [])
+        filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
+    return host.issues[0]["body"].split("## Evidence\n", 1)[1].split("\n## ", 1)[0], \
+        host.comments[0]["body"].split("## Evidence\n", 1)[1].split("\n## ", 1)[0]
+
+
+def test_lff_ac4_the_evidence_line_names_the_failed_ids(tmp_path: Path) -> None:  # LFF-AC4, AC 1
+    for text in _evidence(tmp_path, cause="check_fail:plan", failed=["a", "b"]):
+        assert "`a`" in text and "`b`" in text
+    for text in _evidence(tmp_path / "r", cause="retries_spent", failed=["c", "d"]):
+        assert "`c`" in text and "`d`" in text
+
+
+def test_lff_ac5_the_evidence_line_names_the_error_classes(tmp_path: Path) -> None:  # LFF-AC5, AC 1
+    for text in _evidence(tmp_path, cause="engine_error", errors=["ValueError", "workspace_refused"]):
+        assert "`ValueError`" in text and "`workspace_refused`" in text
+
+
+def test_lff_ac6_the_evidence_line_names_sessions_and_their_figures(tmp_path: Path) -> None:  # LFF-AC6, AC 3
+    j = [{"session": "draft.1.judge", "changed_read": 0, "changed_total": 4}]
+    for text in _evidence(tmp_path, cause="judge_unread_pass", sessions=j):
+        assert "`draft.1.judge` changed_read 0, changed_total 4" in text
+    r = [{"session": "draft.2.retry", "prior_overlap": 0.9}]
+    for text in _evidence(tmp_path / "r", cause="retry_same_path", sessions=r):
+        assert "`draft.2.retry` prior_overlap 0.9" in text
+    for text in _evidence(tmp_path / "i", cause="idle_burn", sessions=[{"session": "draft.1.step"}]):
+        assert "`draft.1.step`" in text and "changed_" not in text and "prior_" not in text
+
+
+def test_lff_ac7_a_fact_that_is_not_held_is_not_recorded(tmp_path: Path) -> None:  # LFF-AC7, AC 4
+    for n, (cause, kw) in enumerate((("check_fail:plan", {"failed": [], "criteria": {"c-1": 1}}),
+                                     ("engine_error", {}), ("judge_unread_pass", {}))):
+        for text in _evidence(tmp_path / str(n), cause=cause, **kw):
+            assert "not recorded" in text, cause
+    for n, cause in enumerate(("gap_escalation", "declared_unused:helper")):
+        for text in _evidence(tmp_path / f"g{n}", cause=cause):
+            assert "not recorded" not in text, cause
+
+
+def test_lff_ac8_a_canary_in_any_new_field_reaches_no_issue_or_comment(tmp_path: Path) -> None:  # LFF-AC8, AC 4
+    from tempergraph.improve import filing
+    from tempergraph.improve.codehost import MemoryCodeHost
+    from tempergraph.improve.filing import Candidate, Outbox, decide
+
+    from .test_filing import CANARY, finding
+    from .test_loop_issues import NOW, REPO
+
+    bad = f"two words {CANARY}"
+    at = f"me@{CANARY}"
+    records = [_START, _rec(1, "check", result="FAIL", failed=[bad, "c-ok"], item=bad, evidence=CANARY, notes=CANARY),
+               _rec(2, "judgement", statuses=[{"n": 1, "id": "c1", "status": bad},
+                                              {"n": 2, "id": "c2", "status": "N/A"}])]
+    host = MemoryCodeHost()
+    for cause, kw in (("check_fail:plan", {"failed": [bad, at, "c-ok"]}),
+                      ("engine_error", {"errors": [bad, at, "ok_class"]}),
+                      ("judge_unread_pass", {"sessions": [{"session": bad}, {"session": at}, {"session": "s.1"}]})):
+        for _ in range(2):
+            c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
+                          attributed=True, records=records)
+            filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
+    texts = [i["body"] for i in host.issues] + [c["body"] for c in host.comments]
+    assert texts
+    for t in texts:
+        assert CANARY not in t
+    assert any("c-ok" in t for t in texts) and any("N/A" in t for t in texts)
+
+
+def test_ac5_every_lff_criterion_is_carried_by_a_test_here() -> None:  # AC 5
+    import re
+
+    spec = Path(__file__).resolve().parents[2] / "docs" / "specs" / "loop-failure-facts.spec.md"
+    ids = set(re.findall(r"^- (LFF-AC\d+) ", spec.read_text(encoding="utf-8"), re.M))
+    assert len(ids) == 11
+    mine = Path(__file__).read_text(encoding="utf-8")
+    for i in sorted(ids):
+        assert i in mine, i
