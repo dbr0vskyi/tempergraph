@@ -108,6 +108,19 @@ Meanwhile: the owner's manual step; criterion 5 is not built.
 
 Answer:
 
+### Q20. Loop issue #383 (`check_fail:expand`, graded vague)
+
+Close #383 as not planned (mutes the cause `check_fail:expand` for
+30 days) or keep it open until the per-check split lands (#389)?
+
+- a. close as not planned now.
+- b. keep open with the grade comment; close when the split request
+  lands (recommended).
+
+Meanwhile: open.
+
+Answer:
+
 ## B. Queue and cost
 
 ### Q8. #287 and #325

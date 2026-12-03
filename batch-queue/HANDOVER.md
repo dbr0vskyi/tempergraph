@@ -38,6 +38,22 @@ Earlier (2026-12-02): loop reporting is on by default for every project and call
 - `o3`: `launch_failed` after 120 s while the process lives, and ticket file copies left after a kill (#387); the guide is not updated; `resume --detach` has no use on a real run yet. Older: a refused foreground `resume --carry` at a breakpoint deletes `breakpoint.json` (#388).
 - #287 (a session in worktree mode cannot read the run's answers file and takes the defaults) is now a correctness defect: it put a wrong value in `d1`'s record. Until it is fixed, compare the hand-off with the answers at every landing of a run that had an `ask` pause.
 
+## Live loop issues, graded
+
+The first live loop issues, graded 2026-12-03 from the run records. All three were filed by one loop pass of thread `temperspec/o3`, with bodies built before the body change of `fbody` (merge `20cc0a04`). Each has a comment "Grade of 2026-12-03" with the facts its body lacks.
+
+| Issue | Cause | Unit | Runs | Grade | Action |
+|---|---|---|---|---|---|
+| #382 | `judge_blocked:ts-rdg-answers` | `read_gap` | 24 | actionable (weak) | open; the body omits the item (`G3`, `PARTIAL`, met on the retry) |
+| #383 | `check_fail:expand` | `expand` | 15 | vague | open; two unrelated failed ids (`ts-exp-links`, `ts-exp-opened`) in one cause; candidate to close as not planned once split (Q20); related #212, #149 |
+| #384 | `judge_blocked:ts-phs-change` | `phase` | 23 | actionable | open; related #203, #192 (not a duplicate) |
+
+- Rates, n=3: 2 of 3 actionable, 1 vague, 0 misleading or noise. The bar is read over 20 graded; 3 of the first 10 are graded.
+- All three were created with an empty related list: the search reads title and body only and skips an issue that names two cause codes.
+- Rule: each landing is followed by grading what the run's loop pass filed (a grade comment on each issue, the table here extended, the outbox checked).
+- Filed from the grading: #389 (one finding per failed check id), #390 (the possibly-related search reads comments and issues that name two cause codes). Comments on #208 (the filing state changed at a resume boundary in `o3` and `d1` when the declared dry run was removed; an example under LFS-B7 and a line at the exit summary are asked for) and #210.
+- Outbox: one create waited (`retries_spent` at `phase`, fingerprint `5d0c63d4f9ddafc8`, built before the body change, overlapping #384); cleared by fingerprint on 2026-12-03. The outbox is empty.
+
 ## Rules added 2026-12-03
 
 - Runs are started with `tempergraph run ... --detach`. `launch.sh` is kept only for a resume, until `resume --detach` has been used once on a real run; then it is deleted.
