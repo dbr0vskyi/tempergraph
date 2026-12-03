@@ -95,6 +95,15 @@ def check_evidence(evidence: str | None) -> str:
     return f"{clip(first, 1000)}\n{whole}"
 
 
+def _output_blocker(issue: str) -> dict[str, Any]:
+    """The blocker of one output-contract issue; an over-size value names the key, the size written and allowed (VAL-B10)."""
+    if issue.startswith("value_overflow:"):
+        _, key, chars, max_chars = issue.split(":", 3)
+        return {"criterion": "output", "problem": f"value_overflow:{key}: {chars} characters written, {max_chars} allowed",
+                "fix": f"shorten the value of {key} to at most {max_chars} characters"}
+    return {"criterion": "output", "problem": issue}
+
+
 def _skip_match(path: str, pattern: str) -> bool:
     """SRV-B42: a whole-path, case-sensitive match; `*` and `**` cross directories."""
     return fnmatch.fnmatchcase(path, posixpath.normpath(pattern))
@@ -723,6 +732,10 @@ class EngineNodes:
         _remove_launcher_owned(workdir, caps.launcher_owned_paths, before)  # EXI-B30: clean up paths the launcher created
         foreign = self._foreign_worktrees(unit, iid, key, known, worktrees_before)  # WTR-B26: recorded, never touched
         parsed = parse_output(res.text, st.produces, tuple(u.gate.back_targets))
+        if res.ok:  # VAL-B12: a session that did not end with a value has no over-size value to record
+            for ov in parsed.overflows:
+                self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
+                                   chars=ov["chars"], max_chars=ov["max_chars"], outcome=ov["outcome"])
         after_failed, after_env = None, False
         if res.ok and st.after:
             after_failed, after_env, after_arts = self._scripts(st.after, unit, attempt, "after", state, workdir)
@@ -1586,10 +1599,11 @@ class EngineNodes:
                 problem += ": " + ", ".join(str(p) for p in att["written"])
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "step_failed", "blockers": [
                 {"criterion": "step", "problem": problem}]}}}
-        bad = [i for i in att.get("issues") or [] if i.startswith(("value_missing", "value_invalid"))]
+        bad = [i for i in att.get("issues") or []
+               if i.startswith(("value_missing", "value_invalid", "value_overflow"))]
         if bad:
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "output_contract", "blockers": [
-                {"criterion": "output", "problem": i} for i in bad]}}}
+                _output_blocker(i) for i in bad]}}}
         if att.get("dissent_missing"):  # CNL-B12: the built-in check; its failure is retryable
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "council_dissent",
                                           "blockers": [council_dissent_blocker(unit)]}}}
