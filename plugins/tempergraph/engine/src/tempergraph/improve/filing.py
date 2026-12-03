@@ -802,7 +802,7 @@ def _current(p: dict[str, Any]) -> dict[str, Any]:
         ln for ln in str(p.get("body") or "").splitlines()
         if ln.startswith(("<!-- tempergraph:fp=", "<!-- tempergraph:cause=")) and ln.endswith("-->")) + "\n\n**Seen again**"))
     labels = [str(x) for x in p.get("labels") or []]
-    q["labels"] = labels if MACHINE_LABEL in labels else [*labels, MACHINE_LABEL]
+    q["labels"] = [*labels, *(x for x in (LOOP_LABEL, MACHINE_LABEL) if x not in labels)]  # ISS-B1: both on every issue
     return q
 
 
