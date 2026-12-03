@@ -769,8 +769,15 @@ def _settle(cw: Any, cfg: Mapping[str, Any], spec: WorkflowSpec, task_id: str, r
 def start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
           settings: RunSettings | None = None) -> RunOutcome:
     settings = settings or RunSettings()
-    return _reopening(_start(spec, task_id, inputs, target, registry, settings), spec, task_id, target, registry,
-                      settings)
+    out = _start(spec, task_id, inputs, target, registry, settings)
+    assert out is not None  # only a probe returns None
+    return _reopening(out, spec, task_id, target, registry, settings)
+
+
+def probe_start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
+                settings: RunSettings | None = None) -> RunOutcome | None:
+    """The exit 2 refusal `start` would give for the same call, or None; writes nothing (DTR-B4)."""
+    return _start(spec, task_id, inputs, target, registry, settings or RunSettings(), probe=True)
 
 
 def _bad_breakpoint(spec: WorkflowSpec, settings: RunSettings) -> RunOutcome | None:
@@ -796,7 +803,7 @@ def needs_git(spec: WorkflowSpec, settings: RunSettings) -> list[str]:
 
 
 def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
-           settings: RunSettings) -> RunOutcome:
+           settings: RunSettings, probe: bool = False) -> RunOutcome | None:
     tid = thread_id(spec.name, task_id)
     bad = _bad_breakpoint(spec, settings)
     if bad is not None:
@@ -849,6 +856,8 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
             carry_remote = carrymod.remote_of(root.parent)
         except carrymod.CarryRefused as exc:
             return _refuse(exc.code, str(exc), tid=tid)
+    if probe:  # the lock is only read; the alias claim and the workspace preparation write
+        return _refuse("running", f"{tid} is running", tid=tid) if is_held(lock_path(root, spec.name, task_id)) else None
     ensure_state_root(root)
     lock = RunLock(lock_path(root, spec.name, task_id))
     try:
@@ -914,7 +923,15 @@ def resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *
            feedback: str | None = None, settings: RunSettings | None = None) -> RunOutcome:
     settings = settings or RunSettings()
     out = _resume(spec, task_id, target, registry, decision=decision, feedback=feedback, settings=settings)
+    assert out is not None  # only a probe returns None
     return _reopening(out, spec, task_id, target, registry, settings)
+
+
+def probe_resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *, decision: str | None = None,
+                 feedback: str | None = None, settings: RunSettings | None = None) -> RunOutcome | None:
+    """The exit 2 refusal `resume` would give for the same call, or None; writes nothing (DTR-B4)."""
+    return _resume(spec, task_id, target, registry, decision=decision, feedback=feedback,
+                   settings=settings or RunSettings(), probe=True)
 
 
 # BUD-B6: the stop reasons an automatic re-open answers (spent retries, a step timeout or an infra failure).
@@ -957,6 +974,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
                                      flags={}, profiles=None, unset=(), reload_settings=False, ruling=False,
                                      ruling_for=(), revoke_rulings=(), accept_external=False)
         nxt = _resume(spec, task_id, target, registry, decision="retry", feedback=None, settings=engine)
+        assert nxt is not None
         if nxt.exit_code is ExitCode.USAGE:
             warnings.append(f"auto_reopen_refused: {nxt.reason}")
             break
@@ -968,7 +986,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
 
 
 def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *, decision: str | None,
-            feedback: str | None, settings: RunSettings) -> RunOutcome:
+            feedback: str | None, settings: RunSettings, probe: bool = False) -> RunOutcome | None:
     tid = thread_id(spec.name, task_id)
     try:
         root = _root(target)
@@ -1007,14 +1025,18 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                      "ruling": {"applies_to": list(settings.ruling_for)} if settings.ruling else None,
                                      "revoke": list(settings.revoke_rulings)}
     declared = spec
-    ensure_state_root(root)  # MIG-B9, MIG-B10, MIG-B5: a resume is a writing verb, so an older layout moves forward here
     lock = RunLock(lock_path(root, spec.name, task_id))
+    if probe:  # the lock is only read, never taken; nothing below writes
+        if is_held(lock.path):
+            return _refuse("running", f"{tid} is running", tid=tid)
+    else:
+        ensure_state_root(root)  # MIG-B9, MIG-B10, MIG-B5: a resume is a writing verb, so an older layout moves forward
+        try:
+            lock.acquire()
+        except LockHeld:
+            return _refuse("running", f"{tid} is running", tid=tid)
     try:
-        lock.acquire()
-    except LockHeld:
-        return _refuse("running", f"{tid} is running", tid=tid)
-    try:
-        stale = take_stop(root, spec.name, task_id, stale=True)
+        stale = None if probe else take_stop(root, spec.name, task_id, stale=True)
         saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
         try:
             cw = compile_workflow(with_outcome(declared), _Inert(), saver)
@@ -1090,6 +1112,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if d is None or d.word not in ("proceed", "stop"):
                 return _refuse("decision_missing" if d is None else "decision_refused",
                                f"{tid} is paused before {unit}; pass --decision proceed or stop", tid=tid)
+            if probe:
+                return None
             touch = (unit, "breakpoint", "")
             with contextlib.suppress(OSError):
                 breakpoint_file(root, spec.name, task_id).unlink()
@@ -1151,6 +1175,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 if not due or datetime.fromisoformat(due) > datetime.now(datetime.fromisoformat(due).tzinfo):
                     return _refuse("deadline_not_passed", f"{tid} has no overdue pause at {unit}"
                                    + (f"; its deadline is {due}" if due else ""), tid=tid)
+                if probe:
+                    return None
                 row_decision = "deadline"
                 d = Decision(word="proceed")  # only for the intervention row's shape; the node applies the deadline
                 if kind == "input" and (flow.deadline_of(spec, unit) or (0, ""))[1] == "defaults":  # ASK-B10
@@ -1162,6 +1188,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                     extra = got
                 first_input = resume_input({"decision": "deadline", **human_payload, **extra})
             elif kind == "input":
+                if probe:  # the answers step writes; only the process can refuse here
+                    return None
                 got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings)
                 if isinstance(got, RunOutcome):
                     if got.exit_code is ExitCode.PAUSED:  # accepted, still asking: the graph does not move
@@ -1234,6 +1262,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             first_input, before = None, _human_update(spec, unit, values, d, human_payload)
             reason = str(((values.get("run") or {}).get("stopped") or {}).get("reason") or "")
             touch = (unit, "stopped", reason)
+        if probe:  # every refusal that needs no write is behind us
+            return None
         carry_warnings: list[str] = []
         if settings.carry and not carrymod.is_on(root, spec.name, task_id):
             try:
