@@ -50,7 +50,7 @@ def test_the_guide_names_the_holds_the_cli_and_the_catalog_have(
     capsys.readouterr()
     for level in ("record", "file", "propose", "trial"):
         assert f"`{level}`" in text
-    for what in ("autonomy_record", "would_file", "loop_judged", "loop.jsonl"):  # what each still records
+    for what in ("autonomy_record", "would_file", "would_comment", "drafts", "loop_judged", "loop.jsonl"):  # LFS-AC8: what each still records
         assert what in text
     assert "still run" in text and "still spends" in text
 

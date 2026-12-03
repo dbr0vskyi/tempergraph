@@ -7,6 +7,7 @@ One renderer builds every step prompt for every executor, so what a step is told
 ## Depends on
 
 - `check-contract-and-command-runs.spec.md`: the check preview (CHK-B17)
+- `commands-left-to-the-gate.spec.md`: what a preview reports as left to the gate (LTG-B5)
 - `contracts.spec.md`: template grammar (CON-B8)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15)
 - `run-settings-and-overrides.spec.md`: tool grants (RST-B28); escalation for tool access (RST-B29); grants are tracked (RST-B30)
@@ -107,6 +108,14 @@ WHEN the engine adds text to a prompt THE renderer SHALL name no workflow, step 
 
 - GIVEN the engine's sections WHEN rendered for any workflow THEN they contain no workflow, step or path name of the engine's own choosing
 
+### PRM-B15 The self-check section says what left to the gate means
+
+WHEN a step prompt holds the section "Check your work before you end" THE renderer SHALL say in it that a command the preview reports as left to the gate (LTG-B5) is run by the gate's own check after the session, that the step neither waits for it nor calls the preview for it a second time, and that its failure comes back after the session as the gate's finding.
+
+- GIVEN a step with `self_check` WHEN rendered THEN the section says that a command reported as left to the gate is run by the gate, is not waited for and is not previewed a second time, and that its failure comes back as the gate's finding
+- GIVEN the same step WHEN rendered THEN the sentences it adds name no workflow, step or path (PRM-B14)
+- GIVEN a step with no `self_check` WHEN rendered THEN the prompt holds no such sentence
+
 ## Acceptance criteria
 
 - PRM-AC1 (PRM-B6, PRM-B3): Golden tests render every section combination of PRM-B6 for all four executors
@@ -119,3 +128,4 @@ WHEN the engine adds text to a prompt THE renderer SHALL name no workflow, step 
 - PRM-AC8 (PRM-B11): Each output line form sets its artifact, skips the judge or makes its claim, and a claim to an unlisted target is read as blocked
 - PRM-AC9 (PRM-B12, PRM-B13): An unreadable template fails with `prompt_not_delivered` outside the retry budget, and an over-cap prompt fails before launch
 - PRM-AC10 (PRM-B14): A scan of the engine's prompt text finds no workflow, step or path name
+- PRM-AC11 (PRM-B15): The rendered prompt of a fixture step with `self_check` says in its self-check section that a command reported as left to the gate is run by the gate after the session, is neither waited for nor previewed a second time, and that its failure comes back as the gate's finding; the prompt of a fixture step with no `self_check` holds no such sentence

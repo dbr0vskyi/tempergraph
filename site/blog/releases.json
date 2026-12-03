@@ -47,5 +47,10 @@
     "date": "2026-12-02",
     "title": "the whole CLI as one JSON document",
     "intro": "tempergraph help --json prints every verb, sub-verb, argument and option with its help, choices and default, so scripts, agents and the new CLI reference on this site read the CLI without parsing help text."
+  },
+  "0.10.0": {
+    "date": "2026-12-03",
+    "title": "loop issues that name a failing thing",
+    "intro": "The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working. Its issues carry the label machine-filed and begin with a visible line that says the loop filed them, a dry run keeps a draft of each write it would make, and tempergraph why explains a thread's pause or end."
   }
 }

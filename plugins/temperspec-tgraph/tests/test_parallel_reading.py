@@ -16,7 +16,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from tempergraph.api import CheckResult
 from tempergraph.author import blueprint as bpm
 from tempergraph.author.compare import compare

@@ -2,8 +2,8 @@
 
 Built by the loop child from the run's own log (`run.jsonl`) and the machine it runs on, never from the evidence
 file. Every value is taken from a fixed list of record keys whose values the engine writes itself: ids, enums,
-numbers, versions and model names. A value that does not look like one of those (any text with a space in it, a
-path, a long string) is left out, so no request text, model output, judge note or check output can reach an issue.
+numbers, versions and model names. A value that does not look like one of those (any text with a space or an `@`
+in it, a path, a long string) is left out, so no request text, model output, judge note or check output can reach an issue.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from tempergraph.constants import ENGINE_VERSION
 from tempergraph.improve import pause_facts
 
 LOG_LINES = 40  # the most run-log lines an issue or comment shows (ISS-B10)
-SAFE = re.compile(r"^[A-Za-z0-9_.:@+\-]{1,64}$")  # an id, enum, version or model name: no space, no slash
+SAFE = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # an id, enum, version or model name: no space, no slash, no `@`
 # The record keys a run-log line may show; anything else (request, notes, evidence, gap, transcript, paths) never.
 LOG_KEYS = ("attempt", "visit", "entered_from", "session_key", "executor", "alias", "model", "effort", "cli_version",
             "ok", "error_kind", "infra_cause", "timed_out", "stalled", "slow_host", "duration_s", "result",
@@ -135,7 +135,7 @@ def run_facts(records: Sequence[Mapping[str, Any]], finding: Mapping[str, Any],
     ended: Mapping[str, Any] = next((r for r in reversed(seg) if r.get("kind") == "run_exit"), {})
     want = set(units)
     attempts = {u: max([int(r.get("attempt") or 1) for r in seg if r.get("kind") == "attempt_start"
-                        and _unit_of(r) == u] or [0]) for u in units}
+                        and _unit_of(r) == u] or [0]) for u in units if "@" not in u}
     cost = sum(float((r.get("usage") or {}).get("reported_cost_usd") or 0.0) for r in seg
                if r.get("kind") == "agent_run" and _unit_of(r) in want and isinstance(r.get("usage"), Mapping))
     reason = pause_facts.pause_reason(seg, [finding]) if ended.get("exit_code") == 3 else ended.get("reason")

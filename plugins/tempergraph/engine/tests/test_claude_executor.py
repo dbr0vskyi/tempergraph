@@ -103,7 +103,7 @@ def test_ecc_ac7_judge_launch_with_mcp_views_is_strict_and_private(tmp_path: Pat
     assert "--strict-mcp-config" in argv and flag(argv, "--mcp-config") == str(cfg)
     assert flag(argv, "--permission-mode") == "dontAsk"
     assert "--disallowedTools" not in argv and all("mcp__*" not in a for a in argv)
-    assert flag(argv, "--allowedTools") == "Read,Grep,Glob,mcp__tracker__get_issue"  # the view rules
+    assert flag(argv, "--allowedTools") == "Read(./**),mcp__tracker__get_issue"  # ECC-AC4: a path rule, the MCP names
     for bad in ("Write", "Edit", "Bash", "--fallback-model", "--resume", "--continue", "acceptEdits"):
         assert all(bad not in a for a in argv)  # ECC-AC4
     # no private config path (no proxiable server): the launch is the read-only one of today
@@ -176,6 +176,110 @@ def test_ecc_ac13_a_judge_with_no_mcp_view_is_strict_and_denies_mcp_tools(tmp_pa
             assert "--strict-mcp-config" in argv
             assert flag(argv, "--disallowedTools") == "mcp__*"
             assert "--mcp-config" not in argv
+
+
+def _rules(argv: list[str]) -> list[str]:
+    held = flag(argv, "--allowedTools")
+    return held.split(",") if held else []
+
+
+def _read_rule(d: Path) -> str:
+    return f"Read(/{d.resolve().as_posix()}/**)"
+
+
+@pytest.mark.parametrize("tools", [("Read", "Grep", "Glob"), ("Read",), ("Grep",)])
+def test_ecc_ac4_grd_ac12_judge_rules_hold_paths_and_never_a_bare_tool(tmp_path: Path, tools: tuple[str, ...]) -> None:
+    # ECC-AC4, GRD-AC12 (ECC-B10, GRD-B10): `Read(./**)`, a rule for each folder in the step's form, then the MCP names
+    plug, root = tmp_path / "plug", tmp_path / "root"
+    views = ViewSet(tools=(*tools, "mcp__tracker__get_issue"))
+    plain = ViewSet(tools=tools)
+    for v, cfg in ((plain, None), (views, tmp_path / "mcp.json")):
+        argv = judge_argv(v, "opus", isolated=False, mcp_config=cfg, plugins=[plug], read_roots=[root])
+        names = ["mcp__tracker__get_issue"] if cfg else []
+        assert _rules(argv) == ["Read(./**)", _read_rule(plug), _read_rule(root), *names]
+        assert not {"Read", "Grep", "Glob"} & set(_rules(argv))
+        assert flag(argv, "--tools") == ",".join(tools)
+        assert flag(argv, "--permission-mode") == "dontAsk" and "--strict-mcp-config" in argv
+        assert flag(argv, "--setting-sources") == ""
+        assert ("--disallowedTools" in argv) is (cfg is None)
+        assert "--plugin-dir" not in argv
+    bare = judge_argv(plain, "opus", isolated=False)
+    assert _rules(bare) == ["Read(./**)"]
+
+
+def test_ecc_ac4_a_tool_less_judge_sends_no_rule_even_with_folders(tmp_path: Path) -> None:
+    # ECC-AC4, GRD-AC13 (SRV-B18)
+    argv = judge_argv(ViewSet(tool_less=True), "opus", isolated=False, plugins=[tmp_path], read_roots=[tmp_path])
+    assert flag(argv, "--tools") == "" and "--allowedTools" not in argv
+
+
+def _judge_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **kw: object) -> list[str]:
+    rec = tmp_path / "rec.json"
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), S.text("ok"), S.result()]})
+    ex = ClaudeExecutor(bindings=BindingTable())
+    ex.run_judge(req(tmp_path / "ws", kind="judge", session_dir=tmp_path / "s", **kw),
+                 ViewSet(tools=("Read", "Grep", "Glob")), EventSink())
+    return _rules(json.loads(rec.read_text())["argv"])
+
+
+def test_ecc_ac4_a_judge_given_web_views_may_call_them_and_no_read_tool_without_a_path(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ECC-AC4 (ECC-B10, GRD-B10; RST-B28): a view a person granted beyond read, search and list is allowed by name, so
+    # mode `dontAsk` does not refuse it; `Read`, `Grep` and `Glob` stay held to their paths
+    from tempergraph.contracts import StepSpec
+    from tempergraph.executors.capabilities import CLAUDE
+    from tempergraph.run.guard import view_set
+
+    views = view_set(StepSpec(), [], CLAUDE, granted=("web_fetch", "web_search"))
+    assert views.tools == ("Read", "Grep", "Glob", "WebFetch", "WebSearch")
+    rec = tmp_path / "rec.json"
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), S.text("ok"), S.result()]})
+    root = tmp_path / "root"
+    (tmp_path / "ws").mkdir()
+    ClaudeExecutor(bindings=BindingTable()).run_judge(
+        req(tmp_path / "ws", kind="judge", session_dir=tmp_path / "s", read_roots=(root,)), views, EventSink())
+    argv = json.loads(rec.read_text())["argv"]
+    assert flag(argv, "--tools") == "Read,Grep,Glob,WebFetch,WebSearch"
+    assert flag(argv, "--permission-mode") == "dontAsk"
+    assert _rules(argv) == ["Read(./**)", _read_rule(root), "WebFetch", "WebSearch"]
+    with_mcp = judge_argv(ViewSet(tools=(*views.tools, "mcp__tracker__get_issue")), "opus", isolated=False,
+                          mcp_config=tmp_path / "mcp.json")
+    assert _rules(with_mcp) == ["Read(./**)", "WebFetch", "WebSearch", "mcp__tracker__get_issue"]
+    assert not {"Read", "Grep", "Glob"} & {*_rules(argv), *_rules(with_mcp)}
+
+
+def _plugin(path: Path, name: str, deps: list[str] | None = None) -> Path:
+    (path / ".claude-plugin").mkdir(parents=True)
+    meta: dict[str, object] = {"name": name}
+    if deps:
+        meta["dependencies"] = deps
+    (path / ".claude-plugin" / "plugin.json").write_text(json.dumps(meta))
+    return path
+
+
+def test_ecc_ac4_grd_ac12_run_judge_sends_rules_for_plugin_dependency_and_roots(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # ECC-AC4, GRD-AC12 (GRD-B11, GRD-B13)
+    (tmp_path / "ws").mkdir()
+    plug = _plugin(tmp_path / "market" / "main", "main", ["dep"])
+    dep = _plugin(tmp_path / "market" / "dep", "dep")
+    root = tmp_path / "root"
+    rules = _judge_record(tmp_path, monkeypatch, plugin_dir=plug, read_roots=(root,))
+    assert rules == ["Read(./**)", _read_rule(plug), _read_rule(dep), _read_rule(root)]
+
+
+def test_grd_ac12_run_judge_leaves_out_a_folder_above_the_working_folder(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC12 (GRD-B13): the plugin folder and a read root above the working folder are not named
+    plug = _plugin(tmp_path / "plug", "plug")
+    ws = tmp_path / "plug" / "ws"
+    ws.mkdir()
+    rec = tmp_path / "rec.json"
+    S.fake_claude(tmp_path, monkeypatch, {"record": str(rec), "lines": [S.init(), S.text("ok"), S.result()]})
+    ex = ClaudeExecutor(bindings=BindingTable())
+    ex.run_judge(req(ws, kind="judge", session_dir=tmp_path / "s", plugin_dir=plug, read_roots=(tmp_path,)),
+                 ViewSet(tools=("Read",)), EventSink())
+    assert _rules(json.loads(rec.read_text())["argv"]) == ["Read(./**)"]
 
 
 # -- binding table (SEC-B1) ---------------------------------------------------------------------

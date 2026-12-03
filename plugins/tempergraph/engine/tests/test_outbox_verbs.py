@@ -190,6 +190,29 @@ def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, mon
     assert code == 0 and (doc["sent"], doc["stayed"]) == (0, 9) and len(host.issues) == 3
 
 
+def test_lit_ac1_send_by_hand_begins_an_issue_and_a_comment_with_the_confirmed_line(  # LIT-AC1, AC 2
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from tempergraph.improve.codehost import MemoryCodeHost
+
+    host = MemoryCodeHost()
+    host.create("acme/notes", "a person's issue", "body", ["bug"])
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    _set_cap(3)
+    line = "Filed by tempergraph's improvement loop, sent with no confirmation."
+    write_outbox(repo, [
+        {"op": "create", "repo": "acme/notes", "title": "[loop] a cause", "body": line + "\nbody", "fingerprint": "f1",
+         "labels": ["tempergraph-loop"], "queued_at": _ago(2)},
+        {"op": "comment", "repo": "acme/notes", "number": 1, "body": line + "\nnote", "fingerprint": "f1",
+         "queued_at": _ago(3)},
+    ])
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert (doc["sent"], doc["stayed"], doc["dropped"]) == (2, 0, 0)
+    confirmed = "Filed by tempergraph's improvement loop, sent after a confirmation."
+    assert host.issues[-1]["body"].startswith(confirmed + "\n") and line not in host.issues[-1]["body"]
+    assert host.comments[0]["body"].startswith(confirmed + "\n") and line not in host.comments[0]["body"]
+
+
 def test_icap_ac13_send_of_twelve_creates_with_no_old_entry_drops_none(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
     from tempergraph.improve.codehost import MemoryCodeHost
 

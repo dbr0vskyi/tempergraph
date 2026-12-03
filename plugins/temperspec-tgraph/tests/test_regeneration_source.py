@@ -89,7 +89,7 @@ def test_rgf_ac12_a_failure_on_another_source_is_environmental_and_names_what_ra
 
 @pytest.mark.parametrize("command, python_path", [
     (f"python3 tools/reporting.py {BUILD} lib/src 1", ["lib/src"]),
-    (f"python3 tools/reporting.py 9.9.9-aaaaaaaaaaaa lib/src 1", ["lib/src"]),
+    ("python3 tools/reporting.py 9.9.9-aaaaaaaaaaaa lib/src 1", ["lib/src"]),
     (f"python3 tools/reporting.py {BUILD} - 1", ["lib/src"]),
     ("python3 tools/plain.py", ["lib/src"]),
     (f"python3 tools/reporting.py {BUILD} installed 1", None),

@@ -8,7 +8,7 @@ from typing import Any
 
 from tempergraph.constants import ExitCode
 from tempergraph.docs import append_jsonl
-from tempergraph.executors.standins import standin
+from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, loop_summary
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.record import append_findings
@@ -88,6 +88,58 @@ def test_sil_ac64_a_summary_holds_the_capped_count_and_the_cap(tmp_path: Path) -
     s = loop_summary.build(tmp_path, "demo", "C-3", [{"op": "would_file"}, {"op": "would_file", "capped": True}],
                            issue_cap=0)
     assert (s["capped"], s["issue_cap"]) == (0, 0)
+
+
+def rec(reason: str | None) -> dict[str, Any]:
+    return {"op": "recorded", **({} if reason is None else {"reason": reason})}
+
+
+def test_sil_ac65_a_summary_counts_the_findings_held_back_by_reason(tmp_path: Path) -> None:  # SIL-AC65
+    held = [rec("below_count"), rec("designed"), rec("no_failing_thing"), rec("no_failing_thing")]
+    want = {"below_count": 1, "designed": 1, "no_failing_thing": 2}
+    assert loop_summary.build(tmp_path, "demo", "H-1", [*held, {"op": "filed"}])["held_back"] == want
+    assert loop_summary.build(tmp_path, "demo", "H-1", [*held, {"op": "would_file"}])["held_back"] == want  # dry run
+
+
+def test_sil_ac65_a_child_held_by_autonomy_record_counts_every_finding(tmp_path: Path) -> None:  # SIL-AC65
+    results = [rec("autonomy_record") for _ in range(3)]
+    assert loop_summary.build(tmp_path, "demo", "H-2", results)["held_back"] == {"autonomy_record": 3}
+
+
+def test_sil_ac65_no_recorded_result_gives_an_empty_count_and_no_reason_counts_as_unknown(tmp_path: Path) -> None:  # SIL-AC65
+    assert loop_summary.build(tmp_path, "demo", "H-3", [{"op": "filed"}, {"op": "capped"}])["held_back"] == {}
+    assert loop_summary.build(tmp_path, "demo", "H-3", [rec(None)])["held_back"] == {"unknown": 1}
+
+
+def test_sil_ac65_the_child_writes_held_back_in_its_summary(tmp_path: Path) -> None:  # SIL-AC65
+    from tempergraph.improve import record
+
+    from .test_loop_child import friction_ticket
+
+    root = tmp_path / ".tempergraph"
+    for n in (1, 2):  # two earlier runs of the same finding, each with its own request
+        friction_ticket(root, n)
+    ticket_3 = friction_ticket(root, 3, causes=("slow_step", "trip_back:a", "wasted_step"))
+    path = record.findings_path(root, "demo", "F-3")
+    doc = json.loads(path.read_text())
+    for f in doc["findings"]:
+        if f["cause"] == "slow_step":
+            del f["failed"]  # the count is met and it names no failing thing
+        if f["cause"] == "trip_back:a":
+            f["class"] = "designed"
+    path.write_text(json.dumps(doc))
+    sure = record.fingerprint("workflow", "demo", "slow_step", "draft")
+
+    def judged(req: Any) -> Any:  # confident about the slow step only; the others are below the filing floor
+        fps = [ln.split("`")[1] for ln in req.prompt.splitlines() if ln.startswith("- `") and "cause" in ln]
+        rows = [{"fingerprint": fp, "attributed": True, "confidence": 0.9 if fp == sure else 0.5} for fp in fps]
+        return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
+
+    reg = registry(standin("claude", judges=[judged]))
+    child.process(ticket_3, reg, MemoryCodeHost())
+    (s,) = summaries(root, "F-3")
+    assert s["filed"] == 0 and s["recorded"] == 3
+    assert s["held_back"] == {"no_failing_thing": 1, "designed": 1, "below_count": 1}
 
 
 def failed(key: str | None, cls: str | None) -> dict[str, Any]:

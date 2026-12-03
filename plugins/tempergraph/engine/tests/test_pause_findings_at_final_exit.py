@@ -13,7 +13,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import child, filing, pause_facts, review
 from tempergraph.improve.codehost import MemoryCodeHost
-from tempergraph.improve.record import read_findings
+from tempergraph.improve.record import findings_path, read_findings
 from tempergraph.run.runner import resume, start
 from tempergraph.store.layout import state_root_path
 
@@ -45,6 +45,16 @@ def finish(repo: Path, task: str, ex: Any, decision: str = "proceed", spec: Any 
 def finding_of(repo: Path, task: str, cause: str) -> dict[str, Any]:
     return next(f for f in read_findings(state_root_path(repo), "demo", task)
                 if f["cause"] == cause and f.get("segment_exit") == 3)
+
+
+def name_a_failing_thing(repo: Path, task: str, cause: str) -> None:
+    """Rewrite the thread's findings so every finding of `cause` names a failing thing (`failed` holds an id)."""
+    path = findings_path(state_root_path(repo), "demo", task)
+    doc = json.loads(path.read_text())
+    for f in doc["findings"]:
+        if f.get("cause") == cause:
+            f["failed"] = ["c-fixture"]
+    path.write_text(json.dumps(doc))
 
 
 def held(doc: dict[str, Any]) -> set[str]:
@@ -101,6 +111,7 @@ def drain_with_issue(repo: Path, task: str, how: str, monkeypatch: pytest.Monkey
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)  # a machine setting of `record` would only record
     ex = paused_on_gap(repo, task, monkeypatch)
     finish(repo, task, ex)
+    name_a_failing_thing(repo, task, "gap_escalation")
     f = finding_of(repo, task, "gap_escalation")
     body = f"<!-- {filing.marker(f['fingerprint'])} -->" if how == "fingerprint" \
         else f"<!-- tempergraph:cause={filing.cause_key(f)} -->"
@@ -119,7 +130,7 @@ def gap_only(req: Any) -> Any:
 
 
 @pytest.mark.parametrize("how", ["fingerprint", "cause"])
-def test_a_pause_finding_matching_an_open_issue_comments_and_files_none(
+def test_a_pause_finding_matching_an_open_issue_comments_and_files_none(  # FFD-AC17
         repo: Path, monkeypatch: pytest.MonkeyPatch, how: str) -> None:  # SIL-AC43, AC 4, AC 6
     host, out = drain_with_issue(repo, "F-3", how, monkeypatch)
     assert [r["op"] for r in out["results"] if r["op"] != "recorded"] == ["commented"]
@@ -388,6 +399,7 @@ def test_an_issue_and_a_comment_are_built_from_the_paused_segment(
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
     ex = paused_on_gap(repo, "F-40", monkeypatch)
     finish(repo, "F-40", ex)
+    name_a_failing_thing(repo, "F-40", "gap_escalation")  # FFD-AC17
     f = finding_of(repo, "F-40", "gap_escalation")
     host = MemoryCodeHost()
     child.drain(registry=registry(standin("claude", judges=[gap_only])), host=lambda: host)
@@ -433,6 +445,7 @@ def test_an_issue_shows_the_pauses_reason_when_no_facts_row_was_made(
     monkeypatch.setattr(pause_facts, "of", broken)
     ex = paused_on_gap(repo, "F-42", monkeypatch)
     finish(repo, "F-42", ex)
+    name_a_failing_thing(repo, "F-42", "gap_escalation")  # FFD-AC17
     host = MemoryCodeHost()
     child.drain(registry=registry(standin("claude", judges=[gap_only])), host=lambda: host)
     (issue,) = host.issues

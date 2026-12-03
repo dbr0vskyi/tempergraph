@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
 from tempergraph.run.outcome import outcome_unit
@@ -338,9 +337,9 @@ def test_the_expand_and_test_first_criteria_are_blockers_checked_by_their_gate(
 
 
 @pytest.mark.parametrize("cid", ["ts-code-once", "ts-code-preview", "ts-code-previewed", "ts-code-session",
-                                 "ts-code-rerun", "ts-code-ran"])
+                                 "ts-code-rerun", "ts-code-ran", "ts-code-left", "ts-code-leftrun"])
 def test_each_code_criterion_of_the_run_is_a_warning_checked_by_the_gate_with_the_text_of_its_spec_row(
-        cid: str) -> None:  # AC 1, AC 2, AC 3, AC 4, AC 5, ts-code-once, ts-code-preview, ts-code-ran
+        cid: str) -> None:  # AC 1, AC 2, AC 3, AC 4, AC 5, AC 9, ts-code-once, ts-code-preview, ts-code-ran, ts-code-left, ts-code-leftrun
     where, row = _criteria()[cid]
     assert where == "code" and row["text"] == _rows("code.spec.md")[cid]
     assert row["severity"] == "warning" and row["verified_by"] == "check"

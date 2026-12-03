@@ -46,6 +46,7 @@ def test_a_canary_in_an_artifact_path_and_a_gate_pattern_reaches_nothing_the_loo
 
     host = MemoryCodeHost()
     for f in findings:
+        f = {**f, "failed": ["c-fixture"]}  # FFD-AC17: a finding files only when it names a failing thing
         filing.file([decide(Candidate(finding=f, confidence=0.9, attributed=True), [], "team/notes")], host,
                     Outbox.at(tmp_path))
     assert host.issues, "the findings became no issue"

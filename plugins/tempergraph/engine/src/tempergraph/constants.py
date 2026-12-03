@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import IntEnum
 
-ENGINE_VERSION = "0.9.0"
+ENGINE_VERSION = "0.10.0"
 RELEASE = 2  # the release this engine builds (ADR `first-release-is-simple-trusted-workflows-on-one-machine`, ADR `release-two-adds-upgrade-ladders-judge-risk-and-complexity-routing`)
 WORKFLOW_API = 1  # the declaration interface level (PKG-B13, VER-B8)
 LOADS_WORKFLOW_API_FROM = 1
@@ -37,6 +37,7 @@ SCHEMA = {
     "catalog": 1,
     "diagram_model": 1,
     "detail": 1,
+    "stop": 1,
     "activity": 1,
     "store_manifest": 1,
     "settings": 1,
@@ -61,7 +62,7 @@ RESERVED_VERBS = frozenset(
         "graph", "report", "validate", "audit", "executors", "batch", "orchestrate", "schedule", "stop",
         "worktree", "update", "install", "workflows", "upgrade", "upgrade-check", "facts", "stats",
         "store", "hooks", "improve", "label", "labels", "evals", "supervision", "author", "blueprint",
-        "literals", "scaffold", "outcome", "self-check",
+        "literals", "scaffold", "outcome", "self-check", "why",
     }
 )
 

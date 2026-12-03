@@ -74,7 +74,9 @@ def render_step(unit: str, spec: UnitSpec, ctx: AttemptContext, caps: Capabiliti
         add("self_check", "## Check your work before you end\n"
                           f"Run `{ctx.self_check}` to see what the gate's check would find in the workspace as it "
                           "is now. It changes nothing and can be run a few times in this attempt. The gate's own "
-                          "check still runs after you end.")
+                          "check still runs after you end. A command the preview reports as left to the gate is "
+                          "run by the gate after the session: do not wait for it and do not call the preview "
+                          "again for it. Its failure comes back after the session as the gate's finding.")
     tools = list(dict.fromkeys(tuple(step.tools) + ctx.grants))
     if tools:
         add("tools", _tools_block(tools, caps, preview=bool(ctx.self_check)))

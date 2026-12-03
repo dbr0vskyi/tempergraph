@@ -137,6 +137,7 @@ class RunContext:
     judge_state: Callable[[str], str] | None = None  # a gate's judge binding state (JCL-B17); None reads it
     escalation_record: Callable[[str], bool] | None = None  # LAD-B13; None reads the ledger
     self_check_limit: int = 3  # CHK-B17
+    self_check_defer_share: float = 0.8  # LTG-B4
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -167,6 +168,18 @@ class RunContext:
     def key_prefix(self) -> str:
         """SWF-B8: session keys of a child read `<unit>/<child unit>.<attempt>.<kind>`."""
         return f"{self.child}/" if self.child else ""
+
+
+def _judge_plugin_dir(package_root: Any, workdir: Path, state_root: Path) -> Path | None:
+    """GRD-B11, GRD-B13: the package folder a gate judge may read; none when it is above the working folder, or when
+    it is the state root, holds it or lies inside it (a run's folder), since a rule for it would reach run records."""
+    if not package_root:
+        return None
+    root = Path(package_root)
+    r, state = root.resolve(), Path(state_root).resolve()
+    if r in Path(workdir).resolve().parents or r == state or r in state.parents or state in r.parents:
+        return None
+    return root
 
 
 def _aliases(v: object) -> list[str]:
@@ -700,7 +713,8 @@ class EngineNodes:
 
                 for call in selfcheck.close(self.ctx.state_root, ticket):
                     self.ctx.log.write("self_check", unit=unit, item=iid, attempt=attempt, result=call.get("result"),
-                                       findings=call.get("findings"), duration_s=call.get("duration_s"))
+                                       findings=call.get("findings"), duration_s=call.get("duration_s"),
+                                       commands=call.get("commands"))
         if res.partial and not res.ok:  # RCT-B11: a session the stop request ended is no failed attempt; none is recorded,
             reason = self.ctx.drain_requested()  # so no retry is charged and a resume runs the attempt again
             if reason:
@@ -1795,7 +1809,8 @@ class EngineNodes:
             / (f"{unit}.{att['item']}" if att.get("item") else unit) / (str(att.get("attempt", 1)) + sub),
             settings={**self._check_settings(u), **({"path_units": list(
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
-            reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl")
+            reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl",
+            defer_share=self.ctx.self_check_defer_share)
 
     def _command_store(self) -> Path:
         return self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl"
@@ -1962,7 +1977,7 @@ class EngineNodes:
         key = self._skey(unit, attempt, "judge", item=iid)
         req = SessionRequest(kind="judge", prompt=prompt, workdir=workdir, alias=alias, session_key=key,
                              timeout_s=j.timeout_s or DEFAULT_TIMEOUT_S, idle_s=j.idle_s,
-                             options=jopts,
+                             options=jopts, plugin_dir=_judge_plugin_dir(spec.package_root, workdir, self.ctx.state_root),
                              session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key))
         before = gitmod.fingerprint(workdir)
         base = str(att.get("entry_head") or "") if u.map is not None else self._entry_commit(
@@ -1988,7 +2003,7 @@ class EngineNodes:
                 rkey = self._skey(unit, attempt, "judge_reask", item=iid)
                 rreq = SessionRequest(kind="judge_reask", prompt=reask_prompt(res.text, g), workdir=workdir,
                                       alias=alias, session_key=rkey, timeout_s=req.timeout_s, idle_s=req.idle_s,
-                                      options=req.options,
+                                      options=req.options, plugin_dir=req.plugin_dir,
                                       session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, rkey))
                 res2, r2 = self._session(ex, rreq, views, hold=hold)
                 all_results += r2
@@ -2011,7 +2026,7 @@ class EngineNodes:
             ckey = self._skey(unit, attempt, "judge_reread", item=iid)
             creq = SessionRequest(kind="judge_reread", prompt=reread_prompt(prompt, judgement, mk.marked, g),
                                   workdir=workdir, alias=alias, session_key=ckey, timeout_s=req.timeout_s,
-                                  idle_s=req.idle_s, options=req.options,
+                                  idle_s=req.idle_s, options=req.options, plugin_dir=req.plugin_dir,
                                   session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, ckey))
             before3 = gitmod.fingerprint(workdir)  # JDG-B21: the re-read has a guard window of its own
             res3, r3 = self._session(ex, creq, views, hold=hold)
@@ -2033,6 +2048,7 @@ class EngineNodes:
                     r3req = SessionRequest(kind="judge_reask", prompt=reask_prompt(res3.text, g), workdir=workdir,
                                            alias=alias, session_key=r3key, timeout_s=req.timeout_s,
                                            idle_s=req.idle_s, options=req.options,
+                                           plugin_dir=req.plugin_dir,
                                            session_dir=session_dir(self.ctx.state_root, spec.name,
                                                                    self.ctx.task_id, r3key))
                     res4, r4 = self._session(ex, r3req, views, hold=hold)

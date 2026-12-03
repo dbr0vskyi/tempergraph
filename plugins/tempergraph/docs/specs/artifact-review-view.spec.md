@@ -15,6 +15,8 @@ What the artifact reviewer reads: one view of a run's request, outcome statement
 - `self-improvement.spec.md`: the units that wrote a file (SIL-B33)
 - `workspace-and-concurrency.spec.md`: the run's own base (WSP-B23)
 - `finalizer-contract.spec.md`: the commit recorded as the end of a run's branch (FIN-B11)
+- `check-contract-and-command-runs.spec.md`: how a branch's head is read from the repository's refs (CHK-B22)
+- `worktree-mode.spec.md`: the branch and the base commit of a run's workspace record (WTR-B24); a removed worktree keeps its branch (WTR-B11)
 - Outside: git, for the files and lines that differ between two commits
 
 ## Does not own
@@ -62,10 +64,26 @@ WHEN the prompt of a writer is the engine's default (PRM-B7) or its text cannot 
 
 ### ALN-B27 The diff starts at the run's own base
 
-WHEN the view takes the diff of a run THE engine SHALL take the files that differ between the run's own base and the commit recorded as the end of its branch (FIN-B11), the own base (WSP-B23) being measured with that end commit as the run's head, so that a file only the base branch changed is not in the diff.
+WHEN the view takes the diff of a run THE engine SHALL take the files that differ between the run's own base and the end of the run's branch (ALN-B30), the own base (WSP-B23) being measured with that end as the run's head, so that a file only the base branch changed is not in the diff.
 
 - GIVEN a run whose branch merged the head of its base branch, which had changed a file the run never touched WHEN the view is built THEN the diff holds no line of that file
-- GIVEN a run that merged nothing WHEN the view is built THEN the diff holds the files that differ between the commit its branch started from and its end commit
+- GIVEN a run that merged nothing WHEN the view is built THEN the diff holds the files that differ between the commit its branch started from and the end of its branch
+
+### ALN-B30 The end of a run's branch
+
+WHEN the artifact review needs the end of a run's branch THE engine SHALL take the end commit that the run recorded (FIN-B11) and, when it recorded none, the commit that the branch of the run's workspace record (WTR-B24) names when the review starts, read from the repository's own refs as CHK-B22 reads a base branch's head.
+
+- GIVEN a run that recorded an end commit and whose branch has gained a commit since WHEN the end is taken THEN it is the recorded commit
+- GIVEN a run that recorded no end commit and pushed its branch to a remote WHEN the end is taken THEN it is the commit its branch names
+- GIVEN a run that recorded no end commit, pushed nothing and committed on its branch WHEN the end is taken THEN it is the commit its branch names
+
+### ALN-B31 A commit that is not named or cannot be read is unknown
+
+WHEN the artifact review takes the commits of ALN-B27 THE engine SHALL count each as known only when a commit is named for it, the base by the run's workspace record (WTR-B24) and the end by ALN-B30, and the repository can read that commit, and as unknown otherwise.
+
+- GIVEN a run in place, whose workspace record names no base commit and no branch, and which recorded no end commit WHEN the commits are taken THEN the base and the end are both unknown
+- GIVEN a run whose recorded end commit the repository cannot read WHEN the commits are taken THEN the end is unknown and the base is known
+- GIVEN a run whose worktree was removed when it finished and whose branch the repository still names (WTR-B11) WHEN the commits are taken THEN the end is known
 
 ### ALN-B28 A view over the cap gives way with the diff last
 
@@ -89,6 +107,8 @@ WHEN the view is still over `review.max_input_tokens` after every part that ALN-
 
 - ALN-AC2 (ALN-B3, ALN-B4, ALN-B5): The view of a fixture run holds the request with line numbers, the outcome statement, each declared standard file with line numbers, the prompt of each writer with its unit's name and line numbers, each gate criterion with its id, statement and recorded status (`not_judged` for a gate no judgement of the run reached) and the diff with file names and new line numbers, a string that matches an API key pattern in any of them is replaced, and every part is datamarked and fenced
 - ALN-AC16 (ALN-B25, ALN-B26): A fixture run of three step units, two of which wrote a file of the diff, gives a view with two prompt parts, each with its unit's name and line numbers, and none for the third; a writer whose prompt is the default and a writer whose prompt file is not in the package folder are each named in the view with no prompt text
-- ALN-AC17 (ALN-B27): A fixture run whose branch merged the head of its base branch, after the base branch changed a file the run did not touch, gives a view whose diff holds no line of that file, and a fixture run that merged nothing gives the diff of the files that differ between the commit its branch started from and its end commit
+- ALN-AC17 (ALN-B27): A fixture run whose branch merged the head of its base branch, after the base branch changed a file the run did not touch, gives a view whose diff holds no line of that file, and a fixture run that merged nothing gives the diff of the files that differ between the commit its branch started from and the end of its branch
 - ALN-AC18 (ALN-B28): A fixture view over `review.max_input_tokens` leaves out whole prompts, the one that takes up the most of the view first, then whole diff files down to one, then whole standard files, then the last diff file, puts back a part that fits again, and names each part left out in the view under a list for its kind; a fixture prompt of 300,000 characters under the default cap is cut short to whole lines within one quarter of the cap and named, a line past the cut is not in the view, and every diff file stays; a fixture with one diff file that fits never gives a view with no diff; a fixture whose one standard file alone is over the cap gives a view within the cap that names that file; and a view that fits cuts and names none
 - ALN-AC19 (ALN-B29): A fixture run with a request that fits the cap gives a view with the whole request, its last line included; a fixture whose request alone is over the cap gives a view within it with the request marked where cut, every part ALN-B28 names left out and `request_cut` on the `artifact_review_done` record; a view that fits records none
+- ALN-AC20 (ALN-B30): Fixture runs that delivered by a recorded pull request, by a pushed branch with no pull request and by commits on a branch never pushed each give a diff taken between the run's own base and the end of its branch, the end commit the run recorded for the first, also after its branch gained a commit, and the commit its branch names for the other two, and a run that the engine itself ran, whose finalizer pushed its branch to a local bare remote and returned no pull request, gives that diff from the records and the repository the run left, with no ledger row or run log written by hand
+- ALN-AC21 (ALN-B31): A fixture run in place leaves the base and the end unknown, a fixture run whose branch no ref of the repository names and which recorded no end commit leaves the end unknown, a fixture run whose recorded end commit the repository does not hold leaves the end unknown, a fixture run in a folder that is not a readable repository leaves the base and the end unknown, and a fixture run whose worktree was removed when it finished, its branch kept, leaves the end known

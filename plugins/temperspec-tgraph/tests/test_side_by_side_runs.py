@@ -12,7 +12,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, git_facts, run_check
 from tempergraph.run.outcome import outcome_unit

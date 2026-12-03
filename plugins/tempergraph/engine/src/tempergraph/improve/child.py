@@ -523,7 +523,7 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
         req = SessionRequest(kind="judge", prompt=prompt(unanswered, _records(root, wf, task), answered), workdir=root,
                              alias=alias_of(t), session_key=f"loop.{t.get('ticket_id')}.judge", timeout_s=TIMEOUT_S,
                              session_dir=sdir, options=options_of(t))
-        res = ex.run_judge(req, ViewSet(), LiveSink(sdir))
+        res = ex.run_judge(req, ViewSet(tool_less=True), LiveSink(sdir))
         if res.usage.reported_cost_usd is not None:
             cost["reported"] += res.usage.reported_cost_usd
         else:
@@ -581,8 +581,9 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             continue
         j = judged.get(str(f.get("fingerprint")))
         if str(f.get("cause") or "").split(":", 1)[0] == filing.THREAD_COUNT_CAUSE:  # FFD-B8: the thread's count, all segments
-            f = {**f, "count": sum(int(g.get("count") or 0) for g in thread_findings
-                                   if g.get("fingerprint") == f.get("fingerprint"))}
+            same = [g for g in thread_findings if g.get("fingerprint") == f.get("fingerprint")]
+            ids = sorted({str(x) for g in same for x in g.get("failed") or ()})  # FFD-B20: the ids of every segment
+            f = {**f, "count": sum(int(g.get("count") or 0) for g in same), **({"failed": ids[:20]} if ids else {})}
         cands.append(filing.Candidate(finding=f, lens="friction", confidence=j["confidence"] if j else None,
                                       attributed=bool(j and j["attributed"]), request_digest=f.get("request_digest"),
                                       earlier_answers=earlier.get(str(f.get("fingerprint")), ()),
@@ -604,8 +605,10 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             today: dict[tuple[str, int], int] | None = filing.comments_by_day(root, None, filed_at)
         except Exception:  # noqa: BLE001 - best effort (SIL-B1)
             today = None
+        drafts = filing.Drafts(run_dir(root, wf, task), str(t.get("ticket_id") or "exit")) \
+            if t.get("dry_run") else None  # LFS-B10, LFS-B12: a dry run keeps a draft of each write in the run folder
         results = filing.file(decisions, host, filing.Outbox.at(root), dry_run=bool(t.get("dry_run")),
-                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t))
+                              now=filed_at, comments_today=today, issue_cap=_ticket_cap(t), drafts=drafts)
     by_fp = {str(d.candidate.finding.get("fingerprint")): d for d in decisions}
     for r in results:  # IMD-B21 loop events, ids and enums only
         kind = {"filed": "issue_filed", "commented": "issue_commented"}.get(str(r.get("op")), "loop_result")

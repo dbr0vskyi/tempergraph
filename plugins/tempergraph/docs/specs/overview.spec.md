@@ -46,7 +46,7 @@ The component specs, each owning what follows its name:
 - [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.
 - [self-improvement.spec.md](self-improvement.spec.md) SIL: lenses, filing, calibration feedback.
 - [engine-cli.spec.md](engine-cli.spec.md) CLI: verbs, options, catalog.
-- [cli-help.spec.md](cli-help.spec.md) CLI: the grouped verb list, help texts and the command tree as JSON.
+- [cli-help.spec.md](cli-help.spec.md) CLI: help texts and the command tree as JSON.
 - [lifecycle-and-evals.spec.md](lifecycle-and-evals.spec.md) LIF: install, compatibility, diagrams, evals.
 - [plugin-shell.spec.md](plugin-shell.spec.md) SHL: the skills the engine plugin ships.
 - [executor-messages-api.spec.md](executor-messages-api.spec.md) EMA: the engine-owned loop on the Messages API.
@@ -119,7 +119,8 @@ The component specs, each owning what follows its name:
 - [subworkflow-unit.spec.md](subworkflow-unit.spec.md) SWF: a child workflow as a unit.
 - [test-suite.spec.md](test-suite.spec.md) TST: the engine's own test run: workers, one-process runs, folders no test shares.
 - [loop-issues.spec.md](loop-issues.spec.md) ISS: the labels and body of the loop's issues, and what a closed issue changes.
-- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate that names another issue binds its cause to it: how the target is read from the closing comment and kept in a record, the comments sent there instead of new issues, and what a closed target decides.
+- [loop-issue-text.spec.md](loop-issue-text.spec.md) LIT: the first line of the loop's texts and what they never hold.
+- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate that names another issue binds its cause to it: how the target is read and kept, the comments sent there, and what a closed target decides.
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads the pull request a run recorded into `later[]` entries: which are read, who counts as a person, the follow-up commits, the files the run wrote, the cost of a read, what a pull request that cannot be read leaves and the finding an escape owes.
@@ -128,15 +129,17 @@ The component specs, each owning what follows its name:
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
 - [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records for a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit.
 - [friction-filing-decisions.spec.md](friction-filing-decisions.spec.md) FFD: how the answers recorded for a friction finding's fingerprint attribute it, the one reason a finding that is not filed carries, the numbers and the reason that the loop's records hold, and what the friction judge is told about attribution.
-- [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the run setting that makes a dry run, what decides whether an exit files, runs dry or is held and in what order, and the two words that the loop's summary and `status` keep for it.
-- [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it: how the open issues are read, which of them are candidates, what the comment, the records and a new issue say, and what a dry run shows.
+- [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the dry-run setting, what decides whether an exit files, runs dry or is held, the two words kept for it, and the drafts a dry run keeps.
+- [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it: the candidates, the comment, the records and what a dry run shows.
 - [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package between the version the registry saw before its latest change and the one it sees now: the change-note entries, the outcome revision notes and the note files that could not be read.
-- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: the run setting that holds it, how the count is made, the creates kept in the filing outbox for it and the order they are sent in, what a dry run and an outbox listing show, how two filings on one machine share it and the verb that delivers the outbox by hand.
+- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: its run setting, how the count is made, the creates kept in the filing outbox for it and the order they are sent in, what a dry run and an outbox listing show, how two filings on one machine share it and the verb that delivers the outbox by hand.
 - [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records, skipped records and local evidence it leaves, and the verb that lists them.
 - [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: the view of a run's request, outcome statement, declared standard files, writers' prompts, gate criteria and diff, how it is scrubbed and cut to the input cap and which commits its diff is taken between.
 - [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names the cause of a cluster, the engine checks every citation without a model, and a local record keeps the result.
 - [engine-workflow-boundary.spec.md](engine-workflow-boundary.spec.md) EWB: what the engine may know of a workflow package, the identifiers it holds none of, and the approaches it follows and avoids when a workflow asks for a change.
 - [killed-commands.spec.md](killed-commands.spec.md) KIL: a command a gate's check ends at its time limit: its row in the thread's record of command runs, the pause it causes with the facts it shows, `retry` that runs it alone, and the counter that bounds those runs.
+- [stop-document.spec.md](stop-document.spec.md) STD: what the `why` verb prints.
+- [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: commands a preview leaves to the gate.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 

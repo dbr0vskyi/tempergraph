@@ -560,3 +560,25 @@ def test_kil_ac9_command_killed_retries_is_capped_at_ten() -> None:  # KIL-AC9 (
     assert [f.code for f in findings] == ["setting_value"], findings
     res, findings = go(spec(), {"run.command_killed_retries": 10})
     assert findings == [] and res.values["run.command_killed_retries"] == 10
+
+
+def test_ltg_ac4_self_check_defer_share_defaults_to_eight_tenths_and_shows_no_row() -> None:  # LTG-AC4, AC 3
+    res, findings = go(spec())
+    assert findings == [] and res.values["run.self_check_defer_share"] == 0.8
+    assert not any(r["key"] == "run.self_check_defer_share" for r in rows_json(res))
+
+
+def test_ltg_ac4_self_check_defer_share_from_a_file_shows_its_layer() -> None:  # LTG-AC4, AC 3
+    files = ConfigFiles(user={"schema_version": 1, "defaults": {"run.self_check_defer_share": 0.5}},
+                        user_path=Path("/u/settings.json"))
+    res, findings = go(spec(), files=files)
+    assert findings == [] and res.values["run.self_check_defer_share"] == 0.5
+    assert row(res, "run.self_check_defer_share")["layer"] == "user:defaults"
+
+
+def test_ltg_ac4_self_check_defer_share_is_above_zero_and_at_most_one() -> None:  # LTG-AC4, AC 3
+    for bad in (0, 1.5):
+        _, findings = go(spec(), {"run.self_check_defer_share": bad})
+        assert [f.code for f in findings] == ["setting_value"], findings
+    res, findings = go(spec(), {"run.self_check_defer_share": 1})
+    assert findings == [] and res.values["run.self_check_defer_share"] == 1

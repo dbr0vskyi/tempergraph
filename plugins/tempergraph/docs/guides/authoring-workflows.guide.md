@@ -109,7 +109,7 @@ A complexity switch picks a short path for a small task and the detailed path fo
 
 ## Ask, wait and work side by side
 
-`Ask` puts typed questions to a person and hands the answers to later steps. `Wait` holds the run until an outside value arrives that its check accepts. `Parallel` runs read-only steps side by side and goes on when all have passed. A step with `self_check=True` may run its gate's check before it ends, up to three times, so it can fix what the check would find.
+`Ask` puts typed questions to a person and hands the answers to later steps. `Wait` holds the run until an outside value arrives that its check accepts. `Parallel` runs read-only steps side by side and goes on when all have passed. A step with `self_check=True` may run its gate's check before it ends, up to three times, so it can fix what the check would find. In such a preview the engine does not start a command the thread's records say cannot finish inside it: the run comes back not started with `left_to_gate` true, and the gate's own check starts it after the session. A check that reports such a run, or one killed at its limit in a preview, as a `maybe` finding and not a `fail` keeps the preview from telling the session that its change failed.
 
 ## Revise a workflow
 

@@ -37,7 +37,7 @@ def run_with_finding(root: Path, task: str, unit: str = "code", with_finding: bo
             "kind": "finding", "thread": f"demo/{task}", "workflow": "demo", "workflow_version": "0.0.0",
             "segment_exit": 0, "unit": unit, "cause": "tool_repeat", "class": "fault", "side": "workflow", "count": 4,
             "remedy": "The step repeated one failing call: say what to do instead", "fingerprint": fp,
-            "at": "2026-11-24T00:00:00+00:00"}])
+            "failed": ["c-fixture"], "at": "2026-11-24T00:00:00+00:00"}])
     return fp
 
 
@@ -60,7 +60,7 @@ def kinds(root: Path, task: str) -> list[str]:
     return [json.loads(ln)["kind"] for ln in path.read_text().splitlines()]
 
 
-def test_a_kept_observation_corroborates_the_finding_and_the_issue_names_its_category(tmp_path: Path) -> None:
+def test_a_kept_observation_corroborates_the_finding_and_the_issue_names_its_category(tmp_path: Path) -> None:  # FFD-AC17
     # SRV-AC15 (SRV-B7, SIL-B16)
     fp = run_with_finding(tmp_path, "C-1")
     host = MemoryCodeHost()

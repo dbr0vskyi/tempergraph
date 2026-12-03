@@ -5,6 +5,7 @@ A check reads the workspace and the engine's git facts; it writes nothing and tr
 
 from __future__ import annotations
 
+import contextlib
 import fnmatch
 import json
 import os
@@ -72,6 +73,10 @@ PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
 PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "ts-dis-narrow": ("discovery*.md", ("search for ids and names", "line ranges you need instead of whole files",
                                         "stop reading once each gap has its answer")),
+    "ts-dis-preview": ("discovery.md", ("after the last document and the hand-off are written",
+                                        "no failing finding",
+                                        "its limit for the attempt",
+                                        "a `maybe` line is a lead and no failure")),
     "ts-plan-reading": ("plan.md", ("start from the hand-off's reading list",
                                     "open another file only for what the list does not answer")),
     "ts-code-once": ("code.md", ("after each phase, run only the test files that the phase's rows name",
@@ -85,6 +90,11 @@ PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                     "\"check your work before you end\"",
                                     "call it once, when nothing is left to change",
                                     "the phases' own test runs stay plain commands")),
+    "ts-code-left": ("code.md", ("is run by the gate after the session",
+                                 "do not wait for it and do not call the preview again for it",
+                                 "its failure comes back as the gate's finding",
+                                 "`yes` when every verification command the preview ran exited 0",
+                                 "`no` when one of them failed")),
     "ts-dsh-limit": ("discovery_short.md", ("read at most 10 files",)),
 }
 
@@ -104,7 +114,7 @@ def _prompt_says(criterion: str) -> list[CheckFinding]:
     return found or [_ok(criterion, ", ".join(f"prompts/{f.name}" for f in files))]
 
 
-# What the session record shows (engine CHK-B24, CHK-B25; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
+# What the session record shows (the engine's session record; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
 # attempt's session made: `{name, capability, target, ok}` each, in order, or None where there is no record. A finding
 # built from it names a rule file, a row, a path or a phase taken from the prompt and the plan, never a call's target.
 # `ctx.visit_session` is the calls of every session of the step's visit (VSR-B1): `ts-exp-opened` reads it, one finding
@@ -354,10 +364,11 @@ def _definitions(ctx: Any, docs: list[str]) -> dict[str, list[str]]:
 
 
 def _changed_docs(ctx: Any) -> list[str]:
-    """Documents the run changed: the git facts, plus the hand-off's own list (the only source in a fixture)."""
+    """Documents the run changed: the git facts, plus the hand-off's own list (the only source in a fixture). A
+    preview reads the hand-off the session has written and not handed over yet, so its list counts as at the gate."""
     paths = [p for p in ctx.git.changed_paths if p.endswith(".md") and not (set(Path(p).parts) & SKIP_DIRS)
              and not p.startswith(fmt.TEMPLATE_DIR + "/")]  # templates hold example ids, not links
-    text, own = _read(ctx, "handoff")
+    text, own = _preview_handoff(ctx) if getattr(ctx, "preview", False) else _read(ctx, "handoff")
     if text is not None:
         paths += [own] if own not in paths else []
         low = {k.lower(): v for k, v in fmt.sections(text).items()}
@@ -835,6 +846,7 @@ def triage_check(ctx: Any) -> Any:
               for b in bad] or [
         _ok("ts-tri-route", path)]
     found += _covered(ctx, note, path)
+    found += _architectural(ctx, note, path)
     found += _ruleread(ctx, "triage", "ts-tri-ruleread")
     found += _owner(ctx, note, path)
     found.append(_committed(ctx, "ts-tri-commit"))
@@ -924,6 +936,72 @@ def _covered(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
     return [_find("n_a", crit, path, "no gap row says `Covered by`")]
 
 
+CRITERION_NUMBERS = re.compile(r"criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*)", re.I)
+
+
+def _architectural(ctx: Any, note: fmt.Triage, path: str) -> list[CheckFinding]:
+    """ts-tri-architectural, ts-tri-conflict: on a repository with a marked spec the note lists the architectural
+    behaviours the task touches, each list item in the row form and each id one a marked spec defines, or says
+    `None`; each `conflicts` row names criteria of the note and is paired with a gap row sorted `Owner decision` that
+    cites its id and each of those numbers."""
+    listing, pairing = "ts-tri-architectural", "ts-tri-conflict"
+    pairs = [(p, _read_path(ctx, p) or "") for p in _walk(ctx) if p.endswith(".spec.md")]
+    ids = fmt.architectural_ids(pairs)
+    if not ids:
+        return [_find("n_a", listing, path, "no spec of the repository is marked architectural"),
+                _find("n_a", pairing, path, "no spec of the repository is marked architectural")]
+    mark = (f"a spec is marked by the exact line `{fmt.ARCH_MARK}` as the first non-blank line after its title, "
+            "and a retired or moved id is not one")
+    form = "`- <id>: meets|conflicts[ criterion <n>[, <n>]]. <why>`"
+    bad: list[tuple[str, str, str]] = []
+    if not note.arch_section:
+        bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` is missing; a spec of the repository is marked",
+                    f"add `## {fmt.ARCH_SECTION}` after `## Existing documents` with a row for each behaviour the task "
+                    "touches, or `None`"))
+    elif not note.arch_rows and not note.arch_unread and not note.arch_none:
+        bad.append((fmt.ARCH_SECTION, f"the section `## {fmt.ARCH_SECTION}` holds neither a row nor `None`",
+                    f"write one row {form} for each behaviour the task touches, or the single word `None`"))
+    for line in note.arch_unread:
+        bad.append((fmt.ARCH_SECTION, f"a row of `## {fmt.ARCH_SECTION}` is not in the form {form}: `{line[:80]}`",
+                    "write the id, a colon, `meets` or `conflicts criterion <n>`, a full stop and one line of why"))
+    for row in note.arch_rows:
+        if row.id not in ids:
+            bad.append((row.id, f"`{row.id}` is no behaviour of a marked spec; {mark}",
+                        f"name a behaviour of a marked spec ({', '.join(sorted(ids)[:6])}) or drop the row"))
+    found = [_find("fail", listing, place, message, fix) for place, message, fix in bad]
+    problems: list[tuple[str, str, str]] = []
+    conflicts = [r for r in note.arch_rows if r.word == "conflicts"]
+    for row in conflicts:
+        missing = [n for n in row.criteria if n not in note.criteria]
+        if not row.criteria:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names no criterion by its number",
+                             "write `conflicts criterion <n>` with the number of each criterion that conflicts"))
+        elif missing:
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` names criterion {missing[0]}, which the "
+                             "note does not have", "name a criterion number of the note"))
+        token = re.compile(rf"(?<![A-Za-z0-9-]){re.escape(row.id)}(?!\d)")
+        cited: set[int] = set()
+        for gap, sort in note.sorts.items():
+            text = note.gap_text.get(gap, "")
+            if sort == "owner decision" and token.search(text):
+                for m in CRITERION_NUMBERS.finditer(text):
+                    cited |= {int(n) for n in re.findall(r"\d+", m.group(1))}
+        if not any(note.sorts.get(g) == "owner decision" and token.search(t) for g, t in note.gap_text.items()):
+            problems.append((row.id, f"the `conflicts` row of `{row.id}` has no gap row sorted `Owner decision` "
+                             "that names its id", f"add a `decision needed` gap row ending `Owner decision` that names "
+                             f"`{row.id}` and the criterion number, with its entry"))
+        elif row.criteria and not set(row.criteria) <= cited:
+            left = sorted(set(row.criteria) - cited)
+            problems.append((row.id, f"no owner decision names `{row.id}` with criterion {left[0]}",
+                             "name each criterion of the row in a decision that cites the id"))
+    found += [_find("fail", pairing, place, message, fix) for place, message, fix in problems]
+    if not bad:
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(pairing, path) if conflicts else _find("n_a", pairing, path, "no `conflicts` row"))
+    return found
+
+
 # ---------------------------------------------------------------------------------------------
 # discovery
 
@@ -946,8 +1024,13 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
     ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrlead, ts-dis-reading, ts-dis-uncertain,
-    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit."""
-    text, path = _read(ctx, "handoff")
+    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
+
+    In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
+    hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
+    `docs/tasks/`); and the commit is left out. ts-dis-previewed, ts-dis-pending, ts-dis-gate and ts-dis-mended are
+    recorded n_a by the gate and by a preview: the package's tests prove them."""
+    text, path = _preview_handoff(ctx) if ctx.preview else _read(ctx, "handoff")
     if text is None:
         return checks.result([_find("fail", "ts-dis-form", path, "the hand-off cannot be read",
                                     "write the hand-off and name its path")])
@@ -963,10 +1046,28 @@ def discovery_check(ctx: Any) -> Any:
     found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
+    found += _prompt_says("ts-dis-preview")
     found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
-    found.append(_committed(ctx, "ts-dis-commit"))
+    found += [_find("n_a", cid, message="the session's own preview is not visible to the gate; the package's "
+                    "tests prove it") for cid in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended")]
+    if not ctx.preview:
+        found.append(_committed(ctx, "ts-dis-commit"))
     return _result(ctx, found)
+
+
+def _preview_handoff(ctx: Any) -> tuple[str | None, str]:
+    """(text, path) of the hand-off in a preview: the path the state holds, else `<task id>.handoff.md` beside the
+    triage note, or in `docs/tasks/` when the state holds no triage note."""
+    text, path = _read(ctx, "handoff")
+    if path != "handoff" or text is not None:
+        return text, path
+    note = checks.artifact_path(ctx, "triage_note")
+    folder = str(Path(note).parent) if note else "docs/tasks"
+    task = str((ctx.request or {}).get("task_id") or "task")
+    own = (Path(folder) / f"{task}.handoff.md").as_posix()
+    return _read_path(ctx, own), own
 
 
 def _decisions(ctx: Any, form_id: str, lead_id: str) -> list[CheckFinding]:
@@ -1025,6 +1126,52 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
     return found or [_ok(crit, path)]
 
 
+def _architectural_handoff(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-architectural, ts-dis-conflict: each behaviour the triage note lists has one line under the hand-off's
+    `Architectural behaviours` with the state `met`, `changed` or `kept`; a `conflicts` row is never `met`, and a
+    `kept` row leaves every spec, record and research note unchanged."""
+    listing, closing = "ts-dis-architectural", "ts-dis-conflict"
+    note_text, _ = _read(ctx, "triage_note")
+    rows = fmt.parse_triage(note_text or "").arch_rows
+    if not rows:
+        why = "the triage note lists no architectural behaviour"
+        return [_find("n_a", listing, path, why), _find("n_a", closing, path, why)]
+    states = fmt.parse_architectural_handoff(text)
+    section = fmt.ARCH_SECTION
+    found: list[CheckFinding] = []
+    ids = list(dict.fromkeys(r.id for r in rows))
+    if not any(h.lower() == section.lower() for h in fmt.sections(text)):
+        found.append(_find("fail", listing, path, f"hand-off section `## {section}` is missing; the note lists "
+                           f"{', '.join(ids)}", f"add `## {section}` after `## Decisions` with one line for each id"))
+    else:
+        for bid in ids:
+            if bid not in states:
+                found.append(_find("fail", listing, bid, f"`## {section}` has no line for {bid}",
+                                   f"add `- {bid}: met|changed|kept. <why>`"))
+            elif states[bid] not in fmt.ARCH_STATES:
+                found.append(_find("fail", listing, bid, f"the line for {bid} says `{states[bid]}`, not `met`, "
+                                   "`changed` or `kept`", "write one of the three states"))
+    changed = [p for p in _changed_docs(ctx) if p.endswith((".spec.md", ".adr.md", ".rsrch.md"))]
+    problems: list[CheckFinding] = []
+    for row in rows:
+        if row.word != "conflicts":
+            continue
+        state = states.get(row.id)
+        if state == "met":
+            problems.append(_find("fail", closing, row.id, f"the row of `{row.id}` says `conflicts` and its hand-off "
+                                  "line says `met`", "write `changed` or `kept`"))
+        elif state == "kept" and changed:
+            problems.append(_find("fail", closing, changed[0], f"`{row.id}` is `kept` and the step changed "
+                                  f"`{changed[0]}`", "write no spec, record or research note when keeping"))
+    found += problems
+    if not any(f.criterion == listing for f in found):
+        found.append(_ok(listing, path))
+    if not problems:
+        found.append(_ok(closing, path) if any(r.word == "conflicts" for r in rows)
+                     else _find("n_a", closing, path, "no `conflicts` row"))
+    return found
+
+
 # The spec rule's `General rules, not cases`: words that narrate a change, and an issue reference. Leads for the
 # judge (ts-dis-literal, a warning), never a failure: a rule may say "instead of" or name a ticket field on purpose.
 CHANGE_WORDS = re.compile(r"\b(no longer|any ?more|known limit|this change|used to|"
@@ -1051,11 +1198,37 @@ def _packages(ctx: Any) -> list[tuple[str, list[str]]]:
     return out
 
 
+def _untracked(ctx: Any, path: str) -> bool:
+    """True for a file the session created and git does not track yet: the workspace holds it and no commit does.
+    Git is asked once for a check, for every untracked file, and the command carries no path: a path with a space or
+    another character a shell reads is compared as text."""
+    return path in _untracked_paths(ctx) and _read_path(ctx, path) is not None
+
+
+def _untracked_paths(ctx: Any) -> frozenset[str]:
+    held = getattr(ctx, "_ts_untracked", None)
+    if isinstance(held, frozenset):
+        return held
+    paths: frozenset[str] = frozenset()
+    run = ctx.run("git status --porcelain --untracked-files=all -z")
+    if not run.not_started and run.exit_code == 0:
+        try:
+            out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            out = ""
+        paths = frozenset(e[3:] for e in out.split("\0") if e.startswith("?? "))
+    with contextlib.suppress(AttributeError):  # a context that takes no attribute asks again
+        ctx._ts_untracked = paths
+    return paths
+
+
 def _added_lines(ctx: Any, path: str) -> list[tuple[int, str]]:
     """(line number, text) of the lines the run added to a spec; every line when there is no base to compare."""
     base = getattr(ctx.git, "base", None) if ctx.git is not None else None
-    if base:
-        run = ctx.run(f"git diff --unified=0 {base} -- {path}")
+    if base and not _untracked(ctx, path):
+        got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
+        run = ctx.run(replace(got, argv=("git", "diff", "--unified=0", base, "--", path))
+                      if hasattr(got, "argv") else f"git diff --unified=0 {base} -- {path}")
         if not run.not_started and run.exit_code == 0:
             try:
                 diff = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
@@ -1153,7 +1326,7 @@ def _new_files(ctx: Any, paths: list[str]) -> list[str]:
         added = set(Path(run.output_path).read_text(encoding="utf-8", errors="replace").split())
     except OSError:
         return list(paths)
-    return [p for p in paths if p in added]
+    return [p for p in paths if p in added or _untracked(ctx, p)]
 
 
 def _spec_names(ctx: Any, specs: list[str], criterion: str) -> list[CheckFinding]:
@@ -1844,6 +2017,16 @@ def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = Fals
     lines: list[str] = []
     for cmd in plan.commands:
         run = ctx.run(cmd, reuse=True)
+        if ctx.preview and getattr(run, "left_to_gate", False):  # the engine leaves it to the gate, so no failure here
+            lines.append(f"`{cmd}`: not run")
+            found.append(_find("maybe", criterion, cmd[:80], "the engine left this command to the gate, which runs it "
+                               "after the session; it is not previewed again"))
+            continue
+        if ctx.preview and run.timed_out:  # killed at its limit, not a failure of the change
+            lines.append(f"`{cmd}`: run")
+            found.append(_find("maybe", criterion, cmd[:80], "the command was killed at its limit in the preview; "
+                               "the gate runs it after the session"))
+            continue
         if run.not_started:
             lines.append(f"`{cmd}`: not run")
             found.append(_find("fail", criterion, cmd[:80], "the command did not start (refused, or out of time)"))
@@ -1905,7 +2088,7 @@ def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-reuse, ts-code-proof, ts-code-lane, ts-code-once,
     ts-code-commit, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
     ts-code-spend, ts-code-preview, ts-code-previewed, ts-code-session, ts-code-rerun, ts-code-ran,
-    ts-code-ruleread, ts-code-order.
+    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order.
 
     After the phases (a commit of the run names the step `phase`) the evidence holds the changed paths as two
     lists counted from the code step's entry (PHC-B19); any other run keeps the one line counted from the base.
@@ -1968,9 +2151,11 @@ def code_check(ctx: Any) -> Any:
     proof, links = _proof(ctx, plan, "ts-code-proof")
     found += _test_first(ctx, plan, "ts-code-order")
     found += proof + _lane(ctx, "ts-code-lane") + _prompt_says("ts-code-once") + _prompt_says("ts-code-preview")
+    found += _prompt_says("ts-code-left")
     found.append(_evidence(lines, "ts-code-ran"))
     found += [_find("n_a", cid, message="the session's own run is not visible to the gate; the package's tests "
-                    "prove it") for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun")]
+                    "prove it") for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun",
+                                            "ts-code-leftrun")]
     found += _ruleread(ctx, "code", "ts-code-ruleread")
     if not ctx.preview:
         found.append(_committed(ctx, "ts-code-commit"))
@@ -2349,7 +2534,7 @@ def review_check(ctx: Any) -> Any:
 
 
 def owner_answers_check(answers: dict[str, Any]) -> list[str]:
-    """The answers check of the pause `ask_owner` (OWQ-B5, ASK-B11): a pure function of the answers. One problem for
+    """The answers check of the pause `ask_owner` (OWQ-B5): a pure function of the answers. One problem for
     each reading of a gap answered `wrong`, naming the gap and saying that the run can be stopped to correct the task
     or the answer changed to `right`; an owner decision is never refused, and no `wrong` gives an empty list."""
     return [f"the reading of {name.upper()} is called wrong: stop the run to correct the task, or answer `{name}` "

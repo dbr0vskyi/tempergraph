@@ -177,9 +177,6 @@ def workflow() -> Any:
             when_to_use="A change to a repository that keeps behaviour specs; say `docs only` to stop after "
                         "the specs"),
         issue_repository="dbr0vskyi/tempergraph",
-        # The loop's filing is held as a declared dry run: at a final exit it records what it would file (`would_file`)
-        # and files nothing. `--no-dry-run` files for one thread; the README says when the declaration goes.
-        loop_dry_run=True,
         allow_commands=ALLOW,
         settings={"delivery": Setting(
             kind="choice", default="pull_request", choices=["pull_request", "push", "commit", "none"],
@@ -256,7 +253,7 @@ def workflow() -> Any:
                 prompt=text("prompts/discovery.md"), summary="Close each gap with a spec, record or research note",
                 **_sized("discovery"), timeout_s=3600,
                 tools=[*READ, "edit", "write", "web_search", "web_fetch"], produces={"handoff": "file"},
-                after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
+                self_check=True, after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
                 gate=Gate(check=discovery_check, judge=_judge("discovery", {"handoff": "required", "triage_note": "required",
                                                           "answers": "optional"}),
                           on_budget_spent="stop")),

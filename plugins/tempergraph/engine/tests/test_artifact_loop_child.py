@@ -5,6 +5,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -60,8 +61,19 @@ def not_ok(**kw: Any) -> SessionResult:
     return SessionResult(ok=False, **kw)
 
 
+DELIVERIES = ("pull_request", "push", "branch", "none")
+
+
 class World:
-    def __init__(self, tmp_path: Path, task: str, *, review_setting: str = "off", commit: bool = True) -> None:
+    """A finished run's records and repository. `delivered_by` is how the run delivered its commits: `pull_request` (the
+    ledger row holds the end commit), `push` (the run's branch is on a bare remote and only its remote-tracking ref
+    names it), `branch` (commits on the branch, never pushed) or `none` (no recorded commit and no branch named).
+    `base=False` leaves the base commit out of the workspace record, as a run in place does; `named_branch` names
+    another branch in the workspace record than the run's own."""
+
+    def __init__(self, tmp_path: Path, task: str, *, review_setting: str = "off", delivered_by: str = "pull_request",
+                 base: bool = True, named_branch: str | None = None) -> None:
+        assert delivered_by in DELIVERIES
         repo = tmp_path / "repo"
         repo.mkdir(parents=True, exist_ok=True)
         _g(repo, "init", "-q")
@@ -70,10 +82,19 @@ class World:
         _g(repo, "add", "-A")
         _g(repo, "commit", "-q", "-m", "base")
         self.base = _g(repo, "rev-parse", "HEAD")
+        self.branch = f"tg/demo/{task}"
+        _g(repo, "checkout", "-q", "-b", self.branch)
         (repo / "out" / "a.txt").write_text(f"one\ntwo {CANARY}\nthree\n")
         _g(repo, "add", "-A")
         _g(repo, "commit", "-q", "-m", "end")
         self.end = _g(repo, "rev-parse", "HEAD")
+        if delivered_by == "push":
+            bare = tmp_path / "remote.git"
+            subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True, capture_output=True)
+            _g(repo, "remote", "add", "origin", str(bare))
+            _g(repo, "push", "-q", "origin", self.branch)
+            _g(repo, "checkout", "-q", "--detach")
+            _g(repo, "branch", "-q", "-D", self.branch)  # the run's own branch is gone, the remote holds it
         self.root = repo / ".tempergraph"
         self.task = task
         self.pkg = tmp_path / "pkg"
@@ -84,14 +105,19 @@ class World:
         rd = run_dir(self.root, "demo", task)
         rd.mkdir(parents=True, exist_ok=True)
         with open(rd / "run.jsonl", "a") as fh:
-            for r in ({"kind": "workspace", "base_commit": self.base},
+            workspace: dict[str, Any] = {"kind": "workspace"}
+            if base:
+                workspace["base_commit"] = self.base
+            if delivered_by != "none":
+                workspace.update(branch=named_branch or self.branch, path=str(tmp_path / "removed-worktree"))
+            for r in (workspace,
                       {"kind": "judgement", "unit": "draft", "statuses": [{"id": "c-file", "status": "MET"}]}):
                 fh.write(json.dumps(r) + "\n")
         (rd / "evidence").mkdir(exist_ok=True)
         (rd / "evidence" / "record.json").write_text(json.dumps({"request": {"request": f"Write notes {CANARY}"}}))
         row: dict[str, Any] = {"kind": "run_segment", "workflow": "demo", "workflow_version": "1.0.0",
                                "thread_id": f"demo/{task}", "exit_code": 0, "cost": {"reported": 0.0}}
-        if commit:
+        if delivered_by == "pull_request":
             row["pull_request"] = {"commit": self.end}
         self.add_ledger(row)
         self.ticket: dict[str, Any] = {
@@ -365,11 +391,12 @@ def test_aln_ac1_each_skip_writes_one_record_and_starts_no_session(tmp_path: Pat
         w.run(ex)
         (rec,) = w.artifact_records()
         assert rec["kind"] == "artifact_review_skipped" and rec["reason"] == reason and ex.calls == []
-    w = World(tmp_path / "nc", "S-nc", commit=False)  # no recorded pull request: no end commit
+        assert "unknown" not in rec  # ALN-AC22: only a no_commit record names the unknown commits
+    w = World(tmp_path / "nc", "S-nc", delivered_by="none")  # no recorded commit and no branch: the end is unknown
     ex = standin("claude")
     w.run(ex)
     (rec,) = w.artifact_records()
-    assert rec["reason"] == "no_commit" and ex.calls == []
+    assert rec["reason"] == "no_commit" and rec["unknown"] == ["end"] and ex.calls == []
     w = World(tmp_path / "ch", "S-ch")
     (w.root / "ledger.jsonl").write_text(json.dumps({
         "kind": "run_segment", "workflow": "demo", "thread_id": "demo/S-ch", "workflow_version": "1.0.0",
@@ -377,7 +404,99 @@ def test_aln_ac1_each_skip_writes_one_record_and_starts_no_session(tmp_path: Pat
     ex = standin("claude")
     w.run(ex)
     (rec,) = w.artifact_records()
-    assert rec["reason"] == "no_change" and ex.calls == []
+    assert rec["reason"] == "no_change" and ex.calls == [] and "unknown" not in rec
+
+
+# -- the end of a run's branch at any delivery level (AC 1, AC 2; ALN-AC20 to ALN-AC22) ------------------------
+
+
+@pytest.mark.parametrize("delivered_by", ["pull_request", "push", "branch"])
+def test_aln_ac20_a_run_that_delivered_commits_at_any_level_is_reviewed_and_files_nothing(
+        tmp_path: Path, delivered_by: str) -> None:
+    # AC 1, ALN-AC20 (ALN-B1, ALN-B30), ALN-AC11: a pull request, a pushed branch or commits on the branch alone
+    w = World(tmp_path, "L-1", delivered_by=delivered_by)
+    ex = standin("claude", judges=[reply(kept_obs())])
+    host = Recording()
+    w.run(ex, host)
+    (rec,) = w.artifact_records()
+    assert rec["kind"] == "artifact_review_done" and len(ex.calls) == 1
+    doc = json.loads(w.evidence.read_text())
+    assert doc["base_commit"] == w.base and doc["end_commit"] == w.end
+    assert not findings_path(w.root, "demo", "L-1").exists()
+    assert not {"create", "comment", "reopen", "create_draft_pr"} & set(host.calls)
+
+
+def test_aln_ac21_a_run_whose_worktree_was_removed_and_whose_branch_is_kept_is_reviewed(tmp_path: Path) -> None:
+    # AC 1, ALN-AC21 (ALN-B31): the workspace record names a folder that is gone, the branch is still named
+    w = World(tmp_path, "L-2", delivered_by="branch")
+    assert not (tmp_path / "removed-worktree").exists()
+    ex = standin("claude", judges=[reply(kept_obs())])
+    w.run(ex)
+    (rec,) = w.artifact_records()
+    assert rec["kind"] == "artifact_review_done" and len(ex.calls) == 1
+
+
+@pytest.mark.parametrize(("kw", "unknown"), [
+    ({"base": False}, ["base"]),
+    ({"delivered_by": "none"}, ["end"]),
+    ({"delivered_by": "none", "base": False}, ["base", "end"]),  # a run in place
+    ({"delivered_by": "branch", "named_branch": "tg/no/ref"}, ["end"]),  # no ref of the repository names the branch
+])
+def test_aln_ac22_a_base_or_an_end_that_is_unknown_is_named_and_no_session_starts(
+        tmp_path: Path, kw: dict[str, Any], unknown: list[str]) -> None:
+    # AC 2, ALN-AC22 (ALN-B32), ALN-AC21 (ALN-B31)
+    w = World(tmp_path, "L-3", **kw)
+    ex = standin("claude")
+    w.run(ex)
+    (rec,) = w.artifact_records()
+    assert rec["kind"] == "artifact_review_skipped" and rec["reason"] == "no_commit" and rec["unknown"] == unknown
+    assert ex.calls == [] and not w.evidence.exists()
+
+
+def test_aln_ac21_a_recorded_end_the_repository_does_not_hold_leaves_the_end_unknown(tmp_path: Path) -> None:
+    # AC 2, ALN-AC21 (ALN-B31), ALN-AC22: the base is known
+    w = World(tmp_path, "L-4")
+    (w.root / "ledger.jsonl").write_text(json.dumps({
+        "kind": "run_segment", "workflow": "demo", "thread_id": "demo/L-4", "workflow_version": "1.0.0",
+        "exit_code": 0, "pull_request": {"commit": "0" * 40}}) + "\n")
+    ex = standin("claude")
+    w.run(ex)
+    (rec,) = w.artifact_records()
+    assert rec["reason"] == "no_commit" and rec["unknown"] == ["end"] and ex.calls == []
+
+
+def test_aln_ac21_a_folder_that_is_not_a_readable_repository_leaves_both_unknown(tmp_path: Path) -> None:
+    # AC 2, ALN-AC21 (ALN-B31), ALN-AC22: the commits are named, the repository cannot read them
+    w = World(tmp_path, "L-5")
+    shutil.rmtree(tmp_path / "repo" / ".git")
+    ex = standin("claude")
+    w.run(ex)
+    (rec,) = w.artifact_records()
+    assert rec["reason"] == "no_commit" and rec["unknown"] == ["base", "end"] and ex.calls == []
+
+
+def test_aln_ac22_a_diff_git_cannot_take_with_both_commits_readable_leaves_both_unknown(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 2, ALN-AC22 (ALN-B32)
+    from tempergraph import git as gitmod
+
+    w = World(tmp_path, "L-6")
+    monkeypatch.setattr(gitmod, "diff_added", lambda *a, **k: None)
+    ex = standin("claude")
+    w.run(ex)
+    (rec,) = w.artifact_records()
+    assert rec["reason"] == "no_commit" and rec["unknown"] == ["base", "end"] and ex.calls == []
+
+
+def test_aln_ac1_a_branch_at_the_base_commit_with_no_recorded_end_is_no_change_not_no_commit(
+        tmp_path: Path) -> None:
+    # AC 2, ALN-AC1 (ALN-B2): equal commits are `no_change`, which carries no `unknown`
+    w = World(tmp_path, "L-7", delivered_by="branch")
+    _g(tmp_path / "repo", "reset", "-q", "--hard", w.base)
+    ex = standin("claude")
+    w.run(ex)
+    (rec,) = w.artifact_records()
+    assert rec["reason"] == "no_change" and "unknown" not in rec and ex.calls == []
 
 
 def test_aln_ac1_a_ticket_with_no_artifact_block_writes_no_record(tmp_path: Path) -> None:
@@ -458,6 +577,7 @@ def test_aln_ac8_an_estimate_that_does_not_fit_skips_as_budget(tmp_path: Path) -
     w.run(ex)
     (rec,) = w.artifact_records()
     assert rec["kind"] == "artifact_review_skipped" and rec["reason"] == "budget" and ex.calls == []
+    assert "unknown" not in rec  # ALN-AC22
     w = World(tmp_path / "b", "B-2")
     _seed(w, 0.40)
     ex = standin("claude", judges=[reply(kept_obs())])
@@ -815,6 +935,18 @@ def test_aln_ac12_show_lists_a_skipped_or_a_failed_record(repo: Path) -> None:
     assert doc["artifact"]["error_class"] == "unparsed"
     code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-3")
     assert code == 0 and "artifact review failed: unparsed" in text
+
+
+def test_aln_ac12_show_lists_the_unknown_commits_of_a_no_commit_record(repo: Path) -> None:
+    # AC 2, ALN-AC12 (ALN-B20), ALN-AC22 (ALN-B32): in the text and in the JSON document
+    from .test_cli import cli
+
+    root, log = _shown_thread(repo, "V-7")
+    _append(log, {"ts": "t", "kind": "artifact_review_skipped", "reason": "no_commit", "unknown": ["base", "end"]})
+    code, doc, _ = cli(repo, None, "improve", "review", "show", "demo/V-7", "--json")
+    assert code == 0 and doc["artifact"]["reason"] == "no_commit" and doc["artifact"]["unknown"] == ["base", "end"]
+    code, text, _ = cli(repo, None, "improve", "review", "show", "demo/V-7")
+    assert code == 0 and "artifact review skipped: no_commit (unknown: base, end)" in text
 
 
 def test_aln_ac12_a_thread_with_no_artifact_record_lists_none(repo: Path) -> None:

@@ -52,3 +52,4 @@
 
 # filed by the engine itself
 - {name: "tempergraph-loop", color: "5319e7", description: "Filed by the self-improvement loop (fingerprint in the body)"}
+- {name: "machine-filed", color: "ededed", description: "Written by a machine: the body begins with a line that says so and whether anyone confirmed the send"}

@@ -191,14 +191,21 @@ class NoBindingReads(MemoryCodeHost):
         raise AssertionError("the target was read")
 
 
-def test_a_dry_run_and_the_hold_at_record_read_nothing(  # BND-AC4
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_hold_at_record_reads_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # BND-AC4
     host = NoBindingReads()
     seed(host, [("person", "duplicate of #1")], closed_days_ago=31)
-    for sub, extra in (("dry", {"dry_run": True}), ("record", {"autonomy": "record"})):
-        results, _ = run_one(tmp_path / sub, monkeypatch, host, ticket=extra)
-        assert [r["op"] for r in results] in (["would_file"], ["recorded"])
-    assert not host.comments
+    results, _ = run_one(tmp_path, monkeypatch, host, ticket={"autonomy": "record"})
+    assert [r["op"] for r in results] == ["recorded"] and not host.comments
+
+
+def test_a_dry_run_decides_by_the_binding_and_keeps_none(  # LFS-AC14, LFS-AC10, BND-AC1
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1")], closed_days_ago=31)
+    results, root = run_one(tmp_path, monkeypatch, host, ticket={"dry_run": True})
+    assert [r["op"] for r in results] == ["would_comment"] and results[0]["number"] == 1  # the target, as a filing
+    assert not host.comments and len(host.issues) == 2 and not rows_of(root, 1, "bound")
+    assert not list(root.rglob(bindings.FILE))  # a dry run learns nothing for a later filing
 
 
 def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
@@ -208,12 +215,21 @@ def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
     results, _ = run_one(tmp_path, monkeypatch, host, 1, causes=("slow_step",))
     assert [r["op"] for r in results] == ["commented"]
     (c,) = host.comments
-    first, rest = c["body"].split("\n", 1)
+    line, after = c["body"].split("\n", 1)
+    assert line == "Filed by tempergraph's improvement loop, sent with no confirmation."  # LIT-B1
+    first, rest = after.split("\n", 1)
     assert first == bindings.opening_sentence("demo", "slow_step", ["draft"], src)
     assert "improvement loop" in first and "`slow_step`" in first and "`demo`" in first and f"#{src}" in first
     assert "reopening" in first
     assert "**Seen again**" in rest and "## Environment" in rest and "## Evidence" in rest
     assert "duplicate of #" not in c["body"].lower() and CANARY not in c["body"]
+
+
+def test_a_comment_with_the_visible_line_and_a_hidden_line_is_not_a_persons() -> None:  # BND-AC13
+    line = "Filed by tempergraph's improvement loop, sent with no confirmation."
+    text = f"{line}\n<!-- tempergraph:fp=ab12cd34ef56ab78 -->\n\n**Seen again**"
+    assert bindings.is_loop_comment(text)
+    assert not bindings.is_loop_comment(line)  # the visible line alone proves nothing: the hidden lines decide
 
 
 def test_two_causes_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
@@ -231,7 +247,7 @@ def test_two_causes_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
     assert [r["op"] for r in third] == ["commented"] and [c["number"] for c in host.comments] == [1, 1]
 
 
-def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
+def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6, FFD-AC17
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from tempergraph.improve import record
 
@@ -246,7 +262,7 @@ def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_th
     fp = record.fingerprint("workflow", "other", "slow_step", "draft")
     row = {"kind": "finding", "thread": "other/F-2", "workflow": "other", "unit": "draft", "cause": "slow_step",
            "class": "fault", "side": "workflow", "count": 1, "remedy": "r", "fingerprint": fp,
-           "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": "r2", "machine": "m"}
+           "failed": ["c-fixture"], "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": "r2", "machine": "m"}
     path = record.findings_path(root, "other", "F-2")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"schema_version": 1, "thread": "other/F-2", "findings": [row]}))

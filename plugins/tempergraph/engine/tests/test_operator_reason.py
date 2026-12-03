@@ -20,6 +20,7 @@ from .test_pause_findings_at_final_exit import (
     finding_of,
     gap_only,
     judged_prompts,
+    name_a_failing_thing,
     paused_on_gap,
 )
 from .test_run import REVIEW, judge, registry
@@ -104,6 +105,7 @@ def test_an_issue_shows_the_reason_in_its_facts_line(
     ex.steps, ex.judges = [REVIEW], [judge()]
     code, _, err = cli(repo, ex, "resume", "demo", "O-7", "--decision", "proceed", "--reason", "judge_error")
     assert code == 0, err
+    name_a_failing_thing(repo, "O-7", "gap_escalation")  # FFD-AC17: a filed finding names a failing thing
     host = MemoryCodeHost()
     child.drain(registry=registry(standin("claude", judges=[gap_only])), host=lambda: host)
     (issue,) = host.issues

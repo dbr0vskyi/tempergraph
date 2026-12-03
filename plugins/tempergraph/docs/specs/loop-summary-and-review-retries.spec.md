@@ -2,10 +2,11 @@
 
 ## Purpose
 
-Split from [self-improvement](self-improvement.spec.md) by capability, keeping its ids: what the loop child does when a session review it ran failed on a usage limit (a retry once the limit has passed, and no wait for a limit that will not pass soon), and the one `loop_summary` record it writes when it ends, with the findings it left, the filings it made, the observations it kept and the reviews that ended failed. Operators who read `attention` and the run's detail document depend on it. How a review is planned, run and classed is not owned here: that is [session review](session-review.spec.md).
+Split from [self-improvement](self-improvement.spec.md) by capability, keeping its ids: what the loop child does when a session review it ran failed on a usage limit (a retry once the limit has passed, and no wait for a limit that will not pass soon), and the one `loop_summary` record it writes when it ends, with the findings it left, the filings it made, the findings it held back, the observations it kept and the reviews that ended failed. Operators who read `attention` and the run's detail document depend on it. How a review is planned, run and classed is not owned here: that is [session review](session-review.spec.md).
 
 ## Depends on
 
+- `friction-filing-decisions.spec.md`: the reasons a finding is recorded without filing (FFD-B17, FFD-B18)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `loop-filing-state.spec.md`: the words `filing` and `filing_source` (LFS-B5, LFS-B6, LFS-B7)
 - `loop-issue-cap.spec.md`: the issue cap an exit files under (ICAP-B2); the creates kept for it (ICAP-B6)
@@ -64,6 +65,14 @@ WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record
 - GIVEN a child that kept no create WHEN it ends THEN `loop_summary` has `capped` 0 and `issue_cap` as the cap in force
 - GIVEN a child of a dry run that shows two creates over the cap WHEN it ends THEN `loop_summary` has `capped` 0
 
+### SIL-B54 The summary counts the findings held back, by reason
+
+WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record `held_back`, the number of the findings it recorded instead of filing at this exit, counted by the reason of that decision ([FFD-B17, FFD-B18](friction-filing-decisions.spec.md)) and empty when none, in a dry run as in a filing.
+
+- GIVEN a child that records two findings `below_count`, one `designed` and one `no_failing_thing` and files one WHEN it ends THEN `loop_summary` has `held_back` with `below_count` 2, `designed` 1 and `no_failing_thing` 1
+- GIVEN the same findings in a dry run WHEN the child ends THEN `held_back` is the same and `filed` is 0
+- GIVEN a child that records no finding WHEN it ends THEN `held_back` is empty
+
 ## Acceptance criteria
 
 - SIL-AC14 (SIL-B22): A fixture loop child leaves one `loop_summary` record with the counts of findings recorded and filed and at most three kept observations by confidence, each with category, unit and confidence and none with note text
@@ -71,3 +80,4 @@ WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record
 - SIL-AC17 (SIL-B25, SIL-B26): A fixture loop child on a fake clock whose reviews all return `usage_limit` true with `resets_at` 2 hours ahead starts no retry before that instant, runs each review once more in plan order with `retry` true on every record of a retry, never a third time, and writes its summary after the last retry; with `resets_at` 40 hours ahead or none, from `improve review`, or inline, it starts no wait and no retry
 - SIL-AC63 (SIL-B52): A fixture loop child's one `loop_summary` record holds `filing` and `filing_source`, and `status <thread> --detail` shows the same two words in its `loop` block
 - SIL-AC64 (SIL-B53): A fixture loop child that sent four creates and kept two under a cap of 4 leaves one `loop_summary` with `filed` 4, `capped` 2 and `issue_cap` 4, a child that kept none, or that ran dry, leaves `capped` 0, and `status <thread> --detail` shows both fields in its `loop` block
+- SIL-AC65 (SIL-B54): A fixture loop child that records findings for `below_count`, `designed` and `no_failing_thing` and files one leaves one `loop_summary` whose `held_back` holds each reason with its number, the same child in a dry run leaves the same `held_back`, a child held by autonomy `record` leaves `held_back` with `autonomy_record` and the number of its findings, and a child that records none leaves it empty

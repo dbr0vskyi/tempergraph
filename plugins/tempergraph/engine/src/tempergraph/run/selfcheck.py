@@ -62,6 +62,22 @@ def close(state_root: Path, ticket: str) -> list[dict[str, Any]]:
     return calls
 
 
+def _secs(x: Any) -> str:
+    return f"{round(float(x), 1):g} s"
+
+
+def _unfinished_line(e: dict[str, Any]) -> str:
+    """LTG-B5: one command a preview killed or left, with its facts and no argument text. The line holds the words
+    the prompt section uses for such a command, "left to the gate" (PRM-B15), for a kill and for a command not started."""
+    last = _secs(e["last_finished_s"]) if e.get("last_finished_s") is not None else "none recorded"
+    how = "left to the gate" if e.get("left") else "killed at its limit and left to the gate"
+    text = (f"not finished, {how}: `{e['prefix']}` in `{e.get('cwd') or '.'}`: {_secs(e.get('limit_s') or 0)} given, "
+            f"{_secs(e.get('elapsed_s') or 0)} ran, last finished {last}")
+    if e.get("left") and e.get("recorded_s") is not None:
+        text += f", recorded run {_secs(e['recorded_s'])}"
+    return text + "; the gate runs it after you end, do not wait for it"
+
+
 def run(state_root: Path, ticket: str, out: IO[str]) -> int:
     """The `self-check <ticket>` verb. Exit 2 for an unknown or expired ticket and at the limit, else 0."""
     path = ticket_path(state_root, ticket) if TICKET_RE.match(ticket) else None
@@ -91,14 +107,17 @@ def run(state_root: Path, ticket: str, out: IO[str]) -> int:
     t0 = time.monotonic()
     res, _ = run_doc(doc, workdir, int(doc.get("check_timeout_s") or 1800), f"preview-{c['unit']}-{c.get('attempt')}")
     counts = {s: sum(1 for f in res.findings if f.status == s) for s in ("pass", "fail", "maybe")}
+    store = Path(c["reuse_store"]) if c.get("reuse_store") else None
     calls.append({"result": res.result, "findings": counts, "duration_s": round(time.monotonic() - t0, 3),
-                  "environmental": bool(res.environmental)})
+                  "environmental": bool(res.environmental), "commands": checkmod.command_counts(res.runs)})
     if path is not None and path.exists():  # an attempt that ended meanwhile keeps its ticket closed
         write_json(path, {**t, "calls": calls})
     out.write(f"self-check {len(calls)} of {t.get('limit')}: {res.result}\n")
     for f in res.findings:
         parts = [f.status, f.criterion or "-", f.place or "-", f.message or "-"]
         out.write("  " + " | ".join(parts) + (f" | fix: {f.fix}" if f.fix else "") + "\n")
+    for e in checkmod.unfinished_commands(res.runs, store):
+        out.write(_unfinished_line(e) + "\n")
     if res.evidence:
         out.write(res.evidence[:EVIDENCE_CHARS].rstrip() + "\n")
     out.write("This is a preview. The gate's own check runs after you end.\n")

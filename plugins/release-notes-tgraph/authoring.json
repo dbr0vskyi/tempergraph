@@ -2,7 +2,7 @@
   "schema_version": 1,
   "entry_path": "scratch",
   "verify": {
-    "at": "2026-12-02T14:28:25.296Z",
+    "at": "2026-12-03T12:28:44.462Z",
     "ok": true,
     "rungs": {
       "load": "passed",

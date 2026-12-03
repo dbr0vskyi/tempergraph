@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.10.0",
+  "entries": [
+    {
+      "id": "E0.10.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "why",
+      "detect": [],
+      "migrate": {"action": "none"},
+      "proof": [],
+      "note": "`why <thread> [--json]` prints the stop document of a thread that is not running: its state, exit code and reason, the unit and item it stopped at, a waiting pause's kind, reason, decision words, blockers, refused tool access and open questions, the check and judgement of the unit's newest attempt with the failed criterion ids, the cost and the resume command. The text form has at most 4,000 characters and counts what it leaves out; the JSON form has `schema_version` 1 (schema `stop`). The verb writes nothing and starts no process, also for a thread whose runner was lost, for which it names `status <thread>` as the verb that records it (STD-B1 to STD-B23)."
+    },
+    {
+      "id": "E0.10.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a check preview leaves a command that cannot finish to the gate, and the run setting run.self_check_defer_share",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a new setting with a default and a new field of the record; no declaration or document changes"},
+      "proof": [],
+      "note": "A check preview does not start a command it killed earlier in the visit or whose latest record was killed or finished over run.self_check_defer_share (default 0.8) of the seconds it can give; it prints the command as not finished and run by the gate, and the gate starts it. The self_check record holds the counts run, reused, killed and left_to_gate under commands (LTG-B1 to LTG-B7)."
+    },
+    {
+      "id": "E0.10.0-3",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a judge launch on claude reads only its working folder and the folders its request names",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the launch's allow rules change; no declaration or document of a workflow changes"},
+      "proof": [],
+      "note": "A judge launch on `claude` sends path-held read rules instead of bare `Read`, `Grep` and `Glob`: its working folder, the gate's workflow package folder and the dependencies found beside it, and the request's read roots. A folder that is the state root, holds it or lies above the working folder is never sent. A path outside them is refused and recorded as one `denied` event, and the judgement stands. A web view granted to a judge stays allowed by name. The friction judge is launched with no tools (GRD-B10 to GRD-B15)."
+    },
+    {
+      "id": "E0.10.0-4",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a dry run of the improvement loop decides each cause as a filing does and keeps a draft of each write",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "records and files of the loop's dry run; a reader of `would_file` records sees `would_comment` for a cause that an open issue holds, and no setting, verb or declaration changes"},
+      "proof": ["LFS-AC8", "LFS-AC9", "LFS-AC10", "LFS-AC11", "LFS-AC12", "LFS-AC13", "LFS-AC14"],
+      "note": "With `run.loop_dry_run` the loop now decides each cause by the reads and rules of a filing: the open loop issue, a mute, the open target of a closed duplicate, a pre-bind and the day's bound of comments. A cause that an open issue holds leaves `would_comment` records with the issue's number in place of `would_file`, a comment over the day's bound leaves `comment_capped`, and an unreadable binding leaves `binding_unreadable`. Each would-be write has one draft in the thread's run folder, `loop/drafts/<ticket>-<k>.json` (mode 0600), that holds what a filing sends, byte for byte: `op`, `repo`, `title`, `labels` and `body` for an issue, `op`, `repo`, `number` and `body` for a comment. Each record names its draft in `draft`, or holds `draft_failed` `true` when it could not be written. A dry run writes nothing to a code host, keeps no binding and leaves the outbox as it is (LFS-B8 to LFS-B14)."
+    },
+    {
+      "id": "E0.10.0-5",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the improvement loop no longer comments on an issue it did not open because of a word match",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "records of the loop; a `prebound` or `would_bind` record now always holds the rule `line`, and no setting, verb or declaration changes"},
+      "proof": ["PBD-AC4", "PBD-AC6", "PBD-AC7", "PBD-AC8"],
+      "note": "An open issue the loop did not open that names a cause only by a whole token of its cause code or criterion id is no longer pre-bound. The loop opens its own issue for the cause (a dry run leaves `would_file` records) and lists that issue under `## Possibly related` as `#<n>`, with no word of its text, and writes nothing on it. A pre-bind now needs the line `tempergraph:bind=<workflow>/<cause code>` in the issue; `prebound` and `would_bind` records hold only the rule `line`. A comment on the loop's own open issue and on the open target of a duplicate close are unchanged (PBD-B4, PBD-B5, PBD-B7, PBD-B9)."
+    },
+    {
+      "id": "E0.10.0-6",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "decisions and records of the loop; findings of `trip_back`, `loop_budget_spent` and `answer_overrode:environment` now have class `designed`, some findings hold `failed`, a `loop_summary` holds `held_back`, and no setting, verb or declaration changes"},
+      "proof": ["FFD-AC17", "FFD-AC18", "FFD-AC19", "FFD-AC20", "FFD-AC21", "FRC-AC19", "FRC-AC20", "SIL-AC65"],
+      "note": "A friction finding now files, as an issue or as a \"seen again\" comment, only when it names a unit and a failing thing: a criterion id (`judge_blocked:<criterion id>`), a refusal class, a tool name, a capability, or the ids it holds in `failed` or `criteria`. One that does not is recorded `no_failing_thing`. `check_fail:<unit>`, `retries_spent` and the findings of an answered pause hold `failed`, the criterion ids that the run's check records, last judgement or answered facts name, at most 20, ids only. A cause that records the system working has class `designed` and is recorded `designed`: a trip back, a judge block that its gate answered by sending the run back or by pausing for its spent loop budget, a spent loop budget, and a `proceed` over a failure the check marked environmental. A finding recorded with a reason writes no issue, no comment, no outbox entry and, in a dry run, no `would_file`, `would_comment` or `would_bind` record and no draft; it stays in the thread's findings and the local backlog. The `loop_summary` record counts the findings held back by reason in `held_back` (FFD-B17 to FFD-B20, FRC-B19, FRC-B20, SIL-B54)."
+    },
+    {
+      "id": "E0.10.0-7",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the artifact review runs for a run that delivered commits by a pushed branch or by commits on its branch, not only by a recorded pull request",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "records of the loop; an `artifact_review_skipped` record with the reason `no_commit` now holds `unknown`, and a run that was skipped `no_commit` before may now start one reviewer session within the review caps; no setting, verb or declaration changes"},
+      "proof": ["ALN-AC1", "ALN-AC20", "ALN-AC21", "ALN-AC22", "ALN-AC12"],
+      "note": "The artifact review took the end of a run's branch only from the commit of a recorded pull request, so a run that delivered by pushing its branch, or by commits on its branch alone, was skipped with the reason `no_commit`. The end is now the commit the run recorded and, when it recorded none, the commit the branch of the run's workspace record names when the review starts, read from the repository's own refs with no fetch. A commit counts as known only when it is named and the repository can read it. A `no_commit` record names the unknown commits in `unknown` (`base`, `end`), and `improve review show` prints them. A branch with no commit beyond its base is `no_change`. The read of a pull request's later reviews still needs a recorded pull request (ALN-B1, ALN-B2, ALN-B20, ALN-B30 to ALN-B32)."
+    },
+    {
+      "id": "E0.10.0-8",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "an issue or a comment of the improvement loop holds no `@`, begins with a visible line that says the loop filed it and whether anyone confirmed the send, and a new issue carries the label `machine-filed`",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "text and labels of the loop's issues and comments; create the label `machine-filed` in a repository the loop files to if labels are managed there; issues and comments already on the code host are not rewritten, and no setting, verb or declaration changes"},
+      "proof": ["LIT-AC1", "LIT-AC2", "LIT-AC3", "LIT-AC4", "LIT-AC5", "ISS-AC1"],
+      "note": "Every new issue and every comment the loop writes (on its own issue, on a pre-bound issue, on the target of a closed duplicate, a measurement comment and a trial's result comment) begins with `Filed by tempergraph's improvement loop, sent with no confirmation.`, or `... sent after a confirmation.` when it is sent by `improve outbox send`; a comment that starts with the hidden agent marker keeps the marker first and takes the line second. A confirmation is written only into the text that is sent: an entry kept for the daily cap or put back after a refusal keeps its text. No title, body or comment holds `@`: a value that holds one is left out, and a cause detail that holds one or is not an id is shown as `redacted` in the title, the summary and the comments, while the fingerprint and the cause key stay those of the cause as it is. A new issue carries `machine-filed` beside `tempergraph-loop`. An outbox entry queued before this change gets the line, the label and the checks when it is delivered. The loop still reads its own issues and comments by their hidden lines (LIT-B1 to LIT-B5, ISS-B1, ISS-B2, ISS-B10)."
+    }
+  ]
+}

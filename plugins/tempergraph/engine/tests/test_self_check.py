@@ -100,6 +100,9 @@ def test_two_previews_then_the_gates_own_check(repo: Path) -> None:  # CHK-B7
     previews = recs(repo, "self_check")
     assert [(p["unit"], p["attempt"], p["result"]) for p in previews] == [("expand", 1, "FAIL"), ("expand", 1, "PASS")]
     assert previews[0]["findings"] == {"pass": 0, "fail": 1, "maybe": 0}
+    for p in previews:  # LTG-AC7 (LTG-B7): a call that asks for no command counts none
+        assert p["commands"] == {"run": 0, "reused": 0, "killed": 0, "left_to_gate": 0}
+        assert isinstance(p["duration_s"], float)
     (check,) = recs(repo, "check")  # the gate's check ran after the session, as itself
     assert check["result"] == "PASS" and "preview=False" in check["evidence"]
 
@@ -137,6 +140,22 @@ def test_the_prompt_and_the_grant(repo: Path) -> None:
         start(wf(self_check=False), "S-2", {"request": "x"}, repo, registry(plain), NO_SLEEP)
     assert plain.request is not None and "self-check" not in plain.request.prompt
     assert "There is no shell in this step." in plain.request.prompt
+
+
+def test_the_section_says_what_left_to_the_gate_means(repo: Path) -> None:  # PRM-AC11, AC 5
+    ex = Previewing(repo, calls=0)
+    go(repo, ex)
+    assert ex.request is not None
+    prompt = ex.request.prompt
+    section = prompt.split("## Check your work before you end", 1)[1].split("\n## ", 1)[0].lower()
+    for phrase in ("left to the gate", "run by the gate after the session", "do not wait for it",
+                   "do not call the preview again", "comes back after the session as the gate's finding"):
+        assert phrase in section
+    assert "expand" not in section and "plan.md" not in section and "/" not in section
+    plain = Previewing(repo, calls=0)
+    with contextlib.suppress(ValueError):
+        start(wf(self_check=False), "S-2", {"request": "x"}, repo, registry(plain), NO_SLEEP)
+    assert plain.request is not None and "left to the gate" not in plain.request.prompt
 
 
 def test_self_check_needs_a_gate_check() -> None:  # CHK-B15, CHK-B14, CHK-B10, CHK-B17

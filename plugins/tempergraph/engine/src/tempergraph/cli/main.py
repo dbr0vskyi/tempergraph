@@ -35,7 +35,7 @@ VERBS = ("attention", "audit", "author", "batch", "blueprint", "carry", "config"
          "graph", "hooks", "improve", "install", "label", "labels", "list", "literals", "logs", "orchestrate",
          "outcome", "promote-check", "report", "rerun", "resume", "run", "scaffold", "schedule", "self-check",
          "stats", "status", "stop", "store", "supervision", "update", "upgrade", "upgrade-check", "validate", "wait",
-         "workflows", "worktree", "help")
+         "why", "workflows", "worktree", "help")
 OPERATOR_REASONS = ("engine_defect", "judge_error", "environment", "plan", "request", "other")  # CLI-B24
 WORKSPACES = ("auto", "worktree", "in_place")
 CHECK_EXIT = {"ok": ExitCode.FINISHED, "needs": ExitCode.USAGE, "error": ExitCode.USAGE,
@@ -53,7 +53,7 @@ class _Parser(argparse.ArgumentParser):
 
 # CLI-B28: the top-level help lists the verbs in these groups, operating runs first; a verb in no group is listed last.
 HELP_GROUPS = (
-    ("Operate runs", ("run", "resume", "attention", "status", "wait", "events", "logs", "facts", "stop", "rerun",
+    ("Operate runs", ("run", "resume", "attention", "status", "wait", "events", "logs", "facts", "why", "stop", "rerun",
                       "report", "config")),
     ("Inspect and improve workflows", ("list", "graph", "validate", "audit", "outcome", "executors", "self-check",
                                        "improve", "label", "labels", "evals", "promote-check", "supervision", "stats",
@@ -207,6 +207,9 @@ def _parser() -> _Parser:
     hkt.add_argument("event", help="the event to run the hooks of")
     fa = sub.add_parser("facts", help="read-only facts about a run")
     fa.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    wy = sub.add_parser("why", help="why a thread that is not running stopped, and what answers it; read-only")
+    wy.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    wy.add_argument("--json", action="store_true", help="the stop document as one JSON document")
     gr = sub.add_parser("graph", help="the workflow diagram")
     gr.add_argument("workflow", help="the workflow to draw")
     gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid",
@@ -1007,6 +1010,19 @@ def cmd_facts(env: Env, a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_why(env: Env, a: argparse.Namespace) -> int:
+    """STD-B1 to STD-B5: the stop document of one thread; writes nothing and never hands a lost runner over."""
+    from tempergraph.observe import stop_document
+
+    spec, tid = _one(env, a.selector)
+    model = stop_document.fit(stop_document.build(_root(env), spec, tid))
+    if model.get("state") == "none":
+        raise UsageError(_no_thread(env, a.selector))
+    text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
+    env.out.write(text if text.endswith("\n") else text + "\n")
+    return 0
+
+
 def cmd_graph(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.model.diagram import diagram_model, to_mermaid
 
@@ -1305,7 +1321,7 @@ def cmd_outcome(env: Env, a: argparse.Namespace) -> int:
 
 COMMANDS: dict[str, Callable[[Env, argparse.Namespace], int]] = {
     "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "list": cmd_list, "validate": cmd_validate,
-    "executors": cmd_executors, "events": cmd_events, "facts": cmd_facts, "self-check": cmd_self_check, "hooks": cmd_hooks, "graph": cmd_graph, "wait": cmd_wait,
+    "executors": cmd_executors, "events": cmd_events, "facts": cmd_facts, "why": cmd_why,"self-check": cmd_self_check, "hooks": cmd_hooks, "graph": cmd_graph, "wait": cmd_wait,
     "stop": cmd_stop, "carry": cmd_carry, "worktree": cmd_worktree, "config": cmd_config, "rerun": cmd_rerun, "outcome": cmd_outcome,
     "help": cmd_help,
     **observe_cli.COMMANDS,

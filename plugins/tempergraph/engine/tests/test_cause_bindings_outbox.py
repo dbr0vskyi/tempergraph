@@ -63,7 +63,8 @@ def test_a_waiting_create_of_a_bound_cause_is_a_comment_on_the_target(tmp_path: 
     assert ops(res) == ["commented"] and res[-1]["number"] == 1
     assert len(host.issues) == 2 and [c["number"] for c in host.comments] == [1] and not box.take()
     text = host.comments[0]["body"]
-    assert text.startswith("This comment comes from tempergraph's improvement loop")
+    lines = text.split("\n")
+    assert lines[0] == filing.first_line() and lines[1].startswith("This comment comes from tempergraph's improvement loop")
     assert "`retry_burst`" in text and "`demo`" in text and "`draft`" in text and "#2" in text
     assert "duplicate of #" not in text.lower().replace("a duplicate of this issue", "")
     assert "**Seen again**" in text
@@ -112,3 +113,18 @@ def test_a_target_closed_not_planned_or_duplicate_inside_mute_days_drops_the_ent
         assert not host.comments and len(host.issues) == 2 and not box.take()
     host, box, then, _ = waiting(tmp_path / "old", [("person", "Duplicate of #1")], ("not_planned", 31))
     assert ops(filing.file([], host, box, now=then)) == ["redelivered"]  # after `mute.days` it is sent as queued
+
+
+def test_a_stored_comment_with_or_without_the_line_gives_one_line_and_one_sentence(tmp_path: Path) -> None:  # BND-AC10, LIT-AC1
+    for drop_line in (False, True):  # a comment of this version, and an old one with no line
+        host, box, then, _ = waiting(tmp_path / str(drop_line), [("person", "Duplicate of #1")])
+        (entry,) = box.take()
+        if drop_line:
+            entry["comment"] = entry["comment"].split("\n", 1)[1]
+        assert entry["comment"].startswith(filing.first_line()) != drop_line
+        box.add(entry)
+        filing.file([], host, box, now=then)
+        text = host.comments[0]["body"]
+        assert text.count(filing.first_line()) == 1 and text.count("This comment comes from") == 1
+        assert text.split("\n")[0] == filing.first_line()
+        assert text.split("\n")[1].startswith("This comment comes from")

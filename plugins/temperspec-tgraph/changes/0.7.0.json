@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "version": "0.7.0",
+  "entries": [
+    {
+      "id": "E0.7.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the code prompt and gate hold for a command the preview leaves to the gate",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a prompt and checks of the package; no declaration, setting or stored document changes"},
+      "proof": [],
+      "note": "The code prompt says that a command the preview reports as left to the gate is run by the gate after the session, is not waited for or previewed again, and that its failure comes back as the gate's finding; the preview reports a left or killed run as a maybe finding, and the gate keeps fail (`ts-code-left`, `ts-code-leftrun`, `ts-code-previewed` reworded)."
+    },
+    {
+      "id": "E0.7.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a criterion that conflicts with an architectural behaviour or an accepted decision record is asked of the owner",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a repository that marks no spec with `Kind: architecture` runs as before; no declaration, setting or stored document changes"},
+      "proof": [],
+      "note": "A repository marks a spec as architectural with the line `Kind: architecture` after the spec's title, and the capability list prints the mark. On such a repository the triage note lists the architectural behaviours the task touches under `Architectural behaviours` (`meets` or `conflicts criterion <n>`, or `None`); the triage check fails a note without the section, a list item it cannot read and an id no marked spec defines (`ts-tri-architectural`), and a `conflicts` row with no owner decision that names its id and criterion (`ts-tri-conflict`). The decision's default keeps the behaviour and stops for a changed request, under `never` too. The same decision is written for a criterion that conflicts with a decision record the base branch holds and no other record replaces. The discovery hand-off carries the state of each listed behaviour (`ts-dis-architectural`, `ts-dis-conflict`), and the documents rule and every judge brief say that such a conflict is asked of the owner before the lower source is read as the defect. The package's suite fails a prompt, brief, rule file, check or check fixture that names a document or an id of another package's repository."
+    },
+    {
+      "id": "E0.7.0-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery step previews its gate's check before it ends",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a prompt, checks and criteria of the package; no declaration, setting or stored document of a run changes"},
+      "proof": [],
+      "note": "The discovery step declares the check preview and its prompt tells the session to call it after the last document and the hand-off are written, to mend each failing finding, and to end when none is listed or its limit for the attempt is reached; a `maybe` line is a lead and no failure (`ts-dis-preview`). The preview reads the hand-off and every document the run changed, committed or not, gives the gate's criterion, place and fix, and leaves out the commit and what only the finished session settles (`ts-dis-previewed`, `ts-dis-pending`); the gate grades every criterion as before (`ts-dis-gate`), so a defect mended through the preview passes the gate at attempt 1 (`ts-dis-mended`)."
+    },
+    {
+      "id": "E0.7.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the improvement loop files for this workflow: the declared dry run is removed",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "to keep the earlier behaviour start a run with `--dry-run`, or hold the machine with the run setting `loop_autonomy` or `TEMPERGRAPH_AUTONOMY` at `record`; no key a parent reads changed"},
+      "proof": [],
+      "note": "The workflow no longer declares `loop_dry_run`, so the engine's default applies: at every exit that is not a pause the loop files a finding that names a failing thing at one unit, as an issue in `dbr0vskyi/tempergraph` through the signed-in `gh` of the machine, within `loop_issue_cap` new issues a day (default 3), with the labels `tempergraph-loop`, `needs-triage`, `machine-filed` and the side label and a visible first line that says the loop filed it. `status` and the loop's summary show `filing` `file` from the source `default`. `--dry-run` holds one run, `loop_autonomy` or `TEMPERGRAPH_AUTONOMY` at `record` holds a machine, and `TEMPERGRAPH_LOOP=off` stops the loop. The README section `What a run files` says the same."
+    }
+  ]
+}

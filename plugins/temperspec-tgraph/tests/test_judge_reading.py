@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from tempergraph.api import checks as api_checks
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, git_facts
@@ -177,7 +176,7 @@ MARK = "set unread true and give the path and lines to open as its fix"
 
 
 def test_the_judge_list_of_the_workflow_is_the_briefs_of_the_judges_folder() -> None:  # JRD-AC9, AC 7
-    assert JUDGES == sorted(p.stem for p in (ROOT / "judges").glob("*.md"))
+    assert sorted(p.stem for p in (ROOT / "judges").glob("*.md")) == JUDGES
     assert {"phase", "independent_review", *UNITS} <= set(JUDGES)
 
 

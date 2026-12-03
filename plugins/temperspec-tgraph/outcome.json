@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 33,
+  "revision": 35,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -562,6 +562,28 @@
           "verifier": {
             "check": "tgwf_temperspec.checks:triage_check"
           }
+        },
+        {
+          "id": "ts-tri-architectural",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "On a repository with an architectural spec the triage note lists the architectural behaviours the task touches in a section `Architectural behaviours`, and the triage check fails a note with no such section, a list item of the section that is not in the row form and a row whose id no architectural spec defines (ABH-B1, ABH-B2, ABH-B3, ABH-B16)",
+          "check_method": "Read the specs of the checkout for the line `Kind: architecture`; read the note's `Architectural behaviours` section: `None`, or each list item in the row form with its id among the behaviours of the marked specs",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
+        },
+        {
+          "id": "ts-tri-conflict",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "A row that says `conflicts` names its criterion, leaves that criterion as the task states it and has an owner decision with the two options and the default that keep what exists, a criterion that conflicts with an accepted decision record has one too, and the triage check fails a `conflicts` row with no owner decision (ABH-B4 to ABH-B10)",
+          "check_method": "Read each `conflicts` row of the `Architectural behaviours` section: the criterion numbers it names, and a gap row sorted Owner decision that cites its id and those numbers",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:triage_check"
+          }
         }
       ]
     },
@@ -1054,6 +1076,28 @@
           }
         },
         {
+          "id": "ts-dis-architectural",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The hand-off of a task whose triage note lists architectural behaviours has a section `Architectural behaviours` with the state of each listed id, and the discovery check fails a hand-off with no line for a listed id (ABH-B13, ABH-B14)",
+          "check_method": "Read the rows of the triage note's `Architectural behaviours` section; find a line with the state met, changed or kept for each id under the hand-off's section of the same name",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-conflict",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each owner decision about a conflict is closed in the hand-off as the architectural behaviours spec states (ABH-B11, ABH-B12)",
+          "check_method": "Read each `conflicts` row of the triage note: its state in the hand-off is not met, and a kept row leaves no spec, decision record or research note under Changed documents",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
           "id": "ts-dis-narrow",
           "verified_by": "check",
           "text": "Every discovery prompt tells the session to search for ids and names, to read the line ranges it needs instead of whole files, and to stop reading once each gap has its answer",
@@ -1063,6 +1107,61 @@
             "check": "tgwf_temperspec.checks:discovery_check"
           },
           "severity": "warning"
+        },
+        {
+          "id": "ts-dis-preview",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "The engine's check preview is declared on the discovery step, and the discovery prompt tells the session to call it after its last document and the hand-off are written, and to end when the preview lists no failing finding or says that its limit for the attempt is reached (CHK-B17)",
+          "check_method": "Read the discovery prompt file of the package for the instructions, phrase by phrase; the step's declaration is read by the package's tests",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-previewed",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A preview of the discovery gate's check lists each failing finding with the criterion, place and fix that the gate's check gives for the same files: the hand-off `<task id>.handoff.md` beside the triage note plus the run's changed documents, committed or not (CHK-B17)",
+          "check_method": "Proved by the package's tests, which run the check as a preview and as the gate on the same files; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-pending",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A preview of the discovery gate's check lists no failure for what only the end of the session settles: the commit that follows the session, the path of the hand-off that the session has not handed over yet, and a criterion that needs the record of the finished session, so that a workspace which the gate's check passes gets no failing finding from the preview (CHK-B25, SRC-B8)",
+          "check_method": "Proved by the package's tests, which preview a workspace the gate's check passes; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-gate",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "The discovery gate's check grades each criterion of the gate with the severity and the verifier the package declares for it, whether or not the session called the preview (CHK-B17)",
+          "check_method": "Proved by the package's tests, which hold each declared criterion and the step's and judge's sizing to the trunk's; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-mended",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A discovery attempt whose session mended each failing finding its preview listed passes the discovery gate's check, so that no retry session follows the check, and an attempt whose session left a failing finding in place fails the check with that finding",
+          "check_method": "Proved by the package's fixture run with a scripted session; the gate's check records it not applicable",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
         }
       ]
     },
@@ -1812,8 +1911,8 @@
         {
           "id": "ts-code-previewed",
           "verified_by": "check",
-          "text": "A preview of the code gate's check, run after the last phase with the plan marked completed, runs each verification command of the plan (in the quick lane, the note's `Verify` commands) and lists each one that fails with its exit code, and reports no failure for the code report the session has not handed over yet, for the commit that follows the session or for a marked removal row whose file the workflow removes after the session (FRM-B7)",
-          "check_method": "The gate cannot see the session's own run: it records n_a, and the package's tests prove the preview branch of the check, including the exemption of a marked removal row whose file is still in the workspace",
+          "text": "A preview of the code gate's check, run after the last phase with the plan marked completed, runs each verification command of the plan (in the quick lane, the note's `Verify` commands) that the engine does not leave to the gate, lists each one that fails with its exit code, lists each one that the engine killed at its limit or left to the gate as not finished and not as failing, and reports no failure for the code report the session has not handed over yet, for the commit that follows the session or for a marked removal row whose file the workflow removes after the session (FRM-B7)",
+          "check_method": "The gate cannot see the session's own run: it records n_a, and the package's tests prove the preview branch of the check, including the commands the engine leaves or kills, which are listed as not finished, and the exemption of a marked removal row whose file is still in the workspace",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
@@ -1847,6 +1946,28 @@
           "verified_by": "check",
           "text": "The code gate's evidence names each verification command of the plan that the gate ran or reused, with the word `reused` or `run`",
           "check_method": "Read the gate's own command runs: one evidence line per verification command, `reused` for a stored result and `run` for a started command",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "severity": "warning"
+        },
+        {
+          "id": "ts-code-left",
+          "verified_by": "check",
+          "text": "The code prompt tells the session that a verification command the preview reports as left to the gate is run by the gate after the session, that it does not wait for that command or call the preview again for it, that its failure comes back as the gate's finding, and that `tests_passed` is `yes` when every command the preview ran exited 0 and `no` when one of them failed",
+          "check_method": "Graded from the code prompt by `code_check`: each sentence the criterion names is looked for in the prompt file",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "severity": "warning"
+        },
+        {
+          "id": "ts-code-leftrun",
+          "verified_by": "check",
+          "text": "A verification command that the preview left to the gate is started by the code gate, once on an unchanged tree, and a failure of it at the gate fails `ts-code-verify`, so that the next attempt of the code step is told it as the gate's finding",
+          "check_method": "The gate cannot see the preview: it records n_a, and the package's tests prove that the gate starts the left command once and fails on its failure",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
@@ -2207,6 +2328,18 @@
       "origin": "authored",
       "at": "2026-11-29T12:00:00.000Z",
       "note": "issue 291: the checks measure the run's change from its own base, so the merge of the base branch is not counted (ts-traced, ts-collateral, ts-code-lane, ts-code-changed, ts-phs-changed), and ts-traced reports an existing gap as a warning (specs side-by-side-runs, overview)"
+    },
+    {
+      "revision": 34,
+      "origin": "authored",
+      "at": "2026-12-02T12:00:00.000Z",
+      "note": "issue 307: on a repository with a spec marked `Kind: architecture` the triage note lists the architectural behaviours a task touches and a conflict is an owner decision (ts-tri-architectural, ts-tri-conflict, ts-dis-architectural, ts-dis-conflict; spec architectural-behaviours). The triage gate holds 10 blocker criteria; the owner accepted the audit finding `oversized-step` at triage on 2026-12-02, as for discovery and code"
+    },
+    {
+      "revision": 35,
+      "origin": "authored",
+      "at": "2026-12-02T18:00:00.000Z",
+      "note": "issue 134: the discovery step previews its gate's check before it ends; the preview reads the hand-off the session has not handed over yet and the documents it lists, and the gate grades every criterion as before (ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended; spec discovery). The five are warnings, so the discovery gate's blocker count does not change"
     }
   ]
 }
