@@ -872,6 +872,9 @@ class _Validator:
             if isinstance(kind, ValueKind):
                 if kind.choices is not None and kind.pattern is not None:
                     self.err("value-choices-and-pattern", unit, f"value {key!r} sets both `choices` and `pattern`")
+                if kind.overflow not in ("fail", "keep"):
+                    self.err("value-overflow-invalid", unit,
+                             f"value {key!r} has overflow {kind.overflow!r}; use `fail` or `keep`")
                 if kind.pattern is not None:
                     try:
                         re.compile(kind.pattern)

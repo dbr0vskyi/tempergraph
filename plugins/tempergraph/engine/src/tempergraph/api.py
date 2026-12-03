@@ -87,9 +87,9 @@ def text(path: str) -> TextRef:
 
 
 def Value(*, choices: Iterable[str] | None = None, pattern: str | None = None, max_chars: int = 500,
-          optional: bool = False) -> ValueKind:
+          optional: bool = False, overflow: str = "fail") -> ValueKind:
     return ValueKind(choices=tuple(choices) if choices is not None else None, pattern=pattern,
-                     max_chars=max_chars, optional=optional)
+                     max_chars=max_chars, optional=optional, overflow=overflow)
 
 
 def Param(*, name: str, meaning: str = "", example: str = "", when_asked: str = "") -> _ParamType:  # noqa: N802

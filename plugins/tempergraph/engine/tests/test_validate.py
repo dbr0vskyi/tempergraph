@@ -127,6 +127,8 @@ CASES: list[tuple[str, Callable[[], WorkflowSpec]]] = [
         Criterion(id="m", text="t", check_method="m", mechanical=True),))),
     ("value-choices-and-pattern", lambda: _step(two_step(), "review", produces={"v": Value(choices=["a"], pattern="a")})),
     ("value-pattern-invalid", lambda: _step(two_step(), "review", produces={"v": Value(pattern="(")})),
+    ("value-overflow-invalid",  # VAL-AC7
+     lambda: _step(two_step(), "review", produces={"v": Value(overflow="clip")})),
     ("finalizer-outcomes-missing", lambda: dataclasses.replace(two_step(), finalizer=api.callable_ref(not_module_level))),
     ("callable-not-importable", lambda: _gate(two_step(), "draft", check=BROKEN)),
     ("skill-not-installed", lambda: _step(two_step(), "draft", tools=("read", "shell", "skill:demo:notes"))),
@@ -157,6 +159,12 @@ def test_each_refusal_has_its_code(code: str, build: Callable[[], WorkflowSpec])
     if code == "judge-view-unavailable":  # ECC-AC9: `claude` declares `judge_mcp` now, so the finding needs an executor that does not
         executors = NO_JUDGE_MCP
     assert code in codes(build(), executors)
+
+
+@pytest.mark.parametrize("word", ["keep", "fail"])
+def test_val_ac7_the_overflow_words_keep_and_fail_are_accepted(word: str) -> None:
+    spec = _step(two_step(), "review", produces={"v": Value(overflow=word)})
+    assert "value-overflow-invalid" not in codes(spec, ALL)
 
 
 NO_JUDGE_MCP = {"claude": dataclasses.replace(CLAUDE, judge_mcp=False)}
