@@ -37,6 +37,22 @@ Deviations of this visit:
 - Tests of this visit are in files rows already name (`test_report_notice.py`, `test_outbox_verbs.py`, `test_report_listing.py`, `test_loop_summary.py`), and the guide row's file gained two sentences.
 - No spec is edited. SIL-B62 states the output of `attention`; the exit output of `run` and `resume` is not stated in a spec, and the plan should name it if the owner wants it as a behaviour.
 
+## Visit after the second independent review
+
+Tests were written first and failed for the reason each finding gives (refused comment: no `number` and kind `new issue`; recurring fingerprint: the waiting report missing from the listing; own repository read from the current directory: `None`).
+
+1. A `queued` result (a refused write) now takes its kind and issue number from the entry the outbox holds after the filing (`reports._outbox_now`, read in `record_filing`), so a refused comment is a waiting `comment` with its issue number, and a refused create a waiting `new issue` (`test_report_ledger.py`: `test_a_refused_comment_is_listed_...`, `test_a_refused_create_is_listed_...`; both go through `record_filing` and `listing`). `listing` also takes kind and number from the outbox entry, so a ledger row written with another kind cannot show it.
+2. `listing` lists one waiting report for each entry `waiting_reports` reads from the outbox, which is what the summary's `waiting` counts, so the two agree. A ledger waiting row of the same key only adds the cause as shown and the time. A sent row of the same key no longer hides a waiting report (`test_a_report_that_waits_again_after_one_of_its_fingerprint_was_sent_is_listed` and, over the verb, `test_sil_ac70_a_report_that_waits_again_...`). `ledger_rows` drops a waiting row only for a later `sent` row of its key or a later row of its key and kind, so a withheld comment of the same fingerprint no longer erases a waiting create (`test_a_waiting_row_is_not_collapsed_...`).
+3. Criterion 3 is not made stronger than the behaviour. In the normal detached mode the loop child ends after the output of `run` and `resume` is printed, so that output cannot name the reports; `attention` and `status <thread> --detail` name them once the child has ended, and with `TEMPERGRAPH_LOOP=inline` the exit output of `run` and `resume` names them too (`cli/main.py`, as built in the earlier visit). SIL-B62 in `loop-summary-and-review-retries.spec.md` now says so in a scenario (the first two scenarios were merged to make room; no id added or removed, no criterion changed). The guide already said it. This is the only wording of criterion 3 that the behaviour meets in the detached mode; if the owner wants the exit output to name the reports there, the send must run before the exit prints, which is a change of design and not of this plan.
+4. `hand_to_loop` reads the run's own repository from `main_checkout(root.parent)`, as `_drive` does (`test_report_notice.py`, `test_sil_ac67_the_runs_own_repository_is_read_from_...`, which runs from another directory).
+5. The tests above are the missing tests of finding 5.
+
+Deviations of this visit:
+
+- `test_sil_ac70_a_create_that_waited_and_was_sent_is_listed_once` (`test_report_listing.py`) no longer leaves a stale outbox entry beside the sent row: the send takes the entry out of the outbox, and an entry the outbox still holds is a waiting report (it is what the summary counts). The assertion, one `sent` row, is kept.
+- `loop-summary-and-review-retries.spec.md` is edited (SIL-B62 scenarios) and no plan row names it; the review asked for it. Specs found by search of the files changed: unchanged from the earlier list; none is made false.
+- Phase test files run plain: `test_report_ledger`, `test_report_withheld`, `test_report_notice`, `test_loop_summary`, `test_outbox_verbs`, `test_report_listing`, `test_improving_guide_reports`, `test_loop_filing_state` all passed. The final run is the preview's.
+
 ## Specs read beyond the plan's front matter
 
 Searched the spec folder for `loop_summary`, `improve outbox send`, `improve reports` and `loop[]`, and read the behaviours found:

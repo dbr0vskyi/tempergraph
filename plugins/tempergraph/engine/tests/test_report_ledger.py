@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 from tempergraph.improve import filing, reports
-from tempergraph.improve.codehost import MemoryCodeHost
+from tempergraph.improve.codehost import CodeHostError, MemoryCodeHost
 from tempergraph.improve.filing import Outbox, decide
 
 from .test_filing import NOW, friction
@@ -73,6 +74,83 @@ def test_waiting_reports_read_the_outbox_with_the_cause_of_its_hidden_line(tmp_p
     assert all(r["state"] == "waiting" for r in rows)
     assert rows[0]["cause"] == filing.cause_key(d.candidate.finding) and rows[0]["at"] == "2026-11-23T09:00:00+00:00"
     assert rows[1]["number"] == 7 and rows[1]["repo"] == REPO
+
+
+class RefusingComments(MemoryCodeHost):
+    """A code host that reads as usual and refuses every comment write."""
+
+    def comment(self, repo: str, number: int, body: str) -> str:
+        raise CodeHostError("refused")
+
+
+def test_a_refused_comment_is_listed_as_a_waiting_comment_with_its_issue_number(tmp_path: Path) -> None:
+    # LFS-AC16 (AC 2): the kind of a refused write is the kind of the entry the outbox now holds
+    root = tmp_path / "state"
+    host = RefusingComments(clock=lambda: NOW)
+    d = decision()
+    host.issues.append({"repo": REPO, "number": 7, "title": "t", "body": filing.body(d), "labels": ["tempergraph-loop"],
+                        "state": "open", "url": f"https://example.test/{REPO}/issues/7"})
+    box = Outbox.at(root)
+    before = box.entries()
+    results = filing.file([d], host, box, now=NOW, issue_cap=3, home=tmp_path / "home")
+    assert [r["op"] for r in results] == ["queued"]
+    reports.record_filing(root, [d], results, before, NOW, held=False, dry_run=False)
+
+    (row,) = reports.ledger_rows(root)
+    assert (row["state"], row["kind"], row["number"]) == ("waiting", "comment", 7)
+    (listed,) = reports.listing([root])
+    assert (listed["state"], listed["kind"], listed["repo"], listed["number"]) == ("waiting", "comment", REPO, 7)
+    assert "new issue" not in reports.report_line(listed)
+    assert len(reports.waiting_reports(root)) == 1
+
+
+def test_a_refused_create_is_listed_as_a_waiting_new_issue(tmp_path: Path) -> None:  # LFS-AC16 (AC 2)
+    root = tmp_path / "state"
+    host = MemoryCodeHost(down=True)
+    d = decision()
+    box = Outbox.at(root)
+    results = filing.file([d], host, box, now=NOW, issue_cap=3, home=tmp_path / "home")
+    reports.record_filing(root, [d], results, [], NOW, held=False, dry_run=False)
+    kinds = [(r["state"], r["kind"]) for r in reports.listing([root])]
+    assert kinds == [("waiting", "new issue")] and len(reports.waiting_reports(root)) == 1
+
+
+def test_a_report_that_waits_again_after_one_of_its_fingerprint_was_sent_is_listed(tmp_path: Path) -> None:
+    # LFS-AC16, SIL-AC70 (AC 2): the listing and the summary's `waiting` (the outbox's reports) agree
+    root = tmp_path / "state"
+    home = tmp_path / "home"
+    host = MemoryCodeHost(clock=lambda: NOW)
+    d = decision()
+    box = Outbox.at(root)
+    first = filing.file([d], host, box, now=NOW, issue_cap=3, home=home)
+    assert [r["op"] for r in first] == ["filed"]
+    reports.record_filing(root, [d], first, [], NOW, held=False, dry_run=False)
+
+    host.issues.clear()  # the finding recurs and its new create is held by the cap
+    later = NOW + timedelta(hours=2)
+    before = box.entries()
+    second = filing.file([d], host, box, now=later, issue_cap=0, home=home)
+    assert [r["op"] for r in second] == ["capped"]
+    reports.record_filing(root, [d], second, before, later, held=False, dry_run=False)
+
+    rows = reports.listing([root])
+    assert sorted((r["state"], r["kind"]) for r in rows) == [("sent", "new issue"), ("waiting", "new issue")]
+    waiting = [r for r in rows if r["state"] == "waiting"]
+    assert len(waiting) == len(reports.waiting_reports(root)) == len(box.entries()) == 1
+    assert [r["state"] for r in reports.ledger_rows(root)] == ["sent", "waiting"]
+
+
+def test_a_waiting_row_is_not_collapsed_into_a_report_of_another_kind_of_the_same_fingerprint(
+        tmp_path: Path) -> None:  # LFS-AC16 (AC 2)
+    root = tmp_path / "state"
+    d = decision()
+    fp = d.candidate.finding["fingerprint"]
+    reports.record_filing(root, [d], [{"op": "capped", "repo": REPO, "fingerprint": fp}], [], NOW,
+                          held=False, dry_run=False)
+    reports.record_filing(root, [d], [{"op": "comment_capped", "repo": REPO, "number": 3, "fingerprint": fp}], [], NOW,
+                          held=False, dry_run=False)
+    assert [(r["state"], r["kind"]) for r in reports.ledger_rows(root)] == [
+        ("waiting", "new issue"), ("withheld", "comment")]
 
 
 def test_a_ledger_line_that_cannot_be_read_is_skipped(tmp_path: Path) -> None:  # LFS-AC16

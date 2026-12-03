@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from tempergraph.improve import reports
 from tempergraph.store.layout import state_root_path
 
 from .conftest import hash_tree
@@ -64,11 +65,22 @@ def test_sil_ac70_a_create_that_waited_and_was_sent_is_listed_once(repo: Path) -
     root = state_root_path(repo)
     waited = {**SENT, "state": "waiting", "at": "2026-12-01T09:00:00+00:00"}
     waited.pop("number"), waited.pop("url")
-    write_ledger(root, [waited, SENT])
-    write_outbox(root, [{"op": "create", "repo": "acme/notes", "title": "t", "body": "b", "fingerprint": "fp1",
-                         "queued_at": waited["at"]}])  # a stale entry of the same report
+    write_ledger(root, [waited, SENT])  # the send took the entry out of the outbox
     got = listing(repo)
     assert [(r["state"], r["number"]) for r in got] == [("sent", 41)]
+
+
+def test_sil_ac70_a_report_that_waits_again_after_its_fingerprint_was_sent_is_listed_as_waiting(
+        repo: Path) -> None:  # SIL-AC70, AC 2: the outbox holds it, so the summary's `waiting` counts it too
+    root = state_root_path(repo)
+    again = {**SENT, "state": "waiting", "at": "2026-12-01T12:00:00+00:00"}
+    again.pop("number"), again.pop("url")
+    write_ledger(root, [SENT, again])
+    write_outbox(root, [{"op": "create", "repo": "acme/notes", "title": "t", "body": "b", "fingerprint": "fp1",
+                         "queued_at": again["at"]}])
+    got = listing(repo)
+    assert [(r["state"], r.get("number")) for r in got] == [("waiting", None), ("sent", 41)]
+    assert len([r for r in got if r["state"] == "waiting"]) == len(reports.waiting_reports(root))
 
 
 def test_sil_ac70_a_waiting_report_the_outbox_no_longer_holds_is_not_listed(repo: Path) -> None:  # SIL-AC70, AC 2

@@ -616,7 +616,7 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
     try:  # SIL-B57: the run's own repository; one that cannot be read counts as another
         from tempergraph.identity import repo_slug
 
-        own_repository = repo_slug(main_checkout(Path.cwd()))
+        own_repository = repo_slug(main_checkout(root.parent))  # the state root's checkout, as `_drive` reads it
     except Exception:  # noqa: BLE001 - best effort; the loop never stops a run
         own_repository = None
     if child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,

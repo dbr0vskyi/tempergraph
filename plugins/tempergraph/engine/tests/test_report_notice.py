@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -16,6 +17,7 @@ from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.store.layout import run_dir
 
 from .test_loop_child import outcome_ticket
+from .test_loop_filing_state import exit_of
 from .test_run import registry
 
 SWITCHES = ("--dry-run", "loop_dry_run", "TEMPERGRAPH_AUTONOMY=record", "TEMPERGRAPH_LOOP=off", "improve reports")
@@ -93,6 +95,16 @@ def test_sil_ac68_a_child_with_no_input_and_no_writable_log_or_ledger_still_send
     monkeypatch.setattr(loop_summary, "build", lambda *a, **k: (_ for _ in ()).throw(OSError("log")))
     out = child.process({**outcome_ticket(root, 3, calibrated=True), "own_repository": "acme/self"}, reg, host)
     assert [r["op"] for r in out["results"]] == ["filed"] and len(host.issues) == 1
+
+
+def test_sil_ac67_the_runs_own_repository_is_read_from_the_state_roots_checkout_not_the_current_directory(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC67 (AC 1)
+    subprocess.run(["git", "remote", "add", "origin", "https://github.com/Acme/Self.git"], cwd=repo, check=True)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)  # the engine runs from a directory that is no checkout of the run's repository
+    ticket = exit_of(repo, "N-1", monkeypatch, [], None)
+    assert ticket["own_repository"] == "acme/self"
 
 
 def test_sil_ac68_a_ledger_that_cannot_be_written_leaves_the_sent_report_and_the_notice_in_the_summary(

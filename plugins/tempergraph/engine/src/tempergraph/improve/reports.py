@@ -93,6 +93,14 @@ def _kind(entry: Mapping[str, Any]) -> str | None:
     return NEW_ISSUE if op == "create" else COMMENT if op == "comment" else None
 
 
+def _outbox_now(root: Path) -> list[dict[str, Any]]:
+    """The outbox's entries as they stand now (after the filing); none when they cannot be read."""
+    try:
+        return [dict(e) for e in filing.Outbox.at(root).entries()]
+    except Exception:  # noqa: BLE001 - best effort: the ledger never stops a filing
+        return []
+
+
 def _row(state: str, kind: str, repo: Any, cause: str, at: str, key: str, **more: Any) -> dict[str, Any]:
     row: dict[str, Any] = {"state": state, "kind": kind, "repo": str(repo or ""), "cause": cause, "at": at, "key": key}
     row.update({k: v for k, v in more.items() if v is not None and v != ""})
@@ -179,7 +187,15 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
                 repo = d.repo or r.get("repo")
                 if not once("waiting", repo, filing.cause_key(d.candidate.finding)):
                     continue
-                rows.append(_row("waiting", NEW_ISSUE, repo, cause_of(fp), at, f"{repo}|{fp}", fingerprint=fp))
+                kind, number = NEW_ISSUE, None
+                if op == "queued":  # a refused write is the entry the outbox now holds: a create or a comment
+                    held_entry = next((x for x in reversed(_outbox_now(root))
+                                       if x.get("fingerprint") == fp and _kind(x) is not None), None)
+                    if held_entry is not None:
+                        kind = _kind(held_entry) or NEW_ISSUE
+                        number = held_entry.get("number") if kind == COMMENT else None
+                rows.append(_row("waiting", kind, repo, cause_of(fp), at, f"{repo}|{fp}", number=number,
+                                 fingerprint=fp))
             elif e is not None:
                 rows.append(_row("waiting", _kind(e) or NEW_ISSUE, e.get("repo"), _entry_cause(e),
                                  str(e.get("queued_at") or at), f"{e.get('repo')}|{fp}", fingerprint=fp))
@@ -232,8 +248,9 @@ def _append(root: Path, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def ledger_rows(root: Path) -> list[dict[str, Any]]:
     """The ledger's rows in file order; a line that cannot be read is skipped, nothing is written. A waiting row
-    that a later row of the same key (sent or withheld) follows, or that a later waiting row repeats, is dropped, so
-    a report that waited and was then sent is one row."""
+    that a later row of the same key follows is dropped when that row is `sent` (the report that waited was sent, if
+    as a comment) or is of the same kind (the report was withheld, or waits again), so a report that waited and was
+    then sent is one row; a later row of another kind is another report and drops nothing."""
     try:
         lines = (root / FILE).read_text(encoding="utf-8").splitlines()
     except OSError:
@@ -248,26 +265,33 @@ def ledger_rows(root: Path) -> list[dict[str, Any]]:
             rows.append(got)
     out: list[dict[str, Any]] = []
     for i, r in enumerate(rows):
-        if r["state"] == "waiting" and any(x.get("key") == r.get("key") for x in rows[i + 1:]):
+        if r["state"] == "waiting" and any(
+                x.get("key") == r.get("key") and (x["state"] == "sent" or x.get("kind") == r.get("kind"))
+                for x in rows[i + 1:]):
             continue
         out.append(r)
     return out
 
 
 def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
-    """Each report of the roots once, newest first (SIL-B60): the ledger's rows plus the outbox's waiting reports,
-    where a sent row replaces the waiting report of its key. A report is waiting only while the outbox holds its
-    entry: a waiting row of the ledger whose entry is gone is not listed. No bound, no filter, and nothing is
-    written."""
+    """Each report of the roots once, newest first (SIL-B60): the ledger's sent and withheld rows plus one waiting
+    report for each entry the outbox holds, so the waiting reports listed are exactly those `waiting_reports` counts
+    for the exit's summary. The outbox is the truth of what waits and of its kind and issue number; a waiting row of
+    the ledger of the same repository and fingerprint adds the cause as the filing showed it and the time it was
+    kept, and one whose entry is gone is not listed. A report that waits again after one of its fingerprint was sent
+    is listed twice, as two reports. No bound, no filter, and nothing is written."""
     out: list[dict[str, Any]] = []
     for root in roots:
         rows = ledger_rows(root)
-        in_outbox = waiting_reports(root)
-        held_keys = {w["key"] for w in in_outbox}
-        sent = {r.get("key") for r in rows if r.get("state") == "sent"}
-        held = {r.get("key") for r in rows if r.get("state") == "waiting"}
-        out += [r for r in rows if r.get("state") != "waiting" or (r.get("key") not in sent and r.get("key") in held_keys)]
-        out += [w for w in in_outbox if w["key"] not in sent and w["key"] not in held]
+        held = [r for r in rows if r.get("state") == "waiting"]
+        out += [r for r in rows if r.get("state") != "waiting"]
+        for w in waiting_reports(root):
+            mine = next((h for h in held if h.get("key") == w["key"]), None)
+            if mine is None:
+                out.append(w)
+                continue
+            held.remove(mine)
+            out.append({**mine, "kind": w["kind"], **({"number": w["number"]} if "number" in w else {})})
     out.sort(key=lambda r: str(r.get("at") or ""), reverse=True)
     return out
 

@@ -137,8 +137,8 @@ WHEN `improve reports` runs THE engine CLI SHALL make no request to a code host 
 
 WHEN `attention` prints the loop summary of an exit THE engine CLI SHALL add to its block each report sent at that exit, with its kind, repository, issue number and link, the numbers waiting and withheld and the notice when the summary holds one, in the words of SIL-B60, and in `--json` as `sent`, `waiting`, `withheld` and `notice` of its `loop[]` entry.
 
-- GIVEN a thread whose loop child sent a new issue and a comment to another repository and left one report waiting WHEN `attention` runs THEN its block names the two reports with their links, shows 1 waiting and 0 withheld and shows the notice (SIL-B55, SIL-B56, SIL-B57)
-- GIVEN `--json` WHEN `attention` runs for that thread THEN its `loop[]` entry holds `sent`, `waiting`, `withheld` and `notice`
+- GIVEN a thread whose loop child sent a new issue and a comment to another repository and left one report waiting WHEN `attention` runs, with `--json` too, THEN its block names the two reports with their links, shows 1 waiting and 0 withheld and shows the notice (SIL-B55, SIL-B56, SIL-B57), and with `--json` its `loop[]` entry holds `sent`, `waiting`, `withheld` and `notice`
+- GIVEN a loop child that ends after the output of `run` or `resume` was printed WHEN that output is printed THEN it does not name the child's reports, and `attention` and `status <thread> --detail` name them once the child has ended
 - GIVEN a thread whose loop child sent nothing and found nothing waiting or withheld WHEN `attention` shows its block THEN it names no report, shows 0 waiting and 0 withheld and shows no notice
 
 ## Acceptance criteria
