@@ -132,3 +132,28 @@ def test_sil_ac71_the_listing_asks_no_code_host_and_leaves_the_state_root_unchan
     code, _, err = cli(repo, None, "improve", "reports", *flags)
     assert code == 0, err
     assert requests == [] and hash_tree(root) == before
+
+
+def test_sil_ac70_the_listing_orders_by_the_moment_and_a_filing_writes_one_form_of_time(repo: Path) -> None:
+    # SIL-AC70, AC 2: a row written with another offset, or with a fraction and `Z`, sorts by its moment
+    from datetime import datetime, timedelta, timezone
+
+    from tempergraph.improve import filing
+    from tempergraph.improve.filing import Outbox, decide
+
+    from .test_filing import friction
+
+    root = state_root_path(repo)
+    write_ledger(root, [{**SENT, "at": "2026-12-01T12:30:00+02:00", "cause": "second"},  # 10:30 UTC
+                        {**SENT, "at": "2026-12-01T11:00:00.250Z", "cause": "first", "key": "acme/notes|fp9"},
+                        {**SENT, "at": "not a time", "cause": "last", "key": "acme/notes|fp8"}])
+    write_outbox(root, [{**WAITING_ENTRY, "queued_at": "2026-12-01T10:45:00+00:00"}])
+    assert [r["cause"] for r in listing(repo)] == ["first", "big_diff", "second", "last"]
+    other = repo / "other-root"
+    local = datetime(2026, 12, 1, 14, 0, 0, 123456, tzinfo=timezone(timedelta(hours=3)))
+    d = decide(friction(), [], "acme/notes")
+    (row,) = reports.record_filing(other, [d], [{"op": "muted", "fingerprint": d.candidate.finding["fingerprint"]}],
+                                   [], local)
+    Outbox.at(other).add({"op": "comment", "repo": "acme/notes", "number": 3, "body": "b", "fingerprint": "x"})
+    queued = filing.Outbox.at(other).entries()[0]["queued_at"]
+    assert row["at"] == "2026-12-01T11:00:00+00:00" and len(queued) == len(row["at"]) and queued.endswith("+00:00")

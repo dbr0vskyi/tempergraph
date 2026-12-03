@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +73,21 @@ def report_line(row: Mapping[str, Any]) -> str:
     return f"{state}  {row.get('kind')}  {row.get('repo')}{num}{cause}{when}{tail}"
 
 
+def stamp(when: datetime) -> str:
+    """The one form a report's time is written in: UTC, to the second, as the outbox writes `queued_at`."""
+    return (when if when.tzinfo else when.replace(tzinfo=UTC)).astimezone(UTC).isoformat(timespec="seconds")
+
+
+def moment(text: Any) -> datetime:
+    """A row's time as a moment, whatever form it was written in (an older row, an entry queued by hand); one that
+    cannot be read sorts as the oldest."""
+    try:
+        got = datetime.fromisoformat(str(text or ""))
+    except ValueError:
+        return datetime.min.replace(tzinfo=UTC)
+    return got if got.tzinfo else got.replace(tzinfo=UTC)
+
+
 def _number(url: Any) -> int | None:
     m = _NUMBER.search(str(url or ""))
     return int(m.group(1)) if m else None
@@ -116,7 +131,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
     withheld reports of reason `dry_run`, or `muted` for a `would_file` with neither `draft` nor `draft_failed` in a
     dry run that keeps drafts (`drafts`, inferred from the results when None). A report that waited and is sent
     is one row when the ledger is read (`ledger_rows`)."""
-    at = now.isoformat()
+    at = stamp(now)
     by_fp: dict[str, filing.Decision] = {}
     by_cause: dict[str, filing.Decision] = {}
     for x in decisions:
@@ -277,7 +292,7 @@ def ledger_rows(root: Path) -> list[dict[str, Any]]:
 def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
     """Each report of the roots once, newest first (SIL-B60): the ledger's sent and withheld rows plus one waiting
     report for each entry the outbox holds, so the waiting reports listed are exactly those `waiting_reports` counts
-    for the exit's summary. The outbox is the truth of what waits and of its kind and issue number; a waiting row of
+    for the exit's summary, ordered by the parsed time. The outbox is the truth of what waits and of its kind and issue number; a waiting row of
     the ledger of the same repository and fingerprint adds the cause as the filing showed it and the time it was
     kept, and one whose entry is gone is not listed. A report that waits again after one of its fingerprint was sent
     is listed twice, as two reports. No bound, no filter, and nothing is written."""
@@ -293,8 +308,8 @@ def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
                 continue
             held.remove(mine)
             out.append({**mine, "kind": w["kind"], **({"number": w["number"]} if "number" in w else {})})
-    out.sort(key=lambda r: str(r.get("at") or ""), reverse=True)
-    return out
+    order = sorted(range(len(out)), key=lambda i: (moment(out[i].get("at")), i), reverse=True)
+    return [out[i] for i in order]  # by the moment, not by its text: two forms of one time sort as one
 
 
 def listing_text(rows: Sequence[Mapping[str, Any]]) -> str:
