@@ -291,6 +291,12 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     open_fails: dict[tuple[str, str, str], int] = {}  # FRC-B17: failing checks not yet repaired, by (child, unit, item)
     unrepaired: set[tuple[str, str]] = set()  # (child, unit) with a failure a pause or a new visit cut off
     pending: dict[tuple[str, str, str], list[str]] = {}  # FRC-B19: judge blocks the gate has not yet answered
+    held: dict[tuple[str, str, str], list[str]] = {}  # FRC-B19: blocks whose gate said BACK and did not route back
+
+    def settle(child: str, unit: str, blocks: Sequence[str], sent_back: bool) -> None:
+        for cid in blocks:
+            key = (child, unit, f"judge_blocked:{cid}", "")
+            classes[key] = "designed" if sent_back and classes.get(key, "designed") == "designed" else "fault"
     failed_ids: dict[tuple[str, str, str, str], set[str]] = {}  # FRC-B21: the ids a finding names, by finding key
     last_failed: dict[tuple[str, str], set[str]] = {}  # the failed ids of the unit's last check record
     last_blockers: dict[tuple[str, str], set[str]] = {}  # the blockers of the unit's last judgement record
@@ -301,10 +307,13 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
         own = (child, unit)
         item_key = "" if r.get("item") in (None, "", "none") else str(r["item"])
         if kind == "gate" and (blocks := pending.pop((child, unit, item_key), None)):
-            sent_back = r.get("verdict") == "BACK" and r.get("token") == "BACK"
-            for cid in blocks:
-                key = (child, unit, f"judge_blocked:{cid}", "")
-                classes[key] = "designed" if sent_back and classes.get(key, "designed") == "designed" else "fault"
+            if r.get("verdict") == "BACK" and r.get("token") != "BACK":  # the pause that follows says why not
+                held[(child, unit, item_key)] = blocks
+            else:
+                settle(child, unit, blocks, r.get("verdict") == "BACK")
+        elif kind == "pause" and (blocks := held.pop((child, unit, item_key), None)):
+            # FRC-B19, FRC-B20: a verdict BACK that the spent loop budget kept from routing is still the trip back
+            settle(child, unit, blocks, r.get("pause_kind") == "budget" and r.get("reason") == "loop_budget")
         if kind == "check" and r.get("result") == "PASS":
             open_fails.pop((child, unit, item_key), None)
         elif kind == "pause" and open_fails.pop((child, unit, item_key), None):
@@ -412,9 +421,8 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                 outcome = str(finalized.get("outcome") or "")
                 if finalized.get("manual_steps") or outcome in ("skipped", "error", "invalid"):
                     add("", f"finalizer_undelivered:{outcome}")
-    for (ch, u, _item), blocks in pending.items():  # a judgement no gate record followed is not a trip back
-        for cid in blocks:
-            classes[(ch, u, f"judge_blocked:{cid}", "")] = "fault"
+    for (ch, u, _item), blocks in (*pending.items(), *held.items()):  # no gate, or no loop-budget pause, followed
+        settle(ch, u, blocks, False)
     for t in trips:  # FRC-B1: the finding of the gate's unit, with the sessions the trip back began
         child = t["child"]
         add(t["unit"], f"trip_back:{t['to']}", n=t["count"])

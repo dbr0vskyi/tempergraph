@@ -171,11 +171,12 @@ WHEN the loop makes a cause from the `check`, `judgement` and `pause` records of
 
 ### FRC-B19 A judge block that the gate answered by sending the run back is designed
 
-WHEN a segment holds judgements of a unit that blocked on a criterion THE loop SHALL give the finding `judge_blocked:<criterion id>` of that unit class `designed` when the gate of the same unit and item that follows each of those judgements routed the run back (FRC-B1), and class `fault` otherwise, with a count of those judgements.
+WHEN a segment holds judgements of a unit that blocked on a criterion THE loop SHALL give the finding `judge_blocked:<criterion id>` of that unit class `designed` when the gate of the same unit and item that follows each of those judgements routed the run back (FRC-B1) or gave the verdict `BACK` and paused for its spent loop budget (FRC-B20), and class `fault` otherwise, with a count of those judgements.
 
 - GIVEN units `a` and `b`, the judgement of `b` blocking on criterion `c1` and the gate of `b` routing `BACK` to `a` WHEN the segment exits THEN the findings of `b` hold `judge_blocked:c1` of class `designed` with count 1, and `trip_back:a`
 - GIVEN a judgement of `b` that blocked on `c1` and a gate that retried `b` WHEN the segment exits THEN `judge_blocked:c1` is of class `fault`
 - GIVEN `c1` blocked in two judgements of `b`, the first followed by a retry and the second by a trip back WHEN the segment exits THEN the finding holds count 2 and class `fault`
+- GIVEN `c1` blocked in two judgements of `b`, the first followed by a trip back and the second by a pause for the spent loop budget WHEN the segment exits THEN the finding holds count 2 and class `designed`
 
 ### FRC-B20 A spent loop budget is designed
 
@@ -204,5 +205,5 @@ WHEN a run pauses at a gate because the loop budget of its unit is spent ([HUM-B
 - FRC-AC16 (FRC-B16): The cause catalog marks `context_bloat`, `idle_burn`, `retry_same_path` and `check_fail` `rate`, each keeping its class, side and remedy, and marks no other cause, and a test that compares the marked causes with the causes FRC-B16 names fails when a fifth cause is marked
 - FRC-AC17 (FRC-B17): A fixture unit whose check fails once and passes on the retry of its visit leaves `check_fail:<unit>` with `recovered` true in the thread's findings; one whose failure ends in a pause, one whose passing check is at another item, one whose passing check is in the next visit after a trip back and one with a second failure that no passing check follows each leave it false
 - FRC-AC18 (FRC-B18): A fixture thread paused by a check FAIL marked environmental whose failing finding holds one distinctive word in its message, one in its place and one in its fix, and whose check evidence holds a fourth, leaves none of the four words in any finding the loop makes or in any cause code
-- FRC-AC19 (FRC-B19): A fixture run whose judge blocks on a criterion and whose gate then routes the run back leaves on the gate's unit `judge_blocked:<criterion id>` of class `designed` with count 1; one whose gate retries the step leaves it of class `fault`; and one whose judge blocks on the criterion twice, a retry after the first and a trip back after the second, leaves one finding of count 2 and class `fault`
+- FRC-AC19 (FRC-B19): A fixture run whose judge blocks on a criterion and whose gate then routes the run back leaves on the gate's unit `judge_blocked:<criterion id>` of class `designed` with count 1; one whose gate retries the step leaves it of class `fault`; and one whose judge blocks on the criterion twice, a retry after the first and a trip back after the second, leaves one finding of count 2 and class `fault`; one whose second block meets the spent loop budget of the gate leaves count 2 and class `designed`, and a verdict `BACK` that pauses for another reason leaves class `fault`
 - FRC-AC20 (FRC-B20): A fixture gate with `loop_budget` 1 and `on_budget_spent` `ask` whose check fails on both passes pauses the run and leaves on its unit `loop_budget_spent` of class `designed` with count 1, and a unit whose retry budget is spent leaves `retries_spent` of class `fault` and no `loop_budget_spent`
