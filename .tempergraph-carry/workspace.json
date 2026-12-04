@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "queue-g1",
-  "base_commit": null,
+  "branch": "tg/temperspec/h2a",
+  "base_commit": "d4679eee06fc0a610c1c7260e9dceef222a8241f",
   "root_kind": "sibling"
 }
