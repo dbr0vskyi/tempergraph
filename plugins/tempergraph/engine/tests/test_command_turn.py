@@ -141,3 +141,12 @@ def test_an_unwritable_home_starts_without_a_wait(tmp_path: Path) -> None:  # TR
     t = _wait(home, tmp_path, calls=calls)
     assert t.state == "taken" and t.token is None and t.waited_s == 0 and calls == []
     command_turn.release(home, None)  # a release with no token is harmless
+
+
+def test_a_release_with_no_turn_taken_writes_nothing_in_the_home_folder(tmp_path: Path) -> None:
+    # TRN-AC11 (TRN-B2) and LOS-AC6: a worker that took no turn still releases by its token, and a home folder that
+    # no turn was taken in gets no file from it
+    home = tmp_path / "home"
+    home.mkdir()
+    command_turn.release(home, "a-token-that-took-nothing")
+    assert list(home.rglob("*")) == []

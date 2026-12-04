@@ -143,6 +143,8 @@ def release(home: Path, token: str | None) -> None:
     if not token:
         return
     path, lock_file = _paths(home)
+    if not path.exists():
+        return  # no turn was taken in this home folder: nothing to give up, and the lock file is not made (LOS-B20)
     with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(lock_file, timeout_s=10.0):
         state = _read(path)
         if state is not None and state.get("token") == token:
