@@ -6,7 +6,7 @@ The model-free tooling around the runtime: how the engine and its workflows are 
 
 ## Depends on
 
-- `blueprint-and-scaffold.spec.md`: blueprint check (SCF-B11); literal check (SCF-B13); checks and fixtures written (SCF-B15); generated tests (SCF-B16); scaffold update (SCF-B17); verify ladder, model-free rungs (SCF-B18); rung 8, judge seeds (SCF-B19); rung 9, first trial (SCF-B20); trial report and grades (SCF-B22)
+- `blueprint-and-scaffold.spec.md`: blueprint check (SCF-B11); literal check (SCF-B13); checks and fixtures written (SCF-B15); generated tests (SCF-B16); scaffold update (SCF-B17); verify ladder, model-free rungs (SCF-B18); rung 8, judge seeds (SCF-B19); rung 9, first trial (SCF-B20); rung 10 renews the diagram and writes the stamp (SCF-B27); trial report and grades (SCF-B22)
 - `engine-update.spec.md`: engine install and update
 - `executor-antigravity.spec.md`: version drift (EAG-B7)
 - `executor-claude-code.spec.md`: probe and preflight (ECC-B13); a step calls only the skills it declares (ECC-B25)
@@ -78,6 +78,20 @@ WHEN the diagram currency check (`diagram_current`) runs THE engine SHALL compar
 
 - GIVEN a committed diagram after a CRLF checkout WHEN the check runs THEN it passes
 - GIVEN a unit added or an edge moved WHEN the check runs THEN it fails
+
+### LIF-B20 A diagram that does not match its spec is reported and left as it is
+
+WHEN the diagram currency check finds `diagram/model.json` or `diagram/workflow.md` missing, or a digest in `diagram/model.json` other than the spec's (LIF-B3), THE engine SHALL fail the check without writing a file.
+
+- GIVEN a package whose spec gained a unit after its diagram was written WHEN the check runs THEN it fails and every file of the package holds the bytes it held
+- GIVEN a package whose `diagram/workflow.md` is missing WHEN the check runs THEN it fails and the file is still missing
+
+### LIF-B21 The finding of a diagram that does not match names how to renew it
+
+WHEN the diagram currency check fails THE engine SHALL name in its finding, as the remedy of a person outside a run, the command that renews both diagram files ([SCF-B27](blueprint-and-scaffold.spec.md)), `tempergraph author verify` on the package's folder, and, as the remedy in a run, the regeneration that the repository declares for the package.
+
+- GIVEN a package whose `diagram/model.json` holds another digest than its spec's WHEN the check fails THEN the finding names `tempergraph author verify` with the package's folder and names the regeneration that the repository declares for the package
+- GIVEN a package with no `diagram/model.json` WHEN the check fails THEN the finding names the same command and the same regeneration
 
 ### LIF-B12 Prompt lint
 
@@ -160,3 +174,4 @@ WHEN `validate` lints a step template that names a skill the package ships and t
 - LIF-AC12 (LIF-B17): A harvest of a fixture workflow with a `met` run whose pull request had a review in state `changes_requested` and a `met` run that is no escape writes one candidate, for the first run, under the state root and none in the package, holding the pull request's code host, repository and number, the counts and kinds of its entries and no request or review text
 - LIF-AC13 (LIF-B18): For each executor of the compatibility table, a version its facts name as confirmed is in its `recorded` versions and inside its `range`, and preflight on that version raises no `executor-version-untested` warning
 - LIF-AC14 (LIF-B19): A step template naming a shipped skill its step does not declare fails `validate` with `lint-skill-undeclared` at error severity, and passes once the step declares it
+- LIF-AC15 (LIF-B20, LIF-B21): The package's generated test of diagram currency fails on a diagram whose digest differs from its spec's and on a missing diagram file, leaves every file of the package holding the bytes it held, and names in its finding `tempergraph author verify` with the package's folder and the regeneration that the repository declares for the package
