@@ -68,6 +68,27 @@
       },
       "proof": [],
       "note": "The section \"What a run files\" of the README states the line an issue of the improvement loop now begins with, `Written by tempergraph's improvement loop (unconfirmed).`, where it stated the line of engine 0.10.0."
+    },
+    {
+      "id": "E0.8.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a phase whose row cannot be built as the plan states it sends the run back to the expand or the plan step and spends no retry",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: the phase gate gains back targets, the prompts of the phase and expand steps and the brief of the phase judge change, and a pause at a phase item may now be of kind `budget` with the decisions `back:expand` and `back:plan`; needs an engine that accepts back targets on a sequential map (engine 0.11.0)"
+      },
+      "proof": [
+        "PHC-AC22",
+        "PHC-AC23",
+        "PHC-AC24",
+        "PHC-AC25",
+        "KMK-AC18"
+      ],
+      "note": "The gate of the `phase` step lists the back targets `expand` and `plan` with a loop budget of 1. When a row of a phase cannot be built as the plan states it (its file already holds the change, its clause needs the code of a later phase, or a test already carries its criterion) and no other blocker fails the attempt, the run goes back to the expand step, or to the plan step for a defect in a phase's heading, goal or weight or in the design, with the finding in the judge's or the session's words as the reason of that step's visit, and no retry of the phase is spent (PHC-B20). The phase session is told to leave such a row unmarked and to end with a line that starts `UPSTREAM expand:` or `UPSTREAM plan:`; the phase judge is told which findings belong to the plan and to name `phases` or `plan` in `defect_in`; the expand step is told to change only the row a returned finding names. After the trip the phases run again in order: the commits of the phases already built are kept and a phase with nothing left to do changes nothing, though each starts a session and a judge again. A second such finding after one trip pauses the run once at the phase item with the row, the finding and the decisions `proceed`, `retry`, `back:expand`, `back:plan` and `stop` (PHC-B21). A row defect found beside another blocker still takes a retry of the phase first."
     }
   ]
 }

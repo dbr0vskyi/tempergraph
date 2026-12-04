@@ -229,6 +229,24 @@
         "LIT-AC1"
       ],
       "note": "Every new issue and every comment the loop writes begins with `Written by tempergraph's improvement loop (unconfirmed).`, or `Written by tempergraph's improvement loop (confirmed).` when a person or an agent decided to send it after the loop built it; a comment that starts with the hidden agent marker keeps the marker first and takes the line second. The earlier pair (`Filed by tempergraph's improvement loop, sent with no confirmation.` and `... sent after a confirmation.`) is still read: an issue or a comment that begins with one of them is the loop's own, and a later occurrence of its cause adds a comment to it. An outbox entry queued with an earlier line is sent as it is, or with the confirmed line in its place when it is sent by hand, so a comment sent from such an entry can still begin with the earlier line until those entries are delivered (LIT-B1)."
+    },
+    {
+      "id": "E0.11.0-11",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the gate of a sequential map may list back targets: an item sends the run back on the map's own loop budget",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: a declaration that validated before validates as before; a sequential map whose gate lists `back_targets` was refused with `map-back-target` and is now accepted; a concurrent map's gate with back targets and `on_fail: back` on any map are still refused"
+      },
+      "proof": [
+        "MAP-AC2",
+        "MAP-AC15"
+      ],
+      "note": "A map whose items run one after another may give its gate `back_targets`, a `loop_budget` and `on_budget_spent`, as any gate. When a judge places the defect of an item in the output of a back target, or the item's session ends with the line `UPSTREAM <unit>: <defect>` and the judge confirms it, the run goes back to that unit with the finding as the reason of its visit. The trip is counted on the map unit's loop budget for that target, shared by every item, and spends no retry of the item; the items after it are not started before the trip. When the target has run, the list is read again and every item runs as a new visit, an item's check deciding whether one that needs no change passes (MAP-B3, MAP-B17). A further such finding once the budget is spent follows `on_budget_spent`: under `ask` the run pauses at the item with kind `budget` and `back:<unit>` among its decisions. The validation finding `map-back-target` is now raised for a concurrent map only (MAP-B11); `back-on-map` is unchanged. The decision record `a-sequential-map-may-send-the-run-back-from-an-item` holds the reasons and what is given up: every earlier item starts its sessions again after a trip."
     }
   ]
 }
