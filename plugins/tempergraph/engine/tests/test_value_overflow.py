@@ -193,3 +193,34 @@ def test_val_ac6_the_first_prompt_states_the_size_where_it_asks_for_the_value(re
     ex = standin("claude", steps=[_say(note="x" * 250)], judges=[judge(MET)])
     assert go(repo, ex, _wf(note=Value(max_chars=100, overflow="keep")), task="P-2").exit_code is ExitCode.FINISHED
     assert "`ARTIFACT note: <one line>`" in ex.calls[0].request.prompt  # kept whole: no size to hold to
+
+
+def _spent(repo: Path, task: str, on_budget_spent: str) -> tuple[Any, list[dict[str, Any]], Any]:
+    unit = Step(prompt="Write the note for {request}", tools=["read"], produces={"note": Value(max_chars=100)},
+                gate=Gate(judge=Judge(stance="Verify.", references=["note"]), criteria=[crit("c1")], retry_budget=2,
+                          on_budget_spent=on_budget_spent))
+    wf = named(Workflow(order=["w"], units={"w": unit}, issue_repository="acme/notes",
+                        routing=Routing(description="One value step")))
+    ex = standin("claude", steps=[_say(note="x" * 130), _say(note="x" * 120), _say(note="x" * 110)], judges=[])
+    out = go(repo, ex, wf, task=task)
+    return out, records(repo, task), ex
+
+
+def test_bud_b8_a_retry_budget_spent_on_an_over_size_value_stops_with_exit_5_under_stop(repo: Path) -> None:
+    """BUD-B8, VAL-B10: every attempt writes the value over its size; a gate set to `stop` ends the run re-openable."""
+    out, recs, ex = _spent(repo, "S-1", "stop")
+    assert out.exit_code is ExitCode.BUDGET_OR_INFRA, out.message
+    assert [c.request.kind for c in ex.calls] == ["step", "retry", "retry"]  # the budget of 2 retries, and no judge
+    assert [(r["chars"], r["max_chars"], r["outcome"]) for r in recs if r["kind"] == "value_overflow"] == [
+        (130, 100, "failed"), (120, 100, "failed"), (110, 100, "failed")]
+    assert [r["verdict"] for r in recs if r["kind"] == "gate"] == ["RETRY", "RETRY", "RETRY"]
+    assert not [r for r in recs if r["kind"] == "pause"]
+
+
+def test_hum_b8_a_retry_budget_spent_on_an_over_size_value_pauses_as_budget_under_ask(repo: Path) -> None:
+    """HUM-B8, VAL-B10: the same run under a gate set to `ask` pauses with kind `budget` for a person's answer."""
+    out, recs, _ = _spent(repo, "S-2", "ask")
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    (pause,) = [r for r in recs if r["kind"] == "pause"]
+    assert pause["unit"] == "w" and pause["pause_kind"] == "budget"
+    assert len([r for r in recs if r["kind"] == "value_overflow"]) == 3
