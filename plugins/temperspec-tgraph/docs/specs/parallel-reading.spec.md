@@ -7,7 +7,7 @@ The discovery and setup steps read before they write. When a step has two or mor
 ## Depends on
 
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: check first (JDG-B1); one re-ask (JDG-B2); one re-read (JDG-B17)
-- `../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md`: a value over its size is refused (VAL-B10)
+- `../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md`: a value over its size is kept whole when its entry says so, and is in the run log (VAL-B11, VAL-B12)
 
 ## Behaviours
 
@@ -113,12 +113,13 @@ WHEN a gate of the workflow judges an attempt THE workflow SHALL start one judge
 - GIVEN a setup with three reading sessions WHEN the attempt of its writing session is judged THEN one judge session runs for the attempt
 - GIVEN a reading session WHEN its attempt is judged THEN one judge session runs for the attempt
 
-### PRL-B15 A finding is held to the size its brief states
+### PRL-B15 A finding over the size its brief states is kept whole
 
-WHEN a reading session ends with a finding of more characters than its brief asks for THE workflow SHALL refuse the finding, so that the session is retried, told the size written and the size allowed ([VAL-B10](../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md)).
+WHEN a reading session ends with a finding of more characters than its brief asks for THE workflow SHALL keep the whole finding, give it whole to the judge of the reading and to the writing session, retry no session for its size, and leave in the run log the finding's key, the size written and the size the brief states ([VAL-B11, VAL-B12](../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md)).
 
-- GIVEN a reading session whose finding has exactly the number of characters its brief asks for WHEN it ends THEN the finding is kept whole and the session is not retried for its size
-- GIVEN a reading session whose finding has one character more WHEN it ends THEN the finding is refused, the session is retried told both sizes, and the writing session has not started (PRL-B10)
+- GIVEN a reading session whose finding has exactly the number of characters its brief asks for WHEN it ends THEN the finding is kept whole and the run log holds no record of its size
+- GIVEN a reading session whose finding has one character more WHEN it ends THEN the finding is kept whole and the session is not retried for its size
+- GIVEN a reading session of the discovery step whose finding has 3,000 characters WHEN it ends THEN the session runs once, the brief of the writing session holds all 3,000 characters, and the run log holds one record with `gap_finding`, 3,000, 2,400 and `kept`
 
 ## Acceptance criteria
 
@@ -136,7 +137,7 @@ WHEN a reading session ends with a finding of more characters than its brief ask
 - PRL-AC12 (PRL-B12): The brief of a writing session that is given findings says that a finding is a claim to confirm in the file it names before a document rests on it
 - PRL-AC13 (PRL-B13): A stand-in run of a visit with three reading sessions holds three judge sessions for them, one for each, besides the judge session of the writing session, and a reading session whose findings the judge does not accept is the only one that runs again
 - PRL-AC14 (PRL-B14): A stand-in run of the full discovery step with three reading sessions and one of the setup step with three each start one judge session for each attempt of the writing session and one for each attempt of a reading session
-- PRL-AC15 (PRL-B15): For the reading finding of each step, the size declared on the step equals the number of characters its brief states, and in a stand-in run a finding of exactly that many characters is kept whole while one of one character more is refused, the session is retried told both sizes, and the writing session starts only after it has ended with a finding within the size
+- PRL-AC15 (PRL-B15): For the reading finding of each step, the size declared on the step equals the number of characters its brief states and the step declares that a finding over it is kept whole; in a stand-in run a finding of exactly that many characters and one of one character more are each kept whole with one reading session; and one of 3,000 characters passes with one reading session, is whole in the brief of the writing session, and leaves one `value_overflow` record with its key, 3,000, 2,400 and `kept`
 
 ## Open questions
 
