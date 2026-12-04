@@ -15,11 +15,11 @@ from tempergraph.durability.lock import RunLock
 from tempergraph.executors.standins import standin
 from tempergraph.run import command_turn
 from tempergraph.run.runner import resume, start
-from tempergraph.store.layout import home_path
+from tempergraph.store.layout import home_path, run_dir, state_root_path
 
 from .fixtures.turn_checks import _plan
 from .fixtures.workflows import crit, named
-from .test_command_killed import _room, limit  # noqa: F401  (the calibrated room of the time tests)
+from .test_command_killed import _room, limit, rows_of  # noqa: F401  (the calibrated room of the time tests)
 from .test_command_turn_runs import _commit_naps, _seed, _setup
 from .test_gate_back import A_DONE
 from .test_run import NO_SLEEP, judge, records, registry
@@ -151,6 +151,11 @@ def test_trn_ac7_back_runs_the_target_again_with_the_same_pause_while_the_turn_s
     assert again.exit_code is ExitCode.PAUSED and again.payload["reason"] == "machine_busy", again.message
 
 
+def command_rows(repo: Path) -> list[dict[str, Any]]:
+    """The rows of the thread's `command_runs.jsonl`, in order."""
+    return rows_of(run_dir(state_root_path(repo), "demo", "T-1") / "command_runs.jsonl")
+
+
 def _counters(repo: Path, spec: Any) -> dict[str, Any]:
     from .test_command_killed import counters_of
 
@@ -189,4 +194,33 @@ def test_trn_ac8_retry_pauses_again_when_the_turn_stays_held_for_the_bound(
     assert len(again.payload["turn_spent"]) == 1
     assert len([r for r in records(repo) if r["kind"] == "check"]) == checks  # no check record for that retry
     assert len(ex.calls) == calls and not log.exists()
+    assert not [r for r in records(repo) if r["kind"] == "budget"]
+
+
+def test_trn_ac6_a_run_alone_whose_wait_is_spent_keeps_the_row_of_the_run_alone_that_finished(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # TRN-AC6 (TRN-B10): two commands are asked for in turn; the first finishes and the second's wait is spent
+    out, ex, spec, log, lock = _busy(repo, tmp_path, monkeypatch, passing_check, {"r1": "1", "r2": "1"},
+                                     ["python nap.py r1", "python nap.py r2"])
+    assert out.payload["reason"] == "machine_busy" and len(out.payload["turn_spent"]) == 2
+    checks = len([r for r in records(repo) if r["kind"] == "check"])
+    lock.release()  # the turn is free for the first command
+    real = command_turn.acquire
+    taken: list[str] = []
+
+    def second_is_spent(*args: Any, **kw: Any) -> command_turn.Turn:
+        taken.append(str(args[3]))
+        if len(taken) == 1:
+            return real(*args, **kw)
+        return command_turn.Turn("spent", None, float(BOUND["run.command_turn_wait_s"]))  # another run took it again
+
+    monkeypatch.setattr(command_turn, "acquire", second_is_spent)
+    again = _again(repo, spec, ex, "retry")
+    assert again.exit_code is ExitCode.PAUSED and again.payload["reason"] == "machine_busy", again.message
+    assert len(taken) == 2
+    assert len(again.payload["turn_spent"]) == 1  # only the second command is listed
+    rows = [r for r in command_rows(repo) if r["key"] != "seed"]  # the seeds hold the long commands' history
+    assert [(r["run"]["argv"][-1], r["run"]["outcome"]) for r in rows] == [("r1", "finished")]
+    assert log.read_text().splitlines() == ["r1 start", "r1 end"]  # the second command was never started
+    assert len([r for r in records(repo) if r["kind"] == "check"]) == checks  # no check record
     assert not [r for r in records(repo) if r["kind"] == "budget"]
