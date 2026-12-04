@@ -1,7 +1,7 @@
 ---
 task: m4b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/repeat-classes.spec.md, plugins/tempergraph/docs/specs/environment-causes.spec.md, plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md, plugins/tempergraph/docs/specs/friction-causes.spec.md, plugins/tempergraph/docs/specs/judge-and-verdict.spec.md, plugins/tempergraph/docs/specs/run-events.spec.md, plugins/tempergraph/docs/specs/loop-failure-facts.spec.md, plugins/tempergraph/docs/specs/loop-summary-and-review-retries.spec.md, plugins/tempergraph/docs/specs/self-improvement.spec.md]
 ---
 

@@ -288,7 +288,6 @@ def _names_failing_thing(f: Mapping[str, Any]) -> bool:
 def _judged(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, Any]],
             now: datetime | None) -> Decision:
     """The decision of a friction finding by its judge's answers (SIL-B18, FFD-B10 to FFD-B13, FFD-B16)."""
-    f = c.finding
     if c.confidence is None:
         return Decision(action="record", reason="not_judged", candidate=c)  # SIL-B35
     counts, met = _pattern(c, history, now)
@@ -509,12 +508,12 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
         f = x.candidate.finding
         unit = _unit(f)
         row = (f"- `{unit}`: " if unit else "- ") + f"count {f.get('count')}, fingerprint `{f.get('fingerprint')}`"
-        facts = _facts(f)
-        if facts:
-            row += "; " + facts
         repeat = _repeat(f)
         if repeat:
             row += "; " + repeat
+        facts = _facts(f)
+        if facts:
+            row += "; " + facts
         if x.counts:
             row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(x.counts.items()))
         rows.append(row + ".")
