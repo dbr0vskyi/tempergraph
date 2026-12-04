@@ -7,7 +7,7 @@
       "audience": "operator",
       "kind": "added",
       "breaking": false,
-      "surface": "setting",
+      "surface": "document",
       "subject": "runs on one machine take turns for their long commands",
       "detect": [],
       "migrate": {
