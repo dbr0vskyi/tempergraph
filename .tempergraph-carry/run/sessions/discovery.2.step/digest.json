@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.2.step",
+  "kind": "step",
+  "unit": "discovery",
+  "attempt": 2,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 142,
+  "peak_context": 233802,
+  "turns_over_200k": 20,
+  "tokens_before_first_write": 179384,
+  "files_reread": 3,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 28,
+      "failures": 1,
+      "refused": 2,
+      "duration_s": 1.669
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 3,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.257
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 3,
+      "failures": 1,
+      "refused": 2,
+      "duration_s": 6.806
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 32,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.289
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 10,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.314
+    },
+    "Write": {
+      "capability": "write",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.039
+    }
+  },
+  "declared_unused": [
+    "web_fetch",
+    "web_search"
+  ],
+  "undeclared_used": [
+    "shell"
+  ],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Edit",
+      "target": "32067cf60a2e76c3",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 95,
+      "last_turn": 98
+    },
+    {
+      "tool": "Edit",
+      "target": "586f2342f8a6210f",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 104,
+      "last_turn": 106
+    }
+  ],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 1,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "8548be1d815a67b8",
+    "e72d9409079fd1a6"
+  ],
+  "_wrote": [
+    "4daff49c9cb38089",
+    "568617784ef3bf52",
+    "ee046ba137d7981f",
+    "f143f3ad97c88842"
+  ]
+}

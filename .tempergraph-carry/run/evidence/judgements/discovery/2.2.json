@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-dis-gaps",
+      "evidence": "PARTIAL: G2 is settled by HUM-B27/B28 (gate-and-human.spec.md:226-239). G3 is settled by JDG-B26 to B28 (judge-and-verdict.spec.md:190-209). G4 is settled by CRD-B1 to B13 and FIN-B14. G5 is settled by OUT-B33 and PRD-B11. G6 is settled by RRN-B21 (reruns-and-feedback.spec.md:149-154). G1 and G7 are settled by the record a-person-decides-a-criterion-at-a-pause-an-override-never-does.adr.md: optio…",
+      "fix": "Read ask_owner.json and confirm G1 answered a and G7 answered b (and U1, U4); if it differs, redo the record per the answers"
+    }
+  ]
+}
