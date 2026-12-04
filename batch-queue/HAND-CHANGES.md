@@ -28,6 +28,7 @@ Backfilled on 2026-12-04 for 2026-12-01 to 2026-12-04 from the trunk's history a
 
 | Date | What | Commits | Issue | Kind | Why outside a run | What the workflow or the loop lacked | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-05 | The code gate's `check_timeout_s` of `temperspec` raised from 1800 to 3600, as a stop-gap (one line and a comment in `plugins/temperspec-tgraph/workflow/temperspec/__init__.py`; no spec, README row or test of the package states this limit; stamps, blueprint and diagram not renewed yet) | 2849b00a (on `land/g3-and-review-cases`, not on trunk yet) | #450 | `direct change` | every run that changes the engine is at risk at its code gate until this lands, the runs that would fix it included: `temperspec/h2a` had its suite ended at 1,800 s with no other run's command on the machine | the limit of a gate's check is fixed in the workflow definition, is no run setting, and nothing compares it with the recorded durations of the commands it bounds (suite alone: 1,634.66 s) | make possible in a run (#450) |
 | 2026-12-04 | `g1`: the engine version the run raised to 0.12.0 in four files is folded back to 0.11.0, and the `0.12.0` key the run added to `site/blog/releases.json` is removed | a9a30fdc, 29df62dc | #400, #313 | `merge work` | the run raised the version, wrote a change-note file of its own and a release entry, though ids and versions are assigned at merge; the fold could only be made at the landing | nothing keeps a run from raising a version or writing a release entry the merge assigns: the plan took the row and no check refused it (#313, second run after `i306a`); the run also restamped three packages for the raised version, which gave the merge its six conflicts | make possible in a run (#313: a run leaves versions, change-note ids and release entries to the merge, so nothing is folded back) |
 | 2026-12-04 | Change note E0.11.0-12 for the landing of `g1` (moved from the run's `0.12.0.json`, wording narrowed to the commands that take the turn), three package stamps renewed | f4c30d4b, 1cc7c4b7 | #400 | `merge work` | ids and versions are assigned at merge | a run may not raise a version or number a note (#313); the run's note said more than the turn covers (landing review F1, #437) | conceptual: keep (version numbers and change-note ids are assigned at merge by rule; #322 would script it) |
 | 2026-12-04 | Run branch merged: `g1`, by hand, with six expected conflicts in `stamp.json` and `authoring.json` of three packages (the trunk's side taken, restamped after the fold) | c96060df | #400 | `merge work` | a run ends at its branch; the trunk is shared | no landing step merges a finished run; the conflicts came from the run's own restamp for the version it raised (#313) | make possible in a run (#322, as a landing script and not a unit) |
@@ -131,13 +132,13 @@ Backfilled on 2026-12-04 for 2026-12-01 to 2026-12-04 from the trunk's history a
 
 ## What the ledger shows
 
-Computed on 2026-12-04 over 100 rows (170 commits; 5 rows with no commit).
+Computed on 2026-12-05 over 101 rows (171 commits; 5 rows with no commit).
 
 By kind:
 
 - `landing fix`: 63
 - `merge work`: 25
-- `direct change`: 5
+- `direct change`: 6
 - `ci fix`: 2
 - `record or doc`: 2
 - `operator tool`: 2
@@ -159,6 +160,7 @@ What the workflow or the loop lacked, grouped:
 | a declared regeneration command that cannot renew its output (a stale diagram) | 1 | #430 |
 | a second Python version | 1 | none yet |
 | tests that depend on the machine's load | 1 | #288, #400 (`g1`) |
+| a gate's limit below what its commands take with one run on the machine | 1 | #450 |
 
 Requests written from this table on 2026-12-04 (the rows above are as they were; no verdict is changed; the counts in this paragraph are those of that day, 90 rows): `h2a-unmeetable-criterion` (#402) for the 11 rows of the stopped runs; `h1-tests-through-the-real-path` (#418, new) for the 16 rows of tests that bypass the real path; `h3-second-python-version` (#419, new) for the row of the second Python version; the umbrella `tasks/h2-landing-as-a-unit.md` (#322) with the drafts `h2b` (the 26 rows the reviews did not see) and `h2c` (the 15 rows of merge work); `h4-discovery-proposes-capability` (#420, new) from the analysis of MAP-B11.
 
