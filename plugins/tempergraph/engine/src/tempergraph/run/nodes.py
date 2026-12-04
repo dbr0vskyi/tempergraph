@@ -78,7 +78,7 @@ from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, sessi
 from tempergraph.run.session_record import read_session
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.settings import Capture
-from tempergraph.store.layout import session_dir, session_key
+from tempergraph.store.layout import home_path, lock_path, session_dir, session_key
 from tempergraph.workspace import WorkspaceRecord, WorkspaceRefused, cut_writers, scan_foreign_worktrees
 
 ATTEMPT_CAP = 15
@@ -148,6 +148,7 @@ class RunContext:
     escalation_record: Callable[[str], bool] | None = None  # LAD-B13; None reads the ledger
     self_check_limit: int = 3  # CHK-B17
     self_check_defer_share: float = 0.8  # LTG-B4
+    command_turn_wait_s: int = 3600  # TRN-B6
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -1210,17 +1211,22 @@ class EngineNodes:
         record["alone_notes"] = []
         record["check"] = checkmod.to_json(cres)
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
+        busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9
+            cres.runs, self.ctx.command_turn_wait_s)
         self.ctx.log.write("check", unit=unit, item=None, attempt=None,
-                           result="FAIL" if killed else cres.result,
-                           environmental=True if killed else cres.environmental, failed=checkmod.failed_ids(cres),
+                           result="FAIL" if killed or busy else cres.result,
+                           environmental=True if killed or busy else cres.environmental,
+                           failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"reason": "command_killed"} if killed else {}))
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))
         if cres.facts:
             writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
         if killed:
             record["escalate"] = "command_killed"
             record["command_killed"] = killed
             record["killed_runs"] = killed_runs
+        elif busy:  # TRN-B9: the pause lists the commands that did not start
+            record.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
         elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
             record["escalate"] = "map_check"
         else:
@@ -1590,9 +1596,13 @@ class EngineNodes:
             if att.get("script_raised"):  # SCR-B12: the pause names the exception type, and nothing else of it
                 placeholder["blockers"] = [{"criterion": "script", "place": unit,
                                             "problem": f"the unit's callable raised {att['script_raised']}"}]
-            if att.get("escalate") == "map_check" or (att.get("escalate") == "command_killed"
+            if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
                                                       and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
+                if att.get("escalate") == "machine_busy":  # TRN-B11: then one entry for each command that did not start
+                    placeholder["blockers"] += self._busy_judgement([], att.get("turn_spent") or [])["blockers"][1:]
+            elif att.get("escalate") == "machine_busy":  # a joined check or a run alone left the pause to this node
+                placeholder["blockers"] = self._busy_judgement([], att.get("turn_spent") or [])["blockers"]
             return {**held, "judgements": {unit: placeholder}}
         if not att.get("ok"):
             problem = att.get("error_kind") or ("timed out" if att.get("timed_out") else "the step failed")
@@ -1622,20 +1632,30 @@ class EngineNodes:
         write: dict[str, Any] = {"attempts": {unit: att},
                                  "facts": {unit: facts} if iid and facts else {} if iid else {unit: facts or None}}
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
+        busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9: a kill wins (KIL-B4)
+            cres.runs, self.ctx.command_turn_wait_s)
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
-                           result="FAIL" if killed else cres.result,
-                           environmental=True if killed else cres.environmental, failed=checkmod.failed_ids(cres),
+                           result="FAIL" if killed or busy else cres.result,
+                           environmental=True if killed or busy else cres.environmental,
+                           failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"reason": "command_killed"} if killed else {}))  # KIL-B5
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))  # KIL-B5, TRN-B12
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"
             att["command_killed"] = killed
             att["killed_runs"] = killed_runs
+            att.update(turn_spent=None, spent_runs=None)
             env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
                              "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
             write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "command_killed",
                                           "blockers": env_blockers or [{"criterion": "check",
                                                                         "problem": "check FAIL"}]}}
+            return write
+        if busy:  # TRN-B9: no retry, no infra try, no kill counter, no judge session
+            att.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
+            env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                             "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
+            write["judgements"] = {unit: self._busy_judgement(env_blockers, busy)}
             return write
         if cres.result == "FAIL":
             if cres.environmental:
@@ -1684,6 +1704,15 @@ class EngineNodes:
         return {**write, "run": {"cost": write["judgements"][unit].pop("_cost")}} if "_cost" in write["judgements"][
             unit] else write
 
+    def _busy_judgement(self, blockers: list[dict[str, Any]], entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """TRN-B11: the escalation of a spent wait; the entries of HUM-B21, then one for each command that did not
+        start, with its declared prefix and the seconds of `command_turn_wait_s`, never its argument text."""
+        listed = list(blockers) or [{"criterion": "check", "problem": "check FAIL"}]
+        listed += [{"criterion": "check", "place": e["prefix"] or None,
+                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}
+                   for e in entries]
+        return {"verdict": str(Verdict.ESCALATE), "reason": "machine_busy", "blockers": listed}
+
     def _runs_alone(self, unit: str, state: RunState, att: dict[str, Any]) -> dict[str, Any] | None:
         """KIL-B9, KIL-B12: each killed command of the pause run by itself, in order, one at a time, under the gate's
         `check_timeout_s`, in this process. None: none was killed again and the check goes on, answering from the runs
@@ -1692,12 +1721,26 @@ class EngineNodes:
         g = self.ctx.spec.units[unit].gate
         ctx = self._check_context(unit, state, att, self._workdir(state, unit), sub="-alone")
         assert ctx.out_dir is not None
+        waiting: list[int] = []
+
+        def record(rec: dict[str, Any]) -> None:
+            write = self._turn_writer(unit, att)
+            if rec.get("state") == "waiting":
+                waiting[:] = [write(rec)]
+            else:
+                write({**rec, "waiting_seq": waiting[0] if waiting else None})
+        ctx.turn_record = record  # TRN-B15: a run alone writes its own wait records
         kept = [dict(r) for r in att.get("alone_runs") or []]
         ran: list[CommandRun] = []
         skipped: list[str] = []
+        source = [dict(k) for k in (att.get("spent_runs") or att.get("killed_runs") or [])]  # TRN-B14, KIL-B9
+        left: list[dict[str, Any]] = []  # TRN-B10: the commands from the one whose wait was spent on
         try:
-            for k in att.get("killed_runs") or []:
+            for i, k in enumerate(source):
                 r = checkmod.run_alone(ctx, k, ctx.out_dir / f"{len(kept) + len(ran) + 1}.out", float(g.check_timeout_s))
+                if r is not None and r.turn_spent:
+                    left = source[i:]
+                    break
                 if r is not None:
                     ran.append(r)
                 else:  # it no longer resolves, did not start, or its recorded arguments were redacted: the check meets it
@@ -1708,11 +1751,19 @@ class EngineNodes:
         killed, killed_runs = checkmod.killed_commands([r.to_json() for r in ran], self._command_store())
         att["alone"] = False
         att["alone_notes"] = [*(att.get("alone_notes") or []), *skipped]  # KIL-B9: reported in the next check record
-        att["alone_runs"] = kept + [r.to_json() for r in ran if not r.timed_out]
+        att["alone_runs"] = kept + [r.to_json() for r in ran if not r.timed_out and not r.turn_spent]
+        if left and not killed:  # TRN-B10: the runs alone stop, no check runs, the gate pauses with `machine_busy`
+            entries, spent_runs = checkmod.turn_spent_commands([{**k, "turn_spent": True} for k in left],
+                                                               self.ctx.command_turn_wait_s)
+            att.update(escalate="machine_busy", turn_spent=entries, spent_runs=[
+                {k: v for k, v in r.items() if k != "turn_spent"} for r in spent_runs],
+                command_killed=None, killed_runs=None)
+            return {"attempts": {unit: att}, "judgements": {unit: self._busy_judgement([], entries)}}
         if not killed:
-            att.update(escalate=None, command_killed=None, killed_runs=None)
+            att.update(escalate=None, command_killed=None, killed_runs=None, turn_spent=None, spent_runs=None)
             return None
-        att.update(escalate="command_killed", command_killed=killed, killed_runs=killed_runs)
+        att.update(escalate="command_killed", command_killed=killed, killed_runs=killed_runs, turn_spent=None,
+                   spent_runs=None)
         return {"attempts": {unit: att},
                 "judgements": {unit: {"verdict": str(Verdict.ESCALATE), "reason": "command_killed",
                                       "blockers": [{"criterion": "check", "problem": "check FAIL"}]}}}
@@ -1787,12 +1838,21 @@ class EngineNodes:
                         session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, k))
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
-        got = run_in_worker(u.gate, ctx)
+        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att))
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
             for f in ctx.out_dir.glob("*.out"):
                 with contextlib.suppress(OSError):
                     f.unlink()
         return got
+
+    def _turn_writer(self, unit: str, att: Mapping[str, Any]) -> Callable[[dict[str, Any]], int]:
+        """TRN-B15: writes a `turn_wait` record for a wait of the check; `waiting_seq` pairs an end with its start."""
+        def write(rec: dict[str, Any]) -> int:
+            fields = {k: v for k, v in rec.items() if k in ("state", "prefix", "cwd", "at_base", "waited_s",
+                                                            "waiting_seq")}
+            return self.ctx.log.write("turn_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
+                                      **fields)
+        return write
 
     def _check_context(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path,
                        sub: str = "") -> checkmod.CheckContext:
@@ -1825,7 +1885,10 @@ class EngineNodes:
             settings={**self._check_settings(u), **({"path_units": list(
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
             reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl",
-            defer_share=self.ctx.self_check_defer_share)
+            defer_share=self.ctx.self_check_defer_share,
+            turn_wait_s=float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
+            turn_thread=f"{self.ctx.spec.name}/{self.ctx.task_id}",
+            turn_lock=lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id), turn_home=home_path())
 
     def _command_store(self) -> Path:
         return self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl"
@@ -2278,6 +2341,7 @@ class EngineNodes:
                                **({"usage_limit_resets_at": p["usage_limit_resets_at"]}
                                   if "usage_limit_resets_at" in p else {}),
                                **({"command_killed": p["command_killed"]} if p.get("command_killed") else {}),
+                               **({"turn_spent": p["turn_spent"]} if p.get("turn_spent") else {}),
                                **({"questions": len(p["questions"])} if p.get("questions") is not None else {}))
         return w
 

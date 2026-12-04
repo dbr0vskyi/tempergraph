@@ -2,12 +2,13 @@
 
 ## Purpose
 
-A step may run its gate's own check from inside its attempt, the check preview, under the check's one limit ([CHK-B17](check-contract-and-command-runs.spec.md)). A command that cannot finish inside that limit would hold the session until the limit passes. This spec owns what the preview does with such a command: it does not start a command that a kill earlier in the visit or the thread's records show will not finish, it marks the run of a command it did not start so that a check can report it without a failure, it prints each command it did not finish with the facts that tell why, and the gate's own check, which starts every command it asks for, runs it. In a preview these rules come before the start of a command (CHK-B12): a command left to the gate is not started although a rule of reuse (CHK-B13, KIL-B3) would start it. A run at the base is left only for lack of time, and CHK-B20 says when it starts. It also owns the run setting for the share of a preview's seconds above which a finished run leaves a command to the gate, and the counts of commands that a preview call's record holds. Workflow authors, operators and the sessions that preview depend on it.
+A step may run its gate's own check from inside its attempt, the check preview, under the check's one limit ([CHK-B17](check-contract-and-command-runs.spec.md)). A command that cannot finish inside that limit would hold the session until the limit passes. This spec owns what the preview does with such a command: it does not start a command that a kill earlier in the visit or the thread's records show will not finish, it marks the run of a command it did not start so that a check can report it without a failure, it prints each command it did not finish with the facts that tell why, and the gate's own check, which starts every command it asks for, runs it. In a preview these rules come before the start of a command (CHK-B12): a command left to the gate is not started although a rule of reuse (CHK-B13, KIL-B3) would start it. A run at the base is left only for lack of time or while another run holds the machine's turn ([TRN-B16](command-turns.spec.md)), and CHK-B20 says when it starts. It also owns when a command is long (LTG-B8), which the machine's turn reads as well, the run setting for the share of the seconds above which a finished run makes a command long, and the counts of commands that a preview call's record holds. Workflow authors, operators and the sessions that preview depend on it.
 
 ## Depends on
 
 - `budgets-and-failures.spec.md`: the visit of a unit (BUD-B3)
 - `check-contract-and-command-runs.spec.md`: the check preview and its record (CHK-B17); a command's limit, its minimum start and the seconds left of the check's limit (CHK-B12); reuse of a run (CHK-B13); what a check returns (CHK-B14); a check worker ended at its limit (CHK-B15)
+- `command-turns.spec.md`: what a long command does with the machine's turn, and what the preview does while another run holds it (TRN-B1, TRN-B2, TRN-B16)
 - `killed-commands.spec.md`: a killed command's row and run (KIL-B1, KIL-B2); a killed row is never reused (KIL-B3); a check result that holds a killed command pauses the gate (KIL-B4); the last finished duration of a command (KIL-B7)
 - `observability-and-cost.spec.md`: the `self_check` record kind (OBS-B7)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb and its rows (RST-B31, RST-B9, RST-B27); refusals before spend (RST-B32)
@@ -23,7 +24,7 @@ A step may run its gate's own check from inside its attempt, the check preview, 
 
 ### LTG-B1 A command the preview does not start is marked as left to the gate
 
-WHEN a check asks the check preview for a command and the preview does not start it, for lack of time (CHK-B12) or under LTG-B2 or LTG-B3, THE preview SHALL return its run as not started and marked `left_to_gate`, holding the command's prefix and folder and, as `limit_s`, the seconds the preview can give it, the smaller of the command's own limit and the seconds left of the check's limit.
+WHEN a check asks the check preview for a command and the preview does not start it, for lack of time (CHK-B12), under LTG-B2 or LTG-B3 or because another run holds the machine's turn ([TRN-B16](command-turns.spec.md)), THE preview SHALL return its run as not started and marked `left_to_gate`, holding the command's prefix and folder and, as `limit_s`, the seconds the preview can give it, the smaller of the command's own limit and the seconds left of the check's limit.
 
 - GIVEN a command that a check asks for with `min_start_s` 10 while 3 s of the check's limit are left WHEN the preview is asked THEN no process starts and the run is not started, marked `left_to_gate`, with `limit_s` 3
 - GIVEN a command asked for with its own limit of 60 s while 500 s of the check's limit are left, which LTG-B3 leaves to the gate, WHEN the preview is asked THEN the run is marked `left_to_gate` with `limit_s` 60 and the thread's `command_runs.jsonl` holds no row for it
@@ -39,7 +40,7 @@ WHEN a preview has killed a command at its limit THE preview SHALL leave the sam
 
 ### LTG-B3 A command whose latest record shows it will not finish is left to the gate
 
-WHEN the check preview would start a command in the workspace, with no earlier run to answer the call (CHK-B13), and the latest run of the same command (KIL-B7) in the thread's `command_runs.jsonl`, in the workspace or at the base, was killed at its limit, or finished after running for more seconds than `self_check_defer_share` times the seconds the preview can give it (LTG-B1), THE preview SHALL leave the command to the gate.
+WHEN the check preview would start a command in the workspace, with no earlier run to answer the call (CHK-B13), and the command is long (LTG-B8), THE preview SHALL leave the command to the gate.
 
 - GIVEN a command whose latest recorded run was killed at the base at its limit WHEN a preview asks for it in the workspace THEN no process starts and its run is marked `left_to_gate`
 - GIVEN a share of 0.5, a latest recorded run of the command that finished after 60 s and 100 s that the preview can give it WHEN the preview asks for it THEN no process starts and its run is marked `left_to_gate`
@@ -77,6 +78,14 @@ WHEN the engine writes the `self_check` record of a preview call (CHK-B17, OBS-B
 - GIVEN a call whose check asked for no command WHEN its record is written THEN each of the four numbers of `commands` is 0
 - GIVEN a call whose check returned two passing findings and one failing finding WHEN its record is written THEN `findings` holds `pass` 2, `fail` 1 and `maybe` 0
 
+### LTG-B8 A command whose latest run shows it will not finish is long
+
+WHEN a command is about to start THE engine SHALL call it long when the latest run of the same command (KIL-B7) in the thread's `command_runs.jsonl`, in the workspace or at the base, was killed at its limit or finished after running for more seconds than `self_check_defer_share` times the seconds it can be given, the smaller of its own limit and the seconds left of the check's limit (CHK-B12), and call it not long otherwise.
+
+- GIVEN a command whose latest recorded run was killed at its limit WHEN it is about to start THEN it is long: a preview leaves it to the gate (LTG-B3) and a gate's check starts it in the machine's turn ([TRN-B1](command-turns.spec.md))
+- GIVEN a share of 0.5 and 100 s that the command can be given WHEN its latest recorded run finished after 60 s THEN it is long, and when that run finished after 50 s it is not long and a gate's check starts it without a wait ([TRN-B2](command-turns.spec.md))
+- GIVEN a command with no run in the thread's records WHEN it is about to start THEN it is not long
+
 ## Acceptance criteria
 
 - LTG-AC1 (LTG-B1): A fixture check that asks a preview for a command with `min_start_s` above the seconds left, and for a command that LTG-B3 leaves, gets runs that are not started and hold `left_to_gate` true, the command's `prefix` and `cwd` and a `limit_s` equal to the seconds the preview can give it, with no process started and no row of `command_runs.jsonl` for either; and a fixture check that returns a `maybe` finding for such a run and passing findings for every other requirement makes the preview print the result `MAYBE` with no failing finding counted (CHK-B14)
@@ -86,3 +95,4 @@ WHEN the engine writes the `self_check` record of a preview call (CHK-B17, OBS-B
 - LTG-AC5 (LTG-B5): The lines a fixture preview prints for a command killed at its limit, for a command left on a finished record and for a command left on a killed record hold its declared prefix, its folder, the seconds given, the seconds ran, the last finished duration or `none recorded` and, for a left command, the seconds of the recorded run, say that it is left to the gate and that the gate runs it and hold no argument text; a fixture preview whose worker was ended at its limit prints no such line (CHK-B15)
 - LTG-AC6 (LTG-B6): The gate's check of a fixture attempt whose preview left a counting script to the gate, and of one whose preview killed it, starts the script once with a run not marked `left_to_gate`, and a fixture gate that kills it at its limit pauses with reason `command_killed` (KIL-B4)
 - LTG-AC7 (LTG-B7): The `self_check` record of each call of a fixture step that previews holds `findings` with the numbers of passing, failing and uncertain findings, `duration_s`, and `commands` with `run`, `reused`, `killed` and `left_to_gate` equal to the numbers of runs of those kinds in the call, all 0 for a call that asks for no command (OBS-B7)
+- LTG-AC8 (LTG-B8): A fixture thread whose `command_runs.jsonl` holds for a command a latest row that was killed at its limit, a latest row that finished after more seconds than the share times the seconds the command can be given, a latest row that finished within them, or no row, has the command long for the first two and not long for the last two, shown by a preview that leaves the first two to the gate and starts the last two (LTG-B3), and by a gate's check that starts the first two in the machine's turn and the last two without a wait ([TRN-B1](command-turns.spec.md), [TRN-B2](command-turns.spec.md))

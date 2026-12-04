@@ -156,6 +156,26 @@ def test_the_matchers_refuse_what_is_not_on_the_list() -> None:  # LOS-AC6, AC 6
         assert not shared_file_in_home(rel), rel
 
 
+def test_the_matchers_name_the_files_of_the_machines_turn() -> None:  # LOS-AC6, AC 5
+    for rel in ("locks/command-turn/turn.json", "locks/command-turn/turn.lock", "locks/command-turn/turn.tmp"):
+        assert shared_file_in_home(rel), rel
+    assert not shared_file_in_home("locks/other/turn.json")
+    assert not shared_file_in_state_root("locks/command-turn/turn.json")
+
+
+def test_taking_and_giving_up_the_turn_changes_only_listed_home_files(tmp_path: Path) -> None:  # LOS-AC6, AC 5
+    from tempergraph.run import command_turn
+
+    home = ensure_home(tmp_path / "home")
+    before = hash_tree(home)
+    turn = command_turn.acquire(home, "demo/T-1", tmp_path / "run.lock", "make test", 5)
+    assert turn.state == "taken" and turn.token
+    command_turn.release(home, turn.token)
+    touched = changed(before, hash_tree(home))
+    assert touched and [rel for rel in touched if not shared_file_in_home(rel)] == []
+    assert any(rel.startswith("locks/command-turn/") for rel in touched)
+
+
 def written_entries(heading: str) -> set[str]:
     """The code-span paths of the `WHEN` sentence of one behaviour of the observability store spec."""
     text = (DOCS / "specs" / "local-observability-store.spec.md").read_text(encoding="utf-8")

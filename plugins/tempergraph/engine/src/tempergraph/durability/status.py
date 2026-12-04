@@ -171,6 +171,12 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
     r: dict[str, Any] = {"thread_id": tid, "workflow": spec.name, "state": str(state), "alive": held,
                          "pending_gates": gates,
                          "log_path": str(run_dir(state_root, spec.name, split_thread(tid)[1]) / "run.jsonl")}
+    if state is ThreadState.RUNNING and held:  # DUR-B21: a wait for the machine's turn that has begun and not ended
+        from tempergraph.run.command_turn import open_wait
+
+        pending = open_wait(run_dir(state_root, spec.name, split_thread(tid)[1]) / "run.jsonl")
+        if pending is not None:
+            r["turn_wait"] = pending
     if state is ThreadState.UNFINISHED:  # DUR-B15: an unfinished thread continues with the plain command
         r["resume"] = resume_command(spec.name, tid)
     limited = [g["usage_limit_resets_at"] for g in gates if "usage_limit_resets_at" in g]
@@ -326,11 +332,12 @@ def wait(state_root: Path, spec: WorkflowSpec, tid: str, timeout_s: float, *, po
     start = clock()
     sig: tuple[Any, ...] | None = None
     first_verdict: Any = None
+    last: dict[str, Any] = {}
     while True:
         now_sig = _observed(watched, lock)
         if now_sig != sig:
             sig = now_sig
-            r = row(state_root, spec, tid)
+            r = last = row(state_root, spec, tid)
             verdict = r.get("last_verdict")
             if first_verdict is None:
                 first_verdict = verdict if verdict is not None else ""
@@ -342,7 +349,7 @@ def wait(state_root: Path, spec: WorkflowSpec, tid: str, timeout_s: float, *, po
                     r["state"], ExitCode.INTERNAL)
                 return WaitOutcome(state=r["state"], exit_code=exit_code, row=r, reason="state")
         if clock() - start >= timeout_s:
-            return WaitOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, reason="timeout")
+            return WaitOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, row=last, reason="timeout")
         sleep(poll_s)
 
 

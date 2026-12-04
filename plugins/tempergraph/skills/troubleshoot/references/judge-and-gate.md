@@ -18,7 +18,7 @@ Each gated unit runs in order: the step, then the check (no model), then the jud
 
 ## Retries and trips back
 
-A retry starts the step again with the gate's findings; at a pause with reason `command_killed` it starts no step, it runs the killed commands alone and then the check. A trip back replays every unit from the target, so a wrong attribution costs a whole replay. A revisited step starts with no earlier verdict; its files stay. The retry budget is per unit; when it is spent the unit's `on_budget_spent` policy decides (stop, or ask a person).
+A retry starts the step again with the gate's findings; at a pause with reason `command_killed` or `machine_busy` it starts no step; at the first it runs the killed commands alone and then the check, at the second it runs the commands that did not start (each in its turn) and then the check. A trip back replays every unit from the target, so a wrong attribution costs a whole replay. A revisited step starts with no earlier verdict; its files stay. The retry budget is per unit; when it is spent the unit's `on_budget_spent` policy decides (stop, or ask a person).
 
 ## A judge that seems wrong
 
