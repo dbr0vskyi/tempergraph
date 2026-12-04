@@ -1,6 +1,6 @@
 """The decision record's form: the rule's sections and what fills them, read by the discovery check on every record
 a run creates or changes (ts-dis-adrform), with an oversized record or a vague `Revisit when` as leads
-(ts-dis-adrlead)."""
+(ts-dis-adrlead); an accepted record gets only its pointer line (ts-dis-adrbody)."""
 
 from __future__ import annotations
 
@@ -111,7 +111,19 @@ def test_the_rule_template_and_check_name_the_same_sections() -> None:  # ts-dis
 def test_the_criteria_have_their_severities() -> None:
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))["intermediate"]
     crit = {c["id"]: c for u in outcome.values() for c in u["criteria"]}
+    # AC 4
     assert crit["ts-dis-adrform"]["severity"] == "blocker" and crit["ts-dis-adrlead"]["severity"] == "warning"
-    assert all(crit[c]["verified_by"] == "check" for c in ("ts-dis-adrform", "ts-dis-adrlead"))
+    assert crit["ts-dis-adrbody"]["severity"] == "blocker"
+    assert all(crit[c]["verified_by"] == "check" for c in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"))
     spec = (ROOT / "docs" / "specs" / "discovery.spec.md").read_text(encoding="utf-8")
-    assert "ts-dis-adrform" in spec and "ts-dis-adrlead" in spec
+    assert "ts-dis-adrform" in spec and "ts-dis-adrlead" in spec and "ts-dis-adrbody" in spec
+
+
+def test_the_check_methods_read_an_accepted_record_against_the_base_commit() -> None:
+    # AC 4, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead
+    outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))["intermediate"]
+    crit = {c["id"]: c for u in outcome.values() for c in u["criteria"]}
+    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"):
+        assert "Records the step did not touch are not read" not in crit[cid]["check_method"], cid
+    for cid in ("ts-dis-adrform", "ts-dis-adrbody"):
+        assert "base commit" in crit[cid]["check_method"], cid
