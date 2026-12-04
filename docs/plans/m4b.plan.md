@@ -121,7 +121,7 @@ Weight: light
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
 | 5.1 | test | R6 | `plugins/tempergraph/engine/tests/test_loop_failure_facts.py` | LFF-AC12 | Add tests: the `## Evidence` rows of a new issue body (`filing.body`) and of a "seen again" comment (`filing.comment_body`) for a finding that holds `repeat_class` and `signals` show the class and each signal word with its number (for example `avoidable`, `repeated` 1), and for a finding with no `repeat_class` show neither; a signal word that is no id is left out. The existing `_MADE` cases of `test_lff_ac11_the_records_of_any_derived_cause_are_kept_when_60_others_follow` still hold (`trip_back:draft` and `loop_budget_spent` are made by the same records), so none is edited | ✓ 2026-12-04 |
-| 5.2 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | In `_figures`, which both `body` and `comment_body` use for `## Evidence`, add to a finding's row its class and each signal word with its number (checked with `_FACT_ID`, at most 20 words) when the finding holds `repeat_class`, and nothing when it holds none | |
+| 5.2 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/improve/filing.py` | | In `_figures`, which both `body` and `comment_body` use for `## Evidence`, add to a finding's row its class and each signal word with its number (checked with `_FACT_ID`, at most 20 words) when the finding holds `repeat_class`, and nothing when it holds none | ✓ 2026-12-04 |
 
 ### Phase 6: The three live issues are reclassified
 
