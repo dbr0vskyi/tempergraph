@@ -71,3 +71,7 @@ WHEN a person or an agent sends by hand a write the loop queued ([ICAP-B13](loop
 - LIT-AC3 (LIT-B3): Against a fake code host, a cause whose detail holds `@` and one whose detail holds a space show a fixed word for the detail in the title, in `## Summary` and in each kind of comment, two such causes that differ only in their details open two issues with the same title and with the hidden lines of their own causes, and a cause whose detail is an id shows it
 - LIT-AC4 (LIT-B4): Against a fake code host, a trial's result comment, sent with no confirmation and sent by hand, has the agent marker as its first line and the line for its kind of send as its second line, holds no `@`, and is read as the loop's own comment
 - LIT-AC5 (LIT-B5): Against a fake code host, a send by hand of queued writes leaves each entry kept for the cap and each entry put back after a refusal with the text it had, and the loop's own later send of them says it was sent with no confirmation
+
+## Open questions
+
+- Not built yet: LIT-B1 changes with request `f10`: the first line of a text becomes a shorter line that names the writer and whether the send was confirmed ([the decision record](../adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md)). Owner: engine owner.
