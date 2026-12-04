@@ -198,7 +198,7 @@ def test_lit_ac1_send_by_hand_begins_an_issue_and_a_comment_with_the_confirmed_l
     host.create("acme/notes", "a person's issue", "body", ["bug"])
     monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
     _set_cap(3)
-    line = "Filed by tempergraph's improvement loop, sent with no confirmation."
+    line = "Written by tempergraph's improvement loop (unconfirmed)."
     write_outbox(repo, [
         {"op": "create", "repo": "acme/notes", "title": "[loop] a cause", "body": line + "\nbody", "fingerprint": "f1",
          "labels": ["tempergraph-loop"], "queued_at": _ago(2)},
@@ -208,7 +208,7 @@ def test_lit_ac1_send_by_hand_begins_an_issue_and_a_comment_with_the_confirmed_l
     code, doc, err = cli(repo, None, "improve", "outbox", "send")
     assert code == 0, err
     assert (doc["sent"], doc["stayed"], doc["dropped"]) == (2, 0, 0)
-    confirmed = "Filed by tempergraph's improvement loop, sent after a confirmation."
+    confirmed = "Written by tempergraph's improvement loop (confirmed)."
     assert host.issues[-1]["body"].startswith(confirmed + "\n") and line not in host.issues[-1]["body"]
     assert host.comments[0]["body"].startswith(confirmed + "\n") and line not in host.comments[0]["body"]
 
