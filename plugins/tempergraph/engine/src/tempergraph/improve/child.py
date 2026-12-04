@@ -669,7 +669,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                            _own_repository(t, root))
         append_jsonl(log, loop_summary.build(root, wf, task, results, filing=t.get("filing"),
                                                   filing_source=t.get("filing_source"),
-                                                  issue_cap=_ticket_cap(t), sent=sent, waiting=waiting,
+                                                  issue_cap="none" if (cap_now := _ticket_cap(t)) is None else cap_now,
+                                                  sent=sent, waiting=waiting,
                                                   withheld=sum(1 for r in report_rows if r.get("state") == "withheld"),
                                                   notice=reports.notice(other) if other else None))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)

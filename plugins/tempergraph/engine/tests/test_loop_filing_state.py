@@ -309,7 +309,7 @@ def test_dur_ac15_status_shows_the_two_words_of_the_newest_summary(
     (row,) = [r for r in st["threads"] if r["thread_id"] == "demo/R-1"]
     assert log.read_text() == before
     assert (row["filing"], row["filing_source"]) == ("dry_run", "argument")
-    assert (row["capped"], row["issue_cap"]) == (0, 3)  # a 0 is shown; the ticket held the default cap
+    assert (row["capped"], row["issue_cap"]) == (0, "none")  # AC 3: a 0 is shown; the ticket held no cap
     append_jsonl(log, {"ts": "9999-01-01T00:00:00+00:00", "kind": "loop_summary", "thread": "demo/R-1",
                        "recorded": 0, "filed": 0, "top": [], "review_failed": {}})
     code, st, _ = cli(repo, None, "status", "demo/R-1", "--json")

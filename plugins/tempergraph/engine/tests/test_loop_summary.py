@@ -90,6 +90,10 @@ def test_sil_ac64_a_summary_holds_the_capped_count_and_the_cap(tmp_path: Path) -
     s = loop_summary.build(tmp_path, "demo", "C-3", [{"op": "would_file"}, {"op": "would_file", "capped": True}],
                            issue_cap=0)
     assert (s["capped"], s["issue_cap"]) == (0, 0)
+    # AC 3: no cap is the word none; no argument holds no key
+    s = loop_summary.build(tmp_path, "demo", "C-4", [{"op": "filed"}], issue_cap="none")
+    assert (s["capped"], s["issue_cap"]) == (0, "none")
+    assert "issue_cap" not in loop_summary.build(tmp_path, "demo", "C-5", [{"op": "filed"}])
 
 
 def rec(reason: str | None) -> dict[str, Any]:
