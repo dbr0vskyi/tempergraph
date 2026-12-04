@@ -142,18 +142,26 @@ def test_a_check_that_fails_with_no_criterion_id_is_held_back(repo: Path) -> Non
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_a_judge_that_leaves_a_criterion_unmet_names_it_and_files(repo: Path, dry_run: bool) -> None:
-    # FFD-AC17, FRC-AC19, AC 1, AC 3
+def test_a_judge_block_repaired_by_its_retry_is_recorded_and_files_nothing(repo: Path, dry_run: bool) -> None:
+    # FFD-AC17, FFD-AC11, FRC-AC19, AC 1, AC 3
+    writes = {"n": 0}
+
+    def drafting(req: Any) -> Any:  # a step that changes a file of the workspace each time it runs
+        writes["n"] += 1
+        (req.workdir / f"draft-{writes['n']}.md").write_text("draft\n", encoding="utf-8")  # a new path: git sees it
+        return DRAFT
+
     plan(PASS)
-    ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(UNMET), judge(), judge()])
+    ex = standin("claude", steps=[drafting, drafting, REVIEW], judges=[judge(UNMET), judge(), judge()])
     assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     blocked = found["judge_blocked:c-file"]
     assert (blocked["unit"], blocked["class"]) == ("draft", "fault")  # the gate retried the step: a fault
-    # the stand-in step changes no file, so the retry is `unchanged` (RPC-B6): avoidable, and it files (FFD-AC11)
-    assert (blocked["repeat_class"], blocked["signals"]) == ("avoidable", {"unchanged": 1})
-    assert got["judge_blocked:c-file"]["op"] == ("would_file" if dry_run else "filed")
-    assert len(host.issues) == (0 if dry_run else 1)
+    # the retry changed a file and the block's mark was met: `repaired` (RPC-B6), recorded, never filed (FFD-AC11)
+    assert blocked["repeat_class"] in ("polish", "undecided") and "repaired" in blocked["signals"], blocked["signals"]
+    assert got["judge_blocked:c-file"]["op"] == "recorded"
+    assert got["judge_blocked:c-file"]["reason"] == blocked["repeat_class"]
+    assert not host.issues and not host.comments
 
 
 @pytest.mark.parametrize("dry_run", [False, True])

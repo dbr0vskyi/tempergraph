@@ -91,6 +91,8 @@ def working_case_ticket(root: Path, dry_run: bool) -> tuple[dict[str, Any], dict
         gate("gate_a", "BACK", "draft.step"),  # a trip back
         {"kind": "judgement", "unit": "gate_b", "blockers": ["c-a"]}, gate("gate_b", "BACK", "draft.step"),
         {"kind": "judgement", "unit": "draft", "blockers": ["c-b"]}, gate("draft", "RETRY"),  # block, then a retry
+        {"kind": "check", "unit": "gate_c", "result": "FAIL", "environmental": True,
+         "failed": ["c-c"]},  # the criterion the budget ran out on, named by a check that makes no finding of its own
         {"kind": "pause", "unit": "gate_c", "pause_kind": "budget", "reason": "loop_budget"},  # a spent loop budget
     ]
     ivs = [{"kind": "intervention", "unit": "gate_d", "decision": "proceed", "item": "none",
@@ -119,7 +121,7 @@ def attribute_all(req: Any) -> Any:
     return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
 
 
-FILING = ("trip_back:draft", "judge_blocked:c-a")
+FILING = ("trip_back:draft", "judge_blocked:c-a", "loop_budget_spent")
 
 
 def test_ffd_ac20_a_replay_of_the_working_cases_files_the_avoidable_ones_and_records_the_rest(
@@ -130,14 +132,11 @@ def test_ffd_ac20_a_replay_of_the_working_cases_files_the_avoidable_ones_and_rec
     by_cause = {causes_of[r["fingerprint"]]: r for r in out["results"] if "fingerprint" in r}
     assert set(by_cause) == {"trip_back:draft", "judge_blocked:c-a", "judge_blocked:c-b", "answer_overrode:environment",
                              "loop_budget_spent"}
-    assert all(by_cause[c]["op"] == "filed" for c in FILING)
-    # the fixture's spent loop budget names no failed id, so it is avoidable and held back by FFD-B17
-    assert (by_cause["loop_budget_spent"]["op"], by_cause["loop_budget_spent"]["reason"]) == (
-        "recorded", "no_failing_thing")
+    assert all(by_cause[c]["op"] == "filed" for c in FILING)  # avoidable (`defect_elsewhere`), each names a failing thing
     assert (by_cause["judge_blocked:c-b"]["op"], by_cause["judge_blocked:c-b"]["reason"]) == ("recorded", "undecided")
     assert (by_cause["answer_overrode:environment"]["op"], by_cause["answer_overrode:environment"]["reason"]) == (
         "recorded", "local")
-    assert len(host.issues) == 2 and not host.comments
+    assert len(host.issues) == 3 and not host.comments
 
 
 def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_a_would_file_for_each_and_writes_nothing(
@@ -148,7 +147,7 @@ def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_a_would_file_for_each_an
     by_cause = {causes_of[r["fingerprint"]]: r for r in out["results"] if "fingerprint" in r}
     assert sorted(c for c, r in by_cause.items() if r["op"] == "would_file") == sorted(FILING)
     assert by_cause["judge_blocked:c-b"]["reason"] == "undecided"
-    assert by_cause["loop_budget_spent"]["reason"] == "no_failing_thing"
+    assert by_cause["judge_blocked:c-b"]["reason"] == "undecided"
     assert by_cause["answer_overrode:environment"]["reason"] == "local"
     assert not host.issues and not host.comments
 
