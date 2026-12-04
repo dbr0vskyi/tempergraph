@@ -219,10 +219,12 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
         rid = row.get("id")
         if rid not in (None, "", "-") and n in ids and ids[n] and rid != ids[n]:
             raise Unparsed(f"criterion {n} id {rid!r} does not match {ids[n]!r}")
+        # an artifact key or nothing: a list, an object or a number there names no key (and is no key of a mapping)
+        where = row.get("defect_in")
         findings.append(CriterionFinding(
             n=n, status=status, id=rid or None, evidence=str(row.get("evidence") or ""),  # type: ignore[arg-type]
             place=str(row.get("place") or ""), fix=str(row.get("fix") or ""),
-            defect_in=row.get("defect_in") or None, no_change=bool(row.get("no_change")),
+            defect_in=(where.strip() or None) if isinstance(where, str) else None, no_change=bool(row.get("no_change")),
             unread=bool(row.get("unread"))))
     conf = data.get("confidence")
     return Judgement(criteria=tuple(findings), gap=bool(data.get("gap")), gap_unread=bool(data.get("gap_unread")),

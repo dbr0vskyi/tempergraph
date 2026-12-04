@@ -145,6 +145,16 @@ def test_defect_in_goes_back_to_the_earliest() -> None:
     assert outcome([row(1, "UNMET", defect_in="nowhere")], back={"plan": "expand"}).verdict is Verdict.RETRY
 
 
+@pytest.mark.parametrize("value", [["plan"], {"key": "plan"}, 3, True, "  "])
+def test_a_defect_in_that_is_not_an_artifact_key_is_read_as_none(value: Any) -> None:
+    """`defect_in` is an earlier artifact key or null (the answer format). A judge that writes a list, an object or a
+    number there names no key: the verdict is the gate's retry, with no error and no mark on the blocker."""
+    o = outcome([row(1, "UNMET", defect_in=value)], back={"plan": "expand"})
+    assert o.verdict is Verdict.RETRY and o.reason == "blockers"
+    assert all("defect_in" not in b for b in o.blockers), o.blockers
+    assert outcome([row(1, "UNMET", defect_in=" plan ")], back={"plan": "expand"}).back_to == "expand"
+
+
 def test_no_change_escalates_only_by_policy() -> None:
     assert outcome([row(1, "UNMET", no_change=True)]).reason == "no_change"  # default policy: escalate
     retry = GateSpec(criteria=(Criterion(text="source", id="c-src", no_change_policy="retry"),))
