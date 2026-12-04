@@ -1023,7 +1023,7 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
-    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrlead, ts-dis-reading, ts-dis-uncertain,
+    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-reading, ts-dis-uncertain,
     ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
@@ -1043,7 +1043,7 @@ def discovery_check(ctx: Any) -> Any:
     found = _passes_after_failures(found + _ownership(ctx, specs, "ts-dis-form", "ts-dis-depends"), "ts-dis-form")
     found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording")
     found += _spec_names(ctx, specs, "ts-dis-specname")
-    found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead")
+    found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody", "ts-dis-adrpointer")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
@@ -1070,25 +1070,113 @@ def _preview_handoff(ctx: Any) -> tuple[str | None, str]:
     return _read_path(ctx, own), own
 
 
-def _decisions(ctx: Any, form_id: str, lead_id: str) -> list[CheckFinding]:
+POINTER_LINE = re.compile(r"^[^\s].*[\w./-]+\.(?:spec|adr)\.md\S*$")
+REPLACES = re.compile(r"\b(?:replac|supersed)", re.I)
+FIX_BODY = ("restore the base copy of the record, add at most one pointer line directly under its title that names "
+            "the spec or the record by path, and write a new record that replaces it for a changed decision")
+
+
+def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
+    """path -> base copy, for each of `records` that the run's base commit holds and that no other record of that
+    commit says in its `Context` it replaces (decision rule: what makes a record accepted). Empty with no base commit
+    or when the base's records cannot be listed."""
+    base = routing.own_base(ctx.git)
+    if not base:
+        return {}
+    held = {p: t for p in records if (t := _at_ref(ctx, base, p)) is not None}
+    if not held:
+        return {}
+    got = ctx.resolve("git show HEAD")
+    names = _git_lines(ctx, replace(got, argv=("git", "ls-tree", "-r", "--name-only", base))) \
+        if hasattr(got, "argv") else None
+    if names is None:
+        return {}
+    listed = [n for n in names if n.endswith(".adr.md")]
+    others = {p: t for p in listed if (t := _at_ref(ctx, base, p)) is not None}
+    out: dict[str, str] = {}
+    for path, text in held.items():
+        name = Path(path).name
+        said = [p for p, t in others.items() if p != path and any(
+            name in ln and REPLACES.search(ln) for ln in _context_lines(t))]
+        if not said:
+            out[path] = text
+    return out
+
+
+def _context_lines(text: str) -> list[str]:
+    """The lines of the `Context` section of a record, with the section's whole text joined to each so that a
+    sentence over several lines is read together."""
+    body = " ".join(fmt.sections(text).get("Context", []))
+    return [body] if body.strip() else []
+
+
+def _body_edit(base: str, text: str) -> int:
+    """0 when `text` is the base copy or the base copy with one pointer line added directly under the title (set apart
+    by blank lines); else the 1-based line of the first difference."""
+    if base == text:
+        return 0
+    old, new = base.split("\n"), text.split("\n")
+    title = next((i for i, ln in enumerate(old) if ln.startswith("# ")), None)
+    first = next((i + 1 for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)) + 1)
+    if title is None or new[:title + 1] != old[:title + 1]:
+        return first
+    rest_old, rest_new = old[title + 1:], new[title + 1:]
+    gap = 0
+    while gap < len(rest_new) and not rest_new[gap].strip():
+        gap += 1
+    if gap == 0 or gap >= len(rest_new) or not POINTER_LINE.match(rest_new[gap]):
+        return first
+    after = gap + 1
+    tail = 0
+    while after + tail < len(rest_new) and not rest_new[after + tail].strip():
+        tail += 1
+    kept = rest_old
+    while kept and not kept[0].strip():
+        kept = kept[1:]
+    if tail == 0 or rest_new[after + tail:] != kept:
+        return first
+    return 0
+
+
+def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: str) -> list[CheckFinding]:
     """The decision rule's form on every decision record the run created or changed (`form_id`, failures) and its
-    leads for the judge (`lead_id`): a record over about 10 KB, a `Revisit when` that names nothing observable.
-    Records the run did not touch are not read."""
+    leads for the judge (`lead_id`): a record over about 10 KB, a `Revisit when` that names nothing observable. A
+    record the run's base commit holds as accepted is read by `body_id` alone: unchanged, or with one pointer line
+    directly under its title, and any other change fails. Records the run did not touch are not read."""
     records = [p for p in _changed_docs(ctx) if p.endswith(".adr.md")]
     texts: list[tuple[str, str]] = []
     for p in records:
         t = _read_path(ctx, p)
         if t is not None:
             texts.append((p, t))
-    if not texts:
-        return [_find("n_a", c, message="the step created or changed no decision record") for c in (form_id, lead_id)]
+    accepted = _accepted_records(ctx, [p for p, _ in texts]) if texts else {}
+    body: list[CheckFinding] = []
     form: list[CheckFinding] = []
     leads: list[CheckFinding] = []
+    read = 0
     for path, text in texts:
+        if path in accepted:
+            line = _body_edit(accepted[path], text)
+            if line:
+                body.append(_find("fail", body_id, f"{path}:{line}",
+                                  f"`{path}` is an accepted record and its body is not edited: it changed beyond "
+                                  "one pointer line under its title", FIX_BODY))
+            continue
+        read += 1
         fails, said = fmt.decision_problems(text)
         form += [_find("fail", form_id, f"{path}:{n}", msg, fix) for n, msg, fix in fails[:LITERAL_MAX]]
         leads += [_find("maybe", lead_id, f"{path}:{n}", msg, fix) for n, msg, fix in said[:LITERAL_MAX]]
-    return (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
+    out: list[CheckFinding] = []
+    out += (body or [_ok(body_id)]) if accepted else [
+        _find("n_a", body_id, message="the step changed no decision record the base commit holds as accepted")]
+    out.append(_ok(pointer_id) if accepted and not body else _find(
+        "n_a", pointer_id, message="no decision record the base commit holds as accepted was changed only by "
+        "its pointer line"))
+    if read:
+        out += (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
+    else:
+        out += [_find("n_a", c, message="the step created or changed no decision record") for c in (form_id, lead_id)]
+    return out
 
 
 CLOSED_HEADING = "Uncertainties closed"
