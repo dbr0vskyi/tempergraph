@@ -119,6 +119,7 @@ Decisions the owner took with a re-review. Each is put to him again on its line'
 - A new decision record replaces whole only the older records on the same subject (D33). Before a request names a record as replaced, read that record's Decision and write the sentence that settles its subject into the request.
 - A structural change of a workflow (a new unit, a split, a route, an arm, an artifact's shape, a moved criterion) is read against `drafts/structure-change-rules.md` until `p1` has built the rule file.
 - When `d2` has merged, each request that builds a point of its record (`f1a`, `f2a`, `f2b`, `f9`, `f10`, `m4`) removes the mark "changes with request <id>" the record's run left in the spec it rewrites.
+- A change made by a sub-agent outside a run is allowed; it gets a row in `HAND-CHANGES.md` when it is made, with why a run could not do it and a verdict; hand changes are reported to the owner with the run results (owner, 2026-12-04).
 
 # Hand-over: state on 2026-12-03, evening (superseded by the section above where they differ)
 
@@ -337,9 +338,10 @@ Each script is deleted from the tools folder when the request that closes its en
 1. `after.sh <thread>`.
 2. Compare what the loop recorded with what went wrong (pauses, retries, merge-time fixes, cost by unit) and report "saw vs missed".
 3. Land with the review fixes (never a hand merge without the review, #315, #322).
-4. `release.sh`.
-5. Reinstall the tools: `plugins/tempergraph/bin/tempergraph update --json`, then `workflows register`.
-6. Prune the worktree.
+4. Add the landing's fixes to the ledger (`HAND-CHANGES.md`: one row per fix, one for the day's versions, notes and stamps).
+5. `release.sh`.
+6. Reinstall the tools: `plugins/tempergraph/bin/tempergraph update --json`, then `workflows register`.
+7. Prune the worktree.
 
 ## Queue order
 
@@ -382,6 +384,7 @@ live `i134` ∥ `f4a-dry-run-record` → `d1-interface-decisions-record` ∥ `s1
 14. Nothing lands on the trunk while a run is live: hold a finished run's landing until the other run stops, or land both together. A moved base costs the live run a pause at outcome (`ts-spec-fresh`) that no unit can repair (#291, #207). Before a landing, fetch `main`: another session merges to it. Merge `main` into the trunk only when no run is live.
 15. Never ask a code step to run a git merge: it may not, and the run pauses with `tool_access`.
 16. A scope question from a run is not answered with a slice: stop the run, split the request file and launch the parts. A request that says "two runs are likely" is split before launch. Evidence: `i307a` was narrowed by an operator answer to 9 of 12 criteria; it took 14 operator answers and 31.45 USD, and the narrowed scope did not reach the independent review, which reported the two left-out criteria as blocking (owner, 2026-12-02).
+17. A change made by a sub-agent outside a run is allowed; it gets a row in `HAND-CHANGES.md` when it is made, with why a run could not do it and a verdict; hand changes are reported to the owner with the run results (owner, 2026-12-04).
 
 ## Open owner decisions
 
