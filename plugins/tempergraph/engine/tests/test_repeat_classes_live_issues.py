@@ -60,6 +60,7 @@ def test_ffd_ac20_the_dry_run_of_the_live_records_agrees_with_the_filing(tmp_pat
     assert dry["judge_blocked:k-1"]["op"] == "would_file"
     assert {c: r["reason"] for c, r in dry.items() if r["op"] == "recorded"} == {
         c: r["reason"] for c, r in filing.items() if r["op"] == "recorded"}
+    assert dry["judge_blocked:k-1"]["reason"] == "fault" and filing["judge_blocked:k-1"].get("reason") is None
     assert {c: r["op"] for c, r in dry.items()} == {
         c: {"filed": "would_file"}.get(r["op"], r["op"]) for c, r in filing.items()}
     for cause in ("judge_blocked:k-2", "check_fail:u3"):
@@ -89,12 +90,14 @@ def test_ffd_ac21_the_summary_figures_are_those_of_findings_made_before_the_fiel
 
 def test_ffd_ac21_no_text_of_the_records_reaches_a_finding_a_loop_record_or_an_issue(tmp_path: Path) -> None:
     # FFD-AC21, FFD-AC20 (AC 8)
-    _, _, host = run_records_through_the_loop(tmp_path, old_records())
+    _, got, host = run_records_through_the_loop(tmp_path, old_records())
     for path in (tmp_path / ".tempergraph").rglob("*"):
         if path.is_file():
             assert CANARY not in path.read_text(encoding="utf-8", errors="ignore"), path
     assert all(CANARY not in str(i) for i in host.issues)
     assert all(CANARY not in str(c) for c in host.comments)
+    for result in got.values():  # drafts and bodies the child returns
+        assert CANARY not in str(result)
     _, _, dry = run_records_through_the_loop(tmp_path / "d", old_records(), dry_run=True) if _mk(tmp_path / "d") \
         else (0, 0, 0)
     assert CANARY not in str(dry.issues)
