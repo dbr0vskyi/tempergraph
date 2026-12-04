@@ -489,8 +489,18 @@ class Stand:
     def __init__(self, *, phases: int = 3, plans: list[str] | None = None, fail: dict[str, int] | None = None,
                  idle: dict[str, int] | None = None, no_note: dict[str, int] | None = None,
                  claims: list[str] | None = None, claim_accepted: bool = True, route: str = "plan",
-                 finish: bool = True, delete_flag: bool = False, gap_first: set[str] | None = None) -> None:
+                 finish: bool = True, delete_flag: bool = False, gap_first: set[str] | None = None,
+                 reports: dict[str, tuple[int, str, str]] | None = None,
+                 defects: dict[str, tuple[int, str, str]] | None = None,
+                 rewrites: dict[int, str] | None = None) -> None:
         self.gap_first = set(gap_first or ())  # phase items whose first phase-judge session marks a gap it did not read
+        # item -> (its first attempts, the unit named, the words) whose session leaves its rows unmarked and ends with
+        # `UPSTREAM <unit>: <words>` and no `phase_note` (PHC-B22)
+        self.reports = dict(reports or {})
+        # item -> (its first judge sessions, `defect_in`, the finding) that the phase judge answers UNMET with (PHC-B23)
+        self.defects = dict(defects or {})
+        # the n-th visit of the expand step -> the one row of the plan it rewrites and leaves unmarked (KMK-B10)
+        self.rewrites = dict(rewrites or {})
         self.inner = standin("claude")
         self.name = self.inner.name
         self.route = route  # what triage says: `plan`, or `quick` for a run with no plan
@@ -548,6 +558,10 @@ class Stand:
             (work / "plan.md").write_text(self.plans[min(n, len(self.plans)) - 1], encoding="utf-8")
             return answer("Planned.\nARTIFACT plan: plan.md\nARTIFACT complexity: complex", session_id=f"s-plan-{n}")
         if unit == "expand":
+            visit = self.count("step", "expand")
+            if visit in self.rewrites:
+                text = (work / "plan.md").read_text(encoding="utf-8")
+                (work / "plan.md").write_text(_empty(text, self.rewrites[visit]), encoding="utf-8")
             with (work / "plan.md").open("a", encoding="utf-8") as fh:
                 fh.write(f"\n<!-- expanded {self.count('step', 'expand')} -->\n")
             return answer("Expanded.\nARTIFACT phases: plan.md", session_id=f"s-expand-{self.count('step', 'expand')}")
@@ -563,6 +577,9 @@ class Stand:
 
     def _phase(self, work: Path, item: str) -> SessionResult:
         number, attempt = int(item[1:]), self.count("step", "phase", item)
+        if item in self.reports and attempt <= self.reports[item][0]:
+            _, unit, why = self.reports[item]
+            return answer(f"Cannot build the rows as written.\nUPSTREAM {unit}: {why}", session_id=f"s-{item}-up-{attempt}")
         text = (work / "plan.md").read_text(encoding="utf-8")
         todo = tuple(r for r in (f"{number}.1", f"{number}.2") if re.search(rf"^\| {re.escape(r)} \|.*\| *\|$", text, re.M))
         if attempt <= self.idle.get(item, 0) or not todo:
@@ -609,6 +626,10 @@ class Stand:
         block: dict[str, Any] = {"criteria": rows, "gap": False, "confidence": 0.9}
         if unit == "phase" and row["item"] in self.gap_first and self.count("judge", "phase", row["item"]) == 1:
             block.update({"gap": True, "gap_unread": True, "summary": "Open src/p1.py lines 1 to 5 and grade again."})
+        if unit == "phase" and row["item"] in self.defects and "upstream-claim" not in req.prompt:
+            first, defect_in, finding = self.defects[str(row["item"])]
+            if self.count("judge", "phase", row["item"]) <= first:
+                rows[0].update({"status": "UNMET", "evidence": finding, "defect_in": defect_in})
         text = "Reviewed.\n```json\n" + json.dumps(block) + "\n```"
         return answer(text, tools=("Read",), session_id=f"j-{unit}-{len(self.sessions)}")
 
@@ -991,3 +1012,84 @@ def test_after_a_trip_back_that_empties_one_mark_only_that_row_is_built(repo: Pa
     commits = _phase_commits(stand)
     assert len(commits) == 3, "phase 1 made no commit on the second visit; phase 2 made one"
     assert set(_log(stand, "show", "--name-only", "--format=", commits[-1]).split()) == {"plan.md", "src/p2.py"}
+
+
+# -- a finding about a plan row goes back to the step that owns the row (PHC-B20 to PHC-B23) ---------------------------------
+
+
+def _no_retry(stand: Stand, item: str) -> bool:
+    return not [k for k in stand.keys("step", "phase") if k.startswith(f"phase.{item}.") and k.endswith(".retry")]
+
+
+def test_a_row_whose_change_its_file_already_holds_goes_back_to_the_expand_step_with_the_sessions_words(
+        repo: Path) -> None:
+    # AC 1, AC 4, PHC-AC22 (PHC-B20): the session reports, the judge confirms the claim, no retry is spent
+    why = "1.2 its change is already in src/a.py at the base"
+    stand = Stand(phases=2, reports={"p1": (1, "expand", why)})
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert stand.count("step", "expand") == 2 and stand.count("step", "plan") == 1
+    assert why in stand.prompts("expand")[1]
+    assert _no_retry(stand, "p1") and not _records(repo, "pause")
+
+
+@pytest.mark.parametrize("finding", ["row 1.2: its clause needs the code of phase 2",
+                                     "row 1.1: its criterion AC 1 is already carried by tests/test_old.py"])
+def test_a_row_the_judge_finds_cannot_be_built_goes_back_to_the_expand_step_with_the_judges_words(
+        repo: Path, finding: str) -> None:
+    # AC 1, AC 4, PHC-AC22 (PHC-B20): a clause that needs a later phase's code; a criterion a test already carries
+    stand = Stand(phases=2, defects={"p1": (1, "phases", finding)})
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert stand.count("step", "expand") == 2 and stand.count("step", "plan") == 1
+    assert finding in stand.prompts("expand")[1]
+    assert _no_retry(stand, "p1") and not _records(repo, "pause")
+
+
+def test_a_defect_in_a_phases_heading_goal_or_weight_goes_back_to_the_plan_step_and_spends_no_retry(repo: Path) -> None:
+    # AC 1, PHC-AC22 (PHC-B20)
+    finding = "the goal of phase 1 asks for what phase 2 builds"
+    plans = [_run_plan(2), _run_plan(2, marked=("1.1", "1.2"))]
+    stand = Stand(phases=2, plans=plans, defects={"p1": (1, "plan", finding)})
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert stand.count("step", "plan") == 2
+    assert finding in stand.prompts("plan")[1]
+    assert _no_retry(stand, "p1") and not _records(repo, "pause")
+
+
+def test_a_second_finding_after_one_trip_to_the_expand_step_pauses_once_at_the_phase_with_the_five_decisions(
+        repo: Path) -> None:
+    # AC 3, PHC-AC23 (PHC-B21)
+    first, second = "row 1.2: its change is already in its file", "row 2.1: its criterion AC 1 is already carried"
+    stand = Stand(phases=3, defects={"p1": (1, "phases", first), "p2": (1, "phases", second)})
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    pauses = _records(repo, "pause")
+    assert len(pauses) == 1 and pauses[0]["unit"] == "phase" and pauses[0]["item"] == "p2"
+    assert pauses[0]["decisions"] == ["proceed", "retry", "back:expand", "back:plan", "stop"]
+    assert out.payload["kind"] == "budget"
+    shown = json.dumps(out.payload)
+    assert "2.1" in shown and "already carried" in shown
+    assert stand.count("step", "expand") == 2 and _no_retry(stand, "p2") and _no_retry(stand, "p1")
+    assert stand.count("step", "phase", "p3") == 0 and stand.count("step", "code") == 0
+
+
+def test_a_run_back_to_the_expand_step_from_phase_two_builds_only_the_corrected_rows_phase_and_the_later_ones(
+        repo: Path) -> None:
+    # AC 2, PHC-AC15 (PHC-B15), KMK-AC18
+    stand = Stand(phases=3, defects={"p2": (1, "phases", "row 2.2: its clause needs the code of phase 3")},
+                  rewrites={2: "2.2"})
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert [stand.count("step", "phase", p) for p in ("p1", "p2", "p3")] == [2, 2, 1]
+    commits = _phase_commits(stand)
+    assert len(commits) == 4, "phase 1 made no commit on the second visit"
+    files = [set(_log(stand, "show", "--name-only", "--format=", c).split()) for c in commits]
+    assert files[0] == {"plan.md", "tests/test_p1.py", "src/p1.py"}
+    assert files[1] == {"plan.md", "tests/test_p2.py", "src/p2.py"}
+    assert files[2] == {"plan.md", "src/p2.py"}, "only the corrected row of phase 2"
+    assert files[3] == {"plan.md", "tests/test_p3.py", "src/p3.py"}
+    assert re.search(rf"^\| 1\.2 \|.*{TODAY}", _log(stand, "show", f"{commits[0]}:plan.md"), re.M)
+    assert re.search(rf"^\| 1\.2 \|.*{TODAY}", (stand.workdir / "plan.md").read_text(encoding="utf-8"), re.M)  # type: ignore[operator]
+    assert _no_retry(stand, "p2")
