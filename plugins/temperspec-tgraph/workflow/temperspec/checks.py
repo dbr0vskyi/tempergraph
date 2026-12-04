@@ -1023,7 +1023,7 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
-    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead, ts-dis-reading, ts-dis-uncertain,
+    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-reading, ts-dis-uncertain,
     ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
@@ -1043,7 +1043,7 @@ def discovery_check(ctx: Any) -> Any:
     found = _passes_after_failures(found + _ownership(ctx, specs, "ts-dis-form", "ts-dis-depends"), "ts-dis-form")
     found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording")
     found += _spec_names(ctx, specs, "ts-dis-specname")
-    found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody")
+    found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody", "ts-dis-adrpointer")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
@@ -1138,7 +1138,7 @@ def _body_edit(base: str, text: str) -> int:
     return 0
 
 
-def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[CheckFinding]:
+def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: str) -> list[CheckFinding]:
     """The decision rule's form on every decision record the run created or changed (`form_id`, failures) and its
     leads for the judge (`lead_id`): a record over about 10 KB, a `Revisit when` that names nothing observable. A
     record the run's base commit holds as accepted is read by `body_id` alone: unchanged, or with one pointer line
@@ -1169,6 +1169,9 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[Check
     out: list[CheckFinding] = []
     out += (body or [_ok(body_id)]) if accepted else [
         _find("n_a", body_id, message="the step changed no decision record the base commit holds as accepted")]
+    out.append(_ok(pointer_id) if accepted and not body else _find(
+        "n_a", pointer_id, message="no decision record the base commit holds as accepted was changed only by "
+        "its pointer line"))
     if read:
         out += (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
     else:

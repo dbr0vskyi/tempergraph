@@ -997,8 +997,19 @@
           "id": "ts-dis-adrbody",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "A decision record that the base branch holds as accepted (ABH-B9) gets from the discovery step no change except the decision rule's pointer line, one line directly under its title (with the blank lines that set it apart) that names a spec or a decision record by its path; the discovery check fails any other change to it, a rewrite to the form of the decision rule included, with a finding that names the record and says its body is not edited, and passes a record changed only by that line, whatever form its body has",
-          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: equal as text, or differing by exactly one added non-blank line directly under the title that holds a path ending `.spec.md` or `.adr.md`, with its set-apart blank lines; any other change fails with a finding that names the record and says its body is not edited",
+          "text": "The discovery check fails a change to a decision record that the base branch holds as accepted (ABH-B9) other than the decision rule's pointer line, a rewrite to the form of the decision rule included, with a finding that names the record and says its body is not edited",
+          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: any change other than one added non-blank line directly under the title that holds a path ending `.spec.md` or `.adr.md`, with its set-apart blank lines, fails with a finding that names the record and says its body is not edited",
+          "source": "interview",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-adrpointer",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The discovery check passes a decision record that the base branch holds as accepted (ABH-B9) when the step changed it only by the decision rule's pointer line, one line directly under its title that names a spec or a decision record by its path, whatever form its body has",
+          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: equal as text, or differing by exactly one added non-blank line directly under the title that holds a path ending `.spec.md` or `.adr.md`, with its set-apart blank lines; pass it whatever form its body has",
           "source": "interview",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"

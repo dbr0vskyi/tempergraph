@@ -113,10 +113,11 @@ def test_the_criteria_have_their_severities() -> None:
     crit = {c["id"]: c for u in outcome.values() for c in u["criteria"]}
     # AC 4
     assert crit["ts-dis-adrform"]["severity"] == "blocker" and crit["ts-dis-adrlead"]["severity"] == "warning"
-    assert crit["ts-dis-adrbody"]["severity"] == "blocker"
-    assert all(crit[c]["verified_by"] == "check" for c in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"))
+    assert crit["ts-dis-adrbody"]["severity"] == "blocker" and crit["ts-dis-adrpointer"]["severity"] == "blocker"
+    assert all(crit[c]["verified_by"] == "check"
+               for c in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrpointer", "ts-dis-adrlead"))
     spec = (ROOT / "docs" / "specs" / "discovery.spec.md").read_text(encoding="utf-8")
-    assert "ts-dis-adrform" in spec and "ts-dis-adrlead" in spec and "ts-dis-adrbody" in spec
+    assert all(c in spec for c in ("ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody", "ts-dis-adrpointer"))
 
 
 def test_the_judge_brief_sorts_records_by_the_criteria() -> None:
@@ -132,7 +133,7 @@ def test_the_check_methods_read_an_accepted_record_against_the_base_commit() -> 
     # AC 4, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))["intermediate"]
     crit = {c["id"]: c for u in outcome.values() for c in u["criteria"]}
-    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"):
+    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrpointer", "ts-dis-adrlead"):
         assert "Records the step did not touch are not read" not in crit[cid]["check_method"], cid
-    for cid in ("ts-dis-adrform", "ts-dis-adrbody"):
+    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrpointer"):
         assert "base commit" in crit[cid]["check_method"], cid

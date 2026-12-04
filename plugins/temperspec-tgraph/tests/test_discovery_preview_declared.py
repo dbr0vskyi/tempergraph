@@ -33,6 +33,7 @@ TRUNK: dict[str, tuple[str, str, str | None]] = {
     "ts-dis-literal": ("warning", "check", CHECK), "ts-dis-wording": ("warning", "check", CHECK),
     "ts-dis-specname": ("blocker", "check", CHECK), "ts-dis-depends": ("warning", "check", CHECK),
     "ts-dis-adrform": ("blocker", "check", CHECK), "ts-dis-adrbody": ("blocker", "check", CHECK),
+    "ts-dis-adrpointer": ("blocker", "check", CHECK),
     "ts-dis-adrlead": ("warning", "check", CHECK),
     "ts-dis-general": ("blocker", "judge", None), "ts-dis-scope": ("warning", "judge", None),
     "ts-dis-reading": ("blocker", "check", CHECK), "ts-dis-uncertain": ("blocker", "check", CHECK),
@@ -158,10 +159,11 @@ def test_outcome_holds_the_five_new_criteria_with_the_spec_text() -> None:
 def test_the_decision_record_rows_hold_the_spec_text_in_order() -> None:
     # AC 4, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead
     rows = _rows()
-    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"):
+    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrpointer", "ts-dis-adrlead"):
         assert rows[cid]["text"] == _spec_line(cid), cid
     ids = list(rows)
     assert ids.index("ts-dis-adrform") + 1 == ids.index("ts-dis-adrbody")
+    assert ids.index("ts-dis-adrbody") + 1 == ids.index("ts-dis-adrpointer")
 
 
 def test_the_outcome_record_holds_an_authored_revision_for_the_preview_criteria() -> None:
