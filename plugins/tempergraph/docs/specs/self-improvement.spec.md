@@ -2,11 +2,12 @@
 
 ## Purpose
 
-A built-in program that reads every finished run's record, judges it with an independent judge, and files, comments on or only records a finding in the repository that owns the fault: the engine's or the workflow's. It is inside the engine so every run is analyzed without an optional install ([ADR `workflows-as-data`](../adr/workflows-as-data.adr.md)); it runs as a detached child and never pauses. The loop closes through people: an issue is evidence, not an order, and a measurement call never writes code. It is the first half of the loop: clusters of its findings become measured proposals ([PRP](improvement-proposals.spec.md)), human ground truth becomes labels and judge grades ([FBK](feedback-and-judge-reliability.spec.md)), its data needs are [IMD](improvement-data.spec.md), what it reads from sessions is [SRV](session-review.spec.md), and how its issues are labelled, written and read back is [ISS](loop-issues.spec.md). Workflow owners, the engine's maintainers and operators who read the issues depend on it. Its thresholds are parameter records with provenance `default_no_data` ([IMD-B23](improvement-data.spec.md)), to be revisited with real runs.
+A built-in program that reads every finished run's record, judges it with an independent judge, and files, comments on or only records a finding in the repository that owns the fault: the engine's or the workflow's. It is inside the engine so every run is analyzed without an optional install ([ADR `workflows-as-data`](../adr/workflows-as-data.adr.md)); it runs as a detached child and never pauses. The loop closes through people: an issue is evidence, not an order, and a measurement call never writes code. It is the first half of the loop: clusters of its findings become measured proposals ([PRP](improvement-proposals.spec.md)), human ground truth becomes labels and judge grades ([FBK](feedback-and-judge-reliability.spec.md)), its data needs are [IMD](improvement-data.spec.md), what it reads from sessions is [SRV](session-review.spec.md), and how its issues are labelled, written and read back is [ISS](loop-issues.spec.md).
 
 ## Depends on
 
 - `caller-provenance.spec.md`: PRV-B14
+- `environment-causes.spec.md`: when a finding of class `infra` files (ENC-B3)
 - `friction-causes.spec.md`: FRC-B6
 - `friction-filing-decisions.spec.md`: findings that file by the count alone (FFD-B7, FFD-B8)
 - `loop-issues.spec.md`: the cause line that matches an open issue (ISS-B7); the redelivery of waiting payloads (ISS-B16 to ISS-B18)
@@ -50,7 +51,7 @@ WHEN a final exit is judged THE loop SHALL apply the friction lens (where the pr
 
 ### SIL-B11 Fault sides
 
-WHEN a cause is classified THE loop SHALL take cause codes from run-log and session-digest names and numbers only ([SRV-B12](session-review.spec.md)), class each `fault`, `infra` or `designed`, attribute a fault to `engine`, `workflow`, `executor:<name>` (an unknown event or message shape, a tool name outside the catalog, a refused flag or option, an API error type the classifier does not list) or `host` (the host-speed preflight warned, or timeouts sorted `slow_host`, [OBS](observability-and-cost.spec.md)), file executor-side issues to the engine's repository with an executor label, and record host findings only.
+WHEN a cause is classified THE loop SHALL class each `fault`, `infra` or `designed`, attribute it to `engine`, `workflow`, `executor:<name>` (an unknown event or message shape, a tool name outside the catalog, a refused flag or option, an unlisted API error type) or `host` (the host-speed preflight warned, or timeouts sorted `slow_host`), file executor-side issues to the engine's repository with an executor label, record host findings only, and file an `infra` finding only as ENC-B3 says.
 
 - GIVEN a timeout on a host whose preflight warned WHEN classified THEN the finding is `host` and nothing is filed
 
@@ -145,7 +146,7 @@ WHEN the loop child asks the friction judge about findings THE loop child SHALL 
 
 ### SIL-B18 Filing by attribution or by count
 
-WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding (not FFD-B7 or FFD-B8) only when its judge attributed it (its side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), carrying in each issue body the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
+WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings to the engine repository, workflow findings to the workflow's `issue_repository`, and a friction finding of class `fault` (not FFD-B7 or FFD-B8) only when its judge attributed it (side confirmed) and either its confidence is at or above `friction.file_confidence` (0.75) or it files by the count (FFD-B1; FFD-B10 for a `rate` cause), each issue body carrying the hidden line `<!-- tempergraph:fp=<fingerprint> -->`.
 
 - GIVEN a friction finding attributed at 0.6 whose fingerprint is recorded in two runs WHEN filing runs THEN it is recorded and not filed
 - GIVEN a `judge_blocked` finding attributed at 0.5 in each of three runs with three distinct requests in 30 days WHEN filing runs THEN one issue is filed
@@ -153,7 +154,7 @@ WHEN a finding files THE loop SHALL file engine and `executor:<name>` findings t
 
 ### SIL-B35 A finding its judge gave no answer for is not filed
 
-WHEN the friction judge gave no answer for a friction finding other than those of FFD-B7 and FFD-B8 (its session failed, its reply could not be read, the daily cap skipped the judge, or the reply left the finding out) THE loop SHALL record the finding `not_judged` and file nothing for it, even when its fingerprint meets the pattern rule of SIL-B3.
+WHEN the friction judge gave no answer for a friction finding of class `fault` other than those of FFD-B7 and FFD-B8 (its session failed, its reply could not be read, the daily cap skipped the judge, or the reply left the finding out) THE loop SHALL record the finding `not_judged` and file nothing for it, even when its fingerprint meets the pattern rule of SIL-B3.
 
 - GIVEN a friction finding whose fingerprint is recorded in three runs with three distinct requests and a judge session that failed WHEN filing runs THEN the finding is recorded `not_judged` and no issue or comment is made
 - GIVEN stable mode with the day's spend at `daily_cap_usd` and such a finding WHEN the loop child runs THEN the judge is skipped, the finding is recorded `not_judged` and nothing is filed
@@ -247,3 +248,4 @@ WHEN the cost lens runs THE loop SHALL apply six rules, each a finding per unit 
 - Is 7 days the right window for a lost runner (`lost_runner.window_days`)? It keeps the first `status` after an upgrade from starting a loop for every old dead thread. Until answered: 7, as a parameter with provenance `default_no_data`. Owner: owner.
 - Is a lost runner a stable-mode signal of its own? SIL-B10 and [SRV-B16](session-review.spec.md) name the signals that fire the lenses in stable mode, and a lost runner is none. Until answered: it is not, so a stable-mode lost runner starts the loop only when its segment holds a signal. Owner: owner.
 - Should `resume` and `wait` also find a lost runner? Until answered: only `status`, `stop` and `attention` do (SIL-B29), so a thread resumed before any of them looked is not handed to the loop. Owner: owner.
+- Not built yet: the judge's part of SIL-B11 changes with request `f2b` ([the decision record](../adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md)). Owner: engine owner.

@@ -15,6 +15,7 @@ A finding the loop makes of a failure, and the issue or "seen again" comment tha
 - `loop-issues.spec.md`: the run-log excerpt and what an id is (ISS-B10)
 - `map-unit.spec.md`: the item of a mapped unit (MAP-B7)
 - `observability-and-cost.spec.md`: the `engine_error` record (OBS-B7)
+- `repeat-classes.spec.md`: the repeat class and its signals (RPC-B1)
 - `self-improvement.spec.md`: the fingerprint of a finding (SIL-B2)
 - `session-review.spec.md`: the session digest and the causes made from it (SRV-B11, SRV-B12)
 
@@ -114,6 +115,14 @@ WHEN the records of the findings' units and the run's start and exit are more th
 - GIVEN a unit whose blocking judgement record is followed by 60 other records WHEN the excerpt of its `judge_blocked` finding is written THEN the judgement record is among its lines
 - GIVEN a finding that holds `sessions` and 60 later records of its unit WHEN the excerpt is written THEN the run-log records of its session are among its lines
 
+### LFF-B12 The evidence line names the repeat class and the signals
+
+WHEN the loop opens an issue or adds a "seen again" comment for a finding that holds `repeat_class` and `signals` ([RPC-B1](repeat-classes.spec.md)) THE loop SHALL write the repeat class and each signal word with its number on the finding's line under `## Evidence`.
+
+- GIVEN a `judge_blocked:c1` finding of repeat class `avoidable` whose signals are `repeated` 2 and `repaired` 3 WHEN its issue opens THEN its line under `## Evidence` shows `avoidable`, `repeated` 2 and `repaired` 3
+- GIVEN that issue open and a later exit whose finding of the cause holds `signals` `judge_unread` 1 WHEN it files THEN the "seen again" comment shows `judge_unread` 1 on the finding's line
+- GIVEN a finding of a cause that holds no `repeat_class` WHEN its issue opens THEN its line shows no class and no signal word
+
 ## Acceptance criteria
 
 - LFF-AC1 (LFF-B1): Fixture run records of a unit with one `engine_error` record that names `workspace_refused` leave a finding `engine_error` with `errors` `workspace_refused`; two records that name `workspace_refused` and `ValueError` leave one finding of count 2 holding both, once each, in alphabetical order; 25 classes leave 20; a record that names no class, or a class that holds a space or an `@`, leaves no `errors`; and two segments whose errors at one unit name different classes leave findings of one fingerprint
@@ -127,3 +136,4 @@ WHEN the records of the findings' units and the run's start and exit are more th
 - LFF-AC9 (LFF-B9): Against a fake code host, the excerpt of a fixture run shows `failed` `a` and `b` on the line of a check record, `error` `item_model` and `item` `i2` on the line of an engine-error record of that item, `item` `i3` on the line of a record of that item and no `item` on the line of a record of a unit with no items, in an issue and in a "seen again" comment
 - LFF-AC10 (LFF-B10): Against a fake code host, the excerpt of a fixture run, in an issue and in a "seen again" comment, names each of the three criteria of a judgement with its status, names 20 of 25 criteria with the 2 blockers among them and says 5 were left out, and shows `not recorded` for a judgement record with no statuses
 - LFF-AC11 (LFF-B11): Against a fake code host, in an issue and in a "seen again" comment, a fixture run log in which the failed check record of a unit, its blocking judgement record and its engine-error record are each followed by 60 other records leaves, in the excerpt of each finding, the record that made it and the count of the records left out; the run-log records of the session of a finding that holds `sessions` are kept; 50 failed check records leave the latest 40; and a unit none of whose records made its cause keeps its last 40
+- LFF-AC12 (LFF-B12): Against a fake code host, the issue of a fixture `judge_blocked:c1` finding of repeat class `avoidable` with `signals` `repeated` 2 and `repaired` 3 shows the repeat class and both signal words with their numbers on its line under `## Evidence`, the "seen again" comment of a later exit shows the signals of its finding there, and the issue of a finding of a cause with no `repeat_class` shows neither

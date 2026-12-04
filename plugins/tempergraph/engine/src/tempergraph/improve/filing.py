@@ -99,7 +99,8 @@ def _pattern(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime |
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
     same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and h.get("class") == "fault"
-            and str(h.get("at") or "") >= since and h.get("recovered") is not True]  # FFD-B15
+            and str(h.get("at") or "") >= since
+            and h.get("repeat_class") not in ("polish", "undecided")]  # FFD-B15: a line with none counts
     runs = {str(h.get("thread")) for h in same} | {str(f.get("thread"))}
     first: dict[str, str] = {}  # SIL-B3: a thread counts its request once, by the first digest it recorded
     for h in sorted(same, key=lambda h: str(h.get("at") or "")):
@@ -114,6 +115,16 @@ def _pattern(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime |
     met = len(runs) >= params.value("pattern_rule.min_runs") and len(reqs) >= params.value(
         "pattern_rule.min_distinct_requests")
     return counts, met
+
+
+def _machines(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime | None) -> int:
+    """ENC-B4: the machines that recorded the candidate's fingerprint inside the window, the exit's own included,
+    over history lines of any class."""
+    f = c.finding
+    now = now or datetime.now(UTC)
+    since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
+    same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and str(h.get("at") or "") >= since]
+    return len({str(m) for m in [*(h.get("machine") for h in same), f.get("machine")] if m})  # a line with none counts none
 
 
 def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
@@ -208,10 +219,23 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     id, a criterion, or a naming cause's detail) is recorded `no_failing_thing` (FFD-B17)."""
     f = c.finding
     repo = repository(f, issue_repository)
+    if f.get("class") == "infra":  # ENC-B2, ENC-B3: a cause of the environment is local or recurring
+        if f.get("side") == "host" or repo is None:
+            return Decision(action="record", reason="host" if f.get("side") == "host" else "no_repository", candidate=c)
+        machines = _machines(c, history, now)
+        counted = {"machines": machines}
+        if machines < params.value("environment.min_machines"):
+            return Decision(action="record", reason="local", candidate=c, counted=counted)
+        if not _names_failing_thing(f):  # FFD-B17
+            return Decision(action="record", reason="no_failing_thing", candidate=c, counted=counted)
+        return Decision(action="file", reason="recurring", candidate=c, repo=repo, counts=counted, counted=counted)
     if f.get("class") != "fault":
         return Decision(action="record", reason=str(f.get("class")), candidate=c)
     if repo is None:
         return Decision(action="record", reason="host" if f.get("side") == "host" else "no_repository", candidate=c)
+    if f.get("repeat_class") in ("polish", "undecided"):  # FFD-B11: recorded before the count and attribution rules
+        counts, _ = _pattern(c, history, now)
+        return Decision(action="record", reason=str(f["repeat_class"]), candidate=c, counted=counts)
     escape = str(f.get("cause") or "").split(":", 1)[0] == "outcome_escape"  # SIL-B34: the pattern rule alone
     if c.lens == "outcome" and not c.calibrated and not escape:
         return Decision(action="record", reason="uncalibrated", candidate=c)  # SIL-B7
@@ -258,13 +282,12 @@ def _names_failing_thing(f: Mapping[str, Any]) -> bool:
     if f.get("failed") or f.get("criteria") or f.get("errors"):
         return True
     base, _, detail = str(f.get("cause") or "").partition(":")
-    return base in NAMING_CAUSES and bool(detail)
+    return (base in NAMING_CAUSES or base == "infra") and bool(detail)  # `infra:<cause>` names the failed session cause
 
 
 def _judged(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, Any]],
             now: datetime | None) -> Decision:
     """The decision of a friction finding by its judge's answers (SIL-B18, FFD-B10 to FFD-B13, FFD-B16)."""
-    f = c.finding
     if c.confidence is None:
         return Decision(action="record", reason="not_judged", candidate=c)  # SIL-B35
     counts, met = _pattern(c, history, now)
@@ -277,15 +300,14 @@ def _judged(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, A
         share = counts["runs"] / threads if threads else 0.0
         counted: dict[str, int | float] = {**counts, "threads_with": counts["runs"], "threads_final": threads,
                                            "share": share}
-        recovered = f.get("recovered") is True
         enough = threads >= params.value("base_rate.min_threads")
-        if met and majority and not recovered and enough and share < params.value("base_rate.max_share"):
+        if met and majority and enough and share < params.value("base_rate.max_share"):
             return Decision(action="file", reason="pattern_met", candidate=c, repo=repo, counts=counts,
                             counted=counted)
         if c.confidence >= params.value("friction.file_confidence"):
             return Decision(action="file", reason="fault", candidate=c, repo=repo, counted=counted)
         if met and majority:
-            reason = "recovered" if recovered else "base_rate_unknown" if not enough else "base_rate"
+            reason = "base_rate_unknown" if not enough else "base_rate"
             return Decision(action="record", reason=reason, candidate=c, counted=counted)
         reason = "few_answers" if met and len(answers) == 1 else "not_attributed" if met else "below_count"
         return Decision(action="record", reason=reason, candidate=c, counted=counted)
@@ -469,12 +491,26 @@ def _facts(f: Mapping[str, Any]) -> str:
     return f"{_FACT_LABEL[fact]} " + (", ".join(shown) if shown else "not recorded")
 
 
+def _repeat(f: Mapping[str, Any]) -> str:
+    """LFF-B12: the repeat class and each signal word with its number; nothing when the finding holds no class."""
+    cls = f.get("repeat_class")
+    if not (isinstance(cls, str) and _FACT_ID.match(cls)):
+        return ""
+    sig = f.get("signals")
+    words = [f"`{k}` {n}" for k, n in (sig.items() if isinstance(sig, Mapping) else [])
+             if isinstance(k, str) and _FACT_ID.match(k) and isinstance(n, int | float) and not isinstance(n, bool)][:20]
+    return f"repeat class `{cls}`" + (", signals " + ", ".join(words) if words else "")
+
+
 def _figures(ds: Sequence[Decision]) -> list[str]:
     rows = []
     for x in ds:
         f = x.candidate.finding
         unit = _unit(f)
         row = (f"- `{unit}`: " if unit else "- ") + f"count {f.get('count')}, fingerprint `{f.get('fingerprint')}`"
+        repeat = _repeat(f)
+        if repeat:
+            row += "; " + repeat
         facts = _facts(f)
         if facts:
             row += "; " + facts

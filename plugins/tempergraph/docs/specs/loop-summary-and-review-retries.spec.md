@@ -8,9 +8,10 @@ Split from [self-improvement](self-improvement.spec.md) by capability, keeping i
 
 - `caller-provenance.spec.md`: the kinds of caller (PRV-B8, PRV-B11)
 - `central-run-stats.spec.md`: the machine index (CST-B8)
-- `friction-filing-decisions.spec.md`: the reasons a finding is recorded without filing (FFD-B17, FFD-B18)
+- `friction-filing-decisions.spec.md`: the reasons a finding is recorded without filing (FFD-B11, FFD-B17, FFD-B18)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
 - `durability-and-resume.spec.md`: the status row that shows how the loop filed (DUR-B17)
+- `environment-causes.spec.md`: a cause of the environment recorded `local` (ENC-B2)
 - `loop-filing-state.spec.md`: the words `filing` and `filing_source` (LFS-B5, LFS-B6, LFS-B7); the facts a report leaves and the reasons it is withheld (LFS-B16, LFS-B17)
 - `loop-issue-cap.spec.md`: the issue cap an exit files under (ICAP-B2); the creates kept for it wait in the outbox (ICAP-B5, ICAP-B6)
 - `security.spec.md`: what an issue body may hold (SEC-B9)
@@ -77,9 +78,9 @@ WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record
 
 ### SIL-B54 The summary counts the findings held back, by reason
 
-WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record `held_back`, the number of the findings it recorded instead of filing at this exit, counted by the reason of that decision ([FFD-B17, FFD-B18](friction-filing-decisions.spec.md)) and empty when none, in a dry run as in a filing.
+WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record `held_back`, the number of the findings it recorded instead of filing at this exit, counted by the reason of that decision ([FFD-B11, FFD-B17, FFD-B18](friction-filing-decisions.spec.md), [ENC-B2](environment-causes.spec.md)) and empty when none, in a dry run as in a filing.
 
-- GIVEN a child that records two findings `below_count`, one `designed` and one `no_failing_thing` and files one WHEN it ends THEN `loop_summary` has `held_back` with `below_count` 2, `designed` 1 and `no_failing_thing` 1
+- GIVEN a child that records two findings `below_count`, one `polish`, one `undecided`, one `local`, one `designed` and one `no_failing_thing` and files one WHEN it ends THEN `loop_summary` has `held_back` with `below_count` 2, `polish` 1, `undecided` 1, `local` 1, `designed` 1 and `no_failing_thing` 1, and `recorded` counts the finding recorded `polish` with the others
 - GIVEN the same findings in a dry run WHEN the child ends THEN `held_back` is the same and `filed` is 0
 - GIVEN a child that records no finding WHEN it ends THEN `held_back` is empty
 
@@ -172,9 +173,9 @@ WHEN `status` shows the row of a thread whose loop child has ended THE engine CL
 - SIL-AC14 (SIL-B22): A fixture loop child leaves one `loop_summary` record with the counts of findings recorded and filed and at most three kept observations by confidence, each with category, unit and confidence and none with note text
 - SIL-AC16 (SIL-B24): A fixture loop child that finds nothing and whose reviews all end `review_failed` as `usage_limit` leaves a `loop_summary` with `review_failed` holding `usage_limit` and their number, a review that failed and then ended `review_done` on its retry is not counted, and a child with no failed review has an empty `review_failed`
 - SIL-AC17 (SIL-B25, SIL-B26): A fixture loop child on a fake clock whose reviews all return `usage_limit` true with `resets_at` 2 hours ahead starts no retry before that instant, runs each review once more in plan order with `retry` true on every record of a retry, never a third time, and writes its summary after the last retry; with `resets_at` 40 hours ahead or none, from `improve review`, or inline, it starts no wait and no retry
-- SIL-AC63 (SIL-B52): A fixture loop child's one `loop_summary` record holds `filing` and `filing_source`, and `status <thread> --detail` shows the same two words in its `loop` block
+- SIL-AC63 (SIL-B52): A fixture loop child's one `loop_summary` record holds `filing` and `filing_source`, and `status <thread> --detail` shows the same two words in its `loop` block ([DUR-B17](durability-and-resume.spec.md))
 - SIL-AC64 (SIL-B53): A fixture loop child that sent four creates and kept two under a cap of 4 leaves one `loop_summary` with `filed` 4, `capped` 2 and `issue_cap` 4, a child that kept none, or that ran dry, leaves `capped` 0, and `status <thread> --detail` shows both fields in its `loop` block
-- SIL-AC65 (SIL-B54): A fixture loop child that records findings for `below_count`, `designed` and `no_failing_thing` and files one leaves one `loop_summary` whose `held_back` holds each reason with its number, the same child in a dry run leaves the same `held_back`, a child held by autonomy `record` leaves `held_back` with `autonomy_record` and the number of its findings, and a child that records none leaves it empty
+- SIL-AC65 (SIL-B54): A fixture loop child that records findings for `below_count`, `polish`, `undecided`, `local`, `designed` and `no_failing_thing` and files one leaves one `loop_summary` whose `held_back` holds each reason with its number and whose `recorded` counts every finding of the thread, the same child in a dry run leaves the same `held_back`, a child held by autonomy `record` leaves `held_back` with `autonomy_record` and the number of its findings, and a child that records none leaves it empty
 - SIL-AC66 (SIL-B55, SIL-B56): A fixture loop child against a memory code host leaves a `loop_summary` whose `sent` holds each report it sent, in order, with its kind, repository, issue number and link, whose `waiting` is the number of entries in the fixture outbox when it ended and whose `withheld` is the number of reports it withheld, a report counted once for its several findings, and `status <thread> --detail` shows the three in its `loop` block
 - SIL-AC67 (SIL-B57): Two fixture exits that each send one report to another repository leave two `loop_summary` records that each hold `notice` naming the repository, the signed-in account, the verb `improve reports` and the switches `--dry-run`, `loop_dry_run`, `TEMPERGRAPH_AUTONOMY=record` and `TEMPERGRAPH_LOOP=off`, a fixture exit that sends only to the run's own repository or sends nothing leaves none, a run whose repository cannot be read gets the notice, and `status <thread> --detail` shows it in its `loop` block
 - SIL-AC68 (SIL-B58): A fixture loop child with standard input closed, and one whose loop log cannot be written, each send a report to another repository against a memory code host, end with no wait for input, leave the report on the host and leave the thread's exit code as it was

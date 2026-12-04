@@ -983,8 +983,8 @@
           "id": "ts-dis-adrform",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every decision record the discovery step created or changed has every section of the decision rule, filled: a `Current state` whose every sentence cites a path, a link or an id, constraints that name their source, at least two options each with how it works, a rationale that answers every force by its id, risks with what limits them and how they are noticed, and assumptions with what they cost if wrong",
-          "check_method": "Read each `.adr.md` the step created or changed (the changed paths and the hand-off's `Changed documents`): the ten sections `Context`, `Current state`, `Forces`, `Options considered`, `Decision`, `Decision rationale`, `Consequences`, `Risks`, `Assumptions`, `Revisit when` present and not empty in any order; each `Current state` sentence holds a code span, a link or an id unless the section is `Nothing exists yet.`; each `C<n>` force has `Source:`; two or more `###` options, each with `How it works:`; each `C<n>` and `F<n>` id appears in `Decision rationale`; each risk bullet has `Limited by:` and `Noticed by:` unless the section is `None known.`; each `A<n>` assumption has `If wrong:` unless the section is `None.`. Records the step did not touch are not read",
+          "text": "Every decision record the discovery step created, or changed when the base branch does not hold it as accepted (ABH-B9), has every section of the decision rule, filled: a `Current state` whose every sentence cites a path, a link or an id, constraints that name their source, at least two options each with how it works, a rationale that answers every force by its id, risks with what limits them and how they are noticed, and assumptions with what they cost if wrong",
+          "check_method": "Read each `.adr.md` the step created, or changed when the run's base commit does not hold it as accepted (the changed paths and the hand-off's `Changed documents`; a record the base commit holds is accepted unless another record of the base commit says in its `Context` that it replaces it, and an accepted record is read under `ts-dis-adrbody`): the ten sections `Context`, `Current state`, `Forces`, `Options considered`, `Decision`, `Decision rationale`, `Consequences`, `Risks`, `Assumptions`, `Revisit when` present and not empty in any order; each `Current state` sentence holds a code span, a link or an id unless the section is `Nothing exists yet.`; each `C<n>` force has `Source:`; two or more `###` options, each with `How it works:`; each `C<n>` and `F<n>` id appears in `Decision rationale`; each risk bullet has `Limited by:` and `Noticed by:` unless the section is `None known.`; each `A<n>` assumption has `If wrong:` unless the section is `None.`. A record the base commit holds as accepted is read under `ts-dis-adrbody`, not here",
           "source": "interview",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
@@ -994,11 +994,33 @@
           ]
         },
         {
+          "id": "ts-dis-adrbody",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The discovery check fails a change to a decision record that the base branch holds as accepted (ABH-B9) other than the decision rule's pointer line, a rewrite to the form of the decision rule included, with a finding that names the record and says its body is not edited",
+          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: any change other than one added non-blank line directly under the title that holds a path ending `.spec.md` or `.adr.md`, with its set-apart blank lines, fails with a finding that names the record and says its body is not edited",
+          "source": "interview",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-adrpointer",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The discovery check passes a decision record that the base branch holds as accepted (ABH-B9) when the step changed it only by the decision rule's pointer line, one line directly under its title that names a spec or a decision record by its path, whatever form its body has",
+          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: equal as text, or differing by exactly one added non-blank line directly under the title that holds a path ending `.spec.md` or `.adr.md`, with its set-apart blank lines; pass it whatever form its body has",
+          "source": "interview",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
           "id": "ts-dis-adrlead",
           "severity": "warning",
           "verified_by": "check",
-          "text": "A decision record the discovery step created or changed that is over about 10 KB, or whose `Revisit when` names nothing observable, reaches the judge as a lead",
-          "check_method": "Read each `.adr.md` the step created or changed: its size over 10,240 bytes, and a `Revisit when` line with `if needs change`, `when requirements change`, `as needed`, `if necessary` or `when appropriate`; report each as a lead, never a failure",
+          "text": "A decision record the discovery step created, or changed when the base branch does not hold it as accepted (ABH-B9), that is over about 10 KB, or whose `Revisit when` names nothing observable, reaches the judge as a lead",
+          "check_method": "Read each `.adr.md` the step created, or changed when the run's base commit does not hold it as accepted: its size over 10,240 bytes, and a `Revisit when` line with `if needs change`, `when requirements change`, `as needed`, `if necessary` or `when appropriate`; report each as a lead, never a failure",
           "source": "interview",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"

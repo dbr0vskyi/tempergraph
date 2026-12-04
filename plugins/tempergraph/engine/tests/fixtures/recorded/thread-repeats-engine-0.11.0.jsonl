@@ -1,0 +1,363 @@
+{"kind": "run_started", "segment": 0}
+{"kind": "check", "segment": 0, "unit": "u1", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 0, "unit": "u1", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u2.step"}
+{"kind": "check", "segment": 0, "unit": "u2", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 0, "unit": "u2", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u3.step"}
+{"kind": "unit_entered", "segment": 0, "unit": "u3", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 0, "unit": "u3", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u3.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u3", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u3.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u3", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u3", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u3.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u3", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u3.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u3", "item": null, "attempt": 1, "statuses": [{"n": 1, "id": "k1", "status": "MET"}, {"n": 2, "id": "k2", "status": "MET"}, {"n": 3, "id": "k3", "status": "MET"}, {"n": 4, "id": "k4", "status": "MET"}, {"n": 5, "id": "k5", "status": "MET"}, {"n": 6, "id": "k6", "status": "MET"}, {"n": 7, "id": "k7", "status": "MET"}, {"n": 8, "id": "k8", "status": "MET"}, {"n": 9, "id": "k9", "status": "MET"}, {"n": 10, "id": "k10", "status": "N/A"}, {"n": 11, "id": "k11", "status": "N/A"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u3", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u4.step"}
+{"kind": "unit_entered", "segment": 0, "unit": "u4", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i1", "attempt": 1, "session_kind": "step", "session_key": "u4.i1.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i2", "attempt": 1, "session_kind": "step", "session_key": "u4.i2.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i3", "attempt": 1, "session_kind": "step", "session_key": "u4.i3.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i3", "attempt": 1, "session_kind": "step", "session_key": "u4.i3.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i1", "attempt": 1, "session_kind": "step", "session_key": "u4.i1.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i2", "attempt": 1, "session_kind": "step", "session_key": "u4.i2.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i3", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i1", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i2", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i3", "attempt": 1, "session_kind": "judge", "session_key": "u4.i3.1.judge"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i2", "attempt": 1, "session_kind": "judge", "session_key": "u4.i2.1.judge"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i1", "attempt": 1, "session_kind": "judge", "session_key": "u4.i1.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i3", "attempt": 1, "session_kind": "judge", "session_key": "u4.i3.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i3", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i1", "attempt": 1, "session_kind": "judge", "session_key": "u4.i1.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i1", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i2", "attempt": 1, "session_kind": "judge", "session_key": "u4.i2.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i2", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "PARTIAL"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": ["k12"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i1", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i3", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i2", "verdict": "RETRY", "token": "RETRY", "route_target": "u4.step"}
+{"kind": "budget", "segment": 0, "unit": "u4", "item": null, "counter": "retries", "cause": "blockers", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i2", "attempt": 2, "session_kind": "retry", "session_key": "u4.i2.2.retry"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i2", "attempt": 2, "session_kind": "retry", "session_key": "u4.i2.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i2", "attempt": 2, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i2", "attempt": 2, "session_kind": "judge", "session_key": "u4.i2.2.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i2", "attempt": 2, "session_kind": "judge", "session_key": "u4.i2.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i2", "attempt": 2, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i2", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i4", "attempt": 1, "session_kind": "step", "session_key": "u4.i4.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i5", "attempt": 1, "session_kind": "step", "session_key": "u4.i5.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i6", "attempt": 1, "session_kind": "step", "session_key": "u4.i6.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i5", "attempt": 1, "session_kind": "step", "session_key": "u4.i5.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i6", "attempt": 1, "session_kind": "step", "session_key": "u4.i6.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i4", "attempt": 1, "session_kind": "step", "session_key": "u4.i4.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i4", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i5", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i6", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i4", "attempt": 1, "session_kind": "judge", "session_key": "u4.i4.1.judge"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i5", "attempt": 1, "session_kind": "judge", "session_key": "u4.i5.1.judge"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i6", "attempt": 1, "session_kind": "judge", "session_key": "u4.i6.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i6", "attempt": 1, "session_kind": "judge", "session_key": "u4.i6.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i6", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i4", "attempt": 1, "session_kind": "judge", "session_key": "u4.i4.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i4", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i5", "attempt": 1, "session_kind": "judge", "session_key": "u4.i5.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i5", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i4", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i5", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i6", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i7", "attempt": 1, "session_kind": "step", "session_key": "u4.i7.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i8", "attempt": 1, "session_kind": "step", "session_key": "u4.i8.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i9", "attempt": 1, "session_kind": "step", "session_key": "u4.i9.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i7", "attempt": 1, "session_kind": "step", "session_key": "u4.i7.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i9", "attempt": 1, "session_kind": "step", "session_key": "u4.i9.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i8", "attempt": 1, "session_kind": "step", "session_key": "u4.i8.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i7", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i9", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i8", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i9", "attempt": 1, "session_kind": "judge", "session_key": "u4.i9.1.judge"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i7", "attempt": 1, "session_kind": "judge", "session_key": "u4.i7.1.judge"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i8", "attempt": 1, "session_kind": "judge", "session_key": "u4.i8.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i9", "attempt": 1, "session_kind": "judge", "session_key": "u4.i9.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i9", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i7", "attempt": 1, "session_kind": "judge", "session_key": "u4.i7.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i7", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i8", "attempt": 1, "session_kind": "judge", "session_key": "u4.i8.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i8", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i7", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i9", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i8", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i10", "attempt": 1, "session_kind": "step", "session_key": "u4.i10.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i11", "attempt": 1, "session_kind": "step", "session_key": "u4.i11.1.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i12", "attempt": 1, "session_kind": "step", "session_key": "u4.i12.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i12", "attempt": 1, "session_kind": "step", "session_key": "u4.i12.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i11", "attempt": 1, "session_kind": "step", "session_key": "u4.i11.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i10", "attempt": 1, "session_kind": "step", "session_key": "u4.i10.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i12", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i10", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i12", "attempt": 1, "session_kind": "judge", "session_key": "u4.i12.1.judge"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i10", "attempt": 1, "session_kind": "judge", "session_key": "u4.i10.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i12", "attempt": 1, "session_kind": "judge", "session_key": "u4.i12.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i12", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i10", "attempt": 1, "session_kind": "judge", "session_key": "u4.i10.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i10", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i10", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i11", "verdict": "RETRY", "token": "RETRY", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i12", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "budget", "segment": 0, "unit": "u4", "item": null, "counter": "retries", "cause": "output_contract", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i11", "attempt": 2, "session_kind": "retry", "session_key": "u4.i11.2.retry"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i11", "attempt": 2, "session_kind": "retry", "session_key": "u4.i11.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i11", "attempt": 2, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i11", "attempt": 2, "session_kind": "judge", "session_key": "u4.i11.2.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i11", "attempt": 2, "session_kind": "judge", "session_key": "u4.i11.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i11", "attempt": 2, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i11", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i13", "attempt": 1, "session_kind": "step", "session_key": "u4.i13.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i13", "attempt": 1, "session_kind": "step", "session_key": "u4.i13.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u4", "item": "i13", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u4", "item": "i13", "attempt": 1, "session_kind": "judge", "session_key": "u4.i13.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u4", "item": "i13", "attempt": 1, "session_kind": "judge", "session_key": "u4.i13.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u4", "item": "i13", "attempt": 1, "statuses": [{"n": 1, "id": "k12", "status": "MET"}, {"n": 2, "id": "k13", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": "i13", "verdict": "PROCEED", "token": "NEXT", "route_target": "u4.step"}
+{"kind": "gate", "segment": 0, "unit": "u4", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u5.step"}
+{"kind": "check", "segment": 0, "unit": "u5", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 0, "unit": "u5", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u6.step"}
+{"kind": "check", "segment": 0, "unit": "u6", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 0, "unit": "u6", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u7.step"}
+{"kind": "unit_entered", "segment": 0, "unit": "u7", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 0, "unit": "u7", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u7.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u7", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u7.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u7", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u7", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u7.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u7", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u7.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u7", "item": null, "attempt": 1, "statuses": [{"n": 1, "id": "k14", "status": "MET"}, {"n": 2, "id": "k15", "status": "MET"}, {"n": 3, "id": "k16", "status": "MET"}, {"n": 4, "id": "k17", "status": "MET"}, {"n": 5, "id": "k18", "status": "MET"}, {"n": 6, "id": "k19", "status": "MET"}, {"n": 7, "id": "k20", "status": "MET"}, {"n": 8, "id": "k21", "status": "MET"}, {"n": 9, "id": "k22", "status": "MET"}, {"n": 10, "id": "k23", "status": "MET"}, {"n": 11, "id": "k24", "status": "MET"}, {"n": 12, "id": "k25", "status": "MET"}, {"n": 13, "id": "k26", "status": "MET"}, {"n": 14, "id": "k27", "status": "MET"}, {"n": 15, "id": "k28", "status": "N/A"}, {"n": 16, "id": "k29", "status": "N/A"}, {"n": 17, "id": "k30", "status": "MET"}, {"n": 18, "id": "k31", "status": "MET"}, {"n": 19, "id": "k32", "status": "MET"}, {"n": 20, "id": "k33", "status": "MET"}, {"n": 21, "id": "k34", "status": "N/A"}, {"n": 22, "id": "k35", "status": "N/A"}, {"n": 23, "id": "k36", "status": "MET"}, {"n": 24, "id": "k37", "status": "MET"}, {"n": 25, "id": "k38", "status": "N/A"}, {"n": 26, "id": "k39", "status": "N/A"}, {"n": 27, "id": "k40", "status": "N/A"}, {"n": 28, "id": "k41", "status": "N/A"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u7", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u8.step"}
+{"kind": "unit_entered", "segment": 0, "unit": "u8", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 0, "unit": "u8", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u8.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u8", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u8.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u8", "item": null, "attempt": null, "result": "FAIL", "environmental": false, "failed": ["k42"]}
+{"kind": "gate", "segment": 0, "unit": "u8", "item": null, "verdict": "RETRY", "token": "RETRY", "route_target": "u8.step"}
+{"kind": "budget", "segment": 0, "unit": "u8", "item": null, "counter": "retries", "cause": "check_fail", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u8", "item": null, "attempt": 2, "session_kind": "retry", "session_key": "u8.2.retry"}
+{"kind": "agent_run", "segment": 0, "unit": "u8", "item": null, "attempt": 2, "session_kind": "retry", "session_key": "u8.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u8", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u8", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u8.2.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u8", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u8.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u8", "item": null, "attempt": 2, "statuses": [{"n": 1, "id": "k43", "status": "MET"}, {"n": 2, "id": "k44", "status": "MET"}, {"n": 3, "id": "k45", "status": "N/A"}, {"n": 4, "id": "k42", "status": "MET"}, {"n": 5, "id": "k46", "status": "MET"}, {"n": 6, "id": "k47", "status": "MET"}, {"n": 7, "id": "k48", "status": "MET"}, {"n": 8, "id": "k49", "status": "MET"}, {"n": 9, "id": "k50", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u8", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u9.step"}
+{"kind": "check", "segment": 0, "unit": "u9", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 0, "unit": "u9", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u10.step"}
+{"kind": "unit_entered", "segment": 0, "unit": "u10", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 0, "unit": "u10", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u10.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u10", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u10.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u10", "item": null, "attempt": null, "result": "FAIL", "environmental": false, "failed": ["k51"]}
+{"kind": "gate", "segment": 0, "unit": "u10", "item": null, "verdict": "RETRY", "token": "RETRY", "route_target": "u10.step"}
+{"kind": "budget", "segment": 0, "unit": "u10", "item": null, "counter": "retries", "cause": "check_fail", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u10", "item": null, "attempt": 2, "session_kind": "retry", "session_key": "u10.2.retry"}
+{"kind": "agent_run", "segment": 0, "unit": "u10", "item": null, "attempt": 2, "session_kind": "retry", "session_key": "u10.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "attempt_start", "segment": 0, "unit": "u10", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u10.2.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u10", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u10.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u10", "item": null, "attempt": 2, "statuses": [{"n": 1, "id": "k52", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u10", "item": null, "verdict": "BACK", "token": "BACK", "route_target": "u8.step"}
+{"kind": "budget", "segment": 0, "unit": "u10", "item": null, "counter": "loops:u8", "cause": "upstream_confirmed", "used": 1, "limit": 1}
+{"kind": "unit_entered", "segment": 0, "unit": "u8", "entered_from": "back:u10", "visit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u8", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u8.3.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u8", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u8.3.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u8", "item": null, "attempt": null, "result": "MAYBE", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u8", "item": null, "attempt": 3, "session_kind": "judge", "session_key": "u8.3.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u8", "item": null, "attempt": 3, "session_kind": "judge", "session_key": "u8.3.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u8", "item": null, "attempt": 3, "statuses": [{"n": 1, "id": "k43", "status": "MET"}, {"n": 2, "id": "k44", "status": "MET"}, {"n": 3, "id": "k45", "status": "N/A"}, {"n": 4, "id": "k42", "status": "MET"}, {"n": 5, "id": "k46", "status": "MET"}, {"n": 6, "id": "k47", "status": "MET"}, {"n": 7, "id": "k48", "status": "MET"}, {"n": 8, "id": "k49", "status": "MET"}, {"n": 9, "id": "k50", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u8", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u9.step"}
+{"kind": "check", "segment": 0, "unit": "u9", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 0, "unit": "u9", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u10.step"}
+{"kind": "unit_entered", "segment": 0, "unit": "u10", "entered_from": "proceed", "visit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u10", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u10.3.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u10", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u10.3.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u10", "item": null, "attempt": null, "result": "FAIL", "environmental": false, "failed": ["k53"]}
+{"kind": "gate", "segment": 0, "unit": "u10", "item": null, "verdict": "RETRY", "token": "RETRY", "route_target": "u10.step"}
+{"kind": "budget", "segment": 0, "unit": "u10", "item": null, "counter": "retries", "cause": "check_fail", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u10", "item": null, "attempt": 4, "session_kind": "retry", "session_key": "u10.4.retry"}
+{"kind": "agent_run", "segment": 0, "unit": "u10", "item": null, "attempt": 4, "session_kind": "retry", "session_key": "u10.4.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u10", "item": null, "attempt": null, "result": "MAYBE", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u10", "item": null, "attempt": 4, "session_kind": "judge", "session_key": "u10.4.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u10", "item": null, "attempt": 4, "session_kind": "judge", "session_key": "u10.4.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u10", "item": null, "attempt": 4, "statuses": [{"n": 1, "id": "k54", "status": "MET"}, {"n": 2, "id": "k55", "status": "MET"}, {"n": 3, "id": "k51", "status": "MET"}, {"n": 4, "id": "k56", "status": "MET"}, {"n": 5, "id": "k57", "status": "MET"}, {"n": 6, "id": "k58", "status": "MET"}, {"n": 7, "id": "k53", "status": "MET"}, {"n": 8, "id": "k59", "status": "MET"}, {"n": 9, "id": "k60", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u10", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u11.step"}
+{"kind": "unit_entered", "segment": 0, "unit": "u11", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 0, "unit": "u11", "item": "i14", "attempt": 1, "session_kind": "step", "session_key": "u11.i14.1.step"}
+{"kind": "agent_run", "segment": 0, "unit": "u11", "item": "i14", "attempt": 1, "session_kind": "step", "session_key": "u11.i14.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u11", "item": "i14", "attempt": 1, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u11", "item": "i14", "attempt": 1, "session_kind": "judge", "session_key": "u11.i14.1.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u11", "item": "i14", "attempt": 1, "session_kind": "judge", "session_key": "u11.i14.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u11", "item": "i14", "attempt": 1, "statuses": [{"n": 1, "id": "k61", "status": "MET"}, {"n": 2, "id": "k62", "status": "MET"}, {"n": 3, "id": "k63", "status": "MET"}, {"n": 4, "id": "k64", "status": "MET"}, {"n": 5, "id": "k65", "status": "MET"}, {"n": 6, "id": "k66", "status": "PARTIAL"}, {"n": 7, "id": "k67", "status": "MET"}], "blockers": ["k66"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u11", "item": "i14", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 0, "unit": "u11", "item": null, "counter": "retries", "cause": "blockers", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u11", "item": "i14", "attempt": 2, "session_kind": "retry", "session_key": "u11.i14.2.retry"}
+{"kind": "agent_run", "segment": 0, "unit": "u11", "item": "i14", "attempt": 2, "session_kind": "retry", "session_key": "u11.i14.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u11", "item": "i14", "attempt": 2, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 0, "unit": "u11", "item": "i14", "attempt": 2, "session_kind": "judge", "session_key": "u11.i14.2.judge"}
+{"kind": "agent_run", "segment": 0, "unit": "u11", "item": "i14", "attempt": 2, "session_kind": "judge", "session_key": "u11.i14.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 0, "unit": "u11", "item": "i14", "attempt": 2, "statuses": [{"n": 1, "id": "k61", "status": "MET"}, {"n": 2, "id": "k62", "status": "MET"}, {"n": 3, "id": "k63", "status": "MET"}, {"n": 4, "id": "k64", "status": "MET"}, {"n": 5, "id": "k65", "status": "MET"}, {"n": 6, "id": "k66", "status": "PARTIAL"}, {"n": 7, "id": "k67", "status": "MET"}], "blockers": ["k66"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 0, "unit": "u11", "item": "i14", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 0, "unit": "u11", "item": null, "counter": "retries", "cause": "blockers", "used": 2, "limit": 2}
+{"kind": "attempt_start", "segment": 0, "unit": "u11", "item": "i14", "attempt": 3, "session_kind": "retry", "session_key": "u11.i14.3.retry"}
+{"kind": "agent_run", "segment": 0, "unit": "u11", "item": "i14", "attempt": 3, "session_kind": "retry", "session_key": "u11.i14.3.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 0, "unit": "u11", "item": "i14", "attempt": 3, "result": "FAIL", "environmental": false, "failed": ["k61"]}
+{"kind": "gate", "segment": 0, "unit": "u11", "item": "i14", "verdict": "RETRY", "token": "ESCALATE", "route_target": "u11.human"}
+{"kind": "pause", "segment": 0, "unit": "u11", "item": "i14", "pause_kind": "budget", "reason": "retry_budget"}
+{"kind": "run_exit", "segment": 0, "exit_code": 3, "reason": "budget"}
+{"kind": "run_started", "segment": 1}
+{"kind": "attempt_start", "segment": 1, "unit": "u11", "item": "i14", "attempt": 4, "session_kind": "retry", "session_key": "u11.i14.4.retry"}
+{"kind": "agent_run", "segment": 1, "unit": "u11", "item": "i14", "attempt": 4, "session_kind": "retry", "session_key": "u11.i14.4.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 1, "unit": "u11", "item": "i14", "attempt": 4, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 1, "unit": "u11", "item": "i14", "attempt": 4, "session_kind": "judge", "session_key": "u11.i14.4.judge"}
+{"kind": "agent_run", "segment": 1, "unit": "u11", "item": "i14", "attempt": 4, "session_kind": "judge", "session_key": "u11.i14.4.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 1, "unit": "u11", "item": "i14", "attempt": 4, "statuses": [{"n": 1, "id": "k61", "status": "MET"}, {"n": 2, "id": "k62", "status": "MET"}, {"n": 3, "id": "k63", "status": "MET"}, {"n": 4, "id": "k64", "status": "N/A"}, {"n": 5, "id": "k65", "status": "MET"}, {"n": 6, "id": "k66", "status": "MET"}, {"n": 7, "id": "k67", "status": "PARTIAL"}], "blockers": ["k67"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 1, "unit": "u11", "item": "i14", "verdict": "ESCALATE", "token": "ESCALATE", "route_target": "u11.human"}
+{"kind": "pause", "segment": 1, "unit": "u11", "item": "i14", "pause_kind": "escalation", "reason": "no_change"}
+{"kind": "run_exit", "segment": 1, "exit_code": 3, "reason": "escalation"}
+{"kind": "run_started", "segment": 2}
+{"kind": "attempt_start", "segment": 2, "unit": "u11", "item": "i15", "attempt": 1, "session_kind": "step", "session_key": "u11.i15.1.step"}
+{"kind": "agent_run", "segment": 2, "unit": "u11", "item": "i15", "attempt": 1, "session_kind": "step", "session_key": "u11.i15.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 2, "unit": "u11", "item": "i15", "attempt": 1, "result": "FAIL", "environmental": false, "failed": ["k61"]}
+{"kind": "gate", "segment": 2, "unit": "u11", "item": "i15", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 2, "unit": "u11", "item": null, "counter": "retries", "cause": "check_fail", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 2, "unit": "u11", "item": "i15", "attempt": 2, "session_kind": "retry", "session_key": "u11.i15.2.retry"}
+{"kind": "agent_run", "segment": 2, "unit": "u11", "item": "i15", "attempt": 2, "session_kind": "retry", "session_key": "u11.i15.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 2, "unit": "u11", "item": "i15", "attempt": 2, "result": "FAIL", "environmental": false, "failed": ["k61"]}
+{"kind": "gate", "segment": 2, "unit": "u11", "item": "i15", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 2, "unit": "u11", "item": null, "counter": "retries", "cause": "check_fail", "used": 2, "limit": 2}
+{"kind": "attempt_start", "segment": 2, "unit": "u11", "item": "i15", "attempt": 3, "session_kind": "retry", "session_key": "u11.i15.3.retry"}
+{"kind": "agent_run", "segment": 2, "unit": "u11", "item": "i15", "attempt": 3, "session_kind": "retry", "session_key": "u11.i15.3.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "gate", "segment": 2, "unit": "u11", "item": "i15", "verdict": "ESCALATE", "token": "ESCALATE", "route_target": "u11.human"}
+{"kind": "pause", "segment": 2, "unit": "u11", "item": "i15", "pause_kind": "escalation", "reason": "blocked"}
+{"kind": "run_exit", "segment": 2, "exit_code": 3, "reason": "escalation"}
+{"kind": "run_started", "segment": 3}
+{"kind": "attempt_start", "segment": 3, "unit": "u11", "item": "i15", "attempt": 4, "session_kind": "retry", "session_key": "u11.i15.4.retry"}
+{"kind": "agent_run", "segment": 3, "unit": "u11", "item": "i15", "attempt": 4, "session_kind": "retry", "session_key": "u11.i15.4.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 3, "unit": "u11", "item": "i15", "attempt": 4, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 3, "unit": "u11", "item": "i15", "attempt": 4, "session_kind": "judge", "session_key": "u11.i15.4.judge"}
+{"kind": "agent_run", "segment": 3, "unit": "u11", "item": "i15", "attempt": 4, "session_kind": "judge", "session_key": "u11.i15.4.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 3, "unit": "u11", "item": "i15", "attempt": 4, "statuses": [{"n": 1, "id": "k61", "status": "MET"}, {"n": 2, "id": "k62", "status": "MET"}, {"n": 3, "id": "k63", "status": "MET"}, {"n": 4, "id": "k64", "status": "MET"}, {"n": 5, "id": "k65", "status": "MET"}, {"n": 6, "id": "k66", "status": "MET"}, {"n": 7, "id": "k67", "status": "PARTIAL"}], "blockers": ["k67"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 3, "unit": "u11", "item": "i15", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 3, "unit": "u11", "item": null, "counter": "retries", "cause": "blockers", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 3, "unit": "u11", "item": "i15", "attempt": 5, "session_kind": "retry", "session_key": "u11.i15.5.retry"}
+{"kind": "agent_run", "segment": 3, "unit": "u11", "item": "i15", "attempt": 5, "session_kind": "retry", "session_key": "u11.i15.5.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 3, "unit": "u11", "item": "i15", "attempt": 5, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 3, "unit": "u11", "item": "i15", "attempt": 5, "session_kind": "judge", "session_key": "u11.i15.5.judge"}
+{"kind": "agent_run", "segment": 3, "unit": "u11", "item": "i15", "attempt": 5, "session_kind": "judge", "session_key": "u11.i15.5.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 3, "unit": "u11", "item": "i15", "attempt": 5, "statuses": [{"n": 1, "id": "k61", "status": "MET"}, {"n": 2, "id": "k62", "status": "MET"}, {"n": 3, "id": "k63", "status": "MET"}, {"n": 4, "id": "k64", "status": "MET"}, {"n": 5, "id": "k65", "status": "MET"}, {"n": 6, "id": "k66", "status": "MET"}, {"n": 7, "id": "k67", "status": "PARTIAL"}], "blockers": ["k67"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 3, "unit": "u11", "item": "i15", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 3, "unit": "u11", "item": null, "counter": "retries", "cause": "blockers", "used": 2, "limit": 2}
+{"kind": "attempt_start", "segment": 3, "unit": "u11", "item": "i15", "attempt": 6, "session_kind": "retry", "session_key": "u11.i15.6.retry"}
+{"kind": "agent_run", "segment": 3, "unit": "u11", "item": "i15", "attempt": 6, "session_kind": "retry", "session_key": "u11.i15.6.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "gate", "segment": 3, "unit": "u11", "item": "i15", "verdict": "ESCALATE", "token": "ESCALATE", "route_target": "u11.human"}
+{"kind": "pause", "segment": 3, "unit": "u11", "item": "i15", "pause_kind": "escalation", "reason": "blocked"}
+{"kind": "run_exit", "segment": 3, "exit_code": 3, "reason": "escalation"}
+{"kind": "run_started", "segment": 4}
+{"kind": "attempt_start", "segment": 4, "unit": "u11", "item": "i16", "attempt": 1, "session_kind": "step", "session_key": "u11.i16.1.step"}
+{"kind": "agent_run", "segment": 4, "unit": "u11", "item": "i16", "attempt": 1, "session_kind": "step", "session_key": "u11.i16.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 4, "unit": "u11", "item": "i16", "attempt": 1, "result": "FAIL", "environmental": false, "failed": ["k64"]}
+{"kind": "gate", "segment": 4, "unit": "u11", "item": "i16", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 4, "unit": "u11", "item": null, "counter": "retries", "cause": "check_fail", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 4, "unit": "u11", "item": "i16", "attempt": 2, "session_kind": "retry", "session_key": "u11.i16.2.retry"}
+{"kind": "agent_run", "segment": 4, "unit": "u11", "item": "i16", "attempt": 2, "session_kind": "retry", "session_key": "u11.i16.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 4, "unit": "u11", "item": "i16", "attempt": 2, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 4, "unit": "u11", "item": "i16", "attempt": 2, "session_kind": "judge", "session_key": "u11.i16.2.judge"}
+{"kind": "agent_run", "segment": 4, "unit": "u11", "item": "i16", "attempt": 2, "session_kind": "judge", "session_key": "u11.i16.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 4, "unit": "u11", "item": "i16", "attempt": 2, "statuses": [{"n": 1, "id": "k61", "status": "MET"}, {"n": 2, "id": "k62", "status": "MET"}, {"n": 3, "id": "k63", "status": "MET"}, {"n": 4, "id": "k64", "status": "MET"}, {"n": 5, "id": "k65", "status": "MET"}, {"n": 6, "id": "k66", "status": "MET"}, {"n": 7, "id": "k67", "status": "PARTIAL"}], "blockers": ["k67"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 4, "unit": "u11", "item": "i16", "verdict": "RETRY", "token": "RETRY", "route_target": "u11.step"}
+{"kind": "budget", "segment": 4, "unit": "u11", "item": null, "counter": "retries", "cause": "blockers", "used": 2, "limit": 2}
+{"kind": "attempt_start", "segment": 4, "unit": "u11", "item": "i16", "attempt": 3, "session_kind": "retry", "session_key": "u11.i16.3.retry"}
+{"kind": "agent_run", "segment": 4, "unit": "u11", "item": "i16", "attempt": 3, "session_kind": "retry", "session_key": "u11.i16.3.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 4, "unit": "u11", "item": "i16", "attempt": 3, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 4, "unit": "u11", "item": "i16", "attempt": 3, "session_kind": "judge", "session_key": "u11.i16.3.judge"}
+{"kind": "agent_run", "segment": 4, "unit": "u11", "item": "i16", "attempt": 3, "session_kind": "judge", "session_key": "u11.i16.3.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 4, "unit": "u11", "item": "i16", "attempt": 3, "statuses": [{"n": 1, "id": "k61", "status": "MET"}, {"n": 2, "id": "k62", "status": "MET"}, {"n": 3, "id": "k63", "status": "MET"}, {"n": 4, "id": "k64", "status": "MET"}, {"n": 5, "id": "k65", "status": "MET"}, {"n": 6, "id": "k66", "status": "MET"}, {"n": 7, "id": "k67", "status": "PARTIAL"}], "blockers": ["k67"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 4, "unit": "u11", "item": "i16", "verdict": "ESCALATE", "token": "ESCALATE", "route_target": "u11.human"}
+{"kind": "pause", "segment": 4, "unit": "u11", "item": "i16", "pause_kind": "escalation", "reason": "no_change"}
+{"kind": "run_exit", "segment": 4, "exit_code": 3, "reason": "escalation"}
+{"kind": "run_started", "segment": 5}
+{"kind": "unit_entered", "segment": 5, "unit": "u12", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 5, "unit": "u12", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u12.1.step"}
+{"kind": "agent_run", "segment": 5, "unit": "u12", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u12.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 5, "unit": "u12", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 5, "unit": "u12", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u12.1.judge"}
+{"kind": "agent_run", "segment": 5, "unit": "u12", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u12.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 5, "unit": "u12", "item": null, "attempt": 1, "statuses": [{"n": 1, "id": "k68", "status": "MET"}, {"n": 2, "id": "k69", "status": "MET"}, {"n": 3, "id": "k70", "status": "MET"}, {"n": 4, "id": "k71", "status": "MET"}, {"n": 5, "id": "k72", "status": "N/A"}, {"n": 6, "id": "k73", "status": "MET"}, {"n": 7, "id": "k74", "status": "MET"}, {"n": 8, "id": "k75", "status": "MET"}, {"n": 9, "id": "k76", "status": "MET"}, {"n": 10, "id": "k77", "status": "MET"}, {"n": 11, "id": "k78", "status": "MET"}, {"n": 12, "id": "k79", "status": "MET"}, {"n": 13, "id": "k80", "status": "MET"}, {"n": 14, "id": "k81", "status": "MET"}, {"n": 15, "id": "k82", "status": "MET"}, {"n": 16, "id": "k83", "status": "N/A"}, {"n": 17, "id": "k84", "status": "N/A"}, {"n": 18, "id": "k85", "status": "N/A"}, {"n": 19, "id": "k86", "status": "N/A"}, {"n": 20, "id": "k87", "status": "N/A"}, {"n": 21, "id": "k88", "status": "N/A"}, {"n": 22, "id": "k89", "status": "MET"}, {"n": 23, "id": "k90", "status": "MET"}, {"n": 24, "id": "k91", "status": "N/A"}, {"n": 25, "id": "k92", "status": "N/A"}, {"n": 26, "id": "k93", "status": "N/A"}, {"n": 27, "id": "k94", "status": "MET"}, {"n": 28, "id": "k95", "status": "MET"}, {"n": 29, "id": "k96", "status": "N/A"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 5, "unit": "u12", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u13.step"}
+{"kind": "check", "segment": 5, "unit": "u13", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 5, "unit": "u13", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u14.step"}
+{"kind": "check", "segment": 5, "unit": "u14", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 5, "unit": "u14", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u15.step"}
+{"kind": "unit_entered", "segment": 5, "unit": "u15", "entered_from": "proceed", "visit": 1}
+{"kind": "attempt_start", "segment": 5, "unit": "u15", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u15.1.step"}
+{"kind": "agent_run", "segment": 5, "unit": "u15", "item": null, "attempt": 1, "session_kind": "step", "session_key": "u15.1.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 5, "unit": "u15", "item": null, "attempt": null, "result": "FAIL", "environmental": false, "failed": ["k97"]}
+{"kind": "gate", "segment": 5, "unit": "u15", "item": null, "verdict": "RETRY", "token": "RETRY", "route_target": "u15.step"}
+{"kind": "budget", "segment": 5, "unit": "u15", "item": null, "counter": "retries", "cause": "check_fail", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 5, "unit": "u15", "item": null, "attempt": 2, "session_kind": "retry", "session_key": "u15.2.retry"}
+{"kind": "agent_run", "segment": 5, "unit": "u15", "item": null, "attempt": 2, "session_kind": "retry", "session_key": "u15.2.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 5, "unit": "u15", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 5, "unit": "u15", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u15.2.judge"}
+{"kind": "agent_run", "segment": 5, "unit": "u15", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u15.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 5, "unit": "u15", "item": null, "attempt": 2, "statuses": [{"n": 1, "id": "k97", "status": "MET"}, {"n": 2, "id": "k98", "status": "MET"}, {"n": 3, "id": "k99", "status": "MET"}, {"n": 4, "id": "k100", "status": "MET"}, {"n": 5, "id": "k101", "status": "UNMET"}], "blockers": ["k101"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 5, "unit": "u15", "item": null, "verdict": "BACK", "token": "BACK", "route_target": "u12.step"}
+{"kind": "budget", "segment": 5, "unit": "u15", "item": null, "counter": "loops:u12", "cause": "defect_in", "used": 1, "limit": 1}
+{"kind": "unit_entered", "segment": 5, "unit": "u12", "entered_from": "back:u15", "visit": 2}
+{"kind": "attempt_start", "segment": 5, "unit": "u12", "item": null, "attempt": 2, "session_kind": "step", "session_key": "u12.2.step"}
+{"kind": "agent_run", "segment": 5, "unit": "u12", "item": null, "attempt": 2, "session_kind": "step", "session_key": "u12.2.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 5, "unit": "u12", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 5, "unit": "u12", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u12.2.judge"}
+{"kind": "agent_run", "segment": 5, "unit": "u12", "item": null, "attempt": 2, "session_kind": "judge", "session_key": "u12.2.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 5, "unit": "u12", "item": null, "attempt": 2, "statuses": [{"n": 1, "id": "k68", "status": "MET"}, {"n": 2, "id": "k69", "status": "MET"}, {"n": 3, "id": "k70", "status": "MET"}, {"n": 4, "id": "k71", "status": "MET"}, {"n": 5, "id": "k72", "status": "N/A"}, {"n": 6, "id": "k73", "status": "MET"}, {"n": 7, "id": "k74", "status": "MET"}, {"n": 8, "id": "k75", "status": "MET"}, {"n": 9, "id": "k76", "status": "MET"}, {"n": 10, "id": "k77", "status": "MET"}, {"n": 11, "id": "k78", "status": "MET"}, {"n": 12, "id": "k79", "status": "MET"}, {"n": 13, "id": "k80", "status": "MET"}, {"n": 14, "id": "k81", "status": "MET"}, {"n": 15, "id": "k82", "status": "MET"}, {"n": 16, "id": "k83", "status": "N/A"}, {"n": 17, "id": "k84", "status": "N/A"}, {"n": 18, "id": "k85", "status": "N/A"}, {"n": 19, "id": "k86", "status": "N/A"}, {"n": 20, "id": "k87", "status": "N/A"}, {"n": 21, "id": "k88", "status": "N/A"}, {"n": 22, "id": "k89", "status": "MET"}, {"n": 23, "id": "k90", "status": "N/A"}, {"n": 24, "id": "k91", "status": "N/A"}, {"n": 25, "id": "k92", "status": "N/A"}, {"n": 26, "id": "k93", "status": "N/A"}, {"n": 27, "id": "k94", "status": "MET"}, {"n": 28, "id": "k95", "status": "MET"}, {"n": 29, "id": "k96", "status": "N/A"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 5, "unit": "u12", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u13.step"}
+{"kind": "check", "segment": 5, "unit": "u13", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 5, "unit": "u13", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u14.step"}
+{"kind": "check", "segment": 5, "unit": "u14", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 5, "unit": "u14", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u15.step"}
+{"kind": "unit_entered", "segment": 5, "unit": "u15", "entered_from": "proceed", "visit": 2}
+{"kind": "attempt_start", "segment": 5, "unit": "u15", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u15.3.step"}
+{"kind": "agent_run", "segment": 5, "unit": "u15", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u15.3.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 5, "unit": "u15", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 5, "unit": "u15", "item": null, "attempt": 3, "session_kind": "judge", "session_key": "u15.3.judge"}
+{"kind": "agent_run", "segment": 5, "unit": "u15", "item": null, "attempt": 3, "session_kind": "judge", "session_key": "u15.3.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 5, "unit": "u15", "item": null, "attempt": 3, "statuses": [{"n": 1, "id": "k97", "status": "MET"}, {"n": 2, "id": "k98", "status": "MET"}, {"n": 3, "id": "k99", "status": "MET"}, {"n": 4, "id": "k100", "status": "MET"}, {"n": 5, "id": "k101", "status": "UNMET"}], "blockers": ["k101"], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 5, "unit": "u15", "item": null, "verdict": "BACK", "token": "ESCALATE", "route_target": "u15.human"}
+{"kind": "pause", "segment": 5, "unit": "u15", "item": null, "pause_kind": "budget", "reason": "loop_budget"}
+{"kind": "run_exit", "segment": 5, "exit_code": 3, "reason": "budget"}
+{"kind": "run_started", "segment": 6}
+{"kind": "unit_entered", "segment": 6, "unit": "u12", "entered_from": "back:u15", "visit": 3}
+{"kind": "attempt_start", "segment": 6, "unit": "u12", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u12.3.step"}
+{"kind": "agent_run", "segment": 6, "unit": "u12", "item": null, "attempt": 3, "session_kind": "step", "session_key": "u12.3.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 6, "unit": "u12", "item": null, "attempt": null, "result": "FAIL", "environmental": true, "failed": ["k70", "k74"], "reason": "command_killed"}
+{"kind": "gate", "segment": 6, "unit": "u12", "item": null, "verdict": "ESCALATE", "token": "ESCALATE", "route_target": "u12.human"}
+{"kind": "pause", "segment": 6, "unit": "u12", "item": null, "pause_kind": "escalation", "reason": "command_killed"}
+{"kind": "run_exit", "segment": 6, "exit_code": 3, "reason": "escalation"}
+{"kind": "run_started", "segment": 7}
+{"kind": "budget", "segment": 7, "unit": "u12", "item": null, "counter": "command_killed", "cause": "command_killed", "used": 1, "limit": 2}
+{"kind": "check", "segment": 7, "unit": "u12", "item": null, "attempt": null, "result": "FAIL", "environmental": false, "failed": ["k74"]}
+{"kind": "gate", "segment": 7, "unit": "u12", "item": null, "verdict": "RETRY", "token": "RETRY", "route_target": "u12.step"}
+{"kind": "budget", "segment": 7, "unit": "u12", "item": null, "counter": "retries", "cause": "check_fail", "used": 1, "limit": 2}
+{"kind": "attempt_start", "segment": 7, "unit": "u12", "item": null, "attempt": 4, "session_kind": "retry", "session_key": "u12.4.retry"}
+{"kind": "agent_run", "segment": 7, "unit": "u12", "item": null, "attempt": 4, "session_kind": "retry", "session_key": "u12.4.retry", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 7, "unit": "u12", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 7, "unit": "u12", "item": null, "attempt": 4, "session_kind": "judge", "session_key": "u12.4.judge"}
+{"kind": "agent_run", "segment": 7, "unit": "u12", "item": null, "attempt": 4, "session_kind": "judge", "session_key": "u12.4.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 7, "unit": "u12", "item": null, "attempt": 4, "statuses": [{"n": 1, "id": "k68", "status": "MET"}, {"n": 2, "id": "k69", "status": "MET"}, {"n": 3, "id": "k70", "status": "MET"}, {"n": 4, "id": "k71", "status": "MET"}, {"n": 5, "id": "k72", "status": "N/A"}, {"n": 6, "id": "k73", "status": "MET"}, {"n": 7, "id": "k74", "status": "MET"}, {"n": 8, "id": "k75", "status": "MET"}, {"n": 9, "id": "k76", "status": "MET"}, {"n": 10, "id": "k77", "status": "MET"}, {"n": 11, "id": "k78", "status": "MET"}, {"n": 12, "id": "k79", "status": "MET"}, {"n": 13, "id": "k80", "status": "MET"}, {"n": 14, "id": "k81", "status": "MET"}, {"n": 15, "id": "k82", "status": "MET"}, {"n": 16, "id": "k83", "status": "N/A"}, {"n": 17, "id": "k84", "status": "N/A"}, {"n": 18, "id": "k85", "status": "N/A"}, {"n": 19, "id": "k86", "status": "N/A"}, {"n": 20, "id": "k87", "status": "N/A"}, {"n": 21, "id": "k88", "status": "N/A"}, {"n": 22, "id": "k89", "status": "MET"}, {"n": 23, "id": "k90", "status": "N/A"}, {"n": 24, "id": "k91", "status": "N/A"}, {"n": 25, "id": "k92", "status": "N/A"}, {"n": 26, "id": "k93", "status": "N/A"}, {"n": 27, "id": "k94", "status": "MET"}, {"n": 28, "id": "k95", "status": "MET"}, {"n": 29, "id": "k96", "status": "N/A"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 7, "unit": "u12", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u13.step"}
+{"kind": "check", "segment": 7, "unit": "u13", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 7, "unit": "u13", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u14.step"}
+{"kind": "check", "segment": 7, "unit": "u14", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "gate", "segment": 7, "unit": "u14", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u15.step"}
+{"kind": "unit_entered", "segment": 7, "unit": "u15", "entered_from": "proceed", "visit": 3}
+{"kind": "attempt_start", "segment": 7, "unit": "u15", "item": null, "attempt": 4, "session_kind": "step", "session_key": "u15.4.step"}
+{"kind": "agent_run", "segment": 7, "unit": "u15", "item": null, "attempt": 4, "session_kind": "step", "session_key": "u15.4.step", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "check", "segment": 7, "unit": "u15", "item": null, "attempt": null, "result": "PASS", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 7, "unit": "u15", "item": null, "attempt": 4, "session_kind": "judge", "session_key": "u15.4.judge"}
+{"kind": "agent_run", "segment": 7, "unit": "u15", "item": null, "attempt": 4, "session_kind": "judge", "session_key": "u15.4.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 7, "unit": "u15", "item": null, "attempt": 4, "statuses": [{"n": 1, "id": "k97", "status": "MET"}, {"n": 2, "id": "k98", "status": "MET"}, {"n": 3, "id": "k99", "status": "MET"}, {"n": 4, "id": "k100", "status": "MET"}, {"n": 5, "id": "k101", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 7, "unit": "u15", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "u16.step"}
+{"kind": "unit_entered", "segment": 7, "unit": "u16", "entered_from": "proceed", "visit": 1}
+{"kind": "check", "segment": 7, "unit": "u16", "item": null, "attempt": null, "result": "MAYBE", "environmental": false, "failed": []}
+{"kind": "attempt_start", "segment": 7, "unit": "u16", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u16.1.judge"}
+{"kind": "agent_run", "segment": 7, "unit": "u16", "item": null, "attempt": 1, "session_kind": "judge", "session_key": "u16.1.judge", "ok": true, "timed_out": false, "stalled": false, "usage_limit": false, "infra_cause": null, "error_kind": null}
+{"kind": "judgement", "segment": 7, "unit": "u16", "item": null, "attempt": 1, "statuses": [{"n": 1, "id": "k102", "status": "MET"}, {"n": 2, "id": "k103", "status": "MET"}, {"n": 3, "id": "k104", "status": "MET"}, {"n": 4, "id": "k105", "status": "MET"}, {"n": 5, "id": "k106", "status": "N/A"}, {"n": 6, "id": "k107", "status": "N/A"}, {"n": 7, "id": "k108", "status": "MET"}, {"n": 8, "id": "k109", "status": "MET"}, {"n": 9, "id": "k110", "status": "MET"}, {"n": 10, "id": "k111", "status": "PARTIAL"}, {"n": 11, "id": "k112", "status": "MET"}, {"n": 12, "id": "k113", "status": "MET"}], "blockers": [], "gap": false, "guard": "clean"}
+{"kind": "gate", "segment": 7, "unit": "u16", "item": null, "verdict": "PROCEED", "token": "PROCEED", "route_target": "finalizer"}
+{"kind": "run_exit", "segment": 7, "exit_code": 0, "reason": "pushed"}

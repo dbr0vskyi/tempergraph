@@ -179,6 +179,14 @@ WHEN the run report counts judges against steps, or the run detail document list
 - GIVEN a run with one re-read WHEN the run report is built THEN the re-read's cost is in the judges' figure and not in the steps'
 - GIVEN an attempt whose judge was re-read WHEN the run detail document is built THEN the attempt's judge sessions list the judge session and the re-read, and its step sessions list neither
 
+### JDG-B25 The judgement record holds the marks of its blockers
+
+WHEN a `judgement` record is written THE engine SHALL put in it `marks`, an object from the criterion id of each blocker (its number when it has none) to the marks the judge gave that blocker as JDG-B13 and JDG-B15 read them, `defect_in` as the earlier output named and `no_change` and `unread` as true, only the marks given, an empty object when none was given, and no text.
+
+- GIVEN a judgement that blocks on `c1` with `unread` true and on `c2` with `defect_in` naming the earlier output `a` WHEN its record is written THEN `marks` holds `c1` with `unread` true and `c2` with `defect_in` `a`
+- GIVEN a judgement that blocks on `c1` and gives no mark WHEN its record is written THEN `marks` is an empty object
+- GIVEN an attempt whose judge was re-read WHEN its record is written THEN `marks` holds the marks of the re-read's judgement
+
 ## Acceptance criteria
 
 - JDG-AC1 (JDG-B8, JDG-B10, JDG-B13): Every derivation rule has a test with a scripted judge answer
@@ -196,3 +204,4 @@ WHEN the run report counts judges against steps, or the run detail document list
 - JDG-AC13 (JDG-B19, JDG-B20): A fixture whose second answer grades a blocker UNMET is derived from that answer alone as RETRY, and a fixture whose second answer marks its `gap`, and one whose second answer marks a PARTIAL blocker, each run two judge sessions and no third and are derived as ESCALATE and as RETRY
 - JDG-AC14 (JDG-B21): A fixture whose re-read times out, one whose re-read calls a tool outside the judge's view set and one whose re-read has no parsable block after its re-ask each give ESCALATE with confidence 0.0 and source `engine_placeholder`, never PROCEED, though the first judgement marked only a PARTIAL blocker
 - JDG-AC15 (JDG-B22, JDG-B23, JDG-B24): In a fixture run with a re-read, the log holds a `judge_reread` session with an `agent_run` record of its own whose usage is in the run's cost, the attempt's `judgement` record holds `reread` with the marked criteria and an attempt with no re-read holds none, and the run report and the run detail document count the re-read with the judge's sessions
+- JDG-AC16 (JDG-B25): A fixture judge that blocks on one criterion with `unread` true and on another with `defect_in` naming an earlier output leaves a `judgement` record whose `marks` holds each mark on its criterion, one that gives no mark leaves an empty `marks`, and one whose judge was re-read leaves the marks of the re-read's judgement

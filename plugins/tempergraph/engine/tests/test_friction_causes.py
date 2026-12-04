@@ -81,7 +81,7 @@ def test_frc_ac1_a_trip_back_is_a_finding_of_the_gate_that_sent_the_run_back(rep
     assert go(repo, ex, chain()).exit_code is ExitCode.FINISHED
     (f,) = of(repo, "trip_back")
     assert f["cause"] == "trip_back:draft" and f["unit"] == "review" and f["count"] == 4
-    assert (f["class"], f["side"]) == ("designed", "workflow")
+    assert (f["class"], f["side"]) == ("fault", "workflow") and f["repeat_class"] == "avoidable"
     assert_fault_remedy(f, ("gate criterion", "check"))  # AC 8
 
 
@@ -102,7 +102,7 @@ def test_frc_ac1_an_attempt_cap_before_any_session_leaves_count_zero(repo: Path)
     assert [c.kind for c in ex.calls].count("judge") == 3  # every scripted session ran: none after the trip back
     (f,) = of(repo, "trip_back")
     assert f["cause"] == "trip_back:draft" and f["unit"] == "review" and f["count"] == 0
-    assert (f["class"], f["side"]) == ("designed", "workflow")
+    assert (f["class"], f["side"]) == ("fault", "workflow") and f["repeat_class"] == "avoidable"
 
 
 # ---- FRC-B19: a judge block the gate answered by sending the run back
@@ -114,12 +114,14 @@ def blocked(repo: Path) -> list[dict[str, Any]]:
     return of(repo, "judge_blocked:c-review")
 
 
-def test_frc_ac19_a_judge_block_then_a_trip_back_is_designed(repo: Path) -> None:  # FRC-AC19, AC 2
+def test_frc_ac19_a_judge_block_then_a_trip_back_is_a_fault_with_defect_elsewhere(repo: Path) -> None:
+    # FRC-AC19, AC 2
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
                  judges=[judge(), judge(BACK), judge(), judge()])
     assert go(repo, ex, chain()).exit_code is ExitCode.FINISHED
     (f,) = blocked(repo)
-    assert f["unit"] == "review" and f["count"] == 1 and f["class"] == "designed"
+    assert f["unit"] == "review" and f["count"] == 1 and f["class"] == "fault"
+    assert f["signals"] == {"defect_elsewhere": 1}
 
 
 def test_frc_ac19_a_judge_block_then_a_retry_is_a_fault(repo: Path) -> None:  # FRC-AC19, AC 2
@@ -141,7 +143,7 @@ def test_frc_ac19_one_block_not_answered_by_a_trip_back_makes_the_finding_a_faul
 def test_frc_ac19_a_judge_block_with_no_gate_record_after_it_is_a_fault() -> None:  # FRC-AC19, AC 2
     recs = [{"kind": "judgement", "unit": "review", "item": None, "blockers": ["c-review"]}]
     (f,) = causes.derive(recs)
-    assert f["cause"] == "judge_blocked:c-review" and f["class"] == "fault"
+    assert f["cause"] == "judge_blocked:c-review" and f.get("class", "fault") == "fault"
 
 
 def test_frc_ac19_each_item_of_a_map_unit_is_paired_with_the_gate_of_its_own_item() -> None:  # FRC-AC19, AC 2
@@ -152,10 +154,11 @@ def test_frc_ac19_each_item_of_a_map_unit_is_paired_with_the_gate_of_its_own_ite
         {"kind": "gate", "unit": "review", "item": "i1", "verdict": "BACK", "token": "BACK", "route_target": "draft"},
     ]
     (f,) = [x for x in causes.derive(recs) if x["cause"] == "judge_blocked:c-review"]
-    assert f["count"] == 2 and f["class"] == "fault"
+    assert f["count"] == 2 and f.get("class", "fault") == "fault"
     only_sent_back = [r for r in recs if r.get("item") != "i2"]
     (g,) = [x for x in causes.derive(only_sent_back) if x["cause"] == "judge_blocked:c-review"]
-    assert g["class"] == "designed"
+    assert g.get("class", "fault") == "fault"  # a judge block is a fault, whatever its gate did
+    assert g["signals"] == {"defect_elsewhere": 1}
 
 
 def test_frc_ac19_a_gate_record_that_does_not_answer_the_judgement_makes_the_finding_a_fault() -> None:  # FRC-AC19, AC 2
@@ -166,29 +169,46 @@ def test_frc_ac19_a_gate_record_that_does_not_answer_the_judgement_makes_the_fin
     for between in ({"kind": "gate", "unit": "review", "item": None, "verdict": None, "token": "ESCALATE"},
                     {"kind": "gate", "unit": "review", "item": None, "verdict": "UNMET", "token": "RETRY"}):
         (f,) = [x for x in causes.derive([judged, between, back]) if x["cause"] == "judge_blocked:c-review"]
-        assert f["count"] == 1 and f["class"] == "fault", between
+        assert f["count"] == 1 and f.get("class", "fault") == "fault", between
+        assert "defect_elsewhere" not in f["signals"], between
     other_item = {"kind": "gate", "unit": "review", "item": "i9", "verdict": "BACK", "token": "BACK",
                   "route_target": "draft"}
     (g,) = [x for x in causes.derive([judged, other_item]) if x["cause"] == "judge_blocked:c-review"]
-    assert g["class"] == "fault"  # the gate of another item answers nothing
+    assert g.get("class", "fault") == "fault"  # the gate of another item answers nothing
+    assert "defect_elsewhere" not in g["signals"]
     (h,) = [x for x in causes.derive([judged, back]) if x["cause"] == "judge_blocked:c-review"]
-    assert h["class"] == "designed"
+    assert h.get("class", "fault") == "fault" and h["signals"] == {"defect_elsewhere": 1}
 
 
 # ---- FRC-B20: a spent loop budget
 
-def test_frc_ac20_a_spent_loop_budget_is_designed_and_a_spent_retry_budget_is_a_fault(repo: Path) -> None:
+def test_frc_ac20_a_spent_loop_budget_and_a_spent_retry_budget_are_faults(repo: Path) -> None:
     # FRC-AC20, AC 2
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW],
                  judges=[judge(), judge(BACK), judge(), judge(BACK)])
     assert go(repo, ex, chain(loop_budget=1)).exit_code is ExitCode.PAUSED
     (f,) = of(repo, "loop_budget_spent")
-    assert f["unit"] == "review" and f["count"] == 1 and f["class"] == "designed"
-    assert f["remedy"].startswith("Recorded only")
+    assert f["unit"] == "review" and f["count"] == 1 and f["class"] == "fault"
+    assert f["signals"] == {"defect_elsewhere": 1}
+    assert not f["remedy"].startswith("Recorded only")
+    assert_fault_remedy(f, ("gate criterion", "check"))
     failed = SessionResult(ok=False, error_kind="model", usage=Usage())
     assert go(repo, standin("claude", steps=[failed] * 3), task="T-2").exit_code is not ExitCode.FINISHED
     assert of(repo, "retries_spent", "T-2") and not of(repo, "loop_budget_spent", "T-2")
     assert {f["class"] for f in of(repo, "retries_spent", "T-2")} == {"fault"}
+
+
+def test_frc_ac20_a_spent_loop_budget_leaves_no_retries_spent_at_no_unit(repo: Path) -> None:  # FRC-AC20
+    """The exit of a run that paused for its spent loop budget names that budget once, at the gate's unit: no second
+    finding says the retry budget was spent, at a unit or at none."""
+    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
+    assert go(repo, ex, chain(loop_budget=1)).exit_code is ExitCode.PAUSED
+    assert exit_record(repo)["reason"] == "budget"
+    assert [f["unit"] for f in of(repo, "loop_budget_spent")] == ["review"]
+    assert not of(repo, "retries_spent"), of(repo, "retries_spent")
+    failed = SessionResult(ok=False, error_kind="model", usage=Usage())
+    assert go(repo, standin("claude", steps=[failed] * 3), task="T-2").exit_code is not ExitCode.FINISHED
+    assert "" in {f["unit"] for f in of(repo, "retries_spent", "T-2")}  # the retry budget's exit keeps its finding
 
 
 # ---- FRC-B2: a stop at the attempt cap
