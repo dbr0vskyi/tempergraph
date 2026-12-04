@@ -2,19 +2,19 @@
 
 ## Context
 
-The improvement loop files what it finds as issues. The written rules treated a report as something to hold back: ids and numbers only, no free text, a cap of 3 new issues a day. The owner decided otherwise on 2026-12-02: "without findings for engine it will not progress/be improved, it should be enabled by default; with option to disable or enable with confirmation/review. let agents to report, especially if it is orchestrator on top of tempergraph [...] we need to do it right, not to force users disable it or being afraid of it." On 2026-12-03 he added, in his words: the identifiers stay ("keep everywhere"); a report may carry "both", ids and a cause sentence; "do not set cap."; "notice every time, non blocking always"; a repeat is filed "if retry was caused by something we could fix to avoid next time" and not when it "forced step to polish the work"; a cause of the machine is filed when "potentially fixable" and left out when "completely locally"; the first line is the "shorter line".
+The improvement loop files what it finds as issues. The written rules held a report back: ids and numbers only, a cap of 3 new issues a day. The owner decided otherwise on 2026-12-02: "without findings for engine it will not progress/be improved, it should be enabled by default; with option to disable or enable with confirmation/review. let agents to report, especially if it is orchestrator on top of tempergraph [...] we need to do it right, not to force users disable it or being afraid of it." On 2026-12-03 he added, in his words: the identifiers stay ("keep everywhere"); a report may carry "both", ids and a cause sentence; "do not set cap."; "notice every time, non blocking always"; a repeat is filed "if retry was caused by something we could fix to avoid next time" and not when it "forced step to polish the work"; a cause of the machine is filed when "potentially fixable" and left out when "completely locally"; the first line is the "shorter line"; filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data".
 
 This record replaces [`one-loop-issue-per-cause-read-from-the-label-list`](one-loop-issue-per-cause-read-from-the-label-list.adr.md) whole: it is the record on the same subject, how a loop report is filed and what it carries. Its rules are restated under Decision; its options and reasons stay in it. Two records on other subjects stay as accepted. [`improvement-data-is-a-requirement-on-the-run-store`](improvement-data-is-a-requirement-on-the-run-store.adr.md) decides where the loop's data is kept, and its metadata-only rule is for the rows of that store ([IMD-B20](../specs/improvement-data.spec.md)). [`own-observability-first-export-deferred`](own-observability-first-export-deferred.adr.md) decides what ships first, and its words on metadata rows are an assumption about sink rows. A loop report is neither kind of row.
 
 ## Current state
 
 - With nothing set, engine- and executor-side findings are filed to the engine's repository and workflow-side findings to the package's declared one ([SIL-B18](../specs/self-improvement.spec.md)).
-- A body holds the thread and the machine id ([ISS-B11](../specs/loop-issues.spec.md)) and the operating system (ISS-B8); its run-log excerpt holds no free text (ISS-B10); an issue body holds only names, counts, hashes and words from fixed lists ([SEC-B9](../specs/security.spec.md)).
-- `infra` and `host` causes are recorded and not filed (SIL-B11, SIL-B46). A trip back, the judge block before it and a spent loop budget are `designed` and never filed ([FRC-B1, FRC-B19, FRC-B20](../specs/friction-causes.spec.md); [FFD-B18](../specs/friction-filing-decisions.spec.md)); a check failure its retry repaired does not file by the count (FFD-B11, FFD-B15).
-- New issues are capped at 3 a day by default ([ICAP-B1, ICAP-B2](../specs/loop-issue-cap.spec.md)).
-- Every text of the loop names its writer on its first line ([LIT-B1](../specs/loop-issue-text.spec.md)).
-- An exit that sent reports to another repository gives a notice that never blocks a send, an exit or a run; `improve reports` lists them ([SIL-B57, SIL-B58, SIL-B60](../specs/loop-summary-and-review-retries.spec.md)).
-- No setting holds a report for confirmation, and no check withholds one before sending ([issue 367](https://github.com/dbr0vskyi/tempergraph/issues/367), [issue 368](https://github.com/dbr0vskyi/tempergraph/issues/368)).
+- A body holds the thread and the machine id ([ISS-B11](../specs/loop-issues.spec.md)) and the operating system (ISS-B8); its run-log excerpt holds no free text (ISS-B10); an issue body holds only names, counts, hashes and words from fixed lists (SEC-B9).
+- `infra` and `host` causes are recorded and not filed (SIL-B11, SIL-B46). A trip back, the judge block before it and a spent loop budget are `designed` and never filed (FRC-B1, FRC-B19, FRC-B20; FFD-B18); a check failure its retry repaired does not file by the count (FFD-B11, FFD-B15).
+- New issues are capped at 3 a day by default (ICAP-B1, ICAP-B2).
+- Every text of the loop names its writer on its first line (LIT-B1).
+- An exit that sent reports to another repository gives a notice that never blocks a send, an exit or a run; `improve reports` lists them (SIL-B57, SIL-B58, SIL-B60).
+- No setting holds a report for confirmation, and no check withholds one before sending ([issue 367](https://github.com/dbr0vskyi/tempergraph/issues/367), #368).
 
 ## Forces
 
@@ -36,8 +36,8 @@ Against: breaks C1.
 
 ### B. On by default, ids and numbers only, capped
 
-How it works: the earlier rules with the default turned on: no free text, digests in place of identifiers outside the run's repository, 3 new issues a day.
-For: F2, F4. Against: F1, the first live reports were graded weak or vague for lack of the cause and the item; F3 is met by hiding faults behind a cap.
+How it works: the earlier rules with the default on: no free text, digests for identifiers outside the run's repository, 3 new issues a day.
+For: F2, F4. Against: F1, the first live reports were graded weak or vague for lack of the cause; F3 is met by hiding faults behind a cap.
 
 ### C. On by default, a published form behind a gate, every report visible (chosen)
 
@@ -53,15 +53,15 @@ Against: F5; where the hook does not run, nothing holds C2.
 
 We will take option C. The improvement loop reports what it finds upstream by default, from every project and for every caller, agents and orchestrating sessions included; what makes that default safe is the published form of a report, a gate in the loop's own flow that fails closed, and the visibility of every report, not consent.
 
-1. Modes. Reporting is `on` (the default), `review` (each report waits until a person or an agent confirms it) or `off`. An agent may report and may confirm.
+1. Modes. Reporting is `on` (the default), `review` (each report waits until a person or an agent confirms it) or `off`. An agent may report and may confirm. The default does not wait for a graded sample.
 2. Cap. No daily cap limits new issues by default; a cap stays a setting.
 3. Form. A report carries ids, enums, numbers and versions, and the machine id, the thread id and the kernel string, wherever it is filed. It may carry one cause sentence.
-4. Gate. The sanitising step is a gate in the loop's own flow, not a shell hook. A report is checked with no model before it is sent, queued or kept as a draft; the cause sentence passes a deny-scan; a hit, an error or rules that cannot be read withhold the report. A judge after the check may only withhold.
+4. Gate. The sanitising step is a gate in the loop's own flow, not a shell hook. A report is checked with no model before it is sent, queued or kept as a draft; the cause sentence passes a deny-scan for home paths, user and host names, e-mail, token shapes and mentions; a hit, an error or rules that cannot be read withhold the report. A judge after the check may only withhold.
 5. Visibility. The notice that a report is filed from the user's own account is shown at every upstream report and never blocks.
 6. What is filed. A repeat with a cause that can be avoided is filed; one that only made a step polish its own work is not. A cause of the environment is filed when it can be fixed in the engine, the workflow or the repository, and recorded only when it is local to one machine. Trips back and spent loop budgets follow the same rule. What the records and the judge cannot tell is not filed.
 7. First line. Every issue and comment of the loop begins "Written by tempergraph's improvement loop (unconfirmed)." or "Written by tempergraph's improvement loop (confirmed).".
 
-Restated unchanged from the replaced record: a loop issue is keyed by its cause without the unit, so the findings of one cause make one issue or one comment that lists every unit; the loop's issues are read from the label list and matched on the machine; a body and a comment are built from the run log through fixed record keys, and a value of such a key that holds a space or a slash is left out (ISS-B7 to ISS-B10). Changed in it: the cause sentence of point 3 is the one field of free text.
+Restated unchanged from the replaced record: a loop issue is keyed by its cause without the unit: the key holds the side, the workflow and the cause; a finding goes to the open issue that holds its fingerprint line, else to the one that holds its cause line; the findings of one cause in one filing make one issue or one comment that lists every unit; the loop's issues are read from the label list and matched on the machine, once per repository and state in a filing; a body and a "seen again" comment carry the sections Environment, Run, Steps to reproduce and Run log, built from the run log through fixed record keys; any other value is left out, and a value of such a key that holds a space or a slash is left out (ISS-B7 to ISS-B10). Changed in it: the cause sentence of point 3 is the one field of free text.
 
 ## Decision rationale
 
@@ -76,7 +76,7 @@ Restated unchanged from the replaced record: a loop issue is keyed by its cause 
 
 ## Consequences
 
-- The specs follow, each with the request that builds it: the form and the modes (SIL-B18, ISS-B8, ISS-B11); the check and the sentence (SEC-B8, SEC-B9, ISS-B10); what is filed (SIL-B11, FFD-B11, FFD-B15, FFD-B18, FRC-B1, FRC-B19, FRC-B20); the cap (ICAP-B1, ICAP-B2); the first line (LIT-B1).
+- The behaviours under Current state and SEC-B8 follow, each with the request that builds it.
 - A user's code-host account is the author of reports the user did not write one by one.
 - A thread id a user chose is public in a report.
 - The engine's tracker receives reports from machines the maintainers do not know.
