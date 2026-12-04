@@ -2,6 +2,17 @@
 
 Research note in the form of `plugins/temperspec-tgraph/rules/research.rule.md`. Written 2026-12-04 for the owner's request: "We should also verify if our steps, judges can use sub agents - it's crucial for speed of work and quality especially for such node as discovery in temperspec and judges overall."
 
+## Decided 2026-12-04
+
+The owner accepted the recommendations of this note on 2026-12-04, with one condition: nothing specific to one workflow is built into the engine. The engine gets the generic capability, stated in workflow-neutral terms and proven with an engine fixture that names no workflow; a workflow package applies it (record `the-engine-names-no-workflow`; `engine-workflow-boundary.spec.md`, EWB-B2, EWB-B6, EWB-B7; the engine suite scans the engine's source for the names packages declare).
+
+| Id | Decision | Request |
+|---|---|---|
+| D1 | A unit that declares delegation on an executor that offers neither a native nor an engine-provided form is refused before spend; it never runs alone in silence | `e1-delegation-capability` (criterion 5) |
+| D2 | Build order: first the per-requirement reading before a gate, as a concurrent map a package declares (Example (one workflow): before the code gate, `q6-requirement-reading-before-code-gate`); then the capability in the executor interface (`e1`) and the engine-provided form (`e2`); then the first in-session use (Example (one workflow): the readers of one long reading-then-writing step, `e3-discovery-readers`) | `q6`, `e1`, `e2`, `e3` |
+
+How to read the rest: the contract, the guarantees, the conformance cases and the requests R1 and R2 are engine-level and name no workflow and no executor's tool. The findings F2, F10 and F11, the two "smallest first step" paragraphs and R3 are "Example (one workflow)": evidence and package-side use, never engine text.
+
 Paths are relative to the repository root unless they start with `/`. `engine/` stands for `plugins/tempergraph/engine/src/tempergraph/`, `specs/` for `plugins/tempergraph/docs/specs/`.
 
 ## Problem statement
@@ -90,7 +101,7 @@ So the capability is already executor-neutral in name. There is no capability fl
 - Sequential map (`phase`), sub-workflows, contests and councils. A council puts one question to several member sessions and a chair or a tally combines them; its output still goes "to the gate's one independent judge" (`specs/council-unit.spec.md:5`). A council is a kind of step, not a panel of judges.
 - A gate has one judge session (plus its re-ask and re-read, `run/nodes.py:1993-2042`). There is no map of judges, no per-criterion judge and no join of verdicts.
 
-#### F10 Discovery: what the records say `confirmed`
+#### F10 Example (one workflow): a long reading-then-writing step, what the records say `confirmed`
 
 64 first-attempt discovery sessions on this machine (model tier medium, effort max):
 
@@ -112,7 +123,7 @@ The `read_gap` map before it: 10 items a run (2 to 18), each 0.5 min and 0.2 USD
 
 Two things follow from the numbers, not from a trial: two thirds of the session is reading that ends in a 320k-token context, and every later writing call re-reads that context (35 calls at 375k is about 13 M of the 23.4 M cache-read tokens).
 
-#### F11 Judges: what the records say `confirmed`
+#### F11 Example (one workflow): judges, what the records say `confirmed`
 
 | Judge (first attempt) | Sessions | Wall time, median | Cost, median | Turns | Read calls |
 |---|---|---|---|---|---|
@@ -177,8 +188,8 @@ Every executor can run one declared command. Only one has a native form with evi
 1. **Today, on the registered executor only:** a step can use native sub-agents (F1); a judge cannot, by GRD-B2 (F4). That is a fact about one adapter. The engine has no executor-neutral statement of what delegation is or what it guarantees (F14).
 2. **The capability belongs at the executor interface, in workflow terms.** A unit declares that it delegates; the engine guarantees the same things whichever executor runs it; an executor's native sub-agents are one implementation, admitted only when a conformance case shows they meet the guarantees; where they do not, or where there are none, the engine supplies the capability itself (F14, F15).
 3. **The engine can supply it for every executor** with parts it already has: a ticket command in the shape of the check preview for fan-out decided inside the session, and maps for fan-out known before the session (F9, F14).
-4. **Discovery's cost is a context problem before it is a speed problem** (F10), so its delegation must keep the bulk of the reading out of the writing session's context.
-5. **For judges the open gain is depth for each requirement, not time** (F11), and it can be had without any session of a judge starting a child.
+4. **For a step that reads much and then writes, cost is a context problem before it is a speed problem**, so its delegation must keep the bulk of the reading out of the writing session's context. Example (one workflow): F10.
+5. **For judges the open gain is depth for each requirement, not time**, and it can be had without any session of a judge starting a child. Example (one workflow): F11.
 
 ### The contract (proposed, design not binding)
 
@@ -237,18 +248,18 @@ A native form that passes some cases and not others is not used; the engine form
 
 | | What it is | Speed and quality | Cost | Risks against the engine's rules |
 |---|---|---|---|---|
-| **A. In-session, native** | The executor's own sub-agents, admitted by the conformance cases | Lowest overhead for a child; fan-out shaped by what the session finds. For discovery, inferred: reading time 16.7 min to perhaps 6 to 8, and after-write cache reads down by more than half if the parent starts writing below about 100k tokens | A child repeats a short prompt (about 2k tokens with a declared kind on the probed executor) | Per-executor behaviour: several results, a time limit that stops applying, low token counts (F6, F7). A child's work is inside the parent's stream. Not on every executor. The model chooses the fan-out, so attempts differ more |
+| **A. In-session, native** | The executor's own sub-agents, admitted by the conformance cases | Lowest overhead for a child; fan-out shaped by what the session finds. Example (one workflow), for the step of F10, inferred: reading time 16.7 min to perhaps 6 to 8, and after-write cache reads down by more than half if the parent starts writing below about 100k tokens | A child repeats a short prompt (about 2k tokens with a declared kind on the probed executor) | Per-executor behaviour: several results, a time limit that stops applying, low token counts (F6, F7). A child's work is inside the parent's stream. Not on every executor. The model chooses the fan-out, so attempts differ more |
 | **B. In-session, engine-provided (polyfill a)** | The ticket command; children are engine sessions | The same shape of work on every executor; every child reviewable and budgeted on its own | A full session start for each child (a reading session here costs 0.2 USD) | A second verb an engine session may call; time limits of the calling tool; children are read-only until worktrees are joined in |
-| **C. Engine maps (polyfill b)** | Items known before the session; for a gate, a judged fan-out | Depth for each requirement by construction; deterministic fan-out | As B for each item; grouping keeps it bounded | Needs the list before the session; discovery's writing is not independent (its procedure merges criteria into one rule and checks each spec against the specs it links), so its writing is not split |
+| **C. Engine maps (polyfill b)** | Items known before the session; for a gate, a judged fan-out | Depth for each requirement by construction; deterministic fan-out | As B for each item; grouping keeps it bounded | Needs the list before the session; writing whose parts depend on each other is not split. Example (one workflow): the step of F10 merges criteria into one rule and checks each document against those it links |
 | **D. One contract over all three** | The unit declares delegation; the engine picks A or B; C where the parts are known | Each case gets its fitting form; the workflow is written once | As chosen | The contract and its conformance cases must exist before A is trusted |
 
 A judge session that starts children itself is not an option in any form: it breaks GRD-B2, and a brief written by the judge cannot be inspected before it runs. The judged fan-out of C gives judges the same gain.
 
 **Recommendation: D.** State the contract at the executor interface; build the engine form first, because it is the one every executor has and the one whose records are already first-class; admit a native form per executor when its conformance cases pass, starting with the registered executor, where most of the evidence exists.
 
-**Smallest first step for discovery.** The engine's ticket command with read-only children (request 2), then `discovery` declares one reader kind and hands each gap's confirming reads to readers, keeping the findings (request 3). A before-and-after trial on the same tasks decides whether it stays, and a second trial with the native form on the same executor shows what the native form saves.
+**Example (one workflow): smallest first in-session use.** Package-side (`e3-discovery-readers`). The engine's ticket command with read-only children (request 2), then `discovery` declares one reader kind and hands each gap's confirming reads to readers, keeping the findings (request 3). A before-and-after trial on the same tasks decides whether it stays, and a second trial with the native form on the same executor shows what the native form saves.
 
-**Smallest first step for the code judge's per-requirement cross-check.** A read-only concurrent map before the code gate, in the shape of the reading map that exists: one item for each requirement group (the behaviours of one spec the change concerns, the plan's rows, the task's criteria), each returning one findings value, with the code judge briefed on the findings as claims to verify. It needs no engine change and no executor ability. The judged fan-out is the general form to state once the map has shown what an item should hold.
+**Example (one workflow): smallest first step for a per-requirement cross-check before a gate.** Package-side (`q6-requirement-reading-before-code-gate`). A read-only concurrent map before the code gate, in the shape of the reading map that exists: one item for each requirement group (the behaviours of one spec the change concerns, the plan's rows, the task's criteria), each returning one findings value, with the code judge briefed on the findings as claims to verify. It needs no engine change and no executor ability. The judged fan-out is the general form to state once the map has shown what an item should hold.
 
 ## Draft requests
 
@@ -276,7 +287,9 @@ Must not break: GRD-B2 (no judge session starts a child), CON-B11 and EWB-B2 (no
 
 Must not break: the caller rule (an engine session calls no mutating verb but the granted ones, `specs/caller-provenance.spec.md:143`), the one launch site (EXI-B23), CHK-B17 (the check preview and its limit), GRD-B1 to GRD-B13 for judge-shaped readers, MAP-B11, the workspace rules for writers (a writing child needs a tree of its own).
 
-### R3 (temperspec) First uses: discovery's exploration and a judgement for each requirement
+### R3 (package; Example (one workflow)) First uses: one step's exploration and a judgement for each requirement
+
+Split on 2026-12-04: points 3 and 4 are request `q6-requirement-reading-before-code-gate`, points 1, 2 and 5 are `e3-discovery-readers`.
 
 1. The discovery step hands the confirming reads of each gap to read-only child workers and writes from their findings; a behaviour still rests only on a claim confirmed in the file it names, with path and lines.
 2. On the same tasks, discovery's wall time, cost and context at its first write are lower than before (medians on this machine: 25.6 min, 6.1 USD, 320k tokens) and its gate's first-attempt pass rate is not; the trial's figures are recorded for each implementation that ran.
@@ -288,7 +301,7 @@ Must not break: PRL-B6 (reading sessions only read), the discovery check and jud
 
 ## Open questions
 
-- For the owner: whether a unit may declare delegation as optional (run alone and say so) on an executor with neither implementation. This note recommends refusing.
+- Answered (D1, 2026-12-04): a unit may not declare delegation as optional; on an executor with neither implementation the run is refused before spend.
 - For the owner: whether a judged fan-out may relax "a gate has one judge session" in the engine's general form, and whether readers on a cheaper tier are acceptable for the per-requirement reading.
 - Whether the engine form's children may write in a first version (worktrees and a join for each attempt), or stay read-only until a use needs it.
 - Whether a gateway route keeps the wrapped executor's native delegation; no route was probed.

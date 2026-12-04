@@ -2,6 +2,8 @@
 
 Draft of 2026-12-04, for the owner's direction of the same day on how deterministic checks and judges should be designed. This file holds the evidence; the rules drawn from it are in `gate-design-guidance.md` beside it.
 
+Example (one workflow). Everything in this file is evidence from one workflow package and its runs: its unit names, criterion ids and artifact names are that package's own, and none of them is an engine rule or belongs in engine text. The workflow-neutral statements drawn from it are the rule tables of the guidance (its section 0, "Generic first"); the package-side changes are the requests `q5-temperspec-gate-noise`, `q6-requirement-reading-before-code-gate` and `q7-reading-gate-asks`. The owner accepted the guidance on 2026-12-04 (G1 to G8).
+
 Every number is marked **measured** (with how) or **estimated**. Section 8 lists what could not be measured.
 
 ## 0. Sources and method
@@ -503,7 +505,7 @@ Further misreads found while counting, not in the list above:
 | Polish or avoidable | #396 (open) | A judge block that one retry clears is the gate working. `ts-phs-change` 38 of 364, 27 cleared; `ts-rdg-answers` 34 of 559, 32 cleared. | Build on, and extend to checks: a form-only check fire that one retry clears is not "polish", because nothing of value changed. |
 | Rate per version | #395 (open) | A cause's rate is over a denominator of one workflow version. | The measures of the guidance are per version. The counts in this file are pooled over eight versions. |
 | Goals | #277 (open) | Quality, cost, run time, automation | The measures of the guidance map onto these four. |
-| Home of author rules | none | The engine has no rule files for authors; the proposer's brief and criteria are constants in `engine/src/tempergraph/improve/proposals.py`. | A home has to be chosen (open question). |
+| Home of author rules | none | The engine has no rule files for authors; the proposer's brief and criteria are constants in `engine/src/tempergraph/improve/proposals.py`. | Decided G2: the engine (`q1-gate-rules-and-audit`). |
 | Decision records | `docs/adr/` | `the-engine-names-no-workflow` is accepted. The gate-shaping records (`independent-judge-engine-verdict`, `a-step-previews-its-own-check-in-the-attempt`, `judges-accepted-on-labelled-error-rates`, and others) are proposed or carry no status. | The rules must name no workflow. No accepted record is contradicted. |
 
 ## 8. What could not be measured
