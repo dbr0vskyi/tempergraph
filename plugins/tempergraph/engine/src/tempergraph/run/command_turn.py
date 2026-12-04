@@ -94,6 +94,39 @@ def acquire(home: Path, thread: str, run_lock: Path, prefix: str, wait_s: float,
         sleep(min(POLL_S, left))
 
 
+TAIL_BYTES = 262_144
+
+
+def open_wait(run_log: Path) -> dict[str, object] | None:
+    """DUR-B21: `{prefix, cwd, since}` of the oldest `waiting` record with no `taken` or `spent` record naming it by
+    `waiting_seq`, from the tail of the run log; None when none is open or the file cannot be read. Read-only."""
+    try:
+        with run_log.open("rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(0, size - TAIL_BYTES))
+            raw = f.read()
+    except OSError:
+        return None
+    waiting: dict[int, dict[str, object]] = {}
+    ended: set[int] = set()
+    for line in raw.splitlines():
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(rec, dict) or rec.get("kind") != "turn_wait":
+            continue
+        if rec.get("state") == "waiting" and isinstance(rec.get("seq"), int):
+            waiting[rec["seq"]] = rec
+        elif isinstance(rec.get("waiting_seq"), int):
+            ended.add(rec["waiting_seq"])
+    for seq in sorted(waiting):
+        if seq not in ended:
+            w = waiting[seq]
+            return {"prefix": w.get("prefix"), "cwd": w.get("cwd"), "since": w.get("ts")}
+    return None
+
+
 def release(home: Path, token: str | None) -> None:
     """Give the turn up, only when the file still holds this token (TRN-B3)."""
     if not token:

@@ -255,6 +255,9 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     """The document model from the three sources taken as values."""
     base = {"thread_id": tid, "workflow": spec.name, "state": row.get("state")}
     if row.get("state") == "running":  # STD-B2: no pause, check or judgement fact
+        waits = row.get("turn_wait")  # STD-B24: a running thread that waits for the machine's turn says so
+        if isinstance(waits, Mapping):
+            return {**base, "turn_wait": {k: waits.get(k) for k in ("prefix", "cwd", "since")}}
         return base
     _, found = _segment(recs)
     ended: Mapping[str, Any] = found or {}
@@ -329,6 +332,11 @@ def _shown(v: Any) -> str:
 
 def _lines(model: Mapping[str, Any]) -> list[str]:
     if model.get("state") == "running":
+        w = model.get("turn_wait")
+        if isinstance(w, Mapping):
+            where = f" in {w['cwd']}" if w.get("cwd") else ""
+            return [f"{model['thread_id']} ({model['workflow']}) is running and waits for the machine's turn "
+                    f"for {w.get('prefix')}{where} since {w.get('since')}: no stop document"]
         return [f"{model['thread_id']} ({model['workflow']}) is running: no stop document"]
 
     def listed(title: str, name: str) -> list[str]:
