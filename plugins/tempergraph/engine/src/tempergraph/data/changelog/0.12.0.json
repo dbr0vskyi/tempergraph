@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.0",
+  "entries": [
+    {
+      "id": "E0.12.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "setting",
+      "subject": "runs on one machine take turns for their long commands",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new setting `command_turn_wait_s`, a new pause reason `machine_busy` and a new record kind `turn_wait`; nothing to act on, and a run with the machine to itself behaves as before"
+      },
+      "proof": [
+        "TRN-AC1",
+        "TRN-AC2",
+        "TRN-AC3",
+        "TRN-AC4",
+        "TRN-AC5",
+        "TRN-AC6",
+        "TRN-AC7",
+        "TRN-AC8",
+        "TRN-AC9",
+        "TRN-AC10",
+        "TRN-AC11",
+        "LTG-AC8",
+        "DUR-AC21",
+        "STD-AC16"
+      ],
+      "note": "A long command of a gate's check, of a run alone and of the check preview starts only while its run holds the machine's turn, the one turn every run using the same home folder shares, so two runs' long commands no longer overlap and neither is killed by the other. The turn is freed when the command ends in any way and when its holder's run is gone. A wait counts against no limit of the command, the check or the check worker, and is recorded as `turn_wait` records (`waiting`, then `taken` or `spent`); `status`, `wait` and `why` show a wait that has begun as `turn_wait` (prefix, folder, since). The wait ends at the run setting `command_turn_wait_s` (1 to 86,400 seconds, default 3,600): the command is then not started and the gate pauses with reason `machine_busy`, which spends no retry, no infra try and nothing of the kill counter; `retry` there runs the listed commands each in its turn and then the check. The preview never waits and leaves a command to the gate when the turn is held. A run alone on the machine starts the same commands at once and writes no wait record (TRN-B1 to TRN-B17, LTG-B8, DUR-B21, STD-B24)."
+    }
+  ]
+}

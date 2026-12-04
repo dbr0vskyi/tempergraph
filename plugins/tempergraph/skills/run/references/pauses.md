@@ -11,13 +11,16 @@ Read the JSON the run printed (`payload`). Show, in this order:
      judged; say the reset instant from `payload.usage_limit_resets_at` (null when none was reported);
    - a command-killed pause (reason `command_killed`): a command of the gate's check passed its time limit and was
      killed; show each entry of `payload.command_killed` and say that nothing was judged;
+   - a machine-busy pause (reason `machine_busy`): a long command waited for another run's command on the machine
+     past `command_turn_wait_s` and was not started; show each entry of `payload.turn_spent` and say that nothing
+     was judged;
    - a `BLOCKED` line: only a person can provide what the step asks for.
 2. **The blockers**, one line each, with the criterion they fail, as the payload gives them.
 3. **Where the output is**: the workspace path and the artifact keys.
 4. **The decisions** the payload lists in `payload.decisions`, and only those:
    - `proceed`: accept the output and go on;
    - `retry`: run the step again, optionally with `--feedback '…'` from the person; at a `command_killed` pause it runs the killed commands alone
-     and starts no step, and a `retry` refused with exit 2 means the cap `command_killed_retries` is spent;
+     and starts no step, at a `machine_busy` pause it runs the listed commands and starts no step, and a `retry` refused with exit 2 means the cap `command_killed_retries` is spent;
    - `back:<unit>`: send the run back to an earlier unit;
    - `stop`: end the run.
 
