@@ -2,7 +2,9 @@
 
 One file, `locks/command-turn/turn.json` of the home folder, names the run that holds the turn. It changes only
 inside a short exclusive lock on `turn.lock` beside it. No socket and no daemon: a waiter polls the file. The
-turn is free when there is no file, when the file is unreadable, or when the holder's run lock is not held.
+turn is free when there is no file, when the file is unreadable, or when the holder's run lock is not held. Items of
+the holding run itself (same thread, same run lock: map items, contest slots) share the turn and each holds its own
+token; the file goes when the last token is released.
 """
 
 from __future__ import annotations
@@ -48,7 +50,7 @@ def _runner_pid(run_lock: Path) -> int | None:
     return pid if isinstance(pid, int) else None
 
 
-def _held_by_another(state: dict[str, object] | None) -> bool:
+def _held(state: dict[str, object] | None) -> bool:
     """TRN-B4: the turn is held only while the runner that took it holds its run lock. A thread resumed after its
     runner was lost holds the same lock file with another process, so the old file does not hold the turn."""
     if state is None or not isinstance(state.get("run_lock"), str):
@@ -58,6 +60,22 @@ def _held_by_another(state: dict[str, object] | None) -> bool:
         return False
     then, now = state.get("runner_pid"), _runner_pid(run_lock)
     return not (isinstance(then, int) and now is not None and then != now)
+
+
+def _tokens(state: dict[str, object]) -> list[str]:
+    """The tokens of the commands of the holding run that hold the turn now (a state written with one token only
+    holds that one)."""
+    many = state.get("tokens")
+    if isinstance(many, list):
+        return [t for t in many if isinstance(t, str)]
+    one = state.get("token")
+    return [one] if isinstance(one, str) else []
+
+
+def _own(state: dict[str, object], thread: str, run_lock: Path) -> bool:
+    """The live holder is the requesting run itself: parallel items of one run (map items, contest slots) share one
+    thread and one run lock, and the turn is for runs, so they do not wait for each other (TRN-B1)."""
+    return state.get("thread") == thread and state.get("run_lock") == str(run_lock)
 
 
 def _write(path: Path, doc: dict[str, object]) -> None:
@@ -72,11 +90,16 @@ def try_acquire(home: Path, thread: str, run_lock: Path, prefix: str, token: str
     path, lock_file = _paths(home)
     try:
         with lock.exclusive(lock_file, timeout_s=10.0):
-            if _held_by_another(_read(path)):
-                return None
+            state = _read(path)
             token = token or secrets.token_hex(8)
+            if state is not None and _held(state):
+                if not _own(state, thread, run_lock):
+                    return None
+                tokens = [*_tokens(state), token]  # another item of the holding run joins: the turn is shared
+                _write(path, {**state, "token": tokens[0], "tokens": tokens})
+                return Turn("taken", token)
             _write(path, {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock),
-                          "token": token, "prefix": prefix, "since": time.time()})
+                          "token": token, "tokens": [token], "prefix": prefix, "since": time.time()})
             return Turn("taken", token)
     except lock.LockHeld:
         return None
@@ -153,5 +176,10 @@ def release(home: Path, token: str | None) -> None:
         return  # no turn was taken in this home folder: nothing to give up, and the lock file is not made (LOS-B20)
     with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(lock_file, timeout_s=10.0):
         state = _read(path)
-        if state is not None and state.get("token") == token:
+        if state is None or token not in _tokens(state):
+            return
+        rest = [t for t in _tokens(state) if t != token]
+        if rest:  # another item of the holding run still has its command: the turn stays taken
+            _write(path, {**state, "token": rest[0], "tokens": rest})
+        else:
             path.unlink()

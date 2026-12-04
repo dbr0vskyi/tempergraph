@@ -135,6 +135,50 @@ def test_a_spent_wait_takes_no_turn_and_leaves_the_holders(tmp_path: Path) -> No
         lock.release()
 
 
+def test_items_of_one_run_do_not_wait_for_each_other(tmp_path: Path) -> None:
+    # TRN-AC1 (TRN-B1), TRN-AC11, AC 4: parallel items of a map or slots of a contest are one run: with no other run on
+    # the machine their long commands start at once, and the turn stays taken until the last of them has ended
+    home, calls, fake = tmp_path / "home", [], FakeClock()
+    lock, first = _holder(tmp_path, home, "me")
+    try:
+        second = command_turn.acquire(home, "wf/me", lock.path, "make test", 60, on_wait=calls.append,
+                                      clock=fake.clock, sleep=fake.sleep)
+        assert second.state == "taken" and second.token and second.token != first
+        assert second.waited_s == 0 and calls == [] and fake.slept == 0
+        assert command_turn.try_acquire(home, "wf/other", tmp_path / "o.lock", "x") is None
+        command_turn.release(home, first)  # the first item ends: the second still holds the turn
+        assert command_turn.try_acquire(home, "wf/other", tmp_path / "o.lock", "x") is None
+        command_turn.release(home, second.token)
+        assert not (home / "locks" / "command-turn" / "turn.json").exists()
+    finally:
+        lock.release()
+
+
+def test_another_run_waits_until_the_last_item_of_a_run_has_released_the_turn(tmp_path: Path) -> None:
+    # TRN-AC1 (TRN-B1, TRN-B3): the second item releases first, the first still runs
+    home = tmp_path / "home"
+    lock, first = _holder(tmp_path, home, "me")
+    try:
+        second = command_turn.try_acquire(home, "wf/me", lock.path, "make test")
+        assert second is not None and second.token
+        command_turn.release(home, second.token)
+        assert command_turn.try_acquire(home, "wf/other", tmp_path / "o.lock", "x") is None
+        command_turn.release(home, first)
+        got = command_turn.try_acquire(home, "wf/other", tmp_path / "o.lock", "x")
+        assert got is not None and got.token
+    finally:
+        lock.release()
+
+
+def test_a_run_of_another_thread_still_waits_for_a_live_holder(tmp_path: Path) -> None:  # TRN-AC1 (TRN-B1), TRN-AC2
+    home = tmp_path / "home"
+    lock, _ = _holder(tmp_path, home, "me")
+    try:
+        assert command_turn.try_acquire(home, "wf/not-me", lock.path, "make test") is None
+    finally:
+        lock.release()
+
+
 def test_an_unwritable_home_starts_without_a_wait(tmp_path: Path) -> None:  # TRN-AC11 (TRN-B17)
     home, calls = tmp_path / "home-is-a-file", []
     home.write_text("x")
