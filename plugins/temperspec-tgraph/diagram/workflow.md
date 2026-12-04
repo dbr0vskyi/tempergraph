@@ -52,6 +52,8 @@ flowchart TD
   u14 -.->|back| u12
   u14 -.->|back| u11
   u15 --> u16
+  u15 -.->|back| u14
+  u15 -.->|back| u12
   u16 --> u17
   u16 -.->|back| u12
   u16 -.->|back| u11
