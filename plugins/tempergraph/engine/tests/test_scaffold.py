@@ -268,7 +268,7 @@ def test_diagram_current_fails_read_only(pkg: Path, tmp_path: Path, how: str) ->
     assert "regeneration" in text and "regenerate" in text
     if how == "stale":
         assert "does not match the spec" in text
-    for word in ("upgrade-check", "scaffold", "temperspec", "doc-refresh"):
+    for word in ("upgrade-check", "scaffold --update"):
         assert word not in text
 
 

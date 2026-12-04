@@ -1,6 +1,7 @@
 """The generated tests of a scaffolded package (SCF-B14, SCF-B15, SCF-B16, SCF-B17), as engine functions: the package's own
 `tests/test_<module>_generated.py` calls them, and `author verify` rung 4 calls them in process, so both
-give the same answer. Each returns the problems found; an empty list passes. Model-free."""
+give the same answer, except `diagram_current`, which rung 4 leaves to rung 10 (SCF-B27). Each returns the problems
+found; an empty list passes. Model-free."""
 
 from __future__ import annotations
 

@@ -50,13 +50,13 @@ Phase 9 runs `tempergraph author verify <folder>`, which stops at the first fail
 | 1 | The package loads and validates |
 | 2 | The workflow matches the approved blueprint |
 | 3 | No literals copied from one example (ticket ids, URLs, paths) |
-| 4 | The generated tests pass |
+| 4 | The generated tests pass, except the one on the diagram, which rung 10 renews |
 | 5 | Every final criterion is covered, and every blocker is verified |
 | 6 | The audit has no errors |
 | 7 | The workflow registers |
 | 8 | Each judge grades its seed examples consistently (spends) |
 | 9 | A first trial run on a real case (spends, capped at $5 by default) |
-| 10 | The package is stamped |
+| 10 | The package is stamped and its diagram renewed |
 
 Rungs 8 and 9 cost money, so the skill tells you the number of sessions and the cap and waits for your yes. After the trial you grade the output criterion by criterion yourself, before you see the verifiers' grades. Each disagreement points at the likeliest weak spot in the outcome or its verification.
 
