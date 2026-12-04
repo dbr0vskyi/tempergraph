@@ -148,6 +148,7 @@ class RunContext:
     escalation_record: Callable[[str], bool] | None = None  # LAD-B13; None reads the ledger
     self_check_limit: int = 3  # CHK-B17
     self_check_defer_share: float = 0.8  # LTG-B4
+    command_turn_wait_s: int = 3600  # TRN-B6
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw

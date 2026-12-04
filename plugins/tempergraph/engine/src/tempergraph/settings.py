@@ -202,6 +202,8 @@ CATALOG: dict[str, Entry] = {
     "approve": Entry(frozenset({"unit"}), _true),
     "infra_tries": Entry(RUN, _int(0, 10), 3),
     "command_killed_retries": Entry(RUN, _int(0, 10), 2),
+    # the seconds a long command waits for the machine's turn before the gate pauses (TRN-B6)
+    "command_turn_wait_s": Entry(RUN, _int(1, 86_400), 3600),
     "infra_backoff_max_s": Entry(RUN, _int(10, 300), 300),
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),
