@@ -8,17 +8,17 @@
       "kind": "behaviour",
       "breaking": false,
       "surface": "document",
-      "subject": "a reading finding has 2,400 characters and one over its size is refused and retried",
+      "subject": "a reading finding is asked for in 2,400 characters and one over that size is kept whole",
       "detect": [],
       "migrate": {
         "action": "none",
-        "reason": "two prompts and the size of two values of the package; it needs an engine that refuses a value over its size (0.11.0), and no declaration, setting or stored document of a run changes"
+        "reason": "two prompts and the size and `overflow` of two values of the package; it needs an engine that keeps a value declared `keep` whole (0.11.0), and no declaration, setting or stored document of a run changes"
       },
       "proof": [
         "PRL-AC9",
         "PRL-AC15"
       ],
-      "note": "The reading sessions of the setup and of the discovery are asked for their finding as one line of at most 2,400 characters (1,500 before), and the steps declare that size. Of 546 recorded findings of discovery reading sessions on one machine, 541 (99%) fit in 2,400 characters and 329 (60%) fitted in 1,500. A finding over the size is no longer stored cut: the engine refuses it and the session is retried, told the size it wrote and the size allowed, before the writing session starts (PRL-B9, PRL-B15)."
+      "note": "The reading sessions of the setup and of the discovery are asked for their finding as one line of at most 2,400 characters (1,500 before), and the steps declare that size with `overflow` `keep`. Of 546 recorded findings of discovery reading sessions on one machine, 541 (99%) fit in 2,400 characters and 329 (60%) fitted in 1,500. A finding over the size is no longer stored cut and fails no attempt: it is stored whole, the judge of the reading and the writing session are given it whole, no session is retried for its size, and the run log holds a `value_overflow` record with the key, the size written, 2,400 and `kept`. No upper size applies to a kept finding. The line `ARTIFACT <key>: <one line>` at the end of the reading prompt states no size (the engine states none for a kept value); the hand-over section of the prompt states the 2,400 characters. An earlier state of this version refused a finding over the size and retried its session; on its first run 4 findings of 6 reading sessions were over (2,469 to 2,807 characters), each retry of one session, told both sizes, wrote 2,687 and then 2,671, and the spent retry budget ended the run (PRL-B9, PRL-B15)."
     },
     {
       "id": "E0.8.0-2",

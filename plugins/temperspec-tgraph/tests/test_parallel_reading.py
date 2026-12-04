@@ -134,6 +134,7 @@ def test_declared_size_equals_the_brief_and_holds_the_measured_95th_percentile()
         assert found is not None
         assert int(found.group(1).replace(",", "")) == declared
         assert declared >= 2200  # the 95th percentile of 565 measured gap_finding sessions
+        assert unit.step.produces[key].overflow == "keep"  # PRL-AC15: one over the size is kept whole
 
 
 def test_a_finding_of_exactly_the_declared_size_is_kept_whole(tmp_path: Path) -> None:  # PRL-AC15 (PRL-B15)
@@ -147,17 +148,29 @@ def test_a_finding_of_exactly_the_declared_size_is_kept_whole(tmp_path: Path) ->
     assert max(s["end"] for s in ex.sessions if s["unit"] == "read_gap") <= first["start"]
 
 
-def test_a_finding_one_character_over_is_refused_and_retried(tmp_path: Path) -> None:  # PRL-AC15 (PRL-B15)
-    ex = Stand(gaps=2, size={"G1": [2401, 100]})
+def test_a_finding_one_character_over_is_kept_whole_and_not_retried(tmp_path: Path) -> None:  # PRL-AC15 (PRL-B15)
+    ex = Stand(gaps=2, size={"G1": [2401]})
     out = _run(tmp_path, ex)
     assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
-    assert ex.count("step", "read_gap", "G1") == 2
-    retry = [s for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("step", "read_gap", "G1")][1]
-    assert "2401" in retry["prompt"] and "2400" in retry["prompt"]
-    first = next(s for s in ex.sessions if (s["kind"], s["unit"]) == ("step", "discovery"))
-    assert all(s["end"] <= first["start"] for s in ex.sessions if s["unit"] == "read_gap")
+    assert ex.count("step", "read_gap", "G1") == 1
     (prompt,) = ex.prompts("discovery")
-    assert "x" * 2401 not in prompt
+    assert "x" * 2401 in prompt
+
+
+def test_a_finding_of_3000_characters_passes_whole_with_a_kept_record(tmp_path: Path) -> None:  # PRL-AC15 (PRL-B15)
+    ex = Stand(gaps=2, size={"G1": [3000]})
+    out = _run(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert ex.count("step", "read_gap", "G1") == 1 and ex.count("step", "read_gap", "G2") == 1
+    (prompt,) = ex.prompts("discovery")
+    assert "G1: " + "x" * 3000 in prompt  # whole in the brief of the writing session
+    (judged,) = [s["prompt"] for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("judge", "read_gap", "G1")]
+    assert "x" * 3000 in judged  # and whole in front of the judge of the reading
+    log = next(tmp_path.rglob("run.jsonl"))
+    records = [json.loads(ln) for ln in log.read_text().splitlines() if '"value_overflow"' in ln]
+    assert [(r["unit"], r["item"], r["key"], r["chars"], r["max_chars"], r["outcome"]) for r in records] == [
+        ("read_gap", "G1", "gap_finding", 3000, 2400, "kept")]
+    assert "xxxx" not in json.dumps(records)
 
 
 def test_the_discovery_prompt_takes_the_findings_as_claims_to_confirm() -> None:  # AC 1, PRL-AC12 (PRL-B12)
