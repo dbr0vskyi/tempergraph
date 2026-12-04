@@ -208,7 +208,7 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
     try:
         raw = launch(spec, keep, EventSink()) if on_turn is None else launch(spec, keep, EventSink(), extra_s=extra)
     finally:
-        if on_turn is not None and waited[1] and begun:  # TRN-B15: a wait cut short by the worker's end is closed here
+        if on_turn is not None and waited[1] and begun:  # TRN-B24, TRN-B15: a wait cut short by the worker's end is closed here
             with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
                 on_turn({**begun[0], "state": "spent", "waited_s": time.monotonic() - waited[1],
                          "waiting_seq": seq[0]})

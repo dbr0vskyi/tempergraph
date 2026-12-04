@@ -104,6 +104,7 @@ def test_a_spent_wait_ends_with_a_spent_record_and_starts_nothing(
     assert "check_worker_limit" not in notes
     assert [r["state"] for r in seen.records] == ["waiting", "spent"]
     assert seen.records[1]["waiting_seq"] == 101
+    assert seen.records[1]["waited_s"] >= 1  # TRN-B15: a wait that reaches its bound ends with at least the bound
     assert res.runs[0]["turn_spent"] is True and res.runs[0]["not_started"] is True
     held[0].release()
 
@@ -119,7 +120,7 @@ def test_a_command_that_finds_the_turn_free_gives_no_record(
 
 def test_a_worker_that_returns_leaves_the_turn_another_item_of_its_thread_took(
         base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
-    # TRN-AC1 (TRN-B1), TRN-AC2 (TRN-B3): items of a map and contest slots run checks in one thread; a worker hands
+    # TRN-AC12 (TRN-B18), TRN-AC1 (TRN-B1), TRN-AC2 (TRN-B3): items of a map and contest slots run checks in one thread; a worker hands
     # back its own token only, so it never frees the turn another item of the thread took
     ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 90.0, wait_s=3600, holder=False)
     assert ctx.turn_lock is not None
@@ -157,7 +158,10 @@ def test_a_wait_cut_short_by_the_end_of_the_worker_leaves_no_open_wait_record(
     assert res.environmental and notes == ["check_worker_limit"]
     first, last = seen.records
     assert first["state"] == "waiting" and last["state"] == "spent" and last["waiting_seq"] == 101
-    assert last["prefix"] == first["prefix"] and last["waited_s"] >= 0
+    assert last["prefix"] == first["prefix"]
+    # TRN-B24: the seconds waited so far, below the bound, and no run marked `turn_spent`
+    assert 0 <= last["waited_s"] < ctx.turn_wait_s
+    assert not any(r.get("turn_spent") for r in res.runs)
     held[0].release()
 
 
