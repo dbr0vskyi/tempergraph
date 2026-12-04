@@ -424,6 +424,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
     error_classes: dict[tuple[str, str, str, str], set[str]] = {}  # LFF-B1: the classes of a unit's engine errors
     last_failed: dict[tuple[str, str], set[str]] = {}  # the failed ids of the unit's last check record
     last_blockers: dict[tuple[str, str], set[str]] = {}  # the blockers of the unit's last judgement record
+    budget_pause = ""  # the cause of the segment's last budget pause
     for r in records:
         kind = r.get("kind")
         child = str(r.get("child") or "")
@@ -495,6 +496,7 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             elif pk == "budget":
                 code = "loop_budget_spent" if reason == "loop_budget" else "retries_spent"
                 add(unit, code)
+                budget_pause = code
                 if code == "loop_budget_spent":  # RPC-B10: the verdict BACK the spent budget kept is one repeat
                     count((child, unit, code, ""), "defect_elsewhere")
                 # FFD-B20, RPC-B13: the unmet criteria and failed checks the budget ran out on
@@ -522,7 +524,9 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                 add(unit, "gap_escalation" if "gap" in reason else f"escalation:{reason or 'unknown'}")
         elif kind == "run_exit":
             reason = str(r.get("reason") or "")
-            if reason == "budget":
+            if reason == "budget" and budget_pause != "loop_budget_spent":
+                # FRC-B20: an exit at a pause for a spent loop budget has its finding at the gate's unit, and no
+                # retry budget was spent
                 add("", "retries_spent")
             elif reason == "person":
                 add("", "person_stop")

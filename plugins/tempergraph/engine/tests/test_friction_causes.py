@@ -198,6 +198,19 @@ def test_frc_ac20_a_spent_loop_budget_and_a_spent_retry_budget_are_faults(repo: 
     assert {f["class"] for f in of(repo, "retries_spent", "T-2")} == {"fault"}
 
 
+def test_frc_ac20_a_spent_loop_budget_leaves_no_retries_spent_at_no_unit(repo: Path) -> None:  # FRC-AC20
+    """The exit of a run that paused for its spent loop budget names that budget once, at the gate's unit: no second
+    finding says the retry budget was spent, at a unit or at none."""
+    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
+    assert go(repo, ex, chain(loop_budget=1)).exit_code is ExitCode.PAUSED
+    assert exit_record(repo)["reason"] == "budget"
+    assert [f["unit"] for f in of(repo, "loop_budget_spent")] == ["review"]
+    assert not of(repo, "retries_spent"), of(repo, "retries_spent")
+    failed = SessionResult(ok=False, error_kind="model", usage=Usage())
+    assert go(repo, standin("claude", steps=[failed] * 3), task="T-2").exit_code is not ExitCode.FINISHED
+    assert "" in {f["unit"] for f in of(repo, "retries_spent", "T-2")}  # the retry budget's exit keeps its finding
+
+
 # ---- FRC-B2: a stop at the attempt cap
 
 
