@@ -33,6 +33,20 @@ def _verdict(runs: list[Any]) -> CheckResult:
     return CheckResult(result="FAIL" if bad else "PASS", evidence=note, findings=findings)
 
 
+# TRN-AC3: a wait counts against no limit; these checks run long commands so the tests show a wait leaves the limits whole.
+# TRN-AC9: the same runs make the worker's wait records (`turn_wait` waiting, then taken or spent) reach the run log.
+def test_verdict_names_a_spent_turn_or_a_timeout() -> None:
+    """TRN-AC3 and TRN-AC9: the verdict of a check fails when a run spent its turn or timed out, and passes otherwise."""
+
+    class _Run:
+        def __init__(self, code: int, spent: bool = False, timed_out: bool = False) -> None:
+            self.exit_code, self.turn_spent, self.timed_out, self.finished = code, spent, timed_out, True
+
+    assert _verdict([_Run(0), _Run(0)]).result == "PASS"
+    assert _verdict([_Run(0, spent=True)]).result == "FAIL"
+    assert _verdict([_Run(0, timed_out=True)]).result == "FAIL"
+
+
 def one_long_command(ctx: Any) -> CheckResult:
     """Runs the first command of the plan through `ctx.run` and answers with its run."""
     call = _plan(ctx)[0]
