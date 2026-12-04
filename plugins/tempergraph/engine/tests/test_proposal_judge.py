@@ -272,6 +272,16 @@ def test_pjg_ac10_improve_show_prints_the_statuses_summary_and_every_refused_cal
                             "denied": ["Read", "Grep", "Glob"]}
 
 
+def test_pjg_ac10_the_kept_summary_is_one_scrubbed_line(repo: Path, world: Path) -> None:
+    # PJG-AC10 (PJG-B8; SEC-B8), task AC 3 (#394): the judge's words are a model's text and are persisted
+    token = "ghp_" + "a1B2c3D4e5" * 4
+    said = block([("MET", False, ""), ("UNMET", False, "say it"), ("MET", False, "")],
+                 summary=f"the rule is one run's\nsee {token}")
+    doc = shown(repo, judged(repo, world, proposer([answer(said)])))
+    assert doc["refusal"] == "judge_not_met"
+    assert doc["judge"]["summary"] == "the rule is one run's see [redacted]"
+
+
 def test_pjg_ac10_a_judge_with_no_judgement_block_prints_an_escalation_with_nothing_graded(
         repo: Path, world: Path) -> None:
     # PJG-AC10 (PJG-B8), task AC 3, AC 4

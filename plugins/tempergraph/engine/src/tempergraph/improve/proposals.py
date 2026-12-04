@@ -751,6 +751,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         reread_needed,
         reread_prompt,
     )
+    from tempergraph.security.scrub import clip
 
     if str(cl.get("side") or "") == "engine" or str(cl.get("side") or "").startswith("executor:"):
         return record(root, spec, cl, "", author="proposer", rule="")
@@ -834,7 +835,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     outcome = derive(judgement, gate, None)
     verdict = str(outcome.verdict)
     rec["judge"] = {"verdict": verdict, "statuses": outcome.statuses,  # PJG-B8, PJG-B9
-                    "summary": judgement.summary if judgement is not None else "",
+                    "summary": clip(judgement.summary, 300) if judgement is not None else "",  # SEC-B8
                     "denied": [str(t) for r in results for t in r.denied]}
     if verdict != "PROCEED":
         rec.update(state="refused", refusal="judge_not_met")

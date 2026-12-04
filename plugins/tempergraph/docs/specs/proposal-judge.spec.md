@@ -9,6 +9,7 @@ The independent judge that grades the change the proposer made to a workflow pac
 - `improvement-proposals.spec.md`: the proposer's change and the refusal `judge_not_met` (PRP-B4), the print of a record (PRP-B22)
 - `proposal-text-growth.spec.md`: the measures of a change (PTG-B2)
 - `judge-and-verdict.spec.md`: how a judgement is read, the mark of an unread place and the one re-read (JDG-B13, JDG-B17 to JDG-B20)
+- `security.spec.md`: the scrubber a persisted text passes (SEC-B8)
 - `independence-guard.spec.md`: the folders a judge reads and the folders its request never names (GRD-B12, GRD-B13)
 
 ## Does not own
@@ -71,9 +72,10 @@ WHEN the judgement of the second judge session of a proposal meets the condition
 
 ### PJG-B8 The record holds the judge's reading
 
-WHEN the proposal judge has decided a proposal THE engine SHALL record in the proposal's `judge` field the verdict, `statuses` (the number, id and status of each criterion as [JDG-B13](judge-and-verdict.spec.md) reads it) and `summary` (the judge's summary), the last two taken from the judgement that decided it and empty when the judge gave none.
+WHEN the proposal judge has decided a proposal THE engine SHALL record in the proposal's `judge` field the verdict, `statuses` (the number, id and status of each criterion as [JDG-B13](judge-and-verdict.spec.md) reads it) and `summary` (the judge's summary, as one line passed through the scrubber, [SEC-B8](security.spec.md)), the last two taken from the judgement that decided it and empty when the judge gave none.
 
 - GIVEN a judge that grades the first criterion UNMET and the other two MET WHEN the proposal is refused `judge_not_met` THEN `judge` holds the verdict, three entries of `statuses` with those statuses and the judge's `summary`
+- GIVEN a judge whose summary holds a line break and a token that matches an API key pattern WHEN the proposal is recorded THEN `summary` is one line and the token is replaced
 - GIVEN a judge whose answer holds no judgement block WHEN the proposal is refused THEN `judge` holds the verdict ESCALATE, an empty `statuses` and an empty `summary`
 - GIVEN a proposal refused before its judge ran WHEN its record is read THEN it has no `judge` field
 
@@ -95,4 +97,4 @@ WHEN a call of the proposal judge is refused THE engine SHALL record the name of
 - PJG-AC7 (PJG-B5): A fixture judge whose first answer marks its only failing criterion unread gets exactly one more session before any decision, in the working folder and with the read root of the first session and with the first judgement's `fix` in its prompt, and one whose first answer fails a criterion UNMET beside a criterion marked unread gets none
 - PJG-AC8 (PJG-B6): A fixture judge whose first answer marks a criterion unread after a refused read and whose second answer grades every criterion MET leaves the proposal drafted, and one whose second answer grades a criterion UNMET leaves it refused `judge_not_met` with the statuses of the second answer in its record
 - PJG-AC9 (PJG-B7): A fixture judge whose second answer marks its `gap`, and one whose second answer marks a criterion PARTIAL unread, each run two sessions and no third and leave the proposal refused `judge_not_met`
-- PJG-AC10 (PJG-B8, PJG-B9): The print of `improve show` ([PRP-B22](improvement-proposals.spec.md)) for a proposal refused `judge_not_met` holds under `judge` the verdict, the number, id and status of each criterion, the summary and the tool of each refused call of every judge session, and a proposal refused before its judge ran has no `judge`
+- PJG-AC10 (PJG-B8, PJG-B9): The print of `improve show` ([PRP-B22](improvement-proposals.spec.md)) for a proposal refused `judge_not_met` holds under `judge` the verdict, the number, id and status of each criterion, the summary and the tool of each refused call of every judge session, a summary that held a line break and a token that matches an API key pattern is printed as one line with the token replaced, and a proposal refused before its judge ran has no `judge`
