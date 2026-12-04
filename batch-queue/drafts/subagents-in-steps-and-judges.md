@@ -10,7 +10,8 @@ Three unknowns:
 
 1. Whether a step session or a judge session that the engine starts can fan work out to child agents inside the session today, and what stops it.
 2. What the Claude Code CLI (2.1.332, the version on this machine) does with sub-agents in a headless `-p` session: tool name, rules the child inherits, parallelism, cost and usage reporting.
-3. Which form fits the engine (in-session sub-agents, engine-level fan-out, or both) for the two cases the owner named: the temperspec discovery step and the judges.
+3. What a delegation capability should be at the executor interface, so that it is bound to no executor. The owner's direction of 2026-12-04: "we should not bound to Claude Code CLI only as we want to support different executors - we should develop generic interface for executors and if needed polyfill capabilities with engine". The Claude Code findings and probes below are one executor's implementation, not the design.
+4. Which form fits the two cases the owner named: the temperspec discovery step and the judges.
 
 ## Sources consulted
 
@@ -22,7 +23,7 @@ Three unknowns:
 | Three headless probes on this machine | code | `/var/tmp/batchruns/subagent-probe/out/p{1,2,3}.jsonl` (argv in F12) |
 | The `claude` executor | code | `engine/executors/claude.py`, `capabilities.py`, `session.py`, `launcher.py`, `summary.py` |
 | Guard, tool-access gate, digest | code | `engine/run/guard.py`, `engine/run/tool_access.py`, `engine/run/nodes.py`, `engine/improve/digest.py` |
-| Engine specs | code | `specs/independence-guard.spec.md`, `executor-claude-code.spec.md`, `contracts.spec.md`, `executor-{agent-sdk,messages-api,antigravity}.spec.md`, `session-review.spec.md`, `workflow-package.spec.md`, `map-unit.spec.md`, `council-unit.spec.md`, `worktree-mode.spec.md` |
+| Engine specs | code | `specs/executor-interface.spec.md`, `engine-workflow-boundary.spec.md`, `check-contract-and-command-runs.spec.md`, `caller-provenance.spec.md`, `tool-host.spec.md`, `budgets-and-failures.spec.md`, `independence-guard.spec.md`, `executor-claude-code.spec.md`, `contracts.spec.md`, `executor-{agent-sdk,messages-api,antigravity}.spec.md`, `session-review.spec.md`, `workflow-package.spec.md`, `map-unit.spec.md`, `council-unit.spec.md`, `worktree-mode.spec.md` |
 | temperspec workflow | code | `plugins/temperspec-tgraph/workflow/temperspec/__init__.py`, `prompts/discovery.md`, `judges/code.md`, `outcome.json` |
 | Run records of this machine | code | `.tempergraph/runs/temperspec/*/sessions/*/{activity.jsonl,meta.json,digest.json,raw.jsonl}` (69 runs, 3,621 activity journals) |
 
@@ -122,7 +123,7 @@ Two things follow from the numbers, not from a trial: two thirds of the session 
 
 Judges are not a wall-time or cost problem: each takes under a minute and at most 0.4 USD, against 25.6 min and 6.1 USD for discovery. The code judge grades 29 criteria, among them alignment with every behaviour of every edited spec, from a median of 6 file reads in 36 seconds. The gain to look for in judges is depth of reading for each requirement, not speed.
 
-### What the CLI supports
+### What one executor, the Claude Code CLI, supports
 
 #### F12 Three probes on this machine `confirmed`
 
@@ -148,71 +149,150 @@ Sentences marked (s) were read through a summary of a long page, not verbatim.
 - Output: messages from inside a child carry `parent_tool_use_id`; `--forward-subagent-text` forwards a foreground child's text and thinking. Stream events (partial messages) never carry it.
 - Cost: `total_cost_usd` and `modelUsage` include children; `usage` does not; no per-agent breakdown is documented in the result. `total_cost_usd` is a client-side estimate.
 
+### What the executor interface holds today
+
+#### F14 The interface has the slots a delegation capability needs, and one rule that a polyfill must be excepted from `confirmed`
+
+- A workflow names capabilities only; each executor's `tool_map` turns a name into its own tool names (CON-B11, `specs/contracts.spec.md:107`; `engine/contracts.py:655`). No module outside the executor package imports a concrete executor (EXI-AC1).
+- Preflight refuses before spend, naming the step, the executor and the missing capability, when a tool capability is not in the executor's `tool_map` (EXI-B1, EXI-B26, `specs/executor-interface.spec.md:54-64`).
+- An executor declares its abilities as flags in `Capabilities` (`engine/contracts.py:636-658`: `reports_actions`, `reports_cost`, `enforces_step_tools`, `restricts_judge_tools`, `step_allow_rules`, …). A flag that rests on an unconfirmed fact about a real binary is declared false until a probe result is recorded (EXI-B25). A new executor passes a conformance suite against a recorded stand-in with "every declared capability exercised" (EXI-B11, EXI-AC9); the guard already has such a case for a planted sub-agent call (GRD-AC5).
+- There is no flag about delegation: nothing says whether an executor marks a child's calls, reports a child's usage, holds a child to the parent's rules, or gives one result.
+- The engine already gives a session one engine command by ticket: `tempergraph self-check <ticket>` (CHK-B17, `specs/check-contract-and-command-runs.spec.md:184`; `engine/run/selfcheck.py`). The ticket is random, names thread, unit, item and attempt, lives for the session, is granted as one exact command "even when the step declares no `shell`", is limited to a number of calls per attempt, and leaves one record per call. It is the only mutating verb an engine session may call; every other one is refused with `engine_session_caller` (`specs/caller-provenance.spec.md:143`).
+- The engine's own launch of a session is one site (EXI-B23), and the budget reservations for sessions in flight together exist for parallel branches, concurrent map items, contest slots and council members (BUD-B12 to BUD-B15, `specs/budgets-and-failures.spec.md:111-165`).
+
+#### F15 What each executor could offer natively `supported`
+
+| Executor | Native form | Standing against the guarantees | Can run one declared command |
+|---|---|---|---|
+| `claude` (registered) | A sub-agent tool; children in parallel; per-child definitions | Probed here (F12): child calls marked, the parent's read rule holds in a child, per-child usage on the stream, the cap counts children (documented). One result needs the foreground switch. Not yet probed: a child's writes, search and list reach, removing undeclared child kinds | Yes (`Bash(<prefix> *)`, ECC-B1) |
+| A gateway route of `claude` (a launcher in front of the CLI, EXI-B30) | Whatever the wrapped CLI gives | Unknown per route; a route would need the conformance case run through its launcher | Yes |
+| `agent-sdk` (designed) | The same runtime's sub-agent tool and agent definitions | Refused until P-AS-2 (EAS-B14); the mapping marks child calls (`specs/executor-agent-sdk.spec.md:75-77`) | Yes |
+| `messages-api` (designed) | None. The engine owns the loop; a response's tool calls run "in order" through the tool host (`specs/executor-messages-api.spec.md:49`), so parallel tool use gives no concurrency | Nothing native to test; every guarantee would be the engine's own | Yes (`run_command`, declared prefixes, at most 600 s and 64 KB, `specs/tool-host.spec.md:72-78`); or an engine tool in the tool host |
+| `antigravity` (designed) | `invoke_subagent`; `define_subagent` is denied under every allow-list (`specs/executor-antigravity.spec.md:46`) | `enforces_step_tools` and `restricts_judge_tools` are false until its probes (P-AG-1 to P-AG-3) are recorded; child usage reporting unknown; `reports_cost` false | Yes (`run_command`) |
+
+Every executor can run one declared command. Only one has a native form with evidence behind it, and that evidence is partial.
+
 ## Conclusions
 
-1. **Steps: yes, today, on `claude`.** A unit that lists `subagent` gets the `Agent` tool; children are held to the same path rules and their calls are journalled with `subagent: true` (F1, F5, F12). Nothing in the engine blocks it. No workflow uses it, and four things around it are unfinished: background children break the one-result reading and switch off the step's time limit (F7); tokens and turns leave children out (F6); agent definitions cannot be declared or passed, and `subagent_model` reaches nothing (F3); a refusal inside a child is not marked as a child's (F5).
-2. **Judges: no, by rule.** GRD-B2 and `guard.py:77` discard a judgement whose log shows a sub-agent call, and the launch never offers the tool (F4). Changing that means changing an accepted behaviour of the independence guard, not adding a flag. The reach rules of #300 would hold in a child (F12, p2), so reach is not the obstacle; the obstacles are GRD-B2 itself, the single-verdict contract, and that a child is one more place where the judge's reading cannot be seen whole by the loop.
-3. **The CLI does what is needed** (F12, F13): parallel children under `-p`, the parent's allow and deny rules in the child, a model and tool list per agent through `--agents`, a foreground mode by one environment name, child calls and per-child usage on the stream, and the cost cap over the whole tree.
-4. **Discovery's cost is a context problem before it is a speed problem** (F10). The reading sessions that already exist do not shrink it, because the writing session re-reads to confirm. Whatever is chosen must keep the bulk of the reading out of the writing session's context.
-5. **For judges the open gain is depth for each requirement, not time** (F11).
+1. **Today, on the registered executor only:** a step can use native sub-agents (F1); a judge cannot, by GRD-B2 (F4). That is a fact about one adapter. The engine has no executor-neutral statement of what delegation is or what it guarantees (F14).
+2. **The capability belongs at the executor interface, in workflow terms.** A unit declares that it delegates; the engine guarantees the same things whichever executor runs it; an executor's native sub-agents are one implementation, admitted only when a conformance case shows they meet the guarantees; where they do not, or where there are none, the engine supplies the capability itself (F14, F15).
+3. **The engine can supply it for every executor** with parts it already has: a ticket command in the shape of the check preview for fan-out decided inside the session, and maps for fan-out known before the session (F9, F14).
+4. **Discovery's cost is a context problem before it is a speed problem** (F10), so its delegation must keep the bulk of the reading out of the writing session's context.
+5. **For judges the open gain is depth for each requirement, not time** (F11), and it can be had without any session of a judge starting a child.
+
+### The contract (proposed, design not binding)
+
+**What a workflow declares.** On a unit, a delegation block with no executor's word in it:
+
+- the kinds of child worker the unit may start, each with a task brief (a prompt template of the package), a tool set that is the unit's or narrower, a model tier and effort;
+- bounds: children at once, children in total for an attempt, nesting (none in the first form), a time limit and a cost limit for each child and for all children of the attempt;
+- what a child returns: one result of bounded size, handed to the parent.
+
+The package never names a tool, a flag or an executor (CON-B11, EWB-B2, EWB-B6). The existing capability name `subagent` already is such a neutral name; the block is what it lacks.
+
+**What the engine guarantees on every executor.**
+
+- G1 Recorded and attributed: every tool call of a child is in the records with the child's identity and its parent's, in call order.
+- G2 Accounted: every child's cost, tokens and turns are recorded for the child and counted in the unit's attempt, in the run's cost cap and in the reservations for sessions in flight.
+- G3 Held: a child can do nothing its unit could not. The unit's tools, command prefixes and path rules, or the narrower declared set, hold in the child; for a judge-side child the reach rules of the guard hold (GRD-B10 to GRD-B13). A refused call in a child is recorded as the child's and reaches the tool-access gate with that mark.
+- G4 Bounded: the declared bounds are enforced, and the parent's time limit covers the whole attempt, children included. A child of an undeclared kind is refused.
+- G5 Scrubbed: a child's brief, calls and result pass the same scrubbing as the parent's before any record or review reads them.
+- G6 Reviewable: the loop's session review can read a child's work as it reads a session's.
+- G7 Visible: a child that fails, is refused, times out or is cut by a limit is reported to the parent as such, and the records say so; the attempt yields one result after its last child has ended.
+- G8 Named: the records say which implementation ran (`native` or `engine`), for the attempt and for each child, so that cost and quality can be compared across executors.
+
+**Two implementations of one contract.**
+
+| | Native | Engine-provided (the polyfill) |
+|---|---|---|
+| Who starts a child | The executor's own runtime, inside the parent's session | The engine, through its one launch site, as a session of its own |
+| What the executor must support | A sub-agent tool that passes the conformance cases below | (a) run one declared command and read its output; (b) nothing |
+| Where a child is recorded | Inside the parent's stream; the engine splits it out by child for G1, G2, G6 | A first-class session: own journal, digest, cost row, reservation |
+| When it may be used | Only when the executor declares the delegation flags true, each on a recorded probe (EXI-B25), and passes the conformance cases (EXI-B11) | Always |
+
+**The polyfill, form (a): a ticket command for fan-out decided inside the session.** In the shape of the check preview (CHK-B17). For an attempt of a unit that declares delegation, the engine issues a ticket and adds one exact command to the unit's commands, granted even when the unit declares no shell. The session calls it with a list of tasks, each naming a declared child kind and the task's own words. The engine validates the kinds and bounds, reserves budget for each child as it does for a concurrent map item, starts the children through its own step launch in the parent's workspace with the child kind's tools (read-only in the first form; a writing child needs a worktree, as map writers do), and runs them up to the declared number at once.
+
+- Results come back as files the engine writes under a folder of the attempt that the parent may read, one for each child, and the command prints one line for each child: its state (`done`, `failed`, `refused`, `timed out`, `cut by budget`), the result's path and its size. A large result never passes through a tool's output limit.
+- Tool time limits differ by executor (600 s in the tool host, minutes in a CLI's shell tool), so the command has two verbs under one ticket: one that starts children and returns at once, one that waits up to a stated time and reports which have ended. A session that ends with children running has them stopped and recorded as such.
+- Recorded: one record for each call on the ticket, and each child as a session keyed under its parent's key. The caller rule (`engine_session_caller`) gets this ticket verb as its second exception.
+- On an executor where the engine owns the tool loop, the same thing is offered as an engine tool of the tool host instead of a command; the contract is the same.
+
+**The polyfill, form (b): maps for fan-out known before the session starts.** One item for each requirement, gap, file or component is a concurrent map as it exists (MAP-B9), needing nothing of the executor. For a gate, the same idea is a judged fan-out: the engine starts one judge-shaped reader for each requirement, with a judge's views and reach, and joins their findings into the gate's one verdict. No session of a judge starts anything, so GRD-B2 stands unchanged, and "a judge delegates" is met by the engine.
+
+**Conformance cases that decide whether a native form may be used** (stand-in streams in the suite, and a live probe recorded before a flag is declared true):
+
+1. Two children run; each child's calls are attributed to it, in order (G1).
+2. A child's call outside the parent's rules is refused, for a read, a write, a search and a command, and the refusal is reported as the child's (G3).
+3. The session's cost includes the children's, and each child's share can be read (G2).
+4. One result arrives after the last child ends, and a session limit reached while a child runs ends the whole tree (G4, G7).
+5. A child that fails or is refused is visible in what the parent receives (G7).
+6. A child of an undeclared kind cannot be started, and nesting beyond the bound is refused (G4).
+7. The cost cap reached while a child runs stops it and is classified as the cap (G2).
+
+A native form that passes some cases and not others is not used; the engine form runs instead. On the registered executor the probes of F12 are evidence for cases 1, 3 and 5, for case 2 on reads only, and for case 4 with the foreground switch.
+
+**Negotiation.** The unit declares the need. At validation and preflight the engine picks, for each unit and its bound executor: native when the executor's flags and conformance allow it; else the engine form (a) when the executor can run the ticket command; else it refuses before spend, naming the unit, the executor and the capability (EXI-B1). An operator setting may force the engine form, which is also how the two are compared on one executor. Recommended: **refuse, never run without fan-out in silence.** A unit that was written to delegate and runs alone gives a result of another cost and quality under the same name, and the comparison across executors (G8) would be false. Since form (a) needs only one declared command, the refusal should be rare.
 
 ### Options
 
-| | What changes | Speed and quality | Cost | Risks against the engine's rules |
+| | What it is | Speed and quality | Cost | Risks against the engine's rules |
 |---|---|---|---|---|
-| **A. In-session sub-agents for steps** | Finish the existing capability: children in the foreground; child usage, turns and refusals in the records; declared agent definitions (prompt, tools no wider than the unit's, model tier) passed by the executor; a bound on children and depth. Executor capability flags say which of these an executor can do. | Discovery's reading runs 3 or more at once and stays out of the writer's context. Inferred: reading wall time 16.7 min to perhaps 6 to 8; after-write cache reads fall by more than half if the parent starts writing below about 100k tokens. Unverified until a trial. | Children repeat a system prompt each (about 2k tokens with a custom agent). A model may over-delegate; `subagent_heavy` already records it. | Records: a child's reasoning is in `raw.jsonl` only; the session review reads one session with child turns marked. Determinism: the model decides the fan-out, so two attempts differ more. Cost cap holds (F6). Tool-access pauses work but cannot say a child did it. "One session, one attempt" holds: children are inside the session. Not available on `messages-api`; refused on `agent-sdk` until P-AS-2. |
-| **B. In-session sub-agents for judges** | Change GRD-B2 to admit calls of declared read-only children; pass `Agent` and reader definitions to the judge; keep one verdict block. | One reader per requirement gives depth. No time gain worth having (judges take under a minute). | Small. | Breaks an accepted guard behaviour. A child's brief is written by the judge, which the engine cannot inspect before it runs; the guard could only check after the fact. The judge's read share (SRV-B44, `judge_unread_pass`) would have to count children's reads. Cross-executor judging needs the capability on every judge executor. Not recommended. |
-| **C. Engine-level fan-out, extended** | Discovery split so that the parts known before the session are map items; for judges a per-requirement fan-out: one read-only session for each requirement (behaviour, plan row, task criterion), each returning a finding the engine records, and a join that turns them into the gate's one verdict. | Every child is a first-class session: budgeted, journalled, reviewable, executor-neutral. Depth for each requirement by construction. | A fresh session per item pays a prompt each time (read_gap: 0.2 USD an item). 30 behaviours at that rate is about 6 USD unless items are grouped or cheap-tier. | None against GRD (each reader is a judge-shaped session with the same reach rules). Needs a new engine capability (a gate that fans out, or a judged map over requirements) stated without naming a workflow (EWB). Splitting discovery's writing is risky: its documents are not independent (procedure steps 5 and 8 make it merge criteria into one rule and check each spec against the specs it links). |
-| **D. Both** | Engine maps where the parts are known before the session starts (per requirement, per gap, per component); in-session children where the shape is found inside the session (discovery's own confirming and follow-up reading). | Best fit to both cases. | As A plus C. | As A plus C; B is not needed. |
+| **A. In-session, native** | The executor's own sub-agents, admitted by the conformance cases | Lowest overhead for a child; fan-out shaped by what the session finds. For discovery, inferred: reading time 16.7 min to perhaps 6 to 8, and after-write cache reads down by more than half if the parent starts writing below about 100k tokens | A child repeats a short prompt (about 2k tokens with a declared kind on the probed executor) | Per-executor behaviour: several results, a time limit that stops applying, low token counts (F6, F7). A child's work is inside the parent's stream. Not on every executor. The model chooses the fan-out, so attempts differ more |
+| **B. In-session, engine-provided (polyfill a)** | The ticket command; children are engine sessions | The same shape of work on every executor; every child reviewable and budgeted on its own | A full session start for each child (a reading session here costs 0.2 USD) | A second verb an engine session may call; time limits of the calling tool; children are read-only until worktrees are joined in |
+| **C. Engine maps (polyfill b)** | Items known before the session; for a gate, a judged fan-out | Depth for each requirement by construction; deterministic fan-out | As B for each item; grouping keeps it bounded | Needs the list before the session; discovery's writing is not independent (its procedure merges criteria into one rule and checks each spec against the specs it links), so its writing is not split |
+| **D. One contract over all three** | The unit declares delegation; the engine picks A or B; C where the parts are known | Each case gets its fitting form; the workflow is written once | As chosen | The contract and its conformance cases must exist before A is trusted |
 
-**Conceptual fit.** C is the engine's own form: executor-neutral, every session recorded. A fits as a declared capability that an executor may or may not offer, which is what `subagent` already is; its executor-specific parts are the foreground switch, the agent-definition format, how child usage is reported and whether the child is held to the parent's rules, and each needs a capability flag or a preflight refusal (as EMA-B7 and EAS-B14 already do). B does not fit. **D is the recommendation: A for steps, C for judges, B rejected.**
+A judge session that starts children itself is not an option in any form: it breaks GRD-B2, and a brief written by the judge cannot be inspected before it runs. The judged fan-out of C gives judges the same gain.
 
-**Smallest first step for discovery.** An engine request that makes A safe to use (foreground children, child usage and turns in the session's figures, the time limit kept, a bound on children and depth), then a temperspec change that gives `discovery` the capability with one declared read-only reader and tells it to hand each gap's confirming reads to a reader and keep only the findings. A before-and-after trial on the same tasks decides whether it stays. Before the engine change lands, the same can be tried by hand on one run with `subagent` added to the unit's tools, to measure only (F7 makes it unsafe to leave on).
+**Recommendation: D.** State the contract at the executor interface; build the engine form first, because it is the one every executor has and the one whose records are already first-class; admit a native form per executor when its conformance cases pass, starting with the registered executor, where most of the evidence exists.
 
-**Smallest first step for the code judge's per-requirement cross-check.** Do not touch the judge session. Add a read-only concurrent map before the code gate, in the shape of `read_gap`: one item for each requirement group (the behaviours of one spec the change concerns, the plan's rows, the task's criteria), each item reading the code against its requirements and returning one findings value; the code judge is briefed with the findings as claims to verify, as discovery is with gap findings. This needs no engine change. The engine-level judged fan-out (C) is the later, general form once the map shows what a requirement item should hold.
+**Smallest first step for discovery.** The engine's ticket command with read-only children (request 2), then `discovery` declares one reader kind and hands each gap's confirming reads to readers, keeping the findings (request 3). A before-and-after trial on the same tasks decides whether it stays, and a second trial with the native form on the same executor shows what the native form saves.
+
+**Smallest first step for the code judge's per-requirement cross-check.** A read-only concurrent map before the code gate, in the shape of the reading map that exists: one item for each requirement group (the behaviours of one spec the change concerns, the plan's rows, the task's criteria), each returning one findings value, with the code judge briefed on the findings as claims to verify. It needs no engine change and no executor ability. The judged fan-out is the general form to state once the map has shown what an item should hold.
 
 ## Draft requests
 
-Design is not binding in any of them.
+Design is not binding in any of them. None names an executor's tool, flag or product.
 
-### R1 (engine) A step's declared sub-agents run inside its session without loosening its records, limits or rules
+### R1 (engine) Delegation is a capability of the executor interface with stated guarantees and conformance cases
 
-A unit that declares the sub-agent capability gets children that the engine bounds, records and accounts for like the rest of the session, on every executor that offers the capability, and is refused before spend on one that does not.
+A unit may declare that it delegates bounded work to child workers; what the engine guarantees about children is the same on every executor; an executor's own way of running children is used only when it is shown to meet the guarantees.
 
-1. A session whose children have all ended yields one result, and the step's time limit holds until that result.
-2. The session's recorded cost, tokens per model and turns include its children's, and each child's share can be read from the records.
-3. A child can do nothing its unit could not: its tool calls are held to the unit's declared tools, commands and path rules, and a refusal inside a child is recorded as a child's and classed by the tool-access gate.
-4. A workflow can declare the kinds of child a unit may start (its brief, tools no wider than the unit's, model tier), a child of an undeclared kind is refused, and the number of children at once and their nesting are bounded by a setting.
-5. An executor that cannot give 1 to 4 refuses the unit at preflight.
+1. A workflow declares, on a unit, the kinds of child it may start (brief, tools no wider than the unit's, model tier), the bounds (at once, in total, time and cost) and the size of a child's result, in capability names only.
+2. Whichever implementation runs, every child's tool calls, cost, tokens and turns are recorded, attributed to the child and its parent, counted in the attempt and in the run's cost cap, scrubbed like the parent's, and readable by the session review.
+3. A child is held to its unit's tools, commands and path rules or the narrower declared set; a refusal or failure of a child is recorded as the child's, reaches the tool-access gate, and is visible to the parent.
+4. An executor's own delegation is used only when it passes the interface's conformance cases for delegation and each fact it rests on has a recorded probe; the records name which implementation ran for each attempt and child.
+5. A unit that declares delegation on an executor that offers neither implementation is refused before spend, naming the unit, the executor and the capability.
 
-Must not break: GRD-B2 (a judge still gets no sub-agent), ECC-B8/B14/B16/B18/B25 (tool, setting and plugin isolation of the launch), the cost cap and reservations (BUD), the tool-access gate (RST-B28 to B30), the activity journal's scrubbing (EVT-B21, SEC-B8).
+Must not break: GRD-B2 (no judge session starts a child), CON-B11 and EWB-B2 (no executor's or workflow's name in the other's definitions), EXI-B1/B25 (refuse before spend; no unconfirmed flag), the isolation of a launch (ECC-B8, B14, B16, B18, B25), the cost cap and reservations (BUD-B12 to B15), the tool-access gate (RST-B28 to B30), the journal's scrubbing (EVT-B21, SEC-B8).
 
-### R2 (temperspec) Discovery hands its reading to read-only children and keeps the findings
+### R2 (engine) The engine provides delegation itself, so every executor has it
 
-1. The discovery session writes its documents from findings that read-only children return, and its own context at the first write is smaller than today's (median 320k tokens on this machine).
-2. A behaviour still rests only on a claim confirmed in the file it names, with the path and lines.
-3. On the same tasks, discovery's wall time and cost are lower than before and its gate's first-attempt pass rate is not; the trial's figures are recorded.
-4. A run on an executor without the capability still completes, reading in the session as today.
+1. A session of a unit that declares delegation can ask the engine, by one granted call, to run a list of tasks as child workers of declared kinds, on any executor that can run one declared command or tool, with no shell declared.
+2. The children run at the same time up to the declared bound, each as a recorded session of the engine with its own budget reservation, and the parent learns each child's state and where its result is, within the time limit of the calling tool.
+3. A call that names an undeclared kind, passes a bound or would pass the cost cap is refused with the reason, and starts nothing.
+4. A parent that ends, is stopped or times out leaves no child running, and each such child is recorded with how it ended.
+5. Fan-out whose parts are known before a session starts, a gate's judgement by requirement included, runs as items the engine starts and joins, and a gate still gives one verdict.
 
-Must not break: PRL-B6 (reading sessions only read), the discovery check and judge, the hand-off's reading list, R1's bounds.
+Must not break: the caller rule (an engine session calls no mutating verb but the granted ones, `specs/caller-provenance.spec.md:143`), the one launch site (EXI-B23), CHK-B17 (the check preview and its limit), GRD-B1 to GRD-B13 for judge-shaped readers, MAP-B11, the workspace rules for writers (a writing child needs a tree of its own).
 
-### R3 (temperspec first, engine later) Each requirement of a change is read against the code on its own before the code gate decides
+### R3 (temperspec) First uses: discovery's exploration and a judgement for each requirement
 
-1. For every behaviour of the specs the change concerns (edited or related), every plan row and every acceptance criterion of the task, the records show that a reader opened the code that implements it and what it found.
-2. The readers run at the same time, read only, and see nothing of the code step's reasoning.
-3. The code gate still gives one verdict, and a requirement a reader found unmet cannot pass unseen.
-4. The added cost of a run is bounded and recorded, and requirements are grouped when their number would pass the bound.
-5. The engine's general form (a gate that fans a judgement out by requirement and joins the results) is stated without naming a workflow.
+1. The discovery step hands the confirming reads of each gap to read-only child workers and writes from their findings; a behaviour still rests only on a claim confirmed in the file it names, with path and lines.
+2. On the same tasks, discovery's wall time, cost and context at its first write are lower than before (medians on this machine: 25.6 min, 6.1 USD, 320k tokens) and its gate's first-attempt pass rate is not; the trial's figures are recorded for each implementation that ran.
+3. Before the code gate decides, every behaviour of the specs the change concerns (edited or related), every plan row and every acceptance criterion of the task has been read against the code by a reader of its own, at the same time as the others and with nothing of the code step's reasoning; the records show what each found.
+4. The code gate still gives one verdict, and a requirement a reader found unmet cannot pass unseen.
+5. The package declares child kinds and items only; it names no executor and no tool, and the run completes on any executor the engine accepts for it.
 
-Must not break: GRD-B1 to GRD-B13 (each reader has a judge's views and reach, no sub-agent), JDG's single verdict and re-read, the judge read share (SRV-B44), the cost cap, MAP-B11 (no line back from an item).
+Must not break: PRL-B6 (reading sessions only read), the discovery check and judge, the hand-off's reading list, the judge read share (SRV-B44), the bounds and guarantees of R1.
 
 ## Open questions
 
-- Whether `acceptEdits` in the parent lets a child edit inside the worktree as the parent can (the documentation says the parent's mode overrides the child's; not probed, no write tool was offered).
-- Whether a child is held by `Grep` and `Glob` to the workspace as the parent is (only `Read` was probed).
-- Whether a plugin's `agents/` folder reaches a step session through `--plugin-dir` under `--setting-sources project`, and whether built-in agent types (`general-purpose`, `Explore`, `Plan`, `web-fetch`) can be removed so that only declared kinds exist; `Agent(<name>)` deny rules are documented, not probed.
-- `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS` and `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS` were read through a summary of the env-vars page; the first was confirmed by probe 3, the second was not probed.
-- Whether `--max-budget-usd` stops a running child at the cap (documented, not probed) and what the result subtype is then (`BUDGET_SUBTYPE` in `claude.py:57` is itself still marked to be confirmed by P-CC-3).
+- For the owner: whether a unit may declare delegation as optional (run alone and say so) on an executor with neither implementation. This note recommends refusing.
+- For the owner: whether a judged fan-out may relax "a gate has one judge session" in the engine's general form, and whether readers on a cheaper tier are acceptable for the per-requirement reading.
+- Whether the engine form's children may write in a first version (worktrees and a join for each attempt), or stay read-only until a use needs it.
+- Whether a gateway route keeps the wrapped executor's native delegation; no route was probed.
+- On the registered executor, not probed: a child's edits under the parent's edit mode; search and list reach in a child; removing the built-in child kinds so that only declared kinds exist; a plugin's agent files reaching a step session; the cost cap stopping a running child and its result subtype (`BUDGET_SUBTYPE` in `claude.py:57` is itself still marked to be confirmed by P-CC-3); the 10-minute wait limit for background children. The switch that keeps children in the foreground was read through a summary of the documentation and confirmed by probe 3.
+- What the calling tool's own time limit is on each executor for the ticket command's wait, beyond the tool host's 600 s.
 - The effect on discovery's time and cost is inferred from token volumes; no discovery session was run with children. Prices per token class were not used.
-- How the session reviewer's view should show a child's turns, and whether replay of a session with children is the same record shape, was not examined beyond the digest.
-- For the owner: whether a judged fan-out (R3, engine form) may relax "a gate has one judge session", and whether readers on a cheaper tier are acceptable for the per-requirement cross-check.
+- How the session reviewer's view should show a native child's turns was not examined beyond the digest.
