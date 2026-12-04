@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/h2a",
+  "message": "temperspec/h2a is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "read_gap",
+    "item": "G1",
+    "reason": "blocked",
+    "artifacts": [
+      "gap_finding",
+      "gap_finding[G1]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rdg-answers",
+        "text": "The findings of a gap's reading answer the gap, or state what was searched",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rdg-cited",
+        "text": "The findings name each file they rest on with its line ranges or ids",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--h2a",
+    "resume": "tempergraph resume temperspec h2a --unit read_gap.G1 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "slot": "read_gap.G1"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/h2a --detail --unit read_gap",
+    "tempergraph attention"
+  ]
+}
+temperspec/h2a: temperspec/h2a is waiting for a person
+  tempergraph resume temperspec h2a --unit read_gap.G1 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/h2a --detail --unit read_gap
+        tempergraph attention
