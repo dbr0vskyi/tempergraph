@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: plugins/tempergraph/docs/adr/pauses-stay-with-the-person-failures-follow-node-policy.adr.md:16 'We will keep every pause ... for a person'; :22 'A person must be reachable for every pause'; :42 'waits at its first pause on each branch'. The U7 finding says it did not read this ADR and calls pause-forever vs take-a-default 'both unstated'. The ADR states wait-for-a-person for pauses, with…",
+      "fix": "Restate U7 to cite the pauses ADR lines 16, 22, 41-42 (pauses wait for a person, orchestration scope, no default) and say it does not cover conversation `never`."
+    }
+  ]
+}

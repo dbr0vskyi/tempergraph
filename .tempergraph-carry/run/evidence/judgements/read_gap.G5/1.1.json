@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Claims about run-outcome.spec.md OUT-B18 (line 137: 'status MET, PARTIAL, UNMET, UNVERIFIABLE, n_a, signed, declined, not_verified or not_judged'), OUT-B16 (lines 123/125), OUT-AC3/AC4 (177-178) and stop-document.spec.md:143 are all confirmed. But the finding says no spec covers the pull request text and does not name plugins/temperspec-tgraph/docs/specs/pull-request-description.spec.md.…",
+      "fix": "Add pull-request-description.spec.md (PRD-B1, PRD-B3, PRD-B10; no status listing) as the owner of the pull request text, and say the not-met listing is new there; name finalizer-contract.spec.md FIN-B11."
+    }
+  ]
+}
