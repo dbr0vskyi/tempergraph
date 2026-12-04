@@ -148,8 +148,11 @@ def process_listing() -> str:
 
 
 def launch(spec: LaunchSpec, parse_line: Callable[[bytes], list[Event]], sink: EventSink, *,
-           stop: StopRequest | None = None, clock: Clock = time.monotonic, poll_s: float = 0.05) -> RawOutcome:
-    """Run one session to its end and return what was observed. Never raises for a session failure."""
+           stop: StopRequest | None = None, clock: Clock = time.monotonic, poll_s: float = 0.05,
+           extra_s: Callable[[], float] | None = None) -> RawOutcome:
+    """Run one session to its end and return what was observed. Never raises for a session failure.
+
+    `extra_s` gives the seconds the caller has waited so far; the wall-clock limit grows by them (TRN-B5)."""
     out = RawOutcome()
     raw, err = _open_raw(spec.session_dir)
     try:
@@ -249,7 +252,7 @@ def launch(spec: LaunchSpec, parse_line: Callable[[bytes], list[Event]], sink: E
                 send_stop("stop")
             if stop is not None and stop.is_set():
                 send_stop(stop.reason)
-            if not saw_result and now - t0 > spec.timeout_s:
+            if not saw_result and now - t0 > spec.timeout_s + (extra_s() if extra_s is not None else 0.0):
                 send_stop("timeout")
             if idle_action(now - last, bool(open_tools), spec.idle_s, spec.idle_floor_tool_s) == "kill":
                 send_stop("idle")

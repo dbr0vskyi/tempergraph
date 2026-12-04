@@ -78,7 +78,7 @@ from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, sessi
 from tempergraph.run.session_record import read_session
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.settings import Capture
-from tempergraph.store.layout import session_dir, session_key
+from tempergraph.store.layout import home_path, lock_path, session_dir, session_key
 from tempergraph.workspace import WorkspaceRecord, WorkspaceRefused, cut_writers, scan_foreign_worktrees
 
 ATTEMPT_CAP = 15
@@ -1693,6 +1693,15 @@ class EngineNodes:
         g = self.ctx.spec.units[unit].gate
         ctx = self._check_context(unit, state, att, self._workdir(state, unit), sub="-alone")
         assert ctx.out_dir is not None
+        waiting: list[int] = []
+
+        def record(rec: dict[str, Any]) -> None:
+            write = self._turn_writer(unit, att)
+            if rec.get("state") == "waiting":
+                waiting[:] = [write(rec)]
+            else:
+                write({**rec, "waiting_seq": waiting[0] if waiting else None})
+        ctx.turn_record = record  # TRN-B15: a run alone writes its own wait records
         kept = [dict(r) for r in att.get("alone_runs") or []]
         ran: list[CommandRun] = []
         skipped: list[str] = []
@@ -1788,12 +1797,21 @@ class EngineNodes:
                         session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, k))
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
-        got = run_in_worker(u.gate, ctx)
+        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att))
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
             for f in ctx.out_dir.glob("*.out"):
                 with contextlib.suppress(OSError):
                     f.unlink()
         return got
+
+    def _turn_writer(self, unit: str, att: Mapping[str, Any]) -> Callable[[dict[str, Any]], int]:
+        """TRN-B15: writes a `turn_wait` record for a wait of the check; `waiting_seq` pairs an end with its start."""
+        def write(rec: dict[str, Any]) -> int:
+            fields = {k: v for k, v in rec.items() if k in ("state", "prefix", "cwd", "at_base", "waited_s",
+                                                            "waiting_seq")}
+            return self.ctx.log.write("turn_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
+                                      **fields)
+        return write
 
     def _check_context(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path,
                        sub: str = "") -> checkmod.CheckContext:
@@ -1826,7 +1844,10 @@ class EngineNodes:
             settings={**self._check_settings(u), **({"path_units": list(
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
             reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl",
-            defer_share=self.ctx.self_check_defer_share)
+            defer_share=self.ctx.self_check_defer_share,
+            turn_wait_s=float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
+            turn_thread=f"{self.ctx.spec.name}/{self.ctx.task_id}",
+            turn_lock=lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id), turn_home=home_path())
 
     def _command_store(self) -> Path:
         return self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl"
