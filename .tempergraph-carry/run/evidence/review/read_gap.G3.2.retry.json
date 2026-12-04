@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.2.retry",
+  "view_chars": 10991,
+  "observations": [
+    {
+      "category": "wasted_turns",
+      "turns": [
+        5,
+        6
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session guessed a plugins/tempergraph/docs/tasks path for the triage note instead of the docs/tasks/m4.triage.md path the intent gave, failed, and needed a Glob to recover."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "No file written and no command run (read-only limit)",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "item": "Read the row in the triage note, then the documents it names",
+      "status": "followed",
+      "turns": [
+        9,
+        10,
+        7
+      ]
+    },
+    {
+      "item": "Use the web only for a cited public source",
+      "status": "followed",
+      "turns": [
+        13
+      ]
+    },
+    {
+      "item": "Read the code the row concerns (procedure step 2)",
+      "status": "not_applicable",
+      "turns": [
+        13
+      ]
+    },
+    {
+      "item": "End with ARTIFACT gap_finding line",
+      "status": "followed",
+      "turns": [
+        13
+      ]
+    },
+    {
+      "item": "Fix prior citation (SIL-B11 at self-improvement.spec.md l.53)",
+      "status": "unclear",
+      "turns": [
+        13
+      ]
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.step",
+  "view_chars": 17356,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        5,
+        8,
+        11
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Three greps for 'Kind: architecture' ran in turns 5, 8 and 11 where one anchored search would have answered it."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        20
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "A glob with nested brace groups was rejected by ripgrep and cost one turn before a plain grep replaced it."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        19,
+        21,
+        22
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The existing-behaviour gap rests on one grep for 'recovered|NAMING_CAUSES' with no code file read afterward, though the prompt asks to read the found lines far enough to tell."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read task-notes.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Read documents.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "Search the capability list and spec folders for each concept",
+      "status": "followed",
+      "turns": [
+        4,
+        5,
+        8,
+        9,
+        16,
+        17
+      ]
+    },
+    {
+      "item": "Read the code the task touches before listing existing-behaviour gaps",
+      "status": "not_followed",
+      "turns": [
+        19,
+        21
+      ]
+    },
+    {
+      "item": "Architectural behaviours section when a spec is marked",
+      "status": "unclear",
+      "turns": [
+        8,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "item": "Write the note to docs/tasks/m4.triage.md and no other file",
+      "status": "followed",
+      "turns": [
+        24
+      ]
+    }
+  ],
+  "none_found": false
+}

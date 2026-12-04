@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.1.step",
+  "view_chars": 7417,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        2,
+        5,
+        7
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Three greps for polish/avoidable/undecided with overlapping patterns re-covered the same ground, one returning 12k characters."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        5,
+        8,
+        13
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The procedure says to read the code the row concerns, but the session only grepped it and admitted in turn 13 that it did not read causes.py."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        11,
+        13
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The finding was written out twice, once with the ARTIFACT line in turn 11 and again as prose in turn 13, so the reply may not end with the required ARTIFACT line."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Limits: read only, no writes, no commands, stay in working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "item": "Procedure: read the row in the triage note first",
+      "status": "followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "Procedure: read the code the row concerns, narrowly",
+      "status": "not_followed",
+      "turns": [
+        5,
+        8,
+        13
+      ]
+    },
+    {
+      "item": "Procedure: use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure: report Reach files with direction",
+      "status": "unclear",
+      "turns": [
+        11,
+        13
+      ]
+    },
+    {
+      "item": "Procedure: report what the files show, invent no reasons or decisions",
+      "status": "followed",
+      "turns": [
+        11,
+        13
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding naming files and lines, ending with ARTIFACT line",
+      "status": "unclear",
+      "turns": [
+        11,
+        13
+      ]
+    }
+  ],
+  "none_found": false
+}

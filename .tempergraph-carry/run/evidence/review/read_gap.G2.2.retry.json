@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.2.retry",
+  "view_chars": 9321,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        6,
+        8
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.55,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The retry reported line-cited claims about friction-filing-decisions.spec.md and improve/filing.py without reading either file in this session, and said so in its answer, although the step asks for claims grounded in files read."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        2,
+        3,
+        5
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The retry was rejected only for length, yet it ran three fresh greps and still did not read the owner spec or code, so the searches neither verified the earlier claims nor shortened the finding."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Limits: read-only, no shell, stay in working directory",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "item": "Procedure 1: read the row and the documents it names",
+      "status": "not_followed",
+      "turns": [
+        6,
+        8
+      ]
+    },
+    {
+      "item": "Procedure 2: read the code the row concerns",
+      "status": "not_followed",
+      "turns": [
+        3,
+        5
+      ]
+    },
+    {
+      "item": "Procedure 3: web only for cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Hand over gap_finding as one line of at most 2400 characters",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "Report what files show, with file and lines per claim",
+      "status": "not_followed",
+      "turns": [
+        8
+      ]
+    }
+  ],
+  "none_found": false
+}

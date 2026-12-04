@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "thread": "temperspec/m4",
+  "base_commit": "0e8be28ea07898aa72961518da15d7bdbdad7374",
+  "end_commit": "79c09476aab1e951094c27bf4812a9abf0c3ce15",
+  "view_chars": 223611,
+  "left_out": {
+    "diff": [
+      "docs/tasks/m3.handoff.md"
+    ],
+    "prompts": [],
+    "prompts_cut": [],
+    "standards": []
+  },
+  "none_found": false,
+  "observations": [
+    {
+      "category": "output_below_standard",
+      "remedy_class": "lessons",
+      "confidence": 0.55,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/specs/self-improvement.spec.md",
+          "line": 5
+        },
+        {
+          "file": "plugins/tempergraph/docs/specs/overview.spec.md",
+          "line": 125
+        },
+        {
+          "file": "plugins/tempergraph/docs/specs/overview.spec.md",
+          "line": 128
+        }
+      ],
+      "standard": {
+        "file": "rules/documents.rule.md",
+        "line": 39
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "Specs were edited where no behaviour or criterion changed (Purpose sentences cut, two unrelated overview descriptions rewritten), which rule 6 calls collateral and requires to be reported."
+    },
+    {
+      "category": "criterion_met_goal_unmet",
+      "remedy_class": "brief",
+      "confidence": 0.45,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md",
+          "line": 79
+        },
+        {
+          "file": "plugins/tempergraph/docs/adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md",
+          "line": 56
+        }
+      ],
+      "standard": null,
+      "prompt": null,
+      "request": null,
+      "criterion": "ts-tri-gaps",
+      "note": "The gap check passed, but the modes, the gate and the every-report notice reach no spec mark, and SIL-B18, SEC-B8 and SIL-B57 to SIL-B60 stay unmarked while the record's Consequences names them, so criterion 3 is not shown."
+    }
+  ]
+}

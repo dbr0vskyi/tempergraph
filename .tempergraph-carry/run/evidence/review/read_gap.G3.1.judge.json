@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.1.judge",
+  "view_chars": 4992,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        8,
+        9,
+        12,
+        14
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge's SIL-B11 l.53 and ISS-B1 l.23 claims likely rest on grep output, since the reads of those specs returned only 777 and 683 characters, so a MET there should have been PARTIAL or the files read at those lines."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

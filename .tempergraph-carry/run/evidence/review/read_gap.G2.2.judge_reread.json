@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.2.judge_reread",
+  "view_chars": 4633,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        1,
+        5,
+        8,
+        10
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded the FFD spec and the SIL-B54 spec from grep hits and never opened filing.py, attention.py or child.py, yet its summary says it opened the SIL-B54 spec, so the brief should require a read of every file the findings cite before any grade."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        10
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Criterion 2 was graded MET without a visible quoted line and path behind it, so the criterion should state that each MET must quote a line from a file the judge read."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

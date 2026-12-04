@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G4.1.step",
+  "view_chars": 7747,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        15,
+        17
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session skipped the procedure's code-reading step (2), ran one name-only grep over improve/ and said it had not read the code, so the answer carries no tested/read/stated basis and (in the visible text) no Reach line."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure 1: read the row and the documents it names",
+      "status": "followed",
+      "turns": [
+        1,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "item": "Procedure 2: read the code the row concerns, narrowly",
+      "status": "not_followed",
+      "turns": [
+        15,
+        17
+      ]
+    },
+    {
+      "item": "Procedure 3: web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure 4: report rules with basis (tested/read/stated) and file and lines",
+      "status": "not_followed",
+      "turns": [
+        17
+      ]
+    },
+    {
+      "item": "Procedure 5: open-question Answered/Not answered line",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure 6: Reach line for callers and callees",
+      "status": "unclear",
+      "turns": [
+        17
+      ]
+    },
+    {
+      "item": "Procedure 7: report unexpected choices in the code",
+      "status": "unclear",
+      "turns": [
+        17
+      ]
+    },
+    {
+      "item": "Limits: read-only, no command, inside the working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        15,
+        16
+      ]
+    },
+    {
+      "item": "Hand over: gap_finding as one line of at most 2,400 characters with file and line references",
+      "status": "unclear",
+      "turns": [
+        17
+      ]
+    },
+    {
+      "item": "If you are blocked: BLOCKED line",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G5.2.judge",
+  "view_chars": 4796,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        15
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while stating it had not opened the Reach files (improve/causes.py, record.py, review.py, issue_context.py, run/events.py) or budgets-and-failures.spec.md, all of which it could have read."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

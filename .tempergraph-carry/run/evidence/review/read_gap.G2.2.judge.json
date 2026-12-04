@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.2.judge",
+  "view_chars": 4197,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        4,
+        5,
+        6,
+        8
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.8,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded criterion 1 PARTIAL from grep output alone and admitted it never opened filing.py, loop_summary.py or attention.py with the read tool, though the brief requires opening the named files before grading."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

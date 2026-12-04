@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.judge",
+  "view_chars": 7515,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        4,
+        7
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded gap and Covered-by rows from grep output and says it did not open the owner specs, although the brief requires opening what a search finds."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        4,
+        7
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge ran one combined regex search for the gaps and shows no per-category scan of the open questions, so the gap and uncertainty criteria were not checked in depth."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

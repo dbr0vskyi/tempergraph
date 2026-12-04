@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G4.3.retry",
+  "view_chars": 9381,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        2,
+        3
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session did not read the spec bodies or the improve/ code the procedure asks for, and it says so itself; it reshaped the prior claim and only shortened it."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        2,
+        3
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The retry feedback only names the length overflow, so the session limited itself to trimming and re-checking headings instead of reviewing whether the finding was grounded."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure step 2: read the code the row concerns, by line range",
+      "status": "not_followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Procedure step 1: read the row and the documents it names",
+      "status": "not_followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Procedure step 6: Reach with files and direction",
+      "status": "not_followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "Limits: read only, no writes or commands",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Hand over gap_finding of at most 2,400 characters ending with ARTIFACT",
+      "status": "unclear",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "Step 5: open questions start with Answered or Not answered",
+      "status": "unclear",
+      "turns": [
+        3
+      ]
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.1.step",
+  "view_chars": 6758,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        4,
+        5,
+        10
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Three separate greps for 'backlog' (turns 4, 5 and 10) overlap, and the step prompt could say to search once with a wide pattern and then read line ranges."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        6,
+        8
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "filing.py was read in full at turn 6 and again at turn 8, so the second read may have repeated the first."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

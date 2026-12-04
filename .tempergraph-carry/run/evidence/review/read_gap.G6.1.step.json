@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.1.step",
+  "view_chars": 7447,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        9,
+        12,
+        13,
+        15,
+        17
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The finding says it searched for 'polish', 'avoidable' and 'undecided', but no recorded Grep uses those terms, so the 'nothing found' claim is not backed by a visible search."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "read-only: no file written, no command run",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  ],
+  "none_found": false
+}

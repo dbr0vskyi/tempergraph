@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.1.step",
+  "view_chars": 6837,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        9
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session states it read no engine code and searched none for a machine-local rule, although step 2 says to read the code the row concerns, so whether the code already handles one-machine causes is left unreported."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Step 1: read the row and the documents it names",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        6
+      ]
+    },
+    {
+      "item": "Step 2: read the code the row concerns",
+      "status": "not_followed",
+      "turns": [
+        9
+      ]
+    },
+    {
+      "item": "Step 3: use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Step 5: open-question Answered/Not answered format",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Step 6: Reach line for related files",
+      "status": "unclear",
+      "turns": [
+        9
+      ]
+    },
+    {
+      "item": "Limits: read only, no writes or commands",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Hand over: single-line gap_finding ending with ARTIFACT line",
+      "status": "unclear",
+      "turns": [
+        9
+      ]
+    }
+  ],
+  "none_found": false
+}

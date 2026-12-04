@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.1.judge",
+  "view_chars": 4880,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        11,
+        12,
+        16
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded MET on the loop_summary.py:53-60 claim from grep output without ever opening that file, though the intent requires reading the file and grading PARTIAL when only search lines back a criterion."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
