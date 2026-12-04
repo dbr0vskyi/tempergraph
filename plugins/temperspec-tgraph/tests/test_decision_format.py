@@ -119,6 +119,15 @@ def test_the_criteria_have_their_severities() -> None:
     assert "ts-dis-adrform" in spec and "ts-dis-adrlead" in spec and "ts-dis-adrbody" in spec
 
 
+def test_the_judge_brief_sorts_records_by_the_criteria() -> None:
+    # AC 4, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead
+    brief = (ROOT / "judges" / "discovery.md").read_text(encoding="utf-8")
+    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"):
+        assert cid in brief, cid
+    assert "untouched body" in brief and "pointer line" in brief
+    assert "closes no gap" in brief and "no decision" in brief
+
+
 def test_the_check_methods_read_an_accepted_record_against_the_base_commit() -> None:
     # AC 4, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))["intermediate"]
