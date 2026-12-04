@@ -299,7 +299,9 @@ def workflow() -> Any:
                 produces={"code_report": "file", "tests_passed": Value(choices=["yes", "no"])},
                 # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
                 after=[_removal(), _commit()], self_check=True,
-                gate=Gate(check=code_check, check_timeout_s=1800,
+                # The limit is for the whole check, every verification command together. The engine's own
+                # suite alone has taken more than 1,600 s, and the default of 1,800 s ended it while it ran.
+                gate=Gate(check=code_check, check_timeout_s=3600,
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
