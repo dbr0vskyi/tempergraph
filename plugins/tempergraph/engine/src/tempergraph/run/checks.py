@@ -179,7 +179,10 @@ class CheckContext:
             recorded = self._recorded_heavy(cmd, limit)
             if recorded is not None:
                 return self._added(self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0]))
-        token, spent, limit = (None, None, limit) if self.preview else self._take(cmd, limit, timeout_s, pp, False)
+        if self.preview:  # TRN-B16
+            token, spent = self._preview_take(cmd, limit, pp, False, timeout_s, left)
+        else:
+            token, spent, limit = self._take(cmd, limit, timeout_s, pp, False)
         if spent is not None:
             return spent
         try:
