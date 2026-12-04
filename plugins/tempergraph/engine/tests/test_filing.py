@@ -3,10 +3,12 @@ B7, SIL-B19, SIL-B20, AC-3, AC-4)."""
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from tempergraph.executors.standins import standin
 from tempergraph.improve import filing
 from tempergraph.improve.codehost import GhCodeHost, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
@@ -159,7 +161,8 @@ def test_a_judged_fault_carries_the_counted_figures() -> None:  # FFD-AC4, FFD-A
     met = decide(attributed(0.5, earlier=(True,)), hist, "team/notes", now=NOW)
     assert met.counts and "runs 3" in filing.body(met) and "pattern " in filing.body(met)
     assert decide(attributed(None, ok=False), hist, "team/notes", now=NOW).counted == {}  # not_judged
-    assert decide(attributed(0.9, **{"class": "infra"}), hist, "team/notes", now=NOW).counted == {}
+    assert decide(attributed(0.9, **{"class": "designed"}), hist, "team/notes", now=NOW).counted == {}
+    assert decide(attributed(0.9, **{"class": "infra"}), hist, "team/notes", now=NOW).counted == {"machines": 1}
 
 
 def test_a_count_met_friction_finding_follows_dry_run_sides_and_dedup(tmp_path: Path) -> None:
@@ -330,7 +333,7 @@ def test_ffd_ac17_a_finding_files_only_when_it_names_a_unit_and_a_failing_thing(
 
 
 def test_ffd_ac18_a_designed_finding_is_recorded_designed_and_files_nothing(tmp_path: Path) -> None:  # FFD-AC18
-    for cause in ("trip_back:a", "answer_overrode:environment"):
+    for cause in ("input", "agent_decided:escalation"):
         hist = seen("T-2", "T-3", "T-4", cause=cause, **{"class": "designed"})
         for conf in (0.9, None):
             c = attributed(conf, cause=cause, **{"class": "designed"})
@@ -344,3 +347,116 @@ def test_ffd_ac18_a_designed_finding_is_recorded_designed_and_files_nothing(tmp_
     faults = seen("T-2", "T-3", cause="answer_overrode:check")
     f = decide(attributed(0.9, cause="answer_overrode:check"), faults, "team/notes", now=NOW)
     assert f.action == "file" and f.reason == "pattern_met"
+
+
+REPEAT = {"cause": "check_fail:draft", "signals": {"repeated": 1}}
+
+
+def test_ffd_ac11_ffd_ac19_a_polish_or_undecided_finding_is_recorded_whatever_its_count_and_judge(
+        tmp_path: Path) -> None:  # FFD-AC11, FFD-AC19, RPC-AC8
+    for klass in ("polish", "undecided"):
+        kw = {**REPEAT, "repeat_class": klass}
+        hist = seen("T-2", "T-3", "T-4", **kw)
+        for dry in (False, True):
+            dec = decide(attributed(0.9, earlier=(True, True), **kw), hist, "team/notes", now=NOW)
+            assert dec.action == "record" and dec.reason == klass and dec.repo is None
+            host = MemoryCodeHost()
+            box = Outbox.at(tmp_path / klass / str(dry))
+            res = filing.file([dec], host, box, dry_run=dry)
+            assert [r["op"] for r in res] == ["recorded"] and res[0]["reason"] == klass
+            assert not host.issues and not host.comments and not box.entries()
+        count = decide(attributed(0.9, cause="answer_overrode:check", repeat_class=klass), seen(
+            "T-2", "T-3", cause="answer_overrode:check"), "team/notes", now=NOW)
+        assert count.reason == klass  # a cause that files by its count is recorded too
+    kw = {**REPEAT, "repeat_class": "avoidable"}
+    ok = decide(attributed(0.9, **kw), [], "team/notes", now=NOW)
+    assert ok.action == "file"
+    assert filing.file([ok], MemoryCodeHost(), Outbox.at(tmp_path / "a"))[0]["op"] == "filed"
+
+
+def test_ffd_ac15_the_pattern_rule_leaves_out_earlier_polish_and_undecided_lines() -> None:  # FFD-AC15
+    for klass in ("polish", "undecided"):
+        hist = seen("T-2", "T-3", "T-4", repeat_class=klass)
+        d = decide(attributed(0.5, earlier=(True,)), hist, "team/notes", now=NOW)
+        assert d.action == "record" and d.reason == "below_count" and d.counted["runs"] == 1
+    for kw in ({}, {"repeat_class": "avoidable"}):  # a line with no repeat_class counts
+        d = decide(attributed(0.5, earlier=(True,)), seen("T-2", "T-3", **kw), "team/notes", now=NOW)
+        assert d.action == "file" and d.reason == "pattern_met"
+    old = seen("T-2", "T-3", recovered=True)  # `recovered` is no longer read (FFD-B15)
+    assert decide(attributed(0.5, earlier=(True,)), old, "team/notes", now=NOW).action == "file"
+
+
+def _ticket_with(root: Path, n: int, **over: Any) -> dict[str, Any]:
+    from tempergraph.improve import record
+
+    from .test_loop_child import friction_ticket
+
+    t = friction_ticket(root, n, causes=("check_fail:draft", "judge_blocked:c-a"))
+    path = record.findings_path(root, "demo", f"F-{n}")
+    doc = json.loads(path.read_text())
+    for f in doc["findings"]:
+        f.update(over.get(f["cause"], {}))
+    path.write_text(json.dumps(doc))
+    return t
+
+
+def test_rpc_ac8_ffd_ac19_the_records_of_a_decision_hold_the_class_and_signals(tmp_path: Path) -> None:  # RPC-AC8, FFD-AC19
+    from tempergraph.improve import child
+
+    from .test_loop_child import judge_says, loop_rows
+    from .test_run import registry
+
+    root = tmp_path / ".tempergraph"
+    over = {"check_fail:draft": {"repeat_class": "avoidable", "signals": {"repeated": 1}},
+            "judge_blocked:c-a": {"repeat_class": "polish", "signals": {"repaired": 2}}}
+    reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))
+    host = MemoryCodeHost()
+    dry = _ticket_with(root, 1, **over)
+    dry["dry_run"] = True
+    child.process(dry, reg, host)
+    rows = loop_rows(root, "F-1")
+    would = [r for r in rows if r.get("op") == "would_file"]
+    assert len(would) == 1 and would[0]["repeat_class"] == "avoidable" and would[0]["signals"] == {"repeated": 1}
+    held = [r for r in rows if r.get("op") == "recorded"]
+    assert len(held) == 1 and held[0]["reason"] == "polish" and held[0]["repeat_class"] == "polish"
+    assert held[0]["signals"] == {"repaired": 2} and not host.issues
+    child.process(_ticket_with(root, 2, **over), reg, host)
+    (filed,) = [r for r in loop_rows(root, "F-2") if r["kind"] == "issue_filed"]
+    assert filed["repeat_class"] == "avoidable" and filed["signals"] == {"repeated": 1}
+    child.process(_ticket_with(root, 3, **over), reg, host)
+    (seen_again,) = [r for r in loop_rows(root, "F-3") if r["kind"] == "issue_commented"]
+    assert seen_again["repeat_class"] == "avoidable" and seen_again["signals"] == {"repeated": 1}
+
+
+def test_ffd_ac5_the_issue_filed_record_of_an_environment_finding_holds_recurring_and_machines(tmp_path: Path) -> None:  # FFD-AC5
+    from tempergraph.improve import child
+
+    from .test_loop_child import judge_says, loop_rows
+    from .test_run import registry
+
+    root = tmp_path / ".tempergraph"
+    env = {"cause": "infra:spawn_failed", "class": "infra", "side": "engine"}
+    reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))
+    host = MemoryCodeHost()
+
+    def ticket(n: int, machine: str) -> dict[str, Any]:
+        from tempergraph.improve import record
+
+        from .test_loop_child import friction_ticket
+
+        t = friction_ticket(root, n, causes=("slow_step",))
+        path = record.findings_path(root, "demo", f"F-{n}")
+        doc = json.loads(path.read_text())
+        fp = record.fingerprint("engine", "demo", "infra:spawn_failed", "draft")
+        doc["findings"] = [{**doc["findings"][0], **env, "machine": machine, "fingerprint": fp}]
+        path.write_text(json.dumps(doc))
+        t["fingerprints"] = [fp]
+        return t
+
+    child.process(ticket(1, "m-one"), reg, host)
+    (first,) = [r for r in loop_rows(root, "F-1") if r.get("op") == "recorded"]
+    assert first["reason"] == "local" and first["machines"] == 1 and not host.issues
+    child.process(ticket(2, "m-two"), reg, host)
+    (filed,) = [r for r in loop_rows(root, "F-2") if r["kind"] == "issue_filed"]
+    assert filed["reason"] == "recurring" and filed["machines"] == 2
+    assert "repeat_class" not in filed and "signals" not in filed

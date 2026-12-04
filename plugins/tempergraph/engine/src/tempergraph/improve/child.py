@@ -634,6 +634,13 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
             extra["reason"] = d.reason
         if d is not None and d.counted and kind == "loop_result":  # FFD-B4, FFD-B16: the figures, as numbers
             extra.update({k: round(float(v), 2) if k == "share" else int(v) for k, v in d.counted.items()})
+        if d is not None:  # RPC-B12: the class and its signal words, ids and numbers only
+            fnd = d.candidate.finding
+            if fnd.get("repeat_class"):
+                extra["repeat_class"] = fnd["repeat_class"]
+                extra["signals"] = fnd.get("signals") or {}
+            if d.reason in ("recurring", "local") and "machines" in d.counted:  # ENC-B2, ENC-B3
+                extra["machines"] = int(d.counted["machines"])
         append_jsonl(log, {"ts": now_iso(), "kind": kind, **extra, **r})
     acted: dict[str, Any] = {}
     try:  # PRP-B11: the loop's own proposal and trial, after its judges and within the day's room

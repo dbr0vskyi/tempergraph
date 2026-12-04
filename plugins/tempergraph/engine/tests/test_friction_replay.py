@@ -119,7 +119,10 @@ def attribute_all(req: Any) -> Any:
     return answer("```json\n" + json.dumps({"findings": rows}) + "\n```", session_id="loop")
 
 
-def test_ffd_ac20_a_replay_of_the_working_cases_files_one_issue_and_records_four_designed(
+FILING = ("trip_back:draft", "judge_blocked:c-a")
+
+
+def test_ffd_ac20_a_replay_of_the_working_cases_files_the_avoidable_ones_and_records_the_rest(
         tmp_path: Path) -> None:  # FFD-AC20, AC 4
     ticket, causes_of = working_case_ticket(tmp_path / ".tempergraph", dry_run=False)
     host = MemoryCodeHost()
@@ -127,20 +130,26 @@ def test_ffd_ac20_a_replay_of_the_working_cases_files_one_issue_and_records_four
     by_cause = {causes_of[r["fingerprint"]]: r for r in out["results"] if "fingerprint" in r}
     assert set(by_cause) == {"trip_back:draft", "judge_blocked:c-a", "judge_blocked:c-b", "answer_overrode:environment",
                              "loop_budget_spent"}
-    assert by_cause["judge_blocked:c-b"]["op"] == "filed"
-    designed = [c for c, r in by_cause.items() if c != "judge_blocked:c-b"]
-    assert all(by_cause[c]["op"] == "recorded" and by_cause[c]["reason"] == "designed" for c in designed)
-    assert len(host.issues) == 1 and "judge_blocked:c-b" in host.issues[0]["body"] and not host.comments
+    assert all(by_cause[c]["op"] == "filed" for c in FILING)
+    # the fixture's spent loop budget names no failed id, so it is avoidable and held back by FFD-B17
+    assert (by_cause["loop_budget_spent"]["op"], by_cause["loop_budget_spent"]["reason"]) == (
+        "recorded", "no_failing_thing")
+    assert (by_cause["judge_blocked:c-b"]["op"], by_cause["judge_blocked:c-b"]["reason"]) == ("recorded", "undecided")
+    assert (by_cause["answer_overrode:environment"]["op"], by_cause["answer_overrode:environment"]["reason"]) == (
+        "recorded", "local")
+    assert len(host.issues) == 2 and not host.comments
 
 
-def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_one_would_file_and_writes_nothing(
+def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_a_would_file_for_each_and_writes_nothing(
         tmp_path: Path) -> None:  # FFD-AC20, FFD-AC19, AC 4
     ticket, causes_of = working_case_ticket(tmp_path / ".tempergraph", dry_run=True)
     host = MemoryCodeHost(down=True)  # any call would raise
     out = child.process(ticket, registry(standin("claude", judges=[attribute_all])), host)
     by_cause = {causes_of[r["fingerprint"]]: r for r in out["results"] if "fingerprint" in r}
-    assert [c for c, r in by_cause.items() if r["op"] == "would_file"] == ["judge_blocked:c-b"]
-    assert all(r["reason"] == "designed" for c, r in by_cause.items() if c != "judge_blocked:c-b")
+    assert sorted(c for c, r in by_cause.items() if r["op"] == "would_file") == sorted(FILING)
+    assert by_cause["judge_blocked:c-b"]["reason"] == "undecided"
+    assert by_cause["loop_budget_spent"]["reason"] == "no_failing_thing"
+    assert by_cause["answer_overrode:environment"]["reason"] == "local"
     assert not host.issues and not host.comments
 
 

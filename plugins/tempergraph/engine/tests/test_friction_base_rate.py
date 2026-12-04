@@ -26,12 +26,12 @@ def finding(cause: str = "idle_burn", *, thread: str = "demo/T-1", **extra: Any)
             "at": NOW.isoformat(), "request_digest": "r1", "machine": "m", "failed": ["c-fixture"], **extra}
 
 
-def hist(cause: str, ns: list[int], *, recovered: dict[int, bool] | None = None) -> list[dict[str, Any]]:
+def hist(cause: str, ns: list[int], *, repeat_class: dict[int, str] | None = None) -> list[dict[str, Any]]:
     out = []
     for n in ns:
         extra: dict[str, Any] = {}
-        if recovered and n in recovered:
-            extra["recovered"] = recovered[n]
+        if repeat_class and n in repeat_class:
+            extra["repeat_class"] = repeat_class[n]
         out.append(finding(cause, thread=f"demo/T-{n}", request_digest=f"r{n}",
                            at=(NOW - timedelta(days=1)).isoformat(), **extra))
     return out
@@ -131,7 +131,7 @@ def test_ffd_ac13_a_confident_rate_finding_files_by_fault_whatever_its_share() -
     assert (d.action, d.reason) == ("file", "fault") and d.counted["share"] == 1.0
     d = decide(cand("context_bloat", threads=8, confidence=0.7), h, REPO, now=NOW)
     assert (d.action, d.reason) == ("record", "base_rate")
-    d = decide(cand("check_fail", threads=5, confidence=0.8, recovered=True), hist("check_fail", [2, 3]), REPO,
+    d = decide(cand("check_fail", threads=5, confidence=0.8, repeat_class="avoidable"), hist("check_fail", [2, 3]), REPO,
                now=NOW)
     assert (d.action, d.reason) == ("file", "fault")
     d = decide(cand("context_bloat", threads=8, confidence=0.8), [], REPO, now=NOW)  # pattern rule not met
@@ -153,24 +153,29 @@ def test_ffd_ac10_causes_without_the_mark_are_decided_as_before() -> None:  # FF
     assert (d.reason, d.counted) == ("not_judged", {})
 
 
-def test_ffd_ac11_a_recovered_finding_is_recorded_with_the_numbers() -> None:  # FFD-AC11, AC 8
+def test_ffd_ac11_a_polish_finding_is_recorded_with_the_numbers() -> None:  # FFD-AC11, AC 8
     h = hist("check_fail", [2, 3])
-    d = decide(cand("check_fail", threads=8, recovered=True), h, REPO, now=NOW)
-    assert (d.action, d.reason) == ("record", "recovered")
-    assert d.counted["threads_final"] == 8 and d.counted["threads_with"] == 3
-    d = decide(cand("check_fail", threads=8), h, REPO, now=NOW)
+    d = decide(cand("check_fail", threads=8, repeat_class="polish"), h, REPO, now=NOW)
+    assert (d.action, d.reason) == ("record", "polish")
+    assert d.counted["runs"] == 3 and d.counted["requests"] == 3
+    d = decide(cand("check_fail", threads=8, repeat_class="avoidable"), h, REPO, now=NOW)
     assert (d.action, d.reason) == ("file", "pattern_met")
-    d = decide(cand("check_fail", threads=5, recovered=True), h, REPO, now=NOW)
-    assert d.reason == "recovered"  # before base_rate_unknown
+    d = decide(cand("check_fail", threads=5, repeat_class="undecided"), h, REPO, now=NOW)
+    assert d.reason == "undecided"  # before base_rate_unknown
+    d = decide(cand("check_fail", threads=5, repeat_class="avoidable"), h, REPO, now=NOW)
+    assert (d.action, d.reason) == ("record", "base_rate_unknown")  # the rate reasons stay three
 
 
-def test_ffd_ac15_the_pattern_rule_leaves_out_a_recovered_earlier_line() -> None:  # FFD-AC15, AC 8
+def test_ffd_ac15_the_pattern_rule_leaves_out_earlier_polish_and_undecided_lines() -> None:  # FFD-AC15, AC 8
     c = cand("check_fail")
-    counts, met = filing._pattern(c, hist("check_fail", [2, 3], recovered={2: True}), NOW)
-    assert (counts["runs"], counts["requests"], met) == (2, 2, False)
-    counts, met = filing._pattern(c, hist("check_fail", [2, 3, 4], recovered={2: True}), NOW)
-    assert (counts["runs"], counts["requests"], met) == (3, 3, True)
-    counts, met = filing._pattern(c, hist("check_fail", [2, 3]), NOW)  # no `recovered` field: counted
+    for klass in ("polish", "undecided"):
+        counts, met = filing._pattern(c, hist("check_fail", [2, 3], repeat_class={2: klass}), NOW)
+        assert (counts["runs"], counts["requests"], met) == (2, 2, False)
+        counts, met = filing._pattern(c, hist("check_fail", [2, 3, 4], repeat_class={2: klass}), NOW)
+        assert (counts["runs"], counts["requests"], met) == (3, 3, True)
+    counts, met = filing._pattern(c, hist("check_fail", [2, 3]), NOW)  # no `repeat_class` field: counted
+    assert (counts["runs"], met) == (3, True)
+    counts, met = filing._pattern(c, hist("check_fail", [2, 3], repeat_class={2: "avoidable"}), NOW)
     assert (counts["runs"], met) == (3, True)
 
 
@@ -188,20 +193,21 @@ def _append(root: Path, task: str, *rows: dict[str, Any]) -> None:
             fh.write(json.dumps(row) + "\n")
 
 
-def _ticket(root: Path, n: int, cause: str, recovered: bool | None = None) -> dict[str, Any]:
+def _ticket(root: Path, n: int, cause: str, repeat_class: str | None = None) -> dict[str, Any]:
     t = friction_ticket(root, n, (cause,))
-    if recovered is not None:
+    if repeat_class is not None:
         path = record.findings_path(root, "demo", f"F-{n}")
         doc = json.loads(path.read_text())
         for f in doc["findings"]:
-            f["recovered"] = recovered
+            f["repeat_class"] = repeat_class
+            f["signals"] = {"repaired": 1} if repeat_class == "polish" else {"repeated": 1}
         path.write_text(json.dumps(doc))
     return t
 
 
-def _seed(root: Path, n: int, cause: str, recovered: bool | None = None) -> None:
+def _seed(root: Path, n: int, cause: str, repeat_class: str | None = None) -> None:
     """Run `demo/F-<n>` as an earlier exit left it: the finding, one attributed answer and a summary."""
-    t = _ticket(root, n, cause, recovered)
+    t = _ticket(root, n, cause, repeat_class)
     _append(root, f"F-{n}",
             {"ts": _now(), "kind": "loop_judged", "lens": "friction",
              "answers": [{"fingerprint": t["fingerprints"][0], "confidence": 0.5, "attributed": True}]},
@@ -273,21 +279,21 @@ def test_ffd_ac16_loop_result_holds_the_numbers_of_a_rate_finding(tmp_path: Path
     assert not {"threads_with", "threads_final", "share"} & set(row)
 
 
-def test_ffd_ac15_recovered_check_failures_file_nothing_and_a_pause_files_one_issue(
+def test_ffd_ac15_polish_check_failures_file_nothing_and_an_avoidable_one_files_one_issue(
         tmp_path: Path) -> None:  # FFD-AC15, AC 8
     root = tmp_path / "a" / ".tempergraph"
     host = MemoryCodeHost()
     reg = registry(standin("claude", judges=[judge_says(0.5) for _ in range(3)]))
     for n in (1, 2, 3):
-        child.process(_ticket(root, n, "check_fail:code", recovered=True), reg, host)
+        child.process(_ticket(root, n, "check_fail:code", repeat_class="polish"), reg, host)
     assert not host.issues and not host.comments
 
     root = tmp_path / "b" / ".tempergraph"
     host = MemoryCodeHost()
     for n in (1, 2):
-        _seed(root, n, "check_fail:code", recovered=False)
+        _seed(root, n, "check_fail:code", repeat_class="avoidable")
     _fillers(root, 5)
-    child.process(_ticket(root, 3, "check_fail:code", recovered=False),
+    child.process(_ticket(root, 3, "check_fail:code", repeat_class="avoidable"),
                   registry(standin("claude", judges=[judge_says(0.5)])), host)
     assert len(host.issues) == 1
 

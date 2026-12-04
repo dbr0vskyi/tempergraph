@@ -150,32 +150,38 @@ def test_a_judge_that_leaves_a_criterion_unmet_names_it_and_files(repo: Path, dr
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     blocked = found["judge_blocked:c-file"]
     assert (blocked["unit"], blocked["class"]) == ("draft", "fault")  # the gate retried the step: a fault
+    # the stand-in step changes no file, so the retry is `unchanged` (RPC-B6): avoidable, and it files (FFD-AC11)
+    assert (blocked["repeat_class"], blocked["signals"]) == ("avoidable", {"unchanged": 1})
     assert got["judge_blocked:c-file"]["op"] == ("would_file" if dry_run else "filed")
     assert len(host.issues) == (0 if dry_run else 1)
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_a_trip_back_and_the_block_that_began_it_are_recorded_designed(repo: Path, dry_run: bool) -> None:
-    # FFD-AC18, FRC-AC19, AC 2, AC 3
+def test_a_trip_back_and_the_block_that_began_it_are_avoidable_and_file(repo: Path, dry_run: bool) -> None:
+    # FFD-AC18, FFD-AC11, FFD-AC17, FRC-AC19, AC 2, AC 3
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge()])
     assert run(repo, chain(), ex, "T-1").exit_code is ExitCode.FINISHED
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     for cause in ("trip_back:draft", "judge_blocked:c-review"):
-        assert found[cause]["class"] == "designed", cause
-        assert (got[cause]["op"], got[cause]["reason"]) == ("recorded", "designed"), cause
-    assert not host.issues and not host.comments
+        assert found[cause]["class"] == "fault", cause
+        assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
+        assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
+    assert len(host.issues) == (0 if dry_run else 2)
 
 
-def test_a_spent_loop_budget_is_recorded_designed_with_the_block_it_cut_off(repo: Path) -> None:
-    # FFD-AC18, FRC-AC19, FRC-AC20, AC 2: the second block met the spent budget; its gate said BACK and paused
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_a_spent_loop_budget_is_avoidable_with_the_block_it_cut_off(repo: Path, dry_run: bool) -> None:
+    # FFD-AC18, FFD-AC11, FRC-AC19, FRC-AC20, AC 2: the second block met the spent budget; its gate said BACK and paused
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
     out = run(repo, chain(loop_budget=1), ex, "T-1")
     assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget", out.message
-    found, got, host = through_the_loop(repo, "T-1")
+    found, got, host = through_the_loop(repo, "T-1", dry_run)
     for cause in ("loop_budget_spent", "trip_back:draft", "judge_blocked:c-review"):
-        assert found[cause]["class"] == "designed", cause
-        assert (got[cause]["op"], got[cause]["reason"]) == ("recorded", "designed"), cause
-    assert found["judge_blocked:c-review"]["count"] == 2 and not host.issues
+        assert found[cause]["class"] == "fault", cause
+        assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
+        assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
+    assert found["judge_blocked:c-review"]["count"] == 2
+    assert len(host.issues) == (0 if dry_run else 3)
 
 
 def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault() -> None:  # FRC-AC19, AC 2
@@ -183,9 +189,9 @@ def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault(
             {"kind": "gate", "unit": "review", "verdict": "BACK", "token": "ESCALATE"},
             {"kind": "pause", "unit": "review", "pause_kind": "escalation", "reason": "back_target_not_allowed"}]
     (f,) = [x for x in causes.derive(recs) if x["cause"] == "judge_blocked:c-review"]
-    assert f["class"] == "fault"
+    assert f.get("class", "fault") == "fault"  # a judge block is a fault whatever its gate did
     (g,) = [x for x in causes.derive(recs[:2]) if x["cause"] == "judge_blocked:c-review"]
-    assert g["class"] == "fault"  # no pause record followed
+    assert g.get("class", "fault") == "fault"  # no pause record followed
 
 
 def override_runs(repo: Path, environmental: bool, findings: tuple[dict[str, Any], ...]) -> None:
