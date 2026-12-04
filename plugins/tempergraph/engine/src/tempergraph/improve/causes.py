@@ -221,8 +221,9 @@ def _repeat_words(records: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, 
     open_ones: list[int] = []  # indexes into `found` of repeats that nothing ended
     for n, r in enumerate(records):
         kind = r.get("kind")
+        unit = str(r.get("unit") or _unit(str(r.get("session_key") or "")))  # the expression `derive` uses
         if kind == "check" and r.get("result") == "FAIL" and not r.get("environmental"):
-            ids: list[tuple[str, Mapping[str, Any]]] = [("check_fail:" + str(r.get("unit") or ""), {})]
+            ids: list[tuple[str, Mapping[str, Any]]] = [(f"check_fail:{unit}", {})]
         elif kind == "judgement":
             marks = r.get("marks")
             ids = [(f"judge_blocked:{cid}", marks if isinstance(marks, Mapping) else {"": None})
@@ -230,7 +231,6 @@ def _repeat_words(records: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, 
         else:
             continue
         child = str(r.get("child") or "")
-        unit = str(r.get("unit") or _unit(str(r.get("session_key") or "")))
         item = _item(r)
         for code, marks in ids:
             cid = code.split(":", 1)[1] if kind == "judgement" else ""
@@ -241,6 +241,7 @@ def _repeat_words(records: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, 
             g2: Mapping[str, Any] | None = None
             nxt: Mapping[str, Any] | None = None
             ended = False
+            cut = False  # RPC-B4: a later `unit_entered` ends the look-ahead and is no pause
             pause_after: Mapping[str, Any] | None = None
             for m in rows[(child, unit)]:
                 if m <= n:
@@ -248,7 +249,7 @@ def _repeat_words(records: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, 
                 s = records[m]
                 sk = s.get("kind")
                 if sk == "unit_entered":
-                    ended = nxt is None
+                    cut = nxt is None
                     break
                 if _item(s) != item:
                     continue
@@ -282,7 +283,7 @@ def _repeat_words(records: Sequence[Mapping[str, Any]]) -> list[tuple[str, str, 
             else:
                 word = "unrecorded"
             found.append((child, unit, code, word))
-            if nxt is None and not ended and pause_after is None:
+            if nxt is None and not ended and not cut and pause_after is None:
                 open_ones.append(len(found) - 1)
     exits = [r for r in records if r.get("kind") == "run_exit"]
     if open_ones and exits and exits[-1].get("reason") == "budget":  # a spent retry budget that left no pause record

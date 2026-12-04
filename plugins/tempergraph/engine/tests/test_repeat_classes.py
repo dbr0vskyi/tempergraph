@@ -16,7 +16,7 @@ from tempergraph.improve import causes
 
 from .fixtures.workflows import crit, two_step
 from .test_friction_causes import BACK, chain, of
-from .test_run import DRAFT, REVIEW, go, judge, verdict_block
+from .test_run import DRAFT, REVIEW, go, judge
 
 WORDS = {"defect_elsewhere", "paused", "judge_unread", "unchanged", "repeated", "repaired", "unrecorded"}
 
@@ -200,8 +200,19 @@ def test_rpc_ac4_a_spent_retry_budget_with_no_pause_record_counts_paused() -> No
     assert got["check_fail:b"] == {"paused": 1}
 
 
-def test_rpc_ac4_a_unit_entered_that_cuts_it_off_is_paused() -> None:  # RPC-AC4, AC 3
-    assert check_words([entered(), chk(), entered(), chk("PASS")]) == {"paused": 1}
+def test_rpc_ac4_a_unit_entered_that_cuts_it_off_is_unrecorded() -> None:  # RPC-AC4, RPC-AC7, AC 3
+    recs = [entered(), chk(), entered(), chk("PASS")]
+    assert check_words(recs) == {"unrecorded": 1}  # RPC-B4: a later `unit_entered` is no pause; RPC-B9
+    assert one(recs, "check_fail:")["repeat_class"] == "undecided"
+    assert check_words([*recs, {"kind": "run_exit", "reason": "budget"}]) == {"unrecorded": 1}
+
+
+def test_rpc_ac4_a_check_record_with_no_unit_finds_its_signals_by_its_session_key() -> None:  # RPC-AC4, AC 3
+    r = chk()
+    del r["unit"]
+    r["session_key"] = "a.step"
+    f = one([r, gate(True), {**chk("PASS"), "unit": "a"}, gate(True)], "check_fail:")
+    assert f["cause"] == "check_fail:a" and f["signals"] == {"repaired": 1}
 
 
 # ---- RPC-B5, RPC-B6
@@ -282,7 +293,3 @@ def test_rpc_ac9_failed_names_the_last_attempts_ids() -> None:  # RPC-AC9, AC 3
 @pytest.mark.parametrize("cause", ["trip_back", "loop_budget_spent"])
 def test_rpc_ac1_a_trip_back_and_a_spent_budget_are_class_fault(cause: str) -> None:  # RPC-AC1, AC 2
     assert causes.cause_of(cause).klass == "fault"
-
-
-def test_rpc_ac3_the_crit_helper_is_used() -> None:  # keeps the fixture import honest
-    assert crit("c1") and verdict_block("UNMET")

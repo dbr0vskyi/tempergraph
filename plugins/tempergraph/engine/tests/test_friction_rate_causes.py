@@ -79,7 +79,7 @@ CASES = [
     ("pass at another item", [entered(), chk("FAIL", "x"), gate("x"), chk("PASS", "y"), done("y")], 1,
      "undecided", {"unrecorded": 1}),
     ("pass in the next visit", [entered(), chk("FAIL"), gate(), entered(), chk("PASS")], 1,
-     "avoidable", {"paused": 1}),
+     "undecided", {"unrecorded": 1}),  # RPC-B4: a later `unit_entered` is no pause; RPC-B9
     ("second failure unrepaired",
      [entered(), chk("FAIL"), gate(), chk("PASS"), gate(), chk("FAIL")], 2, "undecided",
      {"repaired": 1, "unrecorded": 1}),
