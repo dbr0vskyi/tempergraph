@@ -2,7 +2,7 @@
 
 The single list of everything that waits on the owner, in priority order.
 
-State on 2026-12-04: every item asked up to Q26 is answered (hand-over, "Decided 2026-12-03", "Decided 2026-12-03 and 2026-12-04" and "Decided 2026-12-04, later"). One item is open, Q27, and it holds no ready request back. Two actions wait that only the owner can take.
+State on 2026-12-04: every item asked up to Q26 is answered (hand-over, "Decided 2026-12-03", "Decided 2026-12-03 and 2026-12-04" and "Decided 2026-12-04, later"). Three items are open: Q27, and Q28 and Q29, which the orchestrator added in standalone mode on 2026-12-04; none holds a ready request back. Two actions wait that only the owner can take.
 
 - How to answer: reply with ids and choices, e.g. `Q27 a`.
   Options are lettered; a word from the option works too.
@@ -37,6 +37,41 @@ sections for flow and artifact changes first.
 
 Meanwhile: (a). `p1` is ready and is last in slot 2, so it does not
 start soon; what you change before its launch is taken in.
+
+Answer:
+
+## A2. Asked in standalone mode on 2026-12-04
+
+### Q28. The reading step's gate when its retry budget is spent (#391)
+
+Should the reading step's gate ask a person, not stop the run, when
+its retry budget is spent? Recommended: ask.
+
+The gates of `read_gap` and `read_component` are declared
+`on_budget_spent="stop"`, so one reading item that keeps failing ends
+the whole run with exit 5 (thread `temperspec/m4`, 3.08 USD), and a
+thread stopped that way cannot be re-opened today (#413).
+
+- a. Ask (recommended): a pause with `proceed`, `retry` and `stop`;
+  the other items keep their results.
+- b. Stop, as declared.
+
+Meanwhile: stop, as declared; long findings no longer spend that budget.
+
+Answer:
+
+### Q29. The resubmit of loop proposal `bb082eefa41a` for #384
+
+The resubmit of loop proposal `bb082eefa41a` for #384 needs a new
+paid proposer session (about 2 USD); the proposal judge is fixed on
+the side branch. Recommended: rerun the proposer once `m3` and `m6`
+have landed.
+
+- a. Rerun once `m3` and `m6` have landed (recommended).
+- b. Rerun now.
+- c. Do not rerun.
+
+Meanwhile: not rerun.
 
 Answer:
 
