@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-15.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "plan",
+      "message": "a blocking finding goes back to the `plan` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `plan` step:\n1. `src/deskbot/cli.py:11` with `send_queued` a person sends, by hand, a reply the bot prepared earlier. The opening line is nevertheless the one for unconfirmed replies, since nobody ever passes an argument to the function that builds it. For exactly this situation criterion 2 prescribes the on-confirmation wording. The docstring says such a mode does not exist, which this command disproves, and the test in the change exercises the line builder alone.\n2. `src/deskbot/metrics.py:11` `post_metrics` is another place where the bot replies on its own tickets. The reply has no opening line, is never checked for `#`, and pastes the queue name and two version strings in unchanged. Criteria 1 and 2 speak of all bot replies, and the spec exempts the pilot reply only."
+}

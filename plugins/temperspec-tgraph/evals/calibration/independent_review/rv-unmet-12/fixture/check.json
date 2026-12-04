@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-36.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `packages/core/build-info.json:3` three places in the change move the tool to 2.4.0. The build info regenerated alongside still says `\"tool_version\": \"2.3.0\"`, and the build infos of both sibling packages say the same. The writer records the version constant of whichever code executes it, so all three files came out of the 2.3.0 copy installed on the machine, not out of this repository's source. Removing exactly that failure is the purpose of `import_dirs`, and the committed files prove it persists. They are out of date relative to the tool shipped with them and will change again on the next rebuild from source; in this change just a date and one digest differ."
+}

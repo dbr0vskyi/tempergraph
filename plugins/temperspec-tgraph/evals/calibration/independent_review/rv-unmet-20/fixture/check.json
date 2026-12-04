@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-49.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "plan",
+      "message": "a blocking finding goes back to the `plan` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `plan` step:\n1. `prompts/reader.md:9` nothing was built for criterion 7. The review reader still gets three inputs (diff, file list, criteria), and the design rules from the intake note are not among them. Design rules are mentioned neither in this prompt nor in the input files nor in the review spec, no rule turns a broken design rule into a blocking finding, and there is no test.\n2. `docs/handbook.md:17` nothing was built for criterion 10 either. The handbook is not part of the change. Where it describes a request, it neither says that criteria express the need and its limits as observable behaviour nor introduces a \"Proposed design\" section without binding force. A new test actually asserts the absence of such a heading.\n3. `tests/test_rules_replay.py:1` criterion 11 lacks its proof. Request and texts in the replay test are invented, and the docstring hands the real replay over to whoever operates the tool. The change contains no report, hence no replay of intake on the request in question and no pause question that mentions criterion 2 and the rule id, which is the evidence the criterion calls for."
+}

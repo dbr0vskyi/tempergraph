@@ -6,6 +6,9 @@
   "provenance": "synthetic",
   "state": "candidate",
   "split": "holdout",
+  "reach": {
+    "ts-rev-blockers": "findings"
+  },
   "seed": {
     "criterion_id": "ts-rev-blockers",
     "expected": "UNMET",

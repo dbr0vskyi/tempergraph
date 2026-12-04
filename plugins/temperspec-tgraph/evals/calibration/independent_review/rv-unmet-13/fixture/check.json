@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-38.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `docs/specs/daily-ticket-cap.spec.md:12` what this line and criterion 1 describe does not happen. `settings show` prints rows for keys that some layer sets, and the resolver creates no row for an unset key. The test written for the criterion even asserts that there is no such row and fetches the 4 through a lookup call. Someone running `settings show` on a fresh setup sees nothing about a cap. The behaviour is unbuilt, and its test was shaped after the code.\n2. `src/quotaguard/sending.py:6` `tickets_today` counts some tickets twice. After a reopen entry, and also when a new ticket cannot be merged into them, the refresh throws away the cached open and closed lists. The following count fetches fresh lists from the host, which by now include the tickets opened earlier in this call, and then adds the call's own sent counter as before. The total overshoots, the cap seems reached, and tickets that criterion 2 would let through stay queued. In the tests the lists are never fetched a second time once something was sent."
+}
