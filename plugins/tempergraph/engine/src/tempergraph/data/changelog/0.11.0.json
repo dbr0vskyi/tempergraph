@@ -158,6 +158,42 @@
         "GRD-AC11"
       ],
       "note": "The judge of `improve propose` works in the changed package folder and is given one more folder to read, beside the proposal's worktree and removed after the judgement, that holds the whole patch (`patch.diff`) and the measures of the change (`measures.json`); its prompt names the working folder, both files and that the paths of the patch are relative to the package folder, and marks how much of the patch its inline copy leaves out. Its reads stay inside those two folders. When its judgement rests on a place it marked as not opened, it is asked once more and the second answer decides; there is no third session. A judged proposal's `judge` field holds, beside `verdict`, `statuses` (number, id and status of each criterion), `summary` (the judge's one line, scrubbed) and `denied` (the tool of each read or search it was refused, in order); `improve show` and `improve propose --json` print them. A proposal's `spend.sessions` counts the second judge session (PJG-B1 to PJG-B9, GRD-B12)."
+    },
+    {
+      "id": "E0.11.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a repeat that only made a step polish its work is recorded, an avoidable one files, and an environment cause files by its machines",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a reader of the findings document that used `recovered` on a `check_fail` finding reads `repeat_class` and `signals` instead, and one that took `trip_back` or `loop_budget_spent` as class `designed` now finds class `fault`; findings, loop records and history lines written by an earlier engine are still read, a history line with no `repeat_class` counts as before, and no setting, declaration or verb changes"
+      },
+      "proof": [
+        "RPC-AC1",
+        "RPC-AC2",
+        "RPC-AC3",
+        "RPC-AC4",
+        "RPC-AC5",
+        "RPC-AC6",
+        "RPC-AC7",
+        "RPC-AC8",
+        "RPC-AC9",
+        "RPC-AC10",
+        "ENC-AC1",
+        "ENC-AC2",
+        "ENC-AC3",
+        "JDG-AC16",
+        "EVT-AC14",
+        "FFD-AC20",
+        "FFD-AC21",
+        "FRC-AC17",
+        "FRC-AC19",
+        "FRC-AC20"
+      ],
+      "note": "A finding made of repeats (`check_fail`, `judge_blocked`, `trip_back`, `loop_budget_spent`) now holds `repeat_class` (`polish`, `avoidable` or `undecided`) and `signals`, the number of its repeats under each of seven fixed words: `defect_elsewhere`, `paused`, `judge_unread`, `unchanged`, `repeated`, `repaired` and `unrecorded`. A repeat the next attempt answered with a change, with no pause between, is `repaired`; a finding of repaired repeats alone is `polish` and is recorded with that reason, not filed, by count or by attribution. A finding with one repeat of a kind of cause is `avoidable` and files as the other rules allow; one whose records do not decide it is `undecided` and is recorded. The `recovered` field of a `check_fail` finding is gone. A trip back and a spent loop budget are class `fault` and are avoidable (`defect_elsewhere`); both name the ids that failed. To decide a repeat the run log gains two fields: a `judgement` record holds `marks`, the judge's marks of each blocker as ids and booleans (`defect_in`, `no_change`, and `unread` on a grade of PARTIAL or UNVERIFIABLE only), and a `gate` record holds `changed`, whether the attempt's step session changed files. Run logs written before these fields classify their cleared repeats `undecided`, so they are held back, not filed. A cause of the environment (class `infra` on a side other than the host: a failed session's infrastructure cause, a check failure marked environmental, an operator's `proceed` over a failed check with the reason `environment`) is recorded `local` while fewer than `environment.min_machines` (2) machines recorded its fingerprint inside the pattern window, and files with the reason `recurring` once they have; the loop's records hold `machines`. The issue and comment figures show the repeat class and its signals. Not built by this entry: a step's preview that covered the failed ids, an output value that failed its contract, a killed command, a step's time limit and a refused tool are not classed by this rule and file as before."
     }
   ]
 }
