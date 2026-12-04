@@ -97,8 +97,9 @@ def rec(reason: str | None) -> dict[str, Any]:
 
 
 def test_sil_ac65_a_summary_counts_the_findings_held_back_by_reason(tmp_path: Path) -> None:  # SIL-AC65
-    held = [rec("below_count"), rec("designed"), rec("no_failing_thing"), rec("no_failing_thing")]
-    want = {"below_count": 1, "designed": 1, "no_failing_thing": 2}
+    held = [rec("below_count"), rec("designed"), rec("no_failing_thing"), rec("no_failing_thing"), rec("polish"),
+            rec("undecided"), rec("undecided"), rec("local")]
+    want = {"below_count": 1, "designed": 1, "no_failing_thing": 2, "polish": 1, "undecided": 2, "local": 1}
     assert loop_summary.build(tmp_path, "demo", "H-1", [*held, {"op": "filed"}])["held_back"] == want
     assert loop_summary.build(tmp_path, "demo", "H-1", [*held, {"op": "would_file"}])["held_back"] == want  # dry run
 
@@ -121,14 +122,16 @@ def test_sil_ac65_the_child_writes_held_back_in_its_summary(tmp_path: Path) -> N
     root = tmp_path / ".tempergraph"
     for n in (1, 2):  # two earlier runs of the same finding, each with its own request
         friction_ticket(root, n)
-    ticket_3 = friction_ticket(root, 3, causes=("slow_step", "trip_back:a", "wasted_step"))
+    ticket_3 = friction_ticket(root, 3, causes=("slow_step", "input", "wasted_step", "check_fail:draft"))
     path = record.findings_path(root, "demo", "F-3")
     doc = json.loads(path.read_text())
     for f in doc["findings"]:
         if f["cause"] == "slow_step":
             del f["failed"]  # the count is met and it names no failing thing
-        if f["cause"] == "trip_back:a":
+        if f["cause"] == "input":
             f["class"] = "designed"
+        if f["cause"] == "check_fail:draft":
+            f["repeat_class"], f["signals"] = "polish", {"repaired": 1}
     path.write_text(json.dumps(doc))
     sure = record.fingerprint("workflow", "demo", "slow_step", "draft")
 
@@ -140,8 +143,8 @@ def test_sil_ac65_the_child_writes_held_back_in_its_summary(tmp_path: Path) -> N
     reg = registry(standin("claude", judges=[judged]))
     child.process(ticket_3, reg, MemoryCodeHost())
     (s,) = summaries(root, "F-3")
-    assert s["filed"] == 0 and s["recorded"] == 3
-    assert s["held_back"] == {"no_failing_thing": 1, "designed": 1, "below_count": 1}
+    assert s["filed"] == 0 and s["recorded"] == 4
+    assert s["held_back"] == {"no_failing_thing": 1, "designed": 1, "below_count": 1, "polish": 1}
 
 
 def failed(key: str | None, cls: str | None) -> dict[str, Any]:

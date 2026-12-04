@@ -94,11 +94,14 @@ def test_the_guide_says_what_a_duplicate_close_with_a_target_does() -> None:  # 
 
 def test_ffd_ac12_the_guide_names_the_share_rule_and_its_reasons() -> None:  # FFD-AC12, AC 13
     text = " ".join(GUIDE.read_text(encoding="utf-8").split())
-    for word in ("recovered", "base_rate_unknown", "base_rate"):
+    for word in ("base_rate_unknown", "base_rate", "polish", "avoidable", "undecided", "local", "recurring"):
         assert f"`{word}`" in text, word
+    assert "`recovered`" not in text
     assert "by the count only while fewer than half of the workflow's threads" in text
-    for name in ("base_rate.min_threads", "base_rate.max_share", "threads_with", "threads_final", "share"):
+    for name in ("base_rate.min_threads", "base_rate.max_share", "environment.min_machines",
+                 "threads_with", "threads_final", "share"):
         assert name in text, name
+    assert "a cause of the environment is recorded `local` until two machines recorded it" in text
 
 
 def test_the_specs_of_the_change_name_no_workflow() -> None:  # FFD-AC1, ISS-AC12, PRP-AC16, ROP-AC12 (task AC 12)

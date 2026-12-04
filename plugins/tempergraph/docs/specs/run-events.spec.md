@@ -114,6 +114,14 @@ WHEN a `gate`, `attempt_start`, `agent_run`, `pause` or `run_exit` record is wri
 
 - GIVEN a `gate` record after a judgement WHEN read THEN its `judgement_seq` is the `seq` of that judgement
 
+### EVT-B29 A gate record says whether the attempt changed files
+
+WHEN a `gate` record is written THE engine SHALL add `changed`, true when the step session of the attempt that the gate judged changed files in the workspace and false when it changed none, as [BUD-B16](budgets-and-failures.spec.md) reads it, and no `changed` when the attempt ran no step session.
+
+- GIVEN an attempt whose step wrote a file WHEN its `gate` record is written THEN `changed` is true
+- GIVEN an attempt whose step changed no file WHEN its `gate` record is written THEN `changed` is false
+- GIVEN a unit that ran no step session WHEN its `gate` record is written THEN the record holds no `changed`
+
 ### EVT-B26 Usage limit on a session's record
 
 WHEN an `agent_run` record is written THE engine SHALL give it `usage_limit` and `usage_limit_resets_at`, the values of the session's result ([SSN-B11](session-contract.spec.md)).
@@ -243,6 +251,7 @@ WHEN the activity journal cannot be written, the ledger row or the exit file can
 - EVT-AC11 (EVT-B10): A fixture thread of a workflow that declares `loop_dry_run` `true` holds `dry_run` on the `run_started` of its first segment and none on the one of a segment resumed with `--no-dry-run`, and a fixture thread whose value is `false` holds none on any
 - EVT-AC12 (EVT-B28, EVT-B12): A fixture check whose first evidence line is 600 characters leaves a `check` record in the run log whose `evidence` begins with that line whole, one whose first line is 1500 characters leaves a lead of 1000 characters ending in `…`, and the same holds for the check of a script unit's gate and for the joined check of a map
 - EVT-AC13 (EVT-B13): The `pause` record of a fixture session with one read refused outside the workspace holds an entry of class `outside_workspace` and `path_class` `outside` and no path, that of a fixture judge that called a tool outside its view set holds the `guard` of its payload, and no field of the record of a pause whose blockers hold a planted word holds the word
+- EVT-AC14 (EVT-B29): The `gate` record of a fixture attempt whose step wrote a file holds `changed` true, that of one whose step changed no file holds `changed` false, and that of a unit that ran no step session holds no `changed`
 
 ## Open questions
 
