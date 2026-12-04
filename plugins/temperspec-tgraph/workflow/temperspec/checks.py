@@ -1145,15 +1145,20 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: s
     """The decision rule's form on every decision record the run created or changed (`form_id`, failures) and its
     leads for the judge (`lead_id`): a record over about 10 KB, a `Revisit when` that names nothing observable. A
     record the run's base commit holds as accepted is read by `body_id` alone: unchanged, or with one pointer line
-    directly under its title, and any other change fails. Records the run did not touch are not read."""
+    directly under its title, and any other change fails, its removal included. Records the run did not touch are
+    not read."""
     records = [p for p in _changed_docs(ctx) if p.endswith(".adr.md")]
     texts: list[tuple[str, str]] = []
     for p in records:
         t = _read_path(ctx, p)
         if t is not None:
             texts.append((p, t))
-    accepted = _accepted_records(ctx, [p for p, _ in texts]) if texts else {}
-    body: list[CheckFinding] = []
+    accepted = _accepted_records(ctx, records) if records else {}
+    have = {p for p, _ in texts}
+    # A record the workspace no longer holds (removed, or renamed: its old path) is the largest edit of its body.
+    body: list[CheckFinding] = [
+        _find("fail", body_id, p, f"`{p}` is an accepted record and its body is not edited: the run removed or "
+              "renamed it", FIX_BODY) for p in records if p not in have and p in accepted]
     form: list[CheckFinding] = []
     leads: list[CheckFinding] = []
     read = 0

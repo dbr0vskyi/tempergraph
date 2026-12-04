@@ -233,3 +233,13 @@ def test_a_base_record_that_says_it_replaces_another_is_itself_accepted(repo: Pa
     assert first["result"] == "FAIL", said
     assert first["failed"] == ["ts-dis-adrbody"] and NEWER in said, said
 
+
+def test_a_run_that_removes_an_accepted_record_fails_the_gate_with_the_body_finding(repo: Path) -> None:
+    # AC 2, ts-dis-adrbody
+    def change(work: Path) -> list[str]:
+        (work / OLD).unlink()
+        return []
+
+    first, said = _first_check(repo, change)
+    assert first["result"] == "FAIL", said
+    assert first["failed"] == ["ts-dis-adrbody"] and OLD in said, said
