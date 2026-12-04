@@ -262,7 +262,7 @@ def test_a_loop_child_files_an_issue_with_the_runs_context(repo: Path, monkeypat
     assert "demo/CX-1" in section(text, "## Run") and "tempergraph status demo/CX-1" in text
     assert "attempt_start unit=draft" in section(text, "## Run log") and "run_exit" in section(text, "## Run log")
     assert "Release 1.2 notes" not in text  # no request text
-    assert text.splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+    assert text.splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
 
 
 def test_the_first_line_of_an_issue_and_a_comment_holds_none_of_the_runs_free_text(tmp_path: Path) -> None:
@@ -277,5 +277,5 @@ def test_the_first_line_of_an_issue_and_a_comment_holds_none_of_the_runs_free_te
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     assert len(host.issues) == 1 and len(host.comments) == 1
     for text in (host.issues[0]["body"], host.comments[0]["body"]):
-        assert text.splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+        assert text.splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
         assert CANARY not in text.splitlines()[0] and CANARY not in section(text, "## Run log")

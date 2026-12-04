@@ -216,7 +216,7 @@ def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
     assert [r["op"] for r in results] == ["commented"]
     (c,) = host.comments
     line, after = c["body"].split("\n", 1)
-    assert line == "Filed by tempergraph's improvement loop, sent with no confirmation."  # LIT-B1
+    assert line == "Written by tempergraph's improvement loop (unconfirmed)."  # LIT-B1
     first, rest = after.split("\n", 1)
     assert first == bindings.opening_sentence("demo", "slow_step", ["draft"], src)
     assert "improvement loop" in first and "`slow_step`" in first and "`demo`" in first and f"#{src}" in first
@@ -225,8 +225,13 @@ def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
     assert "duplicate of #" not in c["body"].lower() and CANARY not in c["body"]
 
 
-def test_a_comment_with_the_visible_line_and_a_hidden_line_is_not_a_persons() -> None:  # BND-AC13
-    line = "Filed by tempergraph's improvement loop, sent with no confirmation."
+@pytest.mark.parametrize("line", [
+    "Written by tempergraph's improvement loop (unconfirmed).",
+    "Written by tempergraph's improvement loop (confirmed).",
+    "Filed by tempergraph's improvement loop, sent with no confirmation.",
+    "Filed by tempergraph's improvement loop, sent after a confirmation.",
+])
+def test_a_comment_with_the_visible_line_and_a_hidden_line_is_not_a_persons(line: str) -> None:  # BND-AC13, AC 2
     text = f"{line}\n<!-- tempergraph:fp=ab12cd34ef56ab78 -->\n\n**Seen again**"
     assert bindings.is_loop_comment(text)
     assert not bindings.is_loop_comment(line)  # the visible line alone proves nothing: the hidden lines decide
