@@ -116,6 +116,48 @@
         "VAL-AC9"
       ],
       "note": "A value longer than its `max_chars`, counted once trimmed and scrubbed, is no longer stored cut at that size with a `value_clipped` issue that nothing read. By default the engine stores nothing under the key and fails the attempt's built-in output contract with a finding that names the key, the size written and the size allowed; the retry is given it. `Value(overflow=\"keep\")` stores the whole value, still scrubbed and still held to its `pattern`; any other word is a validation error. Each over-size value leaves a `value_overflow` record in the run log (key, `chars`, `max_chars`, `outcome` `failed` or `kept`, no text). The line of a step's prompt that asks for a sized value states the size. A judge is given a stored value whole. A script's result is not held to a size. A thread started on an earlier engine is resumed by that engine and behaves as before (VAL-B5, VAL-B10 to VAL-B13)."
+    },
+    {
+      "id": "E0.11.0-6",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the decision on loop reporting is a decision record; no behaviour changes with it",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a decision record, one pointer line in the record it replaces and one line under Open questions of seven specs; no verb, setting, declaration or stored document changes, and each point of the decision arrives with the request that builds it"
+      },
+      "proof": [],
+      "note": "The decision record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate` states the owner's decisions of 2026-12-02 and 2026-12-03: the improvement loop reports upstream by default from every project and for every caller, agents included, with the modes `on`, `review` and `off`; no daily cap by default; the machine id, the thread id and the kernel string are kept wherever a report is filed; a report may hold one cause sentence behind a deny-scan that fails closed; the check is a gate in the loop's own flow, not a shell hook; the notice is shown at every upstream report and never blocks; a repeat or an environment cause is filed when it can be avoided or fixed and not when it only made a step polish its own work or is local to one machine; and the first line reads \"Written by tempergraph's improvement loop (unconfirmed).\" or \"(confirmed).\". It replaces `one-loop-issue-per-cause-read-from-the-label-list`, whose rules it restates. Nothing of it is built by this entry: the specs of the behaviours that will change (SIL-B11, ISS-B8, ISS-B10, ISS-B11, SEC-B9, FFD-B11, FFD-B15, FFD-B18, FRC-B1, FRC-B19, FRC-B20, ICAP-B1, ICAP-B2, LIT-B1) say under Open questions that they are not built yet, and the engine behaves as before."
+    },
+    {
+      "id": "E0.11.0-7",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "the proposal judge can open what it grades, is asked again once, and a judged proposal records its reading",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new members of a proposal record's `judge` field and a second judge session in one case; a record written by an earlier engine, which holds the verdict alone, is still read and printed, and no setting, declaration or verb changes"
+      },
+      "proof": [
+        "PJG-AC1",
+        "PJG-AC2",
+        "PJG-AC3",
+        "PJG-AC4",
+        "PJG-AC5",
+        "PJG-AC6",
+        "PJG-AC7",
+        "PJG-AC8",
+        "PJG-AC9",
+        "PJG-AC10",
+        "GRD-AC11"
+      ],
+      "note": "The judge of `improve propose` works in the changed package folder and is given one more folder to read, beside the proposal's worktree and removed after the judgement, that holds the whole patch (`patch.diff`) and the measures of the change (`measures.json`); its prompt names the working folder, both files and that the paths of the patch are relative to the package folder, and marks how much of the patch its inline copy leaves out. Its reads stay inside those two folders. When its judgement rests on a place it marked as not opened, it is asked once more and the second answer decides; there is no third session. A judged proposal's `judge` field holds, beside `verdict`, `statuses` (number, id and status of each criterion), `summary` (the judge's one line, scrubbed) and `denied` (the tool of each read or search it was refused, in order); `improve show` and `improve propose --json` print them. A proposal's `spend.sessions` counts the second judge session (PJG-B1 to PJG-B9, GRD-B12)."
     }
   ]
 }
