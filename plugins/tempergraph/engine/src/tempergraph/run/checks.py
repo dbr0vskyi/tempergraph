@@ -114,6 +114,7 @@ class CheckContext:
     turn_thread: str = ""
     turn_lock: Path | None = None  # the run lock of the thread, which says whether the holder is alive (TRN-B4)
     turn_home: Path | None = None
+    turn_token: str = ""  # the token this context takes the turn by, so its owner releases that token and no other (TRN-B3)
     turn_record: Callable[[dict[str, Any]], None] | None = None  # TRN-B15: gets `{state, prefix, cwd, at_base, waited_s}`
     turn_clock: Callable[[], float] = time.monotonic
     turn_sleep: Callable[[float], None] = time.sleep
@@ -292,7 +293,7 @@ class CheckContext:
             return None, self._spent(cmd, limit, pp, at_base), limit
         got = command_turn.acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix, self.turn_wait_s,
                                    on_wait=lambda s: self._note(s, cmd, at_base, 0.0), clock=self.turn_clock,
-                                   sleep=self.turn_sleep)
+                                   sleep=self.turn_sleep, token=self.turn_token or None)
         if got.waited_s > 0:
             self.waited_s += got.waited_s
             self.deadline_at += got.waited_s  # TRN-B5: the wait is left out of the command's and the check's seconds
@@ -318,7 +319,8 @@ class CheckContext:
         if not self._long(cmd, limit):
             return None, None
         assert self.turn_home is not None and self.turn_lock is not None
-        got = command_turn.try_acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix)
+        got = command_turn.try_acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix,
+                                       self.turn_token or None)
         if got is None:
             return None, self._added(self._left(cmd, timeout_s, left, pp, at_base))
         return got.token, None

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 import threading
 import time
 from pathlib import Path
@@ -77,6 +79,34 @@ def test_a_missing_holder_lock_file_frees_the_turn(tmp_path: Path) -> None:  # T
     lock.release()
     lock.path.unlink()
     assert _wait(home, tmp_path).state == "taken"
+
+
+_DIES_HOLDING = """
+import sys
+from pathlib import Path
+from tempergraph.durability.lock import RunLock
+from tempergraph.run import command_turn
+
+lock = RunLock(Path(sys.argv[2])).acquire()
+got = command_turn.try_acquire(Path(sys.argv[1]), "wf/me", lock.path, "make test")
+assert got is not None and got.token
+"""  # ends with the run lock and the turn file as a killed runner leaves them
+
+
+def test_a_resumed_run_does_not_wait_for_the_turn_its_dead_runner_held(tmp_path: Path) -> None:
+    # TRN-AC2 (TRN-B4), TRN-AC1, AC 4: the runner of a thread died while its command held the turn; the same thread is
+    # resumed and holds the same run lock, but the runner that took the turn is not the one that holds the lock now
+    home, calls, fake = tmp_path / "home", [], FakeClock()
+    lock_path = tmp_path / "locks" / "me.lock"
+    subprocess.run([sys.executable, "-c", _DIES_HOLDING, str(home), str(lock_path)], check=True, timeout=60)
+    assert (home / "locks" / "command-turn" / "turn.json").exists()
+    resumed = RunLock(lock_path).acquire()
+    try:
+        t = command_turn.acquire(home, "wf/me", lock_path, "make test", 60, on_wait=calls.append,
+                                 clock=fake.clock, sleep=fake.sleep)
+        assert t.state == "taken" and t.token and t.waited_s == 0 and calls == []
+    finally:
+        resumed.release()
 
 
 def test_a_live_holder_keeps_the_waiter_waiting(tmp_path: Path) -> None:  # TRN-AC2

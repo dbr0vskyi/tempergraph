@@ -42,11 +42,22 @@ def _read(path: Path) -> dict[str, object] | None:
     return data if isinstance(data, dict) else None
 
 
+def _runner_pid(run_lock: Path) -> int | None:
+    """The process that holds the run lock now, as the lock's holder file names it; None when it does not say."""
+    pid = lock.read_holder(run_lock).get("pid")
+    return pid if isinstance(pid, int) else None
+
+
 def _held_by_another(state: dict[str, object] | None) -> bool:
-    """TRN-B4: the turn is held only while its holder's run lock is held."""
+    """TRN-B4: the turn is held only while the runner that took it holds its run lock. A thread resumed after its
+    runner was lost holds the same lock file with another process, so the old file does not hold the turn."""
     if state is None or not isinstance(state.get("run_lock"), str):
         return False
-    return lock.is_held(Path(str(state["run_lock"])))
+    run_lock = Path(str(state["run_lock"]))
+    if not lock.is_held(run_lock):
+        return False
+    then, now = state.get("runner_pid"), _runner_pid(run_lock)
+    return not (isinstance(then, int) and now is not None and then != now)
 
 
 def _write(path: Path, doc: dict[str, object]) -> None:
@@ -55,17 +66,17 @@ def _write(path: Path, doc: dict[str, object]) -> None:
     os.replace(tmp, path)
 
 
-def try_acquire(home: Path, thread: str, run_lock: Path, prefix: str) -> Turn | None:
+def try_acquire(home: Path, thread: str, run_lock: Path, prefix: str, token: str | None = None) -> Turn | None:
     """Take the turn only if it is free (TRN-B16). None when it is held; a home folder that cannot be written
-    gives a taken turn with no token (TRN-B17)."""
+    gives a taken turn with no token (TRN-B17). `token` is the one the caller will release it by, when it has one."""
     path, lock_file = _paths(home)
     try:
         with lock.exclusive(lock_file, timeout_s=10.0):
             if _held_by_another(_read(path)):
                 return None
-            token = secrets.token_hex(8)
-            _write(path, {"thread": thread, "run_lock": str(run_lock), "token": token, "prefix": prefix,
-                          "since": time.time()})
+            token = token or secrets.token_hex(8)
+            _write(path, {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock),
+                          "token": token, "prefix": prefix, "since": time.time()})
             return Turn("taken", token)
     except lock.LockHeld:
         return None
@@ -75,13 +86,13 @@ def try_acquire(home: Path, thread: str, run_lock: Path, prefix: str) -> Turn | 
 
 def acquire(home: Path, thread: str, run_lock: Path, prefix: str, wait_s: float,
             on_wait: Callable[[str], None] | None = None, clock: Callable[[], float] = time.monotonic,
-            sleep: Callable[[float], None] = time.sleep) -> Turn:
+            sleep: Callable[[float], None] = time.sleep, token: str | None = None) -> Turn:
     """Take the turn, polling every half second for at most `wait_s` seconds (TRN-B6). `on_wait("waiting")` is
     called once, when the turn is first found held. A wait that reaches its bound returns `spent` and takes nothing."""
     t0 = clock()
     announced = False
     while True:
-        got = try_acquire(home, thread, run_lock, prefix)
+        got = try_acquire(home, thread, run_lock, prefix, token)
         if got is not None:
             return Turn("taken", got.token, clock() - t0 if announced else 0.0)
         if not announced:

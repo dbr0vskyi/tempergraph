@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import secrets
 import shutil
 import sys
 import tempfile
@@ -50,6 +51,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "turn_thread": ctx.turn_thread,
             "turn_lock": str(ctx.turn_lock) if ctx.turn_lock else None,
             "turn_home": str(ctx.turn_home) if ctx.turn_home else None,
+            "turn_token": ctx.turn_token or secrets.token_hex(8),  # the worker's own; the engine frees this one (TRN-B3)
             "base_dir": str(ctx.base_dir) if ctx.base_dir else None,
             "no_reuse_exit_codes": {k: list(v) for k, v in ctx.no_reuse_exit_codes.items()},
             "changed_paths": list(ctx.changed_paths),
@@ -81,7 +83,7 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         defer_share=float(c.get("defer_share") or 0.8),
         turn_wait_s=float(c.get("turn_wait_s") or 3600.0), turn_thread=str(c.get("turn_thread") or ""),
         turn_lock=Path(c["turn_lock"]) if c.get("turn_lock") else None,
-        turn_home=Path(c["turn_home"]) if c.get("turn_home") else None,
+        turn_home=Path(c["turn_home"]) if c.get("turn_home") else None, turn_token=str(c.get("turn_token") or ""),
         base_dir=Path(c["base_dir"]) if c.get("base_dir") else None,
         no_reuse_exit_codes={k: tuple(v) for k, v in (c.get("no_reuse_exit_codes") or {}).items()},
         alone=[checkmod.command_run_from(r) for r in c.get("alone") or [] if isinstance(r, dict)],
@@ -156,14 +158,11 @@ def run_doc(doc: dict[str, Any], workdir: Path, timeout_s: int, key: str, *, pyt
 
 
 def _release_turn(doc: dict[str, Any]) -> None:
-    """Give up the turn the worker of this thread may still hold; nothing when another thread holds it."""
+    """Give up the turn this worker may still hold, by the token the engine gave it; any other token, such as one
+    another item of the same thread took, is left as it is."""
     c = doc.get("context") or {}
-    if not c.get("turn_home") or not c.get("turn_thread"):
-        return
-    home = Path(c["turn_home"])
-    state = command_turn._read(command_turn._paths(home)[0])
-    if state is not None and state.get("thread") == c["turn_thread"]:
-        command_turn.release(home, str(state.get("token") or ""))
+    if c.get("turn_home") and c.get("turn_token"):
+        command_turn.release(Path(c["turn_home"]), str(c["turn_token"]))
 
 
 def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, key: str, python: str | None,

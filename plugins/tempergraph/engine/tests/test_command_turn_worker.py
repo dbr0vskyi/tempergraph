@@ -16,7 +16,7 @@ from tempergraph.executors import launcher
 from tempergraph.run import check_worker, command_turn
 from tempergraph.run.check_worker import run_in_worker
 
-from .fixtures.turn_checks import PLAN_ENV, one_long_command
+from .fixtures.turn_checks import PLAN_ENV, no_command, one_long_command
 from .test_check_at_base import make
 from .test_command_killed import _room, limit  # noqa: F401  (the calibrated room of the time tests)
 from .test_commands_left_to_the_gate import _record, base_repo  # noqa: F401
@@ -115,6 +115,26 @@ def test_a_command_that_finds_the_turn_free_gives_no_record(
     seen = Seen()
     res, _ = run_in_worker(_gate(limit(3)), ctx, on_turn=seen)
     assert res.result == "PASS" and seen.records == [] and _turn_free(home)
+
+
+def test_a_worker_that_returns_leaves_the_turn_another_item_of_its_thread_took(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    # TRN-AC1 (TRN-B1), TRN-AC2 (TRN-B3): items of a map and contest slots run checks in one thread; a worker hands
+    # back its own token only, so it never frees the turn another item of the thread took
+    ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 90.0, wait_s=3600, holder=False)
+    assert ctx.turn_lock is not None
+    lock = RunLock(ctx.turn_lock).acquire()
+    try:
+        other = command_turn.try_acquire(home, "wf/me", lock.path, "make test")  # the same thread, another item
+        assert other is not None and other.token
+        gate = GateSpec(check=callable_ref(no_command), check_timeout_s=limit(3),
+                        criteria=(Criterion(text="x", id="c-b"),))
+        res, _ = run_in_worker(gate, ctx, on_turn=Seen())
+        assert res.result == "PASS"
+        state = json.loads((home / "locks" / "command-turn" / "turn.json").read_text())
+        assert state["token"] == other.token
+    finally:
+        lock.release()
 
 
 def test_a_worker_ended_at_its_limit_while_holding_the_turn_frees_it_at_once(

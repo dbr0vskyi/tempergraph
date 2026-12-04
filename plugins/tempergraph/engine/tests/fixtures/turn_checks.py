@@ -47,6 +47,11 @@ def test_verdict_names_a_spent_turn_or_a_timeout() -> None:
     assert _verdict([_Run(0, timed_out=True)]).result == "FAIL"
 
 
+def no_command(ctx: Any) -> CheckResult:
+    """TRN-AC1: a check that starts no command, so the turn it returns with is not its own."""
+    return CheckResult(result="PASS", evidence="no command")
+
+
 def one_long_command(ctx: Any) -> CheckResult:
     """Runs the first command of the plan through `ctx.run` and answers with its run."""
     call = _plan(ctx)[0]
