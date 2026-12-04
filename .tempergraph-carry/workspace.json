@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "land/d2m3",
-  "base_commit": null,
+  "branch": "tg/temperspec/m4",
+  "base_commit": "0e8be28ea07898aa72961518da15d7bdbdad7374",
   "root_kind": "sibling"
 }
