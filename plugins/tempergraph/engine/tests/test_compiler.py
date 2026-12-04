@@ -206,6 +206,20 @@ def test_a_map_compiles_to_the_units_four_nodes_and_a_concurrent_map_adds_its_it
         ("phase.item_human", "phase.item_step"), ("phase.item_human", "phase.step")}
 
 
+def test_a_sequential_map_with_a_back_target_compiles_its_back_edge() -> None:  # MAP-AC15 (MAP-B17)
+    from .test_map import mapped
+
+    spec = mapped(item_gate={"back_targets": ["plan"]})
+    cw = compile_workflow(spec, Scripted(spec, {}), None)
+    assert ("phase.gate", "plan.step") in set(cw.edges)
+    assert not [e for e in cw.edges if "item_" in e[0] + e[1]]
+    model = diagram_model(spec)
+    assert ("phase.gate", "plan.step") in edge_set(model)
+    assert edge_set(model) == _graph_edges(cw)
+    plain = mapped()
+    assert ("phase.gate", "plan.step") not in set(compile_workflow(plain, Scripted(plain, {}), None).edges)
+
+
 def test_reducer_deletes() -> None:
     old = {"a": {"x": 1, "y": 2}, "b": {"z": 3}}
     assert merge_units(old, {"a": {"x": None}, "b": None}) == {"a": {"y": 2}}

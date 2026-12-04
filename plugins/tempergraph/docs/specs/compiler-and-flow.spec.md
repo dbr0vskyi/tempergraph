@@ -98,7 +98,7 @@ WHEN a unit of kind `parallel` names its branches, which stand just before it in
 
 ### CMP-B14 Maps, sub-workflows and waits
 
-WHEN a map, sub-workflow or event wait is compiled THE compiler SHALL compile a map as one subgraph per item of a list artifact (at most 20 by default, at most 50), each item gated on its own and collected by item id, with no back-edge from an item ([MAP](map-unit.spec.md)); a sub-workflow as a registered workflow under the parent's checkpointer, its artifacts going to the unit's own gate, at most three deep, with no recursion and no meta child; and an event wait with no model and no judge, on the main chain only, that arms once and then pauses until a delivered event passes its pure check ([FLX-B8](flow-extensions.spec.md)).
+WHEN a map, sub-workflow or event wait is compiled THE compiler SHALL compile a map as one subgraph per item of a list artifact (at most 20 by default, at most 50), each item gated on its own and collected by item id ([MAP](map-unit.spec.md)); a sub-workflow as a registered workflow under the parent's checkpointer, its artifacts going to the unit's own gate, at most three deep, with no recursion and no meta child; and an event wait with no model and no judge, on the main chain only, that arms once and then pauses until a delivered event passes its pure check ([FLX-B8](flow-extensions.spec.md)).
 
 - GIVEN a map over 51 items WHEN it fans out THEN it is refused
 - GIVEN a sub-workflow four levels deep WHEN the workflow is validated THEN it fails
