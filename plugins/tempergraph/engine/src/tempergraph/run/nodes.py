@@ -2238,7 +2238,7 @@ class EngineNodes:
         self.ctx.log.write("gate", unit=unit, item=((state.get("attempts") or {}).get(unit) or {}).get("item"),
                            verdict=((state.get("judgements") or {}).get(unit) or {}).get("verdict"),
                            token=r["token"], route_target=r["node"], cost_so_far=so_far,
-                           changed=(lambda c: c if isinstance(c, bool) else None)(  # EVT-B29: this attempt's own
+                           **(lambda c: {"changed": c} if isinstance(c, bool) else {})(  # EVT-B29: this attempt's own
                                ((state.get("attempts") or {}).get(unit) or {}).get("changed")))
         if r["token"] == "BACK":
             to = ((state.get("judgements") or {}).get(unit) or {}).get("back_to") or r["node"]

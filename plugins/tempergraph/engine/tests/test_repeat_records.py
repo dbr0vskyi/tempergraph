@@ -92,12 +92,21 @@ def test_evt_ac14_a_gate_record_says_the_step_changed_none(repo: Path) -> None: 
     assert gates(repo)[0]["changed"] is False
 
 
-def test_evt_ac14_a_gate_record_of_a_unit_with_no_step_session_holds_changed_none(repo: Path) -> None:  # EVT-AC14, AC 3
+def test_evt_ac14_a_gate_record_of_a_unit_with_no_step_session_holds_no_changed(repo: Path) -> None:  # EVT-AC14, AC 3
     from .test_routing import go as route_go
     from .test_routing import mode, recs
     route_go(repo, switched(), [mode("light")], [judge()])
     rows = [r for r in recs(repo, "gate") if r["unit"] == "mode"]
-    assert rows and all("changed" in r and r["changed"] is None for r in rows)
+    assert rows and all("changed" not in r for r in rows)
+
+
+def test_evt_ac14_a_council_unit_gate_record_holds_no_changed(repo: Path) -> None:  # EVT-AC14, AC 3
+    from .test_council_run import Crew, council_wf
+    from .test_council_run import go as council_go
+    from .test_council_run import recs as council_recs
+    council_go(repo, council_wf(rounds=1), Crew())
+    rows = council_recs(repo, "gate")
+    assert rows and all("changed" not in r for r in rows)
 
 
 def test_evt_ac14_each_attempt_has_its_own_changed(repo: Path) -> None:  # EVT-AC14, AC 3
