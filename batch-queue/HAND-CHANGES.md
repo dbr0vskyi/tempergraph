@@ -28,6 +28,12 @@ Backfilled on 2026-12-04 for 2026-12-01 to 2026-12-04 from the trunk's history a
 
 | Date | What | Commits | Issue | Kind | Why outside a run | What the workflow or the loop lacked | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | Change notes E0.11.0-10 and E0.11.0-11, `temperspec-tgraph` E0.8.0-4 and E0.8.0-5, three package stamps renewed after the landings of `f10` and `m2` | ca7fe3b4, 28eb36f9, 36bd95cc | #371, #392 | `merge work` | ids and versions are assigned at merge | a run may not raise a version or number a note (#313) | conceptual: keep (version numbers and change-note ids are assigned at merge by rule; #322 would script it) |
+| 2026-12-04 | Run branches merged: `f10`, `m2` | 50de63b1, 19bd77c5 | #371, #392 | `merge work` | a run ends at its branch; the trunk is shared | no landing step merges a finished run | make possible in a run (#322, as a landing script and not a unit) |
+| 2026-12-04 | `m2`: the engine fixture of MAP-AC15 has three items with the second at fault, and reads the judge's finding in the visit's reason | 60605750 | #392 | `landing fix` | found by the landing review after the run ended | no check holds a test's cited criterion to what it asserts (the run's report named the deviation and the gates passed) | make possible in a run (#322: the review as a unit of the workflow) |
+| 2026-12-04 | `m2`: the README row and the module description say a phase may send the run back to `expand` or `plan` | 0950ac01 | #392 | `landing fix` | found by the landing review after the run ended | no review reads the documents that describe a unit whose gate changed | make possible in a run (#322: the review as a unit of the workflow) |
+| 2026-12-04 | `f10`: the record's test no longer asks for the mark of LIT-B1 the run removed from the spec | 01be7620 | #371 | `landing fix` | found by the landing review after the run ended: the test failed on the branch | the run's verification named ten test files and not the one that reads the spec it edited; the review found nothing | make possible in a run (#322: the review as a unit of the workflow) |
+| 2026-12-04 | `f10`: the `temperspec-tgraph` README states the first line a loop issue now begins with | 7220815e | #371 | `landing fix` | the request was engine only; the file is another package's | no check holds a document's quoted line to the text the engine prints | make possible in a run (#322: the review as a unit of the workflow) |
 | 2026-12-04 | `diagram/model.json`, `diagram/workflow.md`, `stamp.json` and `authoring.json` of `plugins/temperspec-tgraph` regenerated in the worktree of run `m2` with the engine's own commands (`upgrade-check --stamp`, then `author verify`, exit 0) | 77f7e0ce (on `tg/temperspec/m2`) | #392, #430 | `merge work` | the run's code step may not run `upgrade-check`, and `author verify` fails before the rung that rewrites the diagram | a regeneration command that renews the diagram | make possible in a run (#430) |
 | 2026-12-04 | `launch.sh` retired from the operator's tools (kept under `retired/`) | none | #321 | `operator tool` | an operator's file outside the repository | nothing: `run --detach` and `resume --detach` (#321) replaced it | conceptual: keep (operator tool outside the repository; no run can reach it) |
 | 2026-12-04 | Loop issues #405, #406, #409 closed as not planned (cause muted for 30 days) | none | #405, #406, #409 | `direct change` | grading a loop report is done after the run | no verb grades a sent report and closes it | undecided (`f4b-report-grades`, #369, covers dry-run records only) |
@@ -121,12 +127,12 @@ Backfilled on 2026-12-04 for 2026-12-01 to 2026-12-04 from the trunk's history a
 
 ## What the ledger shows
 
-Computed on 2026-12-04 over 90 rows (155 commits; 5 rows with no commit).
+Computed on 2026-12-04 over 96 rows (164 commits; 5 rows with no commit).
 
 By kind:
 
-- `landing fix`: 59
-- `merge work`: 19
+- `landing fix`: 63
+- `merge work`: 21
 - `direct change`: 5
 - `ci fix`: 2
 - `record or doc`: 2
@@ -137,9 +143,9 @@ What the workflow or the loop lacked, grouped:
 
 | Reason | Rows | Addressed by |
 | --- | --- | --- |
-| the loop's reviews did not see it (every gate and the independent review passed) | 26 | #322, #124 |
+| the loop's reviews did not see it (every gate and the independent review passed) | 30 | #322, #124 |
 | tests bypass the real path (hand-built records, stand-ins, no live or recorded run) | 16 | #206, #344; no queued request |
-| generated files and versions at merge (ids, change notes, stamps, run merges, the queue folder) | 15 | #322, #313 |
+| generated files and versions at merge (ids, change notes, stamps, run merges, the queue folder) | 17 | #322, #313 |
 | a criterion the run cannot meet, or a review that cannot say "fix at landing" (stopped runs) | 11 | #402, #315 |
 | no request was made (an owner's decision or operator work applied directly) | 8 | #276 (`rel1-releases-follow-tags`), #397; else none yet |
 | a judge or check defect | 5 | #325 (landed), #287 (`i287`), #416, #417 |
@@ -149,13 +155,13 @@ What the workflow or the loop lacked, grouped:
 | a second Python version | 1 | none yet |
 | tests that depend on the machine's load | 1 | #288, #400 (`g1`) |
 
-Requests written from this table on 2026-12-04 (the rows above are as they were; no verdict is changed): `h2a-unmeetable-criterion` (#402) for the 11 rows of the stopped runs; `h1-tests-through-the-real-path` (#418, new) for the 16 rows of tests that bypass the real path; `h3-second-python-version` (#419, new) for the row of the second Python version; the umbrella `tasks/h2-landing-as-a-unit.md` (#322) with the drafts `h2b` (the 26 rows the reviews did not see) and `h2c` (the 15 rows of merge work); `h4-discovery-proposes-capability` (#420, new) from the analysis of MAP-B11.
+Requests written from this table on 2026-12-04 (the rows above are as they were; no verdict is changed; the counts in this paragraph are those of that day, 90 rows): `h2a-unmeetable-criterion` (#402) for the 11 rows of the stopped runs; `h1-tests-through-the-real-path` (#418, new) for the 16 rows of tests that bypass the real path; `h3-second-python-version` (#419, new) for the row of the second Python version; the umbrella `tasks/h2-landing-as-a-unit.md` (#322) with the drafts `h2b` (the 26 rows the reviews did not see) and `h2c` (the 15 rows of merge work); `h4-discovery-proposes-capability` (#420, new) from the analysis of MAP-B11.
 
-Verdicts: `make possible in a run` 70, `conceptual: keep` 13, `undecided` 7.
+Verdicts: `make possible in a run` 75, `conceptual: keep` 14, `undecided` 7.
 
-`conceptual: keep`, 13 rows:
+`conceptual: keep`, 14 rows:
 
-- 4: version numbers and change-note ids are assigned at merge by rule (one row a day); #322 would script the work, not move it into a run.
+- 5: version numbers and change-note ids are assigned at merge by rule (one row a day or a landing); #322 would script the work, not move it into a run.
 - 3: merging `main` or the trunk into a branch joins two lines of history, which no unit may do.
 - 1: a test that fails only where two landings meet.
 - 3: the owner's own acts (a release date, an accepted audit finding, triage labels).
@@ -163,8 +169,8 @@ Verdicts: `make possible in a run` 70, `conceptual: keep` 13, `undecided` 7.
 
 The three improvements that would remove the most hand changes:
 
-1. The landing review as a unit of the workflow, with a way to say "fix at landing" and to amend or defer a criterion the run cannot meet (#322, #402): 37 rows (26 the reviews did not see, 11 from the two stopped runs).
+1. The landing review as a unit of the workflow, with a way to say "fix at landing" and to amend or defer a criterion the run cannot meet (#322, #402): 41 rows (30 the reviews did not see, 11 from the two stopped runs).
 2. A gate that asks for a test on the whole path (a real or recorded run, the loop child, a live check where one is declared) and refuses tests on hand-built records alone (#206, #344; no request queued): 16 rows.
-3. One landing script for the merge-time duties (#322, with #313): 15 rows of merge work, most of them one row for many commits; the ids stay assigned at merge.
+3. One landing script for the merge-time duties (#322, with #313): 17 rows of merge work, most of them one row for many commits; the ids stay assigned at merge.
 
-Each of the 59 landing fixes is input for the loop (#277): a finding the landing review made, to be compared with what the loop recorded for the same run.
+Each of the 63 landing fixes is input for the loop (#277): a finding the landing review made, to be compared with what the loop recorded for the same run.
