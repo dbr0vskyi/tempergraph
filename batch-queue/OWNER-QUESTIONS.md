@@ -6,13 +6,15 @@ State on 2026-12-04, evening: every item asked up to Q30 is answered (hand-over,
 
 State on 2026-12-04, night: one question is open, Q31 (section A); it holds the launch of `g2` (#437). Two notes for the owner follow it.
 
-- How to answer a later item: reply with ids and choices, e.g. `Q31 a`.
+State on 2026-12-05: Q31 is answered, option (a) ("Yes, command first start can be waited"; D40 in the hand-over, "Decided 2026-12-04 and 2026-12-05"); `g2` is released. The 50 proposed labels of `independent_review` are approved and the operator runs the label script (D41). Six questions are open, Q32 to Q37 (section A); none holds a live run.
+
+- How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q32.
+- Ids are stable: a removed id is not reused. The next free id is Q38.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -20,14 +22,42 @@ State on 2026-12-04, night: one question is open, Q31 (section A); it holds the 
 
 ## A. Open questions
 
-### Q31. May a command's first start wait for the machine's turn? (`g2`, #437)
+### Q32. Confirm or change the operator's four answers at `h2a` (#402)
 
-`g1` (#400) has landed: a command already recorded as long waits while another run's long command runs. The landing review found that this leaves most real suite runs unprotected (a first run of a command, a suite run inside 0.8 of its limit, a preview's command, a script command), so two runs' suites still overlap and gates are still staggered by hand. The request `tasks/g2-long-commands-never-overlap.md` closes that. Its criterion 2 lets a command with no record wait for the turn. That reverses one clause of criterion 4 of `g1` ("a command the engine does not know to be long is never made to wait") and the force F5 that the decision record of `g1` gave up (`a-long-command-takes-a-turn-that-every-run-on-the-machine-shares`).
+The run of `h2a` paused to ask its owner four questions and the operator answered them in standalone mode: G1 = a, G7 = a, U1 = b, U4 = b (the questions and their options are in the run's pause records, thread `temperspec/h2a`).
 
-- a. Yes (recommended): a first start may wait, bounded by the same setting as today (`run.command_turn_wait_s`); a run alone on the machine still starts every command at once and its records are unchanged. The run of `g2` writes a superseding decision record; the body of the record of `g1` is not edited. Gain: two runs need no operator staggering, which is the need of #400. Price: beside another run, a short command may wait for a long one (bounded; spent waits pause as `machine_busy`, charged no retry), and a clause the owner's request accepted two days ago is reversed.
-- b. No: the clause stays; `g2` is narrowed to what does not make an unknown command wait (a lower or separate threshold for "long", the turn for a preview's and a script's command). Gain: no command waits unless the engine has a record that it is long; no record is superseded. Price: the first suite run of every thread stays unprotected, so the first code gates of two runs started together can still end each other, and staggering by hand stays for them.
+- a. Confirm the four answers.
+- b. Change one or more: name the id and the option.
 
-Meanwhile: `g2` is held and not launched; slot 2 runs `g3` (#430) and then `q8` (#431). Code and outcome gates of two runs are staggered by hand (workaround named by the landing review, not verified: `--set run.self_check_defer_share=0.5`).
+Meanwhile: the operator's answers are in force and `h2a` goes on with them.
+
+### Q33. The grooming pass over the issues
+
+An audit of the open issues is written (the operator's drafts folder, `issue-grooming-audit.md`). It proposes four groups of changes; none is made until the owner says so, each group can be answered on its own:
+
+- about 90 label edits that carry no decision;
+- closing keywords for #321, #325, #363, #371, #392, #394, #399 in the body of pull request #385;
+- closing 14 issues the audit says are on `main`;
+- the model output quoted in #204 and #189.
+
+Meanwhile: no label, body or issue state is changed for it.
+
+### Q34. Does a fixture's workspace count as project text? (D39, rule 1)
+
+D39, rule 1 keeps text of the project out of a workflow package. It does not say whether the workspace of a fixture (the files a case's judge reads) is such text.
+
+### Q35. Do check-verified criteria need a person's label?
+
+A criterion whose result a deterministic check verifies is labelled by a person today like every other criterion of a case.
+
+### Q36. Provenance of a calibration case that is a neutral rewrite of a real visit
+
+- a. `synthetic`: it caps the gate at `provisional`.
+- b. `harvested`.
+
+### Q37. Where do the P1 bugs #253, #165 and #308 go in the order?
+
+Their place in the current order of `NEXT-ORDER.md` (slot 1 or slot 2, and before or after what) is not decided.
 
 ### Notes for the owner (no answer needed)
 
