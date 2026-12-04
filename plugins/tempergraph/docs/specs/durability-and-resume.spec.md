@@ -103,11 +103,11 @@ WHEN `status` prints a thread in state `unfinished` THE engine SHALL add to its 
 
 ### DUR-B17 The status row says how the loop filed
 
-WHEN `status` prints a thread whose loop child has ended THE engine SHALL add `filing`, `filing_source`, `capped` and `issue_cap` to its row, each with the value that the thread's newest `loop_summary` record holds for it ([SIL-B52, SIL-B53](loop-summary-and-review-retries.spec.md)), `capped` also when it is 0, and add none of them before a loop child has ended.
+WHEN `status` prints a thread whose loop child has ended THE engine SHALL add `filing`, `filing_source`, `capped` and `issue_cap` to its row, each with the value that the thread's newest `loop_summary` record holds for it ([SIL-B52, SIL-B53](loop-summary-and-review-retries.spec.md)), `capped` also when it is 0 and `issue_cap` also when it is 0 or `none`, and add none of them before a loop child has ended.
 
 - GIVEN a thread whose loop child ended with `filing` `file`, `filing_source` `argument`, `capped` 0 and `issue_cap` 3 WHEN `status --json` runs THEN its row holds those four values
 - GIVEN a thread whose final exit started no loop child WHEN `status --json` runs THEN its row holds none of the four keys
-- GIVEN a thread whose two final exits each ended a loop child WHEN `status --json` runs THEN its row holds the values of the later summary
+- GIVEN a thread whose two final exits each ended a loop child, the first under a cap of 3 and the later under no cap, WHEN `status --json` runs THEN its row holds the values of the later summary, `issue_cap` `none` among them
 
 ### DUR-B5 Wait
 
@@ -175,7 +175,7 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC12 (DUR-B14): A fixture thread a person stopped and a fixture thread stopped with its budget spent are each refused on `resume` with exit 2 and a message naming the unit and the reason `person` or `budget`, writing nothing, and a `retry` resume of each is accepted
 - DUR-AC13 (DUR-B15): The `status --json` row of a fixture thread stopped by request holds a `resume` command that a plain `resume` accepts, and the rows of a fixture paused thread and a fixture running thread hold none
 - DUR-AC14 (DUR-B16): `wait --any` over a fixture finished thread and a fixture paused thread exits with the code and row of the first named thread that is not running, a running fixture thread whose verdict changes does not end it before the timeout, which exits 5 with state `running`, and `wait` naming two threads without `--any` exits 2
-- DUR-AC15 (DUR-B17): The `status --json` row of a fixture thread whose loop child ended holds `filing`, `filing_source`, `capped` and `issue_cap` equal to those of its newest `loop_summary` record, `capped` also when it is 0, and the row of a thread with no loop child holds none of the four
+- DUR-AC15 (DUR-B17): The `status --json` row of a fixture thread whose loop child ended holds `filing`, `filing_source`, `capped` and `issue_cap` equal to those of its newest `loop_summary` record, `capped` also when it is 0 and `issue_cap` also when it is 0 or `none`, and the row of a thread with no loop child holds none of the four
 - DUR-AC16 (DUR-B18, DUR-B5): A `wait` on a fixture running thread, with no file of the state root written after the release of the thread's lock, exits at its next poll after the release with 3 for a thread left paused, 0 for a thread that finished, 5 for a run that ended in an infrastructure failure and 4 for a thread that was stopped
 - DUR-AC17 (DUR-B18, DUR-B16): A `wait --any` over two fixture running threads exits at its next poll after the release of the first lock to be released, naming that thread and giving its exit code and row, while the other thread keeps its lock and nothing is written
 - DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 5 with state `running` and leaves the state root unchanged

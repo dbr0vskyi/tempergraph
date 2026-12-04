@@ -8,6 +8,7 @@ Every value that decides how much a run may spend, how long it may take, how oft
 
 - `contest-unit.spec.md`: contest slots (CTS)
 - `council-unit.spec.md`: council members and chair (CNL)
+- `executor-interface.spec.md`: no environment layer (EXI-B16)
 - `gate-and-human.spec.md`: the class of a refused tool in a pause (HUM-B24, HUM-B25)
 - `map-unit.spec.md`: map items (MAP)
 - `run-options.spec.md`: the options that are flags only (ROP)
@@ -59,7 +60,7 @@ WHEN worktree settings are resolved THE catalog SHALL hold at scope `run` `workt
 
 ### RST-B22 Layers
 
-WHEN a key is resolved THE engine SHALL resolve layer-major, the highest layer that sets the key at any scope matching the session winning and the narrowest matching scope winning inside it, over the ranks `flag` (`--set <key>=<value>` and the named flags on `run`, `resume` or `rerun`, an orchestration node's `options`, a batch's shared options and a schedule's `options` arriving here recorded with `via` `cli`, `orchestration`, `batch`, `schedule` ([SCH](schedules.spec.md)) or `rerun`), `profile` (`--profile <name>`, repeatable, a later profile winning per key), `project:overrides` and `user:overrides` (the state root's and home folder's `settings.json` `overrides` entries matching the workflow), `arm:<switch>.<arm>` (an arm's `model`, `timeout_s`, `idle_s` and `effort` for the units it names while in force, [SWM](measured-switches.spec.md)), `workflow:unit` (the unit's own field), `workflow:default` (`default_executor`, `model_profile`, `run_cost_cap_usd`, `workspace`, `worktree.base`, `worktree.cleanup`, a declared setting's default), `project:defaults`, `user:defaults` and `engine`; and SHALL never read an environment variable as a layer ([EXI-B16](executor-interface.spec.md)).
+WHEN a key is resolved THE engine SHALL resolve layer-major, the highest layer that sets the key at any scope matching the session winning and the narrowest matching scope winning inside it, over the ranks `flag` (`--set <key>=<value>` and the named flags on `run`, `resume` or `rerun`, an orchestration node's `options`, a batch's shared options and a schedule's `options` arriving here recorded with `via` `cli`, `orchestration`, `batch`, `schedule` (SCH) or `rerun`), `profile` (`--profile <name>`, repeatable, a later profile winning per key), `project:overrides` and `user:overrides` (the state root's and home folder's `settings.json` `overrides` entries matching the workflow), `arm:<switch>.<arm>` (an arm's `model`, `timeout_s`, `idle_s` and `effort` for the units it names while in force, SWM), `workflow:unit` (the unit's own field), `workflow:default` (`default_executor`, `model_profile`, `run_cost_cap_usd`, `workspace`, `worktree.base`, `worktree.cleanup`, a declared setting's default), `project:defaults`, `user:defaults`, `package` (its package's manifest) and `engine`; and SHALL never read an environment variable as a layer ([EXI-B16](executor-interface.spec.md)).
 
 - GIVEN `steps.model=medium` in the user file and `--set steps.model=large` WHEN resolved THEN `large` wins from `flag`
 
