@@ -28,6 +28,7 @@ Backfilled on 2026-12-04 for 2026-12-01 to 2026-12-04 from the trunk's history a
 
 | Date | What | Commits | Issue | Kind | Why outside a run | What the workflow or the loop lacked | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-04 | `diagram/model.json`, `diagram/workflow.md`, `stamp.json` and `authoring.json` of `plugins/temperspec-tgraph` regenerated in the worktree of run `m2` with the engine's own commands (`upgrade-check --stamp`, then `author verify`, exit 0) | 77f7e0ce (on `tg/temperspec/m2`) | #392, #430 | `merge work` | the run's code step may not run `upgrade-check`, and `author verify` fails before the rung that rewrites the diagram | a regeneration command that renews the diagram | make possible in a run (#430) |
 | 2026-12-04 | `launch.sh` retired from the operator's tools (kept under `retired/`) | none | #321 | `operator tool` | an operator's file outside the repository | nothing: `run --detach` and `resume --detach` (#321) replaced it | conceptual: keep (operator tool outside the repository; no run can reach it) |
 | 2026-12-04 | Loop issues #405, #406, #409 closed as not planned (cause muted for 30 days) | none | #405, #406, #409 | `direct change` | grading a loop report is done after the run | no verb grades a sent report and closes it | undecided (`f4b-report-grades`, #369, covers dry-run records only) |
 | 2026-12-04 | Queue folder refreshed on the trunk (3 commits) | efd86cc5, fda0da95, 3d645c33 | none | `merge work` | the queue lives on its own branch and is copied in | nothing syncs the queue branch into the trunk | undecided (#322 names the queue folder as a script step; the copy may not be needed) |
@@ -120,12 +121,12 @@ Backfilled on 2026-12-04 for 2026-12-01 to 2026-12-04 from the trunk's history a
 
 ## What the ledger shows
 
-Computed on 2026-12-04 over 89 rows (154 commits; 5 rows with no commit).
+Computed on 2026-12-04 over 90 rows (155 commits; 5 rows with no commit).
 
 By kind:
 
 - `landing fix`: 59
-- `merge work`: 18
+- `merge work`: 19
 - `direct change`: 5
 - `ci fix`: 2
 - `record or doc`: 2
@@ -144,12 +145,13 @@ What the workflow or the loop lacked, grouped:
 | a judge or check defect | 5 | #325 (landed), #287 (`i287`), #416, #417 |
 | the base moved | 4 | #207, #291 |
 | not analysed | 2 | - |
+| a declared regeneration command that cannot renew its output (a stale diagram) | 1 | #430 |
 | a second Python version | 1 | none yet |
 | tests that depend on the machine's load | 1 | #288, #400 (`g1`) |
 
 Requests written from this table on 2026-12-04 (the rows above are as they were; no verdict is changed): `h2a-unmeetable-criterion` (#402) for the 11 rows of the stopped runs; `h1-tests-through-the-real-path` (#418, new) for the 16 rows of tests that bypass the real path; `h3-second-python-version` (#419, new) for the row of the second Python version; the umbrella `tasks/h2-landing-as-a-unit.md` (#322) with the drafts `h2b` (the 26 rows the reviews did not see) and `h2c` (the 15 rows of merge work); `h4-discovery-proposes-capability` (#420, new) from the analysis of MAP-B11.
 
-Verdicts: `make possible in a run` 69, `conceptual: keep` 13, `undecided` 7.
+Verdicts: `make possible in a run` 70, `conceptual: keep` 13, `undecided` 7.
 
 `conceptual: keep`, 13 rows:
 
