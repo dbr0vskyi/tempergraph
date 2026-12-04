@@ -136,7 +136,7 @@ def test_a_spent_wait_takes_no_turn_and_leaves_the_holders(tmp_path: Path) -> No
 
 
 def test_items_of_one_run_do_not_wait_for_each_other(tmp_path: Path) -> None:
-    # TRN-AC1 (TRN-B1), TRN-AC11, AC 4: parallel items of a map or slots of a contest are one run: with no other run on
+    # TRN-AC12 (TRN-B18), TRN-AC1 (TRN-B1), TRN-AC11, AC 4: parallel items of a map or slots of a contest are one run: with no other run on
     # the machine their long commands start at once, and the turn stays taken until the last of them has ended
     home, calls, fake = tmp_path / "home", [], FakeClock()
     lock, first = _holder(tmp_path, home, "me")
@@ -155,7 +155,7 @@ def test_items_of_one_run_do_not_wait_for_each_other(tmp_path: Path) -> None:
 
 
 def test_another_run_waits_until_the_last_item_of_a_run_has_released_the_turn(tmp_path: Path) -> None:
-    # TRN-AC1 (TRN-B1, TRN-B3): the second item releases first, the first still runs
+    # TRN-AC2 (TRN-B3), TRN-AC12 (TRN-B18), TRN-AC1 (TRN-B1): the second item releases first, the first still runs
     home = tmp_path / "home"
     lock, first = _holder(tmp_path, home, "me")
     try:

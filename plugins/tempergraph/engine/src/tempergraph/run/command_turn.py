@@ -1,4 +1,4 @@
-"""The machine's turn for long commands (TRN-B1 to TRN-B4, TRN-B6, TRN-B17).
+"""The machine's turn for long commands (TRN-B1 to TRN-B4, TRN-B6, TRN-B17, TRN-B18).
 
 One file, `locks/command-turn/turn.json` of the home folder, names the run that holds the turn. It changes only
 inside a short exclusive lock on `turn.lock` beside it. No socket and no daemon: a waiter polls the file. The
@@ -74,7 +74,7 @@ def _tokens(state: dict[str, object]) -> list[str]:
 
 def _own(state: dict[str, object], thread: str, run_lock: Path) -> bool:
     """The live holder is the requesting run itself: parallel items of one run (map items, contest slots) share one
-    thread and one run lock, and the turn is for runs, so they do not wait for each other (TRN-B1)."""
+    thread and one run lock, and the turn is for runs, so they do not wait for each other (TRN-B1, TRN-B18)."""
     return state.get("thread") == thread and state.get("run_lock") == str(run_lock)
 
 
