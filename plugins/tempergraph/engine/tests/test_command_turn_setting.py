@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from tempergraph.settings import ConfigFiles
 from tests.test_settings import go, row, spec
 
 
@@ -23,3 +24,10 @@ def test_trn_ac4_bounds_are_accepted(value: int) -> None:  # TRN-AC4
     res, findings = go(spec(), {"run.command_turn_wait_s": value})
     assert findings == [] and res.values["run.command_turn_wait_s"] == value
     assert row(res, "run.command_turn_wait_s")["layer"] == "flag"
+
+
+def test_trn_ac4_a_settings_file_layer_shows_in_the_row() -> None:  # TRN-AC4
+    files = ConfigFiles(user={"schema_version": 1, "defaults": {"run.command_turn_wait_s": 900}})
+    res, findings = go(spec(), files=files)
+    assert findings == [] and res.values["run.command_turn_wait_s"] == 900
+    assert row(res, "run.command_turn_wait_s")["layer"] == "user:defaults"
