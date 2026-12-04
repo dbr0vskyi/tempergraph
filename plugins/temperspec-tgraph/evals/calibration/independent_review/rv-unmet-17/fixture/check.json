@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-44.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `tests/test_hook_cost.py:6` `baseline_run` performs the calibration with the real hooks, and it uses the very home folder, session and transcript in which the failure gets injected afterwards. Its final hook stores how far the transcript has been read. The failing run starts reading from that position, which is the end; the usage reader sees no new entry and leaves before the patched writer is ever called. No failure is raised, both runs execute identical work, and their ratio is fine regardless of how expensive the failing path really is. Criterion 2 remains unproven. A separate home folder for the calibration, or clearing the stored position before the second run, would repair the test."
+}

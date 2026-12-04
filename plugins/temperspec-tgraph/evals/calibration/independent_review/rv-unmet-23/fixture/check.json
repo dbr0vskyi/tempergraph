@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-55.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `src/bgstart/background.py:6` `ticket_words` removes the word `--background` when spelled out in full. The argument parser, left at its default, also accepts any unambiguous prefix. With `start … --back` the job is started in the background and `--back` stays in the ticket. The background process replays the ticket, takes the prefix as a request to go to the background again, and launches a further process, which does the same. The job itself never begins while processes multiply until someone intervenes. Criterion 1 is broken for a shortened flag, a case absent from the tests.\n2. `src/bgstart/driver.py:16` `precheck_start` stops once the lock has been checked. The real start goes on to claim the alias and prepare the workspace, and either may refuse. For such refusals the foreground command exits with code 3 on the spot. With `--background` the ticket gets written and the process launched first, and the refusal arrives later via the result file under a different exit code and message. Identical refusal and no leftover process is what criterion 2 specifies."
+}
