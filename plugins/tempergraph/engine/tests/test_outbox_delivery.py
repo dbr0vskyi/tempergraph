@@ -98,7 +98,7 @@ def test_a_queued_create_is_sent_when_the_mute_is_old_or_unread(tmp_path: Path) 
     closed_issue(unread, filing.body(d), "not_planned", 10)
     box = Outbox.at(tmp_path / "unread")
     box.add(create_entry(d))
-    res = filing.file([], unread, box, now=NOW)  # ISS-B17, ICAP-B7: a closed list that cannot be read keeps the create
+    res = filing.file([], unread, box, issue_cap=3, now=NOW)  # ISS-B17, ICAP-B7: a closed list that cannot be read keeps the create
     assert [r["op"] for r in res] == ["capped"] and res[0]["note"] == "count_unreadable" and len(unread.issues) == 1
     assert len(box.entries()) == 1
 
@@ -163,7 +163,7 @@ def test_a_refused_delivery_keeps_the_first_queue_time(tmp_path: Path) -> None: 
     queued = ago(5)
     box.add(create_entry(d, queued))
     box.add({"op": "reopen", "repo": REPO, "number": 3})  # stamped when added
-    res = filing.file([], MemoryCodeHost(down=True), box, now=NOW)  # the create's count cannot be read (ISS-B6)
+    res = filing.file([], MemoryCodeHost(down=True), box, issue_cap=3, now=NOW)  # the create's count cannot be read (ISS-B6)
     assert [r["op"] for r in res] == ["capped"] and res[0]["note"] == "count_unreadable"
     kept = box.take()
     assert [e["queued_at"] for e in kept][0] == queued and kept[1]["queued_at"]
