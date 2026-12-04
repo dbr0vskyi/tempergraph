@@ -147,6 +147,8 @@ What the workflow or the loop lacked, grouped:
 | a second Python version | 1 | none yet |
 | tests that depend on the machine's load | 1 | #288, #400 (`g1`) |
 
+Requests written from this table on 2026-12-04 (the rows above are as they were; no verdict is changed): `h2a-unmeetable-criterion` (#402) for the 11 rows of the stopped runs; `h1-tests-through-the-real-path` (#418, new) for the 16 rows of tests that bypass the real path; `h3-second-python-version` (#419, new) for the row of the second Python version; the umbrella `tasks/h2-landing-as-a-unit.md` (#322) with the drafts `h2b` (the 26 rows the reviews did not see) and `h2c` (the 15 rows of merge work); `h4-discovery-proposes-capability` (#420, new) from the analysis of MAP-B11.
+
 Verdicts: `make possible in a run` 69, `conceptual: keep` 13, `undecided` 7.
 
 `conceptual: keep`, 13 rows:

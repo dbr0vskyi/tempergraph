@@ -2,7 +2,7 @@
 
 The single list of everything that waits on the owner, in priority order.
 
-State on 2026-12-04: every item asked up to Q26 is answered (hand-over, "Decided 2026-12-03", "Decided 2026-12-03 and 2026-12-04" and "Decided 2026-12-04, later"). Three items are open: Q27, and Q28 and Q29, which the orchestrator added in standalone mode on 2026-12-04; none holds a ready request back. Two actions wait that only the owner can take.
+State on 2026-12-04: every item asked up to Q26 is answered (hand-over, "Decided 2026-12-03", "Decided 2026-12-03 and 2026-12-04" and "Decided 2026-12-04, later"). Four items are open: Q27, and Q28, Q29 and Q30, which the orchestrator added in standalone mode on 2026-12-04; none holds a ready request back. Two actions wait that only the owner can take.
 
 - How to answer: reply with ids and choices, e.g. `Q27 a`.
   Options are lettered; a word from the option works too.
@@ -72,6 +72,27 @@ have landed.
 - c. Do not rerun.
 
 Meanwhile: not rerun.
+
+Answer:
+
+### Q30. The order: `h2a` and `h1` ahead of the remaining loop-filing requests
+
+The order puts `h2a` (ending loops on an unmeetable criterion) and
+`h1` (tests through the real path) ahead of the remaining
+loop-filing requests. Confirm or reorder. Recommended: confirm.
+
+Of the 89 hand changes of 2026-12-01 to 2026-12-04
+(`HAND-CHANGES.md`), 16 are tests that bypassed the real path (`h1`,
+#418) and 11 are fixes of the two runs the operator stopped at a
+repeated review block (`h2a`, #402: `f1b` 38.52 USD, `m4b`
+40.13 USD). Slot 1 is then `g1` (live), `h2a`, `h1`, `f1a`, `f2a`,
+`f5`, `f4b`, `f2b`, `rel1`, `i287`, `r1-discovery`, `h4`, `h3`.
+
+- a. Confirm (recommended).
+- b. Reorder: name the order, e.g. `h2a` first and `h1` after `f2b`.
+- c. Loop-filing first: `h2a` and `h1` after `r1-discovery`.
+
+Meanwhile: (a).
 
 Answer:
 
