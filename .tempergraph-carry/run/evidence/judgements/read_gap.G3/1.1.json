@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-cited",
+      "evidence": "PARTIAL: Nearly every claim names its file and lines, or says what was searched. One citation is wrong: 'loop-issues.spec.md l.23' is cited for `host` findings being recorded only, but l.23 is ISS-B1 on labels and says nothing about host. The supporting text is at self-improvement.spec.md l.53. The finding also cites the 'first-release.plan.md l.192 / i171.plan.md l.28' plan files for the same po…",
+      "fix": "Cite self-improvement.spec.md l.53 (SIL-B11) in place of loop-issues.spec.md l.23."
+    }
+  ]
+}

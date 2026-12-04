@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: loop_summary.py:53-60 `_held_back` counts op 'recorded' by reason and :79 writes it; SIL-B54 (loop-summary-and-review-retries.spec.md:80) states 'counted by the reason of that decision'. The findings say no per-reason counter exists and the count's location is unanswered, and they never mention held_back. PRP-B12 (improvement-proposals.spec.md:32) lists clusters with member findings but …",
+      "fix": "Add that held_back (SIL-B54) already counts recorded findings by reason, so a polish reason word would be counted there. Trace how recorded findings reach the backlog (improve/backlog code, PRP-B12) and state it, or say it was searched and not found."
+    }
+  ]
+}
