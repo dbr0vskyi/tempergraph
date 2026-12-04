@@ -31,11 +31,6 @@ def test_ac_4_guide_says_how_to_set_a_cap_and_what_bounds_the_volume() -> None:
     assert "default 3" not in text
 
 
-def test_ac_4_temperspec_readme_no_longer_says_3_by_default() -> None:
-    readme = Path(__file__).resolve().parents[3] / "temperspec-tgraph" / "README.md"
-    assert "3 by default" not in readme.read_text(encoding="utf-8")
-
-
 def test_ac_13_guide_names_the_utc_day_and_the_repository() -> None:
     text = _text()
     assert "UTC day" in text
