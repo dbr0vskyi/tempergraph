@@ -173,6 +173,33 @@ def _set_cap(cap: int) -> None:
     path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.loop_issue_cap": cap}}), encoding="utf-8")
 
 
+def test_icap_ac13_the_verb_reads_the_cap_the_settings_files_give(repo: Path) -> None:  # ICAP-AC13, AC 1
+    from tempergraph.cli.improve import _file_issue_cap
+    from tempergraph.store.layout import home_path
+
+    root = state_root_path(repo)
+    path = home_path() / "config" / "settings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(doc: object) -> None:
+        path.write_text(doc if isinstance(doc, str) else json.dumps({"schema_version": 1, **doc}), encoding="utf-8")
+
+    path.unlink(missing_ok=True)
+    assert _file_issue_cap(root) is None
+    write("{not json")
+    assert _file_issue_cap(root) is None
+    write({"defaults": {"run.loop_issue_cap": 51}})
+    assert _file_issue_cap(root) is None
+    write({"defaults": {"run.loop_dry_run": True}})
+    assert _file_issue_cap(root) is None
+    write({"defaults": {"run.loop_issue_cap": 0}})
+    assert _file_issue_cap(root) == 0
+    write({"defaults": {"run.loop_issue_cap": 7}})
+    assert _file_issue_cap(root) == 7
+    write({"defaults": {"run.loop_issue_cap": 7}, "overrides": [{"workflow": "*", "set": {"run.loop_issue_cap": 4}}]})
+    assert _file_issue_cap(root) == 4
+
+
 def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
     from tempergraph.improve.codehost import MemoryCodeHost
 

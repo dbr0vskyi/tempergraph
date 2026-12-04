@@ -199,7 +199,7 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
         out.append(_err("manifest", "text_budgets must map a package-relative glob to a positive number of "
                         "characters, such as {\"prompts/*.md\": 12000}"))
     unknown = set(engine) - {"schema_version", "name", "entry", "workflow_api", "docs", "surfaces", "audit",
-                             "step_files", "text_budgets"}
+                             "step_files", "text_budgets", "improvement"}
     if unknown:
         out.append(_err("manifest-field-unknown", f"tempergraph.json fields {sorted(unknown)} are unknown "
                         "(the version comes from plugin.json)", "warning"))
