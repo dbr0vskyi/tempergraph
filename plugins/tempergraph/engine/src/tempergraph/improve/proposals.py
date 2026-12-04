@@ -803,6 +803,9 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         folder = folder.resolve()
     except OSError as exc:
         shutil.rmtree(folder, ignore_errors=True)
+        # PJG-B10: no judge read the change, so the record does not stay `drafted`; the class of the error, no text
+        rec.update(state="refused", refusal="judge_not_run", judge_error=type(exc).__name__)
+        save(root, rec)
         raise ProposalError(f"judge folder: {exc}") from exc
     try:
         work_judge = work_pkg.resolve()

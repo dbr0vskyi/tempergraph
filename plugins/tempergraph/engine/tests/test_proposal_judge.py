@@ -308,3 +308,25 @@ def test_pjg_ac10_a_drafted_proposal_whose_judge_was_refused_nothing_holds_an_em
     doc = shown(repo, judged(repo, world, proposer([answer(MET3)])))
     assert doc["state"] == "drafted" and doc["judge"]["denied"] == []
     assert doc["judge"]["statuses"] == statuses("MET", "MET", "MET")
+
+
+def test_pjg_ac11_a_judge_folder_that_cannot_be_written_refuses_the_proposal_with_its_error(
+        repo: Path, world: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # PJG-AC11 (PJG-B10), #394: no drafted record is left that no judge read
+    real = Path.write_text
+
+    def full(self: Path, *args: Any, **kwargs: Any) -> int:
+        if self.name == prp.JUDGE_PATCH_FILE:
+            raise OSError(28, "No space left on device")
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "write_text", full)
+    ex = proposer([answer(MET3)])
+    with pytest.raises(prp.ProposalError, match="judge folder"):
+        judged(repo, world, ex)
+    monkeypatch.undo()
+    assert judge_requests(ex) == []
+    (rec,) = prp._saved(state_root_path(repo), load(world).name)
+    assert (rec["state"], rec["refusal"], rec["judge_error"]) == ("refused", "judge_not_run", "OSError")
+    doc = shown(repo, rec)
+    assert doc["refusal"] == "judge_not_run" and "judge" not in doc  # PJG-B8: no judge ran, so no `judge` field

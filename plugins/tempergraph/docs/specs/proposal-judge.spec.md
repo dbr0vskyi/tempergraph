@@ -86,6 +86,12 @@ WHEN a call of the proposal judge is refused THE engine SHALL record the name of
 - GIVEN a first session whose read and then search were refused and a second session with no refused call WHEN the proposal is recorded THEN `denied` lists the read tool and then the search tool
 - GIVEN a judge none of whose calls was refused WHEN the proposal is recorded THEN `denied` is empty
 
+### PJG-B10 A proposal whose judge could not be started is refused
+
+WHEN the folder of PJG-B3 or a file in it cannot be written THE engine SHALL refuse the proposal as `judge_not_run`, record the class of the error in the proposal's `judge_error` field and no `judge` field, start no judge session, and end the command with the error.
+
+- GIVEN a judge folder whose patch file cannot be written WHEN the proposal is decided THEN no judge session ran, the proposal is refused `judge_not_run`, `judge_error` names the error's class and the record has no `judge` field
+
 ## Acceptance criteria
 
 - PJG-AC1 (PJG-B1): Against the stand-in `claude`, a proposal judge's scripted read of a file the change rewrites is served with the text after the change, and its scripted read of a file the change leaves alone is served with the file as the package holds it
@@ -98,3 +104,4 @@ WHEN a call of the proposal judge is refused THE engine SHALL record the name of
 - PJG-AC8 (PJG-B6): A fixture judge whose first answer marks a criterion unread after a refused read and whose second answer grades every criterion MET leaves the proposal drafted, and one whose second answer grades a criterion UNMET leaves it refused `judge_not_met` with the statuses of the second answer in its record
 - PJG-AC9 (PJG-B7): A fixture judge whose second answer marks its `gap`, and one whose second answer marks a criterion PARTIAL unread, each run two sessions and no third and leave the proposal refused `judge_not_met`
 - PJG-AC10 (PJG-B8, PJG-B9): The print of `improve show` ([PRP-B22](improvement-proposals.spec.md)) for a proposal refused `judge_not_met` holds under `judge` the verdict, the number, id and status of each criterion, the summary and the tool of each refused call of every judge session, a summary that held a line break and a token that matches an API key pattern is printed as one line with the token replaced, and a proposal refused before its judge ran has no `judge`
+- PJG-AC11 (PJG-B10): A fixture proposal whose judge's patch file cannot be written starts no judge session, ends the command with the error, and leaves a record refused `judge_not_run` whose `judge_error` is the class of the error and which `improve show` prints with no `judge` field
