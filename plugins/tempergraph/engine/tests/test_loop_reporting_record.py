@@ -129,13 +129,13 @@ def test_ac2_the_record_replaces_one_record_and_leaves_the_other_two_as_accepted
     assert naming == sorted([f"{REPLACED}.adr.md", "README.md"])
 
 
-# spec stem -> (ids named by a mark, the request that moves them)
+# spec stem -> (ids named by a mark, the request that moves them). A mark stands while its request is not built: the
+# marks of the repeat and environment rule (SIL-B11, FFD-B11, FFD-B15, FFD-B18, FRC-B1, FRC-B19, FRC-B20) left their
+# specs with the change that built the rule.
 MARKS: dict[str, list[tuple[list[str], str]]] = {
-    "self-improvement": [(["SIL-B11"], "m4"), (["SIL-B11"], "f2b")],
+    "self-improvement": [(["SIL-B11"], "f2b")],
     "loop-issues": [(["ISS-B8", "ISS-B11"], "f1a"), (["ISS-B10"], "f2a")],
     "security": [(["SEC-B9"], "f2a")],
-    "friction-filing-decisions": [(["FFD-B11", "FFD-B15", "FFD-B18"], "m4")],
-    "friction-causes": [(["FRC-B1", "FRC-B19", "FRC-B20"], "m4")],
     "loop-issue-cap": [(["ICAP-B1", "ICAP-B2"], "f9")],
     "loop-issue-text": [(["LIT-B1"], "f10")],
 }
