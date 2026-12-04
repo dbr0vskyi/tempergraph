@@ -349,6 +349,15 @@ def test_ffd_ac18_a_designed_finding_is_recorded_designed_and_files_nothing(tmp_
     assert f.action == "file" and f.reason == "pattern_met"
 
 
+def test_ffd_ac18_a_trip_back_and_an_environment_override_are_no_longer_designed() -> None:  # FFD-AC18 (FFD-B18 third)
+    tb = {"cause": "trip_back:a", "class": "fault", "repeat_class": "avoidable", "signals": {"defect_elsewhere": 1}}
+    d = decide(attributed(0.9, **tb), seen("T-2", "T-3", **tb), "team/notes", now=NOW)
+    assert d.action == "file" and d.reason != "designed"
+    env = {"cause": "answer_overrode:environment", "class": "infra", "criteria": {"c-a": 1}}
+    d = decide(attributed(0.9, **env), seen("T-2", "T-3", **env), "team/notes", now=NOW)
+    assert d.action == "record" and d.reason == "local" and d.reason != "designed"
+
+
 REPEAT = {"cause": "check_fail:draft", "signals": {"repeated": 1}}
 
 
