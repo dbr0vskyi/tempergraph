@@ -2,7 +2,7 @@
 
 ## Context
 
-Runs that share one machine slow each other's long verification commands, and a command slowed past its limit is killed for it: two runs' suites ended each other twice in one day, and a suite that takes 18.5 minutes alone was killed again in its run alone while another run's suite ran ([issue 400](https://github.com/dbr0vskyi/tempergraph/issues/400), [issue 189](https://github.com/dbr0vskyi/tempergraph/issues/189)). A run alone is alone only within its own run (KIL-B9). The owner answered on 2026-12-04 that the engine queues a request so that two runs' gates can share the machine (`batch-queue/tasks/g1-gates-share-the-machine.md`, line 3). This record states the mechanism and the options weighed. It does not replace [`a-preview-leaves-a-command-that-cannot-finish-to-the-gate`](a-preview-leaves-a-command-that-cannot-finish-to-the-gate.adr.md): it takes that record's call of a heavy command from recorded durations and adds a place where such commands take turns.
+Runs that share one machine slow each other's long verification commands, and a command slowed past its limit is killed for it: two runs' suites ended each other twice in one day, and a suite that takes 18.5 minutes alone was killed again in its run alone while another run's suite ran ([issue 400](https://github.com/dbr0vskyi/tempergraph/issues/400), [issue 189](https://github.com/dbr0vskyi/tempergraph/issues/189)). A run alone is alone only within its own run (KIL-B9). The owner answered on 2026-12-04 that the engine queues a request so that two runs' gates can share the machine (`batch-queue/tasks/g1-gates-share-the-machine.md`, line 3). This record does not replace [`a-preview-leaves-a-command-that-cannot-finish-to-the-gate`](a-preview-leaves-a-command-that-cannot-finish-to-the-gate.adr.md): it takes that record's call of a heavy command from recorded durations and adds a place where such commands take turns.
 
 ## Current state
 
@@ -32,8 +32,8 @@ Runs that share one machine slow each other's long verification commands, and a 
 
 ### A. One turn in the home folder for commands the records call long
 
-How it works: a command that its thread's records call long takes an operating-system lock in the home folder before it starts and gives it up when it ends; a waiter polls, asks the holder's run lock whether the holder is gone, records its wait and, past a run setting's seconds, stops and pauses the gate.
-For: F1, F2 (the run lock, the exclusive lock and the thread's records), F3 and F4. Against: F5, and one command at a time leaves a machine with room for two idle.
+How it works: a run takes an operating-system lock in the home folder before it starts a command that its thread's records call long, shares it with its other commands and gives it up when the last of them ends; a waiter of another run polls, asks the holder's run lock whether the holder is gone, records its wait and, past a run setting's seconds, stops and pauses the gate.
+For: F1, F2 (the run lock, the exclusive lock and the thread's records), F3 and F4. Against: F5, and one run at a time leaves a machine with room for two idle.
 
 ### B. Shares of the suite
 
@@ -57,12 +57,12 @@ For: F1 and F5. Against: breaks C2, since a short command and a first start woul
 
 ## Decision
 
-We will take option A. A gate's check and a run alone start a long command only while their run holds the machine's turn, one turn for every run that uses the same home folder, one command at a time. The turn is freed when the command ends or when the holder's run lock is no longer held; the seconds of a wait count against no limit; a preview never waits; and a wait that passes `command_turn_wait_s` pauses the gate with reason `machine_busy`. The behaviours are TRN-B1 to TRN-B17 in `plugins/tempergraph/docs/specs/command-turns.spec.md`, and LTG-B8 says which commands are long.
+We will take option A. A gate's check and a run alone start a long command only while their run holds the machine's turn, one turn for every run that uses the same home folder, held by one run at a time and shared by that run's commands. The turn is freed when the last of them ends or when the holder's run lock is no longer held; the seconds of a wait count against no limit; a preview never waits; and a wait that passes `command_turn_wait_s` pauses the gate with reason `machine_busy`. The behaviours are TRN-B1 to TRN-B24 in `plugins/tempergraph/docs/specs/command-turns.spec.md`, and LTG-B8 says which commands are long.
 
 ## Decision rationale
 
 - C1 is met: the turn is a lock file and the wait is read from the run log, with no socket and no daemon.
-- C2 is met: a command that is not long never waits (TRN-B2), a command that finds the turn free writes no record of a wait (TRN-B15) and its limits are unchanged (TRN-B5), and a turn that cannot be taken starts the command (TRN-B17).
+- C2 is met: a command that is not long never waits (TRN-B2), one that finds the turn free or held by its own run, as parallel items do, starts without a wait (TRN-B15, TRN-B18), its limits are unchanged (TRN-B5), and a turn that cannot be taken starts the command (TRN-B17).
 - C3 is met: the bound is a run setting and its end is a pause that charges nothing (TRN-B6 to TRN-B9), and a holder whose run lock is released frees the turn (TRN-B4).
 - C4 is met: no rule names a workflow.
 - F1 is met for every command the records call long, and given up for a start the records do not show.
@@ -75,7 +75,7 @@ We will take option A. A gate's check and a run alone start a long command only 
 
 - A long command waits at most as long as `command_turn_wait_s` says, and `status`, `wait` and `why` show the wait while it lasts.
 - The clock of a check stops while it waits, so a long wait cannot kill the command that waited.
-- One long command runs at a time on a machine; a machine with room for two commands uses one.
+- A run's long commands start together and two runs' take turns, so a machine with room for two runs' commands holds one run's at a time.
 - A preview leaves a long command to the gate while another run holds the turn, and the gate's own check takes its turn.
 - The first run of a command in a thread is not protected, and nothing is read from other threads' records.
 

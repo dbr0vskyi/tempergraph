@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Runs on one machine slow each other down, and a long verification command that is slowed past its time limit is killed for it. This spec owns the machine's turn: one turn in the home folder, shared by every run that uses it, which a gate's check and a run alone take before they start a command the thread's records call long, and give up when the command ends or its run is gone. It owns the wait for the turn (what the run records of it, why it counts against no limit, the run setting that bounds it), the preview's refusal to wait and the pause with reason `machine_busy` that a spent wait causes. A command that is not long never waits, and no command waits while no other run holds the turn. Operators who run several runs on one machine, the people who answer such pauses and the verbs that show a run's state depend on it. The reasons for the design are in [ADR `a-long-command-takes-a-turn-that-every-run-on-the-machine-shares`](../adr/a-long-command-takes-a-turn-that-every-run-on-the-machine-shares.adr.md).
+Runs on one machine slow each other down, and a long verification command that is slowed past its time limit is killed for it. This spec owns the machine's turn: one turn in the home folder, shared by every run that uses it and held by one run at a time, which a gate's check and a run alone take before they start a command the thread's records call long, share with the other commands of their run and give up when the last of them ends or the run is gone. It owns the wait for the turn (what the run records of it, why it counts against no limit, the run setting that bounds it), the preview's refusal to wait and the pause with reason `machine_busy` that a spent wait causes. A command that is not long never waits, and no command waits while no other run holds the turn. Operators who run several runs on one machine, the people who answer such pauses and the verbs that show a run's state depend on it. The reasons for the design are in [ADR `a-long-command-takes-a-turn-that-every-run-on-the-machine-shares`](../adr/a-long-command-takes-a-turn-that-every-run-on-the-machine-shares.adr.md).
 
 ## Depends on
 
@@ -28,11 +28,18 @@ Runs on one machine slow each other down, and a long verification command that i
 
 ### TRN-B1 A long command starts only in the machine's turn
 
-WHEN a gate's check or a run alone ([KIL-B9](killed-commands.spec.md)) is about to start a long command ([LTG-B8](commands-left-to-the-gate.spec.md)) THE engine SHALL start it only while its run holds the machine's turn, the one turn that every run using the same home folder shares and that one command holds at a time.
+WHEN a gate's check or a run alone ([KIL-B9](killed-commands.spec.md)) is about to start a long command ([LTG-B8](commands-left-to-the-gate.spec.md)) THE engine SHALL start it only while its run holds the machine's turn, the one turn that every run using the same home folder shares and that one run holds at a time.
 
 - GIVEN two runs of one repository that each ask for a long command in the same second WHEN both are asked for THEN the second command starts only after the first has ended
 - GIVEN one run in each of two repositories on a machine WHEN each asks for a long command in the same second THEN one command starts only after the other has ended
 - GIVEN a long command of the only run on the machine WHEN it is asked for THEN it starts without a wait
+
+### TRN-B18 The commands of one run share its turn
+
+WHEN a command that is about to take the machine's turn finds it held only by other commands of its own run (the run that holds its thread's run lock, [WSP-B9](workspace-and-concurrency.spec.md)), such as those of the items of a map or the slots of a contest, THE engine SHALL start it without a wait, so that a command waits only for a command of another run.
+
+- GIVEN a run whose long command holds the turn and no other run on the machine WHEN a second item of that run asks for a long command THEN it starts without a wait and the run log holds no `turn_wait` record for it
+- GIVEN two items of one run that each run a long command WHEN a long command of another run asks for the turn THEN that command waits
 
 ### TRN-B2 A command that is not long never waits
 
@@ -41,12 +48,13 @@ WHEN a command that is not long ([LTG-B8](commands-left-to-the-gate.spec.md)) is
 - GIVEN a command with no run in the thread's records and another run's long command holding the turn WHEN it is asked for THEN it starts without a wait
 - GIVEN a command whose latest run finished within the share of the seconds it can be given and another run's long command holding the turn WHEN it is asked for THEN it starts without a wait
 
-### TRN-B3 The turn is freed when its command ends
+### TRN-B3 The turn is freed when its last command ends
 
-WHEN the command that holds the turn ends in any way THE engine SHALL free the turn, so that the command of a run that waits starts within 5 seconds of that end.
+WHEN the last command that holds the turn ends in any way THE engine SHALL free the turn, so that the command of a run that waits starts within 5 seconds of that end.
 
 - GIVEN a long command that finishes and another run that waits for the turn WHEN it finishes THEN the waiting run's command starts within 5 seconds
 - GIVEN a long command killed at its limit and another run that waits for the turn WHEN it is killed THEN the waiting run's command starts within 5 seconds
+- GIVEN two long commands of one run that share the turn and another run that waits for it WHEN the first of the two ends while the other runs THEN the waiting run's command does not start before the other has ended
 
 ### TRN-B4 A holder that is gone frees the turn
 
@@ -87,11 +95,23 @@ WHEN a command's wait has been spent in a check THE engine SHALL return every la
 
 ### TRN-B9 A spent wait pauses the gate
 
-WHEN a gate's check returns a result whose `runs` hold a run marked `turn_spent` and none killed at its limit THE gate SHALL pause with kind `escalation` and reason `machine_busy`, spending no retry, no infra try ([BUD-B8](budgets-and-failures.spec.md)) and nothing of the `command_killed` counter ([KIL-B14](killed-commands.spec.md)), and starting no step session and no judge session, whatever the check's result and findings say.
+WHEN a gate's check returns a result whose `runs` hold a run marked `turn_spent` and none killed at its limit THE gate SHALL pause with kind `escalation` and reason `machine_busy`, whatever the check's result and findings say.
 
-- GIVEN a check that returns PASS and holds a run marked `turn_spent` WHEN the gate decides THEN it pauses with reason `machine_busy` and starts no step session and no judge session
-- GIVEN a unit with a retry budget of 3, of which 1 is spent, and a pause with reason `machine_busy` WHEN the pause is read THEN the retry budget still has 1 spent, the infra tries are unchanged and the `command_killed` counter is unchanged
+- GIVEN a check that returns PASS and holds a run marked `turn_spent` WHEN the gate decides THEN it pauses with reason `machine_busy`
+- GIVEN a check that returns FAIL with a finding repeated on two attempts and holds a run marked `turn_spent` WHEN the gate decides THEN it pauses with reason `machine_busy`, not `check_repeat`
 - GIVEN a result that holds a command killed at its limit and a run marked `turn_spent` WHEN the gate decides THEN it pauses with reason `command_killed` ([KIL-B4](killed-commands.spec.md))
+
+### TRN-B19 A pause for a spent wait charges nothing
+
+WHEN a gate pauses with reason `machine_busy` THE gate SHALL leave the unit's retry budget, its infra tries ([BUD-B8](budgets-and-failures.spec.md)) and its `command_killed` counter ([KIL-B14](killed-commands.spec.md)) as they stood.
+
+- GIVEN a unit with a retry budget of 3, of which 1 is spent, and a pause with reason `machine_busy` WHEN the pause is read THEN the retry budget still has 1 spent, the infra tries are unchanged and the `command_killed` counter is unchanged
+
+### TRN-B20 A pause for a spent wait starts no session
+
+WHEN a gate's check returns a result whose `runs` hold a run marked `turn_spent` and none killed at its limit THE gate SHALL start no step session and no judge session before it pauses.
+
+- GIVEN a check that returns PASS and holds a run marked `turn_spent` WHEN the gate decides THEN no step session and no judge session starts before the pause
 
 ### TRN-B10 A spent wait in a run alone pauses the gate
 
@@ -122,26 +142,51 @@ WHEN a gate pauses with reason `machine_busy` THE gate SHALL offer `proceed`, `r
 
 ### TRN-B14 `retry` runs the commands that did not start, each in its turn
 
-WHEN `retry` is answered at a pause with reason `machine_busy` THE engine SHALL start no step session and charge no counter or budget, run each command that the pause lists by itself, one after another in the order of the entries and each in its turn, as [KIL-B9](killed-commands.spec.md) runs a killed command, and then run the check once more.
+WHEN `retry` is answered at a pause with reason `machine_busy` THE engine SHALL run each command that the pause lists by itself, one after another in the order of the entries and each in its turn, as [KIL-B9](killed-commands.spec.md) runs a killed command.
 
-- GIVEN a pause with reason `machine_busy` for one command and a free turn WHEN `retry` is answered THEN no step session starts, the command runs by itself, and the check then runs and answers its call for the command with that run ([KIL-B10](killed-commands.spec.md))
-- GIVEN that pause, a retry budget of 3 with 1 spent and the `command_killed` counter at 1 WHEN `retry` is answered THEN the budget still has 1 spent, the counter still reads 1 and no `budget` record is written
+- GIVEN a pause with reason `machine_busy` for one command and a free turn WHEN `retry` is answered THEN the command runs by itself
 - GIVEN that pause WHEN `retry` is answered and the turn stays held for `command_turn_wait_s` seconds THEN the run pauses at that gate with reason `machine_busy`
+
+### TRN-B21 `retry` then runs the check
+
+WHEN every command that a pause with reason `machine_busy` lists has finished in its run alone ([KIL-B9](killed-commands.spec.md)) THE engine SHALL run the check, which takes the runs of those commands as [KIL-B10](killed-commands.spec.md) says.
+
+- GIVEN a pause with reason `machine_busy` for one command and a free turn WHEN `retry` is answered THEN the check runs after the command and answers its call for it with that run
+
+### TRN-B22 `retry` starts no step session
+
+WHEN `retry` is answered at a pause with reason `machine_busy` THE engine SHALL start no step session.
+
+- GIVEN a pause with reason `machine_busy` WHEN `retry` is answered THEN no step session starts
+
+### TRN-B23 `retry` charges nothing
+
+WHEN `retry` is answered at a pause with reason `machine_busy` THE engine SHALL charge no counter or budget.
+
+- GIVEN a pause with reason `machine_busy`, a retry budget of 3 with 1 spent and the `command_killed` counter at 1 WHEN `retry` is answered THEN the budget still has 1 spent, the counter still reads 1 and no `budget` record is written
 
 ### TRN-B15 A wait is recorded
 
-WHEN a command that is about to start in a gate's check or a run alone finds the turn held THE engine SHALL write a `turn_wait` record ([EVT-B8](run-events.spec.md)) with `state` `waiting` and the command's declared `prefix`, `cwd` and `at_base` before it waits, and, when the wait ends, one with `state` `taken` or `spent`, `waited_s`, the seconds it waited, and `waiting_seq`, the `seq` of the first record.
+WHEN a command that is about to start in a gate's check or a run alone finds the turn held by another run THE engine SHALL write a `turn_wait` record ([EVT-B8](run-events.spec.md)) with `state` `waiting` and the command's declared `prefix`, `cwd` and `at_base` before it waits, and, when the wait ends, one with `state` `taken` if it took the turn or `spent` if not, `waited_s`, the seconds it waited, and `waiting_seq`, the `seq` of the first record.
 
 - GIVEN a long command that waits 4 s for another run's command and then starts WHEN the run log is read THEN it holds a `turn_wait` record `waiting` and a later one `taken` with a `waited_s` of at least 4 and a `waiting_seq` equal to the `seq` of the first
-- GIVEN a long command whose wait is spent with `command_turn_wait_s` 5 WHEN the run log is read THEN its last `turn_wait` record has `state` `spent` and a `waited_s` of at least 5
+- GIVEN a long command whose wait reaches a `command_turn_wait_s` of 5 WHEN the run log is read THEN its last `turn_wait` record has `state` `spent` and a `waited_s` of at least 5
 - GIVEN a long command that finds the turn free WHEN the run log is read THEN it holds no `turn_wait` record
+
+### TRN-B24 A wait cut short is told from a wait that reached its bound
+
+WHEN a check's worker is ended while one of its commands waits for the turn THE engine SHALL write the record that ends that wait (TRN-B15) with `state` `spent` and a `waited_s` below `command_turn_wait_s`, the seconds waited until the worker ended, so that a wait cut short differs from one that reached its bound.
+
+- GIVEN a command that has waited 2 s of a `command_turn_wait_s` of 3,600 WHEN its check's worker is ended THEN the last `turn_wait` record of that wait has `state` `spent` and a `waited_s` of at least 2 and below 3,600, and no run is marked `turn_spent`
+- GIVEN a command whose wait reaches a `command_turn_wait_s` of 5 WHEN the run log is read THEN its last `turn_wait` record has `state` `spent` and a `waited_s` of at least 5, and its run is marked `turn_spent`
 
 ### TRN-B16 A preview waits for nothing
 
-WHEN the check preview ([CHK-B17](check-contract-and-command-runs.spec.md)) is about to start a long command THE preview SHALL start it only if the turn is free, holding the turn until the command ends, and otherwise leave the command to the gate ([LTG-B1](commands-left-to-the-gate.spec.md)) without a wait.
+WHEN the check preview ([CHK-B17](check-contract-and-command-runs.spec.md)) is about to start a long command THE preview SHALL start it only if no other run holds the turn, holding the turn until the command ends, and otherwise leave the command to the gate ([LTG-B1](commands-left-to-the-gate.spec.md)) without a wait.
 
 - GIVEN another run's long command holding the turn WHEN a preview asks for a long command at the base THEN no process starts, no `turn_wait` record is written and its run is marked `left_to_gate`
 - GIVEN a free turn WHEN a preview asks for that command at the base THEN it starts, and a long command of another run that asks meanwhile waits for the turn
+- GIVEN a long command of the preview's own run holding the turn WHEN a preview asks for a long command at the base THEN it starts
 
 ### TRN-B17 A turn that cannot be taken is no wait
 
@@ -152,13 +197,14 @@ WHEN the home folder cannot be written THE engine SHALL start a long command wit
 ## Acceptance criteria
 
 - TRN-AC1 (TRN-B1, TRN-B2): Two fixture runs started in the same second, each with a long command (a finished row of it in its thread's `command_runs.jsonl` that ran longer than the share of its limit, [LTG-B4](commands-left-to-the-gate.spec.md)), run their commands one after the other, whether they share a state root or use two and also when the first is a run alone ([KIL-B9](killed-commands.spec.md)); a fixture command that is not long starts without a wait while another run's long command holds the turn; and the long command of a fixture run that is alone on the machine starts without a wait under its own limit ([CHK-B12](check-contract-and-command-runs.spec.md))
-- TRN-AC2 (TRN-B3, TRN-B4): The command of a waiting fixture run starts within 5 seconds after the holder's command finished, after it was killed at its limit, after the holder's runner was killed and after the holder's run ended with its lock released while its command still ran as a process of its own, and it still waits after 30 seconds while the holder is alive
+- TRN-AC2 (TRN-B3, TRN-B4): The command of a waiting fixture run starts within 5 seconds after the holder's command finished, after it was killed at its limit, after the holder's runner was killed and after the holder's run ended with its lock released while its command still ran as a process of its own, and it still waits after 30 seconds while the holder is alive, and does not start before the last of two commands of one holding run that share the turn has ended
 - TRN-AC3 (TRN-B5): A fixture command with a limit of 100 s that waited 60 s and then ran 90 s finishes, is not killed and has a `duration_s` of the 90 s, a fixture command asked for after 30 s of a 100 s check limit and a wait of 60 s is given a `limit_s` of 70, and a fixture check with a limit of 5 s whose command waits 8 s and then runs 3 s returns that command's finished run with no worker ended at its limit ([CHK-B15](check-contract-and-command-runs.spec.md), [CHK-B16](check-contract-and-command-runs.spec.md))
 - TRN-AC4 (TRN-B6): `run.command_turn_wait_s` has the value 3,600 when no layer sets it, is refused `setting_value` before any spend at 0 and at 86,401, and 1 and 86,400 are accepted ([RST-B32](run-settings-and-overrides.spec.md))
 - TRN-AC5 (TRN-B7, TRN-B8): A fixture run with `command_turn_wait_s` 2 and a holder that keeps the turn for 60 s gets for its long command a run that is not started and marked `turn_spent` after 2 s with no process started, gets the same without a wait for a second long command of the check, with no `turn_wait` record for it, and starts a command that is not long without a wait; with a holder whose command ends after 1 s its long command starts and its run is not marked
-- TRN-AC6 (TRN-B9, TRN-B10): The gate of a fixture check that returns PASS, and of one that returns FAIL with a finding repeated on two attempts, each holding a run marked `turn_spent`, pauses with kind `escalation` and reason `machine_busy`, spends no retry, no infra try and nothing of the `command_killed` counter and starts no step or judge session; a result that also holds a killed command pauses with reason `command_killed` ([KIL-B4](killed-commands.spec.md)); and a fixture run alone whose wait is spent keeps the row of the run alone that finished, writes no `check` record and pauses the same way
+- TRN-AC6 (TRN-B9, TRN-B19, TRN-B20, TRN-B10): The gate of a fixture check that returns PASS, and of one that returns FAIL with a finding repeated on two attempts, each holding a run marked `turn_spent`, pauses with kind `escalation` and reason `machine_busy`, spends no retry, no infra try and nothing of the `command_killed` counter and starts no step or judge session; a result that also holds a killed command pauses with reason `command_killed` ([KIL-B4](killed-commands.spec.md)); and a fixture run alone whose wait is spent keeps the row of the run alone that finished, writes no `check` record and pauses the same way
 - TRN-AC7 (TRN-B11, TRN-B12): The pause of a fixture check with `cd sub && make test -j 4` marked `turn_spent` lists, after the entries of HUM-B21, one blocker with criterion `check`, place `make test` and a problem that holds the seconds of `command_turn_wait_s`, and no field holds `-j 4`; two such commands give two entries in the check's order; and the `check` record of that check has `result` `FAIL`, `environmental` true and `reason` `machine_busy`, while that of a check whose commands all started has no `reason` ([HUM-B21](gate-and-human.spec.md), [EVT-B12](run-events.spec.md))
-- TRN-AC8 (TRN-B13, TRN-B14): The payload of a fixture gate with the back target `a` paused for a spent wait lists `proceed`, `retry`, `back:a` and `stop`, and `stop` exits 4 ([HUM-B12](gate-and-human.spec.md)); `retry` starts no step session, runs the listed command by itself in its turn, runs the check, whose call for the command is answered with that run ([KIL-B10](killed-commands.spec.md)), leaves the unit's retry budget, infra tries and `command_killed` counter as they stood with no `budget` record, and pauses at that gate with reason `machine_busy` when the turn stays held for `command_turn_wait_s` seconds
-- TRN-AC9 (TRN-B15): The run log of a fixture run whose long command waited 4 s holds a `turn_wait` record `waiting` with `prefix`, `cwd` and `at_base` and a later one `taken` with a `waited_s` of at least 4 and a `waiting_seq` equal to the first record's `seq`, ends with a record `spent` and a `waited_s` of at least `command_turn_wait_s` when the wait is spent, and holds no `turn_wait` record for a fixture run whose long command found the turn free ([EVT-B8](run-events.spec.md))
-- TRN-AC10 (TRN-B16): A fixture preview that asks for a long command at the base while another run holds the turn starts no process, writes no `turn_wait` record and gets a run marked `left_to_gate` ([LTG-B1](commands-left-to-the-gate.spec.md), [CHK-B17](check-contract-and-command-runs.spec.md)), and with the turn free it starts the command and holds the turn until the command ends
+- TRN-AC8 (TRN-B13, TRN-B14, TRN-B21, TRN-B22, TRN-B23): The payload of a fixture gate with the back target `a` paused for a spent wait lists `proceed`, `retry`, `back:a` and `stop`, and `stop` exits 4 ([HUM-B12](gate-and-human.spec.md)); `retry` starts no step session, runs the listed command by itself in its turn, runs the check, whose call for the command is answered with that run ([KIL-B10](killed-commands.spec.md)), leaves the unit's retry budget, infra tries and `command_killed` counter as they stood with no `budget` record, and pauses at that gate with reason `machine_busy` when the turn stays held for `command_turn_wait_s` seconds
+- TRN-AC9 (TRN-B15, TRN-B24): The run log of a fixture run whose long command waited 4 s holds a `turn_wait` record `waiting` with `prefix`, `cwd` and `at_base` and a later one `taken` with a `waited_s` of at least 4 and a `waiting_seq` equal to the first record's `seq`; a wait that reaches `command_turn_wait_s` ends with a record `spent` and a `waited_s` of at least that value; a wait cut short by the end of its check's worker ends with a record `spent`, a `waited_s` below that value and no run marked `turn_spent`; and a fixture run whose long command found the turn free holds no `turn_wait` record ([EVT-B8](run-events.spec.md))
+- TRN-AC10 (TRN-B16): A fixture preview that asks for a long command at the base while another run holds the turn starts no process, writes no `turn_wait` record and gets a run marked `left_to_gate` ([LTG-B1](commands-left-to-the-gate.spec.md), [CHK-B17](check-contract-and-command-runs.spec.md)), with the turn free it starts the command and holds the turn until the command ends, and it starts the command while only its own run holds the turn
 - TRN-AC11 (TRN-B17): A fixture run started with a read-only home folder starts its long command without a wait and its run log holds no `turn_wait` record
+- TRN-AC12 (TRN-B18): A fixture run whose long command holds the turn starts the long command of a second fixture item of the same run without a wait and with no `turn_wait` record, whether the second is asked for in the same second or while the first runs, and a long command of a fixture run of another thread that asks meanwhile waits until the last of the two has ended
