@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 1.2 is in place. judging.py:339 reads `**({\"unread\": True} if f.unread else {})} for c, f, status in failing]`, beside `no_change` at line 337 and `defect_in` at line 338. Row 1.3 is in place. nodes.py:2097-2101 builds `marks={ ... {\"unread\": True} if b.get(\"unread\") ... for b in outcome.blockers if b.get(\"defect_in\") or b.get(\"no_change\") or b.get(\"unread\")}`. nodes.py:2241-2242 bui…",
+      "fix": "Add a test where a gate runs with no step session and assert the gate record's `changed` is None, or ask the plan owner to drop that clause from row 1.1."
+    }
+  ]
+}

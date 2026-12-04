@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 6.1: the file is present. It builds old-shape records with no marks or changed (lines 18-37). Line 43 asserts 'judge_blocked:k-1' is avoidable with repeated=1. Line 48 asserts k-2 and u3 are recorded with reason undecided. Line 57-64 compares the dry run and the filing run, with would_file for filed. Line 87 asserts held_back undecided == 2. Gaps: the plan says the replay and dry run…",
+      "fix": "Compare reasons on every result and add a canary check on drafts and bodies, or amend row 6.1 to the narrower scope."
+    }
+  ]
+}

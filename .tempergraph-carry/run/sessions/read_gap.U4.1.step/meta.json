@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U4.1.step",
+  "kind": "step",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/m4b/sessions/read_gap.U4.1.step/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-04T00:33:46.127Z",
+  "ended_at": "2026-12-04T00:34:27.215Z",
+  "session_id": "f98d19e0-c038-4f2f-805b-1015796f0638",
+  "model": "claude-sonnet-5-5",
+  "pgid": 2121842,
+  "cli_version": "2.1.332"
+}

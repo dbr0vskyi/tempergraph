@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Most claims match their files. friction-causes.spec.md:34 gives `trip_back:<unit>` class `designed`. :175 gives `judge_blocked` class `designed` when the gate sent back or paused for the spent loop budget, else `fault`. :184 gives `loop_budget_spent` class `designed`. :137 makes `answer_overrode:environment` class `designed`. :160 sets `recovered` for `check_fail` only. :152 marks `check…",
+      "fix": "Say that causes.py:287/:460 class `agent_decided` (FRC-B6), and find where `answer_overrode:environment` gets class `designed`. Cite SIL-B46 for the fault-only count."
+    }
+  ]
+}

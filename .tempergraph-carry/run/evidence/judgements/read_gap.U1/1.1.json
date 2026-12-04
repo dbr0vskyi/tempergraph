@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Task file lines 5, 43-44, 53 and the cited spec headings (friction-causes.spec.md:32,173,182; friction-filing-decisions.spec.md:105,136,160) and causes.py:17,37,110,312,470 match the claims. But the 'counts only fault' rule at self-improvement.spec.md:176-178 is SIL-B46 (heading at line 176), cited as SIL-B11 in the U1 and primary findings and as SIL-B14 (a 'Tool access and grants' headi…",
+      "fix": "Correct the id for the fault-only pattern count to SIL-B46 in the U1, primary and G3 findings"
+    }
+  ]
+}

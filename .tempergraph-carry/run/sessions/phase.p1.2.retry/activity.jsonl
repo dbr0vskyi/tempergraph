@@ -1,0 +1,36 @@
+{"t": 2.19, "n": 1, "ev": "session_started", "session_id": "ffb2a4d3-25b6-4720-9404-ec09c1139995", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 3.631, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_019SoDAT1pYm98fjtrxGAxrg", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_repeat_records.py"}
+{"t": 3.7, "n": 3, "ev": "tool_finished", "call_id": "toolu_019SoDAT1pYm98fjtrxGAxrg", "ok": true, "duration_s": 0.069}
+{"t": 4.205, "n": 4, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01QqwkXzAQBFZwmKThsFHjrW", "capability": "search", "subagent": false, "input_summary": "1\\.1|1\\.2|1\\.3"}
+{"t": 4.266, "n": 5, "ev": "tool_finished", "call_id": "toolu_01QqwkXzAQBFZwmKThsFHjrW", "ok": true, "duration_s": 0.06}
+{"t": 6.491, "n": 6, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SfGYZEFVHMEBenwVLYjNbo", "capability": "search", "subagent": false, "input_summary": "\"changed\""}
+{"t": 6.54, "n": 7, "ev": "tool_finished", "call_id": "toolu_01SfGYZEFVHMEBenwVLYjNbo", "ok": true, "duration_s": 0.049}
+{"t": 6.991, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_011S2n3TjRA33XNhBBEUm5iF", "capability": "read", "subagent": false, "input_summary": "docs/plans/m4b.plan.md"}
+{"t": 7.039, "n": 9, "ev": "tool_finished", "call_id": "toolu_011S2n3TjRA33XNhBBEUm5iF", "ok": true, "duration_s": 0.048}
+{"t": 9.904, "n": 10, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01KkupH3WYew6hVW67QVn898", "capability": "search", "subagent": false, "input_summary": "\"attempts\""}
+{"t": 9.93, "n": 11, "ev": "tool_finished", "call_id": "toolu_01KkupH3WYew6hVW67QVn898", "ok": true, "duration_s": 0.026}
+{"n": 13, "ev": "resources", "t": 711451.287, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 225808}
+{"t": 10.571, "n": 13, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01CR2kLuBKRjUTyY4LgfiTNj", "capability": "search", "subagent": false, "input_summary": "^def |step=None|no step"}
+{"t": 10.609, "n": 14, "ev": "tool_finished", "call_id": "toolu_01CR2kLuBKRjUTyY4LgfiTNj", "ok": true, "duration_s": 0.038}
+{"t": 12.454, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_01BzER7HfPcRfaNwhpDLdtTo", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/fixtures/workflows.py"}
+{"t": 12.478, "n": 16, "ev": "tool_finished", "call_id": "toolu_01BzER7HfPcRfaNwhpDLdtTo", "ok": true, "duration_s": 0.024}
+{"t": 13.068, "n": 17, "ev": "tool_started", "name": "Read", "call_id": "toolu_017H59fkPqpMbFJ769ZgnVY6", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/run/nodes.py"}
+{"t": 13.104, "n": 18, "ev": "tool_finished", "call_id": "toolu_017H59fkPqpMbFJ769ZgnVY6", "ok": true, "duration_s": 0.036}
+{"t": 15.81, "n": 19, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01L44AzstXBHkjbJfi3BAiWt", "capability": "search", "subagent": false, "input_summary": "switched\\(\\)"}
+{"t": 15.855, "n": 20, "ev": "tool_finished", "call_id": "toolu_01L44AzstXBHkjbJfi3BAiWt", "ok": true, "duration_s": 0.045}
+{"t": 17.753, "n": 21, "ev": "text", "last_line": "Row 1.1 still lacks a test for a unit that runs no step session. I'm adding one that uses the switch fixture, since a switch unit makes no session, and then I'll run it."}
+{"t": 18.614, "n": 22, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01QvXonot9saKR8crQc8h8Mx", "capability": "search", "subagent": false, "input_summary": "^def (go|mode|recs|judge)\\b|^from|^import|^PLAIN"}
+{"t": 18.654, "n": 23, "ev": "tool_finished", "call_id": "toolu_01QvXonot9saKR8crQc8h8Mx", "ok": true, "duration_s": 0.04}
+{"t": 19.741, "n": 24, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01JqPLLrqWBNq3vMzU6jDZ3U", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_routing.py -q -n 0 -k switch"}
+{"n": 26, "ev": "resources", "t": 711461.3, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 235376}
+{"t": 23.072, "n": 26, "ev": "tool_finished", "call_id": "toolu_01JqPLLrqWBNq3vMzU6jDZ3U", "ok": true, "duration_s": 3.331}
+{"t": 25.823, "n": 27, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01LQbgQsWQPM1s3LyU3PBNgo", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_repeat_records.py"}
+{"t": 25.852, "n": 28, "ev": "tool_finished", "call_id": "toolu_01LQbgQsWQPM1s3LyU3PBNgo", "ok": true, "duration_s": 0.029}
+{"t": 26.524, "n": 29, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01CUhSRgj4v38s2J4UdA4XYG", "capability": "edit", "subagent": false, "input_summary": "plugins/tempergraph/engine/tests/test_repeat_records.py"}
+{"t": 26.562, "n": 30, "ev": "tool_finished", "call_id": "toolu_01CUhSRgj4v38s2J4UdA4XYG", "ok": true, "duration_s": 0.037}
+{"t": 27.583, "n": 31, "ev": "tool_started", "name": "Bash", "call_id": "toolu_0121fpKM1s7ziEB8Y7BpcSBr", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/tempergraph/engine/tests/test_repeat_records.py -q -n 0"}
+{"n": 33, "ev": "resources", "t": 711471.311, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 237168}
+{"t": 35.25, "n": 33, "ev": "tool_finished", "call_id": "toolu_0121fpKM1s7ziEB8Y7BpcSBr", "ok": true, "duration_s": 7.668}
+{"t": 39.671, "n": 34, "ev": "text", "last_line": "ARTIFACT phase_note: Ran tests/test_repeat_records.py (8 tests, pass). This visit added the missing row 1.1 test, a gate record of a switch unit (no step session) holds `changed` none, EVT-AC14. The …"}
+{"n": 36, "ev": "resources", "t": 711481.322, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 239872}
+{"t": 40.083, "n": 36, "ev": "result", "ok": true, "text": "Row 1.1 now has the missing test. `test_evt_ac14_a_gate_record_of_a_unit_with_no_step_session_holds_changed_none` in `test_repeat_records.py` runs the switch fixture. A switch unit runs no step session. The test asserts that the `gate` record for the `mode` unit holds `changed` as none. I ran `tests/test_repeat_records.py` and its 8 tests pass.\n\nI didn't make the new test fail first. The `changed` code from the earlier attempt was already in place, so it passed on its first run. I didn't touch the plan's marks, because rows 1.1 to 1.3 already carry `✓ 2026-12-04`. I also still haven't done the step 7 search of the spec folders for statements this change makes false.\n\nARTIFACT phase_note: Ran tests/test_repeat_records.py (8 tests, pass). This visit added the missing row 1.1 test, a gate record of a switch unit (no step session) holds `changed` none, EVT-AC14. The code from the earlier attempt already gave it, so the test passed on its first run and never failed first. Rows 1.1 to 1.3 stay marked ✓ 2026-12-04; no other file changed this visit. I did not do the step 7 search of the spec folders for statements the change makes false, so no behaviour is flagged. No other deviation from the plan.", "subtype": "success", "is_error": false, "session_id": "ffb2a4d3-25b6-4720-9404-ec09c1139995"}

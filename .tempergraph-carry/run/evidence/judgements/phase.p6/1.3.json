@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 6.1: the file holds old-shape records (lines 18-37), 'assert found[\"judge_blocked:k-1\"][\"repeat_class\"] == \"avoidable\"' (line 43), 'assert dry[\"judge_blocked:k-1\"][\"op\"] == \"would_file\"' (line 60), 'assert now[\"held_back\"][\"undecided\"] == 2' (line 88) and the canary scan over results (lines 99-100). The row asks the replay and dry run to agree on every reason, but lines 61-63 compare…",
+      "fix": "Optionally have the plan row say reasons are compared on recorded results; the difference is reported as a deviation."
+    }
+  ]
+}

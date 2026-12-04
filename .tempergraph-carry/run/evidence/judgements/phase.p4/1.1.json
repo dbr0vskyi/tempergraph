@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Met rows: 4.1, 4.2, 4.5, 4.6 and 4.7. 4.1: test_filing.py:355 records polish/undecided and files nothing, also in a dry run; :377 covers the pattern rule; :403 and :431 cover the record fields; :335 uses `input` and `agent_decided:escalation`. 4.6: filing.py:236 `if f.get('repeat_class') in ('polish', 'undecided'):` returns record; filing.py:103 leaves those lines out of the pattern; :31…",
+      "fix": "Make the fixtures yield polish/undecided for the repaired judge block and a named failed id for loop_budget_spent, or amend plan rows 4.3 and 4.4 to the asserted behaviour."
+    }
+  ]
+}

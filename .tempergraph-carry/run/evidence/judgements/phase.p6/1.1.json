@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: Row 6.1: old_records() has no 'marks' on judgements and no 'changed' on gates (lines 18-37). They pass through run_records_through_the_loop in filing and dry-run modes (lines 42, 57-58). The repeated block is asserted avoidable and filed (lines 43-49). The undecided cases are recorded with reason 'undecided' (lines 45-48). Dry run and filing agree on reasons and ops (lines 61-64). Summar…",
+      "fix": "Optionally assert the canary is absent from findings and drafts too, and assert repeat_class on the loop records."
+    }
+  ]
+}
