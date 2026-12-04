@@ -163,6 +163,47 @@ def test_a_preview_never_waits_and_holds_a_free_turn_until_the_command_ends(
     free.cleanup()
 
 
+def _own_run_holds(tmp_path: Path) -> tuple[RunLock, str]:
+    """The context's own run (thread `wf/me`, run lock `me.lock`) already holds the turn with a command of its own."""
+    me = RunLock(tmp_path / "me.lock").acquire()
+    first = command_turn.try_acquire(tmp_path / "home", "wf/me", me.path, "make test")
+    assert first is not None and first.token
+    return me, first.token
+
+
+def test_items_of_one_run_share_the_turn_and_another_run_waits_for_the_last(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC12 (TRN-B18, TRN-B3), AC 1, AC 4
+    repo, base = base_repo
+    me, first = _own_run_holds(tmp_path)
+    ctx, calls, _ = _ctx(repo, tmp_path, base, store=_long_store(tmp_path))
+    r = ctx.run("sleep 0.2", timeout_s=100)  # a second item of the same run: no wait, no record
+    assert r.finished and not r.turn_spent and calls == []
+    home = tmp_path / "home"
+    assert not _turn_free(home)  # the first item still holds it
+    other = RunLock(tmp_path / "other.lock").acquire()
+    assert command_turn.try_acquire(home, "wf/other", other.path, "make test") is None
+    command_turn.release(home, first)
+    assert _turn_free(home)
+    other.release()
+    me.release()
+    ctx.cleanup()
+
+
+def test_a_preview_starts_a_long_command_when_its_own_run_holds_the_turn(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC10 (TRN-B16, third scenario), LTG-AC8, AC 1
+    repo, base = base_repo
+    me, first = _own_run_holds(tmp_path)
+    ctx, calls, _ = _ctx(repo, tmp_path, base, store=_long_store(tmp_path))
+    ctx.preview = True
+    r = ctx.run("sleep 0.2", timeout_s=100, at_base=True)
+    assert r.finished and not r.left_to_gate and calls == []
+    command_turn.release(tmp_path / "home", first)
+    me.release()
+    ctx.cleanup()
+
+
 def test_a_home_folder_that_cannot_be_written_starts_the_command_with_no_wait(
         base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
     # TRN-AC11 (TRN-B17), AC 4
