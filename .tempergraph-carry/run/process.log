@@ -49,3 +49,94 @@ temperspec/h2a: temperspec/h2a is waiting for a person
   tempergraph resume temperspec h2a --unit read_gap.G1 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/h2a --detail --unit read_gap
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/h2a",
+  "message": "temperspec/h2a is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--h2a",
+    "resume": "tempergraph resume temperspec h2a --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g1",
+        "text": "G1: Is a person's recorded decision on a task criterion (amend, or fixed at landing) inside `overrides-never-change-what-verifies-the-work`, and may the run follow criterion 3 anyway? The record's reason is that a run must not loosen its own grading; here a person decides and the criterion is listed as amended or not met, never met. a) Follow criter\u2026 b) Keep the record's reading, build only criteria 1 and 2 (repeat pause, \"cannot be met\" pause), and stop for a changed request on criterion 3 to 5",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "g7",
+        "text": "G7: Does the new engine decision record replace the accepted one or stand beside it? a) Stand beside it, with a pointer line only in the accepted record b) Replace it in the same run c) Write no record and keep the decision in the spec only",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "c",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: Same question as G1, as an uncertainty. a) Inside the rule: stop for a changed request b) Outside the rule: build criterion 3",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u4",
+        "text": "U4: May an agent (`--as-agent`) record the amend or fixed-at-landing decision? a) Only a person; an agent's attempt is refused b) An agent may, with a required reason, as criterion 5 reads c) An agent may defer but not amend",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-05T20:32:59+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/h2a --detail --unit ask_owner",
+    "tempergraph attention"
+  ]
+}
+temperspec/h2a: temperspec/h2a is waiting for a person
+  tempergraph resume temperspec h2a --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/h2a --detail --unit ask_owner
+        tempergraph attention
