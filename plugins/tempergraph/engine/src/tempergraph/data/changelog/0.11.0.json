@@ -194,6 +194,24 @@
         "FRC-AC20"
       ],
       "note": "A finding made of repeats (`check_fail`, `judge_blocked`, `trip_back`, `loop_budget_spent`) now holds `repeat_class` (`polish`, `avoidable` or `undecided`) and `signals`, the number of its repeats under each of seven fixed words: `defect_elsewhere`, `paused`, `judge_unread`, `unchanged`, `repeated`, `repaired` and `unrecorded`. A repeat the next attempt answered with a change, with no pause between, is `repaired`; a finding of repaired repeats alone is `polish` and is recorded with that reason, not filed, by count or by attribution. A finding with one repeat of a kind of cause is `avoidable` and files as the other rules allow; one whose records do not decide it is `undecided` and is recorded. The `recovered` field of a `check_fail` finding is gone. A trip back and a spent loop budget are class `fault` and are avoidable (`defect_elsewhere`); both name the ids that failed. To decide a repeat the run log gains two fields: a `judgement` record holds `marks`, the judge's marks of each blocker as ids and booleans (`defect_in`, `no_change`, and `unread` on a grade of PARTIAL or UNVERIFIABLE only), and a `gate` record holds `changed`, whether the attempt's step session changed files. Run logs written before these fields classify their cleared repeats `undecided`, so they are held back, not filed. A cause of the environment (class `infra` on a side other than the host: a failed session's infrastructure cause, a check failure marked environmental, an operator's `proceed` over a failed check with the reason `environment`) is recorded `local` while fewer than `environment.min_machines` (2) machines recorded its fingerprint inside the pattern window, and files with the reason `recurring` once they have; the loop's records hold `machines`. The issue and comment figures show the repeat class and its signals. Not built by this entry: a step's preview that covered the failed ids, an output value that failed its contract, a killed command, a step's time limit and a refused tool are not classed by this rule and file as before."
+    },
+    {
+      "id": "E0.11.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "three faults at the edges of a judgement, a spent loop budget and a proposal judge's folder",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: a proposal record may hold the refusal `judge_not_run` with a `judge_error` field, and a segment that paused for a spent loop budget no longer holds a `retries_spent` finding with no unit; no setting, declaration or verb changes"
+      },
+      "proof": [
+        "PJG-AC11",
+        "FRC-AC20"
+      ],
+      "note": "A judgement whose `defect_in` is not a string (a list, an object, a number) no longer ends the run with an engine error: such a value names no artifact, and the gate retries on its blockers. The exit of a run that paused for a spent loop budget leaves `loop_budget_spent` at the gate's unit and no second finding `retries_spent` with no unit; an exit for a spent retry budget keeps both of its findings. A proposal whose judge folder or files cannot be written is refused `judge_not_run`, with the class of the error in `judge_error` and no `judge` field, where the record stayed `drafted` with no judge before; the command still ends with the error."
     }
   ]
 }
