@@ -280,14 +280,23 @@ def test_the_phase_prompt_tells_the_session_what_to_build_how_to_mark_and_what_n
 
 
 def test_the_phase_prompt_asks_for_a_one_line_note_and_names_the_row_when_the_plan_is_at_fault() -> None:
-    # AC 1, PHC-AC4 (PHC-B4)
+    # AC 1, PHC-AC4 (PHC-B4), PHC-AC24 (PHC-B22)
     text = _prompt()
     said = _said(text)
     assert "`phase_note`" in text and "ARTIFACT phase_note:" in text
     for phrase in ("one line of at most 1,500 characters", "name each test file you ran",
-                   "each deviation from the plan with its reason", "or say `none`",
-                   "name the row and the conflict"):
+                   "each deviation from the plan with its reason", "or say `none`"):
         assert phrase in said, phrase
+    lowered = said.lower()
+    for phrase in ("leave a row you cannot build as the plan states it unmarked",
+                   "`upstream expand: <row id>, <why>`", "`upstream plan: <why>`",
+                   "whose change its file already holds",
+                   "whose clause needs the code of a later phase",
+                   "whose criterion a test already carries",
+                   "a phase's heading, goal or weight",
+                   "only when your reply ends with no `upstream` line"):
+        assert phrase in lowered, phrase
+    assert "name the row and the conflict" not in lowered
 
 
 def test_the_phase_judge_states_a_stance_and_grades_each_rows_change_in_its_file_and_the_files_outside_the_rows() -> None:
@@ -305,6 +314,18 @@ def test_the_phase_judge_states_a_stance_and_grades_each_rows_change_in_its_file
                    "does not look for the step that changed a path", "graded on the first list alone",
                    "lowers no grade and sets no gap"):
         assert phrase in said.lower(), phrase
+
+
+def test_the_phase_judge_says_a_finding_about_a_row_that_cannot_be_built_belongs_to_the_plan() -> None:
+    # AC 1, AC 5, PHC-AC25 (PHC-B23)
+    said = _said((ROOT / "judges" / "phase.md").read_text(encoding="utf-8")).lower()
+    for phrase in ("belongs to the plan", "name the row in the finding",
+                   "`phases` in `defect_in`", "`plan` for a phase's heading, goal or weight or the design",
+                   "set no `defect_in` on a finding about work the session left undone",
+                   "its change already in its file", "a clause that needs the code of a later phase",
+                   "a criterion a test already carries"):
+        assert phrase in said, phrase
+    assert "name the plan as the place of the defect" not in said
 
 
 def _git(work: Path, *args: str) -> str:
