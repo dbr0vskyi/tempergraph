@@ -1086,12 +1086,12 @@ def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
     held = {p: t for p in records if (t := _at_ref(ctx, base, p)) is not None}
     if not held:
         return {}
-    listed: list[str] = []
-    for folder in sorted({Path(p).parent.as_posix() for p in held}):  # `git show <base>:<folder>` lists its entries
-        entries = _base_object(ctx, base, folder)
-        if entries is None:
-            return {}
-        listed += [(Path(folder) / e).as_posix() for e in entries[1:] if e.endswith(".adr.md")]
+    got = ctx.resolve("git show HEAD")
+    names = _git_lines(ctx, replace(got, argv=("git", "ls-tree", "-r", "--name-only", base))) \
+        if hasattr(got, "argv") else None
+    if names is None:
+        return {}
+    listed = [n for n in names if n.endswith(".adr.md")]
     others = {p: t for p in listed if (t := _at_ref(ctx, base, p)) is not None}
     out: dict[str, str] = {}
     for path, text in held.items():
