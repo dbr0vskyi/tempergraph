@@ -212,6 +212,23 @@
         "FRC-AC20"
       ],
       "note": "A judgement whose `defect_in` is not a string (a list, an object, a number) no longer ends the run with an engine error: such a value names no artifact, and the gate retries on its blockers. The exit of a run that paused for a spent loop budget leaves `loop_budget_spent` at the gate's unit and no second finding `retries_spent` with no unit; an exit for a spent retry budget keeps both of its findings. A proposal whose judge folder or files cannot be written is refused `judge_not_run`, with the class of the error in `judge_error` and no `judge` field, where the record stayed `drafted` with no judge before; the command still ends with the error."
+    },
+    {
+      "id": "E0.11.0-10",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the first line of an issue or a comment of the improvement loop reads `Written by tempergraph's improvement loop (unconfirmed).` or `... (confirmed).`",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "text of the loop's new issues and comments; issues and comments already on the code host are not rewritten and are still read as the loop's own; a filter that matches the earlier first line needs the new one; the labels `tempergraph-loop` and `machine-filed`, the hidden lines, and every setting, verb and declaration are unchanged"
+      },
+      "proof": [
+        "LIT-AC1"
+      ],
+      "note": "Every new issue and every comment the loop writes begins with `Written by tempergraph's improvement loop (unconfirmed).`, or `Written by tempergraph's improvement loop (confirmed).` when a person or an agent decided to send it after the loop built it; a comment that starts with the hidden agent marker keeps the marker first and takes the line second. The earlier pair (`Filed by tempergraph's improvement loop, sent with no confirmation.` and `... sent after a confirmation.`) is still read: an issue or a comment that begins with one of them is the loop's own, and a later occurrence of its cause adds a comment to it. An outbox entry queued with an earlier line is sent as it is, or with the confirmed line in its place when it is sent by hand, so a comment sent from such an entry can still begin with the earlier line until those entries are delivered (LIT-B1)."
     }
   ]
 }

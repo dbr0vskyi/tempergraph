@@ -53,6 +53,21 @@
         "ts-dis-adrform"
       ],
       "note": "A decision record that the run's base commit holds, and that no other record of that commit says in its `Context` it replaces, is accepted (ABH-B9). The discovery check no longer reads such a record for the sections of the decision rule: a run that adds one pointer line directly under its title, a line of text that names a spec or a decision record by a path ending `.spec.md` or `.adr.md`, passes whatever form the record's body has (`ts-dis-adrpointer`). Any other change to it, a rewrite to the current form and its removal or renaming included, fails with a finding that names the record and says its body is not edited (`ts-dis-adrbody`, a blocker). A record the run created, one the base commit does not hold, and one another base record replaces are read for every section as before (`ts-dis-adrform`, `ts-dis-adrlead`). The preview a discovery session runs gives the same findings as the gate. A bare `pytest` in the package folder now collects `tests` only (`pytest.ini`); before, it ended at collection with exit status 2 on the test files of the case fixtures under `evals/`."
+    },
+    {
+      "id": "E0.8.0-4",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the README names the first line a loop issue begins with since engine 0.11.0",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documentation only: no declaration, setting, check or prompt of the package changes"
+      },
+      "proof": [],
+      "note": "The section \"What a run files\" of the README states the line an issue of the improvement loop now begins with, `Written by tempergraph's improvement loop (unconfirmed).`, where it stated the line of engine 0.10.0."
     }
   ]
 }
