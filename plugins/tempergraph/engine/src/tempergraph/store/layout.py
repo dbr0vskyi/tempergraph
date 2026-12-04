@@ -152,6 +152,7 @@ relative to the state root: an entry ending in `/` names a folder and everything
 SHARED_HOME_FILES = (
     "manifest.json", "machine.json", "request_key", "index.json", "stats/", "supervision/", "improve/tickets/",
     "hooks/tickets/", "outbox/", "fleet/",
+    "locks/command-turn/",
 )
 """What every thread's runs write in the home folder (LOS-B20), as paths relative to the home folder."""
 
