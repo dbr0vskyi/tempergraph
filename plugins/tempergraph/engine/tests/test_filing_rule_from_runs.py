@@ -210,15 +210,15 @@ def _state_file_reset(findings: tuple[dict[str, Any], ...], environmental: bool)
         plan(fail(*findings), fail(*findings))
 
 
-def test_an_answer_past_an_environmental_failure_is_recorded_designed_in_three_runs(repo: Path) -> None:
-    # FFD-AC18, FRC-AC14, AC 2
+def test_an_answer_past_an_environmental_failure_is_recorded_local_in_three_runs(repo: Path) -> None:
+    # FFD-AC18, FFD-AC5, ENC-AC2, FRC-AC14, AC 2
     override_runs(repo, True, (finding("c-a", CANARY),))
     found, got, host = through_the_loop(repo, "T-3")
     over = found["answer_overrode:environment"]
-    assert over["class"] == "designed" and over["criteria"] == {"c-a": 1}
+    assert over["class"] == "infra" and over["criteria"] == {"c-a": 1}
     assert (got["answer_overrode:environment"]["op"], got["answer_overrode:environment"]["reason"]) == (
-        "recorded", "designed")
-    assert not host.issues
+        "recorded", "local")
+    assert not host.issues and not host.comments
     no_canary(repo, "T-3", host)
 
 

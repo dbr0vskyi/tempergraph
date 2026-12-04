@@ -116,6 +116,16 @@ def _pattern(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime |
     return counts, met
 
 
+def _machines(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime | None) -> int:
+    """ENC-B4: the machines that recorded the candidate's fingerprint inside the window, the exit's own included,
+    over history lines of any class."""
+    f = c.finding
+    now = now or datetime.now(UTC)
+    since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
+    same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and str(h.get("at") or "") >= since]
+    return len({str(h.get("machine")) for h in same} | {str(f.get("machine"))})
+
+
 def recorded_answers(root: Path, workflow: str, now: datetime | None = None,
                      exclude: Path | None = None) -> dict[str, list[bool]]:
     """SIL-B18, SIL-B36: the `attributed` flags of the `loop_judged` answers of the workflow's runs in the state
@@ -208,6 +218,16 @@ def decide(c: Candidate, history: Iterable[Mapping[str, Any]], issue_repository:
     id, a criterion, or a naming cause's detail) is recorded `no_failing_thing` (FFD-B17)."""
     f = c.finding
     repo = repository(f, issue_repository)
+    if f.get("class") == "infra":  # ENC-B2, ENC-B3: a cause of the environment is local or recurring
+        if f.get("side") == "host" or repo is None:
+            return Decision(action="record", reason="host" if f.get("side") == "host" else "no_repository", candidate=c)
+        machines = _machines(c, history, now)
+        counted = {"machines": machines}
+        if machines < params.value("environment.min_machines"):
+            return Decision(action="record", reason="local", candidate=c, counted=counted)
+        if not _names_failing_thing(f):  # FFD-B17
+            return Decision(action="record", reason="no_failing_thing", candidate=c, counted=counted)
+        return Decision(action="file", reason="recurring", candidate=c, repo=repo, counts=counted, counted=counted)
     if f.get("class") != "fault":
         return Decision(action="record", reason=str(f.get("class")), candidate=c)
     if repo is None:
@@ -258,7 +278,7 @@ def _names_failing_thing(f: Mapping[str, Any]) -> bool:
     if f.get("failed") or f.get("criteria") or f.get("errors"):
         return True
     base, _, detail = str(f.get("cause") or "").partition(":")
-    return base in NAMING_CAUSES and bool(detail)
+    return (base in NAMING_CAUSES or base == "infra") and bool(detail)  # `infra:<cause>` names the failed session cause
 
 
 def _judged(c: Candidate, base: str, repo: str, history: Iterable[Mapping[str, Any]],

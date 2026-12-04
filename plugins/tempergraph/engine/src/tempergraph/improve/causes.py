@@ -122,10 +122,14 @@ CAUSES: dict[str, Cause] = {
     "unknown_tool_name": Cause(klass="fault", side="executor",
                                remedy="The executor reported a tool name outside the view catalog"),
     "executor_error": Cause(klass="fault", side="executor", remedy="The executor reported an error kind it should not"),
-    "infra": Cause(klass="infra", side="engine", remedy="Recorded only: an infrastructure failure"),
+    "infra": Cause(klass="infra", side="engine",
+                   remedy="A session failed from its infrastructure (the failed session cause is in the code): "
+                          "make the engine or its environment survive it"),
     "slow_host": Cause(klass="infra", side="host", remedy="Recorded only: the host is slow"),
     "auth": Cause(klass="infra", side="host", remedy="Recorded only: the executor is not signed in"),
-    "environmental": Cause(klass="infra", side="host", remedy="Recorded only: the environment failed a check"),
+    "environmental": Cause(klass="infra", side="workflow",
+                           remedy="The check failed from its environment: name the check and the environment it "
+                                  "needs, and prepare or declare it"),
     "approval": Cause(klass="designed", side="workflow", remedy="Recorded only: a designed approval"),
     "upstream": Cause(klass="designed", side="workflow", remedy="Recorded only: an upstream dependency paused it"),
     "usage_limit": Cause(klass="infra", side="host",
@@ -145,6 +149,10 @@ def cause_of(code: str) -> Cause:
         return Cause(klass="infra", side="workflow",
                      remedy="An operator proceeded over a failure the check marked environmental: name the check "
                             "and the environment it needs")
+    if code.startswith("infra:") and code != "infra:slow_host":  # ENC-B2, ENC-B3: the remedy names the session cause
+        return Cause(klass="infra", side="engine",
+                     remedy=f"A session failed from its infrastructure ({_id(code[6:]) or 'unknown'}): "
+                            "make the engine or its environment survive it")
     if code == "review_repeat:request_ambiguous":
         return Cause(klass="designed", side="workflow", remedy="Recorded only: reviews kept an ambiguous request")
     return CAUSES.get(code.split(":", 1)[0], Cause(klass="fault", side="engine", remedy="Unclassified cause"))
@@ -162,7 +170,7 @@ ID_SHAPE = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # ISS-B10: an id, enum or n
 
 # LFF-B7: the fact each cause gives its finding (the others give none); `sessions` for each digest cause but one
 _FAILED_CAUSES = ("check_fail", "retries_spent", "upstream_confirmed", "retry_passed_unchanged", "retry_same_failure",
-                  "resume_no_progress", "trip_back", "loop_budget_spent")
+                  "resume_no_progress", "trip_back", "loop_budget_spent", "environmental")
 _SESSION_CAUSES = ("tool_repeat", "idle_burn", "shell_for_files", "context_bloat", "subagent_heavy",
                    "skill_undeclared", "timeout", "judge_unread_pass", "judge_partial_read", "retry_same_path")
 CAUSE_FACTS: dict[str, str] = {
@@ -315,10 +323,11 @@ def _answers(seg: Sequence[Mapping[str, Any]], ivs: Sequence[Mapping[str, Any]])
         if isinstance(a, Mapping):
             if base == "proceed":
                 kind = None
-                if a.get("check") == "FAIL" and a.get("environmental") is False:
+                if a.get("check") == "FAIL" and (a.get("environmental") is True
+                                                 or iv.get("operator_reason") == "environment"):
+                    kind = "environment"  # FRC-B7: the check's mark or the operator's reason
+                elif a.get("check") == "FAIL" and a.get("environmental") is False:
                     kind = "check"
-                elif a.get("check") == "FAIL" and a.get("environmental") is True:
-                    kind = "environment"
                 elif a.get("gap") is True or iv.get("cause") == "unresolved_gap":
                     kind = "gap"
                 elif iv.get("pause_kind") == "budget":
@@ -504,6 +513,8 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
                 add(unit, "check_repeat")
             elif reason.startswith("guard:") or reason in ("refused", "auth", "environmental", "upstream"):
                 add(unit, reason)
+                if reason == "environmental":  # ENC-B1, FFD-B20: the criteria the failing checks name
+                    failed_ids.setdefault((child, unit, reason, ""), set()).update(last_failed.get(own, set()))
             elif reason == "unparsed":
                 add(unit, "judge_unparsed")
             else:
