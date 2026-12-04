@@ -129,7 +129,7 @@ def test_another_wrong_package_still_fails_and_writes_nothing(pkg: Path, tmp_pat
     elif how == "blueprint":
         assert "blueprint-difference" in codes
     else:
-        assert codes
+        assert "check-program-missing" in codes
     assert _held(pkg) == before
 
 
