@@ -124,7 +124,7 @@ def _machines(c: Candidate, history: Iterable[Mapping[str, Any]], now: datetime 
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=int(params.value("pattern_rule.window_days")))).isoformat()
     same = [h for h in history if h.get("fingerprint") == f.get("fingerprint") and str(h.get("at") or "") >= since]
-    return len({str(h.get("machine")) for h in same} | {str(f.get("machine"))})
+    return len({str(m) for m in [*(h.get("machine") for h in same), f.get("machine")] if m})  # a line with none counts none
 
 
 def recorded_answers(root: Path, workflow: str, now: datetime | None = None,

@@ -111,6 +111,32 @@ def test_enc_ac2_the_causes_of_the_host_stay_recorded_host() -> None:  # ENC-AC2
         assert (d.action, d.reason) == ("record", "host"), cause
 
 
+def _no_machine(h: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in h.items() if k != "machine"}
+
+
+def test_enc_ac2_earlier_lines_that_record_no_machine_count_none(tmp_path: Path) -> None:  # ENC-AC2, ENC-B4
+    hist = [_no_machine(h) for h in earlier("m1", "m1", **{"class": "designed"})]
+    hist.append({**_no_machine(made(thread="demo/T-9")), "machine": None})
+    c = Candidate(finding=_no_machine(made(machine="m1")) | {"machine": "m1"}, confidence=0.9, attributed=True,
+                  request_digest="r-now")
+    d = decide(c, hist, REPO, now=NOW)
+    assert (d.action, d.reason, d.counted["machines"]) == ("record", "local", 1)
+    host = MemoryCodeHost()
+    assert [r["op"] for r in filing.file([d], host, Outbox.at(tmp_path))] == ["recorded"]
+    assert not host.issues and not host.comments
+
+
+def test_enc_ac3_a_second_recorded_machine_among_lines_with_none_files_recurring(tmp_path: Path) -> None:
+    # ENC-AC3, ENC-B4
+    hist = [_no_machine(h) for h in earlier("m1")] + earlier("m2")
+    d = decide(cand(), hist, REPO, now=NOW)
+    assert (d.action, d.reason, d.counted["machines"]) == ("file", "recurring", 2)
+    host = MemoryCodeHost()
+    assert [r["op"] for r in filing.file([d], host, Outbox.at(tmp_path))] == ["filed"]
+    assert len(host.issues) == 1
+
+
 def test_enc_ac3_min_machines_is_a_parameter_record_of_two() -> None:  # ENC-AC3, ENC-B4
     p = params.PARAMS["environment.min_machines"]
     assert (p.value, p.provenance) == (2, "default_no_data")
