@@ -20,7 +20,7 @@ from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
                              "workflow_fault", "check_repeat", "merge_conflict", "map_check", "no_decision",
-                             "usage_limit", "command_killed"})
+                             "usage_limit", "command_killed", "machine_busy"})
 HUMAN_CAP = 100
 BLOCKERS_SHOWN = 20
 BLOCKER_CHARS = 1000
@@ -316,6 +316,8 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
             out["repeated_evidence"] = str(held.get("repeated_evidence") or "")[:400]
     if reason == "command_killed":  # KIL-B6: each killed command's facts, no argument text
         out["command_killed"] = list((((state.get("attempts") or {}).get(unit) or {}).get("command_killed")) or [])
+    if reason == "machine_busy":  # TRN-B11: each command that did not start, no argument text
+        out["turn_spent"] = list((((state.get("attempts") or {}).get(unit) or {}).get("turn_spent")) or [])
     if reason == "usage_limit":  # BUD-B17, HUM-B14: the instant the session returned, and a resume with no decision
         held = (state.get("attempts") or {}).get(unit) or {}
         out["usage_limit_resets_at"] = held.get("usage_limit_resets_at")
@@ -520,6 +522,12 @@ def _killed_pause(state: Mapping[str, Any], unit: str) -> bool:
     return pause.get("kind") == "escalation" and pause.get("reason") == "command_killed"
 
 
+def _busy_pause(state: Mapping[str, Any], unit: str) -> bool:
+    """TRN-B9: the unit is paused for a wait for the machine's turn that was spent."""
+    pause = (state.get("pause") or {}).get(unit) or {}
+    return pause.get("kind") == "escalation" and pause.get("reason") == "machine_busy"
+
+
 def check_decision(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], d: Decision, *,
                    human_cap: int = HUMAN_CAP, command_killed_cap: int = 2) -> None:
     """HUM-B13: refuse before anything is written."""
@@ -561,6 +569,8 @@ def check_decision(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], d: D
             raise DecisionRefused(f"the command_killed_retries cap of {command_killed_cap} is spent on {unit}; "
                                   "answer proceed, back:<unit> or stop")
     human = int(((state.get("counters") or {}).get(unit) or {}).get("human", 0))
+    if d.word == "retry" and _busy_pause(state, unit):  # TRN-B14: it charges nothing, so no cap applies
+        return
     if d.word in ("retry", "rewind") and human >= human_cap:
         raise DecisionRefused(f"the human cap of {human_cap} is spent on {unit}")
 
@@ -717,6 +727,10 @@ def _apply(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], payload: Map
                                      "scope": None}}, "pause": {unit: None}},
                    {"counters": {unit: counters}, "attempts": {unit: {"alone": True}}})
         return w
+    if d.word == "retry" and _busy_pause(state, unit):  # TRN-B14: the commands run alone in their turn, no step, no charge
+        return _merge({"route": {unit: {"token": "RETRY", "node": flow.node_names(unit)[1], "by": "person",
+                                        "scope": None}}, "pause": {unit: None}},
+                      {"attempts": {unit: {"alone": True}}})
     if d.word == "retry":
         held = counters.get("ladder") or {}
         if payload.get("escalate") and held.get("offer"):  # the person took the offer: it spends a retry (E5)
