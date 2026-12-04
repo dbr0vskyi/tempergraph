@@ -276,8 +276,12 @@ def _back_spec(**gate: Any) -> WorkflowSpec:
     return mapped(item_gate={"back_targets": ["plan"], **gate})
 
 
+FINDING = "the list's second item asks for what the list's own output rules out"
+
+
 def _p2_unmet() -> Any:
-    return judge(verdict_block("UNMET", defect_in="phases"))
+    row = {"n": 1, "status": "UNMET", "evidence": FINDING, "defect_in": "phases", "no_change": False}
+    return judge("Reviewed.\n```json\n" + json.dumps({"criteria": [row], "gap": False, "confidence": 0.8}) + "\n```")
 
 
 def _values(repo: Path, spec: WorkflowSpec) -> dict[str, Any]:
@@ -291,37 +295,40 @@ def _values(repo: Path, spec: WorkflowSpec) -> dict[str, Any]:
 
 def test_an_item_sends_the_run_back_and_spends_no_retry(repo: Path) -> None:  # MAP-AC15 (MAP-B17, MAP-B3)
     spec = _back_spec()
-    steps = [planner(THREE[:2]), item_ok(), item_ok(), planner(THREE[:2]), item_ok(), item_ok(), answer("Joined.")]
+    # three items, the second faults: the third waits for the trip and runs once, in the new visit
+    steps = [planner(THREE), item_ok(), item_ok(), planner(THREE), item_ok(), item_ok(), item_ok(), answer("Joined.")]
     judges = [judge(), judge(), _p2_unmet(), judge(), judge(), judge(), judge(), judge()]
     out, ex = run(repo, spec, steps, judges)
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert keys(ex) == ["plan.1.step", "phase.p1.1.step", "phase.p2.1.step", "plan.2.step", "phase.p1.2.step",
-                        "phase.p2.2.step", "join.1.step"]
+                        "phase.p2.2.step", "phase.p3.1.step", "join.1.step"]
     assert not [k for k in keys(ex) if k.endswith(".retry")]
     assert len(recs(repo, "map_items")) == 2
-    assert [g["token"] for g in recs(repo, "gate") if g["unit"] == "phase"][:3] == ["NEXT", "BACK", "NEXT"]
+    tokens = [g["token"] for g in recs(repo, "gate") if g["unit"] == "phase"]
+    assert tokens[:2] == ["NEXT", "BACK"] and len(tokens) == 5 and "BACK" not in tokens[2:]  # one trip, five gates
     vals = _values(repo, spec)
     assert vals["visits"]["plan"]["visit"] == 2 and vals["visits"]["plan"]["from"] == "phase"
-    assert vals["visits"]["plan"]["reason"]  # the finding is the reason of the plan visit
+    assert FINDING in vals["visits"]["plan"]["reason"]  # the judge's finding is the reason of the plan visit
     assert vals["counters"]["phase"]["loops"] == {"plan": 1}  # the map unit's own loop count
 
 
 def test_a_second_finding_pauses_and_a_person_goes_back(repo: Path) -> None:  # MAP-AC15 (MAP-B17)
     spec = _back_spec()
-    steps = [planner(THREE[:2]), item_ok(), item_ok(), planner(THREE[:2]), item_ok(), item_ok()]
+    steps = [planner(THREE), item_ok(), item_ok(), planner(THREE), item_ok(), item_ok()]
     judges = [judge(), judge(), _p2_unmet(), judge(), judge(), _p2_unmet()]
     out, ex = run(repo, spec, steps, judges)
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["kind"] == "budget" and out.payload["item"] == "p2"
     assert "back:plan" in json.dumps(out.payload)
+    assert not [k for k in keys(ex) if k.startswith("phase.p3.") or k.endswith(".retry")]  # the third item waited
     assert _values(repo, spec)["counters"]["phase"]["loops"] == {"plan": 1}
-    ex2 = standin("claude", steps=[planner(THREE[:2]), item_ok(), item_ok(), answer("Joined.")],
-                  judges=[judge(), judge(), judge(), judge()])
+    ex2 = standin("claude", steps=[planner(THREE), item_ok(), item_ok(), item_ok(), answer("Joined.")],
+                  judges=[judge(), judge(), judge(), judge(), judge()])
     done = resume(spec, "M-1", repo, registry(ex2), decision="back:plan", settings=NO_SLEEP)
     assert done.exit_code is ExitCode.FINISHED, done.message
     ran = keys(ex2)
     assert ran[0].startswith("plan.") and ran[-1].startswith("join.")
-    assert [k.split(".")[1] for k in ran if k.startswith("phase.")] == ["p1", "p2"]
+    assert [k.split(".")[1] for k in ran if k.startswith("phase.")] == ["p1", "p2", "p3"]
     assert not [k for k in ran if k.endswith(".retry")]
     assert not _values(repo, spec)["counters"]["phase"].get("loops")  # a person's back: clears the loop counts
 
