@@ -41,6 +41,7 @@ from tempergraph.contracts import (
 from tempergraph.executors.launcher import StopRequest
 from tempergraph.executors.registry import Registry
 from tempergraph.improve import lessons as lessonsmod
+from tempergraph.improve.causes import ID_SHAPE
 from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
@@ -2095,10 +2096,11 @@ class EngineNodes:
             guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
         self.ctx.log.write("judgement", unit=unit, item=iid, attempt=attempt, statuses=outcome.statuses, blockers=[
             b["criterion"] for b in outcome.blockers], marks={  # JDG-B25: ids and booleans, no text
-                str(b["criterion"]): {**({"defect_in": b["defect_in"]} if b.get("defect_in") else {}),
-                                      **({"no_change": True} if b.get("no_change") else {}),
-                                      **({"unread": True} if b.get("unread") else {})}
-                for b in outcome.blockers if b.get("defect_in") or b.get("no_change") or b.get("unread")},
+                c: m for c, m in ((str(b["criterion"]), {
+                    # a `defect_in` that is no id names no output: a judge's sentence never reaches the record
+                    **({"defect_in": b["defect_in"]} if ID_SHAPE.match(str(b.get("defect_in") or "")) else {}),
+                    **({"no_change": True} if b.get("no_change") else {}),
+                    **({"unread": True} if b.get("unread") else {})}) for b in outcome.blockers) if m},
             confidence=outcome.confidence,
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),

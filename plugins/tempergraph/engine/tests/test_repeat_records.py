@@ -74,6 +74,16 @@ def test_jdg_ac16_a_mark_holds_no_text(repo: Path) -> None:  # JDG-AC16, AC 3
     assert "SECRET-CANARY" not in json.dumps(rec["marks"])
 
 
+def test_jdg_ac16_a_defect_in_that_is_no_id_is_left_out_of_the_marks(repo: Path) -> None:  # JDG-AC16, JDG-B25, AC 3
+    said = "SECRET-CANARY the earlier notes forgot a file"  # a judge may write a sentence where a key is asked
+    text = block([{"status": "UNMET", "evidence": "x", "defect_in": said},
+                  {"status": "UNMET", "evidence": "x", "defect_in": said, "no_change": True}])
+    rec = first_judgement(repo, text)
+    assert rec["blockers"] == ["c-file", "c-two"]
+    assert rec["marks"] == {"c-two": {"no_change": True}}
+    assert "SECRET-CANARY" not in json.dumps(rec["marks"])
+
+
 def writes(name: str) -> Callable[[Any], SessionResult]:
     def reply(req: Any) -> SessionResult:
         (Path(req.workdir) / name).write_text("x\n")
