@@ -467,12 +467,34 @@ def test_lff_ac8_a_canary_in_any_new_field_reaches_no_issue_or_comment(tmp_path:
     assert any("c-ok" in t for t in texts) and any("N/A" in t for t in texts)
 
 
+def test_lff_ac12_the_evidence_line_names_the_class_and_each_signal_with_its_number(tmp_path: Path) -> None:
+    # LFF-AC12, AC 2
+    texts = _evidence(tmp_path, cause="judge_blocked:c1", repeat_class="avoidable",
+                      signals={"repeated": 2, "repaired": 3})
+    for text in texts:
+        assert "avoidable" in text
+        assert "`repeated` 2" in text and "`repaired` 3" in text
+
+
+def test_lff_ac12_a_signal_word_that_is_no_id_is_left_out(tmp_path: Path) -> None:  # LFF-AC12, AC 2
+    for text in _evidence(tmp_path, cause="judge_blocked:c1", repeat_class="avoidable",
+                          signals={"repeated": 1, "two words": 4}):
+        assert "`repeated` 1" in text
+        assert "two words" not in text
+
+
+def test_lff_ac12_a_finding_with_no_repeat_class_shows_neither(tmp_path: Path) -> None:  # LFF-AC12, AC 2
+    for text in _evidence(tmp_path, cause="check_fail:plan", failed=["a"]):
+        assert "avoidable" not in text and "polish" not in text and "signals" not in text
+        assert "repeated" not in text and "repaired" not in text
+
+
 def test_ac5_every_lff_criterion_is_carried_by_a_test_here() -> None:  # AC 5
     import re
 
     spec = Path(__file__).resolve().parents[2] / "docs" / "specs" / "loop-failure-facts.spec.md"
     ids = set(re.findall(r"^- (LFF-AC\d+) ", spec.read_text(encoding="utf-8"), re.M))
-    assert len(ids) == 11
+    assert len(ids) == 12
     mine = Path(__file__).read_text(encoding="utf-8")
     for i in sorted(ids):
         assert i in mine, i

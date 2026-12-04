@@ -492,6 +492,17 @@ def _facts(f: Mapping[str, Any]) -> str:
     return f"{_FACT_LABEL[fact]} " + (", ".join(shown) if shown else "not recorded")
 
 
+def _repeat(f: Mapping[str, Any]) -> str:
+    """LFF-B12: the repeat class and each signal word with its number; nothing when the finding holds no class."""
+    cls = f.get("repeat_class")
+    if not (isinstance(cls, str) and _FACT_ID.match(cls)):
+        return ""
+    sig = f.get("signals")
+    words = [f"`{k}` {n}" for k, n in (sig.items() if isinstance(sig, Mapping) else [])
+             if isinstance(k, str) and _FACT_ID.match(k) and isinstance(n, int | float) and not isinstance(n, bool)][:20]
+    return f"repeat class `{cls}`" + (", signals " + ", ".join(words) if words else "")
+
+
 def _figures(ds: Sequence[Decision]) -> list[str]:
     rows = []
     for x in ds:
@@ -501,6 +512,9 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
         facts = _facts(f)
         if facts:
             row += "; " + facts
+        repeat = _repeat(f)
+        if repeat:
+            row += "; " + repeat
         if x.counts:
             row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(x.counts.items()))
         rows.append(row + ".")
