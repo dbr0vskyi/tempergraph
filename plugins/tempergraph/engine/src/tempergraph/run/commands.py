@@ -94,6 +94,7 @@ class CommandRun:
     cwd: str | None = None  # KIL-B2: the command's folder, None for none
     left_to_gate: bool = False  # LTG-B1: a preview did not start it; the gate runs it
     recorded_s: float | None = None  # LTG-B5: the seconds of the recorded run that left the command
+    turn_spent: bool = False  # TRN-B7: the wait for the machine's turn reached its bound; nothing was started
 
     def to_json(self) -> dict[str, object]:
         return {"argv": list(self.argv), "program_path": self.program_path, "exit_code": self.exit_code,
@@ -101,7 +102,8 @@ class CommandRun:
                 "reused": self.reused, "at_base": self.at_base, "duration_s": round(self.duration_s, 3), "output_path": self.output_path,
                 "tail": self.tail, "python_path": list(self.python_path), "outcome": self.outcome,
                 "limit_s": self.limit_s, "prefix": self.prefix, "cwd": self.cwd,
-                "left_to_gate": self.left_to_gate, "recorded_s": self.recorded_s}
+                "left_to_gate": self.left_to_gate, "recorded_s": self.recorded_s,
+                "turn_spent": self.turn_spent}
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:
