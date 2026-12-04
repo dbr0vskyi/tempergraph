@@ -214,10 +214,11 @@ def test_the_workflow_validates_and_declares_the_switch() -> None:
     kinds = {u["name"]: u["kind"] for u in blueprint["units"]}
     assert kinds["code_mode"] == "switch" and kinds["code_join"] == "route" and kinds["phase"] == "map"
     assert kinds["regeneration"] == "script"
-    # AC 6: the new map unit validates, runs its phases one after another, has no line back, and leaves the join as it was
+    # AC 6: the new map unit validates, runs its phases one after another, has the lines back to the expand and plan steps
+    # (PHC-AC14), and leaves the join as it was
     phase = SPEC.units["phase"]
     assert phase.kind == "map" and phase.map is not None and phase.map.mode == "sequential"
-    assert phase.map.items_from == ("expand", "phases") and not phase.gate.back_targets
+    assert phase.map.items_from == ("expand", "phases") and set(phase.gate.back_targets) == {"expand", "plan"}
     comp = SPEC.units["code_mode"].switch.complexity  # type: ignore[union-attr]
     assert comp is not None and comp.joins_at == "code_join"
     from tempergraph.package.docs_check import docs_check

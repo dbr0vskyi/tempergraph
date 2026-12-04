@@ -925,7 +925,7 @@ def test_the_readme_the_docstring_and_the_diagram_say_the_phase_step_runs_betwee
     assert {"expand", "phase", "code"} <= set(node)
     assert f"{node['expand']} --> {node['phase']}" in diagram, "an edge from expand to phase"
     assert f"{node['phase']} --> {node['code']}" in diagram, "an edge from phase to code"
-    assert f"{node['expand']} --> {node['code']}" not in diagram and f"{node['phase']} -.->|back|" not in diagram
+    assert f"{node['expand']} --> {node['code']}" not in diagram
 
 
 def test_the_check_of_a_phase_with_no_item_reads_the_whole_plan_as_one_phase(tmp_path: Path) -> None:
@@ -935,14 +935,19 @@ def test_the_check_of_a_phase_with_no_item_reads_the_whole_plan_as_one_phase(tmp
     assert res.result == "FAIL" and "2.2" in _named(res) and "3.1" in _named(res)
 
 
-def test_the_workflow_validates_and_the_gate_of_the_phase_step_names_no_step_to_go_back_to() -> None:
+def test_the_workflow_validates_and_the_gate_of_the_phase_step_lists_expand_and_plan() -> None:
     # AC 4, PHC-AC14 (PHC-B14)
     from tempergraph.executors.capabilities import DECLARED
     from tempergraph.model.validate import validate
 
     assert [f for f in validate(SPEC, DECLARED) if f.severity == "error"] == []
-    assert not SPEC.units["phase"].gate.back_targets
+    gate = SPEC.units["phase"].gate
+    assert set(gate.back_targets) == {"expand", "plan"}
+    assert gate.loop_budget == 1 and gate.on_budget_spent == "ask"
     assert set(SPEC.units["code"].gate.back_targets) == {"plan", "discovery", "triage"}
+    blueprint = json.loads((ROOT / "blueprint.json").read_text(encoding="utf-8"))
+    (unit,) = [u for u in blueprint["units"] if u["name"] == "phase"]
+    assert set(unit["back_targets"]) == {"expand", "plan"}
 
 
 def test_after_a_trip_back_that_keeps_every_mark_both_phases_run_again_change_no_file_and_make_no_commit(repo: Path) -> None:

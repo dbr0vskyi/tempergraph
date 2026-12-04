@@ -2269,7 +2269,8 @@ def code_check(ctx: Any) -> Any:
 def phase_check(ctx: Any) -> Any:
     """ts-phs-rows, ts-phs-changed, ts-phs-proof, ts-phs-order, ts-phs-commit: one attempt of one phase item, read on
     the rows of that phase only (PHC-B6 to PHC-B8). No finding names a row of another phase, and none names a step to go
-    back to: the checks of the whole change and the lines back stay with the code gate (PHC-B13, PHC-B14). Its evidence
+    back to: the gate's lines back to the expand and plan steps are the judge's and the session's (PHC-B14, PHC-B20),
+    and the checks of the whole change stay with the code gate (PHC-B13). Its evidence
     sorts the changed paths in two lists for the judge: those changed since the phase step was entered and those only
     earlier steps changed, each with its steps (PHC-B16, PHC-B17)."""
     text, path = _read(ctx, "phases")

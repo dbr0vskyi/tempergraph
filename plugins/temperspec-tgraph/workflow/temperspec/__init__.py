@@ -279,8 +279,9 @@ def workflow() -> Any:
                 gate=Gate(check=expand_check, judge=_judge("expand", ["phases", "plan"]),
                           back_targets=["plan", "discovery"])),
             # PHC-B1 to PHC-B10: on the arm `phases` the map runs one item for each phase of the expanded plan, one after
-            # another, each in a session of its own that the `after` script commits; its gate has no line back (MAP-B11),
-            # so the lines back stay with the code step, which is the join (PHC-B11 to PHC-B14).
+            # another, each in a session of its own that the `after` script commits; the gate of the sequential map lists
+            # the lines back to the expand and plan steps (MAP-B11, MAP-B17), one trip for each target and a person asked
+            # when a budget is spent; the code step stays the join (PHC-B11 to PHC-B14).
             "phase": Map(
                 items_from=("expand", "phases"), extract=phase_items, mode="sequential",
                 step=Step(
@@ -288,7 +289,8 @@ def workflow() -> Any:
                     **_sized("phase"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=3600,
                     # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
                     produces={"phase_note": Value(max_chars=1500)}, after=[_removal(), _commit()],
-                    gate=Gate(check=phase_check, judge=_judge("phase", ["phases", "triage_note"])))),
+                    gate=Gate(check=phase_check, judge=_judge("phase", ["phases", "triage_note"]),
+                              back_targets=["expand", "plan"], loop_budget=1, on_budget_spent="ask"))),
             "code": Step(
                 prompt=text("prompts/code.md"), summary="Build the plan test first in one session",
                 **_sized("code"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=5400,

@@ -281,6 +281,10 @@
         "check": true,
         "judge": true
       },
+      "back_targets": [
+        "expand",
+        "plan"
+      ],
       "sizing": {
         "model": "medium",
         "effort": "medium",
