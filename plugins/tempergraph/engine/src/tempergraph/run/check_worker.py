@@ -177,6 +177,7 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
     got: list[bytes] = []
     waited = [0.0, 0.0]  # seconds of the waits that ended, and the instant the open wait began (0: none)
     seq = [0]  # the seq of the open wait's `waiting` record
+    begun: list[dict[str, Any]] = []  # the open wait's `waiting` record
 
     def keep(line: bytes) -> list[Any]:
         if line.startswith(b'{"turn_wait"'):
@@ -186,6 +187,8 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
                 return []
             if rec.get("state") == "waiting":
                 waited[1] = time.monotonic()
+                begun.clear()
+                begun.append(rec)
             else:
                 waited[0] += float(rec.get("waited_s") or 0.0)
                 waited[1] = 0.0
@@ -202,7 +205,13 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
     def extra() -> float:  # TRN-B5: a wait is left out of the worker's wall-clock limit, the open one included
         return waited[0] + (time.monotonic() - waited[1] if waited[1] else 0.0)
 
-    raw = launch(spec, keep, EventSink()) if on_turn is None else launch(spec, keep, EventSink(), extra_s=extra)
+    try:
+        raw = launch(spec, keep, EventSink()) if on_turn is None else launch(spec, keep, EventSink(), extra_s=extra)
+    finally:
+        if on_turn is not None and waited[1] and begun:  # TRN-B15: a wait cut short by the worker's end is closed here
+            with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
+                on_turn({**begun[0], "state": "spent", "waited_s": time.monotonic() - waited[1],
+                         "waiting_seq": seq[0]})
     if raw.stop_reason is not None or raw.killed:
         return CheckResult(result="FAIL", evidence=f"check worker ended at its limit of {timeout_s} s",
                            environmental=True), ["check_worker_limit"]

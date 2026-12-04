@@ -110,7 +110,9 @@ TAIL_BYTES = 262_144
 
 def open_wait(run_log: Path) -> dict[str, object] | None:
     """DUR-B21: `{prefix, cwd, since}` of the oldest `waiting` record with no `taken` or `spent` record naming it by
-    `waiting_seq`, from the tail of the run log; None when none is open or the file cannot be read. Read-only."""
+    `waiting_seq`, from the tail of the run log, leaving out every wait that began before the last `run_started`
+    record (the runner that waited was lost and the thread resumed); None when none is open or the file cannot be
+    read. Read-only."""
     try:
         with run_log.open("rb") as f:
             size = f.seek(0, os.SEEK_END)
@@ -124,6 +126,10 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
         try:
             rec = json.loads(line)
         except ValueError:
+            continue
+        if isinstance(rec, dict) and rec.get("kind") == "run_started":
+            waiting.clear()  # a runner that started after the wait began is not the one that waited: its wait is over
+            ended.clear()
             continue
         if not isinstance(rec, dict) or rec.get("kind") != "turn_wait":
             continue

@@ -137,6 +137,30 @@ def test_a_worker_that_returns_leaves_the_turn_another_item_of_its_thread_took(
         lock.release()
 
 
+def test_a_wait_cut_short_by_the_end_of_the_worker_leaves_no_open_wait_record(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    # TRN-AC9 (TRN-B15), DUR-AC21 (DUR-B21): a worker ended while it waits writes no end record itself, so the engine
+    # closes the wait, and the run log shows no wait that began and never ended
+    ctx, home, held = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 90.0, wait_s=3600, holder=True)
+    assert held is not None
+    seen = Seen()
+    real = launcher.launch
+
+    def clock() -> float:  # the worker's limit passes once its wait has begun
+        return time.monotonic() + (100_000.0 if seen.records else 0.0)
+
+    def launch(spec: Any, parse_line: Any, sink: Any, **kw: Any) -> Any:
+        return real(spec, parse_line, sink, clock=clock, **kw)
+
+    monkeypatch.setattr(launcher, "launch", launch)
+    res, notes = run_in_worker(_gate(limit(3)), ctx, on_turn=seen)
+    assert res.environmental and notes == ["check_worker_limit"]
+    first, last = seen.records
+    assert first["state"] == "waiting" and last["state"] == "spent" and last["waiting_seq"] == 101
+    assert last["prefix"] == first["prefix"] and last["waited_s"] >= 0
+    held[0].release()
+
+
 def test_a_worker_ended_at_its_limit_while_holding_the_turn_frees_it_at_once(
         base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     # TRN-AC2 (TRN-B3), AC 3: a scripted clock passes the worker's limit once the worker holds the turn

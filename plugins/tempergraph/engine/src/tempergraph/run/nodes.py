@@ -1212,7 +1212,7 @@ class EngineNodes:
         record["check"] = checkmod.to_json(cres)
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9
-            cres.runs, self._command_store(), self.ctx.command_turn_wait_s)
+            cres.runs, self.ctx.command_turn_wait_s)
         self.ctx.log.write("check", unit=unit, item=None, attempt=None,
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
@@ -1633,7 +1633,7 @@ class EngineNodes:
                                  "facts": {unit: facts} if iid and facts else {} if iid else {unit: facts or None}}
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9: a kill wins (KIL-B4)
-            cres.runs, self._command_store(), self.ctx.command_turn_wait_s)
+            cres.runs, self.ctx.command_turn_wait_s)
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
@@ -1754,7 +1754,7 @@ class EngineNodes:
         att["alone_runs"] = kept + [r.to_json() for r in ran if not r.timed_out and not r.turn_spent]
         if left and not killed:  # TRN-B10: the runs alone stop, no check runs, the gate pauses with `machine_busy`
             entries, spent_runs = checkmod.turn_spent_commands([{**k, "turn_spent": True} for k in left],
-                                                               self._command_store(), self.ctx.command_turn_wait_s)
+                                                               self.ctx.command_turn_wait_s)
             att.update(escalate="machine_busy", turn_spent=entries, spent_runs=[
                 {k: v for k, v in r.items() if k != "turn_spent"} for r in spent_runs],
                 command_killed=None, killed_runs=None)

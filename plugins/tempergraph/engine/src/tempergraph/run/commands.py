@@ -103,7 +103,7 @@ class CommandRun:
                 "tail": self.tail, "python_path": list(self.python_path), "outcome": self.outcome,
                 "limit_s": self.limit_s, "prefix": self.prefix, "cwd": self.cwd,
                 "left_to_gate": self.left_to_gate, "recorded_s": self.recorded_s,
-                "turn_spent": self.turn_spent}
+                **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:

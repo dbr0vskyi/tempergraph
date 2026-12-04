@@ -97,6 +97,24 @@ def test_dur_ac21_a_thread_that_never_waited_and_a_lost_runner_hold_none(repo: P
     assert r["state"] != "running" and "turn_wait" not in r
 
 
+def test_dur_ac21_a_resumed_thread_with_an_old_open_wait_shows_none(repo: Path) -> None:  # DUR-AC21, STD-AC16
+    log = finished(repo)
+    append(log, waiting(T1, "make test"))  # the runner was lost during the wait, then the thread was resumed
+    append(log, {"kind": "run_started", "ts": T2})
+    root = state_root_path(repo)
+    with alive(repo):
+        r = row(repo)
+        model = stop_document.fit(stop_document.build(root, two_step(), "demo/T-1"))
+        out = st.wait(root, two_step(), "demo/T-1", 5, clock=iter(float(i) for i in range(100)).__next__,
+                      sleep=lambda _s: None)
+    assert r["state"] == "running" and "turn_wait" not in r
+    assert "turn_wait" not in model and "waits" not in stop_document.to_text(model)
+    assert out.exit_code == 5 and "turn_wait" not in out.row
+    append(log, waiting(T3, "pytest", None))  # a wait of the resumed runner is shown again
+    with alive(repo):
+        assert row(repo)["turn_wait"] == {"prefix": "pytest", "cwd": None, "since": T3}
+
+
 def test_dur_ac21_wait_that_times_out_returns_the_same_turn_wait(repo: Path) -> None:  # DUR-AC21
     log = finished(repo)
     append(log, waiting(T1, "make test"))

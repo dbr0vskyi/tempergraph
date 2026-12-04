@@ -70,6 +70,7 @@ def test_a_lone_run_starts_a_long_command_at_once(base_repo: tuple[Path, str], t
     ctx, calls, _ = _ctx(repo, tmp_path, base, store=_long_store(tmp_path))
     r = ctx.run("sleep 0.2", timeout_s=100)
     assert r.finished and not r.turn_spent and calls == []
+    assert "turn_spent" not in r.to_json()  # a run that had its turn keeps the record shape it had (TRN-AC11)
     assert _turn_free(tmp_path / "home")
     ctx.cleanup()
 

@@ -603,11 +603,11 @@ def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
     return [{k: e[k] for k in keys} for e in _entries(killed, store_rows(store))], [dict(r) for r in killed]
 
 
-def turn_spent_commands(runs: Sequence[Mapping[str, Any]], store: Path | None, wait_s: float | None = None
+def turn_spent_commands(runs: Sequence[Mapping[str, Any]], wait_s: float | None = None
                         ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """TRN-B11, TRN-B14: from a check result's `runs`, the entries of the commands whose wait for the machine's turn was
     spent, in order, each `{prefix, cwd, at_base, wait_s}` with no argument text, and the runs themselves (argument
-    list, folder, Python path, `at_base`) for the `retry`, which runs them alone. `store` is read by no entry."""
+    list, folder, Python path, `at_base`) for the `retry`, which runs them alone."""
     spent = [r for r in runs if r.get("turn_spent")]
     entries = [{"prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None, "at_base": bool(r.get("at_base")),
                 "wait_s": wait_s} for r in spent]
