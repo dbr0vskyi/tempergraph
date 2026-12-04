@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/m4b",
+  "message": "temperspec/m4b is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "phase",
+    "item": "p6",
+    "reason": "retry_budget",
+    "artifacts": [
+      "phase_note",
+      "phase_note[p1]",
+      "phase_note[p2]",
+      "phase_note[p3]",
+      "phase_note[p4]",
+      "phase_note[p5]",
+      "phase_note[p6]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-phs-rows",
+        "text": "Every row of the phase is marked completed with its date",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-phs-changed",
+        "text": "The file of every row of the phase marked completed changed in the run, whichever attempt or visit changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-phs-proof",
+        "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-phs-order",
+        "text": "A source file of the phase is not changed before the phase's test files are first written (SRC-B6)",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-phs-commit",
+        "text": "Every file the phase changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-phs-change",
+        "text": "Each row of the phase has its change in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-phs-scope",
+        "text": "No file changed since the phase step was entered is a file that no row of the phase or of an earlier phase names, apart from the plan's marks and status (PHC-B9)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-phs-change",
+        "place": "plugins/tempergraph/engine/tests/test_repeat_classes_live_issues.py:61-63",
+        "problem": "PARTIAL: Row 6.1: the file holds old-shape records (lines 18-37), 'assert found[\"judge_blocked:k-1\"][\"repeat_class\"] == \"avoidable\"' (line 43), 'assert dry[\"judge_blocked:k-1\"][\"op\"] == \"would_file\"' (line 60), 'assert now[\"held_back\"][\"undecided\"] == 2' (line 88) and the canary scan over results (lines 99-100). The row asks the replay and dry run to agree on every reason, but lines 61-63 compare reasons on recorded results only and assert that fault differs from none for k-1.",
+        "fix": "Optionally have the plan row say reasons are compared on recorded results; the difference is reported as a deviation."
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--m4b",
+    "resume": "tempergraph resume temperspec m4b --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/m4b --detail --unit phase",
+    "tempergraph attention"
+  ]
+}
+temperspec/m4b: temperspec/m4b is waiting for a person
+  tempergraph resume temperspec m4b --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/m4b --detail --unit phase
+        tempergraph attention
