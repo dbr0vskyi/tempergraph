@@ -2,14 +2,14 @@
 
 ## Purpose
 
-When a finding of a cause in the environment files and when it is only recorded. A cause is in the environment when a session failed from its infrastructure, a check failure was marked environmental, or an operator called a failure the environment's when answering a pause. A cause recorded on a single machine is local to it and is only recorded; one recorded on several machines can be fixed in the engine, the workflow or the repository and is filed. The causes of the account, the credentials and the host's speed are the host's and are only recorded ([SIL-B11](self-improvement.spec.md)). Workflow owners, the engine's maintainers and the operators who read the loop's issues depend on it.
+When a finding of a cause in the environment files and when it is only recorded. A cause is in the environment when a session failed from its infrastructure, a check failure was marked environmental, or an operator called a failure the environment's when answering a pause. A cause recorded on a single machine is local to it and is only recorded; one recorded on several machines can be fixed in the engine, the workflow or the repository and is filed. A finding of the host's side, such as the account's usage limit ([FRC-B4](friction-causes.spec.md)) or the host's speed ([SIL-B11](self-improvement.spec.md)), is only recorded, whatever the machines that recorded it. Workflow owners, the engine's maintainers and the operators who read the loop's issues depend on it.
 
 ## Depends on
 
 - `friction-causes.spec.md`: a `proceed` that an operator calls environmental (FRC-B7, FRC-B14)
 - `friction-filing-decisions.spec.md`: a finding names a failing thing (FFD-B17); the ids a finding holds as failed (FFD-B20)
 - `improvement-data.spec.md`: parameters with provenance (IMD-B23)
-- `self-improvement.spec.md`: class and side (SIL-B11); the pattern rule's window and machine count (SIL-B3); the repository of a side (SIL-B18)
+- `self-improvement.spec.md`: class and side (SIL-B11); the pattern rule's window and machine count (SIL-B3), which counts class `fault` only (SIL-B46); the repository of a side (SIL-B18)
 
 ## Does not own
 
@@ -44,7 +44,7 @@ WHEN such a finding's fingerprint is recorded on at least `environment.min_machi
 
 ### ENC-B4 The machines are counted over findings of any class
 
-WHEN the loop counts the machines that recorded a fingerprint for ENC-B2 or ENC-B3 THE loop SHALL count them as [SIL-B3](self-improvement.spec.md) counts machines, over the exit's own finding and the earlier findings of the fingerprint whatever their class, and take the least number from the parameter `environment.min_machines` (2, a parameter record with provenance `default_no_data`, [IMD-B23](improvement-data.spec.md)).
+WHEN the loop counts the machines that recorded a fingerprint for ENC-B2 or ENC-B3 THE loop SHALL count them as [SIL-B3](self-improvement.spec.md) counts machines, except that it counts the exit's own finding and the earlier findings of the fingerprint whatever their class (SIL-B46 counts class `fault` only), and compare the count with the parameter `environment.min_machines` (2, provenance `default_no_data`, [IMD-B23](improvement-data.spec.md)).
 
 - GIVEN earlier findings of a fingerprint, one of class `infra` on one machine and one of class `designed` on another WHEN the machines are counted THEN they count two
 - GIVEN an earlier finding of class `infra` on the machine of the exit's own finding WHEN the machines are counted THEN they count one

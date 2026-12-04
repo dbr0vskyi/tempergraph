@@ -2,14 +2,16 @@
 
 ## Purpose
 
-Whether a repeat only made a step polish its own work, shows a cause that can be fixed so that it does not happen again, or cannot be decided from the run's records, and the words that say which. A repeat is a failed check or a judge's block of a criterion at a unit and item, taken with what the run's records show after it, or a gate's verdict `BACK`. A finding made of repeats holds its class and the signal words that decided it, as ids, words and numbers only, and the words of a repeat that can be fixed name its kind of cause. Workflow owners who read the loop's issues and the engine's maintainers depend on it.
+Whether a repeat only made a step polish its own work, shows a cause that can be fixed so that it does not happen again, or cannot be decided from the run's records, and the words that say which. A repeat is a failed check or a judge's block of a criterion at a unit and item, taken with what the run's records show after it, or a gate's verdict `BACK`. A finding made of repeats holds a repeat class and the signal words that decided it, as ids, words and numbers only, and the words of a repeat that can be fixed name its kind of cause. The repeat class is a field of its own, `repeat_class`: it is never the `class` of [SIL-B11](self-improvement.spec.md) (`fault`, `infra` or `designed`), which every finding holds and which a repeat class leaves as it is. Workflow owners who read the loop's issues and the engine's maintainers depend on it.
 
 ## Depends on
 
 - `friction-causes.spec.md`: a trip back (FRC-B1); a spent loop budget (FRC-B20); a cause reads no text (FRC-B18)
 - `friction-filing-decisions.spec.md`: the records of a decision (FFD-B4); a recorded finding files nothing (FFD-B11)
+- `improvement-proposals.spec.md`: the clusters of the local backlog (PRP-B12)
 - `judge-and-verdict.spec.md`: a judge's mark that it did not open a place (JDG-B15); the marks of a block in the judgement record (JDG-B25)
 - `run-events.spec.md`: whether an attempt changed files (EVT-B29)
+- `self-improvement.spec.md`: the class of a finding (SIL-B11)
 
 ## Does not own
 
@@ -20,7 +22,7 @@ Whether a repeat only made a step polish its own work, shows a cause that can be
 
 ## Behaviours
 
-### RPC-B1 A finding of a repeat holds its class and the signals that decided it
+### RPC-B1 A finding of a repeat holds its repeat class and the signals that decided it
 
 WHEN the loop makes a finding of cause `check_fail`, `judge_blocked`, `trip_back` or `loop_budget_spent` THE loop SHALL give it `repeat_class`, one of `polish`, `avoidable` and `undecided` (RPC-B11), and `signals`, the number of its repeats under each signal word of RPC-B2, as words and numbers only, as [FRC-B18](friction-causes.spec.md) asks of every cause.
 
@@ -101,7 +103,7 @@ WHEN the loop gives a finding `repeat_class` THE loop SHALL give it `avoidable` 
 - GIVEN `signals` `repaired` 5 and `unrecorded` 1 WHEN the class is given THEN it is `undecided`
 - GIVEN `signals` `repaired` 5 WHEN the class is given THEN it is `polish`, which [FFD-B11](friction-filing-decisions.spec.md) records without filing
 
-### RPC-B12 The record of a decision holds the class and the signals
+### RPC-B12 The record of a decision holds the repeat class and the signals
 
 WHEN the loop writes a `loop_result`, `issue_filed` or `issue_commented` record for a finding that holds `repeat_class` THE loop SHALL put in it `repeat_class` and `signals` as the finding holds them, beside the numbers of [FFD-B4](friction-filing-decisions.spec.md), a dry run's `would_file` and `would_comment` records included.
 
@@ -117,6 +119,14 @@ WHEN the loop makes the finding `trip_back:<unit>` or `loop_budget_spent` THE lo
 - GIVEN a loop budget spent after a check that failed the criteria `a` and `b` WHEN the segment exits THEN `loop_budget_spent` holds `failed` `a` and `b`
 - GIVEN a gate whose last attempt named no id WHEN the segment exits THEN the finding holds no `failed`
 
+### RPC-B14 A repeat class leaves the class of a finding as it is
+
+WHEN the loop gives a finding a repeat class THE loop SHALL keep in the thread's findings the `class` that its cause gives it ([SIL-B11](self-improvement.spec.md)), whatever the repeat class.
+
+- GIVEN a `check_fail:<unit>` finding of repeat class `polish` WHEN the thread's findings are read THEN its class is `fault`
+- GIVEN a `trip_back:<unit>` finding of repeat class `avoidable` WHEN the thread's findings are read THEN its class is `fault`
+- GIVEN a `check_fail:<unit>` finding of repeat class `undecided` WHEN `improve backlog` lists its clusters ([PRP-B12](improvement-proposals.spec.md)) THEN a cluster holds its fingerprint
+
 ## Acceptance criteria
 
 - RPC-AC1 (RPC-B1, RPC-B11): A fixture run whose check fails once and passes on a retry that changed files leaves `check_fail:<unit>` with `repeat_class` `polish` and `signals` `repaired` 1, one whose gate sends the run back once leaves `trip_back:<unit>` with `avoidable` and `defect_elsewhere` 1, `signals` of `repaired` 5 and `repeated` 1 give `avoidable`, of `repaired` 5 and `unrecorded` 1 give `undecided` and of `repaired` 5 alone give `polish`, and a finding of another cause holds neither field
@@ -128,3 +138,4 @@ WHEN the loop makes the finding `trip_back:<unit>` or `loop_budget_spent` THE lo
 - RPC-AC7 (RPC-B9): A fixture failed check that ends a segment with no pause and no later check, one whose passing check has a gate record that says nothing of changed files, and a block recorded with no marks field each leave `unrecorded`
 - RPC-AC8 (RPC-B12): The `issue_filed` record of a fixture avoidable finding, the `loop_result` record of one recorded `polish` and the `would_file` record of one that would file in a dry run each hold `repeat_class` and `signals` as the finding holds them
 - RPC-AC9 (RPC-B13): A fixture gate that sends the run back after a block on `c1` leaves `trip_back:<unit>` with `failed` `c1`, a spent loop budget after a check that fails the criteria `a` and `b` leaves `loop_budget_spent` with `failed` `a` and `b`, and a last attempt that names no id leaves no `failed`
+- RPC-AC10 (RPC-B14): A fixture `check_fail` finding of repeat class `polish` and a `trip_back` finding of repeat class `avoidable` hold class `fault` in the thread's findings, and a `check_fail` finding of repeat class `undecided` is held by a cluster that `improve backlog` lists

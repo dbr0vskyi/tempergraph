@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-review](session-review.spec.md). It also says which four causes carry the mark `rate`. A trip back, a judge block and a spent loop budget are faults, and an override of a failure that the check or the operator called environmental is of class `infra`; whether a repeat only made a step polish its work is [repeat-classes](repeat-classes.spec.md)'s. Workflow owners, the engine's maintainers and the friction judge depend on it.
+Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-review](session-review.spec.md). It also says which four causes carry the mark `rate`. A trip back, a judge block and a spent loop budget are of class `fault`, and an override of a failure that the check or the operator called environmental is of class `infra`. The class is always [SIL-B11](self-improvement.spec.md)'s: the repeat class that a failed check, a judge block, a trip back and a spent loop budget also hold, and whether a repeat only made a step polish its work, are [repeat-classes](repeat-classes.spec.md)'s and leave the class as it is. Workflow owners, the engine's maintainers and the friction judge depend on it.
 
 ## Depends on
 
@@ -15,7 +15,7 @@ Which records of a run make which friction cause, with its class, side and fixed
 - `judge-and-verdict.spec.md`: an upstream claim (JDG-B9)
 - `repeat-classes.spec.md`: the findings of a failed check, a block, a trip back and a spent loop budget hold a repeat class (RPC-B1)
 - `runs-without-a-final-exit.spec.md`: the next gate is the paused unit's own (SIL-B41)
-- `self-improvement.spec.md`: agent rescues and supervision (SIL-B15)
+- `self-improvement.spec.md`: class and side (SIL-B11); agent rescues and supervision (SIL-B15)
 - `session-contract.spec.md`: a spent usage allowance (SSN-B11)
 - `session-review.spec.md`: the causes made from session digests (SRV-B12)
 - `supervision-metrics.spec.md`: touches (SUP-B9)
@@ -33,7 +33,7 @@ Which records of a run make which friction cause, with its class, side and fixed
 
 ### FRC-B1 A trip back is a finding of the gate that sent the run back
 
-WHEN a gate whose verdict is `BACK` routes the run back ([CMP-B12](compiler-and-flow.spec.md)) THE loop SHALL make a finding on that gate's unit with cause `trip_back:<unit>`, the unit the run went to, class `fault`, side `workflow`, a fixed remedy that names a gate criterion or a check, and a count of the sessions started in the visits that the trip back began, up to the next trip back or the end of the invocation.
+WHEN a gate whose verdict is `BACK` routes the run back ([CMP-B12](compiler-and-flow.spec.md)) THE loop SHALL make a finding on that gate's unit with cause `trip_back:<unit>`, the unit the run went to, class `fault` (SIL-B11), side `workflow`, a fixed remedy that names a gate criterion or a check, and a count of the sessions started in the visits that the trip back began, up to the next trip back or the end of the invocation.
 
 - GIVEN units `a` and `b`, each with one step session and one judge session, and the gate of `b` routing `BACK` to `a` once WHEN the run then passes both gates THEN the findings of `b` hold `trip_back:a` with count 4
 - GIVEN the same units and a unit `c` after `b` that had not run before the trip back WHEN the run then passes `c` as well THEN the count of `trip_back:a` is still 4
@@ -174,7 +174,7 @@ WHEN the loop makes a cause from the `check`, `judgement` and `pause` records of
 
 ### FRC-B19 A judge block is a fault of its unit whatever its gate did
 
-WHEN a segment holds judgements of a unit that blocked on a criterion THE loop SHALL make the finding `judge_blocked:<criterion id>` of that unit, class `fault`, side `workflow` and a count of those judgements, whether the gate that follows each retried the step, routed the run back (FRC-B1) or paused for its spent loop budget (FRC-B20).
+WHEN a segment holds judgements of a unit that blocked on a criterion THE loop SHALL make the finding `judge_blocked:<criterion id>` of that unit, class `fault` (SIL-B11), side `workflow` and a count of those judgements, whether the gate that follows each retried the step, routed the run back (FRC-B1) or paused for its spent loop budget (FRC-B20).
 
 - GIVEN units `a` and `b`, the judgement of `b` blocking on criterion `c1` and the gate of `b` routing `BACK` to `a` WHEN the segment exits THEN the findings of `b` hold `judge_blocked:c1` of class `fault` with count 1, and `trip_back:a`
 - GIVEN a judgement of `b` that blocked on `c1` and a gate that retried `b` WHEN the segment exits THEN `judge_blocked:c1` is of class `fault` with count 1
@@ -182,7 +182,7 @@ WHEN a segment holds judgements of a unit that blocked on a criterion THE loop S
 
 ### FRC-B20 A spent loop budget is a finding of the gate's unit
 
-WHEN a run pauses at a gate because the loop budget of its unit is spent ([HUM-B17](gate-and-human.spec.md)) THE loop SHALL make a finding on that unit with cause `loop_budget_spent`, class `fault`, side `workflow` and a count of such pauses.
+WHEN a run pauses at a gate because the loop budget of its unit is spent ([HUM-B17](gate-and-human.spec.md)) THE loop SHALL make a finding on that unit with cause `loop_budget_spent`, class `fault` (SIL-B11), side `workflow` and a count of such pauses.
 
 - GIVEN `loop_budget: 1`, `on_budget_spent: ask` and a check that fails on both passes WHEN the run pauses at the second failure THEN the findings of that unit hold `loop_budget_spent` of class `fault` with count 1
 - GIVEN a unit whose retry budget is spent and whose run pauses WHEN it exits THEN the findings hold `retries_spent` of class `fault` and no `loop_budget_spent`
