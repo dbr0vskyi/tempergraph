@@ -217,6 +217,20 @@ def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, mon
     assert code == 0 and (doc["sent"], doc["stayed"]) == (0, 9) and len(host.issues) == 3
 
 
+def test_icap_ac15_send_under_no_cap_delivers_every_create(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13, ICAP-AC15; AC 1
+    from tempergraph.improve.codehost import MemoryCodeHost
+    from tempergraph.store.layout import home_path
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    (home_path() / "config" / "settings.json").unlink(missing_ok=True)
+    write_outbox(repo, _creates(12, old=1))
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert (doc["sent"], doc["stayed"], doc["dropped"]) == (12, 0, 1)
+    assert len(host.issues) == 12 and not entries_of(repo)
+
+
 def test_lit_ac1_send_by_hand_begins_an_issue_and_a_comment_with_the_confirmed_line(  # LIT-AC1, AC 2
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from tempergraph.improve.codehost import MemoryCodeHost

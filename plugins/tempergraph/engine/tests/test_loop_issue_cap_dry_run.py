@@ -43,8 +43,19 @@ class Recorder(MemoryCodeHost):
         super().reopen(repo, number)
 
 
-def dry(ds: list[Any], host: MemoryCodeHost, tmp_path: Path, cap: int) -> list[dict[str, Any]]:
+def dry(ds: list[Any], host: MemoryCodeHost, tmp_path: Path, cap: int | None) -> list[dict[str, Any]]:
     return filing.file(ds, host, Outbox.at(tmp_path), dry_run=True, issue_cap=cap, now=NOW)
+
+
+def test_icap_ac11_no_cap_marks_nothing_capped(tmp_path: Path) -> None:  # ICAP-AC11; AC 3
+    host = Recorder()
+    res = dry(causes(5), host, tmp_path, None)
+    assert [r["op"] for r in res] == ["would_file"] * 5 and all("capped" not in r for r in res)
+    for name, rec in (("closed", Recorder(fail_closed=2)), ("open", Recorder(fail_search=2))):
+        res = dry(causes(2), rec, tmp_path / name, None)
+        assert all("capped" not in r and "count_unreadable" not in str(r.get("note")) for r in res)
+        assert not rec.issues and not Outbox.at(tmp_path / name).path.exists()
+    assert not host.issues and not Outbox.at(tmp_path).path.exists()
 
 
 def test_icap_ac11_creates_over_the_cap_show_capped_and_nothing_is_written(tmp_path: Path) -> None:  # ICAP-AC11; AC 9

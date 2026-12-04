@@ -25,8 +25,30 @@ def host_at(when: datetime = NOW, **kw: Any) -> MemoryCodeHost:
     return MemoryCodeHost(clock=lambda: when, **kw)
 
 
-def run(ds: list[Decision], host: MemoryCodeHost, box: Outbox, cap: int, now: datetime = NOW) -> list[dict[str, Any]]:
+def run(ds: list[Decision], host: MemoryCodeHost, box: Outbox, cap: int | None,
+        now: datetime = NOW) -> list[dict[str, Any]]:
     return filing.file(ds, host, box, issue_cap=cap, now=now)
+
+
+def test_icap_ac15_no_cap_sends_every_create(tmp_path: Path) -> None:  # ICAP-AC15; AC 1
+    host, box = host_at(), Outbox.at(tmp_path)
+    res = run(causes(6), host, box, None)
+    assert [r["op"] for r in res] == ["filed"] * 6 and len(host.issues) == 6
+    assert not box.entries()
+
+
+def test_icap_ac15_no_cap_sends_every_create_when_a_read_fails_twice(tmp_path: Path) -> None:  # ICAP-AC15; AC 1
+    for name, kw in (("closed", {"fail_closed": 2}), ("open", {"fail_search": 2})):
+        host, box = host_at(**kw), Outbox.at(tmp_path / name)
+        res = run(causes(2), host, box, None)
+        assert not [r for r in res if r["op"] == "capped"]
+        assert len(host.issues) == 2 and not box.entries()
+
+
+def test_icap_ac15_a_cap_of_zero_still_keeps_every_create(tmp_path: Path) -> None:  # ICAP-AC15, ICAP-AC3; AC 1, AC 2
+    host, box = host_at(), Outbox.at(tmp_path)
+    res = run(causes(2), host, box, 0)
+    assert [r["op"] for r in res] == ["capped"] * 2 and not host.issues and len(box.entries()) == 2
 
 
 def test_icap_ac3_a_cap_of_two_opens_the_first_two_causes(tmp_path: Path) -> None:  # ICAP-AC3; AC 2

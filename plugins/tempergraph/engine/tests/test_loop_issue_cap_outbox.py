@@ -57,6 +57,28 @@ def fps(entries: list[dict[str, Any]]) -> set[str]:
     return {str(e["fingerprint"]) for e in entries}
 
 
+def test_icap_ac15_no_cap_sends_waiting_creates_oldest_first_then_new_ones(tmp_path: Path) -> None:  # ICAP-AC15; AC 1
+    host, box = host_at(), Outbox.at(tmp_path)
+    waiting(box, 3, {0: hours(1), 1: hours(5), 2: hours(3)})
+    res = filing.file(causes(2, 3), host, box, issue_cap=None, now=NOW)
+    assert [r["op"] for r in res] == ["redelivered"] * 3 + ["filed"] * 2
+    assert [r["fingerprint"] for r in res[:3]] == [f"{i:016x}" for i in (1, 2, 0)]
+    assert len(host.issues) == 5 and not box.entries() and not [r for r in res if r["op"] == "capped"]
+
+
+def test_icap_ac15_no_cap_still_drops_a_muted_waiting_create(tmp_path: Path) -> None:  # ICAP-AC15, ICAP-AC8; AC 1
+    host, box = host_at(), Outbox.at(tmp_path)
+    waiting(box, 2, {0: hours(5), 1: hours(1)})
+    muted = box.entries()[0]
+    body_lines = [ln for ln in muted["body"].splitlines() if ln.startswith("<!-- tempergraph:")]
+    host.create(REPO, "old", "\n".join(body_lines), [LOOP_LABEL])
+    host.issues[0].update(created_at=(NOW - timedelta(days=3)).isoformat())
+    host.close(REPO, 1, "not_planned", (NOW - timedelta(days=1)).isoformat())
+    res = filing.file([], host, box, issue_cap=None, now=NOW)
+    assert [(r["op"], r.get("reason")) for r in res] == [("outbox_dropped", "muted"), ("redelivered", None)]
+    assert not box.entries()
+
+
 def test_icap_ac8_twelve_waiting_creates_under_a_cap_of_three_send_the_oldest_three(tmp_path: Path) -> None:  # ICAP-AC8; AC 5, AC 6
     host, box = host_at(), Outbox.at(tmp_path)
     twelve(box)
