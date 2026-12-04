@@ -336,7 +336,8 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     out.blockers = [{"criterion": c.id or str(f.n), "place": f.place, "problem": f"{status}: {f.evidence}".strip(),
                      "fix": f.fix, **({"no_change": True} if f.no_change else {}),
                      **({"defect_in": f.defect_in} if f.defect_in else {}),
-                     **({"unread": True} if f.unread else {})} for c, f, status in failing]
+                     **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {})}
+                    for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only
     if escalate:
         out.verdict, out.reason = Verdict.ESCALATE, "unresolved_gap"
         return out

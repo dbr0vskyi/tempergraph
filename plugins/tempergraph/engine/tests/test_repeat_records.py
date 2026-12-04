@@ -42,11 +42,19 @@ def first_judgement(repo: Path, first: str) -> dict[str, Any]:
 
 
 def test_jdg_ac16_the_marks_of_each_blocker_are_ids_and_booleans(repo: Path) -> None:  # JDG-AC16, AC 3
-    text = block([{"status": "UNMET", "evidence": "x", "unread": True},
+    text = block([{"status": "PARTIAL", "evidence": "x", "unread": True},
                   {"status": "UNMET", "evidence": "x", "defect_in": "notes", "no_change": True}])
     rec = first_judgement(repo, text)
     assert rec["blockers"] == ["c-file", "c-two"]
     assert rec["marks"] == {"c-file": {"unread": True}, "c-two": {"defect_in": "notes", "no_change": True}}
+
+
+def test_jdg_ac16_unread_on_a_blocker_graded_unmet_is_no_mark(repo: Path) -> None:  # JDG-AC16, JDG-B15, AC 3
+    text = block([{"status": "UNMET", "evidence": "x", "unread": True},
+                  {"status": "UNMET", "evidence": "x", "unread": True, "no_change": True}])
+    rec = first_judgement(repo, text)
+    assert rec["blockers"] == ["c-file", "c-two"]
+    assert rec["marks"] == {"c-two": {"no_change": True}}  # JDG-B15: the mark counts on PARTIAL or UNVERIFIABLE only
 
 
 def test_jdg_ac16_a_block_that_gives_no_mark_leaves_an_empty_object(repo: Path) -> None:  # JDG-AC16, AC 3
@@ -60,7 +68,8 @@ def test_jdg_ac16_a_judgement_that_passes_leaves_an_empty_object(repo: Path) -> 
 
 
 def test_jdg_ac16_a_mark_holds_no_text(repo: Path) -> None:  # JDG-AC16, AC 3
-    text = block([{"status": "UNMET", "evidence": "SECRET-CANARY", "fix": "SECRET-CANARY", "unread": True}, {}])
+    text = block([{"status": "PARTIAL", "evidence": "SECRET-CANARY", "fix": "SECRET-CANARY", "unread": True},
+                  {"status": "UNMET", "evidence": "SECRET-CANARY", "fix": "SECRET-CANARY", "no_change": True}])
     rec = first_judgement(repo, text)
     assert "SECRET-CANARY" not in json.dumps(rec["marks"])
 
