@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import pytest
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
 
@@ -161,6 +162,65 @@ def test_the_base_copy_is_read_at_the_own_base_of_a_retry(tmp_path: Path) -> Non
     assert [f.status for f in _named(_run(tmp_path, OLD, base=first, own=own), "ts-dis-adrbody")] == ["pass"]
     # read at the engine's base instead, the same file is a pointer line against its base copy and still passes
     assert [f.status for f in _named(_run(tmp_path, OLD, base=first), "ts-dis-adrbody")] == ["pass"]
+
+
+# The pointer lines two runs wrote under the title of an accepted record, as they wrote them: a link in the middle of
+# a sentence that goes on after it. `D1_TEXT` is the head of the older record of the first, in its table form.
+D1 = "docs/adr/a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence.adr.md"
+D1_TEXT = """# A relayed decision counts as a person's only with turn evidence from the host
+
+| | |
+|---|---|
+| Status | proposed |
+| Date | 2026-11-20 |
+| Supersedes | — |
+
+## Context
+
+Only a person decides a pause, and a relayed answer would look like an agent's own decision.
+
+## Decision
+
+We will record a decider apart from the caller on every deciding call.
+
+## Options considered
+
+| Option | Pros | Cons |
+|---|---|---|
+| Relay backed by the host's person-turn event (chosen) | No extra step for the person | Needs the plugin's hook |
+"""
+D1_POINTER = (
+    "Replaced by [`a-decision-given-through-an-interface-made-for-people-is-a-persons`]"
+    "(a-decision-given-through-an-interface-made-for-people-is-a-persons.adr.md), which restates this record's rule "
+    "for a relayed decision unchanged and adds the interface case. This record stays as it was accepted and holds "
+    "the reasons.")
+D2_POINTER = (
+    "Replaced by [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`]"
+    "(loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md), which restates this record's "
+    "rules on the cause key, the read from the label list and the body built from fixed record keys unchanged, and "
+    "allows one scanned cause sentence beside them. This record stays as it was accepted and holds the reasons.")
+SPEC_POINTER = "The rules of this record are now stated in [the overview](../specs/overview.spec.md) (OVR-B8)."
+
+
+@pytest.mark.parametrize("pointer", [D1_POINTER, D2_POINTER, SPEC_POINTER])
+def test_a_pointer_line_as_a_run_writes_it_passes_on_the_older_table_form(tmp_path: Path, pointer: str) -> None:
+    # AC 1, AC 4, ts-dis-adrpointer, ts-dis-adrbody
+    base = _repo(tmp_path, {D1: D1_TEXT})
+    _write(tmp_path, D1, _under_title(D1_TEXT, pointer))
+    found = _run(tmp_path, D1, base=base)
+    assert [f.status for f in _named(found, "ts-dis-adrbody")] == ["pass"], _named(found, "ts-dis-adrbody")
+    assert [f.status for f in _named(found, "ts-dis-adrpointer")] == ["pass"]
+    assert [f.status for f in _named(found, "ts-dis-adrform")] == ["n_a"]
+
+
+@pytest.mark.parametrize("line", [
+    "## Superseded by `docs/adr/the-newer-choice.adr.md`",
+    "| Replaced by | `docs/adr/the-newer-choice.adr.md` |",
+])
+def test_a_heading_or_a_table_row_that_names_a_record_is_not_a_pointer_line(tmp_path: Path, line: str) -> None:
+    # AC 2, ts-dis-adrbody
+    _repo(tmp_path, {OLD: OLD_TEXT})
+    _assert_body_finding(_body_fail(tmp_path, _under_title(OLD_TEXT, line)))
 
 
 # -- AC 2: any other change fails ---------------------------------------------------------------------------------

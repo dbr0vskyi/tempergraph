@@ -1070,7 +1070,10 @@ def _preview_handoff(ctx: Any) -> tuple[str | None, str]:
     return _read_path(ctx, own), own
 
 
-POINTER_LINE = re.compile(r"^[^\s].*[\w./-]+\.(?:spec|adr)\.md\S*$")
+# The pointer line of the decision rule: one line of text that names a spec or a decision record by its path, anywhere
+# in it (a run writes a sentence with a link, and the sentence goes on after the link). A heading or a table row is
+# a section or a row added to the body, not a pointer line.
+POINTER_LINE = re.compile(r"^(?![\s#|]).*[\w./-]+\.(?:spec|adr)\.md\b")
 REPLACES = re.compile(r"\b(?:replac|supersed)", re.I)
 FIX_BODY = ("restore the base copy of the record, add at most one pointer line directly under its title that names "
             "the spec or the record by path, and write a new record that replaces it for a changed decision")
