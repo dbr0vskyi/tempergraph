@@ -29,7 +29,9 @@ switch `code_mode` chooses: `single` goes straight to `code` when the facts the 
 limits of `routing/code_mode.json`, and `phases` goes through `expand`, which writes the plan's task rows, otherwise
 or when the switch cannot decide; the operator names the arm with `--arm code_mode=<arm>`. On `phases`, after
 `expand`, the sequential map `phase` runs one item for each phase of the plan, one after another, each in a session of
-its own that builds only that phase's rows, tests first, and is checked and committed on its own; `code` then runs as
+its own that builds only that phase's rows, tests first, and is checked and committed on its own; a row that cannot be
+built as the plan states it sends the run back from its phase to `expand`, or to `plan` for a defect in a phase's
+heading, goal or weight or in the design, once for each (spec phase-coding, PHC-B20); `code` then runs as
 the join on the whole change and holds the lines back to `plan`, `discovery` and `triage`. On `single`, `code` builds the
 whole plan in one session. `code_join` is where both arms meet: a route that sends a quick-lane run to the outcome gate and every other run to
 `independent_review`, a read-only reader that sees the change, the task's criteria and the repository and writes numbered
