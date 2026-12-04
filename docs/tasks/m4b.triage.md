@@ -21,7 +21,7 @@
   - A1: the task's "Proposed design" table is a lead, not binding, and discovery may choose otherwise. If wrong: the specs copy a design the owner did not mean to fix.
   - A2: the owner's rule (D9, D10) is the decision, so the spec edits to FRC-B1, FRC-B19, FRC-B20, FFD-B11, FFD-B15, FFD-B18 and SIL-B11 are requested by this task. No architectural spec is marked, and no accepted decision record is known to be contradicted. If wrong: an owner decision is needed before those behaviours change.
   - A3: the record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate` (from `d2-loop-reporting-record`) has not reached this branch. This task is built to what the owner decided and aligned to the record when it merges. If wrong: a behaviour may need rewording, and any mark "changes with request m4b" is removed.
-  - A4: the `check_fail` mark `recovered` (FRC-B17) stays as the base of the polish class for checks; the shared mark with a reason word is a design choice for discovery.
+  - A4: the `check_fail` mark `recovered` (FRC-B17) stays as the base of the polish class for checks; whether `judge_blocked` shares one mark with a reason word is a design choice for discovery. If wrong: FRC-B17 and FFD-B11/FFD-B15 are rewritten to a shared mark and discovery writes more behaviours than assumed.
 
 ## Existing documents
 
@@ -37,12 +37,12 @@
 
 - U1 existing behaviour: the specs that say a trip back, the judge block before it and a spent loop budget are `designed` and never filed (FRC-B1, B19, B20, FFD-B18), and an `infra` or `host` cause is recorded without filing (SIL-B11). The task says "some of each" files. Which of these behaviours change, and which causes still stay `designed`? Shapes which behaviours are rewritten and which keep their ids. Route: docs
 - U2 terms: "same form" of a cause across threads or machines (criterion 4), "fixable" and "undecided". The task's table gives thresholds (2 or more threads, or 2 or more machine ids, or the same prefix, or the same `infra_cause` with one executor version) but marks the design as not binding. What are the thresholds, and do they fit the pattern rule of SIL-B3 (three runs, three requests)? Shapes the recurrence behaviour. Route: docs
-- U3 data: which record fields does the signal use? The `judgement` record lacks `defect_in`, `no_change` and `unread` per blocker, and "the attempt changed files" is kept only in run state. What do the two fields hold, and does a run record from before the change get any class? Shapes the run-record behaviours and the handling of old records. Route: code
+- U3 data: which record fields does the signal use? The `judgement` record lacks `defect_in`, `no_change` and `unread` per blocker, and "the attempt changed files" is kept only in run state. What do the two fields hold? Shapes the run-record behaviours. Route: code
 - U4 life cycle: how are findings of old records, made before the fields existed, classed (the task: undecided and not filed)? Does the upgrade of an old thread's findings change? Shapes the undecided rule. Route: code
 - U5 names: the fixed list of cause-kind words (`defect_elsewhere`, `judge_unread`, `unchanged`, `repeated`, `paused`, `preview_covered`, `contract`, `tool`, `recurring_environment`) and the field names of class and signal. The task lists the words as proposals. Shapes what the specs fix and what the issue body shows. Route: docs
-- U6 scope: does polish apply to `judge_blocked` as well as `check_fail`, and to the `designed` trip-back kinds? The task's table says no polish for a trip back. Shapes. Route: docs
+- U6 scope: does polish apply to `judge_blocked` as well as `check_fail`, and to the `designed` trip-back kinds? The task's table says no polish for a trip back. Shapes which kinds can be polish. Route: docs
 - U7 failures: criterion 1 says a polish repeat "still reaches the local backlog and what reads it", and "counted". Where is it counted, and does `m5` read it? Detail of the count's place. Route: plan
-- U8 limits: the byte budgets of the two specs, which the task says are at their budgets. Does a behaviour have to move to another spec? Shapes only if a split is needed. Route: plan
+- U8 limits: the byte budgets of the two specs, which the task says are at their budgets. Does a behaviour have to move to another spec? Detail: a split is a layout choice the plan can settle. Route: plan
 - U9 dependencies: the d2 record has not merged (A3). Detail: the task orders itself after it. Route: plan
 
 ## Gaps
