@@ -666,6 +666,10 @@ encodes in one sentence, with no ticket id, URL, number or quotation from a run.
 
 End with one line: RULE: <the sentence>."""
 
+JUDGE_PATCH_FILE = "patch.diff"  # PJG-B2: the whole patch, a file the proposal judge opens
+JUDGE_MEASURES_FILE = "measures.json"  # PJG-B2: the record's measures
+JUDGE_DIFF_CHARS = 20000  # the inline copy of the patch in the judge's prompt
+
 JUDGE_CRITERIA = (
     Criterion(id="addresses-cause", text="The change addresses the cluster's recorded cause at its unit",
               check_method="Compare the diff with the cause code and the drafted remedy"),
@@ -721,6 +725,16 @@ def _observations_block(root: Path, workflow: str, cl: Mapping[str, Any]) -> str
             f"<<{token}>>\n" + scrub("\n".join(lines)) + f"\n<</{token}>>\n")
 
 
+def _judgement(text: str, gate: Any) -> Any:
+    """The judgement an answer holds, none when it holds no valid block."""
+    from tempergraph.run.judging import Unparsed, parse_judgement
+
+    try:
+        return parse_judgement(text, gate)
+    except Unparsed:
+        return None
+
+
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
             alias: str = "medium", effort: str = "max") -> dict[str, Any]:
@@ -729,7 +743,14 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     from tempergraph.contracts import EventSink, GateSpec, JudgeSpec, SessionOptions, SessionRequest
     from tempergraph.git import GitError, git, main_checkout
     from tempergraph.run.guard import view_set
-    from tempergraph.run.judging import JudgeInputs, Unparsed, derive, parse_judgement, render_judge
+    from tempergraph.run.judging import (
+        JudgeInputs,
+        derive,
+        marked_reading,
+        render_judge,
+        reread_needed,
+        reread_prompt,
+    )
 
     if str(cl.get("side") or "") == "engine" or str(cl.get("side") or "").startswith("executor:"):
         return record(root, spec, cl, "", author="proposer", rule="")
@@ -770,21 +791,51 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         return rec
     jex = judge_executor or executor
     gate = GateSpec(judge=JudgeSpec(stance="Verify the change, not the claim."), criteria=JUDGE_CRITERIA)
-    jprompt = render_judge(JudgeInputs(gate=gate, stance="Verify the change, not the claim.",
-                                       brief="Grade the diff against the cluster.", request=_brief(cl),
-                                       references={"diff": patch[:20000], "rule": rule}))
     from tempergraph.contracts import StepSpec
 
-    jres = jex.run_judge(SessionRequest(kind="judge", prompt=jprompt, workdir=work_pkg, alias=alias,
-                                        session_key=f"improve.{pid}.judge", timeout_s=1800,
-                                        options=SessionOptions(effort=effort)),  # type: ignore[arg-type]
-                         view_set(StepSpec(), [], jex.capabilities()), EventSink())
-    spend["sessions"] = 2
+    folder = wt.parent / f"improve--{pid}.judge"  # beside the worktree, never inside the package (PJG-B3)
     try:
-        verdict = str(derive(parse_judgement(jres.text, gate), gate, None).verdict)
-    except Unparsed:
-        verdict = "ESCALATE"
-    rec["judge"] = {"verdict": verdict}
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / JUDGE_PATCH_FILE).write_text(patch, encoding="utf-8")
+        (folder / JUDGE_MEASURES_FILE).write_text(
+            json.dumps(rec.get("measures") or {}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        folder = folder.resolve()
+    except OSError as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise ProposalError(f"judge folder: {exc}") from exc
+    try:
+        work_judge = work_pkg.resolve()
+        cut = len(patch) - JUDGE_DIFF_CHARS
+        shown = patch[:JUDGE_DIFF_CHARS] + (
+            f"\n[cut: {cut} characters omitted; the whole patch is the file {JUDGE_PATCH_FILE}]" if cut > 0 else "")
+        facts = {"working folder": f"{work_judge} (the workflow package as changed; open any file of it)",
+                 "patch": f"{folder / JUDGE_PATCH_FILE} (the whole patch; the paths of the patch are relative to "
+                          "the package folder)",
+                 "measures": f"{folder / JUDGE_MEASURES_FILE} (each changed model-facing file's size before and "
+                             "after)"}
+        jprompt = render_judge(JudgeInputs(gate=gate, stance="Verify the change, not the claim.",
+                                           brief="Grade the diff against the cluster.", request=_brief(cl),
+                                           references={"diff": shown, "rule": rule}, workspace_facts=facts))
+        first = SessionRequest(kind="judge", prompt=jprompt, workdir=work_pkg, alias=alias,
+                               session_key=f"improve.{pid}.judge", timeout_s=1800, read_roots=(folder,),
+                               options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+        views = view_set(StepSpec(), [], jex.capabilities())
+        results = [jex.run_judge(first, views, EventSink())]
+        judgement = _judgement(results[0].text, gate)
+        if judgement is not None and reread_needed(judgement, gate, None):  # PJG-B5: JDG-B17, once
+            again = dataclasses.replace(
+                first, kind="judge_reread", session_key=f"improve.{pid}.judge_reread",
+                prompt=reread_prompt(jprompt, judgement, marked_reading(judgement, gate, None).marked, gate))
+            results.append(jex.run_judge(again, views, EventSink()))
+            judgement = _judgement(results[1].text, gate)  # PJG-B6, PJG-B7: the second alone decides, no third
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    spend["sessions"] = 1 + len(results)
+    outcome = derive(judgement, gate, None)
+    verdict = str(outcome.verdict)
+    rec["judge"] = {"verdict": verdict, "statuses": outcome.statuses,  # PJG-B8, PJG-B9
+                    "summary": judgement.summary if judgement is not None else "",
+                    "denied": [str(t) for r in results for t in r.denied]}
     if verdict != "PROCEED":
         rec.update(state="refused", refusal="judge_not_met")
     else:
