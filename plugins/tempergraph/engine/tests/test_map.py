@@ -280,6 +280,15 @@ def _p2_unmet() -> Any:
     return judge(verdict_block("UNMET", defect_in="phases"))
 
 
+def _values(repo: Path, spec: WorkflowSpec) -> dict[str, Any]:
+    from tempergraph.durability.checkpoint import observer_graph, open_readonly, snapshot
+    from tempergraph.run.outcome import with_outcome
+
+    with open_readonly(state_root_path(repo) / "checkpoints" / f"{spec.name}.sqlite") as saver:
+        assert saver is not None
+        return dict(snapshot(observer_graph(with_outcome(spec), saver), f"{spec.name}/M-1").values)
+
+
 def test_an_item_sends_the_run_back_and_spends_no_retry(repo: Path) -> None:  # MAP-AC15 (MAP-B17, MAP-B3)
     spec = _back_spec()
     steps = [planner(THREE[:2]), item_ok(), item_ok(), planner(THREE[:2]), item_ok(), item_ok(), answer("Joined.")]
@@ -291,6 +300,10 @@ def test_an_item_sends_the_run_back_and_spends_no_retry(repo: Path) -> None:  # 
     assert not [k for k in keys(ex) if k.endswith(".retry")]
     assert len(recs(repo, "map_items")) == 2
     assert [g["token"] for g in recs(repo, "gate") if g["unit"] == "phase"][:3] == ["NEXT", "BACK", "NEXT"]
+    vals = _values(repo, spec)
+    assert vals["visits"]["plan"]["visit"] == 2 and vals["visits"]["plan"]["from"] == "phase"
+    assert vals["visits"]["plan"]["reason"]  # the finding is the reason of the plan visit
+    assert vals["counters"]["phase"]["loops"] == {"plan": 1}  # the map unit's own loop count
 
 
 def test_a_second_finding_pauses_and_a_person_goes_back(repo: Path) -> None:  # MAP-AC15 (MAP-B17)
@@ -301,6 +314,7 @@ def test_a_second_finding_pauses_and_a_person_goes_back(repo: Path) -> None:  # 
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.payload["kind"] == "budget" and out.payload["item"] == "p2"
     assert "back:plan" in json.dumps(out.payload)
+    assert _values(repo, spec)["counters"]["phase"]["loops"] == {"plan": 1}
     ex2 = standin("claude", steps=[planner(THREE[:2]), item_ok(), item_ok(), answer("Joined.")],
                   judges=[judge(), judge(), judge(), judge()])
     done = resume(spec, "M-1", repo, registry(ex2), decision="back:plan", settings=NO_SLEEP)
@@ -309,6 +323,7 @@ def test_a_second_finding_pauses_and_a_person_goes_back(repo: Path) -> None:  # 
     assert ran[0].startswith("plan.") and ran[-1].startswith("join.")
     assert [k.split(".")[1] for k in ran if k.startswith("phase.")] == ["p1", "p2"]
     assert not [k for k in ran if k.endswith(".retry")]
+    assert not _values(repo, spec)["counters"]["phase"].get("loops")  # a person's back: clears the loop counts
 
 
 def _concurrent(tools: list[str], workspace: str = "auto", concurrency: int = 3) -> WorkflowSpec:
