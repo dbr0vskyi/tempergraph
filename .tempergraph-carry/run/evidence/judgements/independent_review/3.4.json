@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 3,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Blocking findings in .tempergraph/review/findings.md: (1) plugins/tempergraph/engine/src/tempergraph/run/judging.py:339 blocking: `derive` puts `unread: True` on a blocker whenever the finding's `unread` is set, whatever the blocker's grade. JDG-B15 counts the mark only on a blocker graded PARTIAL or UNVERIFIABLE, and its third scenario says a blocker graded UNMET with `unread` true is not…",
+      "fix": "Return to the code step: make derive in judging.py:339 mark unread only for PARTIAL/UNVERIFIABLE blockers, and fix test_repeat_records.py:49 to use PARTIAL plus an UNMET no-mark case."
+    }
+  ]
+}

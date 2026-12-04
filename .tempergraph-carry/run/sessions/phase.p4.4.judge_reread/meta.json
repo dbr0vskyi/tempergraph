@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p4.4.judge_reread",
+  "kind": "judge_reread",
+  "executor": "claude",
+  "alias": "medium",
+  "transcript": {
+    "engine": "/home/dbr0vskyi/projects/tempergraph/.tempergraph/runs/temperspec/m4b/sessions/phase.p4.4.judge_reread/raw.jsonl",
+    "native": null,
+    "native_kind": null
+  },
+  "started_at": "2026-12-04T05:00:22.076Z",
+  "ended_at": "2026-12-04T05:00:50.139Z",
+  "session_id": "fd38e8fc-23f8-4292-b9ac-0e19e95d652a",
+  "model": "claude-sonnet-5-5",
+  "pgid": 219025,
+  "cli_version": "2.1.332"
+}

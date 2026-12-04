@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: One finding is marked blocking. Finding 1, plugins/tempergraph/engine/tests/test_repeat_classes_live_issues.py:18: \"blocking: criterion 5 asks for a test that reclassifies the causes of the three live loop issues (#382, #383, #384) from records as the engine wrote them and shows which of their findings file. `old_records()` builds three invented units (`u1`, `u2`, `u3`), and no test or doc…",
+      "fix": "Return to the code step. Add a test or doc that reclassifies the real causes of #382, #383 and #384 and shows which of them file."
+    }
+  ]
+}

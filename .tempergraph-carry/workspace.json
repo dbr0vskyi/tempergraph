@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "dbr0vskyi/trunk",
-  "base_commit": null,
+  "branch": "tg/temperspec/m4b",
+  "base_commit": "16042fdcb25517c48e9b2983ccefce43b24cae35",
   "root_kind": "sibling"
 }

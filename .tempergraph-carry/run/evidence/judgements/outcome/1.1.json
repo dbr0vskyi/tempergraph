@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "outcome",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-spec-sync",
+      "evidence": "PARTIAL: FRC-B1 (line 36) and FRC-B19 (line 177) say class `fault` for trip_back and judge_blocked, while RPC-B1 adds repeat_class avoidable/polish/undecided. These are separate fields and compatible, but 'class' could be read two ways. FFD-B18 and SIL-B11 not read against FRC-B14 (line 139).",
+      "fix": "Add a clause to FRC-B1 or FRC-B19 that points to RPC-B1 for repeat_class."
+    }
+  ]
+}
