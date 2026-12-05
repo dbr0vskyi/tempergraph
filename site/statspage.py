@@ -93,6 +93,7 @@ def _check_group(group: Any, path: str) -> None:
         _get(part, f"{path}.{name}", "denominator", "int")
     friction = _get(group, path, "friction_events_per_run", "dict")
     _get(friction, f"{path}.friction_events_per_run", "events", "int")
+    _get(friction, f"{path}.friction_events_per_run", "kinds_summed", "list")
     for name in ("cost_usd", "running_time_s"):
         part = _get(group, path, name, "dict")
         _get(part, f"{path}.{name}", "measured", "int")
@@ -212,11 +213,24 @@ def _answers(group: dict[str, Any], big: bool) -> list[str]:
     return lines
 
 
+def _kind(kind: str) -> str:
+    """A friction kind of the file in the site's plain wording; a kind the page does not know is shown as the file has it."""
+    if kind == "retries":
+        return "retries"
+    if kind == "command_killed":
+        return "killed commands"
+    if kind.startswith("loops:"):
+        return f"loops in {kind[6:]}"
+    return kind
+
+
 def _friction(group: dict[str, Any], big: bool) -> list[str]:
     part = group["friction_events_per_run"]
     lines = [f'<p class="num">{part["events"]} <small>events in {group["runs"]} runs</small></p>']
     if big:
         lines.append(_per_run(part["per_run"], "friction events"))
+    kinds = ", ".join(_e(_kind(k)) for k in part["kinds_summed"])
+    lines.append(f'<p class="what">Kinds summed: {kinds or "none"}</p>')
     return lines
 
 

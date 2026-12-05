@@ -231,3 +231,12 @@ def test_the_finished_bar_says_how_it_differs_from_the_headline(make_data: Make,
     assert ('"Finished" counts every run whose last segment ended with the work done, including a run that had an '
             "operator's stop earlier.") in chart
     assert "The headline \"Finished without an operator's stop\" leaves those runs out, so it can be lower." in chart
+
+
+def test_the_friction_headline_names_the_kinds_the_file_sums(make_data: Make, make_group: Make) -> None:
+    # RSP-AC16: the kinds come from kinds_summed of the file, in plain words
+    data = with_causes(make_data, make_group)
+    data["groups"]["all_runs"]["friction_events_per_run"]["kinds_summed"] = ["command_killed", "loops:plan", "retries"]
+    block = text(part(statspage.render(data), r'(<article class="figure-block" aria-labelledby="fig-friction">.*?</article>)'))
+    assert "Kinds summed: killed commands, loops in plan, retries" in block
+    assert "Kinds summed: killed commands, loops in code, retries" in block  # the other group, from its own list
