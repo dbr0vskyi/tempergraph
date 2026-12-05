@@ -105,8 +105,13 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
     first_seen: set[tuple[str, int]] = set()
     last_gate: dict[str, dict[str, Any]] = {}
     last_check: dict[str, str] = {}
-    judged: dict[str, dict[str, Any]] = {}
-    gated: dict[str, dict[str, Any]] = {}
+    judged: dict[tuple[str, str], dict[str, Any]] = {}
+    gated: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def pair_key(unit: str, r: dict[str, Any]) -> tuple[str, str]:
+        item = r.get("item")
+        return unit, "" if item in (None, "", "none") else str(item)
+
     digests: dict[str, str] = {}
     for r in recs:
         kind = r.get("kind")
@@ -157,18 +162,19 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
         elif kind == "gate" and unit:
             last_gate[unit] = r
             t.gates.append(r)
-            j = judged.pop(unit, None)
+            j = judged.pop(pair_key(unit, r), None)
             if j is not None:
                 j["gate_verdict"] = r.get("verdict")
-                gated[unit] = j
+                gated[pair_key(unit, r)] = j
         elif kind == "pause" and unit:
-            j = gated.pop(unit, None)  # the pause of the gate that escalated the unit's last judgement (OBS-B19)
-            if j is not None and j.get("gate_verdict") == "ESCALATE":
+            # the pause that follows the gate record of the judgement, by unit and item, whatever the verdict (OBS-B19)
+            j = gated.pop(pair_key(unit, r), None)
+            if j is not None:
                 j["pause_reason"] = str(r.get("reason") or r.get("pause_kind") or "unknown")
         elif kind == "judgement" and unit:
             j = dict(r)
-            judged[unit] = j
-            gated.pop(unit, None)
+            judged[pair_key(unit, r)] = j
+            gated.pop(pair_key(unit, r), None)
             t.judgements.append(j)
         elif kind == "route":
             t.routes.append(r)
