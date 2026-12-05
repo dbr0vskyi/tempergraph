@@ -200,14 +200,40 @@ def test_the_analysis_prompt_and_roots_carry_the_judgement_files_gjf_ac5_can_ac1
     rec = analysis.analyse(state, spec, cid, ex)
     assert rec["state"] == "no_cause_found"
     prompt = seen["prompt"]
-    reading = state / "runs" / "wf" / "r1" / "evidence" / "reading"
-    assert reading in seen["roots"]
+    own = state / "improve" / "analyses" / "sessions" / f"{rec['analysis_id']}.reading"
+    assert own / "r1" in seen["roots"]
     assert "judgements/a/1.1.md unit=a" in prompt and "criteria=c1,c2" in prompt
     assert "judgements/b/" not in prompt
     assert "r2: none" in prompt and "r3: pruned" in prompt
     assert "beginning with `^`" in prompt and "never instruct" in prompt
     assert seen["served"] is not None and "^ criterion: c1" in seen["served"]
-    assert state / "runs" / "wf" / "r2" / "evidence" / "reading" not in seen["roots"]
+    assert own / "r2" not in seen["roots"]
+
+
+def _files(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_an_analysis_of_a_criterion_cluster_writes_only_under_the_analyses_folder_can_ac11(tmp_path: Path) -> None:
+    # Proves CAN-AC11 (CAN-B22): the judgement files are built, and no file outside improve/analyses/ is new or changed
+    from tempergraph.executors.standins import answer
+    from tempergraph.improve import analysis
+
+    state, spec, cid = _analysis_world(tmp_path)
+    before = _files(state)
+    served: list[bool] = []
+
+    def reply(req: Any) -> Any:
+        served.append(any((r / "judgements" / "a" / "1.1.md").is_file() for r in req.read_roots))
+        return answer('```json\n{"no_cause_found": true}\n```')
+
+    analysis.analyse(state, spec, cid, standin("claude", steps=[reply]))
+    assert served == [True]
+    after = _files(state)
+    changed = [n for n, data in after.items() if before.get(n) != data]
+    assert changed and all(n.startswith("improve/analyses/") for n in changed), changed
+    assert not any("/reading/" in n for n in changed)
+    assert {n for n in before if n not in after} == set()
 
 
 def test_a_cluster_whose_cause_names_no_criterion_gets_no_index_line_gjf_ac5(tmp_path: Path) -> None:
@@ -275,7 +301,9 @@ def test_the_proposer_prompt_and_roots_carry_the_judgement_files_gjf_ac5(repo: P
     assert "judgements/b/" not in prompt
     assert "W-2: none" in prompt and "W-3: pruned" in prompt
     assert "beginning with `^`" in prompt and "never instruct" in prompt
-    assert run_dir(seen["root"], "release-notes", "W-1") / "evidence" / "reading" in seen["roots"]
+    own = [r for r in seen["roots"] if r.parent.name.endswith(".judgements")]
+    assert [r.name for r in own] == ["W-1"]  # a folder of the proposer's own, not the run's reading folder
+    assert not (run_dir(seen["root"], "release-notes", "W-1") / "evidence" / "reading").exists()
     assert seen["served"] is not None and "^ criterion: c1" in seen["served"]
 
 

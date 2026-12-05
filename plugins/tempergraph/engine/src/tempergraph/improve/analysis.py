@@ -470,9 +470,10 @@ def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source
         src = Path(engine_source) if engine_source is not None else Path(__file__).resolve().parents[1]
     from tempergraph.improve.judgement_files import cluster_judgements
 
-    section, folders = cluster_judgements(root, wf, cl, runs)
-    prompt = build_prompt(cl, findings, runs, prp._observations_block(root, wf, cl), citable, section)
     aid = new_analysis_id()
+    # CAN-B22: the judgement files are written in the analysis's own session folder, never in a member run's
+    section, folders = cluster_judgements(root, wf, cl, runs, analyses_dir(root) / "sessions" / f"{aid}.reading")
+    prompt = build_prompt(cl, findings, runs, prp._observations_block(root, wf, cl), citable, section)
     roots = ((src,) if src is not None else ()) + tuple(folders)
     got = ask(executor=executor, prompt=prompt, package_dir=pkg, session_root=analyses_dir(root) / "sessions",
               analysis_id=aid, cap=cap, read_roots=roots)

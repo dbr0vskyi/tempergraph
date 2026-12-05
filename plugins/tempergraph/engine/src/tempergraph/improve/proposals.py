@@ -773,7 +773,9 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
 
     cause_folder = wt.parent / f"improve--{pid}.reading"  # beside the worktree, never inside the package
     offer = cause_offer(root, spec.name, cl, cause_folder)
-    judgements, judgement_folders = cluster_judgements(root, spec.name, cl, _member_runs(root, spec.name, cl))
+    files_folder = wt.parent / f"improve--{pid}.judgements"  # a folder of its own: no member run's folder is written
+    judgements, judgement_folders = cluster_judgements(root, spec.name, cl, _member_runs(root, spec.name, cl),
+                                                       files_folder)
     prompt = (PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl) + offer.section
               + judgements)
     roots = ((offer.folder,) if offer.folder is not None else ()) + tuple(judgement_folders)
@@ -785,6 +787,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         res = executor.run_step(req, EventSink())
     finally:
         shutil.rmtree(cause_folder, ignore_errors=True)
+        shutil.rmtree(files_folder, ignore_errors=True)
     spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
     git(["add", "-A"], wt)  # everything the session touched, so a write outside the package is seen
     patch = git(["diff", "--cached", "--relative", "--", "."], work_pkg)
