@@ -34,7 +34,6 @@
         "check": false,
         "judge": true
       },
-      "on_budget_spent": "stop",
       "sizing": {
         "model": "medium",
         "effort": "medium",
@@ -140,7 +139,6 @@
         "check": false,
         "judge": true
       },
-      "on_budget_spent": "stop",
       "sizing": {
         "model": "medium",
         "effort": "medium",

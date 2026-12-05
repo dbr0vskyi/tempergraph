@@ -26,7 +26,7 @@ from tempergraph.executors.registry import Registry
 from tempergraph.executors.standins import answer, standin
 from tempergraph.model.diagram import diagram_model, to_mermaid
 from tempergraph.package.loader import load_package
-from tempergraph.run.runner import RunSettings, start
+from tempergraph.run.runner import RunSettings, resume, start
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
@@ -216,10 +216,11 @@ class Stand:
     def __init__(self, *, gaps: int = 3, route: str = "discovery-only", covered: str = "no",
                  hold: dict[str, float] | None = None, no_line: dict[str, int] | None = None,
                  unmet: dict[str, int] | None = None, upstream: str | None = None, stop_plan_after: int = 99,
-                 size: dict[str, list[int]] | None = None) -> None:
+                 size: dict[str, list[int]] | None = None, owners: int = 0) -> None:
         self.inner = standin("claude")
         self.name = self.inner.name
         self.gaps, self.route, self.covered = gaps, route, covered
+        self.owners = owners  # how many of the first gap rows the triage note sorts `Owner decision`
         self.hold = hold or {}
         self.no_line = dict(no_line or {})  # item -> how many of its first sessions end with no findings line
         self.size = {k: list(v) for k, v in (size or {}).items()}  # item -> characters of its next findings, in order
@@ -315,9 +316,13 @@ class Stand:
     def _triage(self, work: Path) -> SessionResult:
         (work / "docs" / "tasks").mkdir(parents=True, exist_ok=True)
         # each row is sorted and the note lists no owner decision, so a run on the default `blocking` asks nothing
-        rows = "\n".join(f"- G{n} spec gap: subject {n}. Findable" for n in range(1, self.gaps + 1)) or "None"
+        decided = range(1, min(self.owners, self.gaps) + 1)
+        rows = "\n".join(f"- G{n} decision needed: subject {n}. Owner decision" if n in decided
+                         else f"- G{n} spec gap: subject {n}. Findable" for n in range(1, self.gaps + 1)) or "None"
+        owner = "\n".join(f"- G{n}: Which way for subject {n}?\n  - Options: a) left; b) right\n  - Default: a\n"
+                          f"  - If wrong: cost {n}" for n in decided) or "None"
         path = f"docs/tasks/{TASK}.triage.md"
-        (work / path).write_text(_note([], gaps=rows, owner="None"))
+        (work / path).write_text(_note([], gaps=rows, owner=owner))
         some = "some" if self.gaps else "none"
         return answer(f"Triaged.\nARTIFACT triage_note: {path}\nARTIFACT gaps: {some}\nARTIFACT route: {self.route}\n"
                       f"ARTIFACT covered: {self.covered}", session_id="s-triage")
@@ -684,6 +689,275 @@ def test_the_readme_names_the_reading_sessions_and_what_they_ask_of_the_engine()
     assert "map" in asks and "later template" in asks
 
 
+# -- a reading session that spent its retry budget pauses the run (PRL-B16, PRL-B17, PRL-B18) ----------------------
+
+
+def _registry(ex: Stand) -> Registry:
+    reg = Registry()
+    reg.register(ex)
+    return reg
+
+
+def _begin(tmp_path: Path, ex: Stand, *, conversation: str = "blocking", prepare: Any = ready,
+           files: dict[str, str] | None = None) -> tuple[Path, Any]:
+    """Start a run on the stand-in executor and keep its repository, so a later call can answer its pause."""
+    repo = _repo(tmp_path / "repo", files)
+    settings = RunSettings(sleep=lambda s: None, flags={"code_mode.arm": "single",
+                                                        "settings.conversation": conversation})
+    try:
+        return repo, start(_spec(prepare), TASK, {"request": "x"}, repo, _registry(ex), settings)
+    except Stop:
+        return repo, None
+
+
+def _answer(repo: Path, ex: Stand, decision: str, unit: str | None = None, *, prepare: Any = ready) -> Any:
+    """Answer the pending pause of `unit` (`read_gap.G2`, `read_component.tests`) with `decision`."""
+    try:
+        return resume(_spec(prepare), TASK, repo, _registry(ex), decision=decision,
+                      settings=RunSettings(sleep=lambda s: None, unit=unit))
+    except Stop:
+        return None
+
+
+def _gap_sessions(ex: Stand, kind: str = "step") -> list[str]:
+    return [str(s["item"]) for s in ex.sessions if (s["kind"], s["unit"]) == (kind, "read_gap")]
+
+
+def _spent(tmp_path: Path, *, conversation: str = "blocking", owners: int = 0, spent: int = 3) -> tuple[Path, Stand, Any]:
+    ex = Stand(gaps=3, no_line={"G2": spent}, owners=owners)
+    repo, out = _begin(tmp_path, ex, conversation=conversation)
+    return repo, ex, out
+
+
+def test_a_spent_reading_session_pauses_the_run_and_names_its_subject(tmp_path: Path) -> None:
+    # AC 1, AC 3, PRL-AC16 (PRL-B16)
+    repo, ex, out = _spent(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED, getattr(out, "message", None)
+    assert out.payload["kind"] == "budget" and out.payload["unit"] == "read_gap" and out.payload["item"] == "G2"
+    assert {"proceed", "retry", "stop"} <= set(json.dumps(out.payload).replace('"', " ").replace(",", " ").split())
+    assert "failed" in _said(json.dumps(out.payload)) or "finding" in _said(json.dumps(out.payload))  # why it failed
+    assert ex.count("step", "read_gap", "G2") == 3 and ex.count("step", "read_gap", "G1") == 1
+    assert ex.count("step", "read_gap", "G3") == 1
+    assert ex.count("step", "discovery") == 0  # no writing session before an answer
+
+
+def test_a_reading_session_that_passes_on_its_second_attempt_leaves_no_pause(tmp_path: Path) -> None:
+    # AC 1, AC 3, PRL-AC16 (PRL-B16)
+    repo, out = _begin(tmp_path, Stand(gaps=3, no_line={"G2": 1}))
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+
+
+def test_the_pause_holds_on_never_and_waits_for_a_person(tmp_path: Path) -> None:
+    # AC 1, AC 3, PRL-AC17 (PRL-B16)
+    repo, ex, out = _spent(tmp_path, conversation="never")
+    assert out is not None and out.exit_code is ExitCode.PAUSED, getattr(out, "message", None)
+    assert out.payload["kind"] == "budget" and out.payload["item"] == "G2"
+    before = len(ex.sessions)
+    assert ex.count("step", "discovery") == 0 and before == len(ex.sessions)  # nobody answered: nothing else started
+
+
+def test_a_spent_component_session_pauses_the_setup_step(tmp_path: Path) -> None:
+    # AC 1, AC 3, PRL-AC17 (PRL-B16)
+    ex = Stand(gaps=0, no_line={"tests": 3})
+    repo, out = _begin(tmp_path, ex, prepare=needed, files=REPOSITORY)
+    assert out is not None and out.exit_code is ExitCode.PAUSED, getattr(out, "message", None)
+    assert out.payload["kind"] == "budget" and out.payload["unit"] == "read_component"
+    assert out.payload["item"] == "tests"
+    assert ex.count("step", "read_component", "src") == 1 and ex.count("step", "setup") == 0
+
+
+def test_retry_runs_the_spent_session_alone_with_a_fresh_budget(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC18 (PRL-B16, PRL-B10)
+    repo, ex, out = _spent(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    steps, judges = ex.count("step", "read_gap"), ex.count("judge", "read_gap")
+    done = _answer(repo, ex, "retry", "read_gap.G2")
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    assert ex.count("step", "read_gap") == steps + 1 and ex.count("judge", "read_gap") == judges + 1
+    assert [ex.count("step", "read_gap", g) for g in ("G1", "G2", "G3")] == [1, 4, 1]
+    assert [ex.count("judge", "read_gap", g) for g in ("G1", "G3")] == [1, 1]
+    assert ex.count("step", "discovery") == 1
+
+
+def test_a_retry_that_fails_again_pauses_a_second_time_so_its_budget_was_fresh(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC18 (PRL-B16)
+    repo, ex, out = _spent(tmp_path, spent=6)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    again = _answer(repo, ex, "retry", "read_gap.G2")
+    assert again is not None and again.exit_code is ExitCode.PAUSED, getattr(again, "message", None)
+    assert again.payload["kind"] == "budget" and again.payload["item"] == "G2"
+    assert ex.count("step", "read_gap", "G2") == 6 and ex.count("step", "discovery") == 0  # three more, no more
+    assert [ex.count("step", "read_gap", g) for g in ("G1", "G3")] == [1, 1]
+
+
+def test_stop_ends_the_run_with_no_writing_session(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC18 (PRL-B16)
+    repo, ex, out = _spent(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    done = _answer(repo, ex, "stop", "read_gap.G2")
+    assert done is not None and done.exit_code is ExitCode.STOPPED, getattr(done, "message", None)
+    assert ex.count("step", "discovery") == 0
+    assert [ex.count("step", "read_gap", g) for g in ("G1", "G2", "G3")] == [1, 3, 1]
+
+
+def test_proceed_starts_the_writing_session_after_the_other_readings_and_not_before(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B10)
+    repo, ex, out = _spent(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED and ex.count("step", "discovery") == 0
+    done = _answer(repo, ex, "proceed", "read_gap.G2")
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    assert ex.count("step", "discovery") == 1
+    first = next(s for s in ex.sessions if (s["kind"], s["unit"]) == ("step", "discovery"))
+    others = [s for s in ex.sessions if s["unit"] == "read_gap" and s["item"] in ("G1", "G3")]
+    assert others and max(s["end"] for s in others) <= first["start"]
+    assert [ex.count("step", "read_gap", g) for g in ("G1", "G2", "G3")] == [1, 3, 1]  # nothing ran again
+
+
+def test_a_spent_reading_budget_is_a_pause_apart_from_the_owners_pause(tmp_path: Path) -> None:
+    # AC 1, AC 2, PRL-AC20 (PRL-B18)
+    ex = Stand(gaps=3, no_line={"G2": 3}, owners=2)
+    repo, out = _begin(tmp_path, ex, conversation="blocking")
+    assert out is not None and out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget"
+    assert ex.count("step", "discovery") == 0
+    second = _answer(repo, ex, "proceed", "read_gap.G2")
+    assert second is not None and second.exit_code is ExitCode.PAUSED, getattr(second, "message", None)
+    assert second.payload["kind"] == "input"  # the owner's one pause, once, after the reading pause
+    assert [q["name"] for q in second.payload["questions"]] == ["g1", "g2"]
+    assert ex.count("step", "discovery") == 0
+
+
+def test_a_note_with_no_owner_decision_has_no_second_pause_after_proceed(tmp_path: Path) -> None:
+    # AC 1, AC 2, PRL-AC20 (PRL-B18)
+    repo, ex, out = _spent(tmp_path, conversation="blocking", owners=0)
+    assert out is not None and out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget"
+    done = _answer(repo, ex, "proceed", "read_gap.G2")
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    assert ex.count("step", "discovery") == 1
+
+
+# -- the writing session is told which subject has no finding (PRL-B17) -----------------------------------------------
+
+
+def _unread(prompt: str, subject: str) -> list[str]:
+    """The lines of a brief led by `<subject>: ` that say it has no finding."""
+    return [ln for ln in prompt.splitlines() if ln.startswith(f"{subject}: ") and "no finding" in _said(ln)]
+
+
+def test_the_writing_session_of_discovery_is_told_which_gap_has_no_finding(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B10, PRL-B17)
+    repo, ex, out = _spent(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED and ex.count("step", "discovery") == 0
+    done = _answer(repo, ex, "proceed", "read_gap.G2")
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    (prompt,) = ex.prompts("discovery")
+    lines = prompt.splitlines()
+    assert "G1: finding of G1" in lines and "G3: finding of G3" in lines and "G2: finding of G2" not in lines
+    (said,) = [_said(ln) for ln in _unread(prompt, "G2")]
+    assert "no finding" in said and "yourself" in said
+    assert not _unread(prompt, "G1") and not _unread(prompt, "G3")
+
+
+def test_the_brief_holds_a_line_for_each_gap_with_no_finding_in_the_order_of_the_rows(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B17)
+    ex = Stand(gaps=3, no_line={"G1": 3, "G3": 3})
+    repo, out = _begin(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.PAUSED, getattr(out, "message", None)
+    held = _answer(repo, ex, "proceed", "read_gap.G1")
+    assert held is not None and held.exit_code is ExitCode.PAUSED  # the pause of G3 is still pending
+    assert ex.count("step", "discovery") == 0
+    done = _answer(repo, ex, "proceed", "read_gap.G3")
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    (prompt,) = ex.prompts("discovery")
+    lines = [ln for ln in prompt.splitlines() if re.match(r"G\d: ", ln)]
+    assert lines[0] == "G2: finding of G2"
+    assert [ln[:2] for ln in lines[1:]] == ["G1", "G3"] and all("no finding" in _said(ln) for ln in lines[1:])
+
+
+def test_the_writing_session_of_setup_is_told_which_folder_has_no_finding(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B17)
+    ex = Stand(gaps=0, no_line={"tests": 3})
+    repo, out = _begin(tmp_path, ex, prepare=needed, files=REPOSITORY)
+    assert out is not None and out.exit_code is ExitCode.PAUSED and ex.count("step", "setup") == 0
+    done = _answer(repo, ex, "proceed", "read_component.tests", prepare=needed)
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    (prompt,) = ex.prompts("setup")
+    assert "src: finding of src" in prompt.splitlines()
+    (said,) = [_said(ln) for ln in _unread(prompt, "tests")]
+    assert "no finding" in said and "yourself" in said and not _unread(prompt, "src")
+
+
+def test_a_brief_of_a_run_whose_sessions_all_ended_with_findings_names_no_missing_finding(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B17)
+    gaps = Stand(gaps=3)
+    out = _run(tmp_path / "gaps", gaps)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    (prompt,) = gaps.prompts("discovery")
+    assert not any(_unread(prompt, f"G{n}") for n in (1, 2, 3))
+    setup = Stand(gaps=0)
+    out = _run(tmp_path / "setup", setup, prepare=needed, files=REPOSITORY)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    (prompt,) = setup.prompts("setup")
+    assert not any(_unread(prompt, name) for name in ("src", "tests"))
+    none = Stand(gaps=1)  # no reading session ran
+    _run(tmp_path / "none", none)
+    (prompt,) = none.prompts("discovery")
+    assert "none" in _said(prompt) and "no reading session ran" in _said(prompt)
+    assert not _unread(prompt, "G1")
+
+
+def test_a_return_to_discovery_repeats_the_line_and_starts_no_reading_session(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B3, PRL-B17)
+    ex = Stand(gaps=3, route="discovery", upstream="plan", stop_plan_after=2, no_line={"G2": 3})
+    repo, out = _begin(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    _answer(repo, ex, "proceed", "read_gap.G2")
+    assert ex.count("step", "discovery") == 2
+    first, second = ex.prompts("discovery")
+    assert _unread(first, "G2") == _unread(second, "G2") and len(_unread(second, "G2")) == 1
+    assert ex.count("step", "read_gap") == 5  # three sessions of G2 and one of each other gap, and no more
+
+
+def _context(tmp_path: Path, note: str | None, listed: list[dict[str, str]] | None, found: dict[str, Any]) -> Any:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    artifacts: dict[str, Any] = {}
+    if note is not None:
+        (tmp_path / "note.md").write_text(note, encoding="utf-8")
+        artifacts["triage"] = {"triage_note": "note.md"}
+    if listed is not None:
+        (tmp_path / "components.json").write_text(json.dumps(listed), encoding="utf-8")
+        artifacts["list_components"] = {"component_list": "components.json"}
+    return SimpleNamespace(unit="x", workdir=tmp_path, request={}, artifacts=artifacts, values=found, settings={})
+
+
+def test_unread_gaps_lists_each_gap_with_no_finding_and_never_one_that_holds_text(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B17)
+    note = _note(["- G1 spec gap: first", "- G2 spec gap: second", "- G3 spec gap: third"])
+    ctx = _context(tmp_path / "a", note, None, {"read_gap": {"gap_finding[G1]": "found", "gap_finding[G3]": "found"}})
+    got = routing.unread_gaps(ctx)["gap_unread"]
+    assert [ln[:3] for ln in got.splitlines()] == ["G2:"] and "no finding" in _said(got) and "yourself" in _said(got)
+    two = _context(tmp_path / "b", note, None, {"read_gap": {"gap_finding[G2]": "found"}})
+    assert [ln[:3] for ln in routing.unread_gaps(two)["gap_unread"].splitlines()] == ["G1:", "G3:"]
+    full = _context(tmp_path / "c", note, None, {"read_gap": {f"gap_finding[G{n}]": "found" for n in (1, 2, 3)}})
+    assert routing.unread_gaps(full) == {"gap_unread": "none"}
+    empty = _context(tmp_path / "d", note, None, {"read_gap": {"gap_finding[G1]": "", "gap_finding[G2]": "x"}})
+    assert [ln[:3] for ln in routing.unread_gaps(empty)["gap_unread"].splitlines()] == ["G1:", "G3:"]
+    few = _context(tmp_path / "e", _note(["- G1 spec gap: only one"]), None, {})
+    assert routing.unread_gaps(few) == {"gap_unread": "none"}  # no reading session ran
+
+
+def test_unread_components_lists_each_folder_with_no_finding(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B17)
+    listed = [{"id": "src", "text": "src"}, {"id": "tests", "text": "tests"}]
+    ctx = _context(tmp_path / "a", None, listed, {"read_component": {"component_finding[src]": "found"}})
+    got = routing.unread_components(ctx)["component_unread"]
+    assert [ln[:6] for ln in got.splitlines()] == ["tests:"] and "no finding" in _said(got) and "yourself" in _said(got)
+    full = _context(tmp_path / "b", None, listed, {"read_component": {"component_finding[src]": "a",
+                                                                     "component_finding[tests]": "b"}})
+    assert routing.unread_components(full) == {"component_unread": "none"}
+    assert routing.unread_components(_context(tmp_path / "c", None, [], {})) == {"component_unread": "none"}
+    assert routing.unread_components(_context(tmp_path / "d", None, None, {})) == {"component_unread": "none"}
+
+
 # -- the records agree with the units -----------------------------------------------------------------------------
 
 
@@ -695,7 +969,8 @@ def _sizing(unit: str) -> dict[str, Any]:
 def _check_unit_records(name: str, produces: list[str], judged: bool) -> None:
     entry = _sizing(name)
     assert entry["kind"] == "map" and entry["produces"] == produces
-    assert entry["gate"] == {"check": False, "judge": True} and entry["on_budget_spent"] == "stop"
+    assert entry["gate"] == {"check": False, "judge": True} and entry.get("on_budget_spent") != "stop"
+    assert SPEC.units[name].gate.on_budget_spent == "ask"  # PRL-B16: a spent reading session asks a person
     step = SPEC.units[name].step
     judge = SPEC.units[name].gate.judge
     assert step is not None and judge is not None
@@ -710,6 +985,15 @@ def _check_unit_records(name: str, produces: list[str], judged: bool) -> None:
         assert not UNSEEN.search(c["text"] + " " + c.get("check_method", "")), c["id"]
 
 
+def _check_unread(step_name: str, key: str, template_key: str) -> None:
+    """The writing step declares one `before` script that produces the key of its subjects with no finding, and its
+    prompt holds the template key (PRL-B17)."""
+    step = SPEC.units[step_name].step
+    assert step is not None and len(step.before) == 1
+    assert set(step.before[0].produces) == {key}
+    assert template_key in _prompt(step_name)
+
+
 def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC13
     bp = bpm.read(ROOT / "blueprint.json")
     assert not isinstance(bp, list), bp
@@ -719,7 +1003,9 @@ def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC1
     assert flow["read_gap"] == {"map": {"over": "triage.triage_note"}}
     assert "read_gap" in flow["triage"]["route"] and "owner_questions" not in flow["triage"]["route"]
     assert "discovery" in flow["ask_route"]["route"] and "read_gap" in flow["discovery_short"]["route"]
-    assert _sizing("discovery")["reads"] == ["answers", "gap_finding", "triage_note"]  # sorted, as compare.py reads it
+    # sorted, as compare.py reads it; `gap_unread` is the line of each gap with no finding (PRL-B17)
+    assert _sizing("discovery")["reads"] == ["answers", "gap_finding", "gap_unread", "triage_note"]
+    _check_unread("discovery", "gap_unread", "{gap_unread}")
 
 
 def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
@@ -729,7 +1015,9 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     _check_unit_records("read_component", ["component_finding"], True)
     entry = json.loads((ROOT / "blueprint.json").read_text())
     units = {u["name"]: u for u in entry["units"]}
-    assert not units["read_component"].get("reads") and units["setup"]["reads"] == ["component_finding"]
+    assert not units["read_component"].get("reads")
+    assert units["setup"]["reads"] == ["component_finding", "component_unread"]
+    _check_unread("setup", "component_unread", "{component_unread}")
     assert units["list_components"]["kind"] == "script" and units["list_components"]["produces"] == ["component_list"]
     assert entry["flow"]["read_component"] == {"map": {"over": "list_components.component_list"}}
     assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]

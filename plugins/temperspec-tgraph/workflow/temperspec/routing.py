@@ -79,7 +79,13 @@ def gap_items(ctx: Any) -> list[dict[str, str]]:
     blocks or shapes the change and is routed to the code, the documents or a public source, with the id `G<n>` or
     `U<n>` and the row as its text, in the order of the rows. A later row with an id already seen is dropped. Fewer
     than two rows give no item, so no reading session starts (PRL-B2)."""
-    text = Path(ctx.artifact).read_text(encoding="utf-8", errors="replace")
+    items = _gap_rows(Path(ctx.artifact).read_text(encoding="utf-8", errors="replace"))
+    return [{"id": gid, "text": text} for gid, text in items.items()] if len(items) >= 2 else []
+
+
+def _gap_rows(text: str) -> dict[str, str]:
+    """Row id -> row text, in the order of the rows: each gap row of the triage note, then each open question that
+    blocks or shapes the change and is routed to the code, the documents or a public source."""
     items: dict[str, str] = {}
     for row in specfmt.gap_rows(text):
         number = re.search(r"G\d+", row)
@@ -87,7 +93,7 @@ def gap_items(ctx: Any) -> list[dict[str, str]]:
             items[number.group(0)] = row.strip()
     for question in specfmt.parse_triage(text).readable:
         items.setdefault(question.id, question.text)
-    return [{"id": gid, "text": text} for gid, text in items.items()] if len(items) >= 2 else []
+    return items
 
 
 @dataclass(frozen=True)
@@ -243,6 +249,48 @@ def _findings(ctx: Any) -> dict[str, str]:
             if m:
                 out.setdefault(m.group(1), str(value))
     return out
+
+
+UNREAD_LINE = "{id}: no finding. No attempt of its reading session left one, so read it yourself."
+
+
+def _unread(ctx: Any, ids: list[str], unit: str, key: str) -> str:
+    """One line for each id of `ids`, in order, whose reading session of `unit` left no text under `<key>[<id>]`, or
+    `none`. A key that holds an empty text is a missing finding (PRL-B17)."""
+    held: set[str] = set()
+    for channel in (getattr(ctx, "values", None) or {}, getattr(ctx, "artifacts", None) or {}):
+        for name, value in ((channel.get(unit) or {}) if isinstance(channel, dict) else {}).items():
+            found = re.fullmatch(rf"{re.escape(key)}\[(.+)\]", str(name))
+            if found and str(value).strip():
+                held.add(found.group(1))
+    lines = [UNREAD_LINE.format(id=item) for item in ids if item not in held]
+    return "\n".join(lines) if lines else "none"
+
+
+def unread_gaps(ctx: Any) -> dict[str, str]:
+    """The `before` script of `discovery`: a line, led by its id, for each gap or open question whose reading session
+    left no finding (a person answered `proceed` at its pause), or `none`. The rows are those `gap_items` reads, and
+    fewer than two give `none`, as no reading session ran (PRL-B2, PRL-B17). It writes no file."""
+    pointer = ((getattr(ctx, "artifacts", None) or {}).get("triage") or {}).get("triage_note")
+    try:
+        text = (Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return {"gap_unread": "none"}
+    rows = _gap_rows(text)
+    ids = list(rows) if len(rows) >= 2 else []
+    return {"gap_unread": _unread(ctx, ids, "read_gap", "gap_finding")}
+
+
+def unread_components(ctx: Any) -> dict[str, str]:
+    """The `before` script of `setup`: a line, led by its id, for each component folder whose reading session left no
+    finding, or `none`; an unreadable list gives `none` (PRL-B17). It writes no file."""
+    pointer = ((getattr(ctx, "artifacts", None) or {}).get("list_components") or {}).get("component_list")
+    try:
+        listed = json.loads((Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8"))
+        ids = [str(entry["id"]) for entry in listed]
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"component_unread": "none"}
+    return {"component_unread": _unread(ctx, ids, "read_component", "component_finding")}
 
 
 def owner_questions(ctx: Any) -> dict[str, str]:

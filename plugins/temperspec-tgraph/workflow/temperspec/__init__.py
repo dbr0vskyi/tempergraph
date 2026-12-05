@@ -211,7 +211,7 @@ def workflow() -> Any:
                     prompt=text("prompts/read_component.md"), summary="Read one component folder; report findings",
                     **_sized("read_component"), tools=READ, timeout_s=1200,
                     produces={"component_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
-                    gate=Gate(judge=_judge("read_component", []), on_budget_spent="stop"))),
+                    gate=Gate(judge=_judge("read_component", []), on_budget_spent="ask"))),
             "setup": Step(
                 prompt=text("prompts/setup.md"), summary="Write the overview spec and one spec per component",
                 **_sized("setup"), tools=[*READ, "edit", "write"], timeout_s=3600,
@@ -241,7 +241,7 @@ def workflow() -> Any:
                     prompt=text("prompts/read_gap.md"), summary="Read one gap's documents and code; report findings",
                     **_sized("read_gap"), tools=[*READ, "web_search", "web_fetch"], timeout_s=1200,
                     produces={"gap_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
-                    gate=Gate(judge=_judge("read_gap", ["triage_note"]), on_budget_spent="stop"))),
+                    gate=Gate(judge=_judge("read_gap", ["triage_note"]), on_budget_spent="ask"))),
             # OWQ-B1, OWQ-B2: a run that goes to the full discovery lists what the owner is asked once its reading
             # sessions have ended; a run whose list holds a question pauses once, before the writing session, and
             # takes the defaults at its deadline.
