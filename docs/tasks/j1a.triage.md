@@ -21,7 +21,7 @@
   - A1: the commit a judge graded is recoverable from the run log (session start commit and unit commit). If wrong: criterion 1 cannot build for some visits and the verb must say so; a run-log field may have to be added, widening the change.
   - A2: the line comparison of criterion 3 is a floor against verbatim copies after trimming, with a minimum line length, not a proof of neutrality. If wrong: the refusal rule is stated differently and the spec text changes.
   - A3: the `reach` declaration lives in `case.json` outside the fixture digest, as the task's proposed design says. If wrong: declaring it would make a case stale, contradicting criterion 4.
-  - A4: the task's "Proposed design" is not binding; verb names are discovery's to choose.
+  - A4: the task's "Proposed design" is not binding; verb names are discovery's to choose. If wrong: a name the task fixes is changed late, and specs, skill text and tests are renamed.
   - A5: the decision record `judge-robustness-by-metamorphic-variants` (header status `proposed`) is read as standing; no criterion contradicts it. If wrong: a conflict decision would be needed.
 
 ## Existing documents
