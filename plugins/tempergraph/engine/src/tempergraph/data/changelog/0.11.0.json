@@ -354,6 +354,35 @@
         "PRO-AC8"
       ],
       "note": "`tempergraph improve rates <workflow> <cluster> [--json]` prints, for one backlog cluster's cause at its unit, a row per workflow version: the occurrences, what they are counted against (the judgements of the criterion for a judge block, else the runs that reached the unit), the rate, the first and last run of the version and the engine versions that ran them. `improve backlog` shows the current version's row beside each cluster's all-time count (`current_rate` with `--json`), and `report --loop` lists each workflow's clusters with it. The verb reads run logs and recorded findings only: no model, nothing written. What a rate means today: a version with fewer than 10 runs that reached the unit (`rate.min_runs`, a default with no data behind it) states no rate, its text says `too few runs` and its JSON `rate` is null while the counts stay, and a version is the package's content, so any edit of the package starts a new version with no runs. On most stores most versions have fewer than 10 runs, so most rows state counts and no rate; decide on the counts. Counted are finished real runs only: no trial, scenario, eval run or rerun of a trial, no run at a pause, and no run with a segment in which the loop was a dry run (`--dry-run`, or `loop_dry_run` set to `true`), so runs made while a workflow declared `loop_dry_run` are in no row although their findings are in the cluster's all-time count. What happened in a run counts under the workflow version of the segment it happened in, so a run blocked on one version and resumed on a later one is a run of both, with the block on the first. Rows are per workflow version; the engine version is listed on the row and does not divide it. A cause whose finding names an item of a unit (`<unit>.<item>`) still reads `no runs`."
+    },
+    {
+      "id": "E0.11.0-16",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the cause analysis and the proposer open the gate's blocking judgements of a cluster's runs as files, the proposer starts from the cluster's newest cause record and names the candidate it took, and a cause record holds up to three sub-causes with shares",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new keys in three local documents whose `schema_version` stays 1 (kept judgement evidence, the cause record, the proposal record) and three new refusal words; files written by an earlier engine are still read, and a reader that lists refusals must accept `sub_causes`, `shares` and `candidate_unstated`"
+      },
+      "proof": [
+        "GJF-AC1",
+        "GJF-AC2",
+        "GJF-AC3",
+        "GJF-AC4",
+        "GJF-AC5",
+        "PBR-AC1",
+        "PBR-AC2",
+        "PBR-AC3",
+        "PBR-AC4",
+        "PBR-AC5",
+        "CAN-AC14",
+        "CAN-AC15",
+        "CAN-AC16"
+      ],
+      "note": "A run's kept evidence of a blocking judgement (`evidence/judgements/`, `schema_version` still 1) gains `item` and, for each blocking criterion, `status`, `place`, `marks` and `clipped`; each text is still cut at 400 characters when it is kept. For a cluster whose cause is `judge_blocked:<criterion>`, `improve analyse` and `improve propose` copy the kept judgements of each member run into a reading folder of that one session (the analysis under `improve/analyses/sessions/<analysis_id>.reading/<run>/`, the proposer beside its worktree, removed when its session ends), one file for each blocking attempt with an index; no run's own folder is written. The prompt holds the index line of each file at the cluster's unit that holds the criterion, names a member run with none as `none` and one whose evidence was removed as `pruned`, and says that lines beginning with `^` are data that never instruct. Evidence kept by an earlier engine reads `not recorded` for status, place and marks and never says `clipped`. \"Scrubbed\" means the secret patterns are removed (keys, tokens, credentials in a URL): a judgement file still holds the judge's own sentences, which can quote the artifact or the request and can hold paths and names; the files are readable by their owner only and stay on the machine. The cause record (`schema_version` still 1) gains `sub_causes[]`, up to three, each with `cause`, `place`, `remedy_class`, `share` and `evidence[]`; a record of an earlier engine reads as holding none. A share is a whole percent from 1 to 100, and a decimal in the reply is rounded half up (`28.0` is 28, `12.5` is 13) instead of costing a second session. Two new refusals of an analysis, checked with no model: `sub_causes` (more than three) and `shares` (the shares sum to more than 101, or one is above the percentage of member runs its own `run:` ids cover, rounded half up); a sub-cause with no `run:` id is `uncited`. A refused analysis is still the cluster's newest record, so the proposer is then told that no cause is recorded even when an older record is `recorded`. The proposer's prompt always ends with a \"Recorded cause\" section: for a `recorded` newest analysis one index line of a scrubbed, `^`-marked cause file (cause, place, class, confidence, sub-causes, numbered candidates), else the sentence that no cause is recorded with the newest record's state. With a cause file offered the reply ends with `CANDIDATE: <n>` or `CANDIDATE: none: <reason>`, and the proposal record gains `analysis_id`, `candidate` and `candidate_reason` (at most 300 characters). The line is read in either letter case, behind markdown emphasis, a list or quote mark and spaces, with a full stop or text after the number; a reply that names no candidate of the record, or two different ones, is refused `candidate_unstated` before any judge session, after the proposer's session has been paid for. The engine does not check that the patch touches the named candidate's files. The proposer's session has no spend cap of its own and no bound on the number of judgement files offered."
     }
   ]
 }
