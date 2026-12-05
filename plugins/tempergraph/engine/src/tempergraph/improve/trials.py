@@ -471,11 +471,13 @@ def result_text(t: Mapping[str, Any]) -> str:
     return place_line("\n".join(rows))  # LIT-B1: the marker stays first (CONTRIBUTING.md 5.1), the line is second
 
 
-def comment_result(root: Path, trial: Mapping[str, Any], host: Any, *, autonomy: str) -> list[dict[str, Any]]:
+def comment_result(root: Path, trial: Mapping[str, Any], host: Any, *, autonomy: str, thread: str = "",
+                   rows: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     """PRP-B25: one `result` comment on each issue of the trialled proposal's cluster, in any decision, at autonomy
     `file` or above; none at `record`. A host that cannot be reached leaves the comment in the outbox (SIL-B19) and the
-    trial record untouched."""
-    from tempergraph.improve import filing
+    trial record untouched. Each comment is a report (LFS-B16): it leaves a row in the ledger of reports, `sent` or
+    `waiting`, and the rows are added to `rows` when given; a ledger that cannot be written changes nothing sent."""
+    from tempergraph.improve import filing, reports
     from tempergraph.improve import proposals as prp
     from tempergraph.improve.codehost import CodeHostError
 
@@ -488,12 +490,20 @@ def comment_result(root: Path, trial: Mapping[str, Any], host: Any, *, autonomy:
     text = result_text(trial)
     out: list[dict[str, Any]] = []
     for ref in dict.fromkeys(r for r in map(prp.issue_ref, (rec.get("cluster") or {}).get("issues") or []) if r):
-        p = {"op": "comment", "repo": ref[0], "number": ref[1], "body": text, "fingerprint": None}
+        p = {"op": "comment", "repo": ref[0], "number": ref[1], "body": text,
+             "fingerprint": reports.result_fingerprint(trial.get("trial_id"), ref[0], ref[1]),
+             "report": reports.RESULT, "cause": reports.RESULT_CAUSE}  # the listing names its kind while it waits
         try:
             out.append({"op": "commented", "url": filing._deliver(host, p), "repo": ref[0], "number": ref[1]})
         except CodeHostError:
             filing.Outbox.at(root).add(p)
             out.append({"op": "queued", "repo": ref[0], "number": ref[1]})
+    try:  # LFS-B16: after the sends, in a guard of its own
+        made = reports.record_results(root, out, datetime.now(UTC), trial_id=trial.get("trial_id"), thread=thread)
+    except Exception:  # noqa: BLE001 - best effort
+        made = []
+    if rows is not None:
+        rows += made
     return out
 
 

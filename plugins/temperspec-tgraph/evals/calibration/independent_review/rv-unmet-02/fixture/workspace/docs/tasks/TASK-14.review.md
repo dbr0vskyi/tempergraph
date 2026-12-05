@@ -1,0 +1,8 @@
+# Review: TASK-14
+
+## Findings
+
+1. `src/remindly/sending.py:16` blocking: the dry run leaves `match_open_note` early, record and note draft in hand, and only further down come the look at closed accounts and the silence rule. A real send works the other way round: a customer whose latest reminder was dismissed fewer than `quiet_days` ago is silenced first, and no early match is ever sought. So take a silenced customer with exactly one open note that matches. The dry run writes a `would_attach` record plus a draft for them; the real send sends nothing. Criterion 2 forbids both the draft and the difference. The silence rule has a test for the create path and none for this one.
+2. `src/remindly/sending.py:21` not blocking: if the list of open reminders cannot be read on two attempts, the real send does not call `read_closed` at all, which means no silence rule and no follow-up link. The dry run keeps both. A draft may then be absent, or contain a link, although the send would behave otherwise. The combination is untested.
+3. `docs/specs/dry-run-drafts.spec.md:17` not blocking: two ways a draft may differ from a send are admitted in this open question: attaching to a closed duplicate, and the note limit of the day. Findings 1 and 2 describe two more that are missing here, which leaves the byte-for-byte promise broader than the code.
+4. `src/remindly/drafts.py:6` not blocking: `next_draft_number` looks for the lowest unused number, and the file is written later. Should two senders work on one account in the same moment, both can settle on one number and the later write wins. Rare, but neither a lock nor an exclusive create guards against it.

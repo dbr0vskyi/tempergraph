@@ -156,7 +156,7 @@ def test_lfs_ac9_the_create_draft_begins_with_the_line_and_holds_the_machine_lab
     # LFS-AC9, LIT-B1
     res = dry(causes(1), Recorder(clock=lambda: NOW), tmp_path)
     d = draft_of(tmp_path, res[0])
-    assert d["body"].splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+    assert d["body"].splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
     assert "machine-filed" in d["labels"]
 
 

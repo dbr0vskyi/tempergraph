@@ -18,9 +18,9 @@ def add_parsers(sub: Any) -> None:
     lg = sub.add_parser("logs", help="one log of a run from the local store")
     lg.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     lg.add_argument("--session", metavar="KEY", help="a session key, or <unit>[.<attempt>] with --kind check")
-    lg.add_argument("--kind", choices=("run", "raw", "activity", "stderr", "check", "hook", "engine"),
-                    help="which log to print: run, raw, activity, stderr, check, hook or engine; with "
-                         "none, the list of log files")
+    lg.add_argument("--kind", choices=("run", "raw", "activity", "stderr", "check", "hook", "process", "engine"),
+                    help="which log to print: run, raw, activity, stderr, check, hook, process (what a detached "
+                         "run's process wrote) or engine; with none, the list of log files")
     lg.add_argument("--follow", action="store_true", help="keep printing new lines until the run ends")
     lg.add_argument("--json", action="store_true", help="the file list as JSON (with no --kind)")
     lg.add_argument("--timeout", type=float, help=argparse.SUPPRESS)
@@ -232,7 +232,7 @@ def _loop_report(env: Any, a: argparse.Namespace, since: Any) -> int:
         except Exception:  # noqa: BLE001 - a gate that cannot be graded is left out of coverage
             return []
 
-    doc = lr.report(root, names, since, coverage)
+    doc = lr.report(root, names, since, coverage, specs)
     if a.json:
         _emit(env, doc)
     else:

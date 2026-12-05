@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-12.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "plan",
+      "message": "a blocking finding goes back to the `plan` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `plan` step:\n1. `src/mailroom/pilot.py:6` pilot mode has its own send: `post_outcome` writes an outcome note to every list of a group, lists of other accounts included, and parks the note in the queue if the mail host says no. The change never reaches this path. Nothing lands in the ledger, the summary stays silent about it and no notice is printed, yet criterion 1 speaks of every send. A reader of the ledger cannot learn that these notes went out."
+}

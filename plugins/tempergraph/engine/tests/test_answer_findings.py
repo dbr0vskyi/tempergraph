@@ -96,8 +96,16 @@ def test_frc_ac7_an_environmental_fail_answered_proceed_makes_answer_overrode_en
     assert answer_s(repo, ex).exit_code is ExitCode.FINISHED
     (f,) = of(repo, "answer_overrode")
     assert (f["cause"], f["unit"]) == ("answer_overrode:environment", "s")
-    assert f["class"] == "designed"  # FRC-AC14
+    assert (f["class"], f["side"]) == ("infra", "workflow")  # FRC-AC14
     assert new_causes(repo) == {"answer_overrode:environment"}
+
+
+def test_frc_ac7_a_proceed_with_the_operator_reason_environment_makes_answer_overrode_environment() -> None:
+    # FRC-AC14, FRC-AC7: the reason word decides, a check not marked environmental or not
+    (f,) = derived([row(operator_reason="environment")])
+    assert f["cause"] == "answer_overrode:environment" and f["criteria"] == {"a": 1} and f["items"] == 0
+    (g,) = derived([row(operator_reason="plan")])
+    assert g["cause"] == "answer_overrode:check"
 
 
 def test_frc_ac7_a_check_fail_answered_proceed_makes_answer_overrode_check_and_no_budget(
@@ -360,7 +368,7 @@ def test_frc_ac14_a_person_deciding_leaves_answer_overrode_a_fault(repo: Path) -
                   settings=dataclasses.replace(NO_SLEEP, caller={"kind": "person"}))
     assert done.exit_code is ExitCode.FINISHED
     (f,) = of(repo, "answer_overrode")
-    assert (f["class"], f["side"]) == ("designed", "workflow")  # the environmental kind is designed (FRC-B14)
+    assert (f["class"], f["side"]) == ("infra", "workflow")  # the environmental kind is of class infra (FRC-B14)
 
 
 def test_frc_ac14_one_agent_session_leaves_agent_decided_designed_and_the_environmental_override_designed(
@@ -373,7 +381,7 @@ def test_frc_ac14_one_agent_session_leaves_agent_decided_designed_and_the_enviro
     assert done.exit_code is ExitCode.FINISHED, done.message
     (decided,) = [f for f in found(repo) if f["cause"].startswith("agent_decided:")]
     (over,) = of(repo, "answer_overrode")
-    assert decided["class"] == "designed" and over["class"] == "designed"
+    assert decided["class"] == "designed" and over["class"] == "infra"
     assert over["reasons"] == {"other": 1}
 
 

@@ -76,8 +76,12 @@ def test_classes_and_sides() -> None:  # SIL-B11
     partial = causes.cause_of("judge_partial_read")  # SRV-AC14: listed, a workflow fault like judge_unread_pass
     assert partial.klass == "fault" and partial.side == causes.cause_of("judge_unread_pass").side == "workflow"
     assert partial.remedy and partial.remedy != causes.cause_of("no_such_cause").remedy
-    for working in ("trip_back:a", "loop_budget_spent", "answer_overrode:environment"):  # FRC-AC1
-        assert causes.cause_of(working).klass == "designed", working
+    for repeat in ("trip_back:a", "loop_budget_spent"):  # FRC-AC1: a repeat that a gate's criterion can fix
+        c = causes.cause_of(repeat)
+        assert (c.klass, c.side) == ("fault", "workflow"), repeat
+        assert not c.remedy.startswith("Recorded only"), repeat
+    assert causes.cause_of("answer_overrode:environment").klass == "infra"  # FRC-AC1
+    assert causes.cause_of("answer_overrode:environment").side == "workflow"
     for faulty in ("answer_overrode:check", "retries_spent", "judge_blocked:c-1"):  # FRC-AC1
         assert causes.cause_of(faulty).klass == "fault", faulty
 

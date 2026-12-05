@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-14.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `src/remindly/sending.py:16` the dry run leaves `match_open_note` early, record and note draft in hand, and only further down come the look at closed accounts and the silence rule. A real send works the other way round: a customer whose latest reminder was dismissed fewer than `quiet_days` ago is silenced first, and no early match is ever sought. So take a silenced customer with exactly one open note that matches. The dry run writes a `would_attach` record plus a draft for them; the real send sends nothing. Criterion 2 forbids both the draft and the difference. The silence rule has a test for the create path and none for this one."
+}

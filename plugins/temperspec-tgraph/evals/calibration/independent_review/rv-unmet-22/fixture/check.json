@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-53.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `tests/test_repeat_live.py:6` criterion 5 names three live tickets (71, 72, 73) and wants their causes reclassified in a test, from the records the tool actually wrote. `test_three_recorded_causes_are_reclassified` is the nearest thing, and its helper invents three stages from scratch. The numbers 71 to 73 occur nowhere in the change, and neither do the causes reported in those tickets. Whether the new classes would have stopped these tickets from being opened is left undemonstrated, as is the class each would receive."
+}

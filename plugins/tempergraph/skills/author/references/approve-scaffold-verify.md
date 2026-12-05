@@ -21,13 +21,13 @@ On the yes, run `tempergraph author approve <id> 7`.
 | 1 Load and validate | Show each finding and fix the package. A criteria lint error means the outcome needs the guidance ladder again |
 | 2 Blueprint comparison | Each difference says what moved. Fix the workflow, or change the blueprint with the person's yes and record the accepted difference as a decision |
 | 3 Literals | A ticket id, URL, e-mail, path or a run of words from one case. Generalise it, or record a decision with its `literal_digest` |
-| 4 Generated tests | Fix the package: a check fixture, a summary, a start example |
+| 4 Generated tests | Fix the package: a check fixture, a summary, a start example. A diagram that no longer matches does not fail here: rung 10 renews it |
 | 5 Coverage and trust | A final criterion uncovered, or a blocker nobody verifies, with no decision. Add a check with fixtures, a sign-off, or record the decision |
 | 6 Audit | Fix each error. Show each warning with its remedy, for the person to fix or ignore with a reason |
 | 7 Register | Show the refusal and follow it |
 | 8 Judge seeds | Each judged criterion's two seeds, graded twice. A flip or a wrong grade names the criterion: go back to the guidance ladder for its text or scale. A missing seed: ask for one example of each |
 | 9 First trial | One run of a case from `evals/cases.json`. A pause goes back to the person through the run driver |
-| 10 Stamp | Written when every rung passed |
+| 10 Stamp and diagram | Written when every rung passed; a diagram that no longer matches is renewed here, not tested at rung 4 |
 
 Rungs 8 and 9 spend. Before `--judge-seeds`, say how many judge sessions the seeds need (two per seed). Before `--trial --case <id>`, say that each step attempt is two sessions plus the outcome judge, and give the cap (`--cap`, $5 by default). Pass the flag only after the person's yes.
 

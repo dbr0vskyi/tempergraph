@@ -521,8 +521,9 @@ class _Validator:
                 self.warn("criterion-no-check-method", name, f"criterion {c.id or c.text[:30]!r} has no check method")
 
     def _map(self, name: str, u: UnitSpec) -> None:
-        """MAP-B11 and the limits of MAP-B7: the mode, `concurrency` of a concurrent map, and a concurrent map whose
-        step writes in a workflow that has no worktrees."""
+        """MAP-B11 and the limits of MAP-B7: the mode, `concurrency` of a concurrent map, a concurrent map whose
+        step writes in a workflow that has no worktrees, and back targets, which only a sequential map's gate takes
+        (`on_fail: back` stays refused on every map)."""
         m = u.map
         s = self.spec
         if m is None:
@@ -543,9 +544,9 @@ class _Validator:
             self.err("map-invalid", name, "`max_items` must be an integer from 1 to 50")
         if u.gate.on_fail == "back":
             self.err("back-on-map", name, "a map's gate takes no `on_fail: back` (MAP-B11)")
-        if u.gate.back_targets:
-            self.err("map-back-target", name, "a map's gate takes no back targets: a defect across items is found "
-                                              "at the join (MAP-B11)")
+        if u.gate.back_targets and m.mode == "concurrent":
+            self.err("map-back-target", name, "a concurrent map's gate takes no back targets: its items run at the "
+                                              "same time, so a defect across items is found at the join (MAP-B11)")
         if u.route is not None or u.switch is not None:
             self.err("map-invalid", name, "a map takes no route")
         src, key = m.items_from
@@ -872,6 +873,9 @@ class _Validator:
             if isinstance(kind, ValueKind):
                 if kind.choices is not None and kind.pattern is not None:
                     self.err("value-choices-and-pattern", unit, f"value {key!r} sets both `choices` and `pattern`")
+                if kind.overflow not in ("fail", "keep"):
+                    self.err("value-overflow-invalid", unit,
+                             f"value {key!r} has overflow {kind.overflow!r}; use `fail` or `keep`")
                 if kind.pattern is not None:
                     try:
                         re.compile(kind.pattern)

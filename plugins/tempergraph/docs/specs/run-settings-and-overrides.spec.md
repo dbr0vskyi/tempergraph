@@ -2,22 +2,25 @@
 
 ## Purpose
 
-Every value that decides how much a run may spend, how long it may take, how often it may repeat, which executor and model do the work, and which workflow-declared switch is taken is a run setting: a key in one engine catalog, set at a scope (the run, all steps, all judges, one unit, one judge, one council member, chair or contest slot, one script) on one of fixed layers, from a flag to a machine default. The engine resolves every key alike, validates every override before spend, snapshots the result on the thread, reapplies it on resume, and records each value with its source ([ADR `one-catalog-of-run-settings-over-fixed-layers`](../adr/one-catalog-of-run-settings-over-fixed-layers.adr.md), [ADR `threads-snapshot-settings-and-reapply-them-on-resume`](../adr/threads-snapshot-settings-and-reapply-them-on-resume.adr.md), [research `config-overrides-and-reruns-gaps`](../research/config-overrides-and-reruns-gaps.rsrch.md)). What verifies the work is not a setting: criteria, checks, the presence of a judge, the judge's independence, flow targets, back targets and prompts cannot be overridden ([ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md)). Declared tools are the one part of a step a person may widen for a run, by a recorded tool grant, instead of editing the package ([ADR `a-person-may-grant-a-step-tools-for-a-run`](../adr/a-person-may-grant-a-step-tools-for-a-run.adr.md)). The model and timeout orders of [CON](contracts.spec.md) and [BUD](budgets-and-failures.spec.md) are instances of this spec's order. Operators, the CLI ([ROP](run-options.spec.md)), reruns ([RRN](reruns-and-feedback.spec.md)), orchestration, schedules and the improvement loop depend on it; design notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+Every value that decides how much a run may spend, how long it may take, how often it may repeat, which executor and model do the work, and which workflow-declared switch is taken is a run setting: a key in one engine catalog, set at a scope (the run, all steps, all judges, one unit, one judge, one council member, chair or contest slot, one script) on one of fixed layers, from a flag to a machine default. The engine resolves every key alike, validates every override before spend, snapshots the result on the thread, reapplies it on resume, and records each value with its source ([ADR `one-catalog-of-run-settings-over-fixed-layers`](../adr/one-catalog-of-run-settings-over-fixed-layers.adr.md), [ADR `threads-snapshot-settings-and-reapply-them-on-resume`](../adr/threads-snapshot-settings-and-reapply-them-on-resume.adr.md), [research `config-overrides-and-reruns-gaps`](../research/config-overrides-and-reruns-gaps.rsrch.md)). What verifies the work is not a setting: criteria, checks, the presence of a judge, the judge's independence, flow targets, back targets and prompts cannot be overridden ([ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md)). Declared tools are the one part of a step a person may widen for a run, by a recorded tool grant, instead of editing the package ([ADR `a-person-may-grant-a-step-tools-for-a-run`](../adr/a-person-may-grant-a-step-tools-for-a-run.adr.md)). The model and timeout orders of [CON](contracts.spec.md) and [BUD](budgets-and-failures.spec.md) are instances of this spec's order. Operators, the CLI ([ROP](run-options.spec.md)), reruns ([RRN](reruns-and-feedback.spec.md)), orchestration, schedules and the improvement loop depend on it; design notes: [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
 ## Depends on
 
-- `contest-unit.spec.md`: contest slots (CTS)
-- `council-unit.spec.md`: council members and chair (CNL)
-- `gate-and-human.spec.md`: the class of a refused tool in a pause (HUM-B24, HUM-B25)
-- `map-unit.spec.md`: map items (MAP)
-- `run-options.spec.md`: the options that are flags only (ROP)
-- `script-units-and-hybrid-steps.spec.md`: a hybrid step's scripts (SCR)
+- `contest-unit.spec.md`: slots (CTS)
+- `council-unit.spec.md`: members and chair (CNL)
+- `executor-interface.spec.md`: no environment layer (EXI)
+- `gate-and-human.spec.md`: a refused tool's class (HUM-B24, HUM-B25)
+- `map-unit.spec.md`: items (MAP)
+- `measured-switches.spec.md`: arms (SWM)
+- `run-options.spec.md`: flag-only options (ROP)
+- `schedules.spec.md`: schedule options (SCH)
+- `script-units-and-hybrid-steps.spec.md`: hybrid scripts (SCR)
 
 ## Does not own
 
 - The run key `loop_dry_run`, its values and its default: `loop-filing-state.spec.md`
 - The run key `loop_issue_cap`, its range and its default: `loop-issue-cap.spec.md`
-- The class and the fields of a refused tool in a pause: `gate-and-human.spec.md`
+- A refused tool's class and fields in a pause: `gate-and-human.spec.md`
 
 ## Behaviours
 
@@ -59,7 +62,7 @@ WHEN worktree settings are resolved THE catalog SHALL hold at scope `run` `workt
 
 ### RST-B22 Layers
 
-WHEN a key is resolved THE engine SHALL resolve layer-major, the highest layer that sets the key at any scope matching the session winning and the narrowest matching scope winning inside it, over the ranks `flag` (`--set <key>=<value>` and the named flags on `run`, `resume` or `rerun`, an orchestration node's `options`, a batch's shared options and a schedule's `options` arriving here recorded with `via` `cli`, `orchestration`, `batch`, `schedule` ([SCH](schedules.spec.md)) or `rerun`), `profile` (`--profile <name>`, repeatable, a later profile winning per key), `project:overrides` and `user:overrides` (the state root's and home folder's `settings.json` `overrides` entries matching the workflow), `arm:<switch>.<arm>` (an arm's `model`, `timeout_s`, `idle_s` and `effort` for the units it names while in force, [SWM](measured-switches.spec.md)), `workflow:unit` (the unit's own field), `workflow:default` (`default_executor`, `model_profile`, `run_cost_cap_usd`, `workspace`, `worktree.base`, `worktree.cleanup`, a declared setting's default), `project:defaults`, `user:defaults` and `engine`; and SHALL never read an environment variable as a layer ([EXI-B16](executor-interface.spec.md)).
+WHEN a key is resolved THE engine SHALL resolve layer-major, the highest layer that sets the key at any scope matching the session winning and the narrowest matching scope winning inside it, over the ranks `flag` (`--set <key>=<value>` and the named flags on `run`, `resume` or `rerun`, an orchestration node's `options`, a batch's shared options and a schedule's `options` arriving here recorded with `via` `cli`, `orchestration`, `batch`, `schedule` ([SCH](schedules.spec.md)) or `rerun`), `profile` (`--profile <name>`, repeatable, a later profile winning per key), `project:overrides` and `user:overrides` (the state root's and home folder's `settings.json` `overrides` entries matching the workflow), `arm:<switch>.<arm>` (an arm's `model`, `timeout_s`, `idle_s` and `effort` for the units it names while in force, [SWM](measured-switches.spec.md)), `workflow:unit` (the unit's own field), `workflow:default` (`default_executor`, `model_profile`, `run_cost_cap_usd`, `workspace`, `worktree.base`, `worktree.cleanup`, a declared setting's default), `project:defaults`, `user:defaults`, `package` (its package's manifest) and `engine`; and SHALL never read an environment variable as a layer ([EXI-B16](executor-interface.spec.md)).
 
 - GIVEN `steps.model=medium` in the user file and `--set steps.model=large` WHEN resolved THEN `large` wins from `flag`
 
@@ -234,5 +237,5 @@ WHEN an override names a unit that does not exist or a scope its unit lacks THE 
 
 ## Open questions
 
-- Should a team be able to commit a shared settings file in the repository (a third file layer), with cost caps limited to lowering? Until answered: no. Owner: owner.
-- Should an organisation be able to impose a managed layer above `flag` (hard ceilings), as Claude Code's managed settings do? Until answered: no. Owner: owner.
+- May a team commit a shared settings file in the repository (a third file layer), with cost caps limited to lowering? Until answered: no. Owner: owner.
+- May an organisation impose a managed layer above `flag` (hard ceilings), as Claude Code's managed settings do? Until answered: no. Owner: owner.

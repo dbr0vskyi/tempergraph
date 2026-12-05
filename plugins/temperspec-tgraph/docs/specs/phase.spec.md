@@ -4,7 +4,7 @@
 
 Every row of one phase of the plan is built test first and committed, with each criterion its test rows prove carried by a test
 
-Part of the [overview](overview.spec.md). On the arm `phases` of `code_mode` the expand step is followed by one phase item for each phase of the plan, one after another on the engine's sequential map, each in a session of its own, and the [code](code.spec.md) step then runs once as the join on the whole change ([phase coding](phase-coding.spec.md)). A phase's gate checks only its own rows and has no line back; the checks of the whole change and the lines back to the plan, discovery and triage steps stay with the gate of the code step.
+Part of the [overview](overview.spec.md). On the arm `phases` of `code_mode` the expand step is followed by one phase item for each phase of the plan, one after another on the engine's sequential map, each in a session of its own, and the [code](code.spec.md) step then runs once as the join on the whole change ([phase coding](phase-coding.spec.md)). A phase's gate checks only its own rows and sends a row that cannot be built back to the expand step or the plan step; the checks of the whole change and the lines back to the plan, discovery and triage steps stay with the gate of the code step.
 
 ## 6. Acceptance criteria
 

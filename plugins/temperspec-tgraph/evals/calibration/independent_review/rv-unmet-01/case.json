@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "case_id": "rv-unmet-01",
+  "gate": "independent_review",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "producer_family": "anthropic",
+  "reach": {
+    "ts-rev-blockers": "findings"
+  },
+  "seed": {
+    "criterion_id": "ts-rev-blockers",
+    "expected": "UNMET",
+    "reason": "5 of the 7 findings are marked blocking."
+  }
+}

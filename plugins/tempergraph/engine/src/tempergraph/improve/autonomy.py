@@ -116,8 +116,10 @@ def pick(root: Path, workflow: str, fingerprints: set[str]) -> dict[str, Any] | 
     return None
 
 
-def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime | None = None) -> dict[str, Any]:
-    """After filing: the loop's own proposal, and trial, at autonomy `propose` or `trial` in stable mode."""
+def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime | None = None,
+        reports: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    """After filing: the loop's own proposal, and trial, at autonomy `propose` or `trial` in stable mode. The rows of
+    the trial's result comments (LFS-B16) are added to `reports` when given."""
     from tempergraph.docs import append_jsonl
     from tempergraph.store.layout import now_iso
 
@@ -181,7 +183,7 @@ def act(t: Mapping[str, Any], registry: Any, host: Any, log: Any, now: datetime 
     out["trial"] = tr.get("trial_id")
     note("loop_trialled", trial=tr.get("trial_id"), decision=tr.get("decision"), reason=tr.get("reason"))
     try:  # PRP-B25: one result comment per issue of the cluster; its failure never stops the pull request
-        trl.comment_result(root, tr, host, autonomy=level)
+        trl.comment_result(root, tr, host, autonomy=level, thread=str(t.get("thread") or ""), rows=reports)
     except Exception as exc:  # noqa: BLE001 - best effort (SIL-B1)
         note("loop_skipped", step="trial_comment", reason="error", error=type(exc).__name__)
     if tr.get("decision") == "shown_better":  # PRP-B8: a draft pull request, never a merge

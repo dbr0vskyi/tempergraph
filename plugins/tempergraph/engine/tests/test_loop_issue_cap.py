@@ -25,8 +25,99 @@ def host_at(when: datetime = NOW, **kw: Any) -> MemoryCodeHost:
     return MemoryCodeHost(clock=lambda: when, **kw)
 
 
-def run(ds: list[Decision], host: MemoryCodeHost, box: Outbox, cap: int, now: datetime = NOW) -> list[dict[str, Any]]:
+def run(ds: list[Decision], host: MemoryCodeHost, box: Outbox, cap: int | None,
+        now: datetime = NOW) -> list[dict[str, Any]]:
     return filing.file(ds, host, box, issue_cap=cap, now=now)
+
+
+def test_icap_ac15_no_cap_sends_every_create(tmp_path: Path) -> None:  # ICAP-AC15; AC 1
+    host, box = host_at(), Outbox.at(tmp_path)
+    res = run(causes(6), host, box, None)
+    assert [r["op"] for r in res] == ["filed"] * 6 and len(host.issues) == 6
+    assert not box.entries()
+
+
+def test_icap_ac21_no_cap_keeps_a_create_while_a_list_cannot_be_read_and_sends_it_once(tmp_path: Path) -> None:
+    # ICAP-AC21, LFS-AC18; AC 1: nothing waits for a cap, and no create goes unmatched and unmuted
+    for name, kw in (("closed", {"fail_closed": 2}), ("open", {"fail_search": 2})):
+        host, box = host_at(**kw), Outbox.at(tmp_path / name)
+        res = run(causes(2), host, box, None)
+        assert [r["op"] for r in res] == ["list_unreadable"] * 2 and not host.issues  # nothing is created
+        assert all(r["list"] == name and r["repo"] == REPO and r["title"] and "issue_cap" not in r for r in res)
+        assert set(res[0]) == {"op", "repo", "fingerprint", "title", "list"}  # ids and enums, no free text
+        kept = box.entries()
+        assert len(kept) == 2 and all(e["list_unreadable"] is True and "capped" not in e and e["queued_at"]
+                                      for e in kept)
+        first = [e["queued_at"] for e in kept]
+        res = run(causes(2), host, box, None)  # the lists can be read again: each cause opens one issue, once
+        assert [r["op"] for r in res] == ["redelivered", "redelivered", "commented", "commented"]
+        assert len(host.issues) == 2 and not box.entries() and first == sorted(first)
+        res = run(causes(2), host, box, None)
+        assert [r["op"] for r in res] == ["commented"] * 2 and len(host.issues) == 2  # and never a second one
+
+
+def test_icap_ac21_a_waiting_create_stays_while_a_list_cannot_be_read(tmp_path: Path) -> None:  # ICAP-AC21; AC 1
+    for name, kw in (("closed", {"fail_closed": 2}), ("open", {"fail_search": 2})):
+        host, box = host_at(), Outbox.at(tmp_path / name)
+        assert [r["op"] for r in run(causes(1), host, box, 0)] == ["capped"]  # a cap keeps it at one filing
+        queued = box.entries()[0]["queued_at"]
+        for key, n in kw.items():
+            setattr(host, key, n)
+        (res,) = run([], host, box, None)  # no cap at the next: the list fails twice, so it is not sent
+        assert res["op"] == "list_unreadable" and res["list"] == name and not host.issues
+        (entry,) = box.entries()
+        assert entry["list_unreadable"] is True and "capped" not in entry and entry["queued_at"] == queued
+        (res,) = run([], host, box, None)
+        assert res["op"] == "redelivered" and len(host.issues) == 1 and not box.entries()
+
+
+def test_icap_ac21_a_muted_or_open_cause_is_decided_when_the_list_is_read_again(tmp_path: Path) -> None:
+    # ICAP-AC21; AC 1: the kept create meets the mute and the match by cause that it could not meet before
+    host, box = host_at(), Outbox.at(tmp_path)
+    assert [r["op"] for r in run(causes(2), host, box, None)] == ["filed"] * 2
+    host.close(REPO, 1, "not_planned", (NOW - timedelta(hours=1)).isoformat())
+    host.fail_search = 2
+    assert [r["op"] for r in run(causes(2), host, box, None)] == ["list_unreadable"] * 2 and len(host.issues) == 2
+    res = run([], host, box, None)
+    assert sorted((r["op"], r.get("reason")) for r in res) == [("commented", None), ("outbox_dropped", "muted")]
+    assert len(host.issues) == 2 and not box.entries()
+
+
+def test_icap_ac21_under_a_cap_an_unread_list_is_kept_as_before(tmp_path: Path) -> None:  # ICAP-AC21, ICAP-AC7; AC 2
+    for name, kw in (("closed", {"fail_closed": 2}), ("open", {"fail_search": 2})):
+        host, box = host_at(**kw), Outbox.at(tmp_path / name)
+        res = run(causes(2), host, box, 5)
+        assert [r["op"] for r in res] == ["capped"] * 2 and all(r["note"] == "count_unreadable" for r in res)
+        assert not host.issues and all(e["capped"] is True and "list_unreadable" not in e for e in box.entries())
+
+
+def test_lfs_ac18_the_summary_the_reports_and_a_dry_run_say_what_is_kept(tmp_path: Path) -> None:  # LFS-AC18, SIL-AC64
+    from tempergraph.improve import loop_summary, reports
+
+    host, box, ds = host_at(fail_search=2), Outbox.at(tmp_path), causes(2)
+    res = run(ds, host, box, None)
+    made = reports.record_filing(tmp_path, ds, res, [], NOW)
+    assert [(r["state"], r["kind"]) for r in made] == [("waiting", reports.NEW_ISSUE)] * 2
+    rows = reports.listing([tmp_path])
+    assert [(r["state"], r.get("reason")) for r in rows] == [("waiting", "list_unreadable")] * 2
+    assert all(reports.report_line(r, full=True).endswith("(list_unreadable)") for r in rows)
+    s = loop_summary.build(tmp_path, "demo", "C-1", res, issue_cap="none", waiting=len(reports.waiting_reports(tmp_path)))
+    assert (s["list_unreadable"], s["capped"], s["filed"], s["waiting"], s["issue_cap"]) == (2, 0, 0, 2, "none")
+    assert "list_unreadable" not in loop_summary.build(tmp_path, "demo", "C-2", [{"op": "filed"}], issue_cap="none")
+    before = box.entries()
+    reports.record_filing(tmp_path, [], run([], host, box, None), before, NOW)  # sent: none waits any more
+    assert sorted(r["state"] for r in reports.listing([tmp_path])) == ["sent", "sent"]
+    for name, kw in (("closed", {"fail_closed": 2}), ("open", {"fail_search": 2})):
+        dry = filing.file(causes(1), host_at(**kw), Outbox.at(tmp_path / name), dry_run=True, now=NOW)
+        assert dry[0]["op"] == "would_file" and "list_unreadable" in dry[0]["note"] and "capped" not in dry[0]
+    (clean,) = filing.file(causes(1), host_at(), Outbox.at(tmp_path / "ok"), dry_run=True, now=NOW)
+    assert "note" not in clean
+
+
+def test_icap_ac15_a_cap_of_zero_still_keeps_every_create(tmp_path: Path) -> None:  # ICAP-AC15, ICAP-AC3; AC 1, AC 2
+    host, box = host_at(), Outbox.at(tmp_path)
+    res = run(causes(2), host, box, 0)
+    assert [r["op"] for r in res] == ["capped"] * 2 and not host.issues and len(box.entries()) == 2
 
 
 def test_icap_ac3_a_cap_of_two_opens_the_first_two_causes(tmp_path: Path) -> None:  # ICAP-AC3; AC 2

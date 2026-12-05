@@ -29,7 +29,9 @@ switch `code_mode` chooses: `single` goes straight to `code` when the facts the 
 limits of `routing/code_mode.json`, and `phases` goes through `expand`, which writes the plan's task rows, otherwise
 or when the switch cannot decide; the operator names the arm with `--arm code_mode=<arm>`. On `phases`, after
 `expand`, the sequential map `phase` runs one item for each phase of the plan, one after another, each in a session of
-its own that builds only that phase's rows, tests first, and is checked and committed on its own; `code` then runs as
+its own that builds only that phase's rows, tests first, and is checked and committed on its own; a row that cannot be
+built as the plan states it sends the run back from its phase to `expand`, or to `plan` for a defect in a phase's
+heading, goal or weight or in the design, once for each (spec phase-coding, PHC-B20); `code` then runs as
 the join on the whole change and holds the lines back to `plan`, `discovery` and `triage`. On `single`, `code` builds the
 whole plan in one session. `code_join` is where both arms meet: a route that sends a quick-lane run to the outcome gate and every other run to
 `independent_review`, a read-only reader that sees the change, the task's criteria and the repository and writes numbered
@@ -208,7 +210,7 @@ def workflow() -> Any:
                 step=Step(
                     prompt=text("prompts/read_component.md"), summary="Read one component folder; report findings",
                     **_sized("read_component"), tools=READ, timeout_s=1200,
-                    produces={"component_finding": Value(max_chars=1500)},
+                    produces={"component_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
                     gate=Gate(judge=_judge("read_component", []), on_budget_spent="stop"))),
             "setup": Step(
                 prompt=text("prompts/setup.md"), summary="Write the overview spec and one spec per component",
@@ -238,7 +240,7 @@ def workflow() -> Any:
                 step=Step(
                     prompt=text("prompts/read_gap.md"), summary="Read one gap's documents and code; report findings",
                     **_sized("read_gap"), tools=[*READ, "web_search", "web_fetch"], timeout_s=1200,
-                    produces={"gap_finding": Value(max_chars=1500)},
+                    produces={"gap_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
                     gate=Gate(judge=_judge("read_gap", ["triage_note"]), on_budget_spent="stop"))),
             # OWQ-B1, OWQ-B2: a run that goes to the full discovery lists what the owner is asked once its reading
             # sessions have ended; a run whose list holds a question pauses once, before the writing session, and
@@ -279,8 +281,9 @@ def workflow() -> Any:
                 gate=Gate(check=expand_check, judge=_judge("expand", ["phases", "plan"]),
                           back_targets=["plan", "discovery"])),
             # PHC-B1 to PHC-B10: on the arm `phases` the map runs one item for each phase of the expanded plan, one after
-            # another, each in a session of its own that the `after` script commits; its gate has no line back (MAP-B11),
-            # so the lines back stay with the code step, which is the join (PHC-B11 to PHC-B14).
+            # another, each in a session of its own that the `after` script commits; the gate of the sequential map lists
+            # the lines back to the expand and plan steps (MAP-B11, MAP-B17), one trip for each target and a person asked
+            # when a budget is spent; the code step stays the join (PHC-B11 to PHC-B14).
             "phase": Map(
                 items_from=("expand", "phases"), extract=phase_items, mode="sequential",
                 step=Step(
@@ -288,14 +291,17 @@ def workflow() -> Any:
                     **_sized("phase"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=3600,
                     # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
                     produces={"phase_note": Value(max_chars=1500)}, after=[_removal(), _commit()],
-                    gate=Gate(check=phase_check, judge=_judge("phase", ["phases", "triage_note"])))),
+                    gate=Gate(check=phase_check, judge=_judge("phase", ["phases", "triage_note"]),
+                              back_targets=["expand", "plan"], loop_budget=1, on_budget_spent="ask"))),
             "code": Step(
                 prompt=text("prompts/code.md"), summary="Build the plan test first in one session",
                 **_sized("code"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=5400,
                 produces={"code_report": "file", "tests_passed": Value(choices=["yes", "no"])},
                 # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
                 after=[_removal(), _commit()], self_check=True,
-                gate=Gate(check=code_check, check_timeout_s=1800,
+                # The limit is for the whole check, every verification command together. The engine's own
+                # suite alone has taken more than 1,600 s, and the default of 1,800 s ended it while it ran.
+                gate=Gate(check=code_check, check_timeout_s=3600,
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",

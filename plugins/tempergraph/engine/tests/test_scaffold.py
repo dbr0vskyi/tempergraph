@@ -242,6 +242,36 @@ def test_selftest_reports_drift(pkg: Path, tmp_path: Path) -> None:
     assert selftest.run("docs", pkg, tmp_path)
 
 
+def _snapshot(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def _break_diagram(pkg: Path, how: str) -> None:
+    if how == "stale":
+        (pkg / "diagram" / "model.json").write_text(json.dumps({"digest": "stale"}))
+    elif how == "no-model":
+        (pkg / "diagram" / "model.json").unlink()
+    else:
+        (pkg / "diagram" / "workflow.md").unlink()
+
+
+@pytest.mark.parametrize("how", ["stale", "no-model", "no-workflow-md"])
+def test_diagram_current_fails_read_only(pkg: Path, tmp_path: Path, how: str) -> None:
+    """LIF-AC15: the check fails on a stale or missing diagram and writes no file; its finding names the remedy."""
+    _break_diagram(pkg, how)
+    before = _snapshot(pkg)
+    problems = selftest.run("diagram_current", pkg, tmp_path)
+    assert _snapshot(pkg) == before
+    assert len(problems) == 1
+    text = problems[0]
+    assert f"tempergraph author verify {pkg}" in text
+    assert "regeneration" in text and "regenerate" in text
+    if how == "stale":
+        assert "does not match the spec" in text
+    for word in ("upgrade-check", "scaffold --update"):
+        assert word not in text
+
+
 def _verify(pkg: Path, tmp_path: Path, *extra: str) -> tuple[int, dict[str, Any], Registry]:
     reg = Registry()
     reg.register(standin("claude"))

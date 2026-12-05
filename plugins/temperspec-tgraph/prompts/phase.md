@@ -25,10 +25,11 @@ Your phase, `{item_id}`:
 
 - Change no file that no row of the phase names, but the plan's marks and status. In the plan, change only the Completed cells of the rows you build.
 - Run no `git commit`, `git push` or `gh`. The engine commits your files when you end.
-- If the plan or a spec it rests on is at fault, do not work around it: leave the row unmarked, and name the row and the conflict in your note.
+- If the plan or a spec it rests on is at fault, do not work around it. Leave a row you cannot build as the plan states it unmarked, and end your reply with a line `UPSTREAM expand: <row id>, <why>` for a row whose change its file already holds, whose clause needs the code of a later phase, or whose criterion a test already carries, or with a line `UPSTREAM plan: <why>` for a phase's heading, goal or weight or the design.
 - Use plain single commands from the repository root; `cd <folder> && <command>` is the one allowed chain. Stay inside this working directory. The shell runs only the commands the repository declares in `tempergraph.commands.json` and read-only git, one per call, for example `python -m pytest tests/test_config.py`, `cd sub/pkg && python3 -m pytest tests/test_x.py -q`, `git status` or `git diff`. It refuses pipes, `;`, a second `&&`, redirections such as `2>&1`, `env` or variable prefixes, inline `python -c`, and listing or reading commands such as `ls`, `cat`, `wc` or `grep`: read, search and list files with the file tools instead.
 - Report what you saw. Do not say the work passes: the gate checks your rows itself.
 
 ## What to hand over
 
+- Hand over the `phase_note` only when your reply ends with no `UPSTREAM` line.
 - `phase_note`: your note as one line of at most 1,500 characters, with no line break. Name each test file you ran and each deviation from the plan with its reason, or say `none`. End your reply with `ARTIFACT phase_note: <that line>`.

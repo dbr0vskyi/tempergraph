@@ -37,7 +37,7 @@ SETTINGS_FILE = "settings.json"
 # Rank order of RST-B22, RST-B23. The `arm:` layer sits below the first four: it is applied where a session request is
 # built, for the keys no operator layer set (SWM-B6).
 LAYERS = ("flag", "profile", "project:overrides", "user:overrides", "workflow:unit", "workflow:default",
-          "project:defaults", "user:defaults", "engine")
+          "project:defaults", "user:defaults", "package", "engine")
 OPERATOR_LAYERS = ("flag", "profile", "project:overrides", "user:overrides", "project:defaults", "user:defaults")
 
 SESSION_KINDS = ("step", "map", "contest")  # unit kinds whose `step` runs model sessions (per item, per slot)
@@ -202,6 +202,8 @@ CATALOG: dict[str, Entry] = {
     "approve": Entry(frozenset({"unit"}), _true),
     "infra_tries": Entry(RUN, _int(0, 10), 3),
     "command_killed_retries": Entry(RUN, _int(0, 10), 2),
+    # the seconds a long command waits for the machine's turn before the gate pauses (TRN-B6)
+    "command_turn_wait_s": Entry(RUN, _int(1, 86_400), 3600),
     "infra_backoff_max_s": Entry(RUN, _int(10, 300), 300),
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),
@@ -213,7 +215,8 @@ CATALOG: dict[str, Entry] = {
     "loop_model": Entry(RUN, _alias, "medium"),  # the alias of the loop's own sessions (SIL-B11)
     # an operator's hold: lowers the loop's autonomy, read again at each final exit, no default (PRP-B31)
     "loop_autonomy": Entry(RUN, _choice("record", "file", "propose", "trial")),
-    "loop_issue_cap": Entry(RUN, _int(0, 50), 3),  # new loop issues per repository and UTC day (ICAP-B1)
+    # new loop issues per repository and UTC day; no default: no cap is in force while no layer sets it (ICAP-B1)
+    "loop_issue_cap": Entry(RUN, _int(0, 50)),
     "loop_effort": Entry(RUN, _choice("low", "medium", "high", "xhigh", "max"), "max"),  # their effort (SIL-B17)
     "auto_reopen": Entry(RUN, _int(0, 10), 0),
     "workspace": Entry(RUN, _choice("auto", "in_place", "worktree"), "auto"),
@@ -662,6 +665,29 @@ def validate_overrides(spec: WorkflowSpec, options: RunOptions, files: ConfigFil
 # Resolution
 
 
+def package_cap(spec: WorkflowSpec) -> int | None:
+    """ICAP-B16: `improvement.issue_cap` of the package's `tempergraph.json`, a whole number from 0 to 50; any other
+    value, a missing file or a file that cannot be read declares nothing (None)."""
+    root = getattr(spec, "package_root", None)
+    if root is None:
+        return None
+    try:
+        doc = json.loads((Path(root) / "tempergraph.json").read_text(encoding="utf-8"))
+        cap = doc["improvement"]["issue_cap"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50:
+        return cap
+    return None
+
+
+def _package_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:
+    cap = package_cap(spec)
+    if cap is None:
+        return {"package": {}}
+    return {"package": {"run.loop_issue_cap": {"value": cap, "ref": "improvement.issue_cap"}}}
+
+
 def _workflow_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:
     """The two workflow layers as concrete keys: what the units and the workflow declare."""
     unit_l: dict[str, dict[str, Any]] = {}
@@ -787,6 +813,7 @@ def resolve(spec: WorkflowSpec, options: RunOptions, files: ConfigFiles | None =
         flags = {k: c["value"] for k, c in (layers.get("flag") or {}).items()}
         layers = dict(snapshot(spec, flags, options.profiles, files)[0])
     layers.update(_workflow_values(spec))
+    layers.update(_package_values(spec))
     text_keys = {f"settings.{n}" for n, d in spec.settings.items() if d.kind == "text"}
     values: dict[str, Any] = {}
     rows: list[SettingRow] = []

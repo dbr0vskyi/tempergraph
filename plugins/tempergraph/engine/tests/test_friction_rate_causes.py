@@ -1,4 +1,4 @@
-"""The `rate` mark of the cause catalog and `recovered` on `check_fail` findings (FRC-B16, FRC-B17)."""
+"""The `rate` mark of the cause catalog and the repeat class and signals of `check_fail` findings (FRC-B16, FRC-B17)."""
 
 from __future__ import annotations
 
@@ -62,44 +62,64 @@ def cf(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
     return got[0] if got else None
 
 
+def gate(item: Any = None, changed: Any = True, verdict: str = "UNMET", token: str = "RETRY") -> dict[str, Any]:
+    r: dict[str, Any] = {"kind": "gate", "unit": "a", "verdict": verdict, "token": token, "changed": changed}
+    if item is not None:
+        r["item"] = item
+    return r
+
+
+def done(item: Any = None) -> dict[str, Any]:
+    return gate(item, True, "PROCEED", "PROCEED")
+
+
 CASES = [
-    ("repaired", [entered(), chk("FAIL"), chk("PASS")], 1, True),
-    ("ended in a pause", [entered(), chk("FAIL"), pause()], 1, False),
-    ("pass at another item", [entered(), chk("FAIL", "x"), chk("PASS", "y")], 1, False),
-    ("pass in the next visit", [entered(), chk("FAIL"), entered(), chk("PASS")], 1, False),
-    ("second failure unrepaired", [entered(), chk("FAIL"), chk("PASS"), chk("FAIL")], 2, False),
-    ("none, empty and 'none' are one item", [entered(), chk("FAIL", ""), chk("PASS", "none")], 1, True),
-    ("item none and no item", [entered(), chk("FAIL", None), chk("PASS", "")], 1, True),
-    ("lone failure", [chk("FAIL")], 1, False),
-    ("two failures, one pass", [entered(), chk("FAIL"), chk("FAIL"), chk("PASS")], 2, True),
+    ("repaired", [entered(), chk("FAIL"), gate(), chk("PASS"), done()], 1, "polish", {"repaired": 1}),
+    ("ended in a pause", [entered(), chk("FAIL"), pause()], 1, "avoidable", {"paused": 1}),
+    ("pass at another item", [entered(), chk("FAIL", "x"), gate("x"), chk("PASS", "y"), done("y")], 1,
+     "undecided", {"unrecorded": 1}),
+    ("pass in the next visit", [entered(), chk("FAIL"), gate(), entered(), chk("PASS")], 1,
+     "undecided", {"unrecorded": 1}),  # RPC-B4: a later `unit_entered` is no pause; RPC-B9
+    ("second failure unrepaired",
+     [entered(), chk("FAIL"), gate(), chk("PASS"), gate(), chk("FAIL")], 2, "undecided",
+     {"repaired": 1, "unrecorded": 1}),
+    ("none, empty and 'none' are one item", [entered(), chk("FAIL", ""), gate(), chk("PASS", "none"), done()], 1,
+     "polish", {"repaired": 1}),
+    ("item none and no item", [entered(), chk("FAIL", None), gate(), chk("PASS", ""), done()], 1,
+     "polish", {"repaired": 1}),
+    ("lone failure", [chk("FAIL")], 1, "undecided", {"unrecorded": 1}),
+    ("two failures, one pass", [entered(), chk("FAIL"), gate(), chk("FAIL"), gate(), chk("PASS"), done()], 2,
+     "avoidable", {"repeated": 1, "repaired": 1}),
 ]
 
 
-@pytest.mark.parametrize(("name", "recs", "count", "recovered"), CASES, ids=[c[0] for c in CASES])
-def test_frc_ac17_recovered_on_a_check_fail_finding(name: str, recs: list[dict[str, Any]], count: int,
-                                                    recovered: bool) -> None:  # FRC-AC17, AC 7
+@pytest.mark.parametrize(("name", "recs", "count", "klass", "signals"), CASES, ids=[c[0] for c in CASES])
+def test_frc_ac17_repeat_class_and_signals_on_a_check_fail_finding(
+        name: str, recs: list[dict[str, Any]], count: int, klass: str, signals: dict[str, int]) -> None:
+    # FRC-AC17, AC 7
     f = cf(recs)
     assert f is not None and f["cause"] == "check_fail:a" and f["count"] == count
-    assert f["recovered"] is recovered
+    assert f["repeat_class"] == klass and f["signals"] == signals and "recovered" not in f
 
 
 def test_frc_ac17_an_environmental_failure_makes_no_finding_and_other_causes_gain_no_key() -> None:  # AC 7
     assert cf([entered(), chk("FAIL", environmental=True), chk("PASS")]) is None
     got = causes.derive([{"kind": "unit_entered", "unit": "a"},
                          {"kind": "pause", "unit": "b", "pause_kind": "escalation", "reason": "blocked"}])
-    assert got and all("recovered" not in f for f in got)
+    assert got and all("repeat_class" not in f and "signals" not in f and "recovered" not in f for f in got)
 
 
-def test_frc_ac17_the_threads_findings_line_carries_recovered(tmp_path: Path) -> None:  # FRC-AC17, AC 7
+def test_frc_ac17_the_threads_findings_line_carries_the_class_and_signals(tmp_path: Path) -> None:
+    # FRC-AC17, AC 7
     spec = with_outcome_spec()
     root = tmp_path / "state"
     root.mkdir()
     log = tmp_path / "run.jsonl"
     log.write_text("", encoding="utf-8")
-    for task, recs, want in (("R-1", [entered(), chk("FAIL"), chk("PASS")], True),
-                             ("R-2", [entered(), chk("FAIL"), pause()], False)):
+    for task, recs, want in (("R-1", [entered(), chk("FAIL"), gate(), chk("PASS"), done()], ("polish", {"repaired": 1})),
+                             ("R-2", [entered(), chk("FAIL"), pause()], ("avoidable", {"paused": 1}))):
         row = {"thread_id": f"{spec.name}/{task}", "workflow": spec.name, "workflow_version": "v1", "exit_code": 0}
         (root / "ledger.jsonl").write_text(json.dumps({"kind": "run_segment", **row}) + "\n", encoding="utf-8")
         record_exit(root, spec, task, log, {}, row, seg=recs)
         (line,) = [x for x in read_findings(root, spec.name, task) if x["cause"].startswith("check_fail:")]
-        assert line["recovered"] is want
+        assert (line["repeat_class"], line["signals"]) == want and "recovered" not in line

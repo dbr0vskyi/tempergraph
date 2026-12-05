@@ -1,0 +1,7 @@
+{
+  "name": "sitegen",
+  "rebuild": {
+    "command": "sitegen validate pages"
+  },
+  "schema": 1
+}

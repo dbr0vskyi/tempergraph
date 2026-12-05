@@ -19,5 +19,6 @@ def test_the_version_is_a_minor_rise_with_one_change_note_entry_for_the_preview(
     newest = max((p for p in (ROOT / "changes").glob("*.json")), key=lambda p: _key(p.stem))
     note = json.loads(newest.read_text(encoding="utf-8"))
     assert note["version"] == version == newest.stem
-    assert sum("ts-dis-preview" in e["note"] for e in note["entries"]) == 1
+    preview = json.loads((ROOT / "changes" / "0.7.0.json").read_text(encoding="utf-8"))  # the version that added it
+    assert sum("ts-dis-preview" in e["note"] for e in preview["entries"]) == 1
     assert _key(version)[0] == 0 and _key(version)[1] > 6

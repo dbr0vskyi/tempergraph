@@ -19,8 +19,16 @@ def _text() -> str:
 def test_ac_13_guide_names_the_cap_setting_default_and_range() -> None:
     text = _text()
     assert "loop_issue_cap" in text
-    assert "default 3" in text
+    assert "no cap" in text
     assert "0 to 50" in text
+
+
+def test_ac_4_guide_says_how_to_set_a_cap_and_what_bounds_the_volume() -> None:
+    text = _text()
+    for needle in ("improvement.issue_cap", "--set run.loop_issue_cap", "settings file", "profile",
+                   "ISS-B7", "ISS-B13", "ISS-B3", "SIL-B18"):
+        assert needle in text, needle
+    assert "default 3" not in text
 
 
 def test_ac_13_guide_names_the_utc_day_and_the_repository() -> None:

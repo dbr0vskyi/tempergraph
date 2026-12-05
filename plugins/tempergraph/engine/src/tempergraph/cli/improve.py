@@ -105,6 +105,10 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     bl = isub.add_parser("backlog", help="clusters of repeated failures, ranked; read-only")
     bl.add_argument("workflow", nargs="?", help="one workflow; with none, every workflow")
     bl.add_argument("--json", action="store_true", help="print the backlog as JSON")
+    rt = isub.add_parser("rates", help="the rate of one cluster's cause on each workflow version; read-only")
+    rt.add_argument("workflow", help="the workflow")
+    rt.add_argument("cluster", help="the cluster id, as `improve backlog` lists it")
+    rt.add_argument("--json", action="store_true", help="print the rows as JSON")
     pr = isub.add_parser("propose",
                          help="draft a change for one cluster, from a person's patch or a proposer session")
     pr.add_argument("workflow", help="the workflow")
@@ -144,6 +148,10 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     from tempergraph.cli.improve_review import add_review_parser
 
     add_review_parser(isub)  # SRV-B23
+    rp = isub.add_parser("reports", help="the reports the loop sent, kept waiting or withheld, newest first; "
+                                         "read-only")
+    rp.add_argument("--json", action="store_true", help="print the reports as JSON")
+    rp.add_argument("--all-roots", action="store_true", help="every state root of the machine index")
     ob = isub.add_parser("outbox", help="the filing outbox: `list` its waiting entries, `clear` them, `send` them "
                                         "under the daily issue cap")
     osub = ob.add_subparsers(dest="outbox_action", parser_class=parser_class)
@@ -362,6 +370,16 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.improve import proposals as prp
     from tempergraph.improve import trials as trl
 
+    if a.action == "reports":  # SIL-B60, SIL-B61: read-only, no code host
+        from tempergraph.cli.observe_cli import roots
+        from tempergraph.improve import reports
+
+        rows = reports.listing(roots(env, bool(a.all_roots)))
+        if a.json:
+            _emit(env, {"schema_version": 1, "reports": rows, "counts": reports.counts(rows)})
+        else:
+            env.out.write(reports.listing_text(rows))
+        return 0
     root = _root(env)
     if a.action == "outbox":
         return _outbox(env, a, root)
@@ -375,20 +393,50 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             _out(env, a, rec, f"analysis {rec['analysis_id']}: {rec['state']}"
                  + (f" ({rec['refusal']})" if rec.get("refusal") else ""))
             return 0
+        if a.action == "rates":  # CRV-B11 to CRV-B14, CRV-B17: read-only, no model
+            from tempergraph.improve import rates
+
+            spec = _spec(env, a.workflow)
+            cl = prp.cluster(root, spec.name, a.cluster)  # CAN-B3: an unknown cluster is refused before a log is read
+            if not cl.get("unit"):
+                raise _usage(f"improve rates: cluster {a.cluster!r} names no unit, so no rate is stated")
+            if rates.current_version(spec) is None:
+                raise _usage(f"improve rates: workflow {spec.name!r} has no current version, so no rate is stated")
+            versions = rates.rows(root, spec, cl)
+            rdoc = {"schema_version": 1, "workflow": spec.name, "cluster_id": cl["cluster_id"], "unit": cl["unit"],
+                    "cause": cl["cause"], "versions": versions, "params": [rates.param()]}
+            if a.json:
+                _emit(env, rdoc)
+            else:
+                for r in versions:
+                    env.out.write(rates.verb_text(r) + "\n")
+                env.out.write(rates.param_line() + "\n")
+            return 0
         if a.action == "backlog":
+            from tempergraph.improve import rates
+
             specs = [_spec(env, a.workflow)] if a.workflow else list(env.catalog.specs.values())
             machine = os.environ.get("TEMPERGRAPH_AUTONOMY")
+            listed: list[dict[str, Any]] = []
+            for s in specs:  # CRV-B15: one read of a workflow's logs gives every cluster's current row
+                cs = prp.clusters(root, s.name)
+                now = rates.current_rates(root, s.name, s, cs)
+                listed += [{**c, "analysis": ana.summary(ana.newest(root, c["workflow"], c["cluster_id"])),
+                            "current_rate": now[str(c["cluster_id"])]} for c in cs]
             doc: dict[str, Any] = {"schema_version": 1,
                                    "autonomy": {s.name: prp.autonomy(s, machine) for s in specs},
-                                   "clusters": [{**c, "analysis": ana.summary(ana.newest(root, c["workflow"], c["cluster_id"]))}
-                                                for s in specs for c in prp.clusters(root, s.name)]}
+                                   "clusters": listed, "params": [rates.param()]}
             if a.json:
                 _emit(env, doc)
             else:
                 for c in doc["clusters"]:
+                    now_row = c["current_rate"]
                     env.out.write(f"{c['cluster_id']} {c['workflow']} {c['side']} {c['unit'] or '-'} {c['cause']}: "
                                   f"score {c['score']:.2f}, {c['runs']} runs" + (" (twin folded)" if c["twin_of"] else "")
+                                  + ", " + (f"current {rates.row_text(now_row)}" if now_row else "no current rate")
                                   + "\n")
+                if doc["clusters"]:
+                    env.out.write(rates.param_line() + "\n")
             return 0
         if a.action == "propose":
             spec = _spec(env, a.workflow)
@@ -422,8 +470,13 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
                             judge_executor=judge)
             from tempergraph.improve.codehost import CodeHostError
 
+            made: list[dict[str, Any]] = []
             with contextlib.suppress(CodeHostError):  # PRP-B25: a host that is down leaves the comment in the outbox
-                trl.comment_result(root, out, _host(), autonomy=prp.autonomy(spec, os.environ.get("TEMPERGRAPH_AUTONOMY")))
+                trl.comment_result(root, out, _host(), autonomy=prp.autonomy(spec, os.environ.get("TEMPERGRAPH_AUTONOMY")),
+                                   rows=made)
+            told = _notice(env, root, made)  # SIL-B57: a result comment on another repository's issue is a report
+            if told:
+                out = {**out, "notice": told}
             _out(env, a, out, f"trial {out['trial_id']}: {out['decision']}"
                  + (f" ({out['reason']})" if out.get("reason") else "")
                  + f", {out['counts']['wins']} wins {out['counts']['losses']} losses {out['counts']['ties']} ties")
@@ -453,7 +506,29 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
             return 0
     except (prp.ProposalError, trl.TrialRefused, ana.AnalysisRefused) as exc:
         raise _usage(str(exc)) from exc
-    raise _usage("improve needs backlog, propose, analyse, trial, aa, open, show or outbox")
+    raise _usage("improve needs backlog, rates, propose, analyse, trial, aa, open, show, outbox or reports")
+
+
+def _notice(env: Any, root: Any, rows: list[dict[str, Any]]) -> str | None:
+    """SIL-B57, SIL-B58, ICAP-B14: the notice for the rows a command sent to a repository other than the state root's
+    own, printed on standard error and returned; None when none is due. It never changes what was sent: a notice
+    that cannot be made or printed is left out."""
+    try:
+        from pathlib import Path
+
+        from tempergraph.git import main_checkout
+        from tempergraph.identity import repo_slug
+        from tempergraph.improve import reports
+
+        other = reports.other_repositories(rows, repo_slug(main_checkout(Path(root).parent)))
+        if not other:
+            return None
+        text = reports.notice(other)
+        with contextlib.suppress(Exception):
+            env.err.write(text + "\n")
+        return text
+    except Exception:  # noqa: BLE001 - best effort
+        return None
 
 
 def _age_days(entry: dict[str, Any], now: Any) -> float | None:
@@ -488,6 +563,8 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
             row["age_days"] = _age_days(e, now)
             if e.get("capped") is True:  # ICAP-B10: kept for the cap, not put back by a refused send
                 row["capped"] = True
+            if e.get("list_unreadable") is True:  # LFS-B18: kept because an issue list could not be read
+                row["list_unreadable"] = True
             rows.append(row)
         rows.sort(key=lambda r: (r["age_days"] is None, -(r["age_days"] or 0.0)))  # oldest first, none last
         _emit(env, {"schema_version": 1, "entries": rows})
@@ -504,19 +581,32 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
 
         caller = env.caller(a)
         cap = _file_issue_cap(root)
+        before = [dict(e) for e in box.entries()]
         results = (filing.file([], _host(), box, issue_cap=cap, now=datetime.now(UTC), confirmation="by hand")
-                   if box.entries() else [])  # LIT-B1: a person or an agent sends it after the loop built it
+                   if before else [])  # LIT-B1: a person or an agent sends it after the loop built it
         sent = sum(1 for r in results if r.get("op") in ("redelivered", "commented"))
         dropped = sum(1 for r in results if r.get("op") == "outbox_dropped")
-        _emit(env, {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
-                    "caller": caller})
+        doc: dict[str, Any] = {"schema_version": 1, "sent": sent, "stayed": len(box.entries()), "dropped": dropped,
+                               "caller": caller}
+        from tempergraph.improve import reports
+
+        made: list[dict[str, Any]] = []
+        try:  # LFS-B16: the ledger, in a guard of its own; a ledger that cannot be written changes no output
+            made = reports.record_filing(root, [], results, before, datetime.now(UTC)) if results else []
+        except Exception:  # noqa: BLE001 - best effort
+            made = []
+        text = _notice(env, root, made)
+        if text:
+            doc["notice"] = text
+        _emit(env, doc)
         return 0
     raise _usage("improve outbox needs list, clear or send")
 
 
-def _file_issue_cap(root: Any) -> int:
+def _file_issue_cap(root: Any) -> int | None:
     """ICAP-B13: `run.loop_issue_cap` from the settings files with no workflow: the `defaults` and the `overrides`
-    entries for workflow `*`, ranked as RST-B22 ranks them; a value the catalog refuses, or none, gives 3."""
+    entries for workflow `*`, ranked as RST-B22 ranks them; a value the catalog refuses, a files error, or no value
+    gives no cap (None)."""
     from collections.abc import Mapping
 
     from tempergraph import settings as rst
@@ -525,7 +615,7 @@ def _file_issue_cap(root: Any) -> int:
     try:
         files = rst.load_files(root, home_path())
     except Exception:
-        return 3
+        return None
     key = "run.loop_issue_cap"
     for doc_name, section in (("project", "overrides"), ("user", "overrides"), ("project", "defaults"),
                               ("user", "defaults")):
@@ -544,8 +634,8 @@ def _file_issue_cap(root: Any) -> int:
             try:
                 return int(rst.CATALOG["loop_issue_cap"].check(values[-1]))
             except (rst.SettingError, KeyError, TypeError, ValueError, AttributeError):
-                return 3
-    return 3
+                return None
+    return None
 
 
 def _out(env: Any, a: argparse.Namespace, doc: Any, line: str) -> None:

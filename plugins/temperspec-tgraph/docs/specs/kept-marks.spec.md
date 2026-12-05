@@ -80,6 +80,12 @@ WHEN the code step or a phase session is briefed to build the rows of a plan's p
 - GIVEN the same three texts WHEN each is read THEN each tells the session to write those marks after the change of each row is in its file and the test files that the phase's rows name pass, and not before
 - GIVEN a plan of two phases built in one code session WHEN the prompt of the code step is read THEN it tells the session to write the marks of phase 1 in one edit after the test files of phase 1 pass and the marks of phase 2 in one edit after the test files of phase 2 pass, and not the marks of both phases in one edit
 
+### KMK-B10 The expand step is told to change only the row its visit names
+
+WHEN the expand step is briefed THE workflow SHALL tell the session that when the reason of its visit names a row, it changes only that row and leaves every other row, its mark included, as it is.
+
+- GIVEN the prompt of the expand step WHEN it is read THEN it tells the session that when the reason of its visit names a row, it changes only that row and leaves every other row and every mark as it is
+
 ## Acceptance criteria
 
 - KMK-AC1 (KMK-B1): The plan check accepts the marks of two rows that a plan leaves as their marking commit had them, when no later commit of the run changed their files
@@ -99,3 +105,4 @@ WHEN the code step or a phase session is briefed to build the rows of a plan's p
 - KMK-AC15 (KMK-B8): The code check makes no finding about the file of a row marked by the first visit of the code step, whose file differs from the run's own base, when the second visit changed only the file of another row
 - KMK-AC16 (KMK-B9): The prompt of the code step, the prompt of a phase session and the plan rule each tell the session to write the completed marks of the rows it built in one phase in one edit of the plan, and not in one edit for each row
 - KMK-AC17 (KMK-B9): The prompt of the code step, the prompt of a phase session and the plan rule each tell the session to write those marks after the change of each row is in its file and the test files that the phase's rows name pass
+- KMK-AC18 (KMK-B10): The prompt of the expand step tells the session that when the reason of its visit names a row it changes only that row and leaves every other row and every mark as it is

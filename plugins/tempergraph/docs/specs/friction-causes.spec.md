@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-review](session-review.spec.md). It also says which four causes carry the mark `rate` and when a failing check of a unit counts as repaired by its retry. Class `designed` also goes to the causes that record the system working: a trip back, a judge block that the gate answered by sending the run back, a spent loop budget and an override of a failure the check marked environmental. Workflow owners, the engine's maintainers and the friction judge depend on it.
+Which records of a run make which friction cause, with its class, side and fixed remedy, for five causes: a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit; which records give the finding of a pause that an agent decides its class ([the decision record](../adr/a-decision-by-the-caller-that-started-a-run-is-designed.adr.md) holds why the caller that started the run is told apart); and which records of a decision that answered a pause make five more causes, of class `fault` whoever decided: an override of a gate, a confirmed upstream claim, a retry that passed unchanged, a retry that paused again and a resume that made no progress. Class and side are those of [SIL-B11](self-improvement.spec.md), and a cause is made with no model call from names and numbers of the run's records. How a finding is judged and filed, and the causes of [SIL-B12 to SIL-B15](self-improvement.spec.md), stay with [self-improvement](self-improvement.spec.md) and [friction-filing-decisions](friction-filing-decisions.spec.md); the causes read from session digests stay with [session-review](session-review.spec.md). It also says which four causes carry the mark `rate`. A trip back, a judge block and a spent loop budget are of class `fault`, and an override of a failure that the check or the operator called environmental is of class `infra`. The class is always [SIL-B11](self-improvement.spec.md)'s: the repeat class that a failed check, a judge block, a trip back and a spent loop budget also hold, and whether a repeat only made a step polish its work, are [repeat-classes](repeat-classes.spec.md)'s and leave the class as it is. Workflow owners, the engine's maintainers and the friction judge depend on it.
 
 ## Depends on
 
@@ -13,8 +13,9 @@ Which records of a run make which friction cause, with its class, side and fixed
 - `friction-filing-decisions.spec.md`: the share rule that reads the mark `rate` (FFD-B10)
 - `gate-and-human.spec.md`: waits, asks and breakpoints (HUM-B10); the loop budget (HUM-B17); what a decision answered (HUM-B19)
 - `judge-and-verdict.spec.md`: an upstream claim (JDG-B9)
+- `repeat-classes.spec.md`: the findings of a failed check, a block, a trip back and a spent loop budget hold a repeat class (RPC-B1)
 - `runs-without-a-final-exit.spec.md`: the next gate is the paused unit's own (SIL-B41)
-- `self-improvement.spec.md`: agent rescues and supervision (SIL-B15)
+- `self-improvement.spec.md`: class and side (SIL-B11); agent rescues and supervision (SIL-B15)
 - `session-contract.spec.md`: a spent usage allowance (SSN-B11)
 - `session-review.spec.md`: the causes made from session digests (SRV-B12)
 - `supervision-metrics.spec.md`: touches (SUP-B9)
@@ -25,12 +26,14 @@ Which records of a run make which friction cause, with its class, side and fixed
 - How these findings file and what the records of that decision hold: `friction-filing-decisions.spec.md`
 - What the mark `rate` does to the filing of a finding: `friction-filing-decisions.spec.md`
 - What an issue for these findings shows: `loop-issues.spec.md`
+- When a finding of class `infra` files: `environment-causes.spec.md`
+- The error classes of an engine error and the sessions of a digest cause that a finding holds: `loop-failure-facts.spec.md`
 
 ## Behaviours
 
-### FRC-B1 A trip back is a designed finding of the gate that sent the run back
+### FRC-B1 A trip back is a finding of the gate that sent the run back
 
-WHEN a gate whose verdict is `BACK` routes the run back ([CMP-B12](compiler-and-flow.spec.md)) THE loop SHALL make a finding on that gate's unit with cause `trip_back:<unit>`, the unit the run went to, class `designed`, side `workflow`, a fixed remedy that names a gate criterion or a check, and a count of the sessions started in the visits that the trip back began, up to the next trip back or the end of the invocation.
+WHEN a gate whose verdict is `BACK` routes the run back ([CMP-B12](compiler-and-flow.spec.md)) THE loop SHALL make a finding on that gate's unit with cause `trip_back:<unit>`, the unit the run went to, class `fault` (SIL-B11), side `workflow`, a fixed remedy that names a gate criterion or a check, and a count of the sessions started in the visits that the trip back began, up to the next trip back or the end of the invocation.
 
 - GIVEN units `a` and `b`, each with one step session and one judge session, and the gate of `b` routing `BACK` to `a` once WHEN the run then passes both gates THEN the findings of `b` hold `trip_back:a` with count 4
 - GIVEN the same units and a unit `c` after `b` that had not run before the trip back WHEN the run then passes `c` as well THEN the count of `trip_back:a` is still 4
@@ -77,10 +80,10 @@ WHEN the loop makes the finding `agent_decided:<pause cause>` for a pause that a
 
 ### FRC-B7 A `proceed` over a failed check, a gap or a spent budget is a finding of what it overrode
 
-WHEN a segment that a decision `proceed` at a pause started exits THE loop SHALL make a finding on the paused unit with cause `answer_overrode:<kind>`, the first `<kind>` that fits being `check` (the decision's answered facts, [HUM-B19](gate-and-human.spec.md), show a FAIL check that is not environmental), `environment` (a FAIL check that is), `gap` (the gap flag, or the pause reason `unresolved_gap`) or `budget` (the pause kind `budget`), and no finding otherwise.
+WHEN a segment that a decision `proceed` at a pause started exits and the decision's answered facts (HUM-B19) show a FAIL check, the gap flag (or the pause reason `unresolved_gap`) or the pause kind `budget` THE loop SHALL make a finding on the paused unit with cause `answer_overrode:<kind>`, `<kind>` being `environment` when the check is marked environmental or the decision gave the operator reason `environment` (CLI-B24), else the first that fits of `check`, `gap` and `budget`.
 
 - GIVEN a unit whose last check result was a FAIL that is not environmental and a pause there answered `proceed` WHEN the resumed segment exits THEN the findings of the unit hold `answer_overrode:check` with count 1
-- GIVEN a pause of kind `budget` whose last check result was such a FAIL, answered `proceed` WHEN the resumed segment exits THEN the findings of the unit hold `answer_overrode:check` and no `answer_overrode:budget`
+- GIVEN that pause answered `proceed` with the operator reason `environment` WHEN the resumed segment exits THEN the findings of the unit hold `answer_overrode:environment` and no `answer_overrode:check`
 - GIVEN a pause for an unresolved gap answered `retry` WHEN the resumed segment exits THEN no finding has cause `answer_overrode`
 
 ### FRC-B8 One finding for a unit and kind says what was overridden
@@ -133,10 +136,10 @@ WHEN the loop makes a finding of FRC-B7 to FRC-B12 THE loop SHALL give it `decis
 
 ### FRC-B14 These causes are faults whoever decided, an environmental override apart
 
-WHEN the loop makes a finding of FRC-B7 to FRC-B12 THE loop SHALL give it side `workflow` (`engine` for `resume_no_progress`), a fixed remedy that names a check or a gate criterion (the engine's resume for `resume_no_progress`) and class `fault`, whoever decided (a person or an agent, the caller that started the run or another), except that `answer_overrode:environment` has class `designed`.
+WHEN the loop makes a finding of FRC-B7 to FRC-B12 THE loop SHALL give it side `workflow` (`engine` for `resume_no_progress`), a fixed remedy that names a check or a gate criterion (the engine's resume for `resume_no_progress`) and class `fault`, whoever decided (a person or an agent, the caller that started the run or another), except that `answer_overrode:environment` has class `infra`.
 
 - GIVEN a run started by an agent session that answers its own escalation over a FAIL check with `proceed` WHEN the segment exits THEN the findings of the paused unit hold `agent_decided:escalation` of class `designed` and `answer_overrode:check` of class `fault`, in one findings document
-- GIVEN the same pause answered with `proceed` by a person, and a `proceed` over a FAIL check marked environmental WHEN the segments exit THEN `answer_overrode:check` is of class `fault` and `answer_overrode:environment` is of class `designed`
+- GIVEN the same pause answered with `proceed` by a person, and a `proceed` over a FAIL check marked environmental WHEN the segments exit THEN `answer_overrode:check` is of class `fault` and `answer_overrode:environment` is of class `infra`
 - GIVEN a resumed segment that starts no session and exits with code 4 WHEN it exits THEN `resume_no_progress` is of class `fault` and side `engine`
 
 ### FRC-B15 A fact the decision's row lacks makes no finding
@@ -154,13 +157,13 @@ WHEN the loop classifies a cause THE loop SHALL mark `context_bloat`, `idle_burn
 - GIVEN a finding of cause `check_fail:code` WHEN its cause is classified THEN the cause is a `rate` cause
 - GIVEN findings of cause `answer_overrode:check` and of cause `resume_no_progress` WHEN their causes are classified THEN neither cause is a `rate` cause
 
-### FRC-B17 A check failure that its retry repaired is marked `recovered`
+### FRC-B17 A failed check that is not environmental is a repeat of its unit and item
 
-WHEN the loop makes a finding `check_fail:<unit>` from the FAIL checks of that unit in a segment that are not environmental THE loop SHALL give it the field `recovered`: true when each of those checks was followed, in the same visit of the unit ([CMP-B12](compiler-and-flow.spec.md)), by a passing check of the same unit and item with no pause at that unit and item between the two, and false otherwise.
+WHEN the loop makes a finding `check_fail:<unit>` from the FAIL checks of that unit in a segment that are not environmental THE loop SHALL give it a count of those checks and count each of them as one repeat of its unit and item for the signals of [RPC-B1](repeat-classes.spec.md).
 
-- GIVEN a unit whose check failed once and passed on the retry of the same visit WHEN the segment exits THEN the thread's findings hold `check_fail:<unit>` with count 1 and `recovered` true
-- GIVEN a unit whose check failed and whose run then paused, and whose resumed segment passed the check WHEN the first segment exits THEN its finding holds `recovered` false
-- GIVEN a unit whose check failed and whose gate sent the run back, the check passing in the next visit of the unit WHEN the segment exits THEN the finding holds `recovered` false
+- GIVEN a unit whose check failed once and passed on the retry of the same visit WHEN the segment exits THEN the thread's findings hold `check_fail:<unit>` with count 1 and one repeat in its `signals`
+- GIVEN a unit whose check failed twice and passed on the third attempt WHEN the segment exits THEN the finding holds count 2 and two repeats in its `signals`
+- GIVEN a unit whose check failed and was marked environmental WHEN the segment exits THEN no finding has cause `check_fail`
 
 ### FRC-B18 A cause reads no text of a finding
 
@@ -169,41 +172,40 @@ WHEN the loop makes a cause from the `check`, `judgement` and `pause` records of
 - GIVEN a thread paused by a check FAIL marked environmental whose failing finding holds a distinctive word in its message, its place and its fix WHEN the loop makes its findings THEN none of the words is in any of them
 - GIVEN a `check` record whose `evidence` holds a distinctive word WHEN the loop makes its findings THEN the word is in none of them
 
-### FRC-B19 A judge block that the gate answered by sending the run back is designed
+### FRC-B19 A judge block is a fault of its unit whatever its gate did
 
-WHEN a segment holds judgements of a unit that blocked on a criterion THE loop SHALL give the finding `judge_blocked:<criterion id>` of that unit class `designed` when the gate of the same unit and item that follows each of those judgements routed the run back (FRC-B1) or gave the verdict `BACK` and paused for its spent loop budget (FRC-B20), and class `fault` otherwise, with a count of those judgements.
+WHEN a segment holds judgements of a unit that blocked on a criterion THE loop SHALL make the finding `judge_blocked:<criterion id>` of that unit, class `fault` (SIL-B11), side `workflow` and a count of those judgements, whether the gate that follows each retried the step, routed the run back (FRC-B1) or paused for its spent loop budget (FRC-B20).
 
-- GIVEN units `a` and `b`, the judgement of `b` blocking on criterion `c1` and the gate of `b` routing `BACK` to `a` WHEN the segment exits THEN the findings of `b` hold `judge_blocked:c1` of class `designed` with count 1, and `trip_back:a`
-- GIVEN a judgement of `b` that blocked on `c1` and a gate that retried `b` WHEN the segment exits THEN `judge_blocked:c1` is of class `fault`
-- GIVEN `c1` blocked in two judgements of `b`, the first followed by a retry and the second by a trip back WHEN the segment exits THEN the finding holds count 2 and class `fault`
-- GIVEN `c1` blocked in two judgements of `b`, the first followed by a trip back and the second by a pause for the spent loop budget WHEN the segment exits THEN the finding holds count 2 and class `designed`
+- GIVEN units `a` and `b`, the judgement of `b` blocking on criterion `c1` and the gate of `b` routing `BACK` to `a` WHEN the segment exits THEN the findings of `b` hold `judge_blocked:c1` of class `fault` with count 1, and `trip_back:a`
+- GIVEN a judgement of `b` that blocked on `c1` and a gate that retried `b` WHEN the segment exits THEN `judge_blocked:c1` is of class `fault` with count 1
+- GIVEN `c1` blocked in two judgements of `b`, the first followed by a trip back and the second by a pause for the spent loop budget WHEN the segment exits THEN the finding holds count 2 and class `fault`
 
-### FRC-B20 A spent loop budget is designed
+### FRC-B20 A spent loop budget is a finding of the gate's unit
 
-WHEN a run pauses at a gate because the loop budget of its unit is spent ([HUM-B17](gate-and-human.spec.md)) THE loop SHALL make a finding on that unit with cause `loop_budget_spent`, class `designed`, side `workflow` and a count of such pauses.
+WHEN a run pauses at a gate because the loop budget of its unit is spent ([HUM-B17](gate-and-human.spec.md)) THE loop SHALL make a finding on that unit with cause `loop_budget_spent`, class `fault` (SIL-B11), side `workflow` and a count of such pauses.
 
-- GIVEN `loop_budget: 1`, `on_budget_spent: ask` and a check that fails on both passes WHEN the run pauses at the second failure THEN the findings of that unit hold `loop_budget_spent` of class `designed` with count 1
+- GIVEN `loop_budget: 1`, `on_budget_spent: ask` and a check that fails on both passes WHEN the run pauses at the second failure THEN the findings of that unit hold `loop_budget_spent` of class `fault` with count 1
 - GIVEN a unit whose retry budget is spent and whose run pauses WHEN it exits THEN the findings hold `retries_spent` of class `fault` and no `loop_budget_spent`
 
 ## Acceptance criteria
 
-- FRC-AC1 (FRC-B1): A fixture run of two units, each with one step session and one judge session, whose second gate routes `BACK` to the first once leaves a finding on the second unit with cause `trip_back:<first unit>`, count 4, class `designed`, side `workflow` and a remedy that names a gate criterion or a check and neither a prompt nor a step; a third unit after them that had not run before the trip back leaves the count at 4, and an attempt cap that stops the invocation after the trip back leaves it at 0
+- FRC-AC1 (FRC-B1): A fixture run of two units, each with one step session and one judge session, whose second gate routes `BACK` to the first once leaves a finding on the second unit with cause `trip_back:<first unit>`, count 4, class `fault`, side `workflow` and a remedy that names a gate criterion or a check and neither a prompt nor a step; a third unit after them that had not run before the trip back leaves the count at 4, and an attempt cap that stops the invocation after the trip back leaves it at 0
 - FRC-AC2 (FRC-B2): A fixture run that reaches its attempt cap after two trips back exits 4 with a finding of cause `attempt_cap` that names no unit, with count 2, class `fault`, side `workflow` and a remedy that names a gate criterion, a check or the attempt cap and neither a prompt nor a step; a fixture run that reaches the cap with no trip back leaves count 0, and one that finishes under the cap leaves no such finding
 - FRC-AC3 (FRC-B3): Fixture runs whose finalizer returns `skipped` with manual steps, returns a declared outcome with one manual step, raises, and publishes with no manual step leave `finalizer_undelivered:skipped`, `finalizer_undelivered:` followed by that outcome, `finalizer_undelivered:error` and no such finding, each finding of class `fault` and side `workflow` with a remedy that names the finalizer or its environment and neither a prompt nor a step, and none holding a word of a step or of a reason
 - FRC-AC4 (FRC-B4): A fixture run whose step session ends with `usage_limit` true leaves on its unit one finding `usage_limit` of class `infra` and side `host` with a remedy that proposes no change and no other cause from that session, a judge session that ends so leaves the same on the judged unit, and a session that ends not ok with `usage_limit` false and spends the retry budget leaves `retries_spent` and no `usage_limit`
 - FRC-AC5 (FRC-B5): A fixture run that pauses at an ask unit leaves a finding `input` of class `designed` on that unit with a remedy that proposes no change and none of class `fault`, and a thread whose only pause was that one and that then finished does not fire the friction lens in dev mode
 - FRC-AC6 (FRC-B6): A fixture run started by an agent session and answered at its escalation by that same session leaves on the paused unit a finding `agent_decided:escalation` of class `designed` that the friction judge's prompt does not list and that files nothing, the same run answered from another host session leaves the finding with class `fault`, and a run whose caller blocks record no host session leaves it with class `fault`
-- FRC-AC7 (FRC-B7): Fixture runs whose paused unit holds a FAIL check that is not environmental, a FAIL check that is, a judgement with the gap flag and a spent budget, each answered `proceed`, leave on the unit `answer_overrode:check`, `answer_overrode:environment`, `answer_overrode:gap` and `answer_overrode:budget`; a budget pause whose last check is such a FAIL leaves `answer_overrode:check` and no `answer_overrode:budget`; and the same pauses answered `retry` leave none
+- FRC-AC7 (FRC-B7): Fixture runs whose paused unit holds a FAIL check that is not environmental, a FAIL check that is, a judgement with the gap flag and a spent budget, each answered `proceed`, leave on the unit `answer_overrode:check`, `answer_overrode:environment`, `answer_overrode:gap` and `answer_overrode:budget`; a budget pause whose last check is such a FAIL leaves `answer_overrode:check` and no `answer_overrode:budget`; a FAIL check that is not environmental, answered `proceed` with the operator reason `environment`, leaves `answer_overrode:environment` and no `answer_overrode:check`; and the same pauses answered `retry` leave none
 - FRC-AC8 (FRC-B8): A fixture `proceed` over a FAIL check of two criteria leaves one finding with count 1 and `criteria` naming each once; one at the item of a map leaves `items` 1 and one at a unit with no items leaves 0; and two such decisions over two criteria of one gate in two segments leave findings of one fingerprint
 - FRC-AC9 (FRC-B9): A fixture pause at a unit whose last judgement claimed an earlier unit, answered `back:` to that unit, leaves on that unit `upstream_confirmed:<unit>` with the paused unit in `from_unit`; answered `back:` to another unit, answered `proceed`, or with a judgement that holds no claim, it leaves none
 - FRC-AC10 (FRC-B10): A fixture worktree run paused at a unit, resumed with `retry` with nothing changed and passing its next gate leaves `retry_passed_unchanged:<pause reason>` on the unit; the same run with a change committed between the pause and the resume, a run in place, and a retry whose next gate does not give PROCEED leave none
 - FRC-AC11 (FRC-B11): A fixture unit that pauses, is resumed with `retry` and pauses again at the same unit and item leaves `retry_same_failure` with count 1, also when the second pause has another reason; three such retries one after another leave three findings of count 1; a retry whose gate passes leaves none
 - FRC-AC12 (FRC-B12): A fixture thread resumed with `proceed` whose segment starts no session and exits 4, and one resumed with `retry` whose segment starts no session and pauses again at the same unit, item and reason, each leave `resume_no_progress` with count 1; a thread resumed with `stop`, and a resumed segment that starts a session, leave none
 - FRC-AC13 (FRC-B13): A fixture finding made of decisions with known words, operator reasons and waits holds `decisions`, `reasons` with `not given` for a decision that gave none, and `wait_s_median` equal to the middle wait of an odd number of waits, to the mean of the two middle waits of an even number, and null when none was recorded
-- FRC-AC14 (FRC-B14): A fixture run started by an agent session and answered by that session at its escalation over a FAIL check leaves in one findings document `agent_decided:escalation` of class `designed` and `answer_overrode:check` of class `fault`; the same pause answered by a person leaves `answer_overrode:check` of class `fault` and a `proceed` over an environmental FAIL leaves `answer_overrode:environment` of class `designed`; a fixture segment that starts no session leaves `resume_no_progress` of class `fault` and side `engine`; each remedy names a check or a gate criterion (the engine's resume for `resume_no_progress`) and neither a prompt nor a step
+- FRC-AC14 (FRC-B14): A fixture run started by an agent session and answered by that session at its escalation over a FAIL check leaves in one findings document `agent_decided:escalation` of class `designed` and `answer_overrode:check` of class `fault`; the same pause answered by a person leaves `answer_overrode:check` of class `fault` and a `proceed` over an environmental FAIL leaves `answer_overrode:environment` of class `infra`; a fixture segment that starts no session leaves `resume_no_progress` of class `fault` and side `engine`; each remedy names a check or a gate criterion (the engine's resume for `resume_no_progress`) and neither a prompt nor a step
 - FRC-AC15 (FRC-B15): A fixture ledger row with no `answered` over a failed check, a row with no `item` followed by a pause at the same unit, and a row whose `answered` holds `not recorded` for the fact a cause needs each leave no finding of that cause, and the segment's other findings are made
 - FRC-AC16 (FRC-B16): The cause catalog marks `context_bloat`, `idle_burn`, `retry_same_path` and `check_fail` `rate`, each keeping its class, side and remedy, and marks no other cause, and a test that compares the marked causes with the causes FRC-B16 names fails when a fifth cause is marked
-- FRC-AC17 (FRC-B17): A fixture unit whose check fails once and passes on the retry of its visit leaves `check_fail:<unit>` with `recovered` true in the thread's findings; one whose failure ends in a pause, one whose passing check is at another item, one whose passing check is in the next visit after a trip back and one with a second failure that no passing check follows each leave it false
+- FRC-AC17 (FRC-B17): A fixture unit whose check fails once and passes on the retry of its visit leaves `check_fail:<unit>` with count 1 and one repeat in its `signals`, one that fails twice before it passes leaves count 2 and two repeats, and a check failure marked environmental leaves no `check_fail`
 - FRC-AC18 (FRC-B18): A fixture thread paused by a check FAIL marked environmental whose failing finding holds one distinctive word in its message, one in its place and one in its fix, and whose check evidence holds a fourth, leaves none of the four words in any finding the loop makes or in any cause code
-- FRC-AC19 (FRC-B19): A fixture run whose judge blocks on a criterion and whose gate then routes the run back leaves on the gate's unit `judge_blocked:<criterion id>` of class `designed` with count 1; one whose gate retries the step leaves it of class `fault`; and one whose judge blocks on the criterion twice, a retry after the first and a trip back after the second, leaves one finding of count 2 and class `fault`; one whose second block meets the spent loop budget of the gate leaves count 2 and class `designed`, and a verdict `BACK` that pauses for another reason leaves class `fault`
-- FRC-AC20 (FRC-B20): A fixture gate with `loop_budget` 1 and `on_budget_spent` `ask` whose check fails on both passes pauses the run and leaves on its unit `loop_budget_spent` of class `designed` with count 1, and a unit whose retry budget is spent leaves `retries_spent` of class `fault` and no `loop_budget_spent`
+- FRC-AC19 (FRC-B19): A fixture run whose judge blocks on a criterion and whose gate then routes the run back, one whose gate retries the step and one whose gate pauses for its spent loop budget each leave on the gate's unit `judge_blocked:<criterion id>` of class `fault` with count 1, and one whose judge blocks on the criterion twice, a trip back after the first and a pause for the spent loop budget after the second, leaves one finding of count 2 and class `fault`
+- FRC-AC20 (FRC-B20): A fixture gate with `loop_budget` 1 and `on_budget_spent` `ask` whose check fails on both passes pauses the run and leaves on its unit `loop_budget_spent` of class `fault` with count 1, and a unit whose retry budget is spent leaves `retries_spent` of class `fault` and no `loop_budget_spent`

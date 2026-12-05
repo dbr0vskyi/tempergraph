@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-48.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `docs/specs/core-package-boundary.spec.md:12` according to this gap, `tests/test_release_places.py` types the two package names on \"lines 96-98 and 121-122\". The same change adds a nine-line test near the top of that file, and the names have moved to lines 105 and 130. The line numbers in the gap are therefore stale on arrival, while criterion 2 wants each gap to give the measured files and lines."
+}

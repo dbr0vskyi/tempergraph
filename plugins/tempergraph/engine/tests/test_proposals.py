@@ -197,6 +197,36 @@ def test_clusters_rank_and_fold_twins(tmp_path: Path) -> None:  # PRP-B12
     assert len(got) == 2  # the engine twin is folded under the side attributed first
 
 
+def test_rpc_ac10_a_polish_and_an_undecided_finding_stay_class_fault_and_reach_the_clusters(tmp_path: Path) -> None:
+    # RPC-AC10: the local backlog reads class `fault` only, so a polish or undecided repeat still reaches it
+    from tempergraph.improve import causes, record
+
+    from .test_repeat_classes import back, chk, entered, gate
+
+    root = tmp_path / ".tempergraph"
+    sets = {"T-1": [entered("p"), chk(unit="p"), gate(True, unit="p"), chk("PASS", unit="p"),
+                    gate(True, "PROCEED", "PROCEED", unit="p")],  # repaired by a retry that changed files
+            "T-2": [entered("q"), back("q")],  # a trip back
+            "T-3": [entered("r"), chk(unit="r")]}  # no later record
+    made = {}
+    for i, (task, recs) in enumerate(sets.items()):
+        fs = [{**f, "class": causes.cause_of(f["cause"].split(":")[0]).klass,
+               "side": causes.cause_of(f["cause"].split(":")[0]).side, "thread": f"demo/{task}", "workflow": "demo",
+               "request_digest": task, "machine": "m1", "at": f"2026-11-19T0{i}:00:00+00:00",
+               "fingerprint": f"fp-{f['cause']}"}
+              for f in causes.derive(recs)]
+        made[task] = fs
+        record.write_findings(root, "demo", task, f"demo/{task}", fs)
+    (polish,) = [f for f in made["T-1"] if f["cause"].startswith("check_fail:")]
+    (avoidable,) = [f for f in made["T-2"] if f["cause"].startswith("trip_back:")]
+    (undecided,) = [f for f in made["T-3"] if f["cause"].startswith("check_fail:")]
+    assert [f["repeat_class"] for f in (polish, avoidable, undecided)] == ["polish", "avoidable", "undecided"]
+    assert all(f["class"] == "fault" for f in (polish, avoidable, undecided))
+    got = prp.clusters(root, "demo", now=__import__("datetime").datetime(2026, 11, 20, tzinfo=__import__("datetime").UTC))
+    assert undecided["fingerprint"] in {fp for c in got for fp in c["findings"]}
+    assert polish["fingerprint"] in {fp for c in got for fp in c["findings"]}
+
+
 def test_no_code_path_merges() -> None:  # PRP-AC2
     hits = []
     for p in SRC.rglob("*.py"):
@@ -309,8 +339,12 @@ def test_a_cluster_with_no_review_evidence_gets_the_prompt_it_got_before(repo: P
     member_finding(root, "W-5", "fp5")
     seen: list[str] = []
     prp.propose(root, load(pkg), {**CLUSTER, "threads": ["release-notes/W-5"], "findings": ["fp5"]}, spying_ex(seen))
+    # PBR-AC3: the fixed brief, the cluster block and the sentence that no cause is recorded, and no candidate line
+    from tempergraph.improve.proposer_brief import no_cause_sentence
+
     assert seen == [prp.PROPOSER_BRIEF + "\n\n" + prp._brief({**CLUSTER, "threads": ["release-notes/W-5"],
-                                                             "findings": ["fp5"]})]
+                                                             "findings": ["fp5"]}) + no_cause_sentence(None)]
+    assert "CANDIDATE:" not in seen[0] and "no cause is recorded" in seen[0]
 
 
 def test_open_pushes_its_branch_and_opens_a_draft(repo: Path, pkg: Path, tmp_path: Path) -> None:  # PRP-B8
