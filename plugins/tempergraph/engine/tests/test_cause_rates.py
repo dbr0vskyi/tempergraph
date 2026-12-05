@@ -27,7 +27,7 @@ from .test_run import NO_SLEEP, judge, registry
 
 WF = "demo"
 KEYS = {"version", "current", "per", "runs", "occurrences", "denominator", "rate", "first_run", "last_run",
-        "too_few_runs"}
+        "too_few_runs", "engine_versions"}
 
 
 def put(root: Path, wf: str, task: str, recs: list[tuple[str, dict[str, Any]]], default_ts: str) -> Path:
@@ -36,7 +36,7 @@ def put(root: Path, wf: str, task: str, recs: list[tuple[str, dict[str, Any]]], 
     lines = [json.dumps({"kind": "schema", "schema": 1})]
     for i, (kind, f) in enumerate(recs, 1):
         lines.append(json.dumps({"ts": default_ts, **f, "kind": kind, "seq": i, "thread_id": f"{wf}/{task}",
-                                 "segment": 0}))
+                                 "segment": f.get("segment", 0)}))
     (d / "run.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return d / "run.jsonl"
 
@@ -119,21 +119,75 @@ def test_only_real_runs_are_counted_crv_ac1(tmp_path: Path) -> None:
     assert (got[0]["runs"], got[0]["denominator"], got[0]["occurrences"]) == (10, 10, 2)
 
 
-# -- CRV-B2: the version a run ends on ----------------------------------------------------------------------
+# -- CRV-B2: the version of a segment ----------------------------------------------------------------------
 
 
-def test_a_run_counts_under_the_version_it_ended_on_crv_ac2(tmp_path: Path) -> None:
-    """CRV-AC2 (AC 1): a resumed run counts under its second version with every record; the declared version and
-    `?` stand in for a missing content version."""
-    run(tmp_path, "resumed", starts=[{"workflow_version": "1.0", "content_version": "1.0+aa", "origin": "cli"},
-                                     {"workflow_version": "1.0", "content_version": "1.0+bb", "origin": "cli"}],
-        units=("a",), findings=1)
-    run(tmp_path, "declared", wver="0.3.0")
+def spanning(root: Path, task: str = "span") -> None:
+    """A thread of two segments: on `1.0+aa` a judge blocks `c1` at `a` and the run pauses; resumed on `1.0+bb` the
+    judge passes `c1` at `a` and the run reaches `b`. Its findings: the block and a cause at `a` made at the first
+    exit, a cause at `b` made at the last, and one made before any exit, which no segment is found for."""
+    t = ["2026-03-01T10:00:00Z", "2026-03-01T10:30:00Z", "2026-03-02T09:00:00Z", "2026-03-02T09:30:00Z"]
+    put(root, WF, task, [
+        ("run_started", {"ts": t[0], "workflow_version": "1.0", "content_version": "1.0+aa", "origin": "cli",
+                         "engine_version": "0.9.0"}),
+        ("unit_entered", {"ts": t[0], "unit": "a", "visit": 1}),
+        ("judgement", {"ts": t[0], **judged({"c1": "UNMET"}, ("c1",))}),
+        ("run_exit", {"ts": t[1], "exit_code": 3}),
+        ("run_started", {"ts": t[2], "segment": 1, "workflow_version": "1.0", "content_version": "1.0+bb",
+                         "origin": "cli", "engine_version": "0.9.1"}),
+        ("judgement", {"ts": t[2], "segment": 1, **judged({"c1": "MET"})}),
+        ("gate", {"ts": t[2], "segment": 1, "unit": "a", "token": "PROCEED"}),
+        ("unit_entered", {"ts": t[2], "segment": 1, "unit": "b", "visit": 1}),
+        ("run_exit", {"ts": t[3], "segment": 1, "exit_code": 0})], t[0])
+    made = [("a", "judge_blocked:c1", t[1], t[0]), ("a", "planted_cause", t[1], None), ("b", "b_cause", t[3], t[2]),
+            ("a", "early_cause", "2026-02-01T00:00:00Z", None)]
+    fs = [{"fingerprint": f"{task}-{i}", "thread": f"{WF}/{task}", "class": "fault", "side": "workflow", "workflow": WF,
+           "unit": u, "cause": c, "at": at, **({"segment_started": started} if started else {})}
+          for i, (u, c, at, started) in enumerate(made)]
+    (root / "runs" / WF / task / "findings.json").write_text(json.dumps({"findings": fs}), encoding="utf-8")
+
+
+def test_a_record_counts_under_the_version_of_its_segment_crv_ac2(tmp_path: Path) -> None:
+    """CRV-AC2 (AC 1): a thread whose segments ran on two versions is a run of each; the judge's block and the
+    finding of the first segment count on the first version only, and what the second segment holds on the second."""
+    spanning(tmp_path)
+    cs = {str(c["cause"]): c for c in prp.clusters(tmp_path, WF)}
+    runs = rates.scan(tmp_path, WF)
+    assert [(r.thread, r.version) for r in runs] == [("demo/span", "1.0+aa"), ("demo/span", "1.0+bb")]
+    block = by_version(rates.cluster_rows(runs, cs["judge_blocked:c1"], None))
+    assert {v: (r["runs"], r["occurrences"], r["denominator"]) for v, r in block.items()} \
+        == {"1.0+aa": (1, 1, 1), "1.0+bb": (1, 0, 1)}
+    planted = by_version(rates.cluster_rows(runs, cs["planted_cause"], None))
+    assert {v: (r["runs"], r["occurrences"], r["denominator"]) for v, r in planted.items()} \
+        == {"1.0+aa": (1, 1, 1), "1.0+bb": (1, 0, 1)}
+    assert planted["1.0+aa"]["first_run"] == {"thread": "demo/span", "ended_at": "2026-03-01T10:30:00Z"}
+    assert planted["1.0+bb"]["last_run"] == {"thread": "demo/span", "ended_at": "2026-03-02T09:30:00Z"}
+    assert (planted["1.0+aa"]["engine_versions"], planted["1.0+bb"]["engine_versions"]) == (["0.9.0"], ["0.9.1"])
+    assert "engine 0.9.0" in rates.verb_text(planted["1.0+aa"])
+    at_b = by_version(rates.cluster_rows(runs, cs["b_cause"], None))  # the first segment holds no record of `b`
+    assert {v: (r["runs"], r["occurrences"]) for v, r in at_b.items()} == {"1.0+bb": (1, 1)}
+    early = by_version(rates.cluster_rows(runs, cs["early_cause"], None))  # no segment found: the last version
+    assert (early["1.0+aa"]["occurrences"], early["1.0+bb"]["occurrences"]) == (0, 1)
+
+
+def test_a_cause_fixed_between_versions_reads_zero_on_the_later_one_crv_ac2(tmp_path: Path) -> None:
+    """CRV-AC2 (AC 1, AC 4): ten runs blocked on one version and resumed on the next give 10 of 10 on the first
+    and 0 of 10, rate 0, on the second: the fixed version does not show the cause it fixed."""
+    for i in range(10):
+        spanning(tmp_path, f"s{i}")
+    planted = next(c for c in prp.clusters(tmp_path, WF) if c["cause"] == "planted_cause")
+    got = by_version(rates.rows(tmp_path, None, planted))
+    assert (got["1.0+aa"]["occurrences"], got["1.0+aa"]["denominator"], got["1.0+aa"]["rate"]) == (10, 10, 1.0)
+    assert (got["1.0+bb"]["occurrences"], got["1.0+bb"]["denominator"], got["1.0+bb"]["rate"]) == (0, 10, 0)
+
+
+def test_a_run_with_no_content_version_crv_ac2(tmp_path: Path) -> None:
+    """CRV-AC2 (AC 1): the declared version and `?` stand in for a missing content version."""
+    run(tmp_path, "declared", wver="0.3.0", findings=1)
     run(tmp_path, "none", wver=None)
     got = by_version(rates.rows(tmp_path, None, the_cluster(tmp_path)))
-    assert set(got) == {"1.0+bb", "0.3.0", "?"}
-    assert got["1.0+bb"]["runs"] == 1 and got["1.0+bb"]["occurrences"] == 1
-    assert got["0.3.0"]["runs"] == got["?"]["runs"] == 1
+    assert set(got) == {"0.3.0", "?"} and got["0.3.0"]["runs"] == got["?"]["runs"] == 1
+    assert got["0.3.0"]["engine_versions"] == []
 
 
 # -- CRV-B3: a judge block is counted over judgements ---------------------------------------------------------

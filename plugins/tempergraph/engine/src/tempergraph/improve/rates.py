@@ -1,14 +1,13 @@
 """The rate of a backlog cluster's cause on each workflow version (CRV-B1 to CRV-B11, CRV-B14, CRV-B17). Model-free.
 
-Reads run logs only (the clusters come from `improve.proposals`, which reads the recorded findings) and writes
-nothing. Each workflow's logs are read once, so the verb, the backlog and the loop report give one figure.
+Reads run logs and the runs' recorded findings (the clusters come from `improve.proposals`) and writes nothing. Each workflow's logs are read once, so the verb, the backlog and the loop report give one figure.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -25,13 +24,29 @@ REACH = frozenset({"unit_entered", "script", "check", "judgement", "gate"})  # C
 
 @dataclass(frozen=True, kw_only=True)
 class RunFacts:
-    """What the rates read of one real run: its thread, version, exit time, the units it reached and its judgements."""
+    """What the rates read of one real run on one version (CRV-B2): its thread, the version, the time its last
+    segment of that version ended, and, from the segments of that version only, the units it reached, its
+    judgements, the fingerprints of its fault findings and the engine versions that ran them."""
 
     thread: str
     version: str
     ended_at: str
     units: frozenset[str]
     judgements: tuple[Mapping[str, Any], ...]
+    findings: frozenset[str] = frozenset()
+    engines: frozenset[str] = frozenset()
+
+
+@dataclass
+class _Part:
+    """One version's share of a run's log, while it is read."""
+
+    ended: str = ""
+    last: str = ""
+    units: set[str] = field(default_factory=set)
+    judgements: list[Mapping[str, Any]] = field(default_factory=list)
+    findings: set[str] = field(default_factory=set)
+    engines: set[str] = field(default_factory=set)
 
 
 def _unit(r: Mapping[str, Any]) -> str | None:
@@ -42,9 +57,47 @@ def _unit(r: Mapping[str, Any]) -> str | None:
     return f"{r['child']}/{unit}" if r.get("child") else str(unit)
 
 
+def segment_version(start: Mapping[str, Any]) -> str:
+    """CRV-B2: the version a segment ran on, from its own `run_started` record."""
+    return str(start.get("content_version") or start.get("workflow_version") or UNKNOWN)
+
+
+def _parts(recs: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]]) -> dict[str, _Part]:
+    """CRV-B2: a run's records and fault findings, each under the version of the segment that holds it; a finding
+    that no segment is found for (SIL-B51) goes under the version the run ended on."""
+    from tempergraph.improve.pause_facts import segment_of
+
+    parts: dict[str, _Part] = {}
+    cur: _Part | None = None
+    for r in recs:
+        kind = r.get("kind")
+        if kind == "run_started":
+            cur = parts.setdefault(segment_version(r), _Part())
+            if r.get("engine_version"):
+                cur.engines.add(str(r["engine_version"]))
+        if cur is None:
+            continue
+        cur.last = str(r.get("ts") or cur.last)
+        if kind == "run_exit":
+            cur.ended = str(r.get("ts") or cur.ended)
+        elif kind in REACH:
+            if u := _unit(r):
+                cur.units.add(u)
+            if kind == "judgement":
+                cur.judgements.append(r)
+    for f in findings:
+        if cur is None or f.get("class") != "fault":
+            continue
+        bound = segment_of(f, recs)
+        part = parts[segment_version(recs[bound[0]])] if bound else cur
+        part.findings.add(str(f.get("fingerprint")))
+    return parts
+
+
 def scan(root: Path, workflow: str) -> list[RunFacts]:
-    """CRV-B1, CRV-B2: the workflow's real runs, each once, under the version it ended on. A log that cannot be
-    read is skipped."""
+    """CRV-B1, CRV-B2: the workflow's real runs, each once for every version one of its segments ran on. A log that
+    cannot be read is skipped."""
+    from tempergraph.improve.record import read_findings
     from tempergraph.observe import report
     from tempergraph.run.events import records as read_records
 
@@ -58,11 +111,11 @@ def scan(root: Path, workflow: str) -> list[RunFacts]:
             continue
         if t is None or not promotion.real_run(recs, t):
             continue
-        out.append(RunFacts(
-            thread=t.thread_id, version=promotion.run_version(recs, t) or UNKNOWN,
-            ended_at=str((t.exit or {}).get("ts") or t.started_at or ""),
-            units=frozenset(u for r in recs if r.get("kind") in REACH and (u := _unit(r))),
-            judgements=tuple(r for r in recs if r.get("kind") == "judgement")))
+        for version, p in _parts(recs, read_findings(root, workflow, log.parent.name)).items():
+            out.append(RunFacts(
+                thread=t.thread_id, version=version, ended_at=p.ended or p.last or str(t.started_at or ""),
+                units=frozenset(p.units), judgements=tuple(p.judgements), findings=frozenset(p.findings),
+                engines=frozenset(p.engines)))
     return out
 
 
@@ -92,19 +145,21 @@ def _row(version: str, current: bool, per: str, group: Sequence[RunFacts], occur
     few = len(group) < params.value(MIN_RUNS)
     return {"version": version, "current": current, "per": per, "runs": len(group), "occurrences": occurrences,
             "denominator": denominator, "rate": round(occurrences / denominator, 3) if denominator and not few else None,
-            "first_run": ends[0] if ends else None, "last_run": ends[-1] if ends else None, "too_few_runs": few}
+            "first_run": ends[0] if ends else None, "last_run": ends[-1] if ends else None,
+            "too_few_runs": few, "engine_versions": sorted({e for r in group for e in r.engines})}
 
 
 def cluster_rows(runs: Sequence[RunFacts], cluster: Mapping[str, Any], current: str | None) -> list[dict[str, Any]]:
     """CRV-B3 to CRV-B6, CRV-B10, CRV-B11: one row for each version in which a real run reached the cluster's unit,
-    and the current version's row, ordered by each version's first run, a current version with no run last."""
+    and the current version's row, ordered by each version's first run, a current version with no run last. A run
+    of several versions is in the row of each, with what its segments of that version recorded."""
     unit = cluster.get("unit")
     if not unit:
         return []
     cause = str(cluster.get("cause") or "")
     token = cause[len(JUDGE):] if cause.startswith(JUDGE) else None
     per = "judgements" if token is not None else "runs"
-    members = {str(t) for t in cluster.get("threads") or ()}
+    members = {str(f) for f in cluster.get("findings") or ()}
     groups: dict[str, list[RunFacts]] = defaultdict(list)
     for r in runs:
         if unit in r.units:
@@ -114,13 +169,13 @@ def cluster_rows(runs: Sequence[RunFacts], cluster: Mapping[str, Any], current: 
     rows: list[dict[str, Any]] = []
     for version, group in groups.items():
         if token is not None:
-            js = [j for r in group for j in r.judgements if _unit(j) == unit]
-            den = sum(1 for j in js if any(_status_of(s, token) for s in j.get("statuses") or ()
-                                           if isinstance(s, Mapping)))
+            js = [j for r in group for j in r.judgements if _unit(j) == unit and any(
+                _status_of(s, token) for s in j.get("statuses") or () if isinstance(s, Mapping))]
+            den = len(js)
             occ = sum(1 for j in js if any(str(b) == token for b in j.get("blockers") or ()))
         else:
             den = len(group)
-            occ = sum(1 for r in group if r.thread in members)
+            occ = sum(1 for r in group if r.findings & members)
         rows.append(_row(version, version == current, per, group, occ, den))
     rows.sort(key=lambda r: (r["first_run"] is None, (r["first_run"] or {}).get("ended_at", ""),
                              (r["first_run"] or {}).get("thread", ""), r["version"]))
@@ -164,11 +219,13 @@ def row_text(row: Mapping[str, Any]) -> str:
 
 def verb_text(row: Mapping[str, Any]) -> str:
     """CRV-B11: the row as `improve rates` prints it: the text of CRV-B8, then the first and the last run of the
-    version with the time each ended, and a mark on the current version."""
+    version with the time each ended, the engine versions that ran them, and a mark on the current version."""
     text = row_text(row)
     first, last = row.get("first_run"), row.get("last_run")
     if first and last:
         text += f", first {first['thread']} {first['ended_at']}, last {last['thread']} {last['ended_at']}"
+    if row.get("engine_versions"):
+        text += ", engine " + ", ".join(row["engine_versions"])
     return text + ("  (current)" if row["current"] else "")
 
 

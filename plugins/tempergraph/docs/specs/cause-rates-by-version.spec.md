@@ -15,6 +15,7 @@ The rate of a backlog cluster's cause on each workflow version tells a person, f
 - `version-metadata.spec.md`: the workflow version id (VER-B15)
 - `contracts.spec.md`: exit codes (CON-B13)
 - `overview.spec.md`: read-only verbs call no model (OVR-B15)
+- `runs-without-a-final-exit.spec.md`: the segment a finding was made in (SIL-B51)
 
 ## Does not own
 
@@ -33,17 +34,18 @@ WHEN a cause is counted for a workflow THE engine SHALL count the workflow's rea
 - GIVEN ten finished runs of one version and, of the same version, a run of a trial, a dry run and a run at a pause, each of which reached unit `a` WHEN a cause at `a` is counted THEN the denominator counts the ten finished runs only
 - GIVEN a run that paused at unit `a` and was resumed to exit 0 WHEN a cause at `a` is counted THEN the run is counted
 
-### CRV-B2 A run counts under the version it ended on
+### CRV-B2 A record counts under the version of its segment
 
-WHEN a real run is counted THE engine SHALL count it, with every record of its log, under one version: the `content_version` of the latest `run_started` record that holds one ([EVT-B10](run-events.spec.md)), else the latest `workflow_version` of its `run_started` records, else `?`.
+WHEN a real run is counted THE engine SHALL count each record of its log under the version of the segment that holds it, the `content_version` of that segment's `run_started` record ([EVT-B10](run-events.spec.md)), else that record's `workflow_version`, else `?`; count each fault finding under the version of the segment it was made in ([SIL-B51](runs-without-a-final-exit.spec.md)), and under the version of the run's last segment when no segment is found for it; and count the run as one run of every version that one of its segments ran on, so that a run blocked on one version and resumed on a later one is a run of both and its cause is counted on the version it occurred on.
 
-- GIVEN a run that began on version `1.0+aa` and was resumed on `1.0+bb` WHEN it is counted THEN all its records count under `1.0+bb`
+- GIVEN a run whose first segment, on `1.0+aa`, holds a judgement of unit `a` that blocks on `c1` and a finding at `a`, and whose second segment, on `1.0+bb`, holds a judgement of `a` that passes `c1` WHEN it is counted THEN the block and the finding count under `1.0+aa`, the passing judgement under `1.0+bb`, and the run is one run that reached `a` on each
+- GIVEN that run and a cluster at unit `b`, of which only the second segment holds a record WHEN it is counted THEN the run is a run of `1.0+bb` only
 - GIVEN a log whose `run_started` records hold no `content_version` and the `workflow_version` `0.3.0` WHEN it is counted THEN the run counts under `0.3.0`
 - GIVEN a log whose `run_started` records hold neither WHEN it is counted THEN the run counts under `?`
 
 ### CRV-B3 A judge block is counted over judgements
 
-WHEN a cluster's cause is `judge_blocked:<criterion id>` ([FRC-B19](friction-causes.spec.md)) THE engine SHALL count, among the `judgement` records ([EVT-B12](run-events.spec.md)) of the cluster's unit in the runs of one version, those that list the criterion among their blockers as the occurrences and those that hold a status of the criterion as the denominator.
+WHEN a cluster's cause is `judge_blocked:<criterion id>` ([FRC-B19](friction-causes.spec.md)) THE engine SHALL count, among the `judgement` records ([EVT-B12](run-events.spec.md)) of the cluster's unit in the runs of one version, those that hold a status of the criterion as the denominator and those of them that list the criterion among their blockers as the occurrences.
 
 - GIVEN the runs of one version hold five judgements of unit `a` with a status of criterion `c1`, two of which list `c1` among their blockers WHEN the cluster is counted THEN the occurrences are 2 and the denominator is 5
 - GIVEN a judgement of `a` that holds a status of `c2` only and lists `c2` among its blockers WHEN the cluster of `c1` is counted THEN it is in neither figure
@@ -51,7 +53,7 @@ WHEN a cluster's cause is `judge_blocked:<criterion id>` ([FRC-B19](friction-cau
 
 ### CRV-B4 Any other cause is counted over runs
 
-WHEN a cluster's cause is not a judge block THE engine SHALL count, among the runs of one version, those that recorded a member finding of the cluster ([PRP-B12](improvement-proposals.spec.md)) as the occurrences and those that reached the cluster's unit as the denominator, each run once. A run reached a unit when its log holds a `unit_entered`, `script`, `check`, `judgement` or `gate` record of it ([EVT-B12](run-events.spec.md)): a unit of any kind writes `gate`, and a script, route or switch unit writes no `unit_entered`.
+WHEN a cluster's cause is not a judge block THE engine SHALL count, among the runs of one version, those that recorded a member finding of the cluster ([PRP-B12](improvement-proposals.spec.md)) as the occurrences and those that reached the cluster's unit as the denominator, each run once. A run reached a unit on a version when a segment of that version (CRV-B2) holds a `unit_entered`, `script`, `check`, `judgement` or `gate` record of it ([EVT-B12](run-events.spec.md)): a unit of any kind writes `gate`, and a script, route or switch unit writes no `unit_entered`.
 
 - GIVEN ten runs of one version that reached unit `a`, three of which recorded findings of the cluster, one of the three recording two WHEN the cluster is counted THEN the occurrences are 3 and the denominator is 10
 - GIVEN a run that entered `a` in two visits WHEN the cluster is counted THEN the run adds 1 to the denominator
@@ -59,7 +61,7 @@ WHEN a cluster's cause is not a judge block THE engine SHALL count, among the ru
 
 ### CRV-B5 The row of a version
 
-WHEN the runs of one version have been counted for a cluster THE engine SHALL give the version one row holding `version`, `current` (whether it is the workflow's current version), `per` (`judgements` for a judge block, else `runs`), `runs` (the runs of the version that reached the unit), `occurrences`, `denominator` and `rate` (the occurrences over the denominator, rounded to three places, and null when the denominator is 0 or the row has too few runs (CRV-B7), so that no rate is stated from fewer runs than the limit; the counts stay).
+WHEN the runs of one version have been counted for a cluster THE engine SHALL give the version one row holding `version`, `current` (whether it is the workflow's current version), `per` (`judgements` for a judge block, else `runs`), `runs` (the runs of the version that reached the unit), `engine_versions` (the `engine_version` values, sorted, of the `run_started` records of those runs' segments of the version; the engine version is listed and never divides a row), `occurrences`, `denominator` and `rate` (the occurrences over the denominator, rounded to three places, and null when the denominator is 0 or the row has too few runs (CRV-B7), so that no rate is stated from fewer runs than the limit; the counts stay).
 
 - GIVEN 3 occurrences against a denominator of 40 in a version of 40 runs WHEN the row is read THEN `rate` is 0.075
 - GIVEN no occurrence against a denominator of 12 in a version of 12 runs WHEN the row is read THEN `rate` is 0 and `denominator` is 12
@@ -68,7 +70,7 @@ WHEN the runs of one version have been counted for a cluster THE engine SHALL gi
 
 ### CRV-B6 The first and the last run of a row
 
-WHEN a row is given THE engine SHALL give it `first_run` and `last_run`, the earliest and the latest, by the time of their last exit, of the runs that its `runs` counts, a tie going to the thread name in alphabetical order, each holding `thread` and the exit's time as `ended_at`, and null for both when `runs` is 0.
+WHEN a row is given THE engine SHALL give it `first_run` and `last_run`, the earliest and the latest of the runs that its `runs` counts, by the time of the last `run_exit` record of each run's segments of the version (the time of the last record there when they hold none), a tie going to the thread name in alphabetical order, each holding `thread` and the exit's time as `ended_at`, and null for both when `runs` is 0.
 
 - GIVEN three runs of one version, `w/t1`, `w/t2` and `w/t3`, that ended in that order WHEN the row is read THEN `first_run` holds `w/t1` and `last_run` holds `w/t3`
 - GIVEN a row that counts one run WHEN it is read THEN `first_run` and `last_run` hold that run
@@ -106,7 +108,7 @@ WHEN no real run of the workflow's current version reached the cluster's unit TH
 
 ### CRV-B11 The verb prints the rows of a cluster
 
-WHEN `improve rates <workflow> <cluster> [--json]` runs THE engine SHALL print one row for each version in which a real run reached the cluster's unit and for the current version, ordered by the time of each version's first run, a current version with no run last, print in text after each row's text (CRV-B8) the thread and the end time of its first and of its last run (CRV-B6), and be read-only ([OVR-B15](overview.spec.md)).
+WHEN `improve rates <workflow> <cluster> [--json]` runs THE engine SHALL print one row for each version in which a real run reached the cluster's unit and for the current version, ordered by the time of each version's first run, a current version with no run last, print in text after each row's text (CRV-B8) the thread and the end time of its first and of its last run (CRV-B6) and its `engine_versions`, and be read-only ([OVR-B15](overview.spec.md)).
 
 - GIVEN runs of two versions that reached unit `a`, a cause that occurs in the first and in none of the second WHEN `improve rates` runs on its cluster THEN it prints two rows, the second with rate 0 and its denominator
 - GIVEN a version whose runs `w/t1` and `w/t3` ended first and last WHEN `improve rates` prints its row as text THEN the line holds `first w/t1` and `last w/t3`, each with the time the run ended
@@ -158,10 +160,10 @@ WHEN a document holds a row THE engine SHALL carry in it the parameter `rate.min
 ## Acceptance criteria
 
 - CRV-AC1 (CRV-B1): Fixture run logs of one workflow that hold ten finished runs on one version, and a run of a trial, a dry run and a run at a pause of that version, give rows that count the ten finished runs only
-- CRV-AC2 (CRV-B2): A fixture run that began on one version and ended on a second counts, with all its records, under the second; a log with no `content_version` counts under its `workflow_version` and one with neither under `?`
+- CRV-AC2 (CRV-B2): A fixture run whose segments ran on two versions, blocked by a judge and holding a finding in the first and passing in the second, gives a row for each version with the block and the finding in the first only and the run counted in both, a segment that holds no record of a unit makes the run no run of its version at that unit, and a log with no `content_version` counts under its `workflow_version` and one with neither under `?`
 - CRV-AC3 (CRV-B3): Fixture judgements of one unit in which a criterion is a blocker in 2 of 5 on one version and in none of 6 on a later one give, in versions of enough runs, rows of 2 against 5 judgements (rate 0.4) and 0 against 6 (rate 0), and a judgement of another criterion or another unit is in neither figure
 - CRV-AC4 (CRV-B4): Fixture runs in which a cause occurs in 3 of the 10 runs that reached its unit on one version and in none of the 10 on a later one give rows of 3 against 10 runs (rate 0.3) and 0 against 10 runs (rate 0), a run that entered the unit twice counts once, and a fixture run whose script unit wrote `script`, `check` and `gate` records and no `unit_entered` record counts as a run that reached it
-- CRV-AC5 (CRV-B5, CRV-B6): Every row of a fixture holds `version`, `current`, `per`, `runs`, `occurrences`, `denominator`, `rate`, `first_run` and `last_run`, a denominator of 0 and a version of too few runs give a null rate with their counts kept, and the first and last run are the runs that ended earliest and latest
+- CRV-AC5 (CRV-B5, CRV-B6): Every row of a fixture holds `version`, `current`, `per`, `runs`, `engine_versions`, `occurrences`, `denominator`, `rate`, `first_run` and `last_run`, a denominator of 0 and a version of too few runs give a null rate with their counts kept, and the first and last run are the runs that ended earliest and latest
 - CRV-AC6 (CRV-B7, CRV-B8): A fixture version of which 9 runs reached the unit has `too_few_runs` true, a null `rate` and a text that says `too few runs` with no percentage, one of which 10 did has it false and its text holds its percentage, one of which none did says `no runs`, and one of 10 runs with a denominator of 0 says `rate n/a`
 - CRV-AC7 (CRV-B9, CRV-B10): A fixture package that changed since its last run has the changed version as its current version and a row of 0 runs for it, and a workflow that is not a package has its declared version
 - CRV-AC8 (CRV-B11, CRV-B12, CRV-B17): `improve rates` on a fixture cluster prints the rows in order, in text each with the thread and end time of its first and last run, and, with `--json`, the document of CRV-B12 with `rate.min_runs` in `params`, and creates and changes no file of the state root
