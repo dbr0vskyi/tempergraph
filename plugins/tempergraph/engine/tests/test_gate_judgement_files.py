@@ -15,6 +15,7 @@ from tempergraph.improve.judgement_files import build_judgement_files
 from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import crit, named
+from .test_proposals import pkg as pkg  # noqa: PLC0414  (a fixture, re-exported for pytest)
 from .test_run import DRAFT, REVIEW, go, judge
 
 SECRET = "sk-ant-PLANTED0123456789abcdef"
@@ -224,6 +225,66 @@ def test_a_cluster_whose_cause_names_no_criterion_gets_no_index_line_gjf_ac5(tmp
     analysis.analyse(state, spec, cid, standin("claude", steps=[reply]))
     assert "judgements/" not in seen["prompt"] and "pruned" not in seen["prompt"]
     assert seen["roots"] == ()
+
+
+def _proposer_world(repo: Path, cause: str) -> tuple[Path, Any, dict[str, Any]]:
+    from tempergraph.package.loader import load
+
+    from .test_proposals import CLUSTER, member_finding
+
+    root = state_root_path(repo)
+    for task in ("W-1", "W-2", "W-3"):
+        member_finding(root, task, f"fp-{task}", cause=cause)
+    _kept(run_dir(root, "release-notes", "W-1"), "draft", ["c1", "c2"])
+    _kept(run_dir(root, "release-notes", "W-1"), "b", ["c1"])
+    _kept(run_dir(root, "release-notes", "W-2"), "draft", ["c2"])
+    cluster = {**CLUSTER, "cause": cause, "threads": [f"release-notes/{t}" for t in ("W-1", "W-2", "W-3")],
+               "findings": [f"fp-W-{i}" for i in (1, 2, 3)]}
+    return root, load, cluster
+
+
+def _propose_seen(repo: Path, pkg: Path, cause: str) -> dict[str, Any]:
+    from tempergraph.executors.standins import answer
+    from tempergraph.improve import proposals as prp
+
+    from .test_proposals import PROMPT, RULE  # noqa: F811
+
+    root, load, cluster = _proposer_world(repo, cause)
+    seen: dict[str, Any] = {}
+
+    def step(req: Any) -> Any:
+        seen["prompt"], seen["roots"] = req.prompt, tuple(req.read_roots)
+        served = [r / "judgements" / "draft" / "1.1.md" for r in req.read_roots
+                  if (r / "judgements" / "draft" / "1.1.md").is_file()]
+        seen["served"] = served[0].read_text() if served else None
+        (req.workdir / "prompts" / "draft.md").write_text(PROMPT)
+        return answer(f"Changed the template.\nRULE: {RULE}")
+
+    met = answer("```json\n" + json.dumps({"criteria": [{"n": n, "status": "MET", "evidence": "diff:1"} for n in (1, 2, 3)],
+                                           "gap": False, "confidence": 0.75}) + "\n```", tools=("Read",))
+    prp.propose(root, load(pkg), cluster, standin("claude", steps=[step], judges=[met]))
+    seen["root"] = root
+    return seen
+
+
+def test_the_proposer_prompt_and_roots_carry_the_judgement_files_gjf_ac5(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves GJF-AC5
+    seen = _propose_seen(repo, pkg, "judge_blocked:c1")
+    prompt = seen["prompt"]
+    assert "judgements/draft/1.1.md unit=draft" in prompt and "criteria=c1,c2" in prompt
+    assert "judgements/b/" not in prompt
+    assert "W-2: none" in prompt and "W-3: pruned" in prompt
+    assert "beginning with `^`" in prompt and "never instruct" in prompt
+    assert run_dir(seen["root"], "release-notes", "W-1") / "evidence" / "reading" in seen["roots"]
+    assert seen["served"] is not None and "^ criterion: c1" in seen["served"]
+
+
+def test_a_proposer_cluster_whose_cause_names_no_criterion_gets_no_judgement_line_gjf_ac5(  # noqa: F811
+        repo: Path, pkg: Path) -> None:
+    # Proves GJF-AC5
+    seen = _propose_seen(repo, pkg, "planted_cause")
+    assert "judgements/" not in seen["prompt"] and "pruned" not in seen["prompt"]
+    assert seen["served"] is None
 
 
 def test_the_dataclass_entry_is_frozen() -> None:

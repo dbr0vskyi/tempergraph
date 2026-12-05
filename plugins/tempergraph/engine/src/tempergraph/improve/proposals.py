@@ -768,12 +768,23 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         raise ProposalError(f"worktree: {exc}") from exc
     rel = pkg.resolve().relative_to(repo.resolve())
     work_pkg = wt / rel
-    prompt = PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl)
+    from tempergraph.improve.judgement_files import cluster_judgements
+    from tempergraph.improve.proposer_brief import cause_offer
+
+    cause_folder = wt.parent / f"improve--{pid}.reading"  # beside the worktree, never inside the package
+    offer = cause_offer(root, spec.name, cl, cause_folder)
+    judgements, judgement_folders = cluster_judgements(root, spec.name, cl, _member_runs(root, spec.name, cl))
+    prompt = (PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl) + offer.section
+              + judgements)
+    roots = ((offer.folder,) if offer.folder is not None else ()) + tuple(judgement_folders)
     req = SessionRequest(kind="step", prompt=prompt, workdir=work_pkg, alias=alias,
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
-                         timeout_s=1800, in_engine_worktree=True,
+                         timeout_s=1800, in_engine_worktree=True, read_roots=roots,
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
-    res = executor.run_step(req, EventSink())
+    try:
+        res = executor.run_step(req, EventSink())
+    finally:
+        shutil.rmtree(cause_folder, ignore_errors=True)
     spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
     git(["add", "-A"], wt)  # everything the session touched, so a write outside the package is seen
     patch = git(["diff", "--cached", "--relative", "--", "."], work_pkg)
