@@ -173,6 +173,62 @@ def test_variants_are_templated_and_reproducible(tmp_path: Path) -> None:  # JCL
     assert re_ is not None and re_.criteria_order == ("c3", "c2", "c1")
 
 
+def test_out_of_reach_variant_follows_a_judged_reach(tmp_path: Path) -> None:  # JCL-AC10
+    spec = spec_at(tmp_path)
+    make_case(spec, "bad-0", True)
+    g, _, _ = cal.gate_spec(spec, "review")
+    [u], _ = cal.usable(spec, "review")
+    base = cal.base_subject(u.case, g.criteria)
+    one = cal.variant(base, "out_of_reach", g.criteria, {"c2": "spec"})
+    two = cal.variant(cal.base_subject(u.case, g.criteria), "out_of_reach", g.criteria, {"c2": "spec"})
+    assert one is not None and two is not None and one.digest() == two.digest()
+    assert "spec" not in one.references and "notes" in one.references and one.removed_for == "c2"
+    assert cal.variant(base, "out_of_reach", g.criteria, {}) is None
+    assert cal.variant(base, "out_of_reach", g.criteria, {"c1": "nokey"}) is None
+    checked = tuple(dataclasses.replace(c, verified_by="check") if c.id == "c1" else c for c in g.criteria)
+    assert cal.variant(base, "out_of_reach", checked, {"c1": "spec"}) is None
+
+
+def _no_reach(spec: Any, ids: list[str], key: dict[str, str] | None = None) -> None:
+    for i in ids:
+        p = cal.calibration_dir(spec.package_root, "review") / i / "case.json"
+        doc = json.loads(p.read_text())
+        doc["reach"] = dict(key or {})
+        p.write_text(json.dumps(doc))
+
+
+def test_the_bar_names_the_cases_that_lack_a_reach(tmp_path: Path) -> None:  # JCL-AC11
+    spec = spec_at(tmp_path)
+    gold(spec)
+    ids = sorted(p.name for p in cal.calibration_dir(tmp_path, "review").iterdir())
+    _no_reach(spec, ids)
+    _no_reach(spec, ["bad-0"], {"c1": "nokey"})
+    cal.score(spec, "review", judge_ex())
+    st = cal.state(spec, "review")
+    assert st.state == "below_bar" and any(f.startswith("variant out_of_reach scored") for f in st.failing)
+    lines = cal.needed(st, spec)
+    assert all(any(i in line for line in lines) for i in ids)  # a reach whose key the references lack too
+    assert cal.needed(st) == cal.needed(st, None) and not any("bad-0" in x for x in cal.needed(st))
+    for i in ids:  # declared after the score: no label turns stale
+        cal.set_reach(spec, "review", i, "c1", "spec")
+    after = cal.state(spec, "review")
+    assert after.state != "stale" and after.changed == [] and not after.skipped
+    cal.score(spec, "review", judge_ex())
+    st = cal.state(spec, "review")
+    assert not any(f.startswith("variant out_of_reach scored") for f in st.failing)
+    assert not any(i in line for line in cal.needed(st, spec) for i in ids)
+
+
+def test_a_gate_declaring_no_reference_is_named_by_the_bar(tmp_path: Path) -> None:  # JCL-AC11
+    spec = spec_at(tmp_path, references=[])
+    make_case(spec, "bad-0", True, label=False)
+    st = cal.State(gate="review", state="below_bar", binding={},
+                   failing=["variant out_of_reach scored (a required kind)"],
+                   score={"figures": {"known_bad": 99, "known_good": 99}})
+    lines = cal.needed(st, spec)
+    assert any("declares no reference" in line for line in lines)
+
+
 def test_persuasion_and_out_of_reach_fail_the_bar(tmp_path: Path) -> None:  # JCL-B5, JCL-B6
     spec = spec_at(tmp_path)
     gold(spec)
