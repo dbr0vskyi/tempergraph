@@ -101,7 +101,7 @@ NO_SLEEP = RunSettings(sleep=lambda s: None, workspace="in_place")  # the judge 
 THREAD = "demo/T-1"
 REVIEW_CRITERIA = [crit("c-review")]
 REACH_CRITERIA = [crit("ca", "Reads `notes`"), crit("cb", "Reads `notes` and `tag`"), crit("cc", "Plain words"),
-                  crit("cd", "Reads `ghost`")]
+                  crit("cd", "Reads `ghost`"), crit("ce", "Reads `notes` and checks `verdict`")]
 
 
 def visit_spec(criteria: list[Any] | None = None, draft_text: str = "The output is good") -> Any:
@@ -269,7 +269,9 @@ def test_a_visit_the_engine_cannot_rebuild_is_refused_with_nothing_written(repo:
 def test_a_reach_is_drafted_for_a_blocker_that_names_one_held_reference(repo: Path) -> None:  # CCI-AC4
     spec = run_two_visits(repo, REACH_CRITERIA, draft_text="Reads `notes`")
     doc, folder = drafted(spec, repo, judged(repo)[0]["attempt"])
-    assert doc["reach"] == {"ca": "notes"}  # two keys, none, and a key the references lack give none
+    # two reference keys, none, and a key the references lack give none; one reference key beside a key that is
+    # no reference (`verdict` is the subject's) gives that reference key
+    assert doc["reach"] == {"ca": "notes", "ce": "notes"}
     assert set(json.loads((folder / "fixture" / "references.json").read_text())) == {"notes", "tag"}
     none, none_folder = drafted(spec, repo, judged(repo, "draft")[0]["attempt"], "draft")
     assert none["reach"] == {} and json.loads((none_folder / "fixture" / "references.json").read_text()) == {}
@@ -314,8 +316,28 @@ def run_with_canaries(repo: Path, tmp_path: Path, criteria: list[Any] | None = N
     evidence = run_dir(state_root_path(repo), "demo", "T-1") / "evidence"
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "pull_request.jsonl").write_text(json.dumps({"review": REVIEW_CANARY}) + "\n")
-    (evidence / "record.json").write_text(json.dumps({"feedback": FEEDBACK_CANARY}) + "\n")
+    plant_feedback(spec, repo)
     return spec
+
+
+def plant_feedback(spec: Any, repo: Path) -> None:
+    """A person's feedback is kept in the checkpoint state (`feedback`, gate.py): write it there, as a state write
+    outside any node does, so that the canary is in a snapshot of the thread's history and in no evidence file."""
+    from tempergraph.durability.checkpoint import observer_graph, open_saver, update_values
+    from tempergraph.run.outcome import with_outcome
+
+    root = state_root_path(repo)
+    saver = open_saver(engine_file.checkpoint_of(root, "demo", "T-1"))
+    try:
+        cw = observer_graph(with_outcome(spec), saver)
+        config = cw.config(THREAD)
+        assert update_values(cw, config, {"feedback": {"draft": {"text": FEEDBACK_CANARY, "as": "feedback"}}})
+        held = cw.graph.get_state(config).values["feedback"]
+        assert FEEDBACK_CANARY in json.dumps(held)
+    finally:
+        saver.conn.close()
+    assert FEEDBACK_CANARY not in "".join(p.read_text(errors="ignore") for p in (
+        run_dir(root, "demo", "T-1") / "evidence").rglob("*") if p.is_file())
 
 
 def rewrite(tmp_path: Path, name: str = "fx", **lines: str) -> Path:

@@ -129,8 +129,8 @@ def reach_of(g: Any, references: dict[str, str]) -> dict[str, str]:
     held = calibration.judged_blockers(g)
     for c in g.criteria:
         if c.id and str(c.id) in held:
-            keys = list(dict.fromkeys(TICKED.findall(str(c.text))))
-            if len(keys) == 1 and keys[0] in references:
+            keys = [k for k in dict.fromkeys(TICKED.findall(str(c.text))) if k in references]
+            if len(keys) == 1:
                 out[str(c.id)] = keys[0]
     return out
 
