@@ -215,7 +215,7 @@ def test_judge_no_cause_can_ac8(tmp_path: Path) -> None:
     assert got["sub_causes"] == []  # CAN-AC15: the body always holds the key
 
 
-def _sub(share: int = 30, evidence: list[str] | None = None, **over: object) -> dict:
+def _sub(share: object = 30, evidence: list[str] | None = None, **over: object) -> dict:
     d: dict = {"cause": "A second cause shows in some runs.", "place": "prompts/a.md", "remedy_class": "prompt",
                "share": share, "evidence": ["run:r1"] if evidence is None else evidence}
     d.update(over)
@@ -234,7 +234,8 @@ def test_sub_causes_are_read_and_recorded_can_ac15(tmp_path: Path) -> None:
         {"cause": "Another cause.", "place": "engine", "remedy_class": "engine", "share": 20,
          "evidence": ["run:r2", "run:r3"]}]
     assert _judge(tmp_path)["sub_causes"] == []
-    for bad in (_sub(0), _sub(101), _sub(12.5), _sub(True), _sub(place="request", remedy_class="prompt"),
+    for bad in (_sub(0), _sub(101), _sub(0.4), _sub(100.5), _sub(float("nan")), _sub(float("inf")), _sub("28"),
+                _sub(None), _sub(True), _sub(place="request", remedy_class="prompt"),
                 _sub(remedy_class="bogus"), _sub(evidence="run:r1"), _sub(cause="")):
         assert analysis.read_reply(_text(_block(sub_causes=[bad]))) is None
     assert analysis.read_reply(_text(_block(sub_causes="x"))) is None
@@ -246,6 +247,25 @@ def test_sub_causes_are_read_and_recorded_can_ac15(tmp_path: Path) -> None:
     assert got["refusal"] == "citation_missing" and got["missing"] == ["finding:other"]
     assert _judge(tmp_path, sub_causes=[_sub(10, place="../x.md")])["refusal"] == "outside_package"
     assert _judge(tmp_path, sub_causes=[_sub(10, cause="See ABC-123.")])["refusal"] == "literal"
+
+
+def test_a_decimal_share_is_rounded_half_up_and_costs_no_second_session_can_ac15(tmp_path: Path) -> None:
+    """CAN-AC15: a share written `28.0` or `12.5` carries the same meaning as 28 or 13 (CAN-B32, the rounding of
+    CAN-B35); through `analyse` it is recorded after one session, where it used to cost a re-ask."""
+    for written, whole in ((28.0, 28), (12.5, 13), (12.4, 12), (0.5, 1), (100.4, 100), (30, 30)):
+        r = analysis.read_reply(_text(_block(sub_causes=[_sub(written)])))
+        assert isinstance(r, analysis.Reply), written
+        assert r.sub_causes[0]["share"] == whole and isinstance(r.sub_causes[0]["share"], int), written
+    state, spec, cid = _world(tmp_path)
+    ex = _ex(_reply(sub_causes=[_sub(28.0, ["run:r1"]), _sub(12.5, ["run:r2"])]), "never asked")
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "recorded" and rec["refusal"] is None, rec
+    assert [s["share"] for s in rec["sub_causes"]] == [28, 13]
+    assert rec["spend"]["sessions"] == 1 and len(ex.calls) == 1
+    # the rounded share is what CAN-B35 checks: 1 of 3 member runs is 33 percent, so 33.4 passes and 33.5 does not
+    assert analysis.analyse(state, spec, cid, _ex(_reply(sub_causes=[_sub(33.4, ["run:r1"])])))["state"] == "recorded"
+    over = analysis.analyse(state, spec, cid, _ex(_reply(sub_causes=[_sub(33.5, ["run:r1"])])))
+    assert over["state"] == "refused" and over["refusal"] == "shares"
 
 
 def _judge_many(tmp_path: Path, n_runs: int, **over: object) -> dict:

@@ -7,6 +7,7 @@ state (`recorded`, `no_cause_found`, `refused`). Session files live in `improve/
 from __future__ import annotations
 
 import json
+import math
 import re
 import shutil
 import uuid
@@ -122,14 +123,23 @@ def _paired(place: str, cls: Any) -> bool:
     return cls in CLASSES and cls not in PLACE_WORDS
 
 
+def _whole_share(raw: Any) -> int | None:
+    """CAN-B32: a share given as a number, rounded half up to a whole percent (the rounding of CAN-B35), so `28.0`
+    reads as 28 and `12.5` as 13; None for anything that is not a number or that rounds outside 1 to 100."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw):
+        return None
+    whole = raw if isinstance(raw, int) else math.floor(raw + 0.5)
+    return whole if 1 <= whole <= 100 else None
+
+
 def _read_sub(raw: Any) -> dict[str, Any] | None:
-    """CAN-B32: a sub-cause read as the cause is, with a whole share from 1 to 100 and a list of ids."""
+    """CAN-B32: a sub-cause read as the cause is, with a share from 1 to 100 in whole percent and a list of ids."""
     if not isinstance(raw, dict) or set(raw) != {"cause", "place", "remedy_class", "share", "evidence"}:
         return None
-    cause, place, share, ev = _sentence(raw["cause"]), _sentence(raw["place"]), raw["share"], raw["evidence"]
+    cause, place, share, ev = _sentence(raw["cause"]), _sentence(raw["place"]), _whole_share(raw["share"]), raw["evidence"]
     if cause is None or place is None or not _paired(place, raw["remedy_class"]):
         return None
-    if isinstance(share, bool) or not isinstance(share, int) or not 1 <= share <= 100:
+    if share is None:
         return None
     if not isinstance(ev, list) or not all(isinstance(e, str) for e in ev):
         return None
