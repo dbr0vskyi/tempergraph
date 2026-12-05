@@ -27,6 +27,12 @@
       "approval": false
     },
     {
+      "name": "unread_components",
+      "kind": "script",
+      "summary": "",
+      "approval": false
+    },
+    {
       "name": "setup",
       "kind": "step",
       "summary": "Write the overview spec and one spec per component",
@@ -146,6 +152,10 @@
     "read_component.judge",
     "read_component.gate",
     "read_component.human",
+    "unread_components.step",
+    "unread_components.judge",
+    "unread_components.gate",
+    "unread_components.human",
     "setup.step",
     "setup.judge",
     "setup.gate",
@@ -404,7 +414,7 @@
     ],
     [
       "read_component.gate",
-      "setup.step",
+      "unread_components.step",
       "PROCEED"
     ],
     [
@@ -424,7 +434,7 @@
     ],
     [
       "read_component.human",
-      "setup.step",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -458,6 +468,76 @@
       "decision"
     ],
     [
+      "unread_components.step",
+      "unread_components.judge",
+      "next"
+    ],
+    [
+      "unread_components.judge",
+      "unread_components.gate",
+      "next"
+    ],
+    [
+      "unread_components.gate",
+      "setup.step",
+      "PROCEED"
+    ],
+    [
+      "unread_components.gate",
+      "unread_components.step",
+      "RETRY"
+    ],
+    [
+      "unread_components.gate",
+      "unread_components.human",
+      "ESCALATE"
+    ],
+    [
+      "unread_components.gate",
+      "__end__",
+      "STOP"
+    ],
+    [
+      "unread_components.human",
+      "setup.step",
+      "decision"
+    ],
+    [
+      "unread_components.human",
+      "unread_components.step",
+      "decision"
+    ],
+    [
+      "unread_components.human",
+      "prepare.step",
+      "decision"
+    ],
+    [
+      "unread_components.human",
+      "setup_route.step",
+      "decision"
+    ],
+    [
+      "unread_components.human",
+      "list_components.step",
+      "decision"
+    ],
+    [
+      "unread_components.human",
+      "read_component.step",
+      "decision"
+    ],
+    [
+      "unread_components.human",
+      "__end__",
+      "decision"
+    ],
+    [
+      "unread_components.human",
+      "unread_components.judge",
+      "decision"
+    ],
+    [
       "setup.step",
       "setup.judge",
       "next"
@@ -515,6 +595,11 @@
     [
       "setup.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "setup.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -619,6 +704,11 @@
     ],
     [
       "triage.human",
+      "unread_components.step",
+      "decision"
+    ],
+    [
+      "triage.human",
       "setup.step",
       "decision"
     ],
@@ -704,6 +794,11 @@
     ],
     [
       "discovery_short.human",
+      "unread_components.step",
+      "decision"
+    ],
+    [
+      "discovery_short.human",
       "setup.step",
       "decision"
     ],
@@ -784,6 +879,11 @@
     ],
     [
       "read_gap.human",
+      "unread_components.step",
+      "decision"
+    ],
+    [
+      "read_gap.human",
       "setup.step",
       "decision"
     ],
@@ -869,6 +969,11 @@
     ],
     [
       "owner_questions.human",
+      "unread_components.step",
+      "decision"
+    ],
+    [
+      "owner_questions.human",
       "setup.step",
       "decision"
     ],
@@ -969,6 +1074,11 @@
     ],
     [
       "ask_route.human",
+      "unread_components.step",
+      "decision"
+    ],
+    [
+      "ask_route.human",
       "setup.step",
       "decision"
     ],
@@ -1060,6 +1170,11 @@
     [
       "ask_owner.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "ask_owner.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -1175,6 +1290,11 @@
     [
       "discovery.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "discovery.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -1294,6 +1414,11 @@
     ],
     [
       "plan.human",
+      "unread_components.step",
+      "decision"
+    ],
+    [
+      "plan.human",
       "setup.step",
       "decision"
     ],
@@ -1405,6 +1530,11 @@
     [
       "code_mode.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "code_mode.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -1540,6 +1670,11 @@
     [
       "expand.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "expand.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -1670,6 +1805,11 @@
     [
       "phase.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "phase.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -1815,6 +1955,11 @@
     [
       "code.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "code.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -1940,6 +2085,11 @@
     [
       "regeneration.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "regeneration.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -2080,6 +2230,11 @@
     [
       "code_join.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "code_join.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -2240,6 +2395,11 @@
     [
       "independent_review.human",
       "read_component.step",
+      "decision"
+    ],
+    [
+      "independent_review.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -2490,6 +2650,11 @@
     [
       "outcome.human",
       "list_components.step",
+      "decision"
+    ],
+    [
+      "outcome.human",
+      "unread_components.step",
       "decision"
     ],
     [
@@ -2538,5 +2703,5 @@
       "next"
     ]
   ],
-  "digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8"
+  "digest": "552211a043034652469966ae9dc377d4a0592a3f34c0a04b4e6d5a871024ecea"
 }

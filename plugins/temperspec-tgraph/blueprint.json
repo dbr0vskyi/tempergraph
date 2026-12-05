@@ -46,6 +46,14 @@
       }
     },
     {
+      "name": "unread_components",
+      "kind": "script",
+      "summary": "List component folders with no finding",
+      "produces": [
+        "component_unread"
+      ]
+    },
+    {
       "name": "setup",
       "kind": "step",
       "summary": "Write the overview spec and one spec per component",
@@ -54,7 +62,8 @@
         "setup_note"
       ],
       "reads": [
-        "component_finding"
+        "component_finding",
+        "component_unread"
       ],
       "gate": {
         "check": true,
@@ -156,7 +165,8 @@
       "summary": "List the owner's questions of the one pause",
       "produces": [
         "question_list",
-        "empty"
+        "empty",
+        "gap_unread"
       ]
     },
     {
@@ -183,6 +193,7 @@
       "reads": [
         "answers",
         "gap_finding",
+        "gap_unread",
         "triage_note"
       ],
       "gate": {

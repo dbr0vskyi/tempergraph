@@ -268,9 +268,10 @@ def _unread(ctx: Any, ids: list[str], unit: str, key: str) -> str:
 
 
 def unread_gaps(ctx: Any) -> dict[str, str]:
-    """The `before` script of `discovery`: a line, led by its id, for each gap or open question whose reading session
-    left no finding (a person answered `proceed` at its pause), or `none`. The rows are those `gap_items` reads, and
-    fewer than two give `none`, as no reading session ran (PRL-B2, PRL-B17). It writes no file."""
+    """The text of the key `gap_unread` of the script unit `owner_questions`, not of a `before` script: a line, led by
+    its id, for each gap or open question whose reading session left no finding (a person answered `proceed` at its
+    pause), or `none`. The rows are those `gap_items` reads, and fewer than two give `none`, as no reading session ran
+    (PRL-B2, PRL-B17). It writes no file."""
     pointer = ((getattr(ctx, "artifacts", None) or {}).get("triage") or {}).get("triage_note")
     try:
         text = (Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8", errors="replace")
@@ -282,8 +283,9 @@ def unread_gaps(ctx: Any) -> dict[str, str]:
 
 
 def unread_components(ctx: Any) -> dict[str, str]:
-    """The `before` script of `setup`: a line, led by its id, for each component folder whose reading session left no
-    finding, or `none`; an unreadable list gives `none` (PRL-B17). It writes no file."""
+    """The text of the key `component_unread` of the script unit `unread_components`, not of a `before` script: a line,
+    led by its id, for each component folder whose reading session left no finding, or `none`; an unreadable list gives
+    `none` (PRL-B17). It writes no file."""
     pointer = ((getattr(ctx, "artifacts", None) or {}).get("list_components") or {}).get("component_list")
     try:
         listed = json.loads((Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8"))
@@ -302,7 +304,8 @@ def owner_questions(ctx: Any) -> dict[str, str]:
     default is the reading that changes the least. Under `always` each gap row that says findable and does not say
     `Covered by` then gets a question with the choices `right` and `wrong`. At most 20, the decisions first. `never`
     lists none. It says whether the list holds no question by leaving the key `empty` (`yes`) only then, which
-    `ask_route` reads."""
+    `ask_route` reads. It also gives the key `gap_unread`, the line for each gap with no finding that the brief of
+    `discovery` takes (`unread_gaps`, PRL-B17)."""
     workdir = Path(ctx.workdir)
     pointer = ((ctx.artifacts or {}).get("triage") or {}).get("triage_note")
     try:
@@ -351,7 +354,7 @@ def owner_questions(ctx: Any) -> dict[str, str]:
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(questions, indent=2) + "\n", encoding="utf-8")
     (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")  # commit_step excludes the folder as well
-    return {"question_list": QUESTION_LIST.as_posix(), **({} if questions else {"empty": "yes"})}
+    return {"question_list": QUESTION_LIST.as_posix(), **({} if questions else {"empty": "yes"}), **unread_gaps(ctx)}
 
 
 def route_discovery(view: Any) -> str:

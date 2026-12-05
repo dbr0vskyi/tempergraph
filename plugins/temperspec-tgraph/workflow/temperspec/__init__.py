@@ -4,7 +4,7 @@
 no overview spec through `setup`, which writes the overview and one spec per component from the code as it is.
 Setup starts with its reading sessions: `list_components` lists the component folders and `read_component` reads
 each in a read-only session, three at a time, before `setup` writes the specs from their findings (spec
-parallel-reading).
+parallel-reading). After them `unread_components` gives the writing session one line for each folder with no finding.
 
 `triage` reads the task, states its intent (goal, in scope, out of scope, assumptions), lists what the task leaves
 open as uncertainty rows, each with its impact and where its answer is looked for, and routes the run: a small fix
@@ -18,7 +18,8 @@ documents or a public source, when there are two or more, three at a time on the
 parallel-reading). Then come `owner_questions` and `ask_route`: a run whose list of questions holds one goes to
 `ask_owner`, the one pause (a 24 hour deadline that takes the defaults of the open questions), and any other run
 straight on (spec owner-questions; decision record `the-owner-is-asked-once-after-the-reading-sessions`). The one
-writing session `discovery` follows, briefed with the findings and the owner's answers.
+writing session `discovery` follows, briefed with the findings, the owner's answers and, from `owner_questions`, a
+line for each gap whose reading session left no finding.
 The `after` list of `code` and of each `phase` item starts with the script `removal`, which removes the file of each
 marked removal row before the commit and the gate, with no session (spec file-removal).
 After `code`, and before `code_join`, the script unit `regeneration` starts no session: it runs the commands the repository
@@ -100,6 +101,7 @@ from .routing import (
     route_setup,
     route_short,
     route_triage,
+    unread_components,
 )
 
 MODEL = "medium"
@@ -170,7 +172,8 @@ def _judge(unit: str, references: Any, timeout_s: int | None = None) -> Any:
 
 def workflow() -> Any:
     return Workflow(
-        order=["prepare", "setup_route", "list_components", "read_component", "setup", "triage", "discovery_short",
+        order=["prepare", "setup_route", "list_components", "read_component", "unread_components", "setup", "triage",
+               "discovery_short",
                "read_gap", "owner_questions", "ask_route", "ask_owner", "discovery", "plan", "code_mode",
                "expand", "phase", "code", "regeneration", "code_join", "independent_review"],
         routing=Routing(
@@ -212,6 +215,10 @@ def workflow() -> Any:
                     **_sized("read_component"), tools=READ, timeout_s=1200,
                     produces={"component_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
                     gate=Gate(judge=_judge("read_component", []), on_budget_spent="ask"))),
+            # PRL-B17: the line for each component folder with no finding, for the brief of `setup`
+            "unread_components": Script(
+                call=unread_components, summary="List component folders with no finding", side_effects="none",
+                gate=Gate(), produces={"component_unread": Value(max_chars=6000, overflow="keep")}),
             "setup": Step(
                 prompt=text("prompts/setup.md"), summary="Write the overview spec and one spec per component",
                 **_sized("setup"), tools=[*READ, "edit", "write"], timeout_s=3600,
@@ -244,10 +251,12 @@ def workflow() -> Any:
                     gate=Gate(judge=_judge("read_gap", ["triage_note"]), on_budget_spent="ask"))),
             # OWQ-B1, OWQ-B2: a run that goes to the full discovery lists what the owner is asked once its reading
             # sessions have ended; a run whose list holds a question pauses once, before the writing session, and
-            # takes the defaults at its deadline.
+            # takes the defaults at its deadline. The unit also gives the brief of `discovery` the line for each gap
+            # with no finding (PRL-B17): a step takes template keys only from earlier units, so it is a key here.
             "owner_questions": Script(
                 call=owner_questions, summary="List the owner's questions of the one pause", side_effects="workspace",
-                gate=Gate(), produces={"question_list": "file", "empty": Value(choices=["yes"], optional=True)}),
+                gate=Gate(), produces={"question_list": "file", "empty": Value(choices=["yes"], optional=True),
+                                       "gap_unread": Value(max_chars=6000, overflow="keep")}),
             "ask_route": Route(select=route_ask, targets=["ask_owner", "discovery"]),
             "ask_owner": Ask(questions_from="question_list", context=["triage_note"], check=owner_answers_check,
                              deadline_s=86400, on_deadline="defaults"),

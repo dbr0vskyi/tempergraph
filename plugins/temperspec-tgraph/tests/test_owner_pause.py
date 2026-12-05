@@ -206,10 +206,11 @@ def _names(out: Any) -> list[str]:
 # -- OWQ-AC7: what the units declare --------------------------------------------------------------------------------
 
 
-def test_owq_ac7_the_three_units_are_declared_after_the_reading_and_before_the_writing_session() -> None:  # AC 5
+def test_owq_ac7_the_three_units_are_declared_after_the_reading_and_before_the_writing_session() -> None:  # AC 3, AC 5
     questions, route, ask = (SPEC.units[n] for n in ("owner_questions", "ask_route", "ask_owner"))
     assert questions.kind == "script" and questions.script is not None and questions.script.call is not None
-    assert set(questions.script.produces) == {"question_list", "empty"}
+    # the third key is the line of the gaps with no finding that the brief of discovery takes (PRL-B17)
+    assert set(questions.script.produces) == {"question_list", "empty", "gap_unread"}
     assert route.kind == "route" and set(SPEC.units["ask_route"].route_targets) == {"ask_owner", "discovery"}
     assert ask.kind == "ask" and ask.ask is not None
     assert ask.ask.questions_from == "question_list" and tuple(ask.ask.context) == ("triage_note",)
@@ -357,7 +358,8 @@ def test_the_records_agree_with_the_three_units() -> None:  # AC 7
     data = json.loads((ROOT / "blueprint.json").read_text(encoding="utf-8"))
     units = {u["name"]: u for u in data["units"]}
     assert units["owner_questions"]["kind"] == "script"
-    assert sorted(units["owner_questions"]["produces"]) == ["empty", "question_list"]
+    # `gap_unread` is the line of the gaps with no finding that the brief of discovery takes (PRL-B17)
+    assert sorted(units["owner_questions"]["produces"]) == ["empty", "gap_unread", "question_list"]
     assert units["ask_route"]["kind"] == "route" and units["ask_owner"]["kind"] == "ask"
     assert "answers" in units["ask_owner"]["produces"]
     flow = data["flow"]

@@ -14,6 +14,10 @@ Findings of the reading sessions, one line for each gap row and each open questi
 
 {gap_finding}
 
+A gap or open question named here had a reading session that failed every attempt, and a person let the run go on without its finding: read it yourself, as if no reading session had run for it, or `none` when every reading session ended with its findings:
+
+{gap_unread}
+
 The owner's answers to the questions of the pause (an answers file with each question's name and answer, and the names a deadline answered with the default under `defaulted`), or `none` when the run made no pause:
 
 {answers}

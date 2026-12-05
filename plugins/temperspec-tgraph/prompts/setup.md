@@ -8,6 +8,10 @@ Findings of the reading sessions, one line for each component folder led by its 
 
 {component_finding}
 
+A component folder named here had a reading session that failed every attempt, and a person let the run go on without its finding: survey it yourself, as if no reading session had run for it, or `none` when every reading session ended with its findings:
+
+{component_unread}
+
 ## Rules to follow
 
 `spec.rule.md`, `extraction.rule.md`, `task-notes.rule.md` (the setup note) and `documents.rule.md` are in `.claude/rules/temperspec/` of this repository, or where the project note in `CLAUDE.md` or `AGENTS.md` names them. Open each rule file named here that this repository holds with the read tool; a search of a rule file is not opening it. Read the spec rule and the extraction rule before you write. This prompt does not repeat the formats. The specs, the overview and the setup note go to `docs/specs/` and `docs/tasks/`. When the project note names other folders for this repository, use the specs folder and the `tasks/` folder beside the repository's specs, as the project note names it, instead.

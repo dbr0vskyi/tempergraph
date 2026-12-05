@@ -581,7 +581,11 @@ def test_the_setup_survey_is_a_list_script_and_a_concurrent_read_only_map() -> N
     assert set(unit.step.produces) == {"component_finding"}
     assert unit.step.produces["component_finding"].max_chars == 2400  # PRL-AC9
     assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
-    assert SPEC.order[:6] == ("prepare", "setup_route", "list_components", "read_component", "setup", "triage")
+    assert SPEC.order[:7] == ("prepare", "setup_route", "list_components", "read_component", "unread_components",
+                              "setup", "triage")
+    unread = SPEC.units["unread_components"]
+    assert unread.kind == "script" and unread.script is not None and unread.script.call is not None
+    assert 1 <= len(unread.script.summary) <= 60 and set(unread.script.produces) == {"component_unread"}
     assert set(SPEC.units["setup_route"].route_targets) == {"list_components", "triage"}
     setup = SPEC.units["setup"].step
     assert setup is not None and set(setup.produces) == {"overview", "setup_note"} and setup.tools
@@ -958,6 +962,35 @@ def test_unread_components_lists_each_folder_with_no_finding(tmp_path: Path) -> 
     assert routing.unread_components(_context(tmp_path / "d", None, None, {})) == {"component_unread": "none"}
 
 
+def test_owner_questions_gives_the_gap_line_on_each_of_its_paths(tmp_path: Path) -> None:
+    # AC 2, AC 3, PRL-AC19 (PRL-B17)
+    entry = "- G2: Which way?\n  - Options: a) left; b) right\n  - Default: a\n  - If wrong: cost"
+    rows = ["- G1 spec gap: first. Findable", "- G2 decision needed: second. Owner decision",
+            "- G3 spec gap: third. Findable"]
+    found = {"read_gap": {"gap_finding[G1]": "found", "gap_finding[G3]": "found"}}
+    asked = _note(rows, owner=entry)
+    plain = _note([rows[0], rows[2]], owner="None")
+    # (label, note, conversation, whether a question is listed, the ids the line leads with: G2 has no finding)
+    for label, note, conversation, listed, leads in (("never", asked, "never", False, ["G2:"]),
+                                                      ("asks", asked, "blocking", True, ["G2:"]),
+                                                      ("none", plain, "blocking", False, [])):
+        ctx = _context(tmp_path / label, note, None, found)
+        ctx.settings = {"conversation": conversation}
+        got = routing.owner_questions(ctx)
+        assert got["question_list"] == ".tempergraph/question_list.json"
+        questions = json.loads((tmp_path / label / got["question_list"]).read_text(encoding="utf-8"))
+        assert bool(questions) is listed and ("empty" in got) is (not listed)
+        if leads:
+            assert [ln[:3] for ln in got["gap_unread"].splitlines()] == leads
+        else:
+            assert got["gap_unread"] == "none"
+    unreadable = _context(tmp_path / "gone", None, None, found)
+    unreadable.artifacts = {"triage": {"triage_note": "missing.md"}}
+    unreadable.settings = {"conversation": "blocking"}
+    got = routing.owner_questions(unreadable)
+    assert got["gap_unread"] == "none" and got["empty"] == "yes" and "question_list" in got
+
+
 # -- the records agree with the units -----------------------------------------------------------------------------
 
 
@@ -985,13 +1018,15 @@ def _check_unit_records(name: str, produces: list[str], judged: bool) -> None:
         assert not UNSEEN.search(c["text"] + " " + c.get("check_method", "")), c["id"]
 
 
-def _check_unread(step_name: str, key: str, template_key: str) -> None:
-    """The writing step declares one `before` script that produces the key of its subjects with no finding, and its
-    prompt holds the template key (PRL-B17)."""
+def _check_unread(step_name: str, unit_name: str, key: str) -> None:
+    """A script unit that runs before the writing step produces the key of its subjects with no finding, the step
+    declares no `before` script, and its prompt holds the template key (PRL-B17)."""
+    unit = SPEC.units[unit_name]
+    assert unit.kind == "script" and unit.script is not None and key in unit.script.produces
+    assert SPEC.order.index(unit_name) < SPEC.order.index(step_name)
     step = SPEC.units[step_name].step
-    assert step is not None and len(step.before) == 1
-    assert set(step.before[0].produces) == {key}
-    assert template_key in _prompt(step_name)
+    assert step is not None and not step.before
+    assert "{" + key + "}" in _prompt(step_name)
 
 
 def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC13
@@ -1005,7 +1040,9 @@ def test_the_records_agree_with_the_gap_reading_unit() -> None:  # AC 5, PRL-AC1
     assert "discovery" in flow["ask_route"]["route"] and "read_gap" in flow["discovery_short"]["route"]
     # sorted, as compare.py reads it; `gap_unread` is the line of each gap with no finding (PRL-B17)
     assert _sizing("discovery")["reads"] == ["answers", "gap_finding", "gap_unread", "triage_note"]
-    _check_unread("discovery", "gap_unread", "{gap_unread}")
+    _check_unread("discovery", "owner_questions", "gap_unread")
+    owner = next(u for u in json.loads((ROOT / "blueprint.json").read_text())["units"] if u["name"] == "owner_questions")
+    assert "gap_unread" in owner["produces"]
 
 
 def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
@@ -1017,7 +1054,9 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     units = {u["name"]: u for u in entry["units"]}
     assert not units["read_component"].get("reads")
     assert units["setup"]["reads"] == ["component_finding", "component_unread"]
-    _check_unread("setup", "component_unread", "{component_unread}")
+    _check_unread("setup", "unread_components", "component_unread")
+    assert units["unread_components"]["kind"] == "script" and units["unread_components"]["produces"] == [
+        "component_unread"]
     assert units["list_components"]["kind"] == "script" and units["list_components"]["produces"] == ["component_list"]
     assert entry["flow"]["read_component"] == {"map": {"over": "list_components.component_list"}}
     assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]

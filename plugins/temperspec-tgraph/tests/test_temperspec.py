@@ -523,7 +523,8 @@ def test_routes_follow_the_values() -> None:  # AC 4, PRL-AC1, OWQ-AC2: the full
 def test_setup_runs_only_for_a_repository_with_no_overview_spec() -> None:  # AC 2, PRL-AC5
     assert routing.route_setup(SimpleNamespace(artifact_keys=("setup_needed",))) == "list_components"
     assert routing.route_setup(SimpleNamespace(artifact_keys=("setup_ready",))) == "triage"
-    assert SPEC.order[:6] == ("prepare", "setup_route", "list_components", "read_component", "setup", "triage")
+    assert SPEC.order[:7] == ("prepare", "setup_route", "list_components", "read_component", "unread_components",
+                              "setup", "triage")
 
 
 def _git(cwd: Path, *args: str) -> str:
