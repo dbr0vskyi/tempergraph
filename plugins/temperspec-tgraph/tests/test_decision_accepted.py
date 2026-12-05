@@ -334,6 +334,105 @@ def test_a_supersedes_row_outside_the_context_replaces_nothing(tmp_path: Path) -
     assert [f.status for f in _named(found, "ts-dis-adrbody")] == ["pass"]
 
 
+def _body_status(work: Path, path: str, text: str, base: str) -> list[str]:
+    _write(work, path, text)
+    return [f.status for f in _named(_run(work, path, base=base), "ts-dis-adrbody")]
+
+
+A_TO_B = "Stands beside `docs/adr/the-newer-choice.adr.md`, which draws the other boundary."
+B_TO_A = "Stands beside `docs/adr/the-older-choice.adr.md`, which draws the other boundary."
+
+
+def _newer(context: str) -> str:
+    """The newer record, whose `Context` is `context`."""
+    return OLD_TEXT.replace("# The older choice", "# The newer choice").replace(
+        "Some history of the choice, in the older table form.", context)
+
+
+def _beside_pair(context: str) -> dict[str, str]:
+    newer = _newer(context)
+    return {OLD: _under_title(OLD_TEXT, A_TO_B), NEW: _under_title(newer, B_TO_A)}
+
+
+@pytest.mark.parametrize("context", [
+    "This does not replace `docs/adr/the-older-choice.adr.md`; it draws a boundary beside it.",
+    "This replaces [the older record](the-older-choice.adr.md) in no part.",
+    "This replaces `docs/adr/the-older-choice.adr.md` in no part.",
+])
+def test_two_records_whose_pointer_lines_name_each_other_are_both_accepted(tmp_path: Path, context: str) -> None:
+    # ABH-AC10, AC 2
+    records = _beside_pair(context)
+    base = _repo(tmp_path, records)
+    assert _body_status(tmp_path, OLD, _under_title(records[OLD], POINTER), base) == ["pass"]
+    assert _body_status(tmp_path, NEW, _under_title(records[NEW], POINTER), base) == ["pass"]
+
+
+def test_a_pointer_to_a_record_with_no_pointer_back_leaves_it_replaced(tmp_path: Path) -> None:
+    # ABH-AC10, AC 2
+    records = _beside_pair("This replaces [the older record](the-older-choice.adr.md) whole.")
+    records[OLD] = OLD_TEXT
+    base = _repo(tmp_path, records)
+    assert _body_status(tmp_path, OLD, _under_title(OLD_TEXT, POINTER), base) == ["n_a"]
+
+
+@pytest.mark.parametrize("target", [
+    "[the older record](docs/adr/the-older-choice.adr.md)",
+    "[the older record](the-older-choice.adr.md)",
+    "[the older record](the-older-choice.adr.md#decision)",
+    "`docs/adr/the-older-choice.adr.md`",
+    "`the-older-choice.adr.md`",
+    "`docs/adr/the-older-choice.adr.md#decision`",
+])
+def test_a_context_replaces_only_the_record_named_after_replaces(tmp_path: Path, target: str) -> None:
+    # ABH-AC11, AC 2
+    context = f"This replaces {target}. It builds on `docs/adr/another-older-choice.adr.md` and keeps it."
+    newer = _newer(context)
+    base = _repo(tmp_path, {OLD: OLD_TEXT, OTHER: OTHER_TEXT, NEW: newer})
+    assert _body_status(tmp_path, OLD, _under_title(OLD_TEXT, POINTER), base) == ["n_a"]
+    assert _body_status(tmp_path, OTHER, _under_title(OTHER_TEXT, POINTER), base) == ["pass"]
+
+
+def test_a_record_it_says_it_does_not_replace_and_a_table_row_stay_accepted(tmp_path: Path) -> None:
+    # ABH-AC11, AC 2
+    context = f"This does not replace `{OLD}`. Some history."
+    newer = _newer(context)
+    newer = newer.replace("| none | none |", f"| `{OLD}` | replaced |")
+    base = _repo(tmp_path, {OLD: OLD_TEXT, NEW: newer})
+    assert _body_status(tmp_path, OLD, _under_title(OLD_TEXT, POINTER), base) == ["pass"]
+
+
+SECOND = "Also read `docs/specs/overview.spec.md` for the rules."
+
+
+def _held() -> str:
+    return _under_title(OLD_TEXT, POINTER)
+
+
+def test_a_second_pointer_line_directly_under_the_first_passes(tmp_path: Path) -> None:
+    # ts-dis-adrpointer, ts-dis-adrbody, AC 2
+    base = _repo(tmp_path, {OLD: _held()})
+    title, rest = _held().split("\n", 1)
+    text = f"{title}\n\n{SECOND}\n{rest}"
+    assert _body_status(tmp_path, OLD, text, base) == ["pass"]
+    found = _run(tmp_path, OLD, base=base)
+    assert [f.status for f in _named(found, "ts-dis-adrpointer")] == ["pass"]
+    text = _held().replace(POINTER + "\n", POINTER + "\n\n" + SECOND + "\n", 1)
+    assert _body_status(tmp_path, OLD, text, base) == ["pass"]
+
+
+@pytest.mark.parametrize("edit", ["no blank line", "under a section", "names no path"])
+def test_a_second_line_that_is_not_a_set_apart_pointer_line_still_fails(tmp_path: Path, edit: str) -> None:
+    # ts-dis-adrpointer, ts-dis-adrbody, AC 2
+    base = _repo(tmp_path, {OLD: _held()})
+    if edit == "no blank line":
+        text = _held().replace(POINTER + "\n", POINTER + "\n" + SECOND + "\n", 1)
+    elif edit == "under a section":
+        text = _held().replace("## Context\n\n", "## Context\n\n" + SECOND + "\n\n", 1)
+    else:
+        text = _held().replace(POINTER + "\n", POINTER + "\n\nA remark about nothing.\n", 1)
+    assert _body_status(tmp_path, OLD, text, base) == ["fail"]
+
+
 def test_with_no_base_commit_a_record_is_read_as_before(tmp_path: Path) -> None:
     # AC 3, ts-dis-adrform, ts-dis-adrlead
     _repo(tmp_path, {OLD: OLD_TEXT})

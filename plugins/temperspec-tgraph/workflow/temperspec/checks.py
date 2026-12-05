@@ -9,6 +9,7 @@ import contextlib
 import fnmatch
 import json
 import os
+import posixpath
 import re
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -1081,8 +1082,10 @@ FIX_BODY = ("restore the base copy of the record, add at most one pointer line d
 
 def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
     """path -> base copy, for each of `records` that the run's base commit holds and that no other record of that
-    commit says in its `Context` it replaces (decision rule: what makes a record accepted). Empty with no base commit
-    or when the base's records cannot be listed."""
+    commit replaces (decision rule: what makes a record accepted). A record replaces only the record a link target
+    or code span names directly after `replaces` or `supersedes` in its `Context`; two records whose pointer lines
+    name each other stand beside each other and replace neither. Empty with no base commit or when the base's
+    records cannot be listed."""
     base = routing.own_base(ctx.git)
     if not base:
         return {}
@@ -1096,13 +1099,59 @@ def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
         return {}
     listed = [n for n in names if n.endswith(".adr.md")]
     others = {p: t for p in listed if (t := _at_ref(ctx, base, p)) is not None}
-    out: dict[str, str] = {}
-    for path, text in held.items():
-        name = Path(path).name
-        said = [p for p, t in others.items() if p != path and any(
-            name in ln and REPLACES.search(ln) for ln in _context_lines(t))]
-        if not said:
-            out[path] = text
+    known = set(others) | set(held)
+    pointed = {p: _pointer_targets(p, t, known) for p, t in {**others, **held}.items()}
+    replaced_by: dict[str, set[str]] = {}
+    for p, t in {**others, **held}.items():
+        for target in _replaced_targets(p, t, known):
+            if target != p and not (p in pointed.get(target, set()) and target in pointed.get(p, set())):
+                replaced_by.setdefault(target, set()).add(p)
+    return {path: text for path, text in held.items() if path not in replaced_by}
+
+
+_PATH_IN_LINE = re.compile(r"[\w./-]+\.adr\.md(?:#[\w.-]*)?")
+_AFTER_REPLACES = re.compile(r"\b(?:replaces|supersedes)\s+(?:\[[^\]]*\]\(([^)\s]*)[^)]*\)|`([^`]+)`)", re.I)
+
+
+def _resolve_record(owner: str, target: str, known: set[str]) -> str | None:
+    """The record of `known` that `target` names, from the repository root or relative to `owner`'s folder; an
+    anchor after `#` is cut off."""
+    target = target.split("#", 1)[0].strip()
+    if not target.endswith(".adr.md"):
+        return None
+    for cand in (posixpath.normpath(target), posixpath.normpath(posixpath.join(posixpath.dirname(owner), target))):
+        if cand in known:
+            return cand
+    return None
+
+
+def _pointer_targets(path: str, text: str, known: set[str]) -> set[str]:
+    """The records named by the pointer lines of a record: the pointer lines directly under its title, each set
+    apart by blank lines."""
+    lines = text.split("\n")
+    title = next((i for i, ln in enumerate(lines) if ln.startswith("# ")), None)
+    out: set[str] = set()
+    if title is None:
+        return out
+    for ln in lines[title + 1:]:
+        if not ln.strip():
+            continue
+        if not POINTER_LINE.match(ln):
+            break
+        for m in _PATH_IN_LINE.finditer(ln):
+            if (r := _resolve_record(path, m.group(0), known)) is not None:
+                out.add(r)
+    return out
+
+
+def _replaced_targets(path: str, text: str, known: set[str]) -> set[str]:
+    """The records a record replaces: the link target or code span that follows `replaces` or `supersedes` with
+    nothing but spaces between in its `Context`."""
+    out: set[str] = set()
+    for ln in _context_lines(text):
+        for m in _AFTER_REPLACES.finditer(ln):
+            if (r := _resolve_record(path, m.group(1) or m.group(2) or "", known)) is not None:
+                out.add(r)
     return out
 
 
@@ -1114,8 +1163,9 @@ def _context_lines(text: str) -> list[str]:
 
 
 def _body_edit(base: str, text: str) -> int:
-    """0 when `text` is the base copy or the base copy with one pointer line added directly under the title (set apart
-    by blank lines); else the 1-based line of the first difference."""
+    """0 when `text` is the base copy or the base copy with one pointer line added directly under the title or
+    directly under a pointer line the record already holds (set apart by blank lines); else the 1-based line of the
+    first difference."""
     if base == text:
         return 0
     old, new = base.split("\n"), text.split("\n")
@@ -1123,29 +1173,20 @@ def _body_edit(base: str, text: str) -> int:
     first = next((i + 1 for i, (a, b) in enumerate(zip(old, new)) if a != b), min(len(old), len(new)) + 1)
     if title is None or new[:title + 1] != old[:title + 1]:
         return first
-    rest_old, rest_new = old[title + 1:], new[title + 1:]
-    gap = 0
-    while gap < len(rest_new) and not rest_new[gap].strip():
-        gap += 1
-    if gap == 0 or gap >= len(rest_new) or not POINTER_LINE.match(rest_new[gap]):
-        return first
-    after = gap + 1
-    tail = 0
-    while after + tail < len(rest_new) and not rest_new[after + tail].strip():
-        tail += 1
-    kept = rest_old
-    while kept and not kept[0].strip():
-        kept = kept[1:]
-    if tail == 0 or rest_new[after + tail:] != kept:
-        return first
-    return 0
+    for k in range(title + 2, len(new) - 1):
+        if not new[k - 1].strip() and POINTER_LINE.match(new[k]) and not new[k + 1].strip() \
+                and new[:k] + new[k + 2:] == old:
+            return 0
+        if new[k].strip() and not POINTER_LINE.match(new[k]):
+            break  # only the head block (pointer lines set apart by blank lines) may take the added line
+    return first
 
 
 def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: str) -> list[CheckFinding]:
     """The decision rule's form on every decision record the run created or changed (`form_id`, failures) and its
     leads for the judge (`lead_id`): a record over about 10 KB, a `Revisit when` that names nothing observable. A
     record the run's base commit holds as accepted is read by `body_id` alone: unchanged, or with one pointer line
-    directly under its title, and any other change fails, its removal included. Records the run did not touch are
+    directly under its title or under a pointer line it holds, and any other change fails, its removal included. Records the run did not touch are
     not read."""
     records = [p for p in _changed_docs(ctx) if p.endswith(".adr.md")]
     texts: list[tuple[str, str]] = []
