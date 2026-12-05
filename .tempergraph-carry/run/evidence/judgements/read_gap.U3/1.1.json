@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "U3",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "UNMET:",
+      "fix": "",
+      "status": null,
+      "place": null,
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "U2",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Verified: parallel-reading.spec.md:84 'runs again, alone' and PRL-B11 line 88 have no spent-budget or proceed case; prompts/discovery.md:13 'or `none` when no reading session ran' then {gap_finding}; routing.py:233 NOT_ANSWERED and 281-282 findings.get(id, \"\") so a missing finding gets no text question. But the U2 finding says the engine rendering of a missing item was not found, while s…",
+      "fix": "Add VAL-B9 (step-values-and-template-keys.spec.md:113-119) to the U2 finding: a missing item is an absent line with no marker; the package specs and prompts still state nothing for it",
+      "status": "PARTIAL",
+      "place": "gap_finding[U2] / gap_finding",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
