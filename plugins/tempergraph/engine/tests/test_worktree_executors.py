@@ -109,7 +109,8 @@ def test_answers_reach_a_worktree_step_and_judge_as_text(repo: Path) -> None:  #
         prompt = ex.prompts[(who, "plan")]
         assert "env: prod" in prompt and path not in prompt, who
     state_root = str(state_root_path(repo))
-    assert all(state_root not in r and "runs" not in Path(r).parts for r in ex.roots), ex.roots
+    assert ex.roots == [], ex.roots  # the judge's request names no read root at all, so none of the state root or a run
+    assert all(state_root not in r and "runs" not in Path(r).parts for r in ex.roots)
 
 
 def test_the_recorded_case_replays_in_a_worktree(repo: Path) -> None:  # ASK-AC9, ASK-AC12
@@ -134,7 +135,6 @@ def test_the_recorded_case_replays_in_a_worktree(repo: Path) -> None:  # ASK-AC9
 
 
 class ClaudeInAWorktree(ClaudeExecutor):
-
     """The real `claude` executor, its launch replaced by the fake binary on PATH, recording the working directory each
     step request carries; the judge is scripted so that one fake scenario serves the step alone."""
 
