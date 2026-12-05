@@ -297,6 +297,35 @@
         "LIF-AC15"
       ],
       "note": "Rung 4 of `tempergraph author verify <folder>` runs every generated test except `diagram_current`: the diagram's currency is left to rung 10, which renews `diagram/model.json` and `diagram/workflow.md` from the spec before it writes the stamp, and at no other rung (SCF-B27). So a change of a workflow's shape is carried by one passing verification, which writes the two diagram files beside `stamp.json`, `authoring.json` and the registry entry; a second verification of the same shape keeps the diagram's bytes. Any other fault still fails at its own rung with its own finding and leaves the stamp and both diagram files as they were, a stale diagram included. The generated test `diagram_current` stays a check that writes no file (LIF-B20): a stale or missing diagram is still reported by the package's generated tests, and its finding now names `tempergraph author verify <package folder>` as the remedy, or, in a run, the regeneration the repository declares for the package (LIF-B21), where it named `upgrade-check <workflow> --stamp` and `scaffold --update`. The ladder's report does not yet say that a diagram was renewed."
+    },
+    {
+      "id": "E0.11.0-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": true,
+      "surface": "cli",
+      "subject": "no daily cap on the loop's new issues by default (was 3); `run.loop_issue_cap` and a package's `improvement.issue_cap` set one",
+      "detect": [],
+      "migrate": {
+        "action": "owner",
+        "reason": "no transform; a changed default, to act on by hand. To keep a cap, set `run.loop_issue_cap` (0 to 50) in the `defaults` of a settings file, so that every run and `improve outbox send` share it; the earlier default was 3. A run started with `--set run.loop_issue_cap=<n>` to lift the earlier default keeps that value as a cap to its final exit: the flag is still valid and now acts as a cap, so drop it for new runs. Before the first filing on this engine look at `improve outbox list`: every create an earlier cap kept is sent by the first filing under no cap. A reader that compares `issue_cap` of a `loop_summary` or of `status` as a number must accept the word `none`. Tickets, outbox entries and settings files written by an earlier engine are still read."
+      },
+      "proof": [
+        "ICAP-AC1",
+        "ICAP-AC2",
+        "ICAP-AC15",
+        "ICAP-AC16",
+        "ICAP-AC17",
+        "ICAP-AC18",
+        "ICAP-AC19",
+        "ICAP-AC20",
+        "ICAP-AC21",
+        "LFS-AC18",
+        "ISS-AC6",
+        "SIL-AC64",
+        "DUR-AC15"
+      ],
+      "note": "With no `run.loop_issue_cap` set by any layer, no cap is in force: a filing reads no day count, takes no repository lock and keeps no create for a cap (no `capped` result or mark), where the default was 3 new issues per repository and UTC day. A set cap behaves as before, 0 included, and 51 is still refused. A package may declare a cap as `improvement.issue_cap` (0 to 50) in its `tempergraph.json`; it sits on a new lowest rank of the settings layers, `package`, below every flag, profile and settings-file entry, and shows in `config show` with that layer; a value outside the range is the warning `manifest-field-invalid` and declares nothing. A package's cap bounds that package's own exits only: the outbox is one for a state root, so a later filing under no cap, another workflow's exit or `improve outbox send` (which reads the settings files only), sends what that cap kept. \"No cap\" is shown as a word, never a number: `config show` holds `loop_issue_cap` `none` when no layer sets the key, `loop_summary` and `status` hold `issue_cap` `none`, and each `would_file` of a dry run holds `issue_cap` `none`. What still bounds the volume: one issue for each cause key, one \"seen again\" comment for each issue a day, the mute after a close as not planned or as a duplicate, and the filing rule. Those need the repository's lists of open and closed loop issues, so with no cap a create is not sent while either list cannot be read after one retry: it waits in the outbox with its first queue time, with a `list_unreadable` result and mark (never `capped`), shown by `improve outbox list`, as a waiting report with that reason by `improve reports` and as `list_unreadable` in the exit's `loop_summary`, and the next filing that reads the lists sends it, comments on the cause's open issue or drops it as muted; under a cap such a create is kept as before, `capped` with the note `count_unreadable`. Two overlapping filings of one cause on one machine leave one issue and one comment whatever cap each files under. A duplicate issue for a cause is still possible in these cases, one for each overlap, after which later filings comment on the older issue: two machines that file the cause within the same seconds; a filing by an earlier engine beside one of this engine, which share no hold (mixed cap settings while runs started before the update end); and a hold not got within its wait of 60 seconds. Not bounded: many machines filing distinct causes, a cause key that splits one cause, a cause closed as completed that returns (one new issue at each return), and the first filing after a long hold."
     }
   ]
 }
