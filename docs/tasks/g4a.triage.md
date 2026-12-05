@@ -21,7 +21,7 @@
   - A1: the limit of a check is on the settable side of `overrides-never-change-what-verifies-the-work` (a time limit, like `timeout_s`), so no conflict with the record; its Decision lists "limits" as settable and RST-B5 refuses in its name. If wrong: criteria 1 and 2 conflict with an accepted record and the run must stop for the owner.
   - A2: the record counts as accepted though its table says `proposed`, since the base holds it and no record replaces it; its body is not edited, a spec states the placement. If wrong: a pointer line or new record is wanted.
   - A3: the facts of criteria 4 and 5 can be built from what the engine already writes (`command_runs.jsonl`, `turn_wait` records, the output's tail and the prefix's `summary_pattern`), as the task's design proposes. If wrong: a new record on disk is needed and the data shape widens.
-  - A4: no spec is `Kind: architecture` (none printed in the capability list), so no architectural behaviour is touched.
+  - A4: no spec is `Kind: architecture` (none printed in the capability list), so no architectural behaviour is touched. If wrong: a behaviour of a marked spec may conflict with a criterion and an owner decision is missing from this note.
 
 ## Existing documents
 
