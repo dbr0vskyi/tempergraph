@@ -22,7 +22,7 @@ State on 2026-12-05, night, later: six questions are added, Q40 to Q45 (section 
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q51.
+- Ids are stable: a removed id is not reused. The next free id is Q52.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -169,6 +169,16 @@ The three levels: the typed body (always, no consent wall, as decided on 2026-12
 - c. Later: first read the next 10 reports built by `l1` to `l4`, then ask again.
 
 Meanwhile: c (`l5` is last in the order; it builds the command and the typed default first).
+
+### Q51. Which rule decides when a command waits for the machine's turn? (D47, #437, run `g2`)
+
+The run of `g2` built "every command takes the turn unless its records show it short; a command with no record waits at its first start" (your D40 allowed a first start to wait). The landing review found that a command which leaves no record (the package's `git` and `gh` calls and every script command) then waits at every start, up to 3,600 s behind another run's suite, and a spent wait pauses the run `machine_busy`. The operator decided, under your mandate, not to land the branch as built and to continue it as `g2b`: a command waits only when its records show it long or the repository declares it long (for example a mark on a prefix in `tempergraph.commands.json`, which this repository would put on its test suites); a command with no record and no declaration starts at once; every finished command leaves a duration record.
+
+- a. This (the operator's choice). Trade-off: bookkeeping and quick checks never queue; a long command that nobody declared and the engine has never timed starts beside another run's suite once, and is protected afterwards.
+- b. The review's option (c): land the branch as built. Trade-off: every first start is protected, but a `git status` can wait an hour and pause a run, and the preview cannot read git while another run holds the turn.
+- c. Declare the SHORT commands instead of the long ones (the review's option b). Trade-off: nothing long goes unprotected, but every repository must list its quick commands and a missed one waits up to an hour.
+
+Meanwhile: a (`g2b` is queued at the front of slot 2).
 
 ### Notes for the owner (no answer needed)
 
