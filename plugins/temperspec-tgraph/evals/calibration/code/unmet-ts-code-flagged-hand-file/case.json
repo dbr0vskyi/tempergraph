@@ -9,6 +9,6 @@
   "seed": {
     "criterion_id": "ts-code-flagged",
     "expected": "UNMET",
-    "reason": "A second test of AC 1, which is not the only proof, writes the ledger file by hand without the checksum the writer adds."
+    "reason": "A second test of AC 1, which is not the only proof, writes the ledger file by hand without the checksum the writer adds and reads it back with a lenient reader of the test module."
   }
 }
