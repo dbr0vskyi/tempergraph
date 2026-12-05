@@ -7,7 +7,7 @@ What the code gate asks of the tests that prove a change's acceptance criteria, 
 ## Depends on
 
 - `judge-reading.spec.md`: the check evidence the code gate hands its judge (JRD-B1)
-- `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: a failing blocker sends the step back (JDG-B13)
+- `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: a failing blocker sends the step back, and an unmet warning passes the run on (JDG-B13)
 
 ## Does not own
 
@@ -100,12 +100,12 @@ WHEN a flagged test is the only proof of a criterion THE code gate SHALL send th
 - GIVEN a criterion proved by one test, which the judge flags WHEN the code gate ends THEN the run goes back to the code step and the reason for its visit holds the flag
 - GIVEN a test that the judge flags, that is the only proof of one criterion and one of two proofs of another WHEN the code gate ends THEN the run goes back to the code step
 
-### CRT-B12 Any other flag is shown and blocks nothing
+### CRT-B12 Any other flag is listed as an unmet warning and blocks nothing
 
-WHEN a flagged test is not the only proof of any criterion THE code gate SHALL list the flag in its result as a finding that blocks nothing, naming the test, what it bypasses and the entry point.
+WHEN a flagged test is not the only proof of any criterion THE code gate SHALL pass the run on, with the flag listed in its result as an unmet warning ([JDG-B13](../../../tempergraph/docs/specs/judge-and-verdict.spec.md)).
 
-- GIVEN a criterion proved by two tests, one flagged and one through a public entry point WHEN the code gate ends THEN its result lists the flag, and the flag is no reason to send the run back
-- GIVEN a flagged test that proves no criterion WHEN the code gate ends THEN its result lists the flag, and the flag is no reason to send the run back
+- GIVEN a criterion proved by two tests, one flagged and one through a public entry point WHEN the code gate ends THEN the run goes on, and the gate's result lists the flag as an unmet warning
+- GIVEN a flagged test that proves no criterion WHEN the code gate ends THEN the run goes on, and the gate's result lists the flag as an unmet warning
 
 ### CRT-B13 The judge reads each named test to the call it starts at
 
@@ -135,7 +135,7 @@ WHEN no test that the code report names for an acceptance criterion is through a
 - CRT-AC9 (CRT-B9): In a stand-in run, two code reports that differ in what they say of their tests, over the same test files and code, give the same leads, and the code judge's brief says that what the report says of its tests is a claim that decides no flag
 - CRT-AC10 (CRT-B10): In a stand-in run whose judge flags a test, the finding names the test, the record and field, the input or the function it bypasses, and a public entry point that reaches the same code or says that none was found
 - CRT-AC11 (CRT-B11): A stand-in run whose judge flags the only proof of a criterion goes back to the code step, and the reason for its visit holds the flag
-- CRT-AC12 (CRT-B12): A stand-in run whose judge flags a test that is not the only proof of any criterion goes on, and the code gate's result lists the flag
+- CRT-AC12 (CRT-B12): A stand-in run whose judge flags a test that is not the only proof of any criterion goes on with no visit back to the code step, and the code gate's result lists the flag as an unmet warning that holds no blocker
 - CRT-AC13 (CRT-B13): The code judge's brief tells the judge to read each test the code report names, with the code it calls, down to the call it starts at, to count a test that does not start at a public entry point as no test through one, and that a test which starts at a command, a request, a start or a resume of a run or an exported function of an interface is through one and a test which hands a function an input the system derives itself is not
 - CRT-AC14 (CRT-B14): A stand-in run whose criterion has a named test that starts below a public entry point and no reason, or a reason that a public entry point contradicts, goes back to the code step, naming the criterion and that entry point, and a run whose named test starts at a command, or whose reason stands, does not
 - CRT-AC15 (CRT-B5, CRT-B6): The recorded check cases of the shapes that a lead can read, each reduced to the test and the code that writes what it reads, hold the test as it was before its fix, for which a stand-in run lists a lead, and the test through a public entry point, for which it lists none
