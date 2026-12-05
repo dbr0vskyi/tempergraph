@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U5.1.judge",
+  "view_chars": 5223,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        11,
+        12,
+        14,
+        15,
+        17
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge located the research file and grepped it repeatedly but never opened it with the read tool, so claims resting on it were graded from search output alone."
+    },
+    {
+      "category": "judge_unread",
+      "turns": [
+        3,
+        4,
+        7,
+        19
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge confirmed the git diff lines in checks.py at eight line numbers, but its two reads of that file were small and the line numbers appear to come from a grep, so most were not read in the file."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

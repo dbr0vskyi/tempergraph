@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U4.1.judge",
+  "view_chars": 4486,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        9,
+        11
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge accepted a 'Not answered' finding for U4 as a real search without running any search or list itself, so the claim that no file states the split was not checked beyond the files the findings named."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

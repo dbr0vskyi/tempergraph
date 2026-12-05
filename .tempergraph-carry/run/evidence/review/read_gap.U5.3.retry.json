@@ -11,24 +11,26 @@
         4
       ],
       "remedy_class": "prompt",
-      "confidence": 0.5,
+      "confidence": 0.6,
       "check": "kept",
       "corroborated": false,
-      "note": "The retry was rejected for citing line ranges it had not opened, yet this attempt used only two Greps, never read the triage row, the task file, the workflow checks.py ranges or judges/code.md, and only corrected the file paths."
+      "note": "The retry was told the earlier finding cited the wrong checks.py and that the workflow checks.py ranges were never opened, but it only ran two Greps and never read those line ranges before restating the finding."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        4
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The final reply opens with commentary about the previous attempt's path mistake instead of the finding, which the document-writing session does not need."
     }
   ],
   "conformance": [
     {
-      "item": "Procedure step 1: read the row in the triage note and the documents it names",
-      "status": "not_followed",
-      "turns": [
-        2,
-        3,
-        4
-      ]
-    },
-    {
-      "item": "Procedure step 2: read the line ranges the row needs",
+      "item": "Procedure step 2: read narrowly, then read the line ranges you need",
       "status": "not_followed",
       "turns": [
         2,
@@ -36,7 +38,21 @@
       ]
     },
     {
-      "item": "Limits: read only, no file written, no command run",
+      "item": "Procedure step 5: start with Answered or Not answered and what you searched",
+      "status": "followed",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "Procedure step 6: end with Reach and files with direction",
+      "status": "unclear",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "Limits: only read, stay in working directory, no commands",
       "status": "followed",
       "turns": [
         2,
@@ -44,14 +60,7 @@
       ]
     },
     {
-      "item": "Retry fix: name the full path of each checks.py citation",
-      "status": "unclear",
-      "turns": [
-        4
-      ]
-    },
-    {
-      "item": "What to hand over: end with ARTIFACT gap_finding line",
+      "item": "Hand over: gap_finding on one line, ending with ARTIFACT gap_finding",
       "status": "followed",
       "turns": [
         4

@@ -11,11 +11,11 @@
         9,
         12
       ],
-      "remedy_class": "judge_model",
+      "remedy_class": "brief",
       "confidence": 0.55,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge graded the checks.py line citations from grep output and never opened plugins/tempergraph/engine/src/tempergraph/run/checks.py with the read tool, so its claim that the cited path or lines are wrong is unverified."
+      "note": "The judge located checks.py by glob and grep but never read it, then judged the findings' checks.py line citations wrong from search output alone, so it should have opened that file at the cited lines and set unread true."
     }
   ],
   "conformance": [],

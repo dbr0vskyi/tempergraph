@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U4.1.step",
+  "view_chars": 7739,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        12,
+        15,
+        16,
+        17,
+        18
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "After turn 12 had already searched the same ids, turns 15 and 18 repeated near-identical greps for ts-code-tests/ts-code-proof and returned nothing, so the step could suggest stopping once an id search comes back empty."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

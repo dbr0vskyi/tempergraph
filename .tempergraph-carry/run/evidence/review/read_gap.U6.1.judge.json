@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U6.1.judge",
+  "view_chars": 4564,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded the claim that the hashes are in HAND-CHANGES.md at lines 59, 93, 106, 118 and 127 as met using only grep output from turn 5, never opening that file with the read tool, so the grade should have been PARTIAL or the file opened at those lines."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

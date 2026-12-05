@@ -23,3 +23,23 @@ temperspec/h1: temperspec/h1 stopped at read_gap (budget)
   The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
   next: tempergraph status temperspec/h1 --detail
         tempergraph logs temperspec/h1
+{
+  "schema_version": 1,
+  "exit_code": 4,
+  "reason": "stopped",
+  "thread_id": "temperspec/h1",
+  "message": "temperspec/h1 stopped at None (stopped)",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [],
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/h1: temperspec/h1 stopped at None (stopped)
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.

@@ -10,22 +10,22 @@
         3,
         5
       ],
-      "remedy_class": "judge_model",
+      "remedy_class": "brief",
       "confidence": 0.75,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge opened only checks.py and left nodes.py, the engine specs, killed-commands.spec.md and the git line numbers unread, then graded criterion 1 PARTIAL on that gap even though the brief says to open every named file and the read tool was available."
+      "note": "The judge opened only checks.py and left nodes.py, the engine specs and killed-commands.spec.md unread, so the PARTIAL grade comes from its own skipped reads rather than from the findings."
     },
     {
       "category": "judge_shallow",
       "turns": [
         5
       ],
-      "remedy_class": "criterion",
-      "confidence": 0.4,
+      "remedy_class": "brief",
+      "confidence": 0.45,
       "check": "kept",
       "corroborated": false,
-      "note": "Criterion 2 was graded MET while the judge says it did not check the cited line numbers outside checks.py, so the MET may rest on the findings' own text rather than on lines quoted from files it read."
+      "note": "The judge graded ts-rdg-cited MET without checking the cited git-related line numbers (561 to 2445), so the MET rests on an incomplete check."
     }
   ],
   "conformance": [],

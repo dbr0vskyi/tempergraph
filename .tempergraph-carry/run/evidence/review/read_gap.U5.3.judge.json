@@ -6,14 +6,30 @@
     {
       "category": "judge_unread",
       "turns": [
+        4,
         6,
         14
       ],
       "remedy_class": "judge_model",
-      "confidence": 0.55,
+      "confidence": 0.6,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The verdict cites nodes.py lines 1328, 1887 and 1894 and many checks.py lines as confirmed, but nodes.py was never opened and only three small checks.py slices were read, so those lines rest on grep output."
+      "note": "The judge confirmed nodes.py line numbers (1328, 1887, 1894) from a search's printed lines without ever opening nodes.py, and then said it read the files directly."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        4,
+        7,
+        10,
+        12,
+        14
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Seven checks.py diff-read locations were declared confirmed after only three short reads, so some confirmations probably rest on grep output rather than a reading of the file."
     }
   ],
   "conformance": [],

@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U6.1.step",
+  "view_chars": 7060,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Read-only: no file written, no command run",
+      "status": "followed",
+      "turns": [
+        1,
+        3,
+        4,
+        5,
+        7,
+        8,
+        9,
+        11,
+        12,
+        15,
+        16
+      ]
+    },
+    {
+      "item": "Stay inside the working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        5,
+        12,
+        15
+      ]
+    },
+    {
+      "item": "Start with Answered:/Not answered: and say what was searched",
+      "status": "followed",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "Each claim names its file and lines or ids",
+      "status": "followed",
+      "turns": [
+        7,
+        18
+      ]
+    },
+    {
+      "item": "Use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "End with Reach: for files the row does not name",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "gap_finding is one line of at most 2,400 characters",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    }
+  ],
+  "none_found": true
+}
