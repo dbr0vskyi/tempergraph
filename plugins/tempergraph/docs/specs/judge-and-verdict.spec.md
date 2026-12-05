@@ -13,6 +13,7 @@ Every model step is graded by a fresh, read-only judge session that reports a fi
 - `independence-guard.spec.md`: independence guard and judge views
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14)
 - `run-outcome.spec.md`: the scoring scale (OUT-B11)
+- `security.spec.md`: scrubbing a kept text (SEC-B8)
 - `session-contract.spec.md`: judgement block (SSN-B8)
 
 ## Behaviours
@@ -70,7 +71,7 @@ WHEN every failing blocker is marked `no_change` and the criterion's `no_change_
 
 ### JDG-B9 An upstream claim is judged on its own
 
-WHEN a step ends with `UPSTREAM <unit>: <defect>` on a gate that has a judge THE judge node SHALL run no check and one judge session grading the single engine criterion `upstream-claim` (the defect is in that unit's output as claimed and the step could not work around it) with that unit's artifacts and values as the subject and the claim labelled as a claim; MET sending the run BACK to that unit with the claim as the visit reason inside the loop budget ([BUD](budgets-and-failures.spec.md)), PARTIAL or UNMET retrying the claiming step told the claim was not confirmed, and UNVERIFIABLE, a gap or an unparsed answer asking a person, as a gate with no judge does.
+WHEN a step ends with `UPSTREAM <unit>: <defect>` on a gate that has a judge THE judge node SHALL run no check and one judge session grading the single engine criterion `upstream-claim` (the defect is in that unit's output as claimed and the step could not work around it) with that unit's artifacts and values as the subject and the claim labelled as a claim; MET sending the run BACK to that unit with the claim as the visit reason inside the loop budget ([BUD](budgets-and-failures.spec.md)), PARTIAL or UNMET retrying the claiming step told the claim was not confirmed, and UNVERIFIABLE or an unparsed answer asking a person, as a gate with no judge does.
 
 - GIVEN `UPSTREAM draft: <defect>` WHEN the judge finds the claim MET THEN the run goes back to `draft` with no pause
 
@@ -94,11 +95,11 @@ WHEN a judge prompt is rendered THE engine SHALL add the step's final text up to
 
 ### JDG-B13 Verdict derivation
 
-WHEN a verdict is derived THE engine SHALL treat MET without evidence as PARTIAL; a criterion not reported, or N/A without a reason (a check's `n_a` message counting as the reason), as UNMET; a blocker UNVERIFIABLE or `gap` true as an unresolved gap, ESCALATE; failing blockers that all name in `defect_in` an allowed back target (listed, and run or skipped by a route on this path) as BACK to the earliest such target; failing blockers as JDG-B8 when they all carry `no_change` under `escalate`; other failing blockers as RETRY, budget permitting; and no failing blocker as PROCEED, unmet warnings passing once to the next step as notes; ignoring a verdict the judge writes itself and only logging a mismatch; never letting confidence decide; and never yielding PROCEED on a timeout, a parse failure, a guard discard (an unresolved gap with confidence 0.0) or an infra failure.
+WHEN a verdict is derived THE engine SHALL treat MET without evidence as PARTIAL; a criterion not reported, or N/A without a reason (a check's `n_a` message counting as the reason), as UNMET; a blocker UNVERIFIABLE as an unresolved gap, ESCALATE; failing blockers that all name in `defect_in` an allowed back target (listed, and run or skipped by a route on this path) as BACK to the earliest such target; failing blockers as JDG-B8 when they all carry `no_change` under `escalate`; other failing blockers as RETRY, budget permitting; and no failing blocker as PROCEED, unmet warnings passing once to the next step as notes; ignoring a verdict the judge writes itself and only logging a mismatch; never letting confidence decide; and never yielding PROCEED on a timeout, a parse failure, a guard discard (an unresolved gap with confidence 0.0) or an infra failure.
 
 - GIVEN a blocker UNMET whose `defect_in` names an allowed back target WHEN the verdict is derived THEN it is BACK to that target
 - GIVEN a judgement discarded by the guard WHEN the verdict is derived THEN it is ESCALATE with confidence 0.0
-- GIVEN a blocker graded PARTIAL with evidence WHEN the verdict is derived THEN it is RETRY, and ESCALATE when the judgement also sets `gap`
+- GIVEN a blocker graded PARTIAL with evidence WHEN the verdict is derived THEN it is RETRY
 
 ### JDG-B14 A session ended by the usage limit yields no verdict
 
@@ -146,9 +147,9 @@ WHEN a re-read ends with a judgement THE judge node SHALL derive the attempt's v
 
 ### JDG-B20 A judge is re-read once for an attempt
 
-WHEN the judgement of a re-read meets the condition of JDG-B17 THE judge node SHALL start no further re-read for the attempt and derive the verdict as JDG-B13 says: an unresolved gap escalates and a failing PARTIAL blocker retries the step.
+WHEN the judgement of a re-read meets the condition of JDG-B17 THE judge node SHALL start no further re-read for the attempt and derive the verdict from that judgement as JDG-B13 says.
 
-- GIVEN a re-read whose judgement marks its `gap` WHEN the verdict is derived THEN it is ESCALATE, two judge sessions ran for the attempt and no third started
+- GIVEN a re-read whose judgement marks its `gap` and fails no criterion WHEN the verdict is derived THEN it is PROCEED, two judge sessions ran for the attempt and no third started
 - GIVEN a re-read whose judgement marks a PARTIAL blocker and sets no `gap` WHEN the verdict is derived THEN it is RETRY and two judge sessions ran for the attempt
 
 ### JDG-B21 A re-read that gives no judgement ends in an unparsed judgement
@@ -187,6 +188,28 @@ WHEN a `judgement` record is written THE engine SHALL put in it `marks`, an obje
 - GIVEN a judgement that blocks on `c1` and gives no mark WHEN its record is written THEN `marks` is an empty object
 - GIVEN an attempt whose judge was re-read WHEN its record is written THEN `marks` holds the marks of the re-read's judgement
 
+### JDG-B26 The gap flag decides no verdict
+
+WHEN a judgement the engine read sets `gap` THE engine SHALL derive the verdict and its reason from the grades alone as JDG-B13 says, the same as for those grades with `gap` unset.
+
+- GIVEN a judgement that grades every criterion MET with evidence and sets `gap` WHEN the verdict is derived THEN it is PROCEED and no pause follows
+- GIVEN a judgement whose one failing blocker is PARTIAL with a `fix` and that sets `gap` WHEN the verdict is derived THEN it is RETRY, budget permitting
+- GIVEN a judgement that grades a blocker UNVERIFIABLE and sets `gap` WHEN the verdict is derived THEN it is ESCALATE with the reason `unresolved_gap`
+
+### JDG-B27 A judgement that sets the gap flag keeps the judge's statement
+
+WHEN a judgement that sets `gap` and gives a `summary` is recorded THE engine SHALL write in its `judgement` record `gap_statement`, the `summary` as one line passed through the scrubber ([SEC-B8](security.spec.md)) and cut to 300 characters, and write no `gap_statement` for any other judgement.
+
+- GIVEN a judgement that sets `gap` with the summary "the build log could not be opened" WHEN its record is written THEN the record holds `gap` true and `gap_statement` "the build log could not be opened"
+- GIVEN a summary of two lines that holds a token matching an API key pattern WHEN the record is written THEN `gap_statement` is one line and holds no part of the token
+- GIVEN a judgement that sets no `gap`, and one that sets `gap` and gives no `summary` WHEN their records are written THEN neither holds `gap_statement`
+
+### JDG-B28 The answer format says what the gap flag is for
+
+WHEN a judge prompt is rendered THE engine SHALL tell the judge in its answer format to grade a criterion UNVERIFIABLE when its grade rests on something its own tools cannot reach, to set `gap` and say in `summary` what was out of reach when anything it needed was, and that `gap` is kept for the person who reads the run and decides no verdict.
+
+- GIVEN any judged gate WHEN its prompt is rendered THEN the answer format carries those three instructions and its template holds `gap` false
+
 ## Acceptance criteria
 
 - JDG-AC1 (JDG-B8, JDG-B10, JDG-B13): Every derivation rule has a test with a scripted judge answer
@@ -201,7 +224,10 @@ WHEN a `judgement` record is written THE engine SHALL put in it `marks`, an obje
 - JDG-AC10 (JDG-B15, JDG-B16): A judgement without `unread` or `gap_unread` is read as not marked and gets the verdict it gets without the fields, a mark on a blocker graded UNMET or MET marks nothing, and the prompt of every judged gate tells the judge to set the marks and to name the places to open in `fix`
 - JDG-AC11 (JDG-B17): A fixture judge whose first answer marks its `gap`, and one whose first answer marks its only failing blocker, each get exactly one `judge_reread` session before any verdict is derived; a fixture with one marked and one unmarked failing blocker, and one with a marked blocker and an unmarked `gap`, get none and are derived as before
 - JDG-AC12 (JDG-B18, JDG-B19): The prompt of a re-read holds the first judgement's `fix` lines for the marked criteria and the instruction to open them and grade every criterion, the re-read runs on the first session's executor, model, effort and views, and a fixture whose first answer marks its `gap` and whose second answer sets no `gap` and has no failing blocker goes on with no pause, no retry of the step and no retry spent
-- JDG-AC13 (JDG-B19, JDG-B20): A fixture whose second answer grades a blocker UNMET is derived from that answer alone as RETRY, and a fixture whose second answer marks its `gap`, and one whose second answer marks a PARTIAL blocker, each run two judge sessions and no third and are derived as ESCALATE and as RETRY
+- JDG-AC13 (JDG-B19, JDG-B20): A fixture whose second answer grades a blocker UNMET is derived from that answer alone as RETRY, and a fixture whose second answer marks its `gap` and fails no criterion, and one whose second answer marks a PARTIAL blocker, each run two judge sessions and no third and are derived as PROCEED and as RETRY
 - JDG-AC14 (JDG-B21): A fixture whose re-read times out, one whose re-read calls a tool outside the judge's view set and one whose re-read has no parsable block after its re-ask each give ESCALATE with confidence 0.0 and source `engine_placeholder`, never PROCEED, though the first judgement marked only a PARTIAL blocker
 - JDG-AC15 (JDG-B22, JDG-B23, JDG-B24): In a fixture run with a re-read, the log holds a `judge_reread` session with an `agent_run` record of its own whose usage is in the run's cost, the attempt's `judgement` record holds `reread` with the marked criteria and an attempt with no re-read holds none, and the run report and the run detail document count the re-read with the judge's sessions
 - JDG-AC16 (JDG-B25): A fixture judge that blocks on one criterion with `unread` true and on another with `defect_in` naming an earlier output leaves a `judgement` record whose `marks` holds each mark on its criterion, one that gives no mark leaves an empty `marks`, and one whose judge was re-read leaves the marks of the re-read's judgement
+- JDG-AC17 (JDG-B26): A scripted judge answer that sets `gap` beside every criterion MET with evidence is derived as PROCEED with no pause, beside one blocker PARTIAL with a `fix` as RETRY, and beside one blocker UNVERIFIABLE as ESCALATE with the reason `unresolved_gap`, each with the verdict and reason of the same answer with `gap` unset
+- JDG-AC18 (JDG-B27): A fixture judge that sets `gap` with a two-line `summary` holding a token matching an API key pattern leaves a `judgement` record with `gap` true and a one-line `gap_statement` of at most 300 characters that holds no part of the token, one whose judge was re-read leaves the statement of the re-read's judgement, and a judge that sets no `gap`, or sets it with no `summary`, leaves no `gap_statement`
+- JDG-AC19 (JDG-B28): The prompt of every judged gate tells the judge to grade UNVERIFIABLE a criterion whose grade rests on something out of its tools' reach, to say in `summary` what was out of reach when it sets `gap`, and that `gap` decides no verdict

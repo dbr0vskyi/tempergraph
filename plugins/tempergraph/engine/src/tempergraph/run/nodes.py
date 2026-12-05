@@ -2203,6 +2203,8 @@ class EngineNodes:
         if judgement is None and gr.status == "discarded":
             outcome.reason = f"guard:{gr.reason}"
             guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
+        # JDG-B27: the statement of a judge that set the flag, one scrubbed line (judgement None: no key)
+        statement = clip(judgement.summary, 300) if judgement is not None and judgement.gap else ""
         self.ctx.log.write("judgement", unit=unit, item=iid, attempt=attempt, statuses=outcome.statuses, blockers=[
             b["criterion"] for b in outcome.blockers], marks={  # JDG-B25: ids and booleans, no text
                 c: m for c, m in ((str(b["criterion"]), {
@@ -2215,6 +2217,7 @@ class EngineNodes:
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
             criteria_digest=criteria_digest(g.criteria), **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
+            **({"gap_statement": statement} if statement else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))

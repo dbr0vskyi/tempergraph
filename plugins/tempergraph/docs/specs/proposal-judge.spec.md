@@ -65,9 +65,9 @@ WHEN the second judge session of a proposal ends with a judgement THE engine SHA
 
 ### PJG-B7 A proposal is judged by two sessions at most
 
-WHEN the judgement of the second judge session of a proposal meets the condition of [JDG-B17](judge-and-verdict.spec.md) THE engine SHALL start no third session and refuse the proposal `judge_not_met`, as [JDG-B20](judge-and-verdict.spec.md) says.
+WHEN the judgement of the second judge session of a proposal meets the condition of [JDG-B17](judge-and-verdict.spec.md) THE engine SHALL start no third session, as [JDG-B20](judge-and-verdict.spec.md) says, and decide the proposal from that judgement as PJG-B6 says.
 
-- GIVEN a second judgement that marks its `gap` WHEN the proposal is decided THEN two judge sessions ran and it is refused `judge_not_met`
+- GIVEN a second judgement that marks its `gap` and fails no criterion WHEN the proposal is decided THEN two judge sessions ran and it is drafted
 - GIVEN a second judgement that grades a criterion PARTIAL marked unread and sets no `gap` WHEN the proposal is decided THEN two judge sessions ran and it is refused `judge_not_met`
 
 ### PJG-B8 The record holds the judge's reading
@@ -102,6 +102,6 @@ WHEN the folder of PJG-B3 or a file in it cannot be written THE engine SHALL ref
 - PJG-AC6 (PJG-B1, PJG-B3): Against the stand-in `claude`, a proposal judge's scripted reads inside the package folder and inside its read root are served, and its scripted read of a path in the proposal's worktree outside both is refused ([GRD-B12](independence-guard.spec.md))
 - PJG-AC7 (PJG-B5): A fixture judge whose first answer marks its only failing criterion unread gets exactly one more session before any decision, in the working folder and with the read root of the first session and with the first judgement's `fix` in its prompt, and one whose first answer fails a criterion UNMET beside a criterion marked unread gets none
 - PJG-AC8 (PJG-B6): A fixture judge whose first answer marks a criterion unread after a refused read and whose second answer grades every criterion MET leaves the proposal drafted, and one whose second answer grades a criterion UNMET leaves it refused `judge_not_met` with the statuses of the second answer in its record
-- PJG-AC9 (PJG-B7): A fixture judge whose second answer marks its `gap`, and one whose second answer marks a criterion PARTIAL unread, each run two sessions and no third and leave the proposal refused `judge_not_met`
+- PJG-AC9 (PJG-B7): A fixture judge whose second answer marks its `gap` and fails no criterion runs two sessions and no third and leaves the proposal drafted, and one whose second answer marks a criterion PARTIAL unread runs two sessions and no third and leaves it refused `judge_not_met`
 - PJG-AC10 (PJG-B8, PJG-B9): The print of `improve show` ([PRP-B22](improvement-proposals.spec.md)) for a proposal refused `judge_not_met` holds under `judge` the verdict, the number, id and status of each criterion, the summary and the tool of each refused call of every judge session, a summary that held a line break and a token that matches an API key pattern is printed as one line with the token replaced, and a proposal refused before its judge ran has no `judge`
 - PJG-AC11 (PJG-B10): A fixture proposal whose judge's patch file cannot be written starts no judge session, ends the command with the error, and leaves a record refused `judge_not_run` whose `judge_error` is the class of the error and which `improve show` prints with no `judge` field

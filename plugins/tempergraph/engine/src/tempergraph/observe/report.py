@@ -105,7 +105,13 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
     first_seen: set[tuple[str, int]] = set()
     last_gate: dict[str, dict[str, Any]] = {}
     last_check: dict[str, str] = {}
-    judged: dict[str, dict[str, Any]] = {}
+    judged: dict[tuple[str, str], dict[str, Any]] = {}
+    gated: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def pair_key(unit: str, r: dict[str, Any]) -> tuple[str, str]:
+        item = r.get("item")
+        return unit, "" if item in (None, "", "none") else str(item)
+
     digests: dict[str, str] = {}
     for r in recs:
         kind = r.get("kind")
@@ -116,6 +122,9 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
         unit = r.get("unit")
         if unit and r.get("child"):  # SWF-B4: a child's unit is its own line, `<unit>/<child unit>`, never the parent's own
             unit = f"{r['child']}/{unit}"
+        if unit and kind in ("unit_entered", "check", "agent_run"):  # the unit runs again: no gate record is pending
+            for k in [k for k in gated if k[0] == unit]:
+                del gated[k]
         if kind == "run_started":
             t.version = r.get("workflow_version") or t.version
             t.started_at = t.started_at or r.get("ts")
@@ -156,12 +165,23 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
         elif kind == "gate" and unit:
             last_gate[unit] = r
             t.gates.append(r)
-            j = judged.pop(unit, None)
+            # a gate record with no judgement of its own (a check that failed, so the judge never ran) clears the
+            # earlier judgement of its unit and item: the pause that follows is not that judgement's (OBS-B19)
+            j = judged.pop(pair_key(unit, r), None)
+            gated.pop(pair_key(unit, r), None)
             if j is not None:
                 j["gate_verdict"] = r.get("verdict")
+                gated[pair_key(unit, r)] = j
+        elif kind == "pause" and unit:
+            # the pause that follows the gate record of the judgement, by unit and item, whatever the verdict (OBS-B19);
+            # a breakpoint is written before the unit runs and follows no gate record
+            j = gated.pop(pair_key(unit, r), None)
+            if j is not None and r.get("pause_kind") != "breakpoint":
+                j["pause_reason"] = str(r.get("reason") or r.get("pause_kind") or "unknown")
         elif kind == "judgement" and unit:
             j = dict(r)
-            judged[unit] = j
+            judged[pair_key(unit, r)] = j
+            gated.pop(pair_key(unit, r), None)
             t.judgements.append(j)
         elif kind == "route":
             t.routes.append(r)
@@ -284,6 +304,27 @@ def criteria(ts: list[Thread]) -> list[dict[str, Any]]:
             for (wf, cid), st in sorted(counts.items())]
 
 
+def _flag_figure(js: list[dict[str, Any]]) -> dict[str, Any]:
+    flagged = [j for j in js if j.get("gap") is True and j.get("confidence_source") != "engine_placeholder"]
+    paused: dict[str, int] = defaultdict(int)
+    for j in flagged:
+        if j.get("pause_reason"):
+            paused[str(j["pause_reason"])] += 1
+    return {"judgements": len(js), "gap": len(flagged), "paused": dict(sorted(paused.items())),
+            "unpaused": len(flagged) - sum(paused.values())}
+
+
+def gap_flags(ts: list[Thread]) -> dict[str, Any]:
+    """Judgements, those that set `gap`, those followed by a pause of their gate by reason and those by none, for the
+    period and for each thread with a judgement that set it (OBS-B19). A judgement the engine could not read is no flag."""
+    threads_: dict[str, Any] = {}
+    for t in ts:
+        fig = _flag_figure(t.judgements)
+        if fig["gap"]:
+            threads_[t.thread_id] = fig
+    return {"period": _flag_figure([j for t in ts for j in t.judgements]), "threads": threads_}
+
+
 def arms(ts: list[Thread]) -> list[dict[str, Any]]:
     """Counts per route and switch arm, and per gate verdict (OBS-B15 per arm)."""
     route: dict[tuple[str, str, str], int] = defaultdict(int)
@@ -397,6 +438,7 @@ def report(root: Path, since: datetime | None = None, by: str = "unit") -> dict[
         "by_version": _group(sessions, lambda s: f"{s.workflow}@{s.version or '?'}"),
         "units": by_unit(ts), "criteria": criteria(ts), "arms": arms(ts), "timeouts": timeouts(ts), "prompts": prompts(ts),
         "time_profile": profile, "loops": loops, "ladder": ladder(ts),
+        "gap_flag": gap_flags(ts),
     }
     doc["by"] = by
     return doc

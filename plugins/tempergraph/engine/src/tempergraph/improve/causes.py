@@ -332,8 +332,9 @@ def _answers(seg: Sequence[Mapping[str, Any]], ivs: Sequence[Mapping[str, Any]])
                     kind = "environment"  # FRC-B7: the check's mark or the operator's reason
                 elif a.get("check") == "FAIL" and a.get("environmental") is False:
                     kind = "check"
-                elif a.get("gap") is True or iv.get("cause") == "unresolved_gap":
-                    kind = "gap"
+                elif str(iv.get("cause") or "") in ("unresolved_gap", "unparsed") \
+                        or str(iv.get("cause") or "").startswith("guard:"):
+                    kind = "gap"  # FRC-B7: the pause's reason alone, whatever the answered `gap` fact
                 elif iv.get("pause_kind") == "budget":
                     kind = "budget"
                 if kind:

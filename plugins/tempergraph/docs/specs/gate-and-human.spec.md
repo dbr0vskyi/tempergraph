@@ -16,7 +16,7 @@ The gate only routes. The human node is the single place a run pauses, and only 
 - `effort-ladder-and-model-escalation.spec.md`: escalation conditions (LAD-B12)
 - `flow-extensions.spec.md`: deadlines (FLX-B8); operator breakpoints (FLX-B10)
 - `independence-guard.spec.md`: what the guard discards (GRD-B2, GRD-B3, GRD-B4)
-- `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9)
+- `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9); an unresolved gap (JDG-B13)
 - `map-unit.spec.md`: what is refused (MAP-B11)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15); rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18)
 - `run-outcome.spec.md`: verifier classes (OUT-B10); one class per criterion (OUT-B12)
@@ -47,7 +47,7 @@ WHEN the human node interrupts THE engine SHALL print the payload (`kind`, `unit
 
 ### HUM-B7 What pauses as an escalation
 
-WHEN a gate meets an unresolved gap (a blocker UNVERIFIABLE, the gap flag, an unparsed or discarded judgement), a workflow escalation rule, a check FAIL marked environmental, a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets, a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
+WHEN a gate meets an unresolved gap ([JDG-B13](judge-and-verdict.spec.md)), a workflow escalation rule, a check FAIL marked environmental, a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets, a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
 
 - GIVEN an attempt that was refused the `shell` tool WHEN its gate decides THEN the run pauses with kind `escalation` and the payload lists the refused names and the `--grant` or `--allow-command` that fixes each ([RST-B28, RST-B29, RST-B30](run-settings-and-overrides.spec.md))
 - GIVEN a check FAIL marked environmental WHEN the gate decides THEN no retry runs and the run pauses with kind `escalation`

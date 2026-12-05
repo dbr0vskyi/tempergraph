@@ -15,6 +15,7 @@ The stop document says why a thread is not running and what continues it: its st
 - `durability-and-resume.spec.md`: what an observer creates (DUR-B4); the status document (DUR-B11); an unfinished thread's resume command (DUR-B15); a wait for the machine's turn on the row (DUR-B21)
 - `gate-and-human.spec.md`: the pause kinds (HUM-B7 to HUM-B10, HUM-B14); decisions (HUM-B12); the lines of a blocker (HUM-B16); the resume command of a pause (HUM-B20); blockers and their bound (HUM-B21, HUM-B22); the guard and a refused tool (HUM-B23, HUM-B25)
 - `improvement-data.spec.md`: the lost-runner window (IMD-B23)
+- `judge-and-verdict.spec.md`: the statement a judgement that set the gap flag keeps (JDG-B27)
 - `killed-commands.spec.md`: a killed command pauses the gate (KIL-B4)
 - `local-observability-store.spec.md`: the output a check's commands leave in the run folder (LOS-B8); the logs verb (LOS-B14)
 - `run-control.spec.md`: a drain stop (RCT-B1)
@@ -212,6 +213,14 @@ WHEN `why` names a thread whose run lock is held and whose status row holds `tur
 - GIVEN that thread WHEN `why <thread> --json` runs THEN the document holds `turn_wait` with `prefix`, `cwd` and `since` besides `schema_version`, `thread_id`, `workflow` and the state `running`
 - GIVEN a running thread that waits for no turn WHEN `why <thread> --json` runs THEN the document holds no `turn_wait` key
 
+### STD-B25 What the judge could not reach
+
+WHEN a judgement the engine read for the newest attempt sets the gap flag THE stop document SHALL give in `attempt.judge.gap_statement` the statement that the judgement's record holds ([JDG-B27](judge-and-verdict.spec.md)), scrubbed and clipped as STD-B20 says, or `not recorded` when the record holds none, and give no `gap_statement` for any other judgement.
+
+- GIVEN a thread paused at an unresolved gap whose newest judgement set the gap flag, kept the statement "the build log could not be opened" and graded `c3` UNVERIFIABLE WHEN built THEN `attempt.judge.gap_statement` holds that statement and `unmet` lists `c3` UNVERIFIABLE
+- GIVEN a judgement that set the gap flag and whose record holds no statement WHEN built THEN `gap_statement` reads `not recorded` in the text form and is null in the JSON form
+- GIVEN a judgement that did not set the gap flag, and one the engine could not read WHEN built THEN `attempt.judge` has no `gap_statement` key
+
 ## Acceptance criteria
 
 - STD-AC1 (STD-B1, STD-B2): `why` prints the text form of a fixture paused, stopped, unfinished and finished thread with exit 0 and, with `--json`, one JSON document whose first key is `schema_version`; for a fixture running thread it prints one line that says so and, with `--json`, no key beyond `schema_version`, `thread_id`, `workflow` and `state`
@@ -230,3 +239,4 @@ WHEN `why` names a thread whose run lock is held and whose status row holds `tur
 - STD-AC14 (STD-B13): The attempt of a fixture map paused at its item `i2` after `i1` ran later is the newest of `i2`; that of a fixture contest whose pick kept its second slot is that slot's, and the first slot's when the pick kept none; and that of a fixture pause inside a sub-workflow's child is the newest of the child's unit
 - STD-AC15 (STD-B23): A thread a real run paused at a gate that has no step gives that gate's check result in `attempt.check` with a null `attempt.number`; fixture records of such a gate whose check failed two criteria give the two ids; and a visit with no attempt and no check record gives a null `attempt`
 - STD-AC16 (STD-B24): `why` on a fixture running thread whose long command waits for the machine's turn prints one line that says so with the command's prefix and the instant the wait began, `--json` adds `turn_wait` with `prefix`, `cwd` and `since` equal to those of its status row, a fixture running thread that waits for no turn gets neither, and the state root keeps its hashes (STD-B3)
+- STD-AC17 (STD-B25): The document of a fixture thread paused at a blocker graded UNVERIFIABLE by a scripted judge that set the gap flag with a statement holding a planted API key pattern gives, in both forms, `attempt.judge.gap_statement` with that statement scrubbed and clipped to 200 characters beside the criterion in `unmet`; a judgement that set the flag with no statement gives `not recorded`; and a judgement that did not set the flag, and an unparsed one, give no `gap_statement`
