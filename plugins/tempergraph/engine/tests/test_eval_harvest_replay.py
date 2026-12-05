@@ -197,6 +197,7 @@ def test_harvest_and_replay_in_the_cli(tmp_path: Path, repo: Path) -> None:
     assert code == 0 and len(doc["candidates"]) == 1
     code, text, _ = cli(repo, None, "evals", "harvest", "demo", "review", catalog=cat)
     assert code == 0 and "kept h-" in text and "evals label" in text
+    assert "evals draft <thread> <gate> --attempt <n>" in text  # task AC 1
     assert cli(repo, None, "evals", "harvest", "demo", "nope", catalog=cat)[0] != 0
     code, doc, _ = cli(repo, judge_ex(), "evals", "replay", "demo", "--json", catalog=cat)
     assert code == 0 and doc["gates"][0]["agreement"] == 1.0

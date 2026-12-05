@@ -149,6 +149,33 @@ def test_usage_refusals_exit_2(repo: Path, argv: list[str]) -> None:
     assert code == ExitCode.USAGE and err  # CLI-AC3, CLI-B17, CLI-B18, CLI-B19
 
 
+def test_calibration_case_verbs_synopses_and_refusals(
+        repo: Path, capsys: pytest.CaptureFixture[str]) -> None:  # ROP-AC14 (ROP-B16)
+    capsys.readouterr()
+    cli(repo, None, "evals", "--help")
+    helped = capsys.readouterr().out
+    assert all(verb in helped for verb in ("draft", "add", "reach"))
+    for verb in ("draft", "add", "reach"):
+        capsys.readouterr()
+        cli(repo, None, "evals", verb, "--help")
+        assert "--json" in capsys.readouterr().out, verb
+    before = hash_tree(repo)
+    for argv in (["evals", "draft", "demo/T-1", "review"],
+                 ["evals", "add", "demo/review/c", "--draft", "d"],
+                 ["evals", "add", "demo/review/c", "--fixture", "f"],
+                 ["evals", "reach", "demo/review/c", "--criterion", "c1"],
+                 ["evals", "reach", "demo/review/c", "--reference", "k"]):
+        code, _, err = cli(repo, None, *argv)
+        assert code == ExitCode.USAGE and err, argv
+    # a refusal of a well-formed call is a usage error too, and writes nothing
+    for argv in (["evals", "draft", "demo/T-9", "review", "--attempt", "1"],
+                 ["evals", "add", "demo/review/c", "--draft", "d-none", "--fixture", str(repo / "nofixture")],
+                 ["evals", "reach", "demo/review/c", "--criterion", "c1", "--reference", "k"]):
+        code, _, err = cli(repo, None, *argv)
+        assert code == ExitCode.USAGE, (argv, err)
+    assert hash_tree(repo) == before
+
+
 def test_read_only_verbs_leave_the_root_unchanged(repo: Path) -> None:
     cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-3")
     before = hash_tree(repo / ".tempergraph")
