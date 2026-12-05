@@ -64,7 +64,7 @@ The component specs, each owning what follows its name:
 - [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
 - [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
-- [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold.
+- [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, the words judged, where a refusal hit.
 - [proposal-judge.spec.md](proposal-judge.spec.md) PJG: what the proposal judge opens, its second session and what a proposal keeps of its reading.
 - [feedback-and-judge-reliability.spec.md](feedback-and-judge-reliability.spec.md) FBK: labels, reliability grades, labelling queue, binding-shift watch.
 - [workflow-lessons.spec.md](workflow-lessons.spec.md) LSN: per-step lessons files and how they render and change.
@@ -122,10 +122,10 @@ The component specs, each owning what follows its name:
 - [loop-issues.spec.md](loop-issues.spec.md) ISS: the labels and body of the loop's issues, and what a closed issue changes.
 - [loop-issue-text.spec.md](loop-issue-text.spec.md) LIT: the first line of the loop's texts and what they never hold.
 - [loop-failure-facts.spec.md](loop-failure-facts.spec.md) LFF: the facts a finding and its issue give of what failed.
-- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate that names another issue binds its cause to it.
+- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate that names another issue binds its cause to it; what a closed target decides.
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
-- [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads the pull request a run recorded into `later[]` entries.
+- [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries: which are read, who is a person, follow-up commits, escape findings.
 - [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept in several sessions of a run or in several runs of a workflow, recorded as a finding for the proposer that files no issue alone.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
@@ -146,7 +146,7 @@ The component specs, each owning what follows its name:
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: commands a preview leaves to the gate.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
-- [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: a cause's rate on each workflow version: the verb that prints it and the current version's rate in the backlog and the loop report.
+- [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: cause rates per workflow version.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
