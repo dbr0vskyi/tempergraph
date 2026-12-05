@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import analysis
@@ -202,6 +204,58 @@ def test_an_unstated_candidate_is_refused_before_a_judge_session_pbr_ac4(repo: P
         assert nj.calls == 0
 
 
+TOLERATED = ("CANDIDATE: 2.", "**CANDIDATE: 2**", "  candidate : 2  ", "Candidate: 2", "- CANDIDATE: #2",
+             "CANDIDATE: 2 (the prompt)", "**CANDIDATE:** `2`", "> CANDIDATE: 2\nCANDIDATE: 2")
+
+
+@pytest.mark.parametrize("reply", TOLERATED)
+def test_a_candidate_line_is_read_whatever_its_form_pbr_ac5(repo: Path, pkg: Path, reply: str) -> None:  # noqa: F811
+    # Proves PBR-AC5: trailing punctuation, emphasis, spaces, letter case, a list mark and text after the number
+    put(state_root_path(repo), "a1", "2026-12-01T00:00:00Z", **recorded_body())
+    root = state_root_path(repo)
+    member_finding(root, "W-1", "fp1")
+    rec = prp.propose(root, load(pkg), MEMBER, _with_reply({}, reply))
+    assert rec["candidate"] == 2 and rec["candidate_reason"] is None, reply
+    assert rec["state"] != "refused" and rec["refusal"] is None, reply
+
+
+def test_none_is_read_in_another_case_inside_emphasis_pbr_ac5(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC5
+    put(state_root_path(repo), "a1", "2026-12-01T00:00:00Z", **recorded_body())
+    root = state_root_path(repo)
+    member_finding(root, "W-1", "fp1")
+    rec = prp.propose(root, load(pkg), MEMBER, _with_reply({}, "**Candidate: None** - no candidate fits"))
+    assert rec["candidate"] is None and rec["candidate_reason"] == "no candidate fits"
+    assert rec["refusal"] != "candidate_unstated"
+
+
+@pytest.mark.parametrize("reply", ["CANDIDATE:", "CANDIDATE: the second one", "CANDIDATE: <n>",
+                                   "CANDIDATE: 1\nCANDIDATE: 2", "CANDIDATE: 1 or 2", "CANDIDATE: 1, 2",
+                                   "CANDIDATE: 2\nCANDIDATE: none: on reflection"])
+def test_no_number_or_two_different_ones_are_refused_before_a_judge_session_pbr_ac5(
+        repo: Path, pkg: Path, reply: str) -> None:  # noqa: F811
+    # Proves PBR-AC5
+    put(state_root_path(repo), "a1", "2026-12-01T00:00:00Z", **recorded_body())
+    rec, nj = propose_replying(repo, pkg, reply)
+    assert rec["state"] == "refused" and rec["refusal"] == "candidate_unstated", reply
+    assert rec["candidate"] is None and nj.calls == 0
+
+
+def test_the_reader_alone_takes_the_same_forms_pbr_ac5() -> None:
+    # Proves PBR-AC5 (the reader the proposer calls, without a session)
+    from tempergraph.improve.proposer_brief import CandidateSaid, read_candidate
+
+    for reply in TOLERATED:
+        assert read_candidate(f"Changed it.\nRULE: r\n{reply}\n", 2) == CandidateSaid(True, 2, None), reply
+    assert read_candidate("I will end with `CANDIDATE: <n>`.\nCANDIDATE: 1", 2) == CandidateSaid(True, 1, None)
+    assert read_candidate("CANDIDATE: 12", 2) == CandidateSaid(False)  # not a candidate of the record
+    assert read_candidate("CANDIDATE: 0", 2) == CandidateSaid(False)
+    assert read_candidate("candidates: 2 were plausible", 2) == CandidateSaid(False)  # another word
+    assert read_candidate("CANDIDATE: none", 2) == CandidateSaid(True, None, "")
+    assert read_candidate("CANDIDATE: none: a: b", 2) == CandidateSaid(True, None, "a: b")
+    assert read_candidate("", 2) == CandidateSaid(False)
+
+
 def test_a_cluster_offered_no_file_has_no_candidate_keys_pbr_ac4(repo: Path, pkg: Path) -> None:  # noqa: F811
     # Proves PBR-AC4
     root = state_root_path(repo)
@@ -225,7 +279,7 @@ def test_every_criterion_is_carried_by_a_test_and_no_new_test_is_skipped_ac_4() 
     import re
 
     tests = Path(__file__).parent
-    ids = [f"GJF-AC{n}" for n in range(1, 6)] + [f"PBR-AC{n}" for n in range(1, 5)] + [f"CAN-AC{n}" for n in (14, 15, 16)]
+    ids = [f"GJF-AC{n}" for n in range(1, 6)] + [f"PBR-AC{n}" for n in range(1, 6)] + [f"CAN-AC{n}" for n in (14, 15, 16)]
     others = "\n".join(p.read_text(encoding="utf-8") for p in sorted(tests.glob("test_*.py")))
     for cid in ids:  # the ids above are built from parts, so this file's list does not carry them
         assert re.search(rf"\b{cid}\b", others), cid

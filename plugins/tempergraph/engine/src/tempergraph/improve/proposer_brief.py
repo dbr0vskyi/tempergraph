@@ -1,4 +1,5 @@
-"""What the proposer is offered of the cluster's newest cause record (PBR-B2 to PBR-B5).
+"""What the proposer is offered of the cluster's newest cause record (PBR-B2 to PBR-B5) and how its reply's
+`CANDIDATE:` line is read (PBR-B6 to PBR-B8).
 
 A recorded analysis becomes one scrubbed, `^`-marked file in a reading folder of the proposer's own; any other
 state, or no record, becomes the sentence that no cause is recorded.
@@ -8,13 +9,14 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from tempergraph.improve.judgement_files import DATA_STATEMENT
-from tempergraph.security.scrub import scrub
+from tempergraph.security.scrub import clip, scrub
 
 CAUSE_FILE = "cause.md"
 
@@ -93,3 +95,40 @@ def cause_offer(root: Path, workflow: str, cl: Mapping[str, Any], folder: Path) 
                "End your reply with one line: `CANDIDATE: <n>`, n being the number of the candidate of the cause "
                "file you took, or `CANDIDATE: none: <reason>` when you took none.\n")
     return CauseOffer(section, folder.resolve(), aid, n)
+
+
+# PBR-B8: the word in either letter case, behind markdown emphasis, a quote mark, a list mark or spaces
+_CANDIDATE_LINE = re.compile(r"^[ \t>*_`#-]*candidate[*_`]*[ \t]*:(.*)$", re.I | re.M)
+_EMPHASIS = "*_` \t"
+_TWO_NUMBERS = re.compile(r"[0-9]+[ \t]*(?:,|/|&|\+|and|or)[ \t]*([0-9]+)", re.I)
+
+
+@dataclass(frozen=True)
+class CandidateSaid:
+    """What a reply says of the candidate it took: `stated` is false when no line names one candidate of the record
+    or `none`, or when the lines name different ones (PBR-B7)."""
+
+    stated: bool
+    number: int | None = None
+    reason: str | None = None
+
+
+def read_candidate(text: str, candidates: int) -> CandidateSaid:
+    """PBR-B6 to PBR-B8: the candidate a reply names, read from every `CANDIDATE:` line, tolerant of form and never
+    of meaning: one number of the record's candidates, or `none` with its reason; anything else is unstated."""
+    numbers: set[int] = set()
+    reasons: list[str] = []
+    for rest in _CANDIDATE_LINE.findall(text):
+        said = rest.strip(_EMPHASIS)
+        if (none := re.match(r"none\b[ \t:.,;*_`-]*(.*)$", said, re.I)) is not None:
+            reasons.append(none.group(1).strip(_EMPHASIS))
+        elif (num := re.match(r"#?([0-9]{1,6})(?![0-9])", said)) is not None:
+            numbers.add(int(num.group(1)))
+            if (two := _TWO_NUMBERS.match(said.lstrip("#"))) is not None:
+                numbers.add(int(two.group(1)))
+    if len(numbers) == 1 and not reasons:
+        n = next(iter(numbers))
+        return CandidateSaid(1 <= n <= candidates, n if 1 <= n <= candidates else None)
+    if reasons and not numbers:
+        return CandidateSaid(True, None, clip(scrub(reasons[-1]), 300))
+    return CandidateSaid(False)

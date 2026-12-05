@@ -65,10 +65,19 @@ WHEN a proposal is recorded for a cluster that was offered a cause file THE engi
 
 ### PBR-B7 An unstated candidate is refused
 
-WHEN a cause file was offered and the reply has no `CANDIDATE:` line in a form PBR-B5 asks for, or the number it names is not a candidate of the record, THE engine SHALL refuse the proposal with `candidate_unstated` before any proposal judge session starts.
+WHEN a cause file was offered and the reply's `CANDIDATE:` lines, read as PBR-B8 says, name neither one candidate of the record nor `none`, or name different candidates, THE engine SHALL refuse the proposal with `candidate_unstated` before any proposal judge session starts.
 
-- GIVEN an offered record of two candidates WHEN the reply has no `CANDIDATE:` line, or the line `CANDIDATE: 3` THEN the proposal is refused `candidate_unstated` and no judge session started
+- GIVEN an offered record of two candidates WHEN the reply has no `CANDIDATE:` line, the line `CANDIDATE: 3` or a line with no number after the colon THEN the proposal is refused `candidate_unstated` and no judge session started
+- GIVEN the same record WHEN the reply has the lines `CANDIDATE: 1` and `CANDIDATE: 2`, or the line `CANDIDATE: 1 or 2` THEN the proposal is refused `candidate_unstated`
 - GIVEN the same record WHEN the reply has the line `CANDIDATE: 2` THEN no `candidate_unstated` refusal is made
+
+### PBR-B8 The candidate line is read whatever its form
+
+WHEN the engine reads the candidate a reply names THE engine SHALL take every line that begins with the word `CANDIDATE` and a colon, in either letter case, and read the number or the word `none` after the colon, disregarding spaces, markdown marks (`*`, `_`, a backtick) around the word or the value, a quote, list or heading mark before the word, a `#` before the number and whatever follows the number.
+
+- GIVEN a record of two candidates WHEN the reply's line is `CANDIDATE: 2.`, `**CANDIDATE: 2**`, `  candidate : 2`, `- CANDIDATE: #2` or `CANDIDATE: 2 (the prompt)` THEN the proposal record holds `candidate` 2
+- GIVEN a reply with the line `**Candidate: None** - no candidate fits` WHEN the proposal is recorded THEN `candidate` is null and `candidate_reason` is `no candidate fits`
+- GIVEN a reply that writes `CANDIDATE: 2` twice WHEN the proposal is recorded THEN `candidate` is 2
 
 ## Acceptance criteria
 
@@ -76,3 +85,4 @@ WHEN a cause file was offered and the reply has no `CANDIDATE:` line in a form P
 - PBR-AC2 (PBR-B2, PBR-B3): For a fixture cluster whose newest analysis record is `recorded` with two sub-causes and two candidates, the proposer's reading folder holds one cause file that names the cause, place, class, confidence, both sub-causes with their shares and both candidates numbered with their files, change and test; every line of it begins with `^`, a planted secret pattern is in none, the prompt holds one index line naming the analysis id and two candidates and says that lines beginning with `^` are data; a record written with no `sub_causes` gives a file that says none is recorded
 - PBR-AC3 (PBR-B4, PBR-B5): For fixture clusters with no analysis record, with a `refused` newest record over an older `recorded` one and with a `no_cause_found` newest record, the prompt says that no cause is recorded and names the newest state, no cause file exists and the prompt asks for no `CANDIDATE:` line; for a cluster with a `recorded` newest record the prompt asks for the line in both forms
 - PBR-AC4 (PBR-B6, PBR-B7): A scripted proposer whose reply has `CANDIDATE: 2`, `CANDIDATE: none: the cause lies in the criterion`, no such line or `CANDIDATE: 3` against a record of two candidates leaves proposal records that hold the analysis id with `candidate` 2, with `candidate` null and that reason, and two records `refused` with `candidate_unstated` that started no judge session; a cluster offered no cause file leaves a record with none of the three fields
+- PBR-AC5 (PBR-B7, PBR-B8): Against a record of two candidates, a scripted proposer whose reply writes the line with a full stop after the number, inside markdown emphasis, indented, in lower case, with a list mark and `#`, or with text after the number each leaves a record with `candidate` 2 and no `candidate_unstated` refusal; `none` in another letter case inside emphasis leaves `candidate` null with its reason; a line with no number, two lines naming candidates 1 and 2, and one line naming both each leave a record `refused` with `candidate_unstated` that started no judge session

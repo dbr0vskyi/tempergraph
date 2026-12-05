@@ -751,7 +751,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         reread_needed,
         reread_prompt,
     )
-    from tempergraph.security.scrub import clip, scrub
+    from tempergraph.security.scrub import clip
 
     if str(cl.get("side") or "") == "engine" or str(cl.get("side") or "").startswith("executor:"):
         return record(root, spec, cl, "", author="proposer", rule="")
@@ -769,7 +769,7 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     rel = pkg.resolve().relative_to(repo.resolve())
     work_pkg = wt / rel
     from tempergraph.improve.judgement_files import cluster_judgements
-    from tempergraph.improve.proposer_brief import cause_offer
+    from tempergraph.improve.proposer_brief import cause_offer, read_candidate
 
     cause_folder = wt.parent / f"improve--{pid}.reading"  # beside the worktree, never inside the package
     offer = cause_offer(root, spec.name, cl, cause_folder)
@@ -797,19 +797,10 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     rule = m.group(1).strip() if m else ""
     extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend}
     candidate_ok = True
-    if offer.analysis_id is not None:  # PBR-B6, PBR-B7: the candidate taken, read from the last `CANDIDATE:` line
-        lines = re.findall(r"^CANDIDATE:[ \t]*(.*)$", res.text or "", re.M)
-        number: int | None = None
-        reason: str | None = None
-        stated = False
-        if lines:
-            said = lines[-1].strip()
-            if re.fullmatch(r"[0-9]{1,6}", said):
-                number, stated = int(said), 1 <= int(said) <= offer.candidates
-            elif (nm := re.match(r"none:\s*(.*)$", said, re.I)) is not None:
-                reason, stated = clip(scrub(nm.group(1).strip()), 300), True
-        candidate_ok = stated
-        extra.update(analysis_id=offer.analysis_id, candidate=number if stated else None, candidate_reason=reason)
+    if offer.analysis_id is not None:  # PBR-B6 to PBR-B8: the candidate taken, read from the `CANDIDATE:` lines
+        said = read_candidate(res.text or "", offer.candidates)
+        candidate_ok = said.stated
+        extra.update(analysis_id=offer.analysis_id, candidate=said.number, candidate_reason=said.reason)
     if outside:
         rec = record(root, spec, cl, "", author="proposer", rule=rule, proposal_id=pid, extra=extra)
         rec.update(state="refused", refusal="outside_package", outside=outside)
