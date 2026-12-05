@@ -10,28 +10,21 @@ State on 2026-12-05: Q31 is answered, option (a) ("Yes, command first start can 
 
 State on 2026-12-05, later: one more question is open, Q38 (section A); it holds no run.
 
+State on 2026-12-05, evening: Q32 is answered (D42 in the hand-over, "Decided 2026-12-05, a criterion that cannot be met": a run only flags a criterion it cannot reach, with the reason; a person or an orchestrating agent adjusts the task outside the run). `h2a` (#402) was stopped and is parked. One question is added, Q39; it holds the launch of the follow-up request `h2a2`. Open: Q33 to Q39.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q39.
+- Ids are stable: a removed id is not reused. The next free id is Q40.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
   `tasks/e3-discovery-readers.md`.
 
 ## A. Open questions
-
-### Q32. Confirm or change the operator's four answers at `h2a` (#402)
-
-The run of `h2a` paused to ask its owner four questions and the operator answered them in standalone mode: G1 = a, G7 = a, U1 = b, U4 = b (the questions and their options are in the run's pause records, thread `temperspec/h2a`).
-
-- a. Confirm the four answers.
-- b. Change one or more: name the id and the option.
-
-Meanwhile: the operator's answers are in force and `h2a` goes on with them.
 
 ### Q33. The grooming pass over the issues
 
@@ -69,6 +62,25 @@ The cause rate per version (`m5`, #395) counts real runs as PRO-B8 does, and PRO
 - b. Count them for rates only (the operator's recommendation): a thread with a `loop_dry_run` segment is counted for cause rates and stays out of the promotion check. The rates rest on 74 threads; two readings of "a real run" have to be stated and kept apart, and a thread whose dry run was a person's own trial is counted with the rest.
 
 Meanwhile: such threads stay out (a), and a rate is stated with the number of threads it rests on.
+
+### Q39. After the task is adjusted from outside: the same thread or a new run? Is "fixed at landing" kept? (D42, #402)
+
+D42 says a run only flags a criterion it cannot reach, and a person or an orchestrating agent verifies the reason and adjusts the task outside the run. Two points are left open. The request `h2a2` is written to hold under either answer; it is not started before the answer. Reply with one letter of each part, e.g. `Q39 c x`.
+
+Part 1, where the adjusted task goes:
+
+- a. Back into the same thread: the caller adjusts the task and resumes the paused thread with it. Finished work is kept and no step is paid twice. The engine must accept a changed task in the middle of a thread and record it; a gate that passed before the change graded the earlier text, so it either stands on that text or is graded again; a thread then has more than one task over its life, and every record and report has to show which. Closest to what the stopped branch built.
+- b. Always a new run from the adjusted request. Simplest and cleanest: a thread has one task for its whole life, and "nothing in a run changes a criterion" holds by construction. The first thread ends, listed with what it flagged. It costs the work already done (the three threads stopped so far cost 32.92, 38.52 and 40.13 USD).
+- c. A new run that may start from the earlier thread's branch. As (b) for the task and the records. The commits are kept, the new run's gates grade them against the adjusted task, and steps are paid again only where the adjustment needs work. It needs a start that takes an existing branch as its base, and gates that grade work they did not see made; whether today's rerun covers that is for discovery.
+
+Part 2, "fixed at landing" (the criterion is left out of this run and listed as not met):
+
+- x. Kept, as one form of adjusting the task: the caller leaves the criterion out with a reason. It is listed as not met, never as met, in the hand-off, the pull request text and the outcome record, and the verdict shows it. A person fixes it at landing or a follow-up request takes it. The draft `h2b` relies on this form.
+- y. Dropped: the only adjustment is a new text of the task. A criterion this run will not meet is removed from the task and goes to a request of its own. One form less; what was asked for and not delivered is then visible only in the record of the adjustment, with no "not met" row.
+
+The operator's leaning, for the owner to overrule: c and x. (c) keeps one task per thread, which is the plainest reading of "out of scope of run itself", and does not pay again for work the adjustment does not touch; (x) keeps what was not delivered visible at the place a reader looks.
+
+Meanwhile: `h2a2` is not started. A criterion found unmeetable is handled by hand as before (hand-over, "Rules added 2026-12-04", the line of D42): the thread is stopped, the request file is adjusted from outside, and no changed task re-enters a paused thread.
 
 ### Notes for the owner (no answer needed)
 

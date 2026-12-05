@@ -1,0 +1,91 @@
+A run that blocks again on a criterion, or whose judge or reviewer finds a criterion cannot be met as written, only flags it with the reason and pauses; nothing inside a run changes a criterion; the task is adjusted from outside the run by a person or an orchestrating agent, on record, and every gate that grades afterwards grades the adjusted task (issue: #402; follow-up of the stopped run of `h2a`; related #322, #359, #360, #450)
+
+Ready when `OWNER-QUESTIONS.md`, Q39 is answered (2026-12-05): the request is written so that its criteria hold under either answer, and the run is not started before the answer. Slot 1, after `d3`. Areas: the engine (`plugins/tempergraph`, stated for any workflow, with engine fixtures that name no workflow) and the package `plugins/temperspec-tgraph` (its review, code and outcome gates use it). The engine names no workflow, no unit and no criterion of a package. This id is the follow-up of the stopped run; it is not the package slice that `h2a-unmeetable-criterion.md` named `h2a2` in its split line.
+
+It replaces the branch of the stopped run. `h2a` (#402) was stopped by the operator at its code gate; its code was never judged, and its landing review found five blocking defects (`Measured` below). That branch does not land as built.
+
+If a criterion conflicts with an accepted decision record or spec, stop and ask the owner. Name the record or spec behaviour that owns the constraint, and say whether its stated reason applies.
+
+## The owner's decision (D42, 2026-12-05; `HANDOVER.md`, "Decided 2026-12-05, a criterion that cannot be met")
+
+The owner's words: "Correct, we can change it by person or agent, but it should be out of scope of run itself, further run can only highlight that something is unreachable with reason. Human or orchestration outside should verify if it's true and adjust task".
+
+The operator's reading, open to the owner's correction:
+
+1. A run (a step session, a judge, a reviewer, the engine acting by itself) may only flag that a criterion cannot be met as written, with the fact that prevents it, and pause. It never records, proposes into effect or applies a change to a criterion.
+2. Changing the criterion is an adjustment of the task. It is made from outside the run, by a person or by an orchestrating agent (both allowed), after that caller has verified that the run's reason is true. It is recorded with who made it, through what, and why.
+3. What later gates grade is the adjusted task. There is no "decision at a pause that later gates are given".
+
+Open with the owner (Q39): whether the adjusted task comes back to the same thread or always starts a new run, and whether leaving a criterion out of the run ("fixed at landing", listed as not met) is one form of adjusting the task. Discovery reads the answer in `HANDOVER.md`. If the answer does not settle a point this request needs (which way the adjusted task takes, or whether a criterion may be left out), the run asks the owner; it does not choose.
+
+Known to bear on it, read before the plan:
+
+- The engine record `overrides-never-change-what-verifies-the-work` (its table says `proposed`; RST-B5 refuses in its name, so treat its body as accepted; its body is not edited). It keeps criteria, checks, the presence and independence of a judge, flow targets and prompts out of every setting; it says "Changing the verification surface is a workflow change, made in the package and reviewed"; its rationale holds "A pass means the same everywhere: yes" and "Measured runs comparable for the loop: yes"; it rejected "Everything overridable, recorded" because "A recorded weakening is still a weakening". Reading taken by this request: with D42 nothing in a run and no answer of a run's own changes what a gate declares or how it grades; what changes is the task the caller gave, changed by a caller, outside the run. A gate's declared criteria stay the workflow's and change in the package as before. So a new record can stand beside this one and weaken nothing it states. Discovery confirms this against each of the sentences quoted here, or stops and asks.
+- `pauses-stay-with-the-person-failures-follow-node-policy`, `feedback-can-be-a-lasting-ruling`, `a-decision-by-the-caller-that-started-a-run-is-designed`, `a-run-is-measured-at-a-final-outcome-gate`, `independent-judge-engine-verdict` (records); `gate-and-human.spec.md` (HUM-B7, HUM-B12, HUM-B13, HUM-B17), `reruns-and-feedback.spec.md` (RRN-B14, RRN-B15), `run-outcome.spec.md` (OUT-B16, OUT-B18), `judge-and-verdict.spec.md` (JDG-B13), `caller-provenance.spec.md` (PRV-B14, PRV-B16, PRV-B21, PRV-B22), `decision-reasons.spec.md` (CLI-B30); package `independent-review.spec.md` (IRV-B12, IRV-B13), `outcome-gate.spec.md` (OGT-B13), `architectural-behaviours.spec.md` (ABH-B5: a criterion stands as the task states it until the owner decides).
+- D38 (`HANDOVER.md`): a record never overrides another in part. The record of the stopped run (`a-person-decides-a-criterion-at-a-pause-an-override-never-does`) is not on trunk and is not accepted; it is not carried over. This run writes its own record. It stands beside the accepted record, with one pointer line in each, only if it weakens nothing that record states; if discovery finds that it must, it stops and asks.
+
+## Measured
+
+- Thread `temperspec/h2a` (#402), branch `tg/temperspec/h2a`, head `436494ec` (52 files, 16 commits): stopped by the operator at its code gate, 32.92 USD. The gate's suite was ended at its limit four times (#450) and the retry cap for a killed command was spent. No judge, review or outcome gate saw the code.
+- Its landing review (2026-12-05) found five blocking defects:
+  - F1: two resume paths (an operator's breakpoint; a stopped or unfinished thread re-opened or rewound) took the decision and either dropped it with no message or put it in force with no record; on the second an agent needed no reason.
+  - F2: the repeat count counted every pause of a unit, whatever its kind (a command ended at its limit, a busy machine, a failed step), never forgot a criterion that later passed, and withheld a gate's ordinary retries.
+  - F3: the package's review judge was not told of a decision, so a blocking finding on a criterion left out of the run still sent the run back.
+  - F4: the package's outcome gate and the outcome record did not honour a decision on a criterion of the task: the verdict stayed `met`, or the criterion blocked.
+  - F5: merge points: `overview.spec.md` over its byte budget after another landing; a row conflict in the records' index; a test that asserted the loop's issue cap, which `f9` removes.
+- The package's tests of that branch called check functions on a hand-built context and drove no run; this is why F3 and F4 were not seen.
+- Earlier threads, unchanged: `temperspec/f1b` (7 review visits, 38.52 USD) and `temperspec/m4b` (4 review visits, 40.13 USD), both stopped by the operator at a repeated block. With `h2a`: 3 threads, 111.57 USD.
+- At a pause the answers are `proceed`, `retry`, `back:<unit>` and `stop` (HUM-B12); none changes what the next gate grades. Nothing on trunk lets a judge or a reviewer say that a criterion cannot be met as written.
+
+## Acceptance criteria
+
+1. When a gate or a review blocks on a criterion that an earlier visit of the same thread also ended blocked on, the run is not sent back for it again by itself: it pauses once, and the pause says that it is a repeat and names the criterion, the visits that blocked on it and what they cost. Only a block on that criterion counts. Fixture runs show each of these: a visit that paused for another reason (a command ended at its limit, a busy machine, a failed step) adds nothing to the count; a criterion that passed at a later visit is forgotten; the retries a gate has left within a visit are spent as before, and no pause of another kind uses them up.
+2. A judge or a reviewer can say of a criterion that it cannot be met as written, with the fact that prevents it. That statement pauses the run and shows the criterion, the fact and the question to the caller. It is never a pass and never a trip back, and it changes nothing: after it the criterion reads and is graded as before.
+3. Nothing inside a run can change what a criterion says or whether it is graded. In a fixture, a step session, a judge, a reviewer and the engine acting with no caller (its own retry, trip back or re-open) each try to record or apply a change to a criterion, by every way the fixture can give them; the thread ends with every criterion graded as the task states it and no adjustment on its records. The answers at a pause (`proceed`, `retry`, `back`, `stop`) stay as they are and change no criterion.
+4. A criterion changes only when a caller outside the run adjusts the task. The adjustment is recorded with who made it, through what and why; an agent's without a reason is refused. Every gate that grades after it (a step's gate, a review, the outcome gate) grades the adjusted task, also where the gate's own criterion covers the criteria of the task together and none of them by an id of its own. The adjustment is shown wherever the criterion is listed: the hand-off, the pull request text, the outcome record and the loop's summary of the run. A criterion left out of the run is listed there as not met, never as met. This is proven on the way the owner's answer to Q39 gives (the same thread, or a new run from the adjusted task), with a person's adjustment and with an agent's.
+5. No adjustment is dropped silently and none takes effect without its record: on every path by which a caller can give one, a fixture shows either the record or a refusal that says why. In the package, a run through the review's gate with a scripted judge shows that the review's judge is told of an adjusted or left-out criterion: a blocking finding that says only that a left-out criterion is not met sends the run nowhere, and a real defect whose text names that criterion still blocks. The outcome record's verdict, and not prose alone, shows that a criterion was adjusted or left out.
+
+The specs state the behaviour within their byte budgets, with one result per behaviour. Each new test carries the id it proves and drives a fixture run through `start` and `resume` with a scripted judge: never a gate record written by hand, never a check function called on a hand-built context. Nothing in the engine names a workflow, a unit or a criterion of a package. The test files named below, `ruff` and `mypy` pass.
+
+Generated files: stamps, `authoring.json`, the diagram and the outcome revision are renewed by the regeneration step or by the operator at merge; version numbers and change-note ids are assigned at merge. No criterion depends on a step running the verification verb, a generator script or a command outside `tempergraph.commands.json`. No criterion needs the full engine suite as a verification command of this run: the stopped run's suite was ended at the gate's limit four times.
+
+Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_gate_back.py tests/test_rerun.py tests/test_judging.py tests/test_outcome_record.py` with each test file the run creates, `cd plugins/tempergraph/engine && ruff check src tests` and `cd plugins/tempergraph/engine && mypy`; `cd plugins/temperspec-tgraph && python -m pytest tests/test_independent_review.py` with each test file the run creates, and `cd plugins/temperspec-tgraph && ruff check .`.
+
+## Example (one workflow)
+
+In the `temperspec` package the criteria of the task are the numbered acceptance criteria of the triage note. Its review, code and outcome gates each hold collective criteria ("each acceptance criterion of the task is achieved"), so none of the task's criteria has a gate criterion of its own. Nothing of this is named in the engine or its tests.
+
+## What of the stopped branch may be used
+
+The run starts from the trunk as it is at launch. It MAY take code, specs and tests from branch `tg/temperspec/h2a` (head `436494ec`) where they fit D42; nothing of that branch is merged as a whole.
+
+- Fits, with the review's findings fixed: the repeat pause and its cost (with F2: the count, the forgetting, the retries); the judge's and the reviewer's statement that a criterion cannot be met (pause only); the caller facts on a record; the listing in the outcome record and the pull request text; the tests that drive fixture runs.
+- Must NOT be carried over:
+  - the path by which an agent answering a pause decides a criterion as part of the run, and every framing of a "decision at a pause" that later gates are "given": under D42 an agent adjusts the task as an outside caller or not at all;
+  - the stopped run's decision record, and its claim that gives up part of "a pass means the same everywhere" ("A gate's pass means its declared text until a person decides otherwise on that thread");
+  - the package tests that call a check on a hand-built context.
+- Merge points the review found, which a run from the current trunk does not meet as conflicts but must still respect: `overview.spec.md` is within a few bytes of its byte budget, so a new entry needs room made for it; the stopped branch reshaped `tests/test_filing_rule_from_runs.py` to assert the loop's cap of three issues, which `f9` removes, so that test is left as trunk has it.
+
+## Proposed design (not binding)
+
+Checked: the review of the stopped branch, its hand-off and its record; the records and specs named above. Discovery may choose otherwise and says why.
+
+- The repeat needs a count of blocks per criterion over a thread's visits; the judgement and check records hold the failed ids, the usage records the cost. A visit enters the count when it ends in a trip back or in a pause on a spent budget for that criterion, and leaves it when the gate later passes.
+- The statement of criterion 2 can be a mark of the judge's answer and of a reviewer's finding that the verdict reads as "ask". The package's outcome gate already pauses on a fact no step can change (OGT-B13); this is its neighbour.
+- Criterion 3 is cheapest as an absence: no field of a session's answer, no file of a workspace and no path of the engine's own re-open reaches the place where an adjustment is recorded, and a test tries each.
+- Criterion 4, if the owner answers "the same thread": the stopped branch's store, record kind and listing are close to what is needed, re-read as an adjustment of the task given by a caller's command, with the review's F1 closed by refusing it everywhere but where it is recorded. If the owner answers "a new run": the adjusted task is a new start that names the thread it follows, the record of the adjustment is on the new thread, and the first thread ends listed with the criterion it flagged; no task changes inside a thread, and the store of the stopped branch is not needed.
+- Where a gate's criterion covers the task's criteria together, the judges' briefs need one rule (what an adjusted or left-out criterion of the task means for the collective criterion), the checks write the evidence line, and the outcome record's verdict is capped by the engine and not left to a judge's prose.
+- The loop's summary names a repeated block as a cause of its own and not as spent retries (the review's F7), so that the measure below has something to read.
+- An accepted record is never rewritten: pointer or superseding record only, or ask the owner.
+
+## Out of scope
+
+The review exercising the public entry points (`h2b`); the merge duties (`h2c`); routing an outcome failure to the step that can change the fact (#197); the judge's gap flag (`m7`, #412); a stopped thread that cannot be re-opened (#413); a gate's time limit (`g4a`, `g4b`, #450); how an orchestrating agent verifies a run's reason before it adjusts the task (the operate skill; a request of its own if the owner asks for one).
+
+Likely files: `run/gate.py`, `run/judging.py`, `run/rerun.py`, `run/runner.py`, `run/nodes.py`, `run/outcome_record.py`, the resume or start verb, the stop document and `status` (the pause block), `improve/causes.py`; `gate-and-human.spec.md`, `judge-and-verdict.spec.md`, `reruns-and-feedback.spec.md`, `run-outcome.spec.md`, `overview.spec.md`, a new engine decision record and `docs/adr/README.md`; package `workflow/temperspec/checks.py`, `review.py`, `routing.py`, `summary.py`, `judges/independent_review.md`, `judges/code.md`, `outcome.json`, `independent-review.spec.md`, `outcome-gate.spec.md`, `pull-request-description.spec.md`; tests; the version files and one change note per plugin.
+
+Must not run beside: a request that edits `run/gate.py` (`i287a`, `m7`, `q2`, `q3`, `r3-suite-reuse`, `a2`), `run/judging.py` or `judge-and-verdict.spec.md` (`i287a`, `m7`, `q2`, `q4`, `i303`, `i204b`, #443), `run/nodes.py` (`g4a`, `g4b`, `g2`, `i287a`, `e2`, `i295a`, #442), the stop document or `status` (`g4a`, `i287a`, `m7`, `o1b`, `o1c`, `o2`, `i295b`), `run-outcome.spec.md` or `run/outcome_record.py` (`g4a`, `j1c`, `q1`, `q4`, `i280`), `gate-and-human.spec.md` (`a1`, `a2`, `i211a`), `run/rerun.py` (`i206b`); the package's `checks.py`, `outcome.json` or the review's files (`d3`, `h1`, `q5`, `q6`, `q8`, `i287b`, `i307b`, `i206b`, `r1-discovery`, `h4`, `h3`, #441); the review judge's brief or its eval cases; a request that adds an engine decision record or edits `docs/adr/README.md` (`g2`, `p1`, `j1a` if it writes one). So of `g4a`, `i287a`, `g2`, `m7`, `q8`, `d3` and `h1` it runs beside none. May run beside `m5`, `m6`, `j1b`, and `j1a` if `j1a` writes no record. Expected lane: standard. If triage finds it too large, split before launch (rule 16): engine (criteria 1 to 3, and 4 and 5 on engine fixtures), then package (criteria 4 and 5 for the review, code and outcome gates).
+
+After it lands: threads stopped by the operator at a repeated block, and their cost, are counted over the next 10 runs against the 3 so far (`f1b`, `m4b`, `h2a`; 111.57 USD), and stated on #402.
+
+Order: slot 1, after `d3`. It starts only when Q39 is answered; while it waits, slot 1 takes `h1` and comes back. The operator's note: the stopped run ended at its code gate's time limit, so this run is started when `g4a` has landed, or when the stop-gap limit for the code gate is on trunk and registered.

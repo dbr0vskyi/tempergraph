@@ -51,7 +51,7 @@ The package's check of a hand-off against the answers and the wording of its bri
 
 Likely files: `run/asking.py`, `run/gate.py`, `run/nodes.py` or `render/`, `run/judging.py`, `model/validate.py`, the pause block of the stop document and `status`; `ask-unit.spec.md`; engine tests; the version file and one change note.
 
-Must not run beside: a request that edits `run/gate.py` (`h2a`, `m7`, `q2`, `q3`, `r3-suite-reuse`, `a2`), `run/nodes.py` (`g4a`, `g4b`, `g2`, `q3`, `e2`, `i303`, `i295a`, `i295b`, #442), `run/judging.py` (`h2a`, `m7`, `q2`, `q4`, `i303`, `i204b`, #443), `render/` or the stop document and `status` (`h2a`, `g4a`, `m7`, `o1b`, `o1c`, `o2`, `i295b`). So it starts when `h2a` and `g4a` have landed. May run beside a package-only run (`d3`, `h1`, `q5`, `q6`, `q7`, `q8`, `e3`, `r1-discovery`), `j1b` and `m6`. Expected lane: standard.
+Must not run beside: a request that edits `run/gate.py` (`h2a`, `m7`, `q2`, `q3`, `r3-suite-reuse`, `a2`), `run/nodes.py` (`g4a`, `g4b`, `g2`, `q3`, `e2`, `i303`, `i295a`, `i295b`, #442), `run/judging.py` (`h2a`, `m7`, `q2`, `q4`, `i303`, `i204b`, #443), `render/` or the stop document and `status` (`h2a`, `g4a`, `m7`, `o1b`, `o1c`, `o2`, `i295b`). So it starts when `g4a` has landed. (`h2a` was stopped and parked on 2026-12-05; where this line names `h2a`, read its follow-up `h2a2`, which does not run beside this request.) May run beside a package-only run (`d3`, `h1`, `q5`, `q6`, `q7`, `q8`, `e3`, `r1-discovery`), `j1b` and `m6`. Expected lane: standard.
 
 After it lands: `i287b` is released; the pauses at the step after an ask pause are counted over the next 10 runs that ask their owner a question and stated on #287.
 
