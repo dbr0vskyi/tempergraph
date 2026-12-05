@@ -321,7 +321,7 @@ def test_pbd_ac4_a_muted_cause_and_a_failed_loop_read_comment_on_no_candidate(
     _person(host2, "slow_step")
     held = len(host2.issues)
     results, _ = run_one(tmp_path / "f", monkeypatch, host2)
-    assert _ops(results) == ["capped"] and results[0]["note"] == "count_unreadable"  # ISS-AC6: the create is kept
+    assert _ops(results) == ["list_unreadable"] and results[0]["list"] == "open"  # ISS-AC6: the create is kept
     assert not host2.comments and "open_issues" not in host2.calls and len(host2.issues) == held
 
 

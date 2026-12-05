@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A cap that a person or a package sets limits the new issues the loop opens in one repository in one UTC day, the issue cap, so that one filing run cannot flood a repository; with none set, the loop sends every create it has. The day's count is made on the code host, so every state root and every machine that files in the repository shares it. A create, the one issue that a cause key opens ([ISS-B7](loop-issues.spec.md)), that a cap does not allow is not lost: it waits in the filing outbox ([SIL-B19](self-improvement.spec.md)) with the time it was first queued, and a later filing sends it, before any new create, when the day's count allows. This spec states the run setting that holds the cap and where a package declares one, what a filing does with no cap, when a filing reads the cap, how the day's count is made, what a create over the cap and a create whose count cannot be read leave behind, the order in which waiting and new creates meet the cap, how an outbox listing and a dry run show the cap, how filings on one machine share the cap and keep one issue for a cause, and the verb that delivers the outbox by hand, with the notice it gives. Maintainers of a repository that the loop files in and operators who run the loop depend on it.
+A cap that a person or a package sets limits the new issues the loop opens in one repository in one UTC day, the issue cap, so that one filing run cannot flood a repository; with none set, the loop sends every create whose cause it can match against the repository's issues. The day's count is made on the code host, so every state root and every machine that files in the repository shares it. A create, the one issue that a cause key opens ([ISS-B7](loop-issues.spec.md)), that a cap does not allow is not lost: it waits in the filing outbox ([SIL-B19](self-improvement.spec.md)) with the time it was first queued, and a later filing sends it, before any new create, when the day's count allows. This spec states the setting that holds the cap and a package's declaration of one, what a filing does with no cap and while an issue list cannot be read, when the cap is read, how the day's count is made, what a create that is not sent leaves behind, the order of waiting and new creates, how a listing and a dry run show the cap, how filings on one machine share it and keep one issue for a cause, and the delivery of the outbox by hand with its notice. Maintainers of a repository that the loop files in and operators who run the loop depend on it.
 
 ## Depends on
 
@@ -10,8 +10,8 @@ A cap that a person or a package sets limits the new issues the loop opens in on
 - `cause-prebinding.spec.md`: what a dry run shows for a cause that goes to an open issue (PBD-B9)
 - `engine-cli.spec.md`: the listing of the filing outbox (CLI-B21); mutating verbs record their caller (CLI-B16)
 - `improvement-proposals.spec.md`: the operator's setting is read at each final exit (PRP-B31)
-- `loop-filing-state.spec.md`: a cause that matches an open loop issue shows as a would-be comment (LFS-B8)
-- `loop-issues.spec.md`: the loop's label (ISS-B1); one issue per cause (ISS-B7); the label list (ISS-B9); the bound of comments a day (ISS-B13); waiting creates delivered as comments, dropped as muted or as too old (ISS-B16, ISS-B17, ISS-B18)
+- `loop-filing-state.spec.md`: a cause that matches an open loop issue shows as a would-be comment (LFS-B8); how a create kept for an unread list is reported (LFS-B18)
+- `loop-issues.spec.md`: the loop's label (ISS-B1); the mute (ISS-B3); one issue per cause (ISS-B7); the label list (ISS-B9); the bound of comments a day (ISS-B13); waiting creates delivered as comments, dropped as muted or as too old (ISS-B16, ISS-B17, ISS-B18)
 - `loop-summary-and-review-retries.spec.md`: the notice an exit gives (SIL-B57)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb (RST-B31); its rows, which are those of `settings_resolved` and exist only for keys that a layer above `engine` sets (RST-B9, RST-B27); refusals before spend (RST-B32)
 - `self-improvement.spec.md`: a dry run files nothing (SIL-B6); a payload the code host refused waits in the outbox (SIL-B19)
@@ -23,7 +23,7 @@ A cap that a person or a package sets limits the new issues the loop opens in on
 - Which findings file at all, and the rules a finding meets before it files: `self-improvement.spec.md`
 - The order of the settings layers, the `package` rank among them: `run-settings-and-overrides.spec.md`
 - Whether a thread runs dry: `loop-filing-state.spec.md`
-- The `loop_summary` record and its fields `capped` and `issue_cap`: `loop-summary-and-review-retries.spec.md`
+- The `loop_summary` record and its fields `capped`, `issue_cap` and `list_unreadable`: `loop-summary-and-review-retries.spec.md`
 - How `status` shows those two fields: `durability-and-resume.spec.md`
 - The other fields of an outbox listing, and clearing the outbox: `engine-cli.spec.md`
 
@@ -143,11 +143,11 @@ WHEN `improve outbox send` sends a report to a repository other than the one of 
 
 ### ICAP-B15 With no cap every create is sent
 
-WHEN no cap is in force THE loop SHALL send each create it has, a waiting create included once it has been matched as [ISS-B16, ISS-B17, ISS-B18](loop-issues.spec.md) say, and leave none waiting for a cap, with no `capped` result and no `capped` mark.
+WHEN no cap is in force THE loop SHALL send each create it has, a waiting create included once it has been matched as [ISS-B16, ISS-B17, ISS-B18](loop-issues.spec.md) say, and leave none waiting for a cap, with no `capped` result and no `capped` mark; ICAP-B21 states the one create it keeps.
 
 - GIVEN no cap, no loop issue created today and six causes that would each open an issue WHEN a filing runs THEN six issues open and no result is `capped`
 - GIVEN creates that a cap kept in the outbox at one filing and no cap at the next WHEN the next filing runs THEN each is sent, the oldest queue time first and before the new creates (ICAP-B8), and the outbox holds none of them
-- GIVEN no cap and a read of the repository's issues that fails twice, or a lock that another filing keeps past this filing's wait WHEN a filing has a create THEN it is sent
+- GIVEN no cap and a lock that another filing keeps past this filing's wait WHEN a filing has a create THEN it is sent
 
 ### ICAP-B16 A package may declare a cap
 
@@ -187,6 +187,13 @@ WHEN a package's `tempergraph.json` holds an `improvement.issue_cap` that is not
 - GIVEN a package that declares `improvement.issue_cap` 100 WHEN the package is validated THEN the findings hold the warning and the package's workflow has no cap from it
 - GIVEN a package that declares `improvement.issue_cap` 0 WHEN the package is validated THEN the findings hold no such warning
 
+### ICAP-B21 With no cap a create waits while an issue list cannot be read
+
+WHEN no cap is in force and the read of a repository's open loop issues ([ISS-B9](loop-issues.spec.md)) fails twice, or that of its closed ones does for a create that no open issue takes, THE loop SHALL send no such create, new or waiting, and keep each in the outbox with its first queue time for the next filing, reported as [LFS-B18](loop-filing-state.spec.md) says: the count is the cap's input, the list that of the match by cause ([ISS-B7](loop-issues.spec.md)) and of the mute ([ISS-B3](loop-issues.spec.md)), so no cap means no count is read, never an unmatched create.
+
+- GIVEN no cap and a read of the open, or of the closed, issues that fails twice WHEN a filing has two creates THEN no issue opens and both are in the outbox
+- GIVEN those entries and readable lists WHEN the next filing runs THEN each cause gets one new issue, or its comment or mute (ISS-B16, ISS-B17), and the outbox holds neither
+
 ## Acceptance criteria
 
 - ICAP-AC1 (ICAP-B1): On a fixture workflow, `run.loop_issue_cap` has no row in `config show` and no cap in force when no flag, profile, settings file or package declaration sets it, has a row of 0 with the layer of the file's entry when a settings file sets it to 0 and a row of 7 from `flag` for `--set run.loop_issue_cap=7`, and is refused at 51 as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root, while 50 is accepted
@@ -203,9 +210,10 @@ WHEN a package's `tempergraph.json` holds an `improvement.issue_cap` that is not
 - ICAP-AC12 (ICAP-B12): Two filings with state roots of their own, the second started before the first has ended, against one fake code host, each with more creates than the cap allows, leave the host holding as many new issues as the cap allows, and two such filings that send to different repositories leave that many new issues in each, and a filing under a cap that cannot get a repository's lock keeps each create of that repository with the note `count_unreadable`
 - ICAP-AC13 (ICAP-B13): `improve outbox send` on a fixture outbox that holds more creates than the cap in a settings file allows sends as many as the cap allows, prints `sent` as that number, `stayed` as the number left in the outbox and `dropped` 0 with its caller block, a second run on the same UTC day sends none, and an entry first queued more than `outbox.max_age_days` days earlier is counted under `dropped`, and with no cap in the files it sends every entry that a filing would send
 - ICAP-AC14 (ICAP-B14): `improve outbox send` on a fixture outbox that holds a create for another repository, against a memory code host, prints the notice of SIL-B57 on standard error and carries `notice` in its document, each naming that repository and each switch that SIL-B57 names, equal for a person's call and an agent's call, and a send that sends no report carries none
-- ICAP-AC15 (ICAP-B15): Against a fake code host, a filing under no cap opens an issue for each of six causes that would each open one, sends before them the creates that a cap kept at an earlier filing, the oldest queue time first, leaves no `capped` result and no outbox entry marked `capped`, and sends a create when a read of the repository's issues fails twice and when another filing keeps the repository's lock past its wait
+- ICAP-AC15 (ICAP-B15): Against a fake code host, a filing under no cap opens an issue for each of six causes that would each open one, sends before them the creates that a cap kept at an earlier filing, the oldest queue time first, leaves no `capped` result and no outbox entry marked `capped`, and sends a create when another filing keeps the repository's lock past its wait
 - ICAP-AC16 (ICAP-B16, ICAP-B3): For a fixture package that declares `improvement.issue_cap` 2, `config show` prints the key with the layer `package`, a final exit with no other layer files under a cap of 2, a flag, a profile, an `overrides` entry and a `defaults` entry of a settings file each win over it and show it as shadowed, and a package that declares 0 sends no create and keeps each in the outbox
 - ICAP-AC17 (ICAP-B17): Against a memory code host, two overlapping filings of one cause, the second begun before the first has ended, leave one new issue and one comment on it under a cap and under no cap, and two overlapping filings of two causes leave one new issue for each and no comment
 - ICAP-AC18 (ICAP-B18): On a fixture workflow, `config show` holds `loop_issue_cap` `none` and no row for the key when no layer sets it, also when `--key` names the key, holds neither the member nor a missing row when a settings file sets 0 or a flag sets 7, and holds no member when `--key` leaves the key out
 - ICAP-AC19 (ICAP-B19): Against a memory code host, a dry run under no cap gives each `would_file` the member `issue_cap` `none` and no `capped`, also when a read of the repository's issues fails twice, and a dry run under a cap of 0, 2 or 3 gives no `would_file` an `issue_cap`
 - ICAP-AC20 (ICAP-B20): For a fixture package that declares `improvement.issue_cap` 51, 100, -1, `true`, `"2"`, 1.5 or null, or an `improvement` that is not an object, the manifest read and the package's validation each hold a `manifest-field-invalid` warning, and for 0, 2 or 50, or no declaration, neither does
+- ICAP-AC21 (ICAP-B21): Against a memory code host whose read of open, or of closed, issues fails twice, a filing under no cap opens no issue and leaves each create, new or waiting, in the outbox with its first queue time; the next filing opens one issue for each cause, or comments on its open issue or drops it as muted, and a later one opens no second; under a cap each is kept as ICAP-AC7 says

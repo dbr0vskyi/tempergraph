@@ -78,6 +78,9 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
                            "capped": sum(1 for r in results if r.get("op") == "capped"),
                            "held_back": _held_back(results), "sent": [dict(r) for r in sent],
                            "waiting": int(waiting), "withheld": int(withheld)}
+    unread = sum(1 for r in results if r.get("op") == "list_unreadable")
+    if unread:  # SIL-B53: the creates kept because an issue list could not be read (LFS-B18), held only when any
+        out["list_unreadable"] = unread
     if notice:
         out["notice"] = notice
     if issue_cap is not None:

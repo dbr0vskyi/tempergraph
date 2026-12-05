@@ -529,6 +529,8 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
             row["age_days"] = _age_days(e, now)
             if e.get("capped") is True:  # ICAP-B10: kept for the cap, not put back by a refused send
                 row["capped"] = True
+            if e.get("list_unreadable") is True:  # LFS-B18: kept because an issue list could not be read
+                row["list_unreadable"] = True
             rows.append(row)
         rows.sort(key=lambda r: (r["age_days"] is None, -(r["age_days"] or 0.0)))  # oldest first, none last
         _emit(env, {"schema_version": 1, "entries": rows})

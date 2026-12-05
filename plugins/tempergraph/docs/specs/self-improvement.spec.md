@@ -162,7 +162,7 @@ WHEN the friction judge gave no answer for a friction finding of class `fault` o
 
 ### SIL-B2 De-duplication by cause
 
-WHEN a finding's fingerprint (side, workflow, leading cause, step) matches an open issue's hidden line, or its cause matches the issue's cause line ([ISS-B7](loop-issues.spec.md)), THE loop SHALL add a "seen again" comment, not a new issue, and retry a failed read once, then, under an issue cap, keep the create waiting and record why.
+WHEN a finding's fingerprint (side, workflow, leading cause, step) matches an open issue's hidden line, or its cause matches the issue's cause line ([ISS-B7](loop-issues.spec.md)), THE loop SHALL add a "seen again" comment, not a new issue, and retry a failed read once, then keep the create waiting and record why ([ISS-B6](loop-issues.spec.md)).
 
 - GIVEN an open issue with the same fingerprint WHEN the finding files THEN one comment is added and no issue is created
 

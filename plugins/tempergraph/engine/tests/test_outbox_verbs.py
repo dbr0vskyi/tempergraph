@@ -217,6 +217,17 @@ def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, mon
     assert code == 0 and (doc["sent"], doc["stayed"]) == (0, 9) and len(host.issues) == 3
 
 
+def test_lfs_ac18_list_marks_an_entry_kept_for_an_unread_list(repo: Path) -> None:  # LFS-AC18
+    write_outbox(repo, [
+        {"op": "create", "repo": "acme/notes", "title": "loop: a", "body": "B", "fingerprint": "f1",
+         "queued_at": _ago(2), "list_unreadable": True},
+        {"op": "create", "repo": "acme/notes", "title": "loop: b", "body": "B", "fingerprint": "f2",
+         "queued_at": _ago(1), "capped": True}])
+    first, second = entries_of(repo)
+    assert first["list_unreadable"] is True and "capped" not in first
+    assert second["capped"] is True and "list_unreadable" not in second
+
+
 def test_icap_ac15_send_under_no_cap_delivers_every_create(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13, ICAP-AC15; AC 1
     from tempergraph.improve.codehost import MemoryCodeHost
     from tempergraph.store.layout import home_path

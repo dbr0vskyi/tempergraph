@@ -11,7 +11,7 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - `contracts.spec.md`: workflow fields (CON-B4)
 - `improvement-proposals.spec.md`: autonomy level (PRP-B11); a trial's result comment (PRP-B25); the operator's setting lowers the autonomy at each final exit (PRP-B31)
 - `local-observability-store.spec.md`: the run folder and the owner-only modes of what it holds (LOS-B7, LOS-B8)
-- `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); what a dry run shows for the cap (ICAP-B11); delivery by hand is a filing (ICAP-B13)
+- `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); with no cap, one whose issue list cannot be read waits (ICAP-B21); what a dry run shows for the cap (ICAP-B11); delivery by hand is a filing (ICAP-B13)
 - `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10); the day's bound of comments to one issue (ISS-B13); a waiting entry that is too old (ISS-B18)
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52)
 - `run-events.spec.md`: settings and workflow changes (EVT-B11)
@@ -168,6 +168,14 @@ WHEN the filing rules decide that a finding is sent as a report and the loop nei
 - GIVEN a cause that a closed issue mutes, a comment over the day's bound and a waiting entry first queued more than `outbox.max_age_days` days earlier WHEN a filing runs THEN each is withheld, with the reason `muted`, `comment_capped` and `expired` respectively
 - GIVEN a create that the cap keeps and a finding recorded `below_count` WHEN a filing runs THEN the create is a waiting report, the finding is no report, and neither is withheld
 
+### LFS-B18 A create kept for an unread issue list is reported as `list_unreadable`
+
+WHEN a filing keeps a create because an issue list cannot be read with no cap in force ([ICAP-B21](loop-issue-cap.spec.md)) THE loop SHALL write one `loop_result` record with op `list_unreadable` that holds `repo`, `fingerprint`, `title`, `list` (`open` or `closed`) and no free text, and mark its outbox entry `list_unreadable` `true`, never `capped`.
+
+- GIVEN such an entry WHEN `improve outbox list` and `improve reports` run THEN its row holds `list_unreadable` `true` and its report waits with the reason `list_unreadable`
+- GIVEN that entry sent by a later filing WHEN `improve reports` runs THEN it lists the report once, as sent
+- GIVEN a dry run under no cap and a read of the open or closed issues that fails twice WHEN the loop child ends THEN each `would_file` holds `list_unreadable` in its `note` and no `capped`
+
 ## Acceptance criteria
 
 - LFS-AC1 (LFS-B1): `run.loop_dry_run` has a fixture value on each of the flag, profile, file and workflow layers that `config show` prints with its layer, its value with nothing set is `false`, and a value other than `true` or `false` is refused as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root
@@ -187,3 +195,4 @@ WHEN the filing rules decide that a finding is sent as a report and the loop nei
 - LFS-AC15 (LFS-B15): Against a stand-in code-host tool signed in as a fixture account, an issue and a comment that the loop writes are written as that account, and with no account signed in each write is refused and its payload is in the outbox
 - LFS-AC16 (LFS-B16): Against a memory code host, a fixture filing that opens an issue, comments on another, keeps a create for the cap and sends a create kept at an earlier exit leaves, for each report, its kind, repository, cause and time and, for each sent one, its number and link, and `improve outbox send` on a fixture outbox leaves the same facts for each report it sends; a fixture trial's result comments leave a sent `result comment` for each issue, and a refused one waits with that kind and is one sent report after a later filing
 - LFS-AC17 (LFS-B17): A fixture exit held at the level `record`, a fixture dry run, a cause that a closed issue mutes, a comment over the day's bound and a waiting entry past `outbox.max_age_days` each leave one withheld report with the reason `autonomy_record`, `dry_run`, `muted`, `comment_capped` and `expired` respectively, a dry run that keeps no draft still withholds only the muted cause as `muted`, and a create kept for the cap leaves a waiting report and no withheld one
+- LFS-AC18 (LFS-B18): Against a memory code host whose read of open, or of closed, issues fails twice, each create that a filing under no cap keeps leaves one `list_unreadable` result that holds only the repository, the fingerprint, the title and the list, its outbox entry holds `list_unreadable` `true` and no `capped`, `improve outbox list` shows the mark, `improve reports` lists the report as waiting with that reason and as sent once a later filing has sent it, and a dry run's `would_file` holds `list_unreadable` in its `note` and no `capped`

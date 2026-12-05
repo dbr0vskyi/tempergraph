@@ -86,6 +86,8 @@ def report_line(row: Mapping[str, Any], full: bool = False) -> str:
     state = str(row.get("state") or "sent")
     num = f"#{row['number']}" if row.get("number") is not None else "waiting" if state == "waiting" else ""
     tail = f"({row.get('reason') or 'withheld'})" if state == "withheld" else str(row.get("url") or "")
+    if state == "waiting" and row.get("reason"):  # LFS-B18: a report that waits for a readable issue list says so
+        tail = f"({row['reason']})"
     fields = [state, row.get("kind"), row.get("repo"), num, row.get("cause"), row.get("unit"), row.get("thread"),
               row.get("at"), tail]
     return "  ".join(str(x) if x not in (None, "") else "-" for x in fields if full or x not in (None, ""))
@@ -257,9 +259,9 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             rows.append(_row("sent", kind, e.get("repo"), _entry_cause(e) or cause_of(fp), at,
                              f"{e.get('repo')}|{fp}", number=_number(r.get("url")) if kind == NEW_ISSUE else e.get("number"),
                              url=r.get("url"), fingerprint=fp))
-        elif op in ("capped", "queued"):
+        elif op in ("capped", "queued", "list_unreadable"):  # LFS-B18: kept for an unread list waits, as a cap keep
             d = by_fp.get(str(fp))
-            e = entry_for(fp) if op == "capped" and d is None else None
+            e = entry_for(fp) if op != "queued" and d is None else None
             if d is not None:
                 repo = d.repo or r.get("repo")
                 if not once("waiting", repo, filing.cause_key(d.candidate.finding)):
@@ -419,7 +421,9 @@ def listing(roots: Sequence[Path]) -> list[dict[str, Any]]:
                 out.append(w)
                 continue
             held.remove(mine)
-            out.append({**mine, "kind": w["kind"], **({"number": w["number"]} if "number" in w else {})})
+            out.append({**{k: v for k, v in mine.items() if k != "reason"}, "kind": w["kind"],
+                        **({"number": w["number"]} if "number" in w else {}),
+                        **({"reason": w["reason"]} if "reason" in w else {})})
         with contextlib.suppress(Exception):  # the ledger's own rows are listed all the same
             out += logged_reports(root, {str(r.get("url")) for r in rows if r.get("url")})
     order = sorted(range(len(out)), key=lambda i: (moment(out[i].get("at")), i), reverse=True)
@@ -448,5 +452,6 @@ def waiting_reports(root: Path) -> list[dict[str, Any]]:
         rows.append(_row("waiting", kind, e.get("repo"), _entry_cause(e), str(e.get("queued_at") or ""),
                          f"{e.get('repo')}|{e.get('fingerprint')}",
                          unit=", ".join(map(str, units)) if isinstance(units, list) else None,
-                         number=e.get("number") if kind != NEW_ISSUE else None, fingerprint=e.get("fingerprint")))
+                         number=e.get("number") if kind != NEW_ISSUE else None, fingerprint=e.get("fingerprint"),
+                         reason="list_unreadable" if e.get("list_unreadable") is True else None))  # LFS-B18
     return rows

@@ -464,9 +464,15 @@ def test_a_reason_the_loop_does_not_read_changes_nothing(tmp_path: Path, reason:
 def test_a_failed_search_of_closed_issues_keeps_the_create(tmp_path: Path) -> None:  # ISS-AC6, ICAP-AC7; AC 1, AC 3
     host = closed_issue(tmp_path, "completed", 3)
     host.fail_closed = 2
-    res = again(host, tmp_path)
-    assert res["op"] == "capped" and res["note"] == "count_unreadable" and len(host.issues) == 1
-    assert len(Outbox.at(tmp_path).entries()) == 1
+    res = again(host, tmp_path)  # no cap: kept for the unread list, never `capped` (ICAP-AC21)
+    assert res["op"] == "list_unreadable" and res["list"] == "closed" and len(host.issues) == 1
+    (entry,) = Outbox.at(tmp_path).entries()
+    assert entry["list_unreadable"] is True and "capped" not in entry
+    capped = closed_issue(tmp_path / "cap", "completed", 3)
+    capped.fail_closed = 2
+    res = again(capped, tmp_path / "cap", issue_cap=3)  # under a cap: as ICAP-B7 says
+    assert res["op"] == "capped" and res["note"] == "count_unreadable" and len(capped.issues) == 1
+    assert len(Outbox.at(tmp_path / "cap").entries()) == 1
     host = closed_issue(tmp_path / "once", "not_planned", 10)
     host.fail_closed = 1  # one failure: retried, then the close reason applies
     assert again(host, tmp_path / "once")["op"] == "muted" and len(host.issues) == 1
@@ -477,7 +483,7 @@ def test_a_failed_search_of_open_issues_reads_no_closed_issue(tmp_path: Path) ->
     host.fail_search = 2
     host.fail_closed = 5  # would be consumed if the closed read ran
     res = again(host, tmp_path)
-    assert res["op"] == "capped" and res["note"] == "count_unreadable" and host.fail_closed == 5
+    assert res["op"] == "list_unreadable" and res["list"] == "open" and host.fail_closed == 5
     assert len(host.issues) == 1  # ISS-B6: the create is kept, not sent
 
 
@@ -485,6 +491,8 @@ def test_a_dry_run_and_the_outbox_are_unchanged(tmp_path: Path) -> None:  # ISS-
     host = closed_issue(tmp_path, "not_planned", 10)
     host.fail_closed = 9  # a dry run reads the closed list for the count (ICAP-B11)
     (res,) = filed(host, tmp_path, dry_run=True, now=NOW)
+    assert res["op"] == "would_file" and "capped" not in res and "list_unreadable" in res["note"]  # LFS-AC18
+    (res,) = filed(host, tmp_path, dry_run=True, now=NOW, issue_cap=3)
     assert res["op"] == "would_file" and res["capped"] is True and "count_unreadable" in res["note"]
     assert len(host.issues) == 1
     host = closed_issue(tmp_path, "completed", 10)

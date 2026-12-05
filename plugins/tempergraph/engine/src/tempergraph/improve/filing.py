@@ -760,10 +760,28 @@ def _today(host: CodeHost, repo: str, listed: Listed, now: datetime, counts: dic
 def _keep_for_cap(p: Mapping[str, Any], outbox: Outbox, results: list[dict[str, Any]], issue_cap: int,
                   day_count: int | None, fingerprint: Any) -> None:
     """ICAP-B5, ICAP-B6: the create goes to the outbox with its first queue time and the mark; one `capped` result."""
-    outbox.add({**p, "capped": True})
+    outbox.add({**_unmarked(p), "capped": True})
     results.append({"op": "capped", "repo": p.get("repo"), "fingerprint": fingerprint, "title": p.get("title"),
                     "issue_cap": issue_cap,
                     **({"day_count": day_count} if day_count is not None else {"note": "count_unreadable"})})
+
+
+def _unread(listed: Listed, repo: str) -> str | None:
+    """ICAP-B21: which of the repository's lists failed twice in this call, `open` or `closed`; None when neither."""
+    for state in ("open", "closed"):
+        if listed.get((repo, state), (None, False))[1]:
+            return state
+    return None
+
+
+def _keep_unread(p: Mapping[str, Any], outbox: Outbox, results: list[dict[str, Any]], unread: str,
+                 fingerprint: Any) -> None:
+    """ICAP-B21, LFS-B18: with no cap, a create whose cause cannot be matched against the repository's issues (a
+    list that failed twice) is not sent: it goes to the outbox with its first queue time and the mark
+    `list_unreadable`, never `capped`, and leaves one `list_unreadable` result that names the list."""
+    outbox.add({**_unmarked(p), "list_unreadable": True})
+    results.append({"op": "list_unreadable", "repo": p.get("repo"), "fingerprint": fingerprint,
+                    "title": p.get("title"), "list": unread})
 
 
 def _match_open(issues: Sequence[Mapping[str, Any]], fps: Sequence[str], key: str) -> Mapping[str, Any] | None:
@@ -892,8 +910,9 @@ def _current(p: dict[str, Any], confirmation: str | None = None) -> dict[str, An
 
 
 def _unmarked(p: Mapping[str, Any]) -> dict[str, Any]:
-    """ICAP-B10: the entry as it goes back when its latest attempt was not kept for the cap."""
-    return {k: v for k, v in p.items() if k != "capped"}
+    """ICAP-B10, LFS-B18: the entry as it goes back when its latest attempt was neither kept for the cap nor kept
+    for a list that could not be read."""
+    return {k: v for k, v in p.items() if k not in ("capped", "list_unreadable")}
 
 
 def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[dict[str, Any]], now: datetime,
@@ -919,6 +938,9 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
         if (repo, "open") not in listed:
             listed[(repo, "open")] = _read(host, repo, "open")
         opened, failed = listed[(repo, "open")]
+        if failed and lines and issue_cap is None:  # ICAP-B21: no match and no mute can be decided, so no create
+            _keep_unread(p, outbox, results, "open", p.get("fingerprint"))
+            return
         if not failed and lines:
             match = next((i for i in sorted(opened or [], key=lambda i: int(i.get("number") or 0))
                           if _holds(i, lines)), None)
@@ -943,6 +965,9 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
             if (repo, "closed") not in listed:
                 listed[(repo, "closed")] = _read(host, repo, "closed")
             closed, cfailed = listed[(repo, "closed")]
+            if cfailed and issue_cap is None:  # ICAP-B21: the mute cannot be decided, so no create
+                _keep_unread(p, outbox, results, "closed", p.get("fingerprint"))
+                return
             mine = [i for i in closed or [] if _holds(i, lines)]
             last = max(mine, key=_closed_at) if mine and not cfailed else None
             key = next((ln[len("<!-- tempergraph:cause="):-len(" -->")] for ln in lines
@@ -966,7 +991,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
                     and now - _closed_at(last) < timedelta(days=float(params.value("mute.days")))):
                 results.append({"op": "outbox_dropped", "reason": "muted", "fingerprint": p.get("fingerprint")})
                 return
-        if issue_cap is not None:  # ICAP-B15: with no cap no count is read and every create is sent
+        if issue_cap is not None:  # ICAP-B15: with no cap no count is read and every matched create is sent
             today = _today(host, repo, listed, now, counts)  # ICAP-B3, ICAP-B7: a create is sent only under the cap
             if today is None or today >= issue_cap:
                 _keep_for_cap(p, outbox, results, issue_cap, today, p.get("fingerprint"))
@@ -977,7 +1002,7 @@ def _redeliver(p: dict[str, Any], host: CodeHost, outbox: Outbox, results: list[
     try:
         url = _deliver(host, sent)
     except CodeHostError:
-        outbox.add({k: v for k, v in p.items() if k != "capped"})  # the entry as it was: no confirmation in it
+        outbox.add(_unmarked(p))  # the entry as it was: no confirmation in it
         return
     if p.get("op") == "create":
         counts[repo] = counts.get(repo, 0) + 1
@@ -1085,7 +1110,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         listed[(repo, "open")] = _read(host, repo, "open")
     opened, failed = listed[(repo, "open")]
     if failed:
-        note = "search_failed"  # retried once, then files anyway and says why
+        note = "search_failed"  # retried once; the create then waits (ICAP-B7 under a cap, ICAP-B21 under none)
     match = _match_open(opened or [], fps, key)
     regression: int | None = None
     source: int | None = None  # the closed loop issue whose close as a duplicate sends the comment to `match`
@@ -1097,7 +1122,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         mine = [i for i in closed or [] if _holds(i, [*(_marker_line(fp) for fp in fps), _cause_line(key)])]
         last = max(mine, key=_closed_at) if mine else None
         if cfailed:
-            note = "closed_search_failed"  # files with no link and no mute (ISS-B6)
+            note = "closed_search_failed"  # no link and no mute can be decided: the create waits (ISS-B6)
         elif last is not None:
             reason = str(last.get("state_reason") or "")
             days = float(params.value("mute.days"))
@@ -1210,6 +1235,8 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
     capped = False  # ICAP-B15: with no cap nothing is capped and no count is read
     if issue_cap is None:
         extra_cap: dict[str, Any] = {"issue_cap": "none"}  # ICAP-B19: no cap is the word, never a number
+        if _unread(listed, repo) is not None:  # LFS-B18: a filing would keep it, and the dry run says so
+            note = f"{note} list_unreadable" if note else "list_unreadable"
     else:
         extra_cap = {}
         today = _today(host, repo, listed, now, counts)  # ICAP-B11: the group is one create, counted once
@@ -1287,7 +1314,8 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
     loop issues of the open and closed lists created on `now`'s UTC day, raised by this call's creates) is under
     `issue_cap`; otherwise, or when the count cannot be read, it goes to the outbox marked `capped` and leaves one
     `capped` result. ICAP-B15: with `issue_cap` None no count is read and every create, waiting ones included, is
-    sent, with no `capped` result or mark."""
+    sent, with no `capped` result or mark. ICAP-B21: with `issue_cap` None a create whose repository's open list, or
+    closed list, failed twice is not sent: it is kept in the outbox with one `list_unreadable` result."""
     results: list[dict[str, Any]] = []
     now = now or datetime.now(UTC)
     sent_now: dict[tuple[str, int], int] = {}  # the comments this call has sent, by (repo, issue number)
@@ -1321,6 +1349,9 @@ def _file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, listed:
             if today is None or today >= issue_cap:
                 _keep_for_cap(p, outbox, results, issue_cap, today, fps[0])
                 continue
+        if p["op"] == "create" and issue_cap is None and (unread := _unread(listed, repo)) is not None:
+            _keep_unread(p, outbox, results, unread, fps[0])  # ICAP-B21: unmatched and unmuted, so not sent
+            continue
         try:
             url = _deliver(host, p)
         except CodeHostError:

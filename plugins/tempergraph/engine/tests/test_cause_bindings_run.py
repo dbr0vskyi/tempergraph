@@ -179,7 +179,7 @@ def test_a_failed_closed_read_keeps_the_create(tmp_path: Path, monkeypatch: pyte
     seed(host, [("person", "duplicate of #1")], closed_days_ago=10)
     issues = len(host.issues)
     results, _ = run_one(tmp_path, monkeypatch, host)
-    assert [r["op"] for r in results] == ["capped"] and results[0]["note"] == "count_unreadable"
+    assert [r["op"] for r in results] == ["list_unreadable"] and results[0]["list"] == "closed"  # no cap: ICAP-AC21
     assert len(host.issues) == issues
 
 
