@@ -1110,7 +1110,13 @@ def _accepted_records(ctx: Any, records: list[str]) -> dict[str, str]:
 
 
 _PATH_IN_LINE = re.compile(r"[\w./-]+\.adr\.md(?:#[\w.-]*)?")
-_AFTER_REPLACES = re.compile(r"\b(?:replaces|supersedes)\s+(?:\[[^\]]*\]\(([^)\s]*)[^)]*\)|`([^`]+)`)", re.I)
+# `replaces` or `supersedes`, then a link (its target plain or in angle brackets) or a code span, with nothing between
+# but spaces and, if written, `the record` or `the decision record`. The verb after `neither`, `nor` or `never` says
+# that the record does not replace: the first group then holds that word and the match is not a replacement. No other
+# word of the sentence is read.
+_AFTER_REPLACES = re.compile(
+    r"(?:\b(neither|nor|never)\s+)?\b(?:replaces|supersedes)\s+(?:the\s+(?:decision\s+)?record\s+)?"
+    r"(?:\[[^\]]*\]\(\s*<?([^)\s>]*)>?[^)]*\)|`([^`]+)`)", re.I)
 
 
 def _resolve_record(owner: str, target: str, known: set[str]) -> str | None:
@@ -1145,12 +1151,14 @@ def _pointer_targets(path: str, text: str, known: set[str]) -> set[str]:
 
 
 def _replaced_targets(path: str, text: str, known: set[str]) -> set[str]:
-    """The records a record replaces: the link target or code span that follows `replaces` or `supersedes` with
-    nothing but spaces between in its `Context`."""
+    """The records a record replaces: the link target or code span that follows `replaces` or `supersedes` in its
+    `Context` (`_AFTER_REPLACES`), unless the verb follows `neither`, `nor` or `never`."""
     out: set[str] = set()
     for ln in _context_lines(text):
         for m in _AFTER_REPLACES.finditer(ln):
-            if (r := _resolve_record(path, m.group(1) or m.group(2) or "", known)) is not None:
+            if m.group(1):
+                continue
+            if (r := _resolve_record(path, m.group(2) or m.group(3) or "", known)) is not None:
                 out.add(r)
     return out
 

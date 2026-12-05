@@ -157,7 +157,7 @@ WHEN each of two decision records has a pointer line that names the other by its
 
 ### ABH-B19 A record replaces the record its Context names after `replaces`, and no other
 
-WHEN a sentence of a decision record's `Context` holds `replaces` or `supersedes` followed, with nothing between but spaces, by a link or a code span that names another record by its path, and the two records do not stand beside each other, THE workflow SHALL read the first record as replacing the named record, and not as replacing a record that its `Context` only names.
+WHEN a sentence of a decision record's `Context` holds `replaces` or `supersedes` followed, with nothing between but spaces and, where written, the words `the record` or `the decision record`, by a link or a code span that names another record by its path, and the two records do not stand beside each other, THE workflow SHALL read the first record as replacing the named record, and not as replacing a record that its `Context` only names or one named after `neither replaces`, `nor replaces` or `never replaces` (or the same words with `supersedes`).
 
 - GIVEN a record whose `Context` has `replaces` before a link to a record `a` and names a record `b` in another sentence WHEN triage decides whether `a` and `b` are accepted THEN `a` is not accepted and `b` is accepted
 - GIVEN a record whose `Context` says that it does not replace a record `a` that it names WHEN triage decides whether `a` is accepted THEN `a` is accepted

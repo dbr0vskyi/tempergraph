@@ -392,6 +392,46 @@ def test_a_context_replaces_only_the_record_named_after_replaces(tmp_path: Path,
     assert _body_status(tmp_path, OTHER, _under_title(OTHER_TEXT, POINTER), base) == ["pass"]
 
 
+@pytest.mark.parametrize("context", [
+    "This replaces the record [the older record](the-older-choice.adr.md) whole.",
+    "This replaces the decision record `docs/adr/the-older-choice.adr.md` whole.",
+    "This supersedes the record `the-older-choice.adr.md`.",
+    "This replaces [the older record](<the-older-choice.adr.md>) whole.",
+    "This replaces [the older record](<docs/adr/the-older-choice.adr.md#decision>) whole.",
+    "This supersedes [the older record]( <the-older-choice.adr.md> \"The older choice\").",
+    "It neither changes `docs/adr/another-older-choice.adr.md` nor keeps it apart; it replaces `the-older-choice.adr.md`.",
+])
+def test_a_replacement_written_with_the_record_or_an_angle_link_is_read_as_one(tmp_path: Path, context: str) -> None:
+    # ABH-AC11, AC 2: the forms a writer uses for a replacement, each read from the link or the code span
+    base = _repo(tmp_path, {OLD: OLD_TEXT, OTHER: OTHER_TEXT, NEW: _newer(context)})
+    assert _body_status(tmp_path, OLD, _under_title(OLD_TEXT, POINTER), base) == ["n_a"]
+    assert _body_status(tmp_path, OTHER, _under_title(OTHER_TEXT, POINTER), base) == ["pass"]
+
+
+@pytest.mark.parametrize("context", [
+    "This record neither replaces [the older record](the-older-choice.adr.md) nor changes it.",
+    "This record neither replaces `docs/adr/the-older-choice.adr.md` nor supersedes `docs/adr/another-older-choice.adr.md`.",
+    "It never supersedes [the older record](the-older-choice.adr.md).",
+    "It never replaces the record `docs/adr/the-older-choice.adr.md`.",
+    "It NEVER  supersedes [the older record](<the-older-choice.adr.md>).",
+    "It limits one case and neither\nreplaces `the-older-choice.adr.md` nor restates it.",
+])
+def test_neither_replaces_and_never_supersedes_leave_the_named_record_accepted(tmp_path: Path, context: str) -> None:
+    # ABH-AC11, AC 2: with no pointer lines in either record, the named record stays accepted
+    base = _repo(tmp_path, {OLD: OLD_TEXT, OTHER: OTHER_TEXT, NEW: _newer(context)})
+    assert _body_status(tmp_path, OLD, _under_title(OLD_TEXT, POINTER), base) == ["pass"]
+    assert _body_status(tmp_path, OTHER, _under_title(OTHER_TEXT, POINTER), base) == ["pass"]
+
+
+def test_a_record_that_denies_one_replacement_and_states_another_replaces_only_the_second(tmp_path: Path) -> None:
+    # ABH-AC11, AC 2: the negation holds for the verb it stands before, not for the sentence
+    context = ("This never replaces `docs/adr/another-older-choice.adr.md`. "
+               "It replaces [the older record](the-older-choice.adr.md) whole.")
+    base = _repo(tmp_path, {OLD: OLD_TEXT, OTHER: OTHER_TEXT, NEW: _newer(context)})
+    assert _body_status(tmp_path, OLD, _under_title(OLD_TEXT, POINTER), base) == ["n_a"]
+    assert _body_status(tmp_path, OTHER, _under_title(OTHER_TEXT, POINTER), base) == ["pass"]
+
+
 def test_a_record_it_says_it_does_not_replace_and_a_table_row_stay_accepted(tmp_path: Path) -> None:
     # ABH-AC11, AC 2
     context = f"This does not replace `{OLD}`. Some history."
