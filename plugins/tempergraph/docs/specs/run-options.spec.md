@@ -129,7 +129,7 @@ WHEN `run`, with or without `--check`, or `resume` is given both `--dry-run` and
 - GIVEN `run wf "x" --dry-run --no-dry-run` WHEN it runs THEN it exits 2 and the state root is unchanged
 - GIVEN `resume wf t --no-dry-run --dry-run` WHEN it runs THEN it exits 2 and nothing is written
 
-### ROP-B16 Calibration case verb options
+### ROP-B20 Calibration case verb options
 
 WHEN the calibration case verbs are given THE engine CLI SHALL take these synopses ([CCI-B1, CCI-B6, CCI-B10](calibration-case-intake.spec.md)): `evals draft <thread> <gate> --attempt <n> [--json]`, `evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder> [--json]` and `evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key> [--json]`.
 
@@ -151,4 +151,4 @@ WHEN the calibration case verbs are given THE engine CLI SHALL take these synops
 - ROP-AC11 (ROP-B13): Every synopsis in ROP-B13 parses with the built CLI's argument definitions
 - ROP-AC12 (ROP-B14): `resume --help` lists both options; a fixture thread started with `--dry-run` and resumed with `--no-dry-run` files at its final exit; one started with `--no-dry-run` and resumed with `--dry-run` has no issue and no comment on a fake code host and a `would_file` record in its `loop.jsonl`, also after a later resume that gives neither option; and `resume --unset run.loop_dry_run` returns a thread to the declared value
 - ROP-AC13 (ROP-B15): `run --check`, `run` and `resume` given both options each exit 2 before any file is created under the state root
-- ROP-AC14 (ROP-B16): Every synopsis in ROP-B16 parses with the built CLI's argument definitions, and a call that lacks `--attempt`, `--draft`, `--fixture`, `--criterion` or `--reference` exits 2 before any write
+- ROP-AC18 (ROP-B20): Every synopsis in ROP-B20 parses with the built CLI's argument definitions, and a call that lacks `--attempt`, `--draft`, `--fixture`, `--criterion` or `--reference` exits 2 before any write
