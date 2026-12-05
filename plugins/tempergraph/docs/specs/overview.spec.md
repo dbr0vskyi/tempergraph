@@ -137,11 +137,13 @@ The component specs, each owning what follows its name:
 - [environment-causes.spec.md](environment-causes.spec.md) ENC: when a cause of the environment files.
 - [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the dry-run setting, what decides whether an exit files, runs dry or is held, the two words kept for it, and the drafts a dry run keeps.
 - [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it: the candidates, the comment, the records and what a dry run shows.
-- [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package between the version the registry saw before its latest change and the one it sees now: the change-note entries, the outcome revision notes and the note files that could not be read.
-- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: the creates kept in the filing outbox and their order, what a dry run and an outbox listing show, and the verb that delivers the outbox.
+- [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package since the registry's previous version: change-note entries, outcome revision notes and unreadable note files.
+- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: the filing outbox and its order, what a dry run and a listing show, and the verb that delivers it.
 - [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records, skipped records and local evidence it leaves, and the verb that lists them.
-- [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: the view of a run's request, outcome statement, declared standard files, writers' prompts, gate criteria and diff, how it is scrubbed and cut to the input cap and which commits its diff is taken between.
-- [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names the cause of a cluster, the engine checks every citation without a model, and a local record keeps the result.
+- [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: a scrubbed view of the run's request, outcome, standards, prompts, criteria and diff, cut to the input cap.
+- [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names a cluster's cause, every citation is checked without a model, and a local record keeps it.
+- [gate-judgement-files.spec.md](gate-judgement-files.spec.md) GJF: judgement files.
+- [proposer-brief.spec.md](proposer-brief.spec.md) PBR: the proposer's brief.
 - [engine-workflow-boundary.spec.md](engine-workflow-boundary.spec.md) EWB: what the engine may know of a workflow package, the identifiers it holds none of, and the approaches it follows and avoids when a workflow asks for a change.
 - [killed-commands.spec.md](killed-commands.spec.md) KIL: a command killed at its limit: its row, its pause, `retry` that runs it alone, and the counter of those runs.
 - [stop-document.spec.md](stop-document.spec.md) STD: what the `why` verb prints.

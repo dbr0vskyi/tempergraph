@@ -119,6 +119,26 @@
       },
       "proof": [],
       "note": "The gate of the `code` step declares `check_timeout_s` 3600, where it declared 1800. The limit is for the whole check, every verification command of the plan together, and a suite that alone takes more than 1,600 s was ended by the limit while it ran, so the gate failed for a change that broke nothing (#450). This is a stop-gap: a suite that takes more than 3600 s with the other commands is still ended. The limit of the outcome gate's check is unchanged."
+    },
+    {
+      "id": "E0.8.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a decision record stands beside an accepted one or replaces it whole, and a run that replaces one changes the specs that name it",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no declaration or setting changes; a repository's records are read as they are, fewer of them count as replaced, and the rule copy and template installed in a repository are renewed with the setup skill"
+      },
+      "proof": [
+        "ts-dis-adrspecs",
+        "ts-dis-adrpair",
+        "ABH-AC11",
+        "ABH-AC12"
+      ],
+      "note": "The decision rule gives a new record two relations to an accepted one and no third: it stands beside it, each of the two with a pointer line that names the other, or it replaces it whole and restates what still holds (#445). A record now counts as replaced only when another record's `Context` has `replaces` or `supersedes` before a link or a code span to it (the words `the record` may stand between; after `neither`, `nor` or `never` it is no replacement). A record that is only named in a `Context` that holds the word, which counted as replaced before, is accepted: a run that edits its body beyond a pointer line now fails `ts-dis-adrbody`, and a criterion against it is an owner decision at triage. An accepted record takes a pointer line under a pointer line it already holds. New in the discovery check: `ts-dis-adrspecs` (blocker) fails a run that wrote a replacing record while a spec still names the replaced one by path, or a spec that named it no longer names either; `ts-dis-adrpair` (warning, a lead for the judge that fails no gate) names two records of which one names the other with no pointer line each way, only when the run wrote one of the two or a spec it wrote names one; `ts-dis-adrunread` (warning) names a record the check cannot read. The rule also says that a change of decision lands with its spec change, and every judge's brief says that a spec states what is verified and a replaced record is no requirement."
     }
   ]
 }

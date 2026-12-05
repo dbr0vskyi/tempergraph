@@ -768,12 +768,26 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         raise ProposalError(f"worktree: {exc}") from exc
     rel = pkg.resolve().relative_to(repo.resolve())
     work_pkg = wt / rel
-    prompt = PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl)
+    from tempergraph.improve.judgement_files import cluster_judgements
+    from tempergraph.improve.proposer_brief import cause_offer, read_candidate
+
+    cause_folder = wt.parent / f"improve--{pid}.reading"  # beside the worktree, never inside the package
+    offer = cause_offer(root, spec.name, cl, cause_folder)
+    files_folder = wt.parent / f"improve--{pid}.judgements"  # a folder of its own: no member run's folder is written
+    judgements, judgement_folders = cluster_judgements(root, spec.name, cl, _member_runs(root, spec.name, cl),
+                                                       files_folder)
+    prompt = (PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl) + offer.section
+              + judgements)
+    roots = ((offer.folder,) if offer.folder is not None else ()) + tuple(judgement_folders)
     req = SessionRequest(kind="step", prompt=prompt, workdir=work_pkg, alias=alias,
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
-                         timeout_s=1800, in_engine_worktree=True,
+                         timeout_s=1800, in_engine_worktree=True, read_roots=roots,
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
-    res = executor.run_step(req, EventSink())
+    try:
+        res = executor.run_step(req, EventSink())
+    finally:
+        shutil.rmtree(cause_folder, ignore_errors=True)
+        shutil.rmtree(files_folder, ignore_errors=True)
     spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
     git(["add", "-A"], wt)  # everything the session touched, so a write outside the package is seen
     patch = git(["diff", "--cached", "--relative", "--", "."], work_pkg)
@@ -781,7 +795,12 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     outside = [p for p in changed if Path(p).parts[:len(rel.parts)] != rel.parts]
     m = re.search(r"^RULE:\s*(.+)$", res.text or "", re.M)
     rule = m.group(1).strip() if m else ""
-    extra = {"branch": branch, "worktree": str(wt), "spend": spend}
+    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend}
+    candidate_ok = True
+    if offer.analysis_id is not None:  # PBR-B6 to PBR-B8: the candidate taken, read from the `CANDIDATE:` lines
+        said = read_candidate(res.text or "", offer.candidates)
+        candidate_ok = said.stated
+        extra.update(analysis_id=offer.analysis_id, candidate=said.number, candidate_reason=said.reason)
     if outside:
         rec = record(root, spec, cl, "", author="proposer", rule=rule, proposal_id=pid, extra=extra)
         rec.update(state="refused", refusal="outside_package", outside=outside)
@@ -789,6 +808,10 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         return rec
     rec = record(root, spec, cl, patch, author="proposer", rule=rule, proposal_id=pid, extra=extra)
     if rec["state"] != "drafted":
+        return rec
+    if not candidate_ok:  # PBR-B7: before any judge session
+        rec.update(state="refused", refusal="candidate_unstated")
+        save(root, rec)
         return rec
     jex = judge_executor or executor
     gate = GateSpec(judge=JudgeSpec(stance="Verify the change, not the claim."), criteria=JUDGE_CRITERIA)

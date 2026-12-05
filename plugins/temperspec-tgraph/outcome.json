@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 35,
+  "revision": 36,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -984,7 +984,7 @@
           "severity": "blocker",
           "verified_by": "check",
           "text": "Every decision record the discovery step created, or changed when the base branch does not hold it as accepted (ABH-B9), has every section of the decision rule, filled: a `Current state` whose every sentence cites a path, a link or an id, constraints that name their source, at least two options each with how it works, a rationale that answers every force by its id, risks with what limits them and how they are noticed, and assumptions with what they cost if wrong",
-          "check_method": "Read each `.adr.md` the step created, or changed when the run's base commit does not hold it as accepted (the changed paths and the hand-off's `Changed documents`; a record the base commit holds is accepted unless another record of the base commit says in its `Context` that it replaces it, and an accepted record is read under `ts-dis-adrbody`): the ten sections `Context`, `Current state`, `Forces`, `Options considered`, `Decision`, `Decision rationale`, `Consequences`, `Risks`, `Assumptions`, `Revisit when` present and not empty in any order; each `Current state` sentence holds a code span, a link or an id unless the section is `Nothing exists yet.`; each `C<n>` force has `Source:`; two or more `###` options, each with `How it works:`; each `C<n>` and `F<n>` id appears in `Decision rationale`; each risk bullet has `Limited by:` and `Noticed by:` unless the section is `None known.`; each `A<n>` assumption has `If wrong:` unless the section is `None.`. A record the base commit holds as accepted is read under `ts-dis-adrbody`, not here",
+          "check_method": "Read each `.adr.md` the step created, or changed when the run's base commit does not hold it as accepted (the changed paths and the hand-off's `Changed documents`; a record the base commit holds is accepted unless another record of the base commit replaces it: a record replaces only the record a link target or code span names directly after `replaces` or `supersedes` in its `Context`, and two records whose pointer lines name each other replace neither; an accepted record is read under `ts-dis-adrbody`): the ten sections `Context`, `Current state`, `Forces`, `Options considered`, `Decision`, `Decision rationale`, `Consequences`, `Risks`, `Assumptions`, `Revisit when` present and not empty in any order; each `Current state` sentence holds a code span, a link or an id unless the section is `Nothing exists yet.`; each `C<n>` force has `Source:`; two or more `###` options, each with `How it works:`; each `C<n>` and `F<n>` id appears in `Decision rationale`; each risk bullet has `Limited by:` and `Noticed by:` unless the section is `None known.`; each `A<n>` assumption has `If wrong:` unless the section is `None.`. A record the base commit holds as accepted is read under `ts-dis-adrbody`, not here",
           "source": "interview",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
@@ -1008,8 +1008,8 @@
           "id": "ts-dis-adrpointer",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "The discovery check passes a decision record that the base branch holds as accepted (ABH-B9) when the step changed it only by the decision rule's pointer line, one line directly under its title that names a spec or a decision record by its path, whatever form its body has",
-          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: equal as text, or differing by exactly one added non-blank line directly under the title that holds a path ending `.spec.md` or `.adr.md`, with its set-apart blank lines; pass it whatever form its body has",
+          "text": "The discovery check passes a decision record that the base branch holds as accepted (ABH-B9) when the step changed it only by the decision rule's pointer line, one line that names a spec or a decision record by its path, directly under its title or directly under a pointer line that the record already holds, whatever form its body has",
+          "check_method": "For each changed `.adr.md` that the run's base commit holds as accepted, compare the workspace copy with the base commit's copy: equal as text, or differing by exactly one added non-blank line that holds a path ending `.spec.md` or `.adr.md`, directly under the title or directly under a pointer line the record already holds, with its set-apart blank lines; pass it whatever form its body has",
           "source": "interview",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
@@ -1021,6 +1021,39 @@
           "verified_by": "check",
           "text": "A decision record the discovery step created, or changed when the base branch does not hold it as accepted (ABH-B9), that is over about 10 KB, or whose `Revisit when` names nothing observable, reaches the judge as a lead",
           "check_method": "Read each `.adr.md` the step created, or changed when the run's base commit does not hold it as accepted: its size over 10,240 bytes, and a `Revisit when` line with `if needs change`, `when requirements change`, `as needed`, `if necessary` or `when appropriate`; report each as a lead, never a failure",
+          "source": "interview",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-adrspecs",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The discovery check fails a run that wrote a decision record replacing another record (ABH-B19) when a spec of the workspace names the replaced record by its path in a link or a code span, or when a spec that named it on the base branch does not name the replacing record, with a finding that names the spec, the replaced record and the replacing record (ABH-B21)",
+          "check_method": "Read every `.adr.md` and `.spec.md` of the workspace. For each `.adr.md` the run wrote that replaces another record (a link target or code span directly after `replaces` or `supersedes` in its `Context`, unless the two records' pointer lines name each other), fail with a finding that names the spec, the replaced record and the replacing record when a spec names the replaced record by a link target or a code span (from the repository root or relative to the spec's folder, an anchor cut off), or when a spec that named it at the run's base commit does not name the replacing record; with no base commit only the first half runs; not applicable when the workspace holds no record or the run replaced none",
+          "source": "interview",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-adrpair",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "Each pair of decision records of the workspace, neither of which another record replaces, in which one names the other by its path in a link, a code span or a pointer line without the two standing beside each other (ABH-B18), reaches the judge as a lead that names both paths and the harm, two records that may disagree, each read without the other, when one of the two is a record that the run added or changed, or one that a spec added or changed in the run names, while a pair among records the run left alone is not reported in that run, and the lead fails no gate, spends no retry and pauses no run",
+          "check_method": "Read every `.adr.md` of the workspace: the paths its links and code spans name and, in its pointer lines, any path written in them, resolved from the repository root or relative to its folder with an anchor cut off; report as a `maybe` lead each pair of records, neither replaced by another record, in which one names the other and the pointer lines of the two do not each name the other, when the run added or changed one of the two or a spec the run added or changed names one of them in a link or a code span (the run's own notes are not read for this); not applicable when the run wrote no record and no spec it wrote names one; a record that names itself, a bare file name in plain text, a title in prose and a path that resolves to nothing name no record; never a failure",
+          "source": "interview",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-adrunread",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A decision record of the workspace that the discovery check cannot read reaches the judge as a lead that names the record as not read, and the check puts that record in no pair (ts-dis-adrpair)",
+          "check_method": "Try to read every `.adr.md` of the workspace as text; report each one that cannot be read as a `maybe` lead that names it as not read, and leave it out of every pair of `ts-dis-adrpair`; never a failure",
           "source": "interview",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"
@@ -2362,6 +2395,12 @@
       "origin": "authored",
       "at": "2026-12-02T18:00:00.000Z",
       "note": "issue 134: the discovery step previews its gate's check before it ends; the preview reads the hand-off the session has not handed over yet and the documents it lists, and the gate grades every criterion as before (ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended; spec discovery). The five are warnings, so the discovery gate's blocker count does not change"
+    },
+    {
+      "revision": 36,
+      "origin": "authored",
+      "at": "2026-12-05T12:00:00.000Z",
+      "note": "issue 445: a decision record never overrides another in part: a new record stands beside an accepted one with a pointer line in each direction or replaces it whole and restates what still holds, and a record replaces only the record its Context names after `replaces` or `supersedes`; the discovery check fails a run that wrote a replacing record while a spec still names the replaced one (ts-dis-adrspecs) and reports two records that name each other with no pointer line back (ts-dis-adrpair) and a record it cannot read (ts-dis-adrunread) as leads; ts-dis-adrpointer takes a pointer line under a pointer line (specs architectural-behaviours, discovery)"
     }
   ]
 }

@@ -14,13 +14,15 @@ State on 2026-12-05, evening: Q32 is answered (D42 in the hand-over, "Decided 20
 
 State on 2026-12-05, night: Q39 is answered (D43 in the hand-over, "Decided 2026-12-05, after the task is adjusted"; asked to compare the options, the owner said "Go with recommended": part 1, option c, a new run from the adjusted request on the old run's branch; part 2, option x, a criterion left out is kept as one form of adjusting the task and listed as not met). `h2a2` no longer waits for the owner. Open: Q33 to Q38.
 
+State on 2026-12-05, night, later: six questions are added, Q40 to Q45 (section A); none holds a live run. Q40 and Q41 ask the owner to confirm two decisions the operator took at landings (the flood path of `f9`, landed; the narrowed record-pair check of `d3`, on a side branch). Q42 to Q44 are the three decisions of the research on making the orchestration deterministic (`drafts/deterministic-orchestration.md` of the operator's folder). Q45 settles the status of two decision records that requests already treat as accepted. Open: Q33 to Q38 and Q40 to Q45.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q40.
+- Ids are stable: a removed id is not reused. The next free id is Q46.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -64,6 +66,62 @@ The cause rate per version (`m5`, #395) counts real runs as PRO-B8 does, and PRO
 - b. Count them for rates only (the operator's recommendation): a thread with a `loop_dry_run` segment is counted for cause rates and stays out of the promotion check. The rates rest on 74 threads; two readings of "a real run" have to be stated and kept apart, and a thread whose dry run was a person's own trial is counted with the rest.
 
 Meanwhile: such threads stay out (a), and a rate is stated with the number of threads it rests on.
+
+### Q40. With no cap, is a create held when the issue list cannot be read? (`f9`, #398, landed; confirm)
+
+The request of `f9` said that a count which cannot be read stops no create. The run read it as "no failed read stops a create", so with no cap a create went out when the list of open or closed loop issues could not be read twice: no match by cause and no mute, so a burst of exits could open one duplicate set of issues per exit, and every cause closed as not planned could be filed again. The landing review found it. The operator changed it at the landing (`5aecaaab`): the create is held in the outbox as `list_unreadable`, never `capped`, and is sent, commented or dropped as muted by the next filing that can read the lists.
+
+- a. Hold (landed; the operator's recommendation): a create waits while an issue list cannot be read.
+- b. Send unchecked, the literal reading of criterion 1: the request's own bounds (one issue per cause, the mute) do not hold in that case, and the guide would say so.
+
+Meanwhile: a, as landed.
+
+### Q41. Is the record-pair advisory check narrowed to the pairs the run bears on? (`d3`, #445; not yet on the trunk)
+
+The advisory check `ts-dis-adrpair` of `d3` would put every pair of a record and the record that replaces it into every discovery judge's prompt: 104 pairs on this repository, about 59 KB at every discovery gate, and the record's own revisit trigger (more than 20 pairs) had fired. The operator narrowed it on the side branch `land/d3` (`c30da065`): a pair is reported only when the run added or changed one of its two records, or a spec the run added or changed names one of them in a link or a code span; with no such record the criterion is not applicable. Narrower than the decision as worded in one point, chosen by the agent that built it: of the documents a run changes, only specs are read for the records they name.
+
+- a. Narrow (the operator's recommendation).
+- b. Keep every pair at every discovery gate.
+
+Meanwhile: a; `d3` lands narrowed after its pipeline run passes.
+
+### Q42. Are six requests brought ahead of the gate-quality set? (research on deterministic orchestration)
+
+The research counts what the orchestrator reads by hand before each answer: 205 investigation calls for 91 answers, about 140 of them the stop-report read, the clipped `why` and the stage found from `events`. Six requests remove that and sit behind the q-series today: `o2`, `o1b`, `o1c`, `m7`, `h2a2` and `g4a` (`g4a` is live and `h2a2` is next already).
+
+- a. Bring `o2`, `o1b`, `o1c` and `m7` ahead of `q5`, `q6`, `q2`, `q4`, `q3`, `q1` (the research's recommendation; no other request is moved).
+- b. Keep the order.
+
+Meanwhile: b.
+
+### Q43. Is the request for a richer stop document written?
+
+A new request `stop-document-history-and-stage` (stage 1 of the research plan, about 40 of the 205 calls): a bounded `why --json` field with each blocker's text, the earlier pauses of the unit with their decisions and reasons, a running thread's unit, attempt, time in unit and last verdict, and the cause as one value of a closed set. It touches the stop document that `o1b`, `o1c` and `a3b` also change.
+
+- a. Write it (ENGINE, generic; at most 5 criteria), after `h2a2`.
+- b. Do not write it; `o1b` and `o1c` are enough.
+
+Meanwhile: not written.
+
+### Q44. May a model-free supervisor answer pauses by declared rules?
+
+The research finds rules that read only fields the records hold fire on 60 of 174 pauses and give the answer the operator gave on 46 (26 percent); a second tier would add about 18. The governing record `pauses-stay-with-the-person-failures-follow-node-policy` says pauses stay with the person and failures follow a declared node policy; it is `proposed` (Q45). The proposed request `answer-by-declared-rules` records a rule id on each automatic answer, caps their number per thread, never answers an unjudged gate, an exit 5, a widening of tools or a repeated finding, and lists each in the next stop document.
+
+- a. No: pauses stay with the person and with the operator who answers as today; no rule-based answers.
+- b. Yes, for the classes a rule file declares, with the guards above (the research's design).
+- c. Later: first the defects behind most of the pauses (killed commands, stale generated files, the gap flag, unread answers) are fixed, then ask again.
+
+Meanwhile: a.
+
+### Q45. What is the status of two decision records that requests treat as accepted?
+
+`overrides-never-change-what-verifies-the-work` and `pauses-stay-with-the-person-failures-follow-node-policy` say `proposed` in their status lines and in the index of `plugins/tempergraph/docs/adr/README.md`, while requests (`g4a`, `g4b`, `h2a2`, `d1`, `q4`) and the spec RST-B5 treat them as accepted and a run refuses in their name.
+
+- a. Accept both: the status line becomes `accepted` and the index row follows, at the next landing, as a status and index change only (no body edited).
+- b. Accept the first and keep the second `proposed` until Q44 is answered.
+- c. Keep both `proposed`; requests stop calling them accepted.
+
+Meanwhile: requests keep treating both as accepted; no file is edited.
 
 ### Notes for the owner (no answer needed)
 

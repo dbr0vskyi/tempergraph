@@ -199,7 +199,7 @@ def test_refusal_order_can_ac7(tmp_path: Path) -> None:
     assert got["refusal"] == "citation_missing" and got["missing"] == ["finding:nope"]
     got = _judge(tmp_path, evidence=["finding:fp1", "run:r1", "file:prompts/a.md:40"])
     assert got["state"] == "recorded" and got["refusal"] is None
-    for k in ("cause", "place", "remedy_class", "evidence", "candidates", "confidence"):
+    for k in ("cause", "place", "remedy_class", "evidence", "candidates", "confidence", "sub_causes"):
         assert k in got
     assert "missing" not in got
 
@@ -212,6 +212,92 @@ def test_judge_no_cause_can_ac8(tmp_path: Path) -> None:
     for k in ("cause", "place", "remedy_class"):
         assert got[k] is None
     assert got["evidence"] == []
+    assert got["sub_causes"] == []  # CAN-AC15: the body always holds the key
+
+
+def _sub(share: object = 30, evidence: list[str] | None = None, **over: object) -> dict:
+    d: dict = {"cause": "A second cause shows in some runs.", "place": "prompts/a.md", "remedy_class": "prompt",
+               "share": share, "evidence": ["run:r1"] if evidence is None else evidence}
+    d.update(over)
+    return d
+
+
+def test_sub_causes_are_read_and_recorded_can_ac15(tmp_path: Path) -> None:
+    """CAN-AC15: sub-causes are read in order; a bad share or pairing reads as no analysis; none records `[]`."""
+    two = [_sub(30, ["run:r1"]), _sub(20, ["run:r2", "run:r3"], cause="  Another\n cause. ", place="engine",
+                                     remedy_class="engine")]
+    got = _judge(tmp_path, sub_causes=two)
+    assert got["state"] == "recorded" and got["refusal"] is None
+    assert got["sub_causes"] == [
+        {"cause": "A second cause shows in some runs.", "place": "prompts/a.md", "remedy_class": "prompt", "share": 30,
+         "evidence": ["run:r1"]},
+        {"cause": "Another cause.", "place": "engine", "remedy_class": "engine", "share": 20,
+         "evidence": ["run:r2", "run:r3"]}]
+    assert _judge(tmp_path)["sub_causes"] == []
+    for bad in (_sub(0), _sub(101), _sub(0.4), _sub(100.5), _sub(float("nan")), _sub(float("inf")), _sub("28"),
+                _sub(None), _sub(True), _sub(place="request", remedy_class="prompt"),
+                _sub(remedy_class="bogus"), _sub(evidence="run:r1"), _sub(cause="")):
+        assert analysis.read_reply(_text(_block(sub_causes=[bad]))) is None
+    assert analysis.read_reply(_text(_block(sub_causes="x"))) is None
+    four = _judge(tmp_path, sub_causes=[_sub(10)] * 4)
+    assert four["state"] == "refused" and four["refusal"] == "sub_causes"
+    assert _judge(tmp_path, sub_causes=[_sub(10, ["file:prompts/a.md:3"])])["refusal"] == "uncited"
+    assert _judge(tmp_path, sub_causes=[_sub(10, [])])["refusal"] == "uncited"
+    got = _judge(tmp_path, sub_causes=[_sub(10, ["run:r1", "finding:other"])])
+    assert got["refusal"] == "citation_missing" and got["missing"] == ["finding:other"]
+    assert _judge(tmp_path, sub_causes=[_sub(10, place="../x.md")])["refusal"] == "outside_package"
+    assert _judge(tmp_path, sub_causes=[_sub(10, cause="See ABC-123.")])["refusal"] == "literal"
+
+
+def test_a_decimal_share_is_rounded_half_up_and_costs_no_second_session_can_ac15(tmp_path: Path) -> None:
+    """CAN-AC15: a share written `28.0` or `12.5` carries the same meaning as 28 or 13 (CAN-B32, the rounding of
+    CAN-B35); through `analyse` it is recorded after one session, where it used to cost a re-ask."""
+    for written, whole in ((28.0, 28), (12.5, 13), (12.4, 12), (0.5, 1), (100.4, 100), (30, 30)):
+        r = analysis.read_reply(_text(_block(sub_causes=[_sub(written)])))
+        assert isinstance(r, analysis.Reply), written
+        assert r.sub_causes[0]["share"] == whole and isinstance(r.sub_causes[0]["share"], int), written
+    state, spec, cid = _world(tmp_path)
+    ex = _ex(_reply(sub_causes=[_sub(28.0, ["run:r1"]), _sub(12.5, ["run:r2"])]), "never asked")
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "recorded" and rec["refusal"] is None, rec
+    assert [s["share"] for s in rec["sub_causes"]] == [28, 13]
+    assert rec["spend"]["sessions"] == 1 and len(ex.calls) == 1
+    # the rounded share is what CAN-B35 checks: 1 of 3 member runs is 33 percent, so 33.4 passes and 33.5 does not
+    assert analysis.analyse(state, spec, cid, _ex(_reply(sub_causes=[_sub(33.4, ["run:r1"])])))["state"] == "recorded"
+    over = analysis.analyse(state, spec, cid, _ex(_reply(sub_causes=[_sub(33.5, ["run:r1"])])))
+    assert over["state"] == "refused" and over["refusal"] == "shares"
+
+
+def _judge_many(tmp_path: Path, n_runs: int, **over: object) -> dict:
+    runs = [f"r{i}" for i in range(1, n_runs + 1)]
+    r = analysis.read_reply(_text(_block(**over)))
+    assert isinstance(r, analysis.Reply)
+    return analysis.judge_reply(r, root=tmp_path / "state", workflow="wf", cluster=CLUSTER, member_runs=runs,
+                                package_dir=_pkg(tmp_path), engine_source=None)
+
+
+def test_shares_are_checked_without_a_model_can_ac16(tmp_path: Path) -> None:
+    """CAN-AC16: a share above the covered percentage (half up) or a sum above 101 is `shares`; the order holds."""
+    cited = lambda k: [f"run:r{i}" for i in range(1, k + 1)]  # noqa: E731
+    assert _judge_many(tmp_path, 40, sub_causes=[_sub(28, cited(11))])["refusal"] is None  # 27.5 rounds to 28
+    assert _judge_many(tmp_path, 40, sub_causes=[_sub(29, cited(11))])["refusal"] == "shares"
+    assert _judge_many(tmp_path, 38, sub_causes=[_sub(13, cited(5))])["refusal"] is None
+    assert _judge_many(tmp_path, 38, sub_causes=[_sub(14, cited(5))])["refusal"] == "shares"
+    full = cited(3)
+    ok = _judge(tmp_path, sub_causes=[_sub(34, full), _sub(34, full), _sub(33, full)])
+    assert ok["state"] == "recorded" and ok["refusal"] is None
+    over = _judge(tmp_path, sub_causes=[_sub(34, full), _sub(34, full), _sub(34, full)])
+    assert over["state"] == "refused" and over["refusal"] == "shares"
+    both = _judge(tmp_path, sub_causes=[_sub(90, full)] * 4)
+    assert both["refusal"] == "sub_causes"
+    uncited_too = _judge(tmp_path, sub_causes=[_sub(100, ["file:prompts/a.md:3"])])
+    assert uncited_too["refusal"] == "uncited"
+    shares_first = _judge(tmp_path, sub_causes=[_sub(100, ["run:r1"], place="../x.md")])
+    assert shares_first["refusal"] == "shares"
+
+
+def test_the_empty_body_holds_no_sub_causes_can_ac15() -> None:
+    assert analysis._empty_body()["sub_causes"] == []
 
 
 def test_newest_can_ac12(tmp_path: Path) -> None:
