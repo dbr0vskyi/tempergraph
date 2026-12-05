@@ -1264,7 +1264,8 @@ def _named_records(path: str, text: str, known: set[str], plain: bool = False) -
 
 def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> list[CheckFinding]:
     """The checks over every decision record and spec of the workspace. `specs_id`: a record the run wrote that
-    replaces another record is not named by any spec, and a spec that named the replaced record on the base commit
+    replaces another record (its base copy, if it has one, did not already replace that record) is not named by any
+    spec, and a spec that named the replaced record on the base commit
     names the replacing one. `pair_id` (leads): each pair of records, neither replaced by another record, in which one
     names the other and the two do not stand beside each other. `unread_id` (leads): a record that cannot be read,
     which is in no pair."""
@@ -1286,8 +1287,15 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
     # the spec side
     base = routing.own_base(ctx.git)
     wrote = {p for p in _changed_docs(ctx) if p.endswith(".adr.md")}
+
+    def _already(new: str, old: str) -> bool:
+        """Whether the base copy of `new` already replaced `old`: the run then wrote no replacement of it."""
+        held = _at_ref(ctx, base, new) if base else None
+        return held is not None and old in _replaced_targets(new, held, known)
+
     replacements = sorted((new, old) for old, news in replaced_by.items() for new in news
-                          if new in wrote and (not base or _at_ref(ctx, base, old) is not None))
+                          if new in wrote and (not base or _at_ref(ctx, base, old) is not None)
+                          and not _already(new, old))
     if not replacements:
         out.append(_find("n_a", specs_id, message="the run wrote no decision record that replaces another record"))
     else:

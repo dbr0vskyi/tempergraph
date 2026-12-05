@@ -118,6 +118,25 @@ def test_a_record_that_replaces_two_records_is_checked_for_each(tmp_path: Path) 
     assert len(_bad(found, "ts-dis-adrspecs")) == 2
 
 
+def test_a_record_that_already_replaced_a_record_on_the_base_is_no_replacement_the_run_wrote(tmp_path: Path) -> None:
+    # ABH-AC12, ts-dis-adrspecs, AC 3
+    base_files = {OLD: acc.OLD_TEXT, NEW: _replacing(), SPEC_A: _spec("Read `docs/adr/the-older-choice.adr.md`.")}
+    found = _gate(tmp_path, base_files, {NEW: acc._under_title(_replacing(), acc.POINTER)})
+    spec_side = acc._named(found, "ts-dis-adrspecs")
+    assert [f.status for f in spec_side] == ["n_a"] and spec_side[0].message
+
+
+def test_a_run_that_rewrites_the_replacing_sentence_of_a_base_record_to_another_record_is_checked(tmp_path: Path) -> None:
+    # ABH-AC12, ts-dis-adrspecs, AC 3
+    base_files = {OLD: acc.OLD_TEXT, OTHER: acc.OTHER_TEXT, NEW: _replacing(),
+                  SPEC_A: _spec("Read `docs/adr/another-older-choice.adr.md`.")}
+    again = _replacing("This replaces `docs/adr/another-older-choice.adr.md` whole.")
+    found = _gate(tmp_path, base_files, {NEW: again})
+    bad = _bad(found, "ts-dis-adrspecs")
+    assert [f.status for f in bad] == ["fail"]
+    assert OTHER in f"{bad[0].place} {bad[0].message}"
+
+
 def test_the_spec_side_finding_fails_the_gate(tmp_path: Path) -> None:
     # ABH-AC12, ts-dis-adrspecs, AC 3
     found = _gate(tmp_path, {OLD: acc.OLD_TEXT, SPEC_A: _spec("Read `docs/adr/the-older-choice.adr.md`.")},
