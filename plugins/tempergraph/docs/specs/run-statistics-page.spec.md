@@ -33,15 +33,15 @@ WHEN the page shows a figure THE page SHALL show it for all runs and for the las
 
 WHEN the page shows a group THE page SHALL show five figures of it, each as a count against the group's runs, as the data file holds them: the runs that finished without an operator's stop (RSA-B10), the runs with no operator answer (RSA-B11), the operator answers in total (RSA-B12), the friction events in total (RSA-B13), and the runs with a measured cost and the runs with a measured running time (RSA-B14).
 
-- GIVEN a group of 20 runs of which 14 finished without an operator's stop WHEN the page is built THEN that figure shows 14 against 20
-- GIVEN a group of 20 runs whose cost is measured on 13 of them WHEN the page is built THEN the cost shows 13 against 20
+- GIVEN a group of 40 runs of which 31 finished without an operator's stop WHEN the page is built THEN that figure shows 31 against 40
+- GIVEN a group of 40 runs whose cost is measured on 22 of them WHEN the page is built THEN the cost shows 22 against 40
 
 ### RSP-B4 Counts only below 10 runs
 
 WHEN a group has fewer than 10 runs THE page SHALL show every number of it as a count or a denominator that the data file holds, and no rate, no interval, no per-run value, no mean and no median.
 
-- GIVEN a group of 7 runs of which 4 finished without an operator's stop WHEN the page is built THEN that figure shows 4 against 7 and no percentage
-- GIVEN a group of 7 runs with 16 operator answers WHEN the page is built THEN the page shows 16 answers against 7 runs and no answers per run
+- GIVEN a group of 9 runs of which 6 finished without an operator's stop WHEN the page is built THEN that figure shows 6 against 9 and no percentage
+- GIVEN a group of 9 runs with 11 operator answers WHEN the page is built THEN the page shows 11 answers against 9 runs and no answers per run
 - GIVEN a group of 10 runs WHEN the page is built THEN its figures carry the rate, the interval and the per-run values of RSP-B5 and RSP-B6
 
 ### RSP-B5 A rate and an interval from 10 runs
@@ -55,14 +55,14 @@ WHEN a group has 10 runs or more THE page SHALL show, with the count and the den
 
 WHEN a group has 10 runs or more THE page SHALL show with its counts the values the data file holds for them: the operator answers per run, the friction events per run, and the mean and the median of cost and of running time.
 
-- GIVEN a group of 10 runs whose cost is measured on 4 of them WHEN the page is built THEN the page shows the mean and the median of cost that the file holds, and 4 against 10
+- GIVEN a group of 10 runs whose cost is measured on 8 of them WHEN the page is built THEN the page shows the mean and the median of cost that the file holds, and 8 against 10
 - GIVEN a group of 9 runs WHEN the page is built THEN the page shows none of these values
 
 ### RSP-B7 A value is the data file's
 
 WHEN the page shows a value that the data file holds THE page SHALL show it as the file holds it, rounded to fewer decimal places or written in a larger unit of the same quantity, and not recomputed from other values.
 
-- GIVEN a file whose answers per run is 2.228 WHEN the page is built THEN the page shows 2.228 or 2.2 and no other number for it
+- GIVEN a file whose answers per run is 3.417 and whose answers divided by its runs would give 3.5 WHEN the page is built THEN the page shows 3.417 or that value rounded to fewer decimal places and does not show 3.5
 - GIVEN a file whose mean running time is 3600 seconds WHEN the page is built THEN the page shows 3600 seconds or one hour
 
 ### RSP-B8 A value of no measured run is not a number
@@ -93,7 +93,8 @@ WHEN the page is built THE page SHALL say in its disclaimer that the figures are
 
 WHEN the page is built THE page SHALL state in its disclaimer the number of machines and of runs of all runs and the number of runs of each engine version and of each workflow version that RSA-B8 groups, each as the data file holds it.
 
-- GIVEN a file whose groups for two engine versions hold 5 and 74 runs WHEN the page is built THEN the disclaimer states 5 and 74 runs for those two versions
+- GIVEN a file whose all-runs group holds 40 runs on 2 machines and whose groups for two engine versions hold 12 and 28 runs WHEN the page is built THEN the disclaimer states 40 runs on 2 machines and 12 and 28 runs for those two engine versions
+- GIVEN a file whose groups for three workflow versions hold 18, 12 and 10 runs WHEN the page is built THEN the disclaimer states 18, 12 and 10 runs for those three workflow versions
 
 ### RSP-B13 The disclaimer says who answered
 
@@ -169,7 +170,7 @@ WHEN any page of the site is built THE header navigation SHALL link to the page 
 - RSP-AC1 (RSP-B1): In the built page the disclaimer comes before the five figures, and the five figures before the first chart or table
 - RSP-AC2 (RSP-B2): In the built page the part of each figure for all runs and its part for the last 20 runs stand in one block and differ only in the name of the group and in digits
 - RSP-AC3 (RSP-B3): On a fixture, the built page shows for each of the five figures of each group the count and the denominator that the fixture holds
-- RSP-AC4 (RSP-B4): On a fixture whose group holds 7 runs, the built page shows that group's numbers as counts and denominators only, with no percentage, no interval, no per-run value, no mean and no median
+- RSP-AC4 (RSP-B4): On a fixture whose group holds fewer than 10 runs, the built page shows that group's numbers as counts and denominators only, with no percentage, no interval, no per-run value, no mean and no median
 - RSP-AC5 (RSP-B5): On a fixture whose group holds 10 runs, the built page shows for the two shares the whole-percent rate and the Wilson score interval at 90% confidence that their count and denominator give
 - RSP-AC6 (RSP-B6): On a fixture whose group holds 10 runs, the built page shows the answers per run, the events per run and the mean and the median of cost and of running time that the fixture holds
 - RSP-AC7 (RSP-B7): On a fixture whose answers per run differs from its answers divided by its runs, the built page shows the fixture's value, or that value rounded to fewer decimal places
