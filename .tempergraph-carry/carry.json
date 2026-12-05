@@ -6,30 +6,26 @@
   "workflow": "temperspec",
   "task_id": "h2a",
   "workflow_version": "0.8.0+5d52e62ac14b",
-  "seq": 384,
-  "lease": {
-    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
-    "process": 1177442,
-    "since": "2026-12-04T23:31:19.464Z"
-  },
-  "pushed_at": "2026-12-04T23:31:21.403Z",
+  "seq": 394,
+  "lease": null,
+  "pushed_at": "2026-12-05T00:01:29.391Z",
   "scrubbed": {},
   "files": {
-    "checkpoint.sqlite": "68d8c13ebc86767baed2193ae87a198b60bb6fb5804f10c4f387c244546345fe",
-    "ledger.jsonl": "74ad28570e88f929cd547d84fbdac585081c703857fec2afff816d6f6d5cec77",
+    "checkpoint.sqlite": "795935cc83746fb947e7efe67b8fb60a223a815d2e1dcdd58e164603b3ffb79f",
+    "ledger.jsonl": "8d92537a5bbe612c19bf4e09d06ca24f1fb2e71e0dfa078ac1be1d11d6e3690a",
     "run/answers/ask_owner.json": "88da4db0f484c62ae8eb78646f0994d5b1bf122915ba93b4ac25d31d2e7a9dcb",
-    "run/command_runs.jsonl": "3b7e1cf8d87083a4b009b837ca1bd52d0fdb0919c2cb2d4f9e1b10c2522613df",
-    "run/engine.json": "17e6f87ad35fd6feed9a9019d3ba2371a51d91a6a7fed6867bb5addf31439930",
+    "run/command_runs.jsonl": "bfcbe46c7d3fdd5ddb6ad4600fd297e0b872b6e226d9a57f270695e1855fa739",
+    "run/engine.json": "d4638fc929f7aab3de24d9d9753b8ad5affc32120e0b5a16c8d681949fcd0577",
     "run/evidence/judgements/discovery/2.2.json": "9e0c4b4922f0e4a11728dbbccb29c35453e9a06c52acfd9f6565a48dff7d3443",
     "run/evidence/judgements/phase.p1/1.1.json": "43147d384dd99dc773c4b3df9e1876c252163d510ad2183a2e5c74e21650b8d0",
     "run/evidence/judgements/read_gap.G5/1.1.json": "103c5257a52f12bdcdc728a06e17cd90e1bbabd45c2477a048f69f16805b4a91",
     "run/evidence/judgements/read_gap.U7/1.1.json": "db9a1762d0e85c521e511ede911e66fc52f18006efcc28d4789f5e09e5ba96b4",
     "run/evidence/record.json": "122741d606d6c3fcd1f2113288b9ffaa7be1aeceddbb1e3b9929462168a3540b",
     "run/exit.json": "805aef8f5b03f365fbe70f5243b8ef3c49e2f7ccabcd5acd5386abc5d7643f7d",
-    "run/findings.json": "9c2a4f0680e2dc6b57b71d44a3fb3846fe20b6d16e7a877b4e247fe96356d984",
+    "run/findings.json": "40e0c31604b1920e7cda4e7689a69a6d8f66c7b11384c6094a837e710d14caf3",
     "run/pause-workspace.json": "ba96a12641d052efeb4a5877b8a8ff14370600cb728851c0d8d7d33f20bc586e",
     "run/process.log": "32cdf7af4447b888b0659df48dec9906db6acbc2ce228c06f46ddcc0f7645936",
-    "run/run.jsonl": "2f652816f7ab45424df66965ac8695b15743896098a8488f6b662362f38cb995",
+    "run/run.jsonl": "153dd2f5dcd859cdd1caa0371c9bedf99907714fcd717caa1a0700045bef4bfd",
     "run/sessions/code.1.step/activity.jsonl": "d452a612ce207c55104d6b4f4b238bcdaee3a9928aa0d2847f0c307f69c2bf92",
     "run/sessions/code.1.step/digest.json": "b6a44d7fdfd306f0d60df24cb875e12f03ea81f47b3579e08510f436a12125ec",
     "run/sessions/code.1.step/meta.json": "5f3ec5e3e45fff5afdc5f18f6e32a9a181d85ec2615d94710172234bd5855dc1",
@@ -219,6 +215,6 @@
     "run/sessions/triage.1.step/activity.jsonl": "b46712e47459443ce62f56fd580c0d668fc2c64b5bd730917944e8284acd878c",
     "run/sessions/triage.1.step/digest.json": "a2a8e8c9da9927105c831af5e724dc32d1cf25c6247e3fc10905315ab01811cc",
     "run/sessions/triage.1.step/meta.json": "9a9059ab32ee9273f969103e34dc69d94190f6a53a7eb7fe53c1cd8d082882c0",
-    "workspace.json": "bc7ae558fd5e17febbf282f8bd2796084ece153277c5a1d1a1d2f1593a2eed4e"
+    "workspace.json": "3973ef7140a0b3efca1d09e1641282640c130b8b0908d7d31fd21912b090e431"
   }
 }
