@@ -55,7 +55,7 @@ The component specs, each owning what follows its name:
 - [run-options.spec.md](run-options.spec.md) ROP: run options.
 - [lifecycle-hooks.spec.md](lifecycle-hooks.spec.md) HOK: lifecycle hooks.
 - [session-contract.spec.md](session-contract.spec.md) SSN: the session contract.
-- [schedule-timing-formats.spec.md](schedule-timing-formats.spec.md) STM: the exact timing formats of a schedule (`--at`, `--rrule`, `--every`, `--cron`) and their refusals, split from SCH.
+- [schedule-timing-formats.spec.md](schedule-timing-formats.spec.md) STM: the timing formats of a schedule and their refusals, split from SCH.
 - [run-events.spec.md](run-events.spec.md) EVT: record envelope, observer record kinds, activity journal, `events`, hook events.
 - [run-detail-document.spec.md](run-detail-document.spec.md) RDD: one thread in full, for the monitor and people.
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
@@ -73,6 +73,7 @@ The component specs, each owning what follows its name:
 - [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
 - [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
 - [judge-calibration.spec.md](judge-calibration.spec.md) JCL: gold case sets, judge scores and figures, the acceptance bar and state.
+- [calibration-case-intake.spec.md](calibration-case-intake.spec.md) CCI: cases from real runs.
 - [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
 - [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
 - [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.

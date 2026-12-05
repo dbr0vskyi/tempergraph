@@ -6,6 +6,7 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 
 ## Depends on
 
+- `calibration-case-intake.spec.md`: declaring a reach (CCI-B10)
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `executor-interface.spec.md`: executor interface
@@ -19,7 +20,7 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 
 ### JCL-B9 Gold case set
 
-WHEN a workflow package holds calibration cases for a judged gate under `evals/calibration/<gate>/` (`<case_id>/case.json`, `<case_id>/fixture/`, `scores.jsonl`, outside the content digest so a score never changes the workflow version) THE engine SHALL read per case `case_id` (stable, never reused), `gate`, `fixture` (`workspace/`, `account.md`, `request.md`, `references.json`, `subject.json` and an optional recorded `check.json`: what the judge sees), `labels[]` (`{criterion_id, expected, reason, reviewer}`, one per criterion, `expected` one of `MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`, each recording the criterion text's digest), `criteria_digest`, `provenance` (`synthetic`, `harvested` or `expert`), `state` (`candidate` or `reviewed`, only reviewed cases scored, harvested ones starting `candidate`), `split` (`tune` or `holdout`), `producer_family` (or `unknown`) and optional `second_review` (`{reviewer, agrees}`), and treat a case whose label names a criterion id the gate does not declare as invalid, listed and not scored.
+WHEN a workflow package holds calibration cases for a judged gate under `evals/calibration/<gate>/` (`<case_id>/case.json`, `<case_id>/fixture/`, `scores.jsonl`, outside the content digest so a score never changes the workflow version) THE engine SHALL read per case `case_id` (stable, never reused), `gate`, `fixture` (`workspace/`, `account.md`, `request.md`, `references.json`, `subject.json` and an optional recorded `check.json`: what the judge sees), `labels[]` (`{criterion_id, expected, reason, reviewer}`, one per criterion, `expected` one of `MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`, each recording the criterion text's digest), `criteria_digest`, `fixture_digest` (the fixture's digest when a label was last written), `provenance` (`synthetic`, `harvested` or `expert`), `origin` (ids only: thread, run, gate, attempt, commit), `reach` (a judged blocker's id to a key of the fixture's references), `state` (`candidate` or `reviewed`, only reviewed cases scored, harvested ones starting `candidate`), `split` (`tune` or `holdout`), `tuned` (who made it `tune`, and when), `producer_family` (or `unknown`) and optional `second_review` (`{reviewer, agrees}`), and treat a case whose label names a criterion id the gate does not declare as invalid, listed and not scored.
 
 - GIVEN a label naming an undeclared criterion WHEN scored THEN the case is listed invalid and not scored
 
@@ -128,6 +129,35 @@ WHEN `evals bar [<workflow>] [--json]` or `evals label <workflow>/<gate>/<case> 
 
 - GIVEN `evals label` run by an agent WHEN written THEN the label is a `candidate`
 
+### JCL-B19 The out-of-reach variant removes a declared reference
+
+WHEN a score builds the `out_of_reach` variant of a case THE engine SHALL remove from the references the key that the case's reach names for the first blocker, in the gate's order of criteria, whose key the fixture's references hold, building no variant for a case with no such blocker ([CCI-B10](calibration-case-intake.spec.md)).
+
+- GIVEN a case whose reach names key `k` for a blocker WHEN the variant is built twice THEN both builds lack `k` and their digests are equal
+- GIVEN a case with no reach WHEN the variant is asked for THEN none is built
+- GIVEN a reach that names a key the fixture's references lack WHEN the variant is asked for THEN none is built
+
+### JCL-B20 Out of reach is scored from a declared reach
+
+WHEN the bar runs for a gate whose latest score holds no `out_of_reach` finding THE engine SHALL fail the rule `variant out_of_reach scored` and grade the gate `below_bar`, whatever its other figures.
+
+- GIVEN a gate none of whose reviewed holdout cases carries a reach WHEN it is scored and the bar runs THEN the gate is `below_bar` with the failing rule `variant out_of_reach scored`
+- GIVEN that gate and a reach declared for a labelled blocker of one holdout case WHEN it is scored again with the default variants THEN the rule is not listed
+- GIVEN a scored gate whose judge declares no reference WHEN the bar runs THEN the gate is `below_bar` with that rule
+
+### JCL-B21 The cases still needed name the cases without a reach
+
+WHEN the rule `variant out_of_reach scored` fails for a gate whose judge declares a reference THE engine SHALL list under the cases still needed each reviewed holdout case that carries no reach naming a judged blocker and a key of its own references.
+
+- GIVEN two reviewed holdout cases and a reach on one WHEN `evals bar` runs THEN the cases still needed name the other
+- GIVEN a case whose reach names a key that its references lack WHEN `evals bar` runs THEN the case is named
+
+### JCL-B22 A gate that declares no reference is told so
+
+WHEN the rule `variant out_of_reach scored` fails for a gate whose judge declares no reference THE engine SHALL say under the cases still needed that the gate declares no reference for the variant to remove.
+
+- GIVEN a scored gate whose judge declares no reference WHEN `evals bar` runs THEN the cases still needed say that the gate declares none
+
 ## Acceptance criteria
 
 - JCL-AC1 (JCL-B2, JCL-B15, JCL-B16): Every scenario of JCL-B2 is reproduced by the bar function, including the Wilson bounds to two decimals
@@ -139,6 +169,8 @@ WHEN `evals bar [<workflow>] [--json]` or `evals label <workflow>/<gate>/<case> 
 - JCL-AC7 (JCL-B17, JCL-B7, JCL-B8): Stable-mode validation, outcome filing and corrected rates each refuse a gate in every state other than the one JCL-B17 allows
 - JCL-AC8 (JCL-B18): `evals bar` and `evals label` make no model call
 - JCL-AC9 (JCL-B5, JCL-B6, JCL-B9, JCL-B10, JCL-B12): Fixtures cover a persuasion flip, an out-of-reach `MET`, an invalid case, each finding class and a stale label
+- JCL-AC10 (JCL-B19): The `out_of_reach` variant of a fixture case with a reach is built without the reference the reach names and with the same digest on two builds, and none is built for a case with no reach or with a reach that names a key its references lack
+- JCL-AC11 (JCL-B20, JCL-B21, JCL-B22): A fixture gate none of whose reviewed holdout cases carries a reach is `below_bar` with the failing rule `variant out_of_reach scored` and `evals bar` names its cases without a reach, a fixture gate whose judge declares no reference is `below_bar` and `evals bar` says that it declares none, and once a reach is declared and the gate is scored again the rule is not listed
 
 ## Open questions
 

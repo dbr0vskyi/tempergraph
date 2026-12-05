@@ -7,9 +7,11 @@ The model-free tooling around the runtime: how the engine and its workflows are 
 ## Depends on
 
 - `blueprint-and-scaffold.spec.md`: blueprint check (SCF-B11); literal check (SCF-B13); checks and fixtures written (SCF-B15); generated tests (SCF-B16); scaffold update (SCF-B17); verify ladder, model-free rungs (SCF-B18); rung 8, judge seeds (SCF-B19); rung 9, first trial (SCF-B20); rung 10 renews the diagram and writes the stamp (SCF-B27); trial report and grades (SCF-B22)
+- `calibration-case-intake.spec.md`: a draft of a judged attempt (CCI-B1)
 - `engine-update.spec.md`: engine install and update
 - `executor-antigravity.spec.md`: version drift (EAG-B7)
 - `executor-claude-code.spec.md`: probe and preflight (ECC-B13); a step calls only the skills it declares (ECC-B25)
+- `feedback-and-judge-reliability.spec.md`: reliability figures (FBK-B11)
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
 - `prompt-audit.spec.md`: prompt audit
 - `run-outcome.spec.md`: the scoring scale (OUT-B11); what counts as an escape (OUT-B26)
@@ -127,7 +129,7 @@ WHEN a rubric scenario's judge brief changes or its judge alias is bound to anot
 
 ### LIF-B14 Harvest
 
-WHEN `evals harvest <workflow> <gate>` runs THE engine SHALL write one candidate per judged attempt a recorded label disagreed with (a gate escape, a person's pushback, an audit disagreement) under `evals/harvest/<gate>/<case_id>/case.json` in the state root, holding the origin (thread, attempt, label ids), the suggested expected status per criterion (`UNMET` where the gate proceeded, `MET` where it blocked), the unit's produced keys and the run's workspace, and no request text and no label, for a person to copy into the package and label.
+WHEN `evals harvest <workflow> <gate>` runs THE engine SHALL write one candidate per judged attempt a recorded label disagreed with (an escape, a pushback, an audit disagreement) under `evals/harvest/<gate>/<case_id>/case.json` in the state root, holding the origin (thread, attempt, label ids), the suggested statuses (LIF-B22), the unit's produced keys and the run's workspace, and no request text and no label, for a person to draft and rewrite ([CCI-B1](calibration-case-intake.spec.md)).
 
 - GIVEN two labels that disagreed with a gate WHEN harvest runs THEN two candidates exist under the state root and none in the package
 
@@ -145,7 +147,7 @@ WHEN `evals replay <workflow>` runs THE engine SHALL rerun each judged gate's ju
 
 ### LIF-B17 An escape is a harvest candidate
 
-WHEN `evals harvest <workflow> outcome` runs THE engine SHALL write one candidate for each escape of the workflow ([OUT-B26](run-outcome.spec.md)) under `evals/harvest/outcome/<case_id>/case.json` in the state root, holding the origin (thread, the pull request's code host, repository and number, the counts and kinds of its entries), the suggested expected status `UNMET` per judged criterion, the run's workspace and no request or review text.
+WHEN `evals harvest <workflow> outcome` runs THE engine SHALL write one candidate for each escape of the workflow ([OUT-B26](run-outcome.spec.md)) under `evals/harvest/outcome/<case_id>/case.json` in the state root, holding the origin (thread, the pull request's code host, repository and number, the counts and kinds of its entries), the suggested statuses (LIF-B22), the run's workspace and no request or review text.
 
 - GIVEN a `met` run whose pull request had a review in state `changes_requested` WHEN `evals harvest <workflow> outcome` runs THEN one candidate for that run exists under the state root and none in the package
 - GIVEN a `met` run that is no escape WHEN harvest runs THEN it has no candidate
@@ -157,6 +159,29 @@ WHEN `validate` lints a step template that names a skill the package ships and t
 
 - GIVEN a template saying "open skill `style`" on a step that declares `read` only WHEN `validate` runs THEN it fails with `lint-skill-undeclared`
 - GIVEN the same template on a step that declares `skill:<plugin>:style` WHEN `validate` runs THEN no such finding is reported
+
+### LIF-B22 Suggested statuses follow the criteria an origin names
+
+WHEN a harvest candidate is written THE engine SHALL give it a suggested expected status (`UNMET` where the gate proceeded, `MET` where it blocked) for each criterion its origin names and for no other criterion, or, where its origin names none, the statement that no criterion is named.
+
+- GIVEN a label that holds a criterion id WHEN harvest runs THEN the candidate suggests a status for that criterion only
+- GIVEN a label that holds no criterion id WHEN harvest runs THEN the candidate says that no criterion is named and suggests none
+- GIVEN a trip back whose later gate failed criteria `c` and `x`, harvested for a gate that declares `c` and not `x` WHEN harvest runs THEN the candidate suggests `UNMET` for `c` only
+
+### LIF-B23 A trip back is a harvest candidate
+
+WHEN a later gate of a thread sends the run back to the unit of a gate or to an earlier unit THE engine SHALL list, in `evals harvest <workflow> <gate>`, the attempt of that gate that had most recently proceeded as one candidate, whose origin holds ids only: the thread, the attempt, the later gate's unit and attempt, the kind `trip_back` with the source `fact`, and the ids of the criteria that failed at the later gate and that the gate also declares.
+
+- GIVEN gate `a` proceeded at attempt 1 and a later gate `c` then sent the run back to `a` WHEN `evals harvest wf a` runs THEN one candidate names attempt 1 of `a` and the unit and attempt of `c`
+- GIVEN a later gate that sent the run back to a unit after `a` WHEN `evals harvest wf a` runs THEN `a` has no candidate from it
+- GIVEN an attempt that a label disagreed with and that a later gate also sent back WHEN harvest runs THEN one candidate exists for the attempt
+
+### LIF-B24 A harvest candidate is no label
+
+WHEN `evals harvest` writes a candidate, whatever its origin, THE engine SHALL write no label and read no suggested status as one, leaving every reliability figure ([FBK-B11](feedback-and-judge-reliability.spec.md)) as it was.
+
+- GIVEN a thread with a trip back WHEN `evals harvest` writes its candidate THEN the ledger holds the same label rows and `labels grades` prints the same figures
+- GIVEN a candidate that suggests `UNMET` for a criterion WHEN `evals bar` runs THEN no case, label or figure of the gate has changed
 
 ## Acceptance criteria
 
@@ -175,3 +200,5 @@ WHEN `validate` lints a step template that names a skill the package ships and t
 - LIF-AC13 (LIF-B18): For each executor of the compatibility table, a version its facts name as confirmed is in its `recorded` versions and inside its `range`, and preflight on that version raises no `executor-version-untested` warning
 - LIF-AC14 (LIF-B19): A step template naming a shipped skill its step does not declare fails `validate` with `lint-skill-undeclared` at error severity, and passes once the step declares it
 - LIF-AC15 (LIF-B20, LIF-B21): The package's generated test of diagram currency fails on a diagram whose digest differs from its spec's and on a missing diagram file, leaves every file of the package holding the bytes it held, and names in its finding `tempergraph author verify` with the package's folder and the regeneration that the repository declares for the package
+- LIF-AC16 (LIF-B22): A fixture harvest gives a label that names a criterion a suggested status for that criterion only, gives a label that names none and an escape each the statement that no criterion is named and no suggested status, and gives a trip back whose later gate failed one criterion the gate declares and one it does not a suggested status for the first only
+- LIF-AC17 (LIF-B23, LIF-B24): A fixture thread in which gate `a` proceeded and a later gate sent the run back to `a`, and one in which a later gate sent the run to a unit after `a`, give one candidate for the first and none for the second; the candidate holds the later gate's unit and attempt, `trip_back`, `fact` and no text, and the ledger's label rows and the figures of `labels grades` are equal before and after

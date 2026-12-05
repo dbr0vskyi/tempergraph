@@ -122,6 +122,13 @@ WHEN a `gate` record is written THE engine SHALL add `changed`, true when the st
 - GIVEN an attempt whose step changed no file WHEN its `gate` record is written THEN `changed` is false
 - GIVEN a unit that ran no step session WHEN its `gate` record is written THEN the record holds no `changed`
 
+### EVT-B30 A judgement record names the commit the judge read
+
+WHEN a judgement block is parsed for a gate whose workspace is a git repository THE engine SHALL write on the `judgement` record `head_commit` and `dirty`: the head commit and whether uncommitted changes were present when the judge's session started.
+
+- GIVEN a judge session that starts in a clean repository WHEN its `judgement` record is read THEN `head_commit` is the head at its start and `dirty` is false
+- GIVEN a step that left an uncommitted change WHEN its judge session starts THEN the record holds `dirty` true
+
 ### EVT-B26 Usage limit on a session's record
 
 WHEN an `agent_run` record is written THE engine SHALL give it `usage_limit` and `usage_limit_resets_at`, the values of the session's result ([SSN-B11](session-contract.spec.md)).
@@ -252,6 +259,7 @@ WHEN the activity journal cannot be written, the ledger row or the exit file can
 - EVT-AC12 (EVT-B28, EVT-B12): A fixture check whose first evidence line is 600 characters leaves a `check` record in the run log whose `evidence` begins with that line whole, one whose first line is 1500 characters leaves a lead of 1000 characters ending in `…`, and the same holds for the check of a script unit's gate and for the joined check of a map
 - EVT-AC13 (EVT-B13): The `pause` record of a fixture session with one read refused outside the workspace holds an entry of class `outside_workspace` and `path_class` `outside` and no path, that of a fixture judge that called a tool outside its view set holds the `guard` of its payload, and no field of the record of a pause whose blockers hold a planted word holds the word
 - EVT-AC14 (EVT-B29): The `gate` record of a fixture attempt whose step wrote a file holds `changed` true, that of one whose step changed no file holds `changed` false, and that of a unit that ran no step session holds no `changed`
+- EVT-AC15 (EVT-B30): The `judgement` record of a fixture attempt in a git workspace holds the head commit at its judge session's start, with `dirty` false in a clean workspace and true after a step left an uncommitted change
 
 ## Open questions
 
