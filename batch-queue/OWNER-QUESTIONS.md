@@ -22,7 +22,7 @@ State on 2026-12-05, night, later: six questions are added, Q40 to Q45 (section 
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q49.
+- Ids are stable: a removed id is not reused. The next free id is Q51.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -149,6 +149,26 @@ Preparing it means: the release date of 0.11.0 set, the queue folder removed fro
 - b. Wait: say until when or for what.
 
 Meanwhile: not prepared; runs go on.
+
+### Q49. Should `l1` (the typed fields of a loop report) go ahead of `g4b` as well? (D46, 2026-12-05)
+
+You called loop reporting one of the most important features. The order written: `l1` (#473) follows the live requests and `g4b` (#450, part 2) in slot 2 and goes ahead of `q8`, `j1b`, `j1c`, `m7` and the leftovers; `l2` to `l5` follow, interleaved with `j1b` and `m7`. `g4b` makes the gate's limit follow what a command is known to take; it shares no file with `l1`, so the two could also run side by side if a slot is free.
+
+- a. Keep the order as written.
+- b. `l1` goes ahead of `g4b`.
+- c. Another order: give it.
+
+Meanwhile: a.
+
+### Q50. Is level 2 of the disclosure levels wanted: a person confirms an excerpt before richer content leaves the machine? (D46, `l5`, #477)
+
+The three levels: the typed body (always, no consent wall, as decided on 2026-12-03); a fuller local report printed by one read-only command on the reporter's machine (level 1); richer content (the local text a maintainer would ask for) that leaves the machine only after a person there has been shown the exact excerpt and has confirmed it (level 2).
+
+- a. Level 2 is wanted: `l5` builds the command and the confirmed excerpt.
+- b. Not wanted: the typed body and the local command are enough; `l5` builds criteria 1, 2 and 5 only and the maintainer asks the reporter for text by hand.
+- c. Later: first read the next 10 reports built by `l1` to `l4`, then ask again.
+
+Meanwhile: c (`l5` is last in the order; it builds the command and the typed default first).
 
 ### Notes for the owner (no answer needed)
 

@@ -3,6 +3,7 @@
 ## State
 
 - 2026-12-05, later, state (holds over the lines below): the stats page is complete on trunk: `ss1` (#459), `ss2` (#460) and `ss3` (#461) have landed; trunk head `113c7a51`; page `/stats/`; it goes live with the stage merge to `main`; it has never been looked at in a browser: one visual check at the first deploy. `g4a` (#450, part 1) and `i287a` (#287, engine part) have landed: installed engine 0.11.0, digest `10f90e1dfc8b`; `code.check_timeout_s` and `outcome.check_timeout_s` are 3600 from the workflow; owner answers now reach later steps as text, so resume notes no longer need to repeat them. The list that names every spec moved from `overview.spec.md` to `plugins/tempergraph/docs/specs/README.md` at the landing of `g4a` (an operator's decision that departs from the decision of 2026-12-02 recorded in the request `s1-overview-index`, which asked to compress the list in place; that request is superseded unless the owner says otherwise; asked as Q47). `rel1` (#276, releases slice) has landed: the next merge of the stage pull request into `main` creates the tag and the release for engine 0.11.0 and starts the PyPI publish, which waits in the environment `pypi` (one required-reviewers rule seen on 2026-12-05). Live: `h1` (#418; about 50 USD; large; on its last pass under rule 3 of "Rules added 2026-12-05, cost"), `j1a` (#446), `g2` (#437), `q7` (#391; held for a clear machine after its suite was ended at its limit). `h2a` stays parked.
+- 2026-12-05, night, later, owner direction D46 on loop reports (holds over the lines below): the issues the loop files state that something happened and not why, under which conditions or with which input and output; five ENGINE requests `l1` to `l5` (#473 to #477) follow the direction "generalize ... not to expose sensitive details but ... provide enough information to provide a fix" (section "Decided 2026-12-05, loop reports that can be fixed from (D46)"); queue order in `NEXT-ORDER.md` (slot 2); asked of the owner as Q49 and Q50.
 - 2026-12-05, later, owner decision D45 on cost (holds over the lines below): the cost ceiling is raised and cost becomes a decision point (section "Decided 2026-12-05, the cost ceiling (D45)"; the operator's rule is "Rules added 2026-12-05, cost"; asked as Q46).
 
 - 2026-12-05, night, later, landings and bookkeeping (holds over the lines below): trunk `dbr0vskyi/trunk` at `503e38de`, pushed; engine 0.11.0 installed, digest `839374aabd99`. `g3` (#430; merge `3bd9ebb1`; 13.06 USD, 0 operator answers; landing fix `d6f9461c`; change notes `E0.11.0-13` (`fa75cc2a`) and `E0.8.0-6`), with the 48 calibration cases of `independent_review` (`653388c9`, merge `26a90ecd`; a hand change by a sub-agent, verdict make possible in a run through `j1a`, #446) and the stop-gap limit of 3600 s for the code gate (`2849b00a`, note `E0.8.0-7`; #450): trunk `d4679eee` → `f6677dae`. `f9` (#398; merge `c6041286`; 22.86 USD, 1 operator answer; note `E0.11.0-14`) and `m5` (#395, slice 1; merge `166548e4`; 14.41 USD, 2 operator answers; note `E0.11.0-15`) as one staged landing (`42f21c4b`, stamps `19027e09`): `f6677dae` → `19027e09` → `d9c157ef`. `m6` (#283, part of #278; merge `f96e3e4f`; 21.46 USD, 2 operator answers; note `E0.11.0-16`, stamps `a580dc26`): `d9c157ef` → `a580dc26` → `503e38de`. The full suites of the `m6` landing ran in the pipeline on the pushed side branch (run 47511948557, success on `a580dc26`, 9 min 28 s).
@@ -378,6 +379,45 @@ The owner, 2026-12-05: "I think we should increase cost cup to 80-100 usd as som
 The 7 threads stopped above 30 USD, and why (the last recorded pause cause before the stop, and this file's own notes): `i170c` 37.6, `i271` 36.9 and `i272` 35.2 (early threads, 2026-11-26 to 11-29: retry budget, blocked, tool access); `f1b` 38.5 (a criterion that could not be met; seven review visits); `m4b` 40.1 (the review kept sending the run back); `i203a` 52.1 (retry budget); `h2a` 32.9 (the gate's suite ended at its limit four times; the killed-command retry cap was spent). Two runs passed 45 USD while converging: `g1` finished at 49.5 with five operator answers (each trip back for a new valid finding); `h1` is live at about 50.
 
 Finding: none of the runs stopped above 30 USD was stopped because money ran out on a converging run, so a higher ceiling would not have saved any of them. It helps the rare large run that converges, and without a convergence test it would roughly double what a non-converging run costs before it is stopped. So the ceiling is raised together with a test (the rule: "Rules added 2026-12-05, cost"), and there are decision points by class instead of one stop.
+
+## Decided 2026-12-05, loop reports that can be fixed from (D46)
+
+The owner, 2026-12-05, on reading the issues the self-improvement loop filed. The observation: "I was reviewing issues created by self improvement loop and looks like it state the fact of an issue but do not have enough details to understand why it happened and in which conditions, input/output - so we could see issues are happening but could not properly understand how to fix them". The direction: "We should generalize approach and fix loop reporting a not to expose sensitive details but in the moment provide enough information to provide a fix". The test of success, in the owner's terms: a maintainer with no access to the reporter's machine can understand what went wrong and decide where the fix belongs.
+
+What the analysis found (read-only, `drafts/loop-issue-diagnosability.md`, trunk `113c7a51`, engine 0.11.0: 31 loop-filed issues, #114 to #472, and 53 comments read, each scored on ten points; full, partly, none):
+
+| Point | Full | Partly | None |
+|---|---|---|---|
+| What happened | 19 | 12 | 0 |
+| Where (unit, item, attempt, visit) | 2 | 19 | 10 |
+| Why (the requirement's own wording in 0 of 31) | 0 | 23 | 8 |
+| Conditions | 0 | 31 | 0 |
+| Input | 0 | 0 | 31 |
+| Output | 0 | 19 | 12 |
+| Frequency | 0 | 26 | 5 |
+| Impact | 9 | 18 | 4 |
+| Where the evidence is | 27 | 0 | 4 |
+| Hypothesis (one canned sentence per cause name; wrong or half wrong for at least 9) | 0 | 31 | 0 |
+
+Root causes, ranked by issues affected: (1) publishable facts that the records hold are not in the body: 31; (2) filed before analysis, with no write-back of its result: 31; (3) no aggregation across runs: 31; (4) one pause filed as several issues, or several causes under one name: 13; (5) truncation of the excerpt: 6; (6) the privacy rule: it removes only the input and the model's text, and explains no part of the other points.
+
+The general design, in six lines (the owner's direction is a design for any workflow; the engine names none):
+
+1. Every body field has a declared type from a closed list, and the builder refuses any other: privacy by construction, not by hand-picked fields.
+2. Derived descriptors (digests that say same or different, counts, sizes, places as path and line, deltas between attempts, timings) let a reader reason about content it cannot see.
+3. A fixed set of questions that every report answers from typed facts or marks `not recorded`.
+4. The remedy line is derived by a named rule from the facts, or says "not determined".
+5. Three levels of disclosure: the typed body always; a fuller local report by one read-only command; richer content only after a person on that machine has reviewed an excerpt.
+6. One report per pause and per cause.
+
+| Decision | Where |
+|---|---|
+| D46, decision 1 (2026-12-05). Loop reporting is built to the six lines above, generic first; the typed body has no consent wall (D4 stands); the machine id and the thread id stay in every report and a cause sentence behind a scan stays allowed (D2, D3: unchanged) | #473 to #477; `l1` to `l5` |
+| D46, decision 2 (the operator's plan). The five requests, one run each, in this order: `l1` typed fields and fixed questions (#473, standard), `l2` what differed between attempts and the requirement's wording (#474, standard), `l3` conditions and frequency by version (#475, standard), `l4` the derived remedy, one report per pause and the write-back of the cause analysis (#476, large), `l5` levels of disclosure (#477, standard). `l1` to `l5` share files and never run beside each other or beside a request that edits the loop's filing and body builders | `NEXT-ORDER.md`, slot 2 |
+| D46, decision 3 (the operator's order). `l1` stands near the front of slot 2, after the live requests and `g4b` and ahead of `q8`, `j1b`, `j1c`, `m7` and the leftovers; `l2` to `l5` are interleaved so that `j1b` and `m7` are not starved. The operator's choice, put to the owner as Q49 | Q49 |
+| D46, decision 4 (the operator's reading, not asked). `l5` is a request and not a pointer: `f1a` (modes, safe form) and `f5` (review mode) cover the mode and the confirmation of a whole report, and neither covers a fuller local report or a confirmed excerpt. Whether the confirmed excerpt (level 2) is wanted at all is put to the owner as Q50; until answered, `l5` builds the command and the typed default only | #477; Q50 |
+
+Requests were checked against the queued loop reporting requests so nothing is built twice: `f1a`, `f2a`, `f2b`, `f4b`, `f5`, `i210b` stay as written; `l1`'s table of fields is the list `f2a` and `i210b` are read against; the rates `l3` shows are those of `improve rates` (CRV, landed); the split by failed check id of #389 is the last case of criterion 3 of `l4`.
 
 ## Rules added 2026-12-05, cost
 
