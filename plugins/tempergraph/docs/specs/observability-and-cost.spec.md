@@ -145,6 +145,14 @@ WHEN a run segment exits THE engine SHALL write one stats row per run with user,
 
 - GIVEN no configured sink WHEN a run exits THEN its row is written under the home stats folder and no network call is made
 
+### OBS-B19 The report counts the judgements that set the gap flag
+
+WHEN an operator runs `report [30d|7d|24h|all]` THE engine SHALL show, for the period and for each thread in it that has a judgement in which the judge set `gap` ([JDG-B26](judge-and-verdict.spec.md)), the number of judgements, the number that set `gap`, how many of those were followed by a pause at their gate, counted by the pause's reason, and how many by no pause.
+
+- GIVEN a thread of five judgements, three of which set `gap`, one of the three followed by a pause with the reason `unresolved_gap` and two by a retry or a pass WHEN `report` runs THEN its figure shows 5 judgements, 3 that set `gap`, 1 followed by a pause with `unresolved_gap` and 2 followed by no pause
+- GIVEN a judgement the engine could not read WHEN `report` runs THEN it is counted among the judgements and not among those that set `gap`
+- GIVEN a period in which no judgement set `gap` WHEN `report` runs THEN the period shows its judgements and 0 that set `gap`, and no thread has a figure
+
 ## Acceptance criteria
 
 - OBS-AC1 (OBS-B3): A failure injected into each recording step leaves the run and its exit code unchanged
@@ -152,3 +160,4 @@ WHEN a run segment exits THE engine SHALL write one stats row per run with user,
 - OBS-AC3 (OBS-B2, OBS-B11, OBS-B12, OBS-B13): The cost report reproduces a hand-computed fixture of mixed-executor sessions exactly
 - OBS-AC4 (OBS-B1, OBS-B7, OBS-B8, OBS-B9): The analyzer counts only `agent_run` records as model calls, and each record kind is written with its fields by a fixture run
 - OBS-AC5 (OBS-B4, OBS-B5, OBS-B6, OBS-B14, OBS-B15, OBS-B16, OBS-B17, OBS-B18): Each report row reproduces a hand-computed fixture, including a cut-off first attempt and a gate escape
+- OBS-AC6 (OBS-B19): `report`, in its text and its JSON form, gives for fixture threads whose scripted judges set `gap` in a judgement followed by a pause for an UNVERIFIABLE blocker, in one followed by a retry and in one followed by a pass, beside a judgement the engine could not read, the figures of a hand count for each thread and for the period: the judgements, those that set `gap`, those followed by a pause by its reason, and those followed by none
