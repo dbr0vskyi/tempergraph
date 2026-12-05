@@ -232,7 +232,7 @@ def _loop_report(env: Any, a: argparse.Namespace, since: Any) -> int:
         except Exception:  # noqa: BLE001 - a gate that cannot be graded is left out of coverage
             return []
 
-    doc = lr.report(root, names, since, coverage)
+    doc = lr.report(root, names, since, coverage, specs)
     if a.json:
         _emit(env, doc)
     else:

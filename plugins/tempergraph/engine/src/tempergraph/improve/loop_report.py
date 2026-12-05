@@ -18,7 +18,7 @@ from tempergraph.improve import params
 
 NOT_DERIVED = "issue and pull request states are not read from the code host in release 1"
 FIGURE_PARAMS = ("cost.window_days", "proposals.label_value", "stable.daily_cap_usd", "trial.cap_usd",
-                 "trial.monthly_cap_usd", "reliability.min_labels")
+                 "trial.monthly_cap_usd", "reliability.min_labels", "rate.min_runs")
 
 
 def _jsonl(path: Path) -> list[dict[str, Any]]:
@@ -105,12 +105,27 @@ def workflow_figures(root: Path, workflow: str, since: datetime | None) -> dict[
                                      and r.get("reason") == "daily_cap")}
 
 
+def cluster_rows(root: Path, workflow: str, spec: Any) -> list[dict[str, Any]]:
+    """CRV-B16: every cluster of the workflow's backlog, in its order and whatever the window, with the current
+    version's row (null for a workflow with no spec, a cluster with no unit)."""
+    from tempergraph.improve import proposals as prp
+    from tempergraph.improve import rates
+
+    cs = prp.clusters(root, workflow)
+    now = rates.current_rates(root, workflow, spec, cs)
+    return [{"cluster_id": c["cluster_id"], "side": c["side"], "unit": c["unit"], "cause": c["cause"],
+             "runs": c["runs"], "current_rate": now[str(c["cluster_id"])]} for c in cs]
+
+
 def report(root: Path, workflows: Sequence[str], since: datetime | None,
-           coverage: Callable[[str], Sequence[str]] | None = None) -> dict[str, Any]:
-    """Every figure of IMD-B22 per workflow; `coverage(workflow)` gives each judged gate's reliability grade."""
+           coverage: Callable[[str], Sequence[str]] | None = None,
+           specs: Mapping[str, Any] | None = None) -> dict[str, Any]:
+    """Every figure of IMD-B22 per workflow; `coverage(workflow)` gives each judged gate's reliability grade, and
+    `specs` the catalog's workflows by name, which give each cluster's current version (CRV-B16)."""
     out = []
     for w in workflows:
         fig = workflow_figures(root, w, since)
+        fig["clusters"] = cluster_rows(root, w, (specs or {}).get(w))
         grades = list(coverage(w)) if coverage is not None else []
         fig["label_coverage"] = {g: round(grades.count(g) / len(grades), 3) for g in
                                  ("reliable", "unmeasured", "unreliable")} if grades else None
@@ -133,6 +148,12 @@ def text(doc: Mapping[str, Any]) -> str:
         lines.append("  label coverage: " + (", ".join(f"{k} {v:.0%}" for k, v in cov.items()) if cov else "no gates"))
         lines.append(f"  reviews {w['reviews']}, days capped {w['skipped_daily_cap']}; precision, time to fix, held "
                      f"after release, saving: not derived ({NOT_DERIVED})")
+        from tempergraph.improve import rates
+
+        for c in w.get("clusters") or ():
+            now = c["current_rate"]
+            lines.append(f"  cluster {c['cluster_id']} {c['side']} {c['unit'] or '-'} {c['cause']}: {c['runs']} runs, "
+                         + (f"current {rates.row_text(now)}" if now else "no current rate"))
     for p in doc["params"]:
         lines.append(f"  param {p['name']} = {p['value']} ({p['provenance']}, {p['source']})")
     return "\n".join(lines) + "\n"

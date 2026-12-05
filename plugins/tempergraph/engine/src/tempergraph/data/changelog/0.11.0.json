@@ -326,6 +326,34 @@
         "DUR-AC15"
       ],
       "note": "With no `run.loop_issue_cap` set by any layer, no cap is in force: a filing reads no day count, takes no repository lock and keeps no create for a cap (no `capped` result or mark), where the default was 3 new issues per repository and UTC day. A set cap behaves as before, 0 included, and 51 is still refused. A package may declare a cap as `improvement.issue_cap` (0 to 50) in its `tempergraph.json`; it sits on a new lowest rank of the settings layers, `package`, below every flag, profile and settings-file entry, and shows in `config show` with that layer; a value outside the range is the warning `manifest-field-invalid` and declares nothing. A package's cap bounds that package's own exits only: the outbox is one for a state root, so a later filing under no cap, another workflow's exit or `improve outbox send` (which reads the settings files only), sends what that cap kept. \"No cap\" is shown as a word, never a number: `config show` holds `loop_issue_cap` `none` when no layer sets the key, `loop_summary` and `status` hold `issue_cap` `none`, and each `would_file` of a dry run holds `issue_cap` `none`. What still bounds the volume: one issue for each cause key, one \"seen again\" comment for each issue a day, the mute after a close as not planned or as a duplicate, and the filing rule. Those need the repository's lists of open and closed loop issues, so with no cap a create is not sent while either list cannot be read after one retry: it waits in the outbox with its first queue time, with a `list_unreadable` result and mark (never `capped`), shown by `improve outbox list`, as a waiting report with that reason by `improve reports` and as `list_unreadable` in the exit's `loop_summary`, and the next filing that reads the lists sends it, comments on the cause's open issue or drops it as muted; under a cap such a create is kept as before, `capped` with the note `count_unreadable`. Two overlapping filings of one cause on one machine leave one issue and one comment whatever cap each files under. A duplicate issue for a cause is still possible in these cases, one for each overlap, after which later filings comment on the older issue: two machines that file the cause within the same seconds; a filing by an earlier engine beside one of this engine, which share no hold (mixed cap settings while runs started before the update end); and a hold not got within its wait of 60 seconds. Not bounded: many machines filing distinct causes, a cause key that splits one cause, a cause closed as completed that returns (one new issue at each return), and the first filing after a long hold."
+    },
+    {
+      "id": "E0.11.0-15",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`improve rates` prints a cause's rate on each workflow version, and the backlog and the loop report show the current version's",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new read-only verb, new keys in two JSON documents (`current_rate` and `params` in `improve backlog --json`, `clusters` in `report --loop --json`) and a new parameter `rate.min_runs`; nothing to act on"
+      },
+      "proof": [
+        "CRV-AC1",
+        "CRV-AC2",
+        "CRV-AC3",
+        "CRV-AC4",
+        "CRV-AC5",
+        "CRV-AC6",
+        "CRV-AC7",
+        "CRV-AC8",
+        "CRV-AC9",
+        "CRV-AC10",
+        "CRV-AC11",
+        "PRO-AC8"
+      ],
+      "note": "`tempergraph improve rates <workflow> <cluster> [--json]` prints, for one backlog cluster's cause at its unit, a row per workflow version: the occurrences, what they are counted against (the judgements of the criterion for a judge block, else the runs that reached the unit), the rate, the first and last run of the version and the engine versions that ran them. `improve backlog` shows the current version's row beside each cluster's all-time count (`current_rate` with `--json`), and `report --loop` lists each workflow's clusters with it. The verb reads run logs and recorded findings only: no model, nothing written. What a rate means today: a version with fewer than 10 runs that reached the unit (`rate.min_runs`, a default with no data behind it) states no rate, its text says `too few runs` and its JSON `rate` is null while the counts stay, and a version is the package's content, so any edit of the package starts a new version with no runs. On most stores most versions have fewer than 10 runs, so most rows state counts and no rate; decide on the counts. Counted are finished real runs only: no trial, scenario, eval run or rerun of a trial, no run at a pause, and no run with a segment in which the loop was a dry run (`--dry-run`, or `loop_dry_run` set to `true`), so runs made while a workflow declared `loop_dry_run` are in no row although their findings are in the cluster's all-time count. What happened in a run counts under the workflow version of the segment it happened in, so a run blocked on one version and resumed on a later one is a run of both, with the block on the first. Rows are per workflow version; the engine version is listed on the row and does not divide it. A cause whose finding names an item of a unit (`<unit>.<item>`) still reads `no runs`."
     }
   ]
 }
