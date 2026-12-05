@@ -134,6 +134,21 @@ def test_a_criterion_with_a_test_below_the_entry_point_and_no_reason_goes_back_n
     assert "AC 1" in retry and "`tool load`" in retry and "starts at `parse_row`" in retry
 
 
+def test_a_criterion_whose_reason_a_command_contradicts_goes_back_naming_the_criterion_and_the_command(
+        repo: Path) -> None:
+    # AC 1, CRT-AC14 (CRT-B14): the note gives a reason, the judge finds a command that reaches the code
+    reason = "No command reaches it: the value is only read by a private helper."
+    contradicted = ("UNMET", "AC 1: the reason is false; the command `tool load` reaches `parse_row`",
+                    "name a test that runs the command `tool load` on an input file")
+    stand = FlagStand(note=reason, verdicts=[{"ts-code-entry": contradicted}])
+    out = _run(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert stand.count("step", "code") == 2
+    retry = stand.prompts("code")[1]
+    assert "AC 1" in retry and "`tool load`" in retry and "the reason is false" in retry
+    assert _code_gates(repo)[0]["verdict"] != "PROCEED"
+
+
 @pytest.mark.parametrize("note", ["`tests/test_p1.py::test_p1`", "No command reaches it: the value is only read by a private helper."])
 def test_a_criterion_whose_test_starts_at_a_command_or_whose_reason_stands_does_not_go_back(repo: Path, note: str) -> None:
     # AC 1, CRT-AC14 (CRT-B14): the judge finds the entry point met
