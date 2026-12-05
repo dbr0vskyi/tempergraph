@@ -202,9 +202,17 @@ class CheckContext:
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
                 store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta())
-        elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
-            _store(self.reuse_store, key, r)
+        elif r.finished:  # KIL-B22: every finished command leaves its duration row
+            self._row(key, cmd, r, False)
         return r
+
+    def _row(self, key: str | None, cmd: ResolvedCommand, r: CommandRun, at_base: bool) -> None:
+        """KIL-B22, KIL-B23: the row of a finished command. A call that asked for reuse keeps its key, unless the exit
+        code is listed for its prefix; any other call writes an empty key and `no_reuse`, so no tree is hashed."""
+        if self.reuse_store is None:
+            return
+        reusable = key is not None and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ())
+        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable)
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
                      pp: list[str]) -> CommandRun:
@@ -256,8 +264,8 @@ class CheckContext:
                 store_killed(self.reuse_store,
                              key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True,
                              meta=self._preview_meta())
-        elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
-            _store(self.reuse_store, key, r, at_base=True)
+        elif r.finished:  # KIL-B22
+            self._row(key, cmd, r, True)
         return r
 
     def _preview_meta(self) -> dict[str, Any] | None:
@@ -546,6 +554,8 @@ def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str 
 
 def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False,
            meta: Mapping[str, Any] | None = None) -> None:
+    """Appends one row. The row of a call that asked for no reuse (empty key) or whose exit code is listed is a duration
+    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23)."""
     if store is None:
         return
     try:
