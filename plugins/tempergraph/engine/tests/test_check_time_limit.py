@@ -32,7 +32,7 @@ from .conftest import hash_tree
 from .fixtures.killing_checks import scenario_check
 from .fixtures.workflows import two_step
 from .test_cli import cli
-from .test_command_killed import alone_flow, nap_setup, rows_of
+from .test_command_killed import alone_flow, nap_setup, napped, rows_of
 from .test_gate_back import A_DONE
 from .test_loop_dry_run_setting import standin_paused
 from .test_run import DRAFT, MET, NO_SLEEP, REVIEW, judge, records, registry, verdict_block, with_outcome_spec
@@ -181,6 +181,39 @@ def test_clim_ac3_with_no_limit_in_the_file_1800_holds_and_the_compiled_gate_car
     eff = effective_spec(sp, res)
     assert eff.outcome is not None and eff.outcome.check_timeout_s == 4
     assert with_outcome(eff).units["outcome"].gate.check_timeout_s == 4
+
+
+def _outcome_nap_spec(seconds: int) -> WorkflowSpec:
+    """The outcome gate's check runs a command that takes 4 s; `outcome.json` holds `seconds` as its limit."""
+    spec = with_outcome_spec()
+    return dataclasses.replace(spec, allow_commands=(*spec.allow_commands, "python"),
+                               outcome=dataclasses.replace(spec.outcome, check=callable_ref(scenario_check),
+                                                           check_timeout_s=seconds))
+
+
+def _outcome_run(repo: Path, spec: WorkflowSpec, **kw: Any) -> Any:
+    met2 = verdict_block("MET", "MET")
+    ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(met2), judge(MET), judge(MET, sid="o")] * 2)
+    return start(spec, "T-1", {"request": "Release 1.2 notes"}, repo, registry(ex), dataclasses.replace(NO_SLEEP, **kw))
+
+
+def test_clim_ac3_an_outcome_command_of_4_s_is_ended_at_the_2_s_of_the_file(  # CLIM-AC3
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    nap_setup(repo, tmp_path, monkeypatch, {"s": "4"}, [{"cmd": "python nap.py s", "limit": 14_000}])
+    out = _outcome_run(repo, _outcome_nap_spec(2))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    assert out.payload["command_killed"][0]["limit_s"] <= 2
+    assert [r["unit"] for r in records(repo) if r["kind"] == "pause"][-1] == "outcome"
+
+
+def test_clim_ac3_the_same_outcome_command_finishes_under_the_flag_of_60_s(  # CLIM-AC3
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    log = nap_setup(repo, tmp_path, monkeypatch, {"s": "4"}, [{"cmd": "python nap.py s", "limit": 14_000}])
+    out = _outcome_run(repo, _outcome_nap_spec(2), flags={OUT_KEY: 60})  # the flag wins over the file's 2
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    checks = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "outcome"]
+    assert checks and checks[-1]["result"] == "PASS"
+    assert napped(log)[-2:] == ["s start", "s end"]  # the 4 s command ran to its end
 
 
 def test_clim_ac3_other_keys_of_the_outcome_unit_stay_refused() -> None:  # CLIM-AC3
