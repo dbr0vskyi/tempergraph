@@ -202,6 +202,30 @@ def test_names_that_took_their_default_are_listed_in_the_step_prompt(repo: Path)
     assert "notify" in line and "ticket" in line and "env" not in line
 
 
+CANARY = "canaryword-7731"
+
+
+def write_notes(ctx: Any) -> dict[str, str]:
+    (ctx.workdir / "notes.md").write_text(f"{CANARY}\n")
+    return {"notes": "notes.md"}
+
+
+def test_a_file_artifact_renders_its_path_and_the_answers_render_as_text(repo: Path) -> None:
+    # VAL-AC2 (VAL-B2, VAL-B7), AC 1
+    base = asking_wf()
+    units = {"notes": Script(call=write_notes, produces={"notes": "file"}, gate=Gate()),
+             "details": base.units["details"],
+             "plan": plan_step("Notes {notes}, answers {answers}")}
+    spec = dataclasses.replace(base, order=["notes", "details", "plan"], units=units)
+    e = ex()
+    begin(repo, spec, e)
+    out = again(repo, spec, e, answers={"env": "prod", "ticket": "PRJ-1"})
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    prompt = next(c for c in e.calls if c.kind == "step").request.prompt
+    assert "notes.md" in prompt and CANARY not in prompt
+    assert "env: prod" in prompt
+
+
 BREAK: dict[str, Any] = {}
 
 
