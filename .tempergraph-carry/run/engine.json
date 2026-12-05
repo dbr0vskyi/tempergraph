@@ -10,7 +10,7 @@
     "engine_version": "0.11.0",
     "engine": "0.11.0-1611e2441541",
     "engine_digest": "1611e2441541",
-    "program": "/home/dbr0vskyi/.tempergraph/engines/0.11.0-1611e2441541/lib/python3.13/site-packages/tempergraph/cli/detached.py"
+    "program": "/home/dbr0vskyi/.tempergraph/engines/0.11.0-1611e2441541/lib/python3.13/site-packages/tempergraph/__main__.py"
   },
   "pinned": null,
   "history": [
@@ -49,6 +49,16 @@
       "engine": "0.11.0-1611e2441541",
       "engine_digest": "1611e2441541",
       "program": "/home/dbr0vskyi/.tempergraph/engines/0.11.0-1611e2441541/lib/python3.13/site-packages/tempergraph/cli/detached.py",
+      "workflow_version": "0.8.0+d58321fc0f17",
+      "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
+      "checkpoint_format": 1,
+      "started_at": "2026-12-05T09:57:58.632Z"
+    },
+    {
+      "engine_version": "0.11.0",
+      "engine": "0.11.0-1611e2441541",
+      "engine_digest": "1611e2441541",
+      "program": "/home/dbr0vskyi/.tempergraph/engines/0.11.0-1611e2441541/lib/python3.13/site-packages/tempergraph/__main__.py",
       "workflow_version": "0.8.0+d58321fc0f17",
       "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
       "checkpoint_format": 1,
@@ -188,7 +198,7 @@
           "produces": []
         }
       },
-      "started_at": "2026-12-05T09:57:58.632Z"
+      "started_at": "2026-12-05T10:11:05.187Z"
     }
   ]
 }
