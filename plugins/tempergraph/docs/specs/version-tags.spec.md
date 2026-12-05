@@ -14,6 +14,8 @@ Each plugin version that reaches the repository's main branch is marked by one a
 ## Does not own
 
 - That a plugin's version rises with its shipped content, and the CI job that checks it: `version-metadata.spec.md`
+- The release that each version tag also has on the code host, which the tag job creates: `version-releases.spec.md`
+- The publication of the engine to PyPI, which the tag job starts: `engine-pypi-publication.spec.md`
 
 ## Behaviours
 
@@ -154,6 +156,7 @@ WHEN the tag job runs THE CI SHALL provide the job with every commit in the hist
 WHEN the tag job runs THE CI SHALL give it write access to the repository's contents.
 
 - GIVEN the tag job WHEN it pushes a tag THEN the push is not refused for lack of access
+- GIVEN the tag job WHEN it creates a release on the code host THEN the creation is not refused for lack of access
 
 ### VTG-B21 Other jobs may only read the repository
 
@@ -162,9 +165,9 @@ WHEN a job other than the tag job runs THE CI SHALL give it read-only access to 
 - GIVEN the job that runs the version check WHEN it runs THEN it can read the repository's contents and a push from it is refused
 - GIVEN a job added to the workflow with no access setting of its own WHEN it runs THEN it has read-only access
 
-### VTG-B22 The tag job pushes with the built-in token
+### VTG-B22 The tag job writes with the built-in token
 
-WHEN the tag job pushes a tag THE CI SHALL authenticate the push with the workflow's built-in token, the workflow using no other secret.
+WHEN the tag job writes to the repository or starts a workflow run THE CI SHALL authenticate with the workflow's built-in token, the workflow using no other secret.
 
 - GIVEN the workflow WHEN the secrets each job uses are read THEN no secret other than the built-in token is named
 
@@ -188,6 +191,12 @@ WHEN the tag job of a CI run is in progress and the tag job of another run is qu
 
 - GIVEN a tag job in progress WHEN the tag job of another run is queued THEN the queued job waits and the one in progress is not cancelled
 
+### VTG-B26 The tag job may start workflow runs
+
+WHEN the tag job runs THE CI SHALL give it the right to start a run of another workflow of the repository.
+
+- GIVEN the tag job WHEN it starts a run of another workflow THEN the start is not refused for lack of access
+
 ## Acceptance criteria
 
 - VTG-AC1 (VTG-B1): In a scratch repository with a bare remote, a plugin whose version has no tag gets on the remote an annotated tag named from its manifest's `name` and version that points to the head commit
@@ -205,6 +214,7 @@ WHEN the tag job of a CI run is in progress and the tag job of another run is qu
 - VTG-AC13 (VTG-B16, VTG-B17): The CI workflow file holds a job `tags` that runs only for a `push` event whose ref is `refs/heads/main`, declares `needs: versions` and is reached by no `pull_request` path
 - VTG-AC14 (VTG-B18, VTG-B19): The job `tags` checks out the pushed commit with full history and runs the script with `--head "$GITHUB_SHA"`
 - VTG-AC15 (VTG-B20, VTG-B21): The job `tags` alone has `permissions: contents: write`, and the file's default is `contents: read`
-- VTG-AC16 (VTG-B22): The job `tags` pushes with the workflow's built-in token, and the file names no other secret
+- VTG-AC16 (VTG-B22): The job `tags` pushes, creates releases and starts workflow runs with the workflow's built-in token, and the file names no other secret
 - VTG-AC17 (VTG-B23, VTG-B24): The file's concurrency setting cancels runs in progress for pull requests and cancels none for pushes to the main branch
 - VTG-AC18 (VTG-B25): The job `tags` has a concurrency group of its own with `cancel-in-progress: false`
+- VTG-AC19 (VTG-B26): The job `tags` has `permissions: actions: write`, and no other job of the file sets that permission
