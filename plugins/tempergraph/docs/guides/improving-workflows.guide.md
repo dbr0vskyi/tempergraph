@@ -80,6 +80,7 @@ From the filed causes, the loop groups problems into clusters, drafts changes an
 
 ```sh
 tempergraph improve backlog <workflow>                  # clusters worth working on
+tempergraph improve rates <workflow> <cluster>          # the cause's rate on each workflow version
 tempergraph improve propose <workflow> <cluster>        # draft a change
 tempergraph improve analyse <workflow> <cluster>        # name a checked cause for a cluster
 tempergraph improve trial <proposal> --cap 5            # paired trial: old against new, capped
@@ -88,6 +89,8 @@ tempergraph improve open <proposal>                     # open the change for yo
 ```
 
 `improve analyse` starts one read-only session on one cluster and writes a cause record to `improve/analyses/<analysis_id>.json`: the cause, its place, a remedy class, one to three candidate changes, the evidence ids it cites and a confidence. The engine checks every cited id without a model (`finding:` in the cluster's findings, `run:` a member run, `file:<path>:<line>` an existing line). The state is `recorded`, `no_cause_found` or `refused` (with one refusal, for example `citation_missing`, `uncited`, `candidates`, `outside_package`, `literal`, `unparsed`, `session_failed` or `changed_package`); it exits 0 in every state. The session may only read, search and list; if the package changed, the record is `refused` and the files are put back. `analysis.cap_usd` bounds the spend of the verb's sessions (a cap of 0 refuses before any session). The spend is on the record only, in no ledger row. `improve backlog --json` gives each cluster `analysis`, the id and state of its newest record or null.
+
+`improve rates` tells you whether a cause still occurs after the workflow changed. It prints one row for each workflow version in which a real run reached the cluster's unit, oldest first, and one for the current version even when no run has reached it yet: the occurrences, what they are counted against, the rate, and the first and last run of the version. For a judge-block cause the denominator is the judgements of that criterion at that unit; for any other cause it is the runs that reached the unit. Trials, scenarios, evals, dry runs, reruns of a trial and runs at a pause are not counted. A version with fewer than 10 runs (`rate.min_runs`, printed with its provenance) says `too few runs` and no percentage; a version with no run says `no runs`. `--json` gives the same figures under stable keys, and the verb reads run logs only: no model, nothing written. `improve backlog` shows the current version's row beside each cluster's all-time count as `current_rate` (null for a cluster with no unit), and `report --loop` lists each workflow's clusters with it, whatever the report's window.
 
 Each trial ends in a recorded result, so you open only changes that measurably help. A drafted change may edit a step's prompt and the files your package lists under `step_files` in its `tempergraph.json` (for example `["rules/*.rule.md"]`): the standards and rule files its steps are told to read. A change to any other file of the package is refused as no change. A patch is refused `literal` for a ticket id, URL, e-mail, path, number, quote or request words that it adds; text the file already holds never counts. `improve propose` ends that refusal with each hit's kind, file, line and length (`url plugins/x/prompt.md line 3 length 24`, hits separated by `; `), `--json` and `improve show` carry the same entries as `literal_hits`, and no matched text is kept in the record. A proposal the judge decided carries `judge` with its `verdict`, the `statuses` of its criteria, its one-line `summary` and `denied`, the tool of each read or search it was refused across its sessions; `improve show` and `improve propose --json` print them, and the judge is asked a second time, once, when it marked a place it did not open. An opened change writes `Closes #<n>` for each issue of its cluster that lives in the same repository, so merging it closes them, and a finished trial leaves one comment with its decision and figures on each of those issues (none when the machine's autonomy is `record`). After a change merges, the next runs are compared with the old version, and a quality drop reopens the issue.
 
@@ -118,7 +121,7 @@ The aim is a workflow that needs less of you over time:
 
 ```sh
 tempergraph report --supervision     # how often runs needed a person, and for what
-tempergraph report --loop            # what the self-improvement loop did and spent
+tempergraph report --loop            # what the self-improvement loop did and spent, and each cluster's current rate
 tempergraph supervision show         # the cost of supervising runs
 ```
 

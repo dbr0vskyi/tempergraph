@@ -1,0 +1,285 @@
+"""The rate of a backlog cluster's cause on each workflow version (CRV-B1 to CRV-B10, CRV-AC1 to CRV-AC7) and the
+rule of real runs it shares with the promotion window (PRO-B12, PRO-AC8). Run logs are written by hand, so a
+run's exit time is the one the test gives."""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+from pathlib import Path
+from typing import Any
+
+from tempergraph.improve import params, rates
+from tempergraph.improve import promotion as pro
+from tempergraph.improve import proposals as prp
+from tempergraph.observe import report
+from tempergraph.package.loader import load, load_package
+from tempergraph.run.events import records as read_records
+
+from .fixtures.packages import minimal_package
+from .fixtures.workflows import named, two_step
+
+WF = "demo"
+KEYS = {"version", "current", "per", "runs", "occurrences", "denominator", "rate", "first_run", "last_run",
+        "too_few_runs"}
+
+
+def put(root: Path, wf: str, task: str, recs: list[tuple[str, dict[str, Any]]], default_ts: str) -> Path:
+    d = root / "runs" / wf / task
+    d.mkdir(parents=True, exist_ok=True)
+    lines = [json.dumps({"kind": "schema", "schema": 1})]
+    for i, (kind, f) in enumerate(recs, 1):
+        lines.append(json.dumps({"ts": default_ts, **f, "kind": kind, "seq": i, "thread_id": f"{wf}/{task}",
+                                 "segment": 0}))
+    (d / "run.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return d / "run.jsonl"
+
+
+def run(root: Path, task: str, *, wf: str = WF, at: str = "2026-03-01T10:00:00Z", content: str | None = None,
+        wver: str | None = "0.1.0", units: tuple[str, ...] = ("a",), judgements: tuple[dict[str, Any], ...] = (),
+        exit_code: int | None = 0, origin: str = "cli", dry: bool = False, rerun_of: dict[str, Any] | None = None,
+        starts: list[dict[str, Any]] | None = None, findings: int = 0, unit: str = "a",
+        cause: str = "planted_cause") -> Path:
+    """One run log; `findings` member findings of (`unit`, `cause`) go to the run's `findings.json`."""
+    begun = starts if starts is not None else [{
+        **({"workflow_version": wver} if wver else {}), **({"content_version": content} if content else {}),
+        "origin": origin, **({"dry_run": True} if dry else {}), **({"rerun_of": rerun_of} if rerun_of else {})}]
+    recs: list[tuple[str, dict[str, Any]]] = [("run_started", s) for s in begun]
+    recs += [("unit_entered", {"unit": u, "visit": 1}) for u in units]
+    recs += [("judgement", dict(j)) for j in judgements]
+    if exit_code is not None:
+        recs.append(("run_exit", {"exit_code": exit_code}))
+    path = put(root, wf, task, recs, at)
+    if findings:
+        fs = [{"fingerprint": f"{task}-{i}", "thread": f"{wf}/{task}", "class": "fault", "side": "workflow",
+               "workflow": wf, "unit": unit, "cause": cause, "at": at} for i in range(findings)]
+        (path.parent / "findings.json").write_text(json.dumps({"findings": fs}), encoding="utf-8")
+    return path
+
+
+def judged(statuses: dict[str, str], blockers: tuple[str, ...] = (), unit: str = "a") -> dict[str, Any]:
+    return {"unit": unit, "statuses": [{"id": k, "status": v} for k, v in statuses.items()],
+            "blockers": list(blockers)}
+
+
+def the_cluster(root: Path, wf: str = WF) -> dict[str, Any]:
+    (c,) = prp.clusters(root, wf)
+    return c
+
+
+def spec_at(version: str) -> Any:
+    return dataclasses.replace(named(two_step()), version=version)
+
+
+def by_version(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    return {r["version"]: r for r in rows}
+
+
+# -- PRO-B12: the one rule of real runs ------------------------------------------------------------------------
+
+
+def test_real_runs_pro_ac8(tmp_path: Path) -> None:
+    """PRO-AC8: the rule of real runs, as the promotion window and the rates read it."""
+    cases: dict[str, tuple[dict[str, Any], bool]] = {
+        "ok0": ({}, True), "ok4": ({"exit_code": 4}, True), "ok5": ({"exit_code": 5}, True),
+        "paused": ({"exit_code": 3}, False), "noexit": ({"exit_code": None}, False),
+        "trial": ({"origin": "trial"}, False), "scenario": ({"origin": "scenario"}, False),
+        "evals": ({"origin": "evals"}, False), "child": ({"origin": "subworkflow:parent"}, False),
+        "dry": ({"dry": True}, False),
+        "rerun-trial": ({"rerun_of": {"thread_id": "demo/x", "origin": "trial"}}, False),
+        "rerun-cli": ({"rerun_of": {"thread_id": "demo/x", "origin": "cli"}}, True),
+        "dry-segment": ({"starts": [{"workflow_version": "0.1.0", "origin": "cli"},
+                                    {"workflow_version": "0.1.0", "origin": "cli", "dry_run": True}]}, False)}
+    for task, (kw, _) in cases.items():
+        run(tmp_path, task, **kw)
+    for task, (_, want) in cases.items():
+        log = tmp_path / "runs" / WF / task / "run.jsonl"
+        recs = list(read_records(log))
+        assert pro.real_run(recs, report.fold(recs, log.parent)) is want, task
+
+
+# -- CRV-B1: only real runs ---------------------------------------------------------------------------------
+
+
+def test_only_real_runs_are_counted_crv_ac1(tmp_path: Path) -> None:
+    """CRV-AC1 (AC 1, AC 3): ten finished runs count; a trial, a dry run and a run at a pause do not."""
+    for i in range(10):
+        run(tmp_path, f"t{i:02d}", findings=1 if i < 2 else 0)
+    run(tmp_path, "x-trial", origin="trial", findings=1)
+    run(tmp_path, "x-dry", dry=True)
+    run(tmp_path, "x-paused", exit_code=3)
+    got = rates.rows(tmp_path, None, the_cluster(tmp_path))
+    assert len(got) == 1
+    assert (got[0]["runs"], got[0]["denominator"], got[0]["occurrences"]) == (10, 10, 2)
+
+
+# -- CRV-B2: the version a run ends on ----------------------------------------------------------------------
+
+
+def test_a_run_counts_under_the_version_it_ended_on_crv_ac2(tmp_path: Path) -> None:
+    """CRV-AC2 (AC 1): a resumed run counts under its second version with every record; the declared version and
+    `?` stand in for a missing content version."""
+    run(tmp_path, "resumed", starts=[{"workflow_version": "1.0", "content_version": "1.0+aa", "origin": "cli"},
+                                     {"workflow_version": "1.0", "content_version": "1.0+bb", "origin": "cli"}],
+        units=("a",), findings=1)
+    run(tmp_path, "declared", wver="0.3.0")
+    run(tmp_path, "none", wver=None)
+    got = by_version(rates.rows(tmp_path, None, the_cluster(tmp_path)))
+    assert set(got) == {"1.0+bb", "0.3.0", "?"}
+    assert got["1.0+bb"]["runs"] == 1 and got["1.0+bb"]["occurrences"] == 1
+    assert got["0.3.0"]["runs"] == got["?"]["runs"] == 1
+
+
+# -- CRV-B3: a judge block is counted over judgements ---------------------------------------------------------
+
+
+def test_a_judge_block_is_counted_over_judgements_crv_ac3(tmp_path: Path) -> None:
+    """CRV-AC3 (AC 1, AC 4): 2 of 5 judgements on one version, 0 of 6 on a later one; other criteria and units
+    are in neither figure."""
+    cause = "judge_blocked:c1"
+    run(tmp_path, "v1a", at="2026-03-01T10:00:00Z", findings=1, cause=cause, judgements=(
+        judged({"c1": "UNMET"}, ("c1",)), judged({"c1": "MET"}), judged({"c1": "MET"}),
+        judged({"c2": "UNMET"}, ("c2",)), judged({"c1": "UNMET"}, ("c1",), unit="b")))
+    run(tmp_path, "v1b", at="2026-03-01T11:00:00Z", judgements=(judged({"c1": "UNMET"}, ("c1",)),
+                                                              judged({"c1": "MET"})))
+    run(tmp_path, "v2a", at="2026-03-02T10:00:00Z", wver="0.2.0", judgements=tuple(judged({"c1": "MET"})
+                                                                                     for _ in range(6)))
+    got = by_version(rates.rows(tmp_path, None, the_cluster(tmp_path)))
+    one, two = got["0.1.0"], got["0.2.0"]
+    assert (one["per"], one["occurrences"], one["denominator"], one["rate"]) == ("judgements", 2, 5, 0.4)
+    assert (two["occurrences"], two["denominator"], two["rate"]) == (0, 6, 0)
+
+
+def test_a_criterion_without_an_id_is_matched_by_its_number_crv_ac3(tmp_path: Path) -> None:
+    """CRV-AC3 (AC 1): a status whose `id` is null is matched by `n`, as the blockers list holds its number."""
+    run(tmp_path, "t1", findings=1, cause="judge_blocked:2", judgements=(
+        {"unit": "a", "statuses": [{"id": None, "n": 2, "status": "UNMET"}], "blockers": [2]},
+        {"unit": "a", "statuses": [{"id": None, "n": 2, "status": "MET"}, {"id": None, "n": 3, "status": "MET"}],
+         "blockers": []}))
+    (row,) = rates.rows(tmp_path, None, the_cluster(tmp_path))
+    assert (row["occurrences"], row["denominator"]) == (1, 2)
+
+
+# -- CRV-B4: any other cause is counted over runs -------------------------------------------------------------
+
+
+def test_any_other_cause_is_counted_over_runs_crv_ac4(tmp_path: Path) -> None:
+    """CRV-AC4 (AC 1, AC 4): 3 of 10 runs, then 0 of 10; a run that entered the unit twice and a run with two
+    findings count once."""
+    for i in range(10):
+        run(tmp_path, f"a{i:02d}", at="2026-03-01T10:00:00Z", findings=2 if i == 0 else 1 if i < 3 else 0,
+            units=("a", "a") if i == 5 else ("a",))
+    for i in range(10):
+        run(tmp_path, f"b{i:02d}", at="2026-03-02T10:00:00Z", wver="0.2.0")
+    got = by_version(rates.rows(tmp_path, None, the_cluster(tmp_path)))
+    assert (got["0.1.0"]["per"], got["0.1.0"]["occurrences"], got["0.1.0"]["denominator"],
+            got["0.1.0"]["rate"]) == ("runs", 3, 10, 0.3)
+    assert (got["0.2.0"]["occurrences"], got["0.2.0"]["denominator"], got["0.2.0"]["rate"]) == (0, 10, 0)
+
+
+# -- CRV-B5, CRV-B6: the row, the first and the last run ------------------------------------------------------
+
+
+def test_a_row_holds_its_keys_and_its_first_and_last_run_crv_ac5(tmp_path: Path) -> None:
+    """CRV-AC5 (AC 1, AC 4): nine keys on every row, a null rate at a denominator of 0, first and last by exit
+    time with a tie to the thread name."""
+    run(tmp_path, "t3", at="2026-03-01T10:00:00Z", findings=1)
+    run(tmp_path, "t1", at="2026-03-01T08:00:00Z")
+    run(tmp_path, "t2", at="2026-03-01T09:00:00Z")
+    run(tmp_path, "tie-b", at="2026-03-01T09:30:00Z", wver="0.2.0")
+    run(tmp_path, "tie-a", at="2026-03-01T09:30:00Z", wver="0.2.0")
+    run(tmp_path, "solo", at="2026-03-05T09:30:00Z", wver="0.3.0")
+    rows = rates.rows(tmp_path, spec_at("0.4.0"), the_cluster(tmp_path))
+    assert [r["version"] for r in rows] == ["0.1.0", "0.2.0", "0.3.0", "0.4.0"]
+    assert all(set(r) >= KEYS for r in rows)
+    one, two, three, current = rows
+    assert one["first_run"] == {"thread": "demo/t1", "ended_at": "2026-03-01T08:00:00Z"}
+    assert one["last_run"] == {"thread": "demo/t3", "ended_at": "2026-03-01T10:00:00Z"}
+    assert two["first_run"]["thread"] == "demo/tie-a" and two["last_run"]["thread"] == "demo/tie-b"
+    assert three["first_run"] == three["last_run"] and three["first_run"]["thread"] == "demo/solo"
+    assert (current["runs"], current["denominator"], current["rate"]) == (0, 0, None)
+    assert current["first_run"] is None and current["last_run"] is None and current["current"] is True
+    assert one["current"] is False
+
+
+# -- CRV-B7, CRV-B8: too few runs and the row as text ---------------------------------------------------------
+
+
+def test_too_few_runs_and_the_text_of_a_row_crv_ac6(tmp_path: Path) -> None:
+    """CRV-AC6 (AC 2, AC 4): 9 runs are too few, 10 are not, none say `no runs`."""
+    for i in range(9):
+        run(tmp_path, f"f{i}", at="2026-03-01T10:00:00Z", findings=1 if i < 4 else 0)
+    for i in range(10):
+        run(tmp_path, f"g{i:02d}", at="2026-03-02T10:00:00Z", wver="0.2.0", findings=1 if i < 3 else 0)
+    rows = by_version(rates.rows(tmp_path, spec_at("0.3.0"), the_cluster(tmp_path)))
+    few, enough, none = rows["0.1.0"], rows["0.2.0"], rows["0.3.0"]
+    assert few["too_few_runs"] is True and enough["too_few_runs"] is False
+    assert "too few runs" in rates.row_text(few) and "%" not in rates.row_text(few)
+    assert "9 of 10" in rates.row_text(few)
+    assert "30.0%" in rates.row_text(enough) and "too few" not in rates.row_text(enough)
+    assert "no runs" in rates.row_text(none) and "%" not in rates.row_text(none)
+    assert rates.param()["name"] == "rate.min_runs" == params.PARAMS["rate.min_runs"].name
+    assert rates.param()["value"] == 10 and rates.param()["provenance"] == "default_no_data"
+
+
+def test_a_percentage_has_one_decimal_place_crv_ac6() -> None:
+    """CRV-AC6 (AC 2): 3 of 40 runs print `7.5%`; a run count at the limit with a denominator of 0 prints `rate n/a`."""
+    row = {"version": "1.0", "current": True, "per": "runs", "runs": 40, "occurrences": 3, "denominator": 40,
+           "rate": 0.075, "first_run": None, "last_run": None, "too_few_runs": False}
+    assert "3 of 40 runs" in rates.row_text(row) and "7.5%" in rates.row_text(row)
+    empty = {**row, "per": "judgements", "runs": 10, "occurrences": 0, "denominator": 0, "rate": None}
+    assert "rate n/a" in rates.row_text(empty)
+
+
+# -- CRV-B9, CRV-B10: the current version -------------------------------------------------------------------
+
+
+def test_the_current_version_of_a_package_is_read_anew_crv_ac7(tmp_path: Path) -> None:
+    """CRV-AC7 (AC 2): a file edited since the last run gives the edited version a row of 0 runs; the earlier
+    version's row stays."""
+    pkg = minimal_package(tmp_path / "workflows")
+    spec = load(pkg)
+    name = spec.name
+    old = load_package(pkg).workflow_version
+    run(tmp_path, "t1", wf=name, content=old, findings=1)
+    cl = the_cluster(tmp_path, name)
+    (only,) = rates.rows(tmp_path, spec, cl)
+    assert only["version"] == old and only["current"] is True and only["runs"] == 1
+    (pkg / "prompts" / "draft.md").write_text("Write the notes for {request} into notes.md, briefly.\n",
+                                              encoding="utf-8")
+    new = load_package(pkg).workflow_version
+    assert new != old and rates.current_version(spec) == new
+    rows = rates.rows(tmp_path, spec, cl)
+    assert [(r["version"], r["current"], r["runs"], r["rate"]) for r in rows] == [(old, False, 1, 1.0),
+                                                                              (new, True, 0, None)]
+    assert rates.current_rates(tmp_path, name, spec, [cl])[cl["cluster_id"]]["version"] == new
+
+
+def test_a_workflow_that_is_not_a_package_has_its_declared_version_crv_ac7(tmp_path: Path) -> None:
+    """CRV-AC7 (AC 2): the declared version is current; a workflow with no run has one row; a cluster with no unit
+    or a workflow with no spec has no current rate."""
+    run(tmp_path, "t1", wver="0.2.0", findings=1)
+    cl = the_cluster(tmp_path)
+    spec = spec_at("0.2.0")
+    assert rates.current_version(spec) == "0.2.0"
+    (row,) = rates.rows(tmp_path, spec, cl)
+    assert row["version"] == "0.2.0" and row["current"] is True and row["runs"] == 1
+    empty = tmp_path / "other"
+    (one,) = rates.rows(empty, spec, cl)
+    assert one["runs"] == 0 and one["current"] is True and one["rate"] is None
+    assert rates.current_rates(tmp_path, WF, None, [cl]) == {cl["cluster_id"]: None}
+    no_unit = {**cl, "unit": None}
+    assert rates.current_rates(tmp_path, WF, spec, [no_unit]) == {cl["cluster_id"]: None}
+
+
+def test_a_log_that_cannot_be_read_is_skipped_crv_ac7(tmp_path: Path) -> None:
+    """CRV-AC7 (AC 2): an unreadable log or findings file is left out; a package that fails to load gives no
+    current version."""
+    run(tmp_path, "t1", findings=1)
+    (tmp_path / "runs" / WF / "bad" / "run.jsonl").mkdir(parents=True)
+    (tmp_path / "runs" / WF / "bad" / "findings.json").mkdir()
+    (row,) = rates.rows(tmp_path, None, the_cluster(tmp_path))
+    assert row["runs"] == 1
+    broken = dataclasses.replace(spec_at("0.1.0"), package_root=tmp_path / "no-such-package")
+    assert rates.current_version(broken) is None
+    assert all(not r["current"] for r in rates.rows(tmp_path, broken, the_cluster(tmp_path)))
