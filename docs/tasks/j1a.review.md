@@ -1,0 +1,11 @@
+# Review: j1a
+
+## Findings
+
+1. `plugins/tempergraph/engine/src/tempergraph/improve/harvest.py:68` blocking: `_trip_backs` takes the attempt of a gate's PROCEED from `r.get("attempt")` of the `gate` record, and line 69 requires it to be non-None. The engine's real `gate` record (`run/nodes.py:2315`) is written without `attempt` or `session_key`, and `RunLog._write` (`run/log.py:156`) then sets `attempt` to null. On a real run log no trip back is ever found, so criterion 2 (`evals harvest` lists a trip back) is not met outside hand-written logs. The later gate's attempt (`r.get("attempt")` at line 71) would be null as well. The tests (`test_eval_harvest_replay.py`, `gate_rec`) build the log by hand with `attempt` set, so none of them reaches this. Fix: have the gate record carry the attempt, or read it from the matching `judgement` or `attempt_start` records. Add a test over a real run.
+
+2. `plugins/tempergraph/engine/src/tempergraph/cli/improve.py:351` blocking: `evals draft` says its thread can be "`<workflow>/<task id>` or its alias" (the help text and the usage message). `_case_verbs` takes the part before the first `/` as the workflow and exits 2 for any selector without a `/`, so an alias is refused. A thread given by alias, which the project's verbs accept everywhere (`_one` in `cli/main.py:881`), cannot be drafted. Resolve the selector with the same helper as the other thread verbs, or drop the alias claim.
+
+3. `plugins/tempergraph/engine/src/tempergraph/cli/improve.py:368` not blocking: `_case_verbs` turns only `CalibrationError` into exit 2. `intake.snapshots` (`intake.py:73`) compiles the workflow and reads the checkpoint history, and `_workspace_lines` and `_evidence_lines` read files. A langgraph, sqlite or `OSError` failure there is not wrapped, so it ends as a traceback rather than a refusal with exit 2.
+
+4. `plugins/tempergraph/engine/src/tempergraph/improve/harvest.py:67` not blocking: a trip back is read from the `blockers` of the last `judgement` record of the later unit, keyed by unit alone. The key ignores `item` and `claim`, so a map or audit judgement of the same unit can supply the criteria that "failed". An existing candidate file is also not refreshed when only its old `suggested` list differs (only a change of `origin` rewrites it).
