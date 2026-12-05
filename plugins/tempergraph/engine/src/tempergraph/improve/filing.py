@@ -1257,10 +1257,10 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     engine's home folder (`home`, default the engine's home) and taken in repository order before any read, so the
     count and the creates of a repository are one step and filings on other repositories do not wait. A lock not
     got within its wait leaves that repository's lists unread: its count cannot be read and each create is kept
-    (ICAP-B7). ICAP-B15: with `issue_cap` None that lock is not taken and no count is read. ICAP-B17: with no cap
-    one hold for each repository and cause key of the filing (`locks/loop-issue-cause`), taken in sorted order
-    before any read, keeps two filings of one cause to one issue and one comment; a hold not got is skipped and
-    the create is sent. A dry run takes no lock; with `drafts` it keeps a draft of each write (LFS-B9). See `_file`
+    (ICAP-B7). ICAP-B15: with `issue_cap` None that lock is not taken and no count is read. ICAP-B17: with a cap
+    and with none, one hold for each repository and cause key of the filing (`locks/loop-issue-cause`), taken in
+    sorted order before any read, keeps two filings of one cause to one issue and one comment, also when only one
+    of the two files under a cap; a hold not got is skipped and the create is decided all the same. A dry run takes no lock; with `drafts` it keeps a draft of each write (LFS-B9). See `_file`
     for the rest."""
     if dry_run:
         return _file(decisions, host, outbox, {}, dry_run=True, now=now, comments_today=comments_today,
@@ -1268,7 +1268,10 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
     from tempergraph.durability import lock
     from tempergraph.store.layout import home_path
 
-    if issue_cap is None:
+    def hold_causes(held: contextlib.ExitStack) -> None:
+        """ICAP-B17: the cause holds, taken with a cap and with none, so that two filings of one cause share a
+        hold whatever cap each files under. Under a cap they follow the repository locks; the path with no cap
+        takes no repository lock, so the two orders cannot wait on each other."""
         pairs = {(d.repo, cause_key(d.candidate.finding)) for d in decisions if d.action == "file" and d.repo}
         for e in outbox.entries():
             if e.get("op") == "create" and e.get("repo"):
@@ -1276,11 +1279,14 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                     if ln.startswith("<!-- tempergraph:cause=") and ln.endswith(" -->"):
                         pairs.add((str(e["repo"]), ln[len("<!-- tempergraph:cause="):-len(" -->")]))
         cause_folder = (home or home_path()) / "locks" / "loop-issue-cause"
+        for repo, key in sorted(pairs):
+            name = re.sub(r"[^A-Za-z0-9._-]", "-", repo) + "-" + hashlib.sha256(key.encode()).hexdigest()[:16]
+            with contextlib.suppress(lock.LockHeld, OSError):  # ICAP-B15: a hold not got stops no create
+                held.enter_context(lock.exclusive(cause_folder / (name + ".lock")))
+
+    if issue_cap is None:
         with contextlib.ExitStack() as held:
-            for repo, key in sorted(pairs):
-                name = re.sub(r"[^A-Za-z0-9._-]", "-", repo) + "-" + hashlib.sha256(key.encode()).hexdigest()[:16]
-                with contextlib.suppress(lock.LockHeld, OSError):  # ICAP-B15: a hold not got stops no create
-                    held.enter_context(lock.exclusive(cause_folder / (name + ".lock")))
+            hold_causes(held)
             return _file(decisions, host, outbox, {}, dry_run=False, now=now, comments_today=comments_today,
                          issue_cap=None, confirmation=confirmation)
 
@@ -1294,6 +1300,7 @@ def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_r
                 stack.enter_context(lock.exclusive(folder / (re.sub(r"[^A-Za-z0-9._-]", "-", repo) + ".lock")))
             except (lock.LockHeld, OSError):
                 listed[(repo, "open")] = (None, True)  # the count cannot be read
+        hold_causes(stack)
         return _file(decisions, host, outbox, listed, dry_run=False, now=now, comments_today=comments_today,
                      issue_cap=issue_cap, confirmation=confirmation)
 

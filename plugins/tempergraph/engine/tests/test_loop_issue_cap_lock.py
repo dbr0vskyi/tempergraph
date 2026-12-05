@@ -136,6 +136,25 @@ def test_icap_ac17_two_filings_of_one_cause_leave_one_issue_and_one_comment_unde
     assert list((tmp_path / "home" / "locks" / "loop-issue-cause").glob("*.lock"))
 
 
+@pytest.mark.parametrize("caps", [(5, None), (None, 5)])
+def test_icap_ac17_two_filings_of_one_cause_under_mixed_cap_settings_leave_one_issue_and_one_comment(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caps: tuple[int | None, int | None]) -> None:  # ICAP-AC17; AC 5
+    monkeypatch.setenv("TEMPERGRAPH_HOME", str(tmp_path / "home"))
+    host = SlowCreate()
+
+    def call(tag: str, cap: int | None) -> None:
+        filing.file(same_cause(REPO_A, tag), host, Outbox.at(tmp_path / tag), issue_cap=cap)
+
+    first = threading.Thread(target=call, args=("a", caps[0]))
+    second = threading.Thread(target=call, args=("b", caps[1]))
+    first.start()
+    time.sleep(0.1)  # the second starts before the first has ended
+    second.start()
+    first.join()
+    second.join()
+    assert len(host.issues) == 1 and len(host.comments) == 1
+
+
 def test_icap_ac17_two_filings_of_two_causes_under_no_cap_leave_one_issue_each(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC17; AC 5
     monkeypatch.setenv("TEMPERGRAPH_HOME", str(tmp_path / "home"))
