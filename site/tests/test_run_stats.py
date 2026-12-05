@@ -376,6 +376,7 @@ def fixture_rows() -> list[dict[str, Any]]:
     ]
 
 
+# RSA-AC3 (and AC 2): a run is one machine and thread id, counted under its first segment's versions
 def test_rsa_ac3_ac2_runs_and_first_segment_versions(tmp_path: Path) -> None:
     doc = build_doc(tmp_path, fixture_rows())
     groups = doc["groups"]
@@ -405,6 +406,7 @@ def test_rsa_ac3_ac2_run_whose_rows_start_at_segment_2_takes_that_segments_versi
     assert sorted(groups["workflow_versions"]) == ["w7"]
 
 
+# RSA-AC4 (and AC 2): a counter takes the largest value, a figure of one segment is summed
 def test_rsa_ac4_ac2_largest_counter_and_summed_running_time(tmp_path: Path) -> None:
     rows = [
         make_row(segment=0, exit_code=3, budgets=[counter("a", "retries", 1)], wall_s=10.0),
@@ -429,6 +431,7 @@ def window_rows(count: int) -> list[dict[str, Any]]:
     return [make_row("m1", f"wf/r{n:02d}", 0, ended_at=day(n)) for n in range(1, count + 1)]
 
 
+# RSA-AC5 (and AC 2): the last-20 window is ordered by the end of each run's first segment
 def test_rsa_ac5_ac2_window_of_25_runs_holds_the_20_latest(tmp_path: Path) -> None:
     group = build_doc(tmp_path, window_rows(25))["groups"]["last_20_runs"]
     assert group["runs"] == 20
@@ -455,6 +458,7 @@ def test_rsa_ac5_ac2_a_run_keeps_the_place_of_its_first_segment(tmp_path: Path) 
     assert doc["groups"]["all_runs"]["period"]["end"] == day(28)
 
 
+# RSA-AC6 (and AC 2): every group states machines, runs, segments, period, count and denominator
 def test_rsa_ac6_ac2_groups_state_machines_runs_segments_and_period(tmp_path: Path) -> None:
     groups = build_doc(tmp_path, fixture_rows())["groups"]
     all_runs = groups["all_runs"]
@@ -476,6 +480,7 @@ def test_rsa_ac6_ac2_group_of_one_segment_has_that_segments_end_time(tmp_path: P
     assert group["period"] == {"start": at(8, 15), "end": at(8, 15)}
 
 
+# RSA-AC7 (and AC 2): runs finished without an operator's stop and runs with no operator answer
 def test_rsa_ac7_ac2_finished_without_stop_and_no_operator_answer(tmp_path: Path) -> None:
     # R1 finished after pauses; R2 is one segment; R3 stopped by request and resumed;
     # R4 ended with exit code 5; R5 was resumed by the engine itself
@@ -495,6 +500,7 @@ def test_rsa_ac7_ac2_person_stop_is_an_operator_stop(tmp_path: Path) -> None:
     assert figure(group["finished_without_operator_stop"]) == (1, 2)  # only wf/q
 
 
+# RSA-AC8 (and AC 2): answers in total and by cause, decision and step
 def test_rsa_ac8_ac2_answers_in_total_and_by_cause_decision_and_step(tmp_path: Path) -> None:
     answers = build_doc(tmp_path, fixture_rows())["groups"]["all_runs"]["answers"]
     # R1 has two answers (c1 and c2), R3 one (c1); the engine's re-open of R5 is none
@@ -520,6 +526,7 @@ def test_rsa_ac8_ac2_segment_with_no_decision_adds_no_answer(tmp_path: Path) -> 
     assert answers["by_cause"] == {}
 
 
+# RSA-AC9 (and AC 2): friction per step and kind against the runs that reached the step
 def test_rsa_ac9_ac2_friction_denominator_is_the_runs_that_reached_the_step(tmp_path: Path) -> None:
     friction = build_doc(tmp_path, fixture_rows())["groups"]["all_runs"]["friction"]
     # step a: reached by R1 and R4 (2 of 5 runs); R1's counter 1 then 3 adds 3
@@ -542,6 +549,7 @@ def test_rsa_ac9_ac2_three_runs_two_reached_the_step(tmp_path: Path) -> None:
     assert friction == {"a": {"retries": {"count": 2, "denominator": 2}}}
 
 
+# RSA-AC10 (and AC 2): mean and median over the measured runs with their number and the denominator
 def test_rsa_ac10_ac2_cost_and_time_over_the_measured_runs(tmp_path: Path) -> None:
     group = build_doc(tmp_path, fixture_rows())["groups"]["all_runs"]
     # costs: R1 6.0 (the republished segment counts once), R2 4.0 (reported), R3 unmeasured,
@@ -560,12 +568,12 @@ def test_rsa_ac10_ac2_group_with_nothing_measured_has_null_mean_and_median(tmp_p
 
 # === Phase 3: the file ====================================================================
 
-import datetime as _datetime  # noqa: E402
-import re  # noqa: E402
-import socket  # noqa: E402
-import subprocess  # noqa: E402
-import time  # noqa: E402
-from collections.abc import Iterator  # noqa: E402
+import datetime as _datetime
+import re
+import socket
+import subprocess
+import time
+from collections.abc import Iterator
 
 COMMIT = "b495dba042938a142deec1c6db6bacb31091d2fa"
 DATE_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T")
@@ -604,6 +612,7 @@ def row_values(rows: list[dict[str, Any]]) -> set[str]:
     return values
 
 
+# RSA-AC1 (and AC 1): the same rows, in any order, give the same bytes; each time is a row's end time
 def test_rsa_ac1_ac1_same_rows_same_bytes_in_any_order(tmp_path: Path) -> None:
     rows = fixture_rows()
     first = write_rows(tmp_path / "a.jsonl", rows)
@@ -637,6 +646,7 @@ def test_prr_ac2_marker_in_an_unread_field_gives_the_same_bytes(tmp_path: Path) 
     assert marker not in out_b.read_text()
 
 
+# RSA-AC2 (and AC 1): no network, run store or clock is read
 def test_rsa_ac2_ac1_nothing_but_the_rows_is_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     src = write_rows(tmp_path / "rows.jsonl", fixture_rows())
     plain = tmp_path / "plain.json"
@@ -673,6 +683,7 @@ def test_rsa_ac2_ac1_nothing_but_the_rows_is_read(tmp_path: Path, monkeypatch: p
     assert not gone.exists()
 
 
+# RSA-AC11 (and AC 4): every string is a word of the format, the commit id or a value the rows hold
 def test_rsa_ac11_ac4_every_string_is_a_format_word_the_commit_or_a_row_value(tmp_path: Path) -> None:
     rows = [
         {**r, "machine": f"secret-machine-{r['machine']}", "thread_id": f"secret/{r['thread_id']}", "note": "MARKER-7f3a"}
@@ -687,6 +698,7 @@ def test_rsa_ac11_ac4_every_string_is_a_format_word_the_commit_or_a_row_value(tm
     assert "m1" not in found and "m2" not in found and "wf/t1" not in found
 
 
+# RSA-AC12 (and AC 4): the file states its format, rule set, rows read, segments counted and commit id
 def test_rsa_ac12_ac4_file_names_its_format_rules_and_source(tmp_path: Path) -> None:
     row = make_row()
     src = write_rows(tmp_path / "r.jsonl", [row, dict(row), make_row(segment=1, ended_at=at(11)),
@@ -717,11 +729,15 @@ def test_rsa_ac12_ac4_commit_that_is_not_hexadecimal_is_refused(tmp_path: Path) 
 def test_rsa_ac1_ac1_command_line_writes_the_file_and_refuses_with_exit_2(tmp_path: Path) -> None:
     src = write_rows(tmp_path / "r.jsonl", [make_row()])
     out = tmp_path / "deep" / "folder" / "out.json"
-    done = subprocess.run([sys.executable, str(SCRIPT), str(src), "--out", str(out)], capture_output=True, text=True)
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT), str(src), "--out", str(out)], check=False, capture_output=True, text=True
+    )
     assert done.returncode == 0, done.stderr
     assert json.loads(out.read_text())["groups"]["all_runs"]["runs"] == 1
     bad = write_rows(tmp_path / "bad.jsonl", [make_row(schema_version=9)])
-    refused = subprocess.run([sys.executable, str(SCRIPT), str(bad), "--out", str(out)], capture_output=True, text=True)
+    refused = subprocess.run(
+        [sys.executable, str(SCRIPT), str(bad), "--out", str(out)], check=False, capture_output=True, text=True
+    )
     assert refused.returncode == 2
     assert "schema_version" in refused.stderr
 

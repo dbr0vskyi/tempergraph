@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Rebuild the run statistics file from the rows published on the stats branch.
 
     python site/tools/run_stats.py SOURCE [--out PATH] [--commit HEX]
@@ -47,7 +46,7 @@ import re
 import sys
 import tempfile
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
@@ -120,7 +119,7 @@ def _parse_time(value: Any) -> datetime | None:
     except ValueError:
         return None
     if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
+        moment = moment.replace(tzinfo=UTC)
     return moment
 
 
@@ -244,8 +243,9 @@ def _read_row(row: dict[str, Any]) -> tuple[Segment | None, list[str]]:
                     ok = False
                 if not ok:
                     continue
-                steps.add(unit)
-                cell = (unit, kind)
+                step_name, kind_name = str(unit), str(kind)
+                steps.add(step_name)
+                cell = (step_name, kind_name)
                 if used is None:
                     counters.setdefault(cell, None)
                 else:
