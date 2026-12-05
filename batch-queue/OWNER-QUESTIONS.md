@@ -8,13 +8,15 @@ State on 2026-12-04, night: one question is open, Q31 (section A); it holds the 
 
 State on 2026-12-05: Q31 is answered, option (a) ("Yes, command first start can be waited"; D40 in the hand-over, "Decided 2026-12-04 and 2026-12-05"); `g2` is released. The 50 proposed labels of `independent_review` are approved and the operator runs the label script (D41). Six questions are open, Q32 to Q37 (section A); none holds a live run.
 
+State on 2026-12-05, later: one more question is open, Q38 (section A); it holds no run.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q38.
+- Ids are stable: a removed id is not reused. The next free id is Q39.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -58,6 +60,15 @@ A criterion whose result a deterministic check verifies is labelled by a person 
 ### Q37. Where do the P1 bugs #253, #165 and #308 go in the order?
 
 Their place in the current order of `NEXT-ORDER.md` (slot 1 or slot 2, and before or after what) is not decided.
+
+### Q38. Do threads with a `loop_dry_run` segment count for cause rates?
+
+The cause rate per version (`m5`, #395) counts real runs as PRO-B8 does, and PRO-B8 leaves out every thread that holds a segment run with `loop_dry_run`. On this machine that is 45 of 74 threads, 35 of them only because the workflow declared the dry run as its default at the time. A dry run changes what the loop files, not how the run's steps and gates behave.
+
+- a. Keep: such threads stay out of every count. One rule for promotion and for rates; the rates rest on 29 threads, and most of the history before the default changed is not counted.
+- b. Count them for rates only (the operator's recommendation): a thread with a `loop_dry_run` segment is counted for cause rates and stays out of the promotion check. The rates rest on 74 threads; two readings of "a real run" have to be stated and kept apart, and a thread whose dry run was a person's own trial is counted with the rest.
+
+Meanwhile: such threads stay out (a), and a rate is stated with the number of threads it rests on.
 
 ### Notes for the owner (no answer needed)
 
