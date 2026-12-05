@@ -60,18 +60,22 @@ def _trip_backs(root: Path, spec: WorkflowSpec, gate: str) -> dict[tuple[str, An
         thread = f"{spec.name}/{path.parent.name}"
         proceeded: Any = None
         blockers: dict[str, list[str]] = {}
+        judged: dict[str, Any] = {}  # per unit, the attempt of its latest `judgement` record
         for r in recs:
             unit, kind = str(r.get("unit") or ""), r.get("kind")
             if kind == "judgement":
                 blockers[unit] = [str(b) for b in r.get("blockers") or ()]
+                judged[unit] = r.get("attempt")
             elif kind == "gate" and unit == gate and r.get("token") in ("PROCEED", "NEXT"):
-                proceeded = r.get("attempt")
+                # the engine's `gate` record names no attempt: it closes the attempt its `judgement` record named
+                proceeded = r.get("attempt") if r.get("attempt") is not None else judged.get(unit)
             elif kind == "gate" and r.get("verdict") == "BACK" and r.get("token") == "BACK" and proceeded is not None:
                 target = str(r.get("route_target") or "")
                 target = flow.entry_unit(target) or target
                 if unit in order and target in order and order.index(unit) > at and order.index(target) <= at:
                     found[(thread, proceeded)] = {
-                        "unit": unit, "attempt": r.get("attempt"), "kind": "trip_back", "source": "fact",
+                        "unit": unit, "attempt": r.get("attempt") if r.get("attempt") is not None else judged.get(unit),
+                        "kind": "trip_back", "source": "fact",
                         "failed": sorted(set(blockers.get(unit, ())) & declared)}
     return found
 

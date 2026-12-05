@@ -176,6 +176,29 @@ def test_calibration_case_verbs_synopses_and_refusals(
     assert hash_tree(repo) == before
 
 
+def test_evals_draft_takes_a_thread_by_its_alias(repo: Path) -> None:  # ROP-AC18 (ROP-B20), AC 1
+    from tempergraph.durability import alias as aliases
+    from tempergraph.store.layout import state_root_path
+
+    from .test_calibration_case_intake import judged, run_two_visits
+
+    spec = run_two_visits(repo)
+    root = state_root_path(repo)
+    aliases.claim(root, "nick", "demo/T-1", lambda t: False)
+    cat = Catalog(specs={"demo": spec})
+    attempt = str(judged(repo)[0]["attempt"])
+    code, by_alias, err = cli(repo, None, "evals", "draft", "nick", "review", "--attempt", attempt, "--json",
+                              catalog=cat)
+    assert code == 0, err
+    code, by_thread, err = cli(repo, None, "evals", "draft", "demo/T-1", "review", "--attempt", attempt, "--json",
+                               catalog=cat)
+    assert code == 0 and by_thread == by_alias, err  # the same draft, written once
+    before = hash_tree(root)
+    code, _, err = cli(repo, None, "evals", "draft", "nobody", "review", "--attempt", attempt, catalog=cat)
+    assert code == ExitCode.USAGE and "names no thread" in err
+    assert hash_tree(root) == before
+
+
 def test_read_only_verbs_leave_the_root_unchanged(repo: Path) -> None:
     cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-3")
     before = hash_tree(repo / ".tempergraph")

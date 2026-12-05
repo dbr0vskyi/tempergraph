@@ -341,16 +341,14 @@ def _case_verbs(env: Any, a: argparse.Namespace) -> int:
     """`evals draft|add|reach` (ROP-B20): ids, paths and counts are printed, never text."""
     from pathlib import Path
 
-    from tempergraph.cli.main import _emit, _root, _spec
+    from tempergraph.cli.main import _emit, _one, _root, _spec
     from tempergraph.improve import calibration as cal
     from tempergraph.improve import intake
 
     try:
         if a.action == "draft":
-            thread = str(a.thread)
-            if "/" not in thread:
-                raise _usage("evals draft: the thread is <workflow>/<task id> or an alias")
-            doc = intake.draft(_root(env), _spec(env, thread.split("/", 1)[0]), thread, a.gate, a.attempt)
+            spec, thread = _one(env, str(a.thread))  # a thread id or its alias, as every thread verb takes it
+            doc = intake.draft(_root(env), spec, thread, a.gate, a.attempt)
             text = (f"draft {doc['draft_id']}: {doc['path']}; commit {doc['head_commit']}"
                     f"{' (dirty)' if doc.get('dirty') else ''}, {doc['workspace_files']} workspace files\n")
         else:

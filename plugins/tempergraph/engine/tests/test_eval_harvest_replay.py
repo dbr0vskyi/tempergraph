@@ -164,6 +164,27 @@ def test_a_trip_back_merges_into_a_label_candidate_of_its_attempt(tmp_path: Path
     assert (root / "ledger.jsonl").read_text() == ledger
 
 
+def test_a_trip_back_is_found_in_the_log_of_a_real_run(repo: Path) -> None:  # LIF-AC17, AC 2
+    from tempergraph.store.layout import state_root_path
+
+    from .test_calibration_case_intake import judged, run_two_visits
+    from .test_run import records
+
+    spec = run_two_visits(repo)  # the review gate sent the run back to the draft once, then proceeded
+    gates = [r for r in records(repo) if r["kind"] == "gate"]
+    assert gates and all(r["attempt"] is None for r in gates)  # the engine's gate record names no attempt
+    root = state_root_path(repo)
+    rows = hv.harvest(root, spec, "draft")
+    assert [(r["thread"], r["new"]) for r in rows] == [("demo/T-1", True)]
+    case = hv.read_candidate(Path(rows[0]["path"]))
+    assert case["origin"]["attempt"] == judged(repo, "draft")[0]["attempt"]  # the draft attempt that had proceeded
+    assert case["origin"]["trip_back"]["unit"] == "review"
+    assert case["origin"]["trip_back"]["attempt"] == judged(repo)[0]["attempt"]  # the review attempt that sent it back
+    assert case["labels"] == [] and Path(rows[0]["path"]).is_relative_to(root)
+    assert [r["new"] for r in hv.harvest(root, spec, "draft")] == [False]
+    assert hv.harvest(root, spec, "review") == []  # nothing went back past the last gate
+
+
 def test_replay_compares_with_the_recorded_score(tmp_path: Path) -> None:  # LIF-B7 to LIF-B16 replay
     pkg, root = tmp_path / "pkg", tmp_path / "state"
     spec = spec_at(pkg)
