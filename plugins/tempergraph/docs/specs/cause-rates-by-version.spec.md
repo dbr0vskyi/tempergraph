@@ -123,7 +123,7 @@ WHEN `improve rates --json` runs THE engine SHALL print one JSON document holdin
 
 ### CRV-B13 An unknown cluster is refused
 
-WHEN `improve rates` names a cluster that is not in the workflow's backlog, a twin that a listed cluster links in `twin_of` counting as listed, THE engine SHALL refuse it as `improve analyse` does ([CAN-B3](cause-analysis.spec.md)), before it reads a run log.
+WHEN `improve rates` names a cluster that is not in the workflow's backlog, a twin that a listed cluster links in `twin_of` counting as listed, THE engine SHALL refuse it as `improve analyse` does ([CAN-B3](cause-analysis.spec.md)), before it counts a run.
 
 - GIVEN an id that no cluster of the workflow has WHEN `improve rates` runs THEN it exits 2 with the message `improve analyse` gives for it and writes nothing
 - GIVEN the id that a listed cluster holds in `twin_of` WHEN `improve rates` runs THEN it prints the rows
