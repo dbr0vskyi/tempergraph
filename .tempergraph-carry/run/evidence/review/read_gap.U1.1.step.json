@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.1.step",
+  "view_chars": 7434,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        18
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.55,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The prompt requires the line to start with `Answered:` or `Not answered:`, but the finding starts with 'Answered in part.', so the prompt may need to say how to report a question that is only half answered."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

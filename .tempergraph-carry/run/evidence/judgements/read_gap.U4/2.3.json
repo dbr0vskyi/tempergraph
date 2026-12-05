@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 2,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Claims verified: checks.py:1929 `files = list(note.change_tests) if note is not None else [row.file]`; checks.py:1906 `file=(note.change_tests or [\"\"])[0]`; checks.py:2258-2261 fail/maybe; outcome.json:1628-1631 and 1774-1788; judges/code.md:7 'You cannot run git or tests' and :16; code.spec.md:11-39 has no flag or division behaviour. Left out: the send-back reason for U5 asks to name `_…",
+      "fix": "Add the U5 points: ctx.git.changed_paths / _traced (checks.py:2422-2424) is the diff-based test pick the code gate does not use, and no producer map exists (to be built from run-events.spec.md EVT-B8..B16 and durability-and-resume.spec.md). Correct 'judge reads only the evidence'."
+    }
+  ]
+}

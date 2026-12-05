@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U2.1.step",
+  "view_chars": 6752,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Procedure 1-2: read the row in the triage note, then the documents and code it names, narrowly",
+      "status": "followed",
+      "turns": [
+        1,
+        3,
+        5,
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "item": "Procedure 5: start with 'Not answered:' when only a name, comment or reasoning supports an answer",
+      "status": "followed",
+      "turns": [
+        10
+      ]
+    },
+    {
+      "item": "Procedure 6: end with 'Reach:' for code the row does not name",
+      "status": "unclear",
+      "turns": [
+        10
+      ]
+    },
+    {
+      "item": "Procedure 3: web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Limits: read only, no writes, no commands, stay in the working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9
+      ]
+    },
+    {
+      "item": "Hand over: one-line gap_finding of at most 2,400 characters ending with an ARTIFACT line",
+      "status": "unclear",
+      "turns": [
+        10
+      ]
+    },
+    {
+      "item": "Judged: findings name each file with line ranges",
+      "status": "followed",
+      "turns": [
+        10
+      ]
+    }
+  ],
+  "none_found": true
+}

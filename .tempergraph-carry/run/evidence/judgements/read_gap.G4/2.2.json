@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: G4 claims verified: checks.py:1929 'files = list(note.change_tests) if note is not None else [row.file]'; specfmt.py:1044 skipped = all naming lines marked; checks.py:2423 'dict.fromkeys([*ctx.git.changed_paths, *named])'. The producer map stops at EVT-B13, but run-events.spec.md:101 (B14 finding_recorded, outcome), :107 (B15 council_tally, contest, workspace, grant, ruling, stop_request…",
+      "fix": "Add the kinds from EVT-B14 to B29 and the exit.json/aliases.json files, each with its producer ('the engine'/'the writer'), or state that no per-kind module is named in these specs."
+    }
+  ]
+}

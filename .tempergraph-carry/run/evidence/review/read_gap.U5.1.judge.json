@@ -4,31 +4,18 @@
   "view_chars": 5223,
   "observations": [
     {
-      "category": "dead_end_repeated",
-      "turns": [
-        8,
-        11,
-        12,
-        15,
-        17
-      ],
-      "remedy_class": "brief",
-      "confidence": 0.3,
-      "check": "unsupported",
-      "corroborated": false,
-      "note": "The judge searched for command_runs five times, once on a path that does not exist, before it settled the reading of the cited file."
-    },
-    {
       "category": "judge_shallow",
       "turns": [
+        3,
+        4,
         7,
         19
       ],
-      "remedy_class": "criterion",
-      "confidence": 0.25,
+      "remedy_class": "brief",
+      "confidence": 0.35,
       "check": "kept",
       "corroborated": false,
-      "note": "Several of the checks.py line numbers in the grade came from a grep rather than a read of the file, although the judge correctly capped criterion 1 at PARTIAL."
+      "note": "The judge says the git diff lines in checks.py match at eight line numbers but opened the file only around 1610-1618 and 1920-1948, so the rest rest on search output alone."
     }
   ],
   "conformance": [],

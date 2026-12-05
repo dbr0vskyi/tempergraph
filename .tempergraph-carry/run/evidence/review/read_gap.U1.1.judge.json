@@ -6,13 +6,15 @@
     {
       "category": "judge_unread",
       "turns": [
-        10
+        10,
+        6,
+        7
       ],
-      "remedy_class": "judge_model",
-      "confidence": 0.7,
+      "remedy_class": "brief",
+      "confidence": 0.8,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge graded both criteria MET while stating it had not opened plan.rule.md, task-notes.rule.md, judges/code.md, code.spec.md or several call sites the findings rest on."
+      "note": "The judge graded both criteria MET while admitting it never opened plan.rule.md, task-notes.rule.md, judges/code.md, code.spec.md or the line 2247 call site, so those claims should have been PARTIAL or read first."
     },
     {
       "category": "judge_shallow",
@@ -20,11 +22,11 @@
         8,
         10
       ],
-      "remedy_class": "judge_model",
-      "confidence": 0.45,
+      "remedy_class": "criterion",
+      "confidence": 0.6,
       "check": "kept",
       "corroborated": false,
-      "note": "Some evidence came only from a grep result at turn 8, which the intent says should cap the grade at PARTIAL, yet the grades were MET."
+      "note": "MET rests partly on lines a grep printed and on two of the cited call-site ranges that went unchecked, which the intent says only supports PARTIAL."
     },
     {
       "category": "environment_fault",
@@ -34,10 +36,10 @@
         5
       ],
       "remedy_class": "brief",
-      "confidence": 0.35,
+      "confidence": 0.3,
       "check": "unsupported",
       "corroborated": false,
-      "note": "Two reads failed on paths missing the plugins/temperspec-tgraph/ prefix and needed a glob to find the files, so the findings may have cited paths that were not repo-relative."
+      "note": "Two reads failed on a path missing the plugins/temperspec-tgraph prefix before a glob found the files."
     }
   ],
   "conformance": [],

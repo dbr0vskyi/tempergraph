@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 2,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Claims about checks.py hold (1906 'file=(note.change_tests or [\"\"])[0]'; 1929 'files = list(note.change_tests) if note is not None else [row.file]'; 2422-2423 diff + changed_paths). But U8 is left 'Not answered' while check-contract-and-command-runs.spec.md:36 (CHK-B10) states ctx.git is GitFacts with changed_paths only (no diff text) and gives the check read_text and run(cmd, at_base) —…",
+      "fix": "Answer U8 from CHK-B10 (check-contract-and-command-runs.spec.md:36): engine gives changed_paths and run/read_text, no engine change needed; read durability-and-resume for the producer map."
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Most claims check out. The task file lists the five hashes at `batch-queue/tasks/h1-tests-through-the-real-path.md:13-17` (e.g. line 13 `adc0aef0` | `i304`). `HAND-CHANGES.md` lines 59, 93, 106, 118 and 127 record them as `landing fix`. The evidence file's line 227 reads \"`Before` is the parent of the fix on the trunk\". The pairs L14 `707400ef`/`9b0d0655`, L38 `171022b2`/`e67157c4`, L44 …",
+      "fix": "State `d4f81d3b` as the Before of `87c8cdeb` (L56, line 295). Say that `718eb551` is the next fix, whose Before is `87c8cdeb` (L55, line 292)."
+    }
+  ]
+}

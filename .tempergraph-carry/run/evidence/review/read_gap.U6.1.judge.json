@@ -10,10 +10,10 @@
         12
       ],
       "remedy_class": "judge_model",
-      "confidence": 0.55,
+      "confidence": 0.6,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge graded both criteria MET and said it opened the ledger lines, but it only saw HAND-CHANGES.md lines 59, 93, 106, 118 and 127 as search output and never read that file, so those claims should have been PARTIAL."
+      "note": "The judge graded MET on ledger lines in HAND-CHANGES.md that it only saw as Grep output and never opened with read, then reported having opened them."
     }
   ],
   "conformance": [],

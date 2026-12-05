@@ -13,12 +13,78 @@
         18
       ],
       "remedy_class": "prompt",
-      "confidence": 0.5,
+      "confidence": 0.4,
       "check": "unsupported",
       "corroborated": false,
-      "note": "After turn 12 had already searched the same ids, turns 15 and 18 repeated near-identical greps for ts-code-tests/ts-code-proof and returned nothing, so the step could suggest stopping once an id search comes back empty."
+      "note": "Four near-identical greps for ts-code-tests/ts-code-proof, two of which came back empty, were run after turn 12 had already searched the same ids, instead of stopping and reporting the blueprint declaration as not found."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        3,
+        8,
+        10,
+        11
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "kept",
+      "corroborated": false,
+      "note": "A 10k-character grep and three reads of checks.py (13k, 6k, 5k characters) pulled in more than the row needed, although the prompt asks for narrow line-range reads."
     }
   ],
-  "conformance": [],
+  "conformance": [
+    {
+      "item": "Procedure step 1: read the row in the triage note first",
+      "status": "followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "Procedure steps 2 and 7: read narrowly, search for ids first, stop once the row is answered",
+      "status": "followed",
+      "turns": [
+        3,
+        7,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "item": "Procedure step 3: use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Limits: read only, no file written, no command run, inside the working directory",
+      "status": "followed",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "Procedure step 5: start the line with Answered: or Not answered:",
+      "status": "unclear",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "Procedure step 6: end with Reach: files and directions",
+      "status": "unclear",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding of at most 2,400 characters ending in ARTIFACT gap_finding",
+      "status": "unclear",
+      "turns": [
+        19
+      ]
+    }
+  ],
   "none_found": false
 }

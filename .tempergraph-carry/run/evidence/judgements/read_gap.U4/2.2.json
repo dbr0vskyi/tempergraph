@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: The U4 and diff-versus-note claims hold: checks.py:1906 `file=(note.change_tests or [\"\"])[0]`, 1929 `files = list(note.change_tests) if note is not None else [row.file]`, 2422-2423 `git diff --name-only --no-renames {own}` plus `ctx.git.changed_paths`; judges/code.md:7 and 16 as cited. The EVT-B8..B16 lines are as cited, and durability-and-resume.spec.md has no kind list (grep for run_st…",
+      "fix": "Read the engine writers (e.g. engine/src/tempergraph/improve/lost.py:99 and the run-log writer) and name the producer per kind that bears on the request, or state that no map exists. Correct the _is_test reach claim."
+    }
+  ]
+}

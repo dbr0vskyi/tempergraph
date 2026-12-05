@@ -5,7 +5,7 @@
   "observations": [],
   "conformance": [
     {
-      "item": "Read-only: no file written, no command run",
+      "item": "Read-only limits (no write, no command, inside working directory)",
       "status": "followed",
       "turns": [
         1,
@@ -22,37 +22,26 @@
       ]
     },
     {
-      "item": "Stay inside the working directory",
-      "status": "followed",
-      "turns": [
-        1,
-        5,
-        12,
-        15
-      ]
-    },
-    {
-      "item": "Start with Answered:/Not answered: and say what was searched",
+      "item": "Start with Answered:/Not answered: per open-question rule",
       "status": "followed",
       "turns": [
         18
       ]
     },
     {
-      "item": "Each claim names its file and lines or ids",
+      "item": "Name each file with line ranges or ids",
       "status": "followed",
       "turns": [
-        7,
         18
       ]
     },
     {
-      "item": "Use the web only for cited public sources",
+      "item": "Use web only for research-needed gaps or Route: source",
       "status": "not_applicable",
       "turns": []
     },
     {
-      "item": "End with Reach: for files the row does not name",
+      "item": "End with Reach: clause for related code",
       "status": "unclear",
       "turns": [
         18
@@ -63,6 +52,16 @@
       "status": "unclear",
       "turns": [
         18
+      ]
+    },
+    {
+      "item": "Read narrowly: search ids first, then line ranges",
+      "status": "followed",
+      "turns": [
+        4,
+        7,
+        11,
+        16
       ]
     }
   ],

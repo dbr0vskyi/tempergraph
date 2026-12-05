@@ -52,3 +52,102 @@
 {"ts": "2026-12-05T09:57:44.562Z", "kind": "review_done", "session_key": "read_gap.U5.3.judge", "observations": [{"category": "judge_unread", "turns": [4, 6, 7, 10, 12, 14], "remedy_class": "brief", "confidence": 0.65, "check": "unsupported", "corroborated": false}], "kept": 0, "none_found": false, "cost_usd": 0.032052, "reported": true}
 {"ts": "2026-12-05T09:57:51.654Z", "kind": "review_session", "session_key": "review.read_gap.U4.1.judge.1", "reviewed": "read_gap.U4.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
 {"ts": "2026-12-05T09:57:51.656Z", "kind": "review_done", "session_key": "read_gap.U4.1.judge", "observations": [{"category": "judge_shallow", "turns": [2, 3, 4, 9, 11], "remedy_class": "brief", "confidence": 0.4, "check": "kept", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.02397, "reported": true}
+{"ts": "2026-12-05T09:57:54.748Z", "kind": "review_session", "session_key": "review.read_gap.U3.1.judge.1", "reviewed": "read_gap.U3.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:57:54.750Z", "kind": "review_done", "session_key": "read_gap.U3.1.judge", "observations": [{"category": "judge_unread", "turns": [9, 10], "remedy_class": "brief", "confidence": 0.8, "check": "unsupported", "corroborated": false}, {"category": "judge_shallow", "turns": [5, 10], "remedy_class": "judge_model", "confidence": 0.5, "check": "kept", "corroborated": false}, {"category": "environment_fault", "turns": [2, 3, 4], "remedy_class": "brief", "confidence": 0.3, "check": "unsupported", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.028922, "reported": true}
+{"ts": "2026-12-05T09:58:01.216Z", "kind": "review_session", "session_key": "review.read_gap.U5.3.retry.1", "reviewed": "read_gap.U5.3.retry", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:01.217Z", "kind": "review_done", "session_key": "read_gap.U5.3.retry", "observations": [{"category": "instruction_ignored", "turns": [2, 3, 4], "remedy_class": "prompt", "confidence": 0.55, "check": "kept", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.036956, "reported": true}
+{"ts": "2026-12-05T09:58:07.337Z", "kind": "review_session", "session_key": "review.read_gap.U4.1.step.1", "reviewed": "read_gap.U4.1.step", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:07.339Z", "kind": "review_done", "session_key": "read_gap.U4.1.step", "observations": [{"category": "dead_end_repeated", "turns": [12, 15, 16, 17, 18], "remedy_class": "prompt", "confidence": 0.4, "check": "unsupported", "corroborated": false}, {"category": "context_bloat", "turns": [3, 8, 10, 11], "remedy_class": "prompt", "confidence": 0.25, "check": "kept", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.034644, "reported": true}
+{"ts": "2026-12-05T09:58:07.758Z", "kind": "review_session", "session_key": "review.read_gap.U1.1.step.1", "reviewed": "read_gap.U1.1.step", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:07.759Z", "kind": "review_done", "session_key": "read_gap.U1.1.step", "observations": [{"category": "instruction_ignored", "turns": [18], "remedy_class": "prompt", "confidence": 0.55, "check": "kept", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.02939, "reported": true}
+{"ts": "2026-12-05T09:58:17.845Z", "kind": "review_session", "session_key": "review.read_gap.U5.2.judge.1", "reviewed": "read_gap.U5.2.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:17.846Z", "kind": "review_done", "session_key": "read_gap.U5.2.judge", "observations": [{"category": "judge_unread", "turns": [4, 6, 7, 9, 12], "remedy_class": "brief", "confidence": 0.65, "check": "unsupported", "corroborated": false}], "kept": 0, "none_found": false, "cost_usd": 0.025752, "reported": true}
+{"ts": "2026-12-05T09:58:20.418Z", "kind": "review_session", "session_key": "review.read_gap.U3.1.step.1", "reviewed": "read_gap.U3.1.step", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:20.419Z", "kind": "review_done", "session_key": "read_gap.U3.1.step", "observations": [], "kept": 0, "none_found": true, "cost_usd": 0.02477, "reported": true}
+{"ts": "2026-12-05T09:58:24.502Z", "kind": "review_session", "session_key": "review.read_gap.U5.1.step.1", "reviewed": "read_gap.U5.1.step", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:24.503Z", "kind": "review_done", "session_key": "read_gap.U5.1.step", "observations": [{"category": "tool_thrash", "turns": [3, 4, 5, 7, 10, 15], "remedy_class": "prompt", "confidence": 0.25, "check": "unsupported", "corroborated": false}], "kept": 0, "none_found": false, "cost_usd": 0.032346, "reported": true}
+{"ts": "2026-12-05T09:58:29.328Z", "kind": "review_session", "session_key": "review.read_gap.U5.2.retry.1", "reviewed": "read_gap.U5.2.retry", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:29.329Z", "kind": "review_done", "session_key": "read_gap.U5.2.retry", "observations": [], "kept": 0, "none_found": true, "cost_usd": 0.028882, "reported": true}
+{"ts": "2026-12-05T09:58:31.498Z", "kind": "review_session", "session_key": "review.read_gap.U2.1.step.1", "reviewed": "read_gap.U2.1.step", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:31.498Z", "kind": "review_done", "session_key": "read_gap.U2.1.step", "observations": [], "kept": 0, "none_found": true, "cost_usd": 0.02452, "reported": true}
+{"ts": "2026-12-05T09:58:37.467Z", "kind": "review_session", "session_key": "review.read_gap.U6.1.step.1", "reviewed": "read_gap.U6.1.step", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:37.468Z", "kind": "review_done", "session_key": "read_gap.U6.1.step", "observations": [], "kept": 0, "none_found": true, "cost_usd": 0.02904, "reported": true}
+{"ts": "2026-12-05T09:58:44.634Z", "kind": "review_session", "session_key": "review.read_gap.U5.1.judge.1", "reviewed": "read_gap.U5.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:44.637Z", "kind": "review_done", "session_key": "read_gap.U5.1.judge", "observations": [{"category": "judge_shallow", "turns": [3, 4, 7, 19], "remedy_class": "brief", "confidence": 0.35, "check": "kept", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.02737, "reported": true}
+{"ts": "2026-12-05T09:58:45.240Z", "kind": "review_session", "session_key": "review.read_gap.G4.1.judge.1", "reviewed": "read_gap.G4.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:45.242Z", "kind": "review_done", "session_key": "read_gap.G4.1.judge", "observations": [{"category": "judge_unread", "turns": [16], "remedy_class": "judge_model", "confidence": 0.65, "check": "unsupported", "corroborated": false}, {"category": "judge_shallow", "turns": [13, 14, 16], "remedy_class": "judge_model", "confidence": 0.4, "check": "kept", "corroborated": false}, {"category": "environment_fault", "turns": [3, 4, 7, 8], "remedy_class": "brief", "confidence": 0.3, "check": "unsupported", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.027884, "reported": true}
+{"ts": "2026-12-05T09:58:54.849Z", "kind": "review_session", "session_key": "review.read_gap.U2.1.judge.1", "reviewed": "read_gap.U2.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:54.851Z", "kind": "review_done", "session_key": "read_gap.U2.1.judge", "observations": [{"category": "judge_unread", "turns": [12, 14], "remedy_class": "brief", "confidence": 0.4, "check": "unsupported", "corroborated": false}, {"category": "dead_end_repeated", "turns": [4, 5, 9, 11], "remedy_class": "brief", "confidence": 0.25, "check": "unsupported", "corroborated": false}], "kept": 0, "none_found": false, "cost_usd": 0.029762, "reported": true}
+{"ts": "2026-12-05T09:58:59.075Z", "kind": "review_session", "session_key": "review.read_gap.G6.1.judge.1", "reviewed": "read_gap.G6.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:58:59.077Z", "kind": "review_done", "session_key": "read_gap.G6.1.judge", "observations": [{"category": "judge_unread", "turns": [6, 7, 8, 10], "remedy_class": "brief", "confidence": 0.65, "check": "unsupported", "corroborated": false}, {"category": "judge_shallow", "turns": [10], "remedy_class": "judge_model", "confidence": 0.45, "check": "kept", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.02422, "reported": true}
+{"ts": "2026-12-05T09:58:59.078Z", "kind": "review_skipped", "session_key": "read_gap.G5.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.080Z", "kind": "review_skipped", "session_key": "read_gap.G6.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.085Z", "kind": "review_skipped", "session_key": "read_gap.G5.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.086Z", "kind": "review_skipped", "session_key": "read_gap.G4.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.087Z", "kind": "review_skipped", "session_key": "read_gap.G3.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.093Z", "kind": "review_skipped", "session_key": "read_gap.G1.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.094Z", "kind": "review_skipped", "session_key": "read_gap.G2.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.101Z", "kind": "review_skipped", "session_key": "read_gap.G3.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.102Z", "kind": "review_skipped", "session_key": "read_gap.G2.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.103Z", "kind": "review_skipped", "session_key": "read_gap.G1.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.108Z", "kind": "review_skipped", "session_key": "triage.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.109Z", "kind": "review_skipped", "session_key": "triage.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:58:59.684Z", "kind": "artifact_review_skipped", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.009Z", "kind": "review_session", "session_key": "review.read_gap.U6.1.judge.1", "reviewed": "read_gap.U6.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:59:00.010Z", "kind": "review_done", "session_key": "read_gap.U6.1.judge", "observations": [{"category": "judge_unread", "turns": [5, 12], "remedy_class": "judge_model", "confidence": 0.6, "check": "unsupported", "corroborated": false}], "kept": 0, "none_found": false, "cost_usd": 0.02551, "reported": true}
+{"ts": "2026-12-05T09:59:00.012Z", "kind": "review_skipped", "session_key": "read_gap.U4.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.020Z", "kind": "review_skipped", "session_key": "read_gap.U4.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.026Z", "kind": "review_skipped", "session_key": "read_gap.U5.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.032Z", "kind": "review_skipped", "session_key": "read_gap.U6.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.035Z", "kind": "review_skipped", "session_key": "read_gap.U2.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.039Z", "kind": "review_skipped", "session_key": "read_gap.U1.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.045Z", "kind": "review_skipped", "session_key": "read_gap.U3.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.046Z", "kind": "review_skipped", "session_key": "read_gap.U1.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.051Z", "kind": "review_skipped", "session_key": "read_gap.U3.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.053Z", "kind": "review_skipped", "session_key": "read_gap.U2.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.055Z", "kind": "review_skipped", "session_key": "read_gap.G4.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.056Z", "kind": "review_skipped", "session_key": "read_gap.G6.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.057Z", "kind": "review_skipped", "session_key": "read_gap.G5.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.059Z", "kind": "review_skipped", "session_key": "read_gap.G6.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.060Z", "kind": "review_skipped", "session_key": "read_gap.G5.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.062Z", "kind": "review_skipped", "session_key": "read_gap.G4.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.065Z", "kind": "review_skipped", "session_key": "read_gap.G3.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.066Z", "kind": "review_skipped", "session_key": "read_gap.G1.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.067Z", "kind": "review_skipped", "session_key": "read_gap.G2.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.070Z", "kind": "review_skipped", "session_key": "read_gap.G3.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.072Z", "kind": "review_skipped", "session_key": "read_gap.G2.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.073Z", "kind": "review_skipped", "session_key": "read_gap.G1.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.075Z", "kind": "review_skipped", "session_key": "triage.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.078Z", "kind": "review_skipped", "session_key": "triage.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.570Z", "kind": "artifact_review_skipped", "reason": "budget"}
+{"ts": "2026-12-05T09:59:00.763Z", "kind": "loop_result", "count": 2, "op": "recorded", "reason": "no_failing_thing", "fingerprint": "a3fa610ad80a3aae"}
+{"ts": "2026-12-05T09:59:00.765Z", "kind": "loop_summary", "thread": "temperspec/h1", "recorded": 10, "filed": 0, "top": [{"category": "instruction_ignored", "unit": "read_gap", "confidence": 0.6}, {"category": "judge_shallow", "unit": "read_gap", "confidence": 0.6}, {"category": "instruction_ignored", "unit": "read_gap", "confidence": 0.55}], "review_failed": {}, "capped": 0, "held_back": {"no_failing_thing": 1}, "sent": [], "waiting": 0, "withheld": 0, "issue_cap": "none", "filing": "file", "filing_source": "default"}
+{"ts": "2026-12-05T09:59:01.977Z", "kind": "loop_result", "runs": 30, "requests": 29, "machines": 1, "op": "recorded", "reason": "no_failing_thing", "fingerprint": "b670437cbaa2d1d0"}
+{"ts": "2026-12-05T09:59:01.977Z", "kind": "loop_result", "runs": 43, "requests": 42, "machines": 1, "threads_with": 43, "threads_final": 74, "share": 0.58, "op": "recorded", "reason": "base_rate", "fingerprint": "ac373200fbfac9be"}
+{"ts": "2026-12-05T09:59:01.983Z", "kind": "loop_result", "runs": 31, "requests": 30, "machines": 2, "repeat_class": "avoidable", "signals": {"judge_unread": 1, "paused": 1, "unchanged": 1}, "op": "comment_capped", "number": 382, "repo": "dbr0vskyi/tempergraph", "fingerprint": "4dd94bd1090e8496"}
+{"ts": "2026-12-05T09:59:01.983Z", "kind": "loop_result", "runs": 7, "requests": 7, "machines": 1, "repeat_class": "avoidable", "signals": {"unchanged": 1}, "op": "muted", "url": "https://github.com/dbr0vskyi/tempergraph/issues/405", "fingerprint": "1e7bec7f94cde5bf"}
+{"ts": "2026-12-05T09:59:01.985Z", "kind": "loop_summary", "thread": "temperspec/h1", "recorded": 10, "filed": 0, "top": [{"category": "instruction_ignored", "unit": "read_gap", "confidence": 0.6}, {"category": "judge_shallow", "unit": "read_gap", "confidence": 0.6}, {"category": "instruction_ignored", "unit": "read_gap", "confidence": 0.55}], "review_failed": {}, "capped": 0, "held_back": {"no_failing_thing": 1, "base_rate": 1}, "sent": [], "waiting": 0, "withheld": 2, "issue_cap": "none", "filing": "file", "filing_source": "default"}
+{"ts": "2026-12-05T09:59:09.351Z", "kind": "review_session", "session_key": "review.read_gap.U1.1.judge.1", "reviewed": "read_gap.U1.1.judge", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
+{"ts": "2026-12-05T09:59:09.352Z", "kind": "review_done", "session_key": "read_gap.U1.1.judge", "observations": [{"category": "judge_unread", "turns": [10, 6, 7], "remedy_class": "brief", "confidence": 0.8, "check": "unsupported", "corroborated": false}, {"category": "judge_shallow", "turns": [8, 10], "remedy_class": "criterion", "confidence": 0.6, "check": "kept", "corroborated": false}, {"category": "environment_fault", "turns": [2, 3, 5], "remedy_class": "brief", "confidence": 0.3, "check": "unsupported", "corroborated": false}], "kept": 1, "none_found": false, "cost_usd": 0.026236, "reported": true}
+{"ts": "2026-12-05T09:59:09.355Z", "kind": "review_skipped", "session_key": "read_gap.U3.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.356Z", "kind": "review_skipped", "session_key": "read_gap.U1.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.358Z", "kind": "review_skipped", "session_key": "read_gap.U3.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.360Z", "kind": "review_skipped", "session_key": "read_gap.U2.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.363Z", "kind": "review_skipped", "session_key": "read_gap.G4.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.364Z", "kind": "review_skipped", "session_key": "read_gap.G6.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.367Z", "kind": "review_skipped", "session_key": "read_gap.G5.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.369Z", "kind": "review_skipped", "session_key": "read_gap.G6.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.370Z", "kind": "review_skipped", "session_key": "read_gap.G5.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.372Z", "kind": "review_skipped", "session_key": "read_gap.G4.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.374Z", "kind": "review_skipped", "session_key": "read_gap.G3.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.375Z", "kind": "review_skipped", "session_key": "read_gap.G1.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.378Z", "kind": "review_skipped", "session_key": "read_gap.G2.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.379Z", "kind": "review_skipped", "session_key": "read_gap.G3.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.382Z", "kind": "review_skipped", "session_key": "read_gap.G2.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.384Z", "kind": "review_skipped", "session_key": "read_gap.G1.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.386Z", "kind": "review_skipped", "session_key": "triage.1.judge", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.387Z", "kind": "review_skipped", "session_key": "triage.1.step", "reason": "budget"}
+{"ts": "2026-12-05T09:59:09.922Z", "kind": "artifact_review_skipped", "reason": "budget"}
+{"ts": "2026-12-05T09:59:10.145Z", "kind": "loop_result", "op": "recorded", "reason": "designed", "fingerprint": "7fee97b207f37bad"}
+{"ts": "2026-12-05T09:59:10.145Z", "kind": "loop_result", "count": 2, "op": "recorded", "reason": "no_failing_thing", "fingerprint": "a3fa610ad80a3aae"}
+{"ts": "2026-12-05T09:59:10.149Z", "kind": "loop_summary", "thread": "temperspec/h1", "recorded": 10, "filed": 0, "top": [{"category": "instruction_ignored", "unit": "read_gap", "confidence": 0.6}, {"category": "judge_shallow", "unit": "read_gap", "confidence": 0.6}, {"category": "judge_shallow", "unit": "read_gap", "confidence": 0.6}], "review_failed": {}, "capped": 0, "held_back": {"designed": 1, "no_failing_thing": 1}, "sent": [], "waiting": 0, "withheld": 0, "issue_cap": "none", "filing": "file", "filing_source": "default"}

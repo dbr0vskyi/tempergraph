@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Test-selection half verified in checks.py: 1906 `file=(note.change_tests or [\"\"])[0]`, 1929 `files = list(note.change_tests) if note is not None else [row.file]`, 2422-2423 `git diff --name-only --no-renames {own}` + `ctx.git.changed_paths`, 2480 `_traced(ctx, specs, _walk(ctx))`. The claim that changed_paths is used 'not for picking tests' is loose: _traced uses it at 2423 to pick test …",
+      "fix": "Read the rest of durability-and-resume.spec.md and the engine code that writes the kinds, then name each kind with its producing module, or widen the map search."
+    }
+  ]
+}

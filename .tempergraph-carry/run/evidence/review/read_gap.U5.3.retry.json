@@ -11,56 +11,46 @@
         4
       ],
       "remedy_class": "prompt",
-      "confidence": 0.6,
+      "confidence": 0.55,
       "check": "kept",
       "corroborated": false,
-      "note": "The retry was told the earlier finding cited the wrong checks.py and that the workflow checks.py ranges were never opened, but it only ran two Greps and never read those line ranges before restating the finding."
-    },
-    {
-      "category": "wasted_turns",
-      "turns": [
-        4
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.4,
-      "check": "unsupported",
-      "corroborated": false,
-      "note": "The final reply opens with commentary about the previous attempt's path mistake instead of the finding, which the document-writing session does not need."
+      "note": "The session fixed a path-citation error by grepping twice and never opened any file, so its line-range claims about _proof, judges/code.md, the triage note and the task file are carried over from the rejected attempt rather than read in this session."
     }
   ],
   "conformance": [
     {
-      "item": "Procedure step 2: read narrowly, then read the line ranges you need",
+      "item": "Procedure steps 1-2: read the triage row and the code narrowly",
       "status": "not_followed",
+      "turns": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Limits: read-only, no commands, stay in the working directory",
+      "status": "followed",
       "turns": [
         2,
         3
       ]
     },
     {
-      "item": "Procedure step 5: start with Answered or Not answered and what you searched",
+      "item": "Open question U5 answered as Answered/Not answered with files and lines",
       "status": "followed",
       "turns": [
         4
       ]
     },
     {
-      "item": "Procedure step 6: end with Reach and files with direction",
+      "item": "Retry fix: name each checks.py by its full path",
       "status": "unclear",
       "turns": [
         4
       ]
     },
     {
-      "item": "Limits: only read, stay in working directory, no commands",
-      "status": "followed",
-      "turns": [
-        2,
-        3
-      ]
-    },
-    {
-      "item": "Hand over: gap_finding on one line, ending with ARTIFACT gap_finding",
+      "item": "Hand over: end with ARTIFACT gap_finding line",
       "status": "followed",
       "turns": [
         4

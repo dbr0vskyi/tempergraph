@@ -6,16 +6,17 @@
     {
       "category": "judge_unread",
       "turns": [
+        4,
         6,
         7,
         9,
         12
       ],
       "remedy_class": "brief",
-      "confidence": 0.55,
+      "confidence": 0.65,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge located checks.py by glob and grep but never read it, then judged the findings' checks.py line citations wrong from search output alone, so it should have opened that file at the cited lines and set unread true."
+      "note": "The judge graded both criteria PARTIAL and called the checks.py line numbers wrong using only Grep and Glob output, never opening checks.py at the cited lines, which its own brief requires before grading."
     }
   ],
   "conformance": [],

@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G4.1.judge",
+  "view_chars": 5327,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        16
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.65,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while admitting it never opened checks.py line 2262, lines 2406-2430 or test_temperspec.py:991, which it could have opened and should have graded PARTIAL with unread set."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        13,
+        14,
+        16
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Some of the MET evidence appears to rest on lines printed by Grep rather than on a reading of the file around them, which the intent says caps the grade at PARTIAL."
+    },
+    {
+      "category": "environment_fault",
+      "turns": [
+        3,
+        4,
+        7,
+        8
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The paths the triage note and findings use for checks.py and specfmt.py do not exist from the worktree root, so the judge spent four turns finding them under plugins/temperspec-tgraph/."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

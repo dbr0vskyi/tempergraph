@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U3.1.judge",
+  "view_chars": 4987,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        9,
+        10
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.8,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while admitting it did not open the calibration cases or the other files the findings name, and used a grep at turn 9 as evidence, which the intent says caps the grade at PARTIAL."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        5,
+        10
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The verdict quotes checks.py lines 1936 and 1938-1941 although the read at turn 5 returned only 3819 characters, so the cited line numbers may not come from the file as read."
+    },
+    {
+      "category": "environment_fault",
+      "turns": [
+        2,
+        3,
+        4
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge guessed workflow/temperspec paths that do not exist in the worktree and needed a glob to find the files under plugins/temperspec-tgraph."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
