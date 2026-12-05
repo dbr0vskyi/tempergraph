@@ -43,9 +43,13 @@ def test_ltg_ac8_the_preview_reads_is_long_and_the_turn_reads_is_short(base_repo
     heavy = ctx._recorded_heavy(cmd, 100.0)  # type: ignore[arg-type]
     assert heavy == (90.0,)
     assert ctx._long(cmd, 100.0) is True  # type: ignore[arg-type]
-    other = ctx.resolve("sleep 8")  # no record: the preview leaves nothing, the turn is taken
+    other = ctx.resolve("sleep 8")  # no record, no declaration: not long, not heavy
     assert ctx._recorded_heavy(other, 100.0) is None  # type: ignore[arg-type]
-    assert ctx._long(other, 100.0) is True  # type: ignore[arg-type]
+    assert ctx._long(other, 100.0) is False  # type: ignore[arg-type]
+    (repo / "tempergraph.commands.json").write_text('{"schema_version": 1, "long_commands": ["sleep 8"]}')
+    assert ctx._long(other, 100.0) is True  # type: ignore[arg-type]  # declared: long for the turn
+    assert ctx._recorded_heavy(other, 100.0) is None  # type: ignore[arg-type]  # not heavy for the preview
+    assert ctx._long(cmd, 100.0) is True  # type: ignore[arg-type]  # recorded long stays long
     ctx.turn_home = None  # a context with no turn takes none
     assert ctx._long(other, 100.0) is False  # type: ignore[arg-type]
     ctx.cleanup()

@@ -8,5 +8,10 @@
     "ruff format --check",
     "mypy",
     "claude plugin test"
+  ],
+  "long_commands": [
+    "pytest",
+    "python -m pytest",
+    "python3 -m pytest"
   ]
 }

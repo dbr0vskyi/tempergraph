@@ -51,6 +51,24 @@ def repository_commands(workdir: Path) -> list[str]:
     return list(dict.fromkeys(out))[:REPO_COMMANDS_MAX]
 
 
+def long_commands(workdir: Path) -> list[str]:
+    """TRN-B27: the command prefixes a repository lists under `long_commands` in `tempergraph.commands.json` at its
+    root (list form only). It adds nothing to the allow-list; an entry that is not plain words is dropped."""
+    try:
+        doc = json.loads((workdir / REPO_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    got = doc.get("long_commands") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    items = got if isinstance(got, list) else []
+    out = [" ".join(c.split()) for c in items if isinstance(c, str) and _plain(c)]
+    return list(dict.fromkeys(out))[:REPO_COMMANDS_MAX]
+
+
+def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
+    """TRN-B27: whether a prefix is whole words at the start of the command's words."""
+    return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)
+
+
 def expand(commands: Sequence[str], workdir: Path) -> tuple[str, ...]:
     """A step's commands with `@repository` replaced by what the repository declares."""
     out: list[str] = []

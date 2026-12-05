@@ -1,6 +1,7 @@
 """A check's long command and a run alone take the machine's turn (TRN-B1, TRN-B2, TRN-B7, TRN-B8, TRN-B16)."""
 from __future__ import annotations
 
+import json
 import os
 import time
 from pathlib import Path
@@ -58,6 +59,12 @@ def _long_store(tmp_path: Path, argv: tuple[str, ...] = ("sleep", "0.2"), second
     store = tmp_path / "runs.jsonl"
     _record(store, argv, seconds)
     return store
+
+
+def _declare(repo: Path, prefix: str = "sleep") -> None:
+    """The repository declares `prefix` long (TRN-B27)."""
+    (repo / "tempergraph.commands.json").write_text(
+        json.dumps({"schema_version": 1, "long_commands": [prefix]}), encoding="utf-8")
 
 
 def _turn_free(home: Path) -> bool:
@@ -135,6 +142,7 @@ def test_trn_ac1_a_command_with_no_record_waits_while_another_run_holds_the_turn
         base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
     # TRN-AC1 (TRN-B2, TRN-B25), AC 2
     repo, base = base_repo
+    _declare(repo)
     fake = Fake(release_at=1)
     ctx, calls, held = _ctx(repo, tmp_path, base, store=tmp_path / "none.jsonl", holder=True, fake=fake)
     assert held is not None
@@ -150,6 +158,7 @@ def test_trn_ac1_a_context_with_no_record_store_takes_the_turn(
         base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
     # TRN-AC1 (TRN-B25), AC 2
     repo, base = base_repo
+    _declare(repo)
     fake = Fake(release_at=1)
     ctx, calls, held = _ctx(repo, tmp_path, base, store=None, holder=True, fake=fake)
     assert held is not None
@@ -201,6 +210,7 @@ def test_trn_ac10_a_preview_leaves_a_workspace_command_with_no_record_while_the_
         base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
     # TRN-AC10 (TRN-B16), AC 3
     repo, base = base_repo
+    _declare(repo)
     ctx, calls, held = _ctx(repo, tmp_path, base, store=tmp_path / "none.jsonl", holder=True)
     ctx.preview = True
     r = ctx.run("sleep 0.2", timeout_s=100)
@@ -326,6 +336,68 @@ def test_a_home_folder_that_cannot_be_written_starts_the_command_with_no_wait(
     finally:
         ro.chmod(0o700)
     assert os.access(ro, os.W_OK)
+
+
+def test_trn_ac1_a_command_with_no_record_and_no_declaration_starts_at_once(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC1 (TRN-B2, TRN-B25), AC 1
+    repo, base = base_repo
+    for store in (tmp_path / "none.jsonl", None):
+        ctx, calls, held = _ctx(repo, tmp_path, base, store=store, holder=store is not None, tag=str(store))
+        r = ctx.run("sleep 0.2", timeout_s=100)
+        assert r.finished and not r.turn_spent and calls == []
+        if held is not None:
+            held[0].release()
+        ctx.cleanup()
+
+
+def test_trn_ac14_a_declared_command_with_a_one_second_row_still_waits(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC14 (TRN-B27), AC 1
+    repo, base = base_repo
+    _declare(repo)
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=_long_store(tmp_path, seconds=1), holder=True, wait_s=2,
+                            fake=Fake())
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.turn_spent and [c["state"] for c in calls] == ["waiting", "spent"]
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trn_ac14_a_declared_command_at_the_base_and_alone_takes_the_turn(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC14 (TRN-B27), AC 1
+    repo, base = base_repo
+    _declare(repo)
+    store = tmp_path / "none.jsonl"
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=store, holder=True, wait_s=2, fake=Fake())
+    r = ctx.run("sleep 0.2", timeout_s=100, at_base=True)
+    assert r.turn_spent and r.at_base and [c["state"] for c in calls] == ["waiting", "spent"]
+    alone_ctx, alone_calls, _ = _ctx(repo, tmp_path, base, store=store, wait_s=2, fake=Fake(), tag="c")
+    killed = {"argv": ["sleep", "0.2"], "cwd": None, "at_base": False, "python_path": []}
+    got = run_alone(alone_ctx, killed, tmp_path / "alone.out", 100)
+    assert got is not None and got.turn_spent and [c["state"] for c in alone_calls] == ["waiting", "spent"]
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
+    alone_ctx.cleanup()
+
+
+def test_trn_ac10_a_preview_starts_an_undeclared_command_and_leaves_a_declared_one(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC10 (TRN-B16, TRN-B27), AC 3
+    repo, base = base_repo
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=tmp_path / "none.jsonl", holder=True)
+    ctx.preview = True
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.finished and not r.left_to_gate and calls == []
+    _declare(repo)
+    left = ctx.run("sleep 0.2", timeout_s=100)
+    assert left.left_to_gate and left.not_started and calls == []
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
 
 
 def test_a_run_at_the_base_and_a_run_alone_take_the_turn(base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
