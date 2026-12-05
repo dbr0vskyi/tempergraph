@@ -192,6 +192,57 @@ def test_load_names_a_missing_field(tmp_path: Path, make_data: Make, write_json:
     assert str(raised.value) == f"data/run-stats.json: lacks field {field}"
 
 
+VERSION = "groups.engine_versions.0.1.0"
+
+
+@pytest.mark.parametrize(
+    ("path", "field"),
+    [
+        (("engine_versions", "0.1.0", "friction", "code", "retries", "runs"), f"{VERSION}.friction.code.retries.runs"),
+        (("engine_versions", "0.1.0", "friction", "code", "retries", "events"), f"{VERSION}.friction.code.retries.events"),
+        (("engine_versions", "0.1.0", "friction"), f"{VERSION}.friction"),
+        (("engine_versions", "0.1.0", "finished_without_operator_stop"), f"{VERSION}.finished_without_operator_stop"),
+        (("engine_versions", "0.1.0", "answers", "answers_per_run"), f"{VERSION}.answers.answers_per_run"),
+        (("engine_versions", "0.1.0", "cost_usd", "mean"), f"{VERSION}.cost_usd.mean"),
+        (("all_runs", "friction"), "groups.all_runs.friction"),
+        (("last_20_runs", "friction", "code", "retries", "denominator"), "groups.last_20_runs.friction.code.retries.denominator"),
+    ],
+)
+def test_load_names_a_figure_a_shown_group_lacks(tmp_path: Path, make_data: Make, write_json: Callable[..., Path],
+                                                 path: tuple[str, ...], field: str) -> None:
+    # RSP-AC35, AC 5
+    data = make_data()
+    node = data["groups"]
+    for key in path[:-1]:
+        node = node[key]
+    del node[path[-1]]
+    with pytest.raises(statspage.StatsError) as raised:
+        statspage.load(write_json(tmp_path, data))
+    assert str(raised.value) == f"data/run-stats.json: lacks field {field}"
+
+
+def test_load_names_a_step_whose_kinds_are_not_an_object(tmp_path: Path, make_data: Make,
+                                                         write_json: Callable[..., Path]) -> None:
+    # RSP-AC35, AC 5
+    data = make_data()
+    data["groups"]["engine_versions"]["0.1.0"]["friction"]["code"] = 5
+    with pytest.raises(statspage.StatsError) as raised:
+        statspage.load(write_json(tmp_path, data))
+    assert str(raised.value) == f"data/run-stats.json: lacks field {VERSION}.friction.code"
+
+
+def test_load_needs_the_per_run_values_of_a_version_from_10_runs_only(tmp_path: Path, make_data: Make,
+                                                                      write_json: Callable[..., Path]) -> None:
+    # RSP-AC35, AC 5: a version of 7 runs has no per-run value to show; a version of 10 runs has
+    data = make_data(engines={"0.1.0": 7, "0.2.0": 10})
+    del data["groups"]["engine_versions"]["0.1.0"]["answers"]["answers_per_run"]
+    statspage.load(write_json(tmp_path, data))
+    del data["groups"]["engine_versions"]["0.2.0"]["answers"]["answers_per_run"]
+    with pytest.raises(statspage.StatsError) as raised:
+        statspage.load(write_json(tmp_path, data))
+    assert str(raised.value) == "data/run-stats.json: lacks field groups.engine_versions.0.2.0.answers.answers_per_run"
+
+
 def test_load_names_a_null_source_a_null_period_and_a_wrong_type(tmp_path: Path, make_data: Make,
                                                                   write_json: Callable[..., Path]) -> None:
     # RSP-AC22, AC 5
@@ -234,7 +285,7 @@ def test_the_finished_bar_says_how_it_differs_from_the_headline(make_data: Make,
 
 
 def test_the_friction_headline_names_the_kinds_the_file_sums(make_data: Make, make_group: Make) -> None:
-    # RSP-AC16: the kinds come from kinds_summed of the file, in plain words
+    # RSP-AC16, RSP-AC30: the kinds come from kinds_summed of the file, in plain words
     data = with_causes(make_data, make_group)
     data["groups"]["all_runs"]["friction_events_per_run"]["kinds_summed"] = ["command_killed", "loops:plan", "retries"]
     block = text(part(statspage.render(data), r'(<article class="figure-block" aria-labelledby="fig-friction">.*?</article>)'))
