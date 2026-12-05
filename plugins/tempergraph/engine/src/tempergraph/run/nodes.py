@@ -1842,8 +1842,9 @@ class EngineNodes:
         verdict = j.get("verdict")
         if j.get("infra_spent"):
             att["infra_spent"], att["infra_cause"] = True, "judge_infra"
-        elif j.get("reason") == "answers_undelivered":  # ASK-B14: no judge session started; the pause keeps its reason
-            pass
+        elif j.get("reason") == "answers_undelivered":  # ASK-B14: no judge session started; the gate pauses on this cause
+            att["escalate"] = "answers_undelivered"
+            att["answers_unit"] = (j.get("blockers") or [{}])[0].get("place")
         elif verdict == str(Verdict.PROCEED):  # the one criterion is MET: the defect is there
             j.update(verdict=str(Verdict.BACK), back_to=target, reason="upstream_confirmed",
                      blockers=[{"criterion": CLAIM_CRITERION_ID, "problem": defect}])

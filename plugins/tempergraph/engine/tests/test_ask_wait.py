@@ -310,6 +310,37 @@ def test_an_optional_judge_reference_to_answers_pauses_the_same_way(repo: Path) 
     assert not [c for c in e.calls if c.kind == "judge"]
 
 
+def test_an_upstream_claim_judged_with_unreadable_answers_keeps_the_pause_reason(repo: Path) -> None:
+    # ASK-AC12, ASK-AC13 (ASK-B14, ASK-B16, ASK-B17): the claim judge of a step finds the answers gone
+    claim = answer("The answers are thin\nUPSTREAM details: the answers name no scope", session_id="s-claim")
+
+    class Claiming:
+        def __init__(self) -> None:
+            self.inner = standin("claude", steps=[claim], judges=[JUDGE])
+            self.name = self.inner.name
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.inner, name)
+
+        def run_step(self, req: Any, sink: Any) -> Any:
+            asking.answers_path(run_dir(state_root_path(repo), "demo", "A-1"), "details").unlink()
+            return self.inner.run_step(req, sink)
+
+    base = asking_wf()
+    step = Step(prompt="Plan {request}", tools=["read"],
+                gate=Gate(judge=Judge(stance="V.", references=["answers"]), criteria=[crit("c1")],
+                          back_targets=["details"]))
+    spec = dataclasses.replace(base, units={**base.units, "plan": step})
+    assert not errors(validate(spec, CAPS))
+    e = Claiming()
+    begin(repo, spec, e)
+    out = again(repo, spec, e, answers={"env": "prod", "ticket": "PRJ-1"})
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "answers_undelivered", out.message
+    assert not [c for c in e.inner.calls if c.kind == "judge"]
+    (b,) = out.payload["blockers"]
+    assert (b["criterion"], b["place"]) == ("answers", "details") and "missing" in b["problem"]
+
+
 def test_a_step_or_judge_taking_ambiguous_answers_is_refused_naming_the_step() -> None:  # ASK-AC15 (ASK-B18)
     def two_asks(refs: Any = None, prompt: str = "Plan {request} from {answers}") -> Any:
         spec = with_answers_step(asking_wf(), refs, prompt)
