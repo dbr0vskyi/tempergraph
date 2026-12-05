@@ -5,10 +5,14 @@
   "checkpoint_format": 1,
   "workflow": "temperspec",
   "task_id": "h1",
-  "workflow_version": "0.8.0+d58321fc0f17",
+  "workflow_version": "0.8.0+05fea4b8ecd3",
   "seq": 539,
-  "lease": null,
-  "pushed_at": "2026-12-05T12:00:14.989Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3807564,
+    "since": "2026-12-05T12:01:10.618Z"
+  },
+  "pushed_at": "2026-12-05T12:01:12.791Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "cf45a8f390560e78c0912dc5dc0076f32e7bf73f0723f7b7a2c6a8a66ec9a9f8",
@@ -111,7 +115,7 @@
     "run/loop/sessions/review.read_gap.U6.1.step.1/live.json": "ca077bab2923080f68da48294a64dc0d252e1ad72b7b35f71cebef21bf80a944",
     "run/loop/sessions/review.read_gap.U6.1.step.1/raw.jsonl": "af4b8c636dacb18cbd783b812b8fd203bf35037e0381b65675181479e1e1934f",
     "run/pause-workspace.json": "7380a319931711a278a1906e8fff6fd6e62a96edc1bf97a9a674f8de174d045a",
-    "run/process.log": "047f6a4e98b51e11ff2bd869e04116ce04fa54a0dd8f6970654ad88867facf29",
+    "run/process.log": "f007df034e9aabde1a0e988dc8b98b333551ebbadcbf05c96ae8b42ab48dc0da",
     "run/run.jsonl": "6108020b3fb35e9a17623dfb2afe2c58c5de8d742e3e3f0e20d4f0b592b542a0",
     "run/sessions/discovery.1.judge/activity.jsonl": "38679a56b176a2cad883076d5d1dd89aae0eee313e150210fe5fd182cc7a2bd2",
     "run/sessions/discovery.1.judge/digest.json": "d87330fd7baa86d441f98abb01f9ffdcbeae09a8ffe576dbd9c0fb1c3dfb6687",
