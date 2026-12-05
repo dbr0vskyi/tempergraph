@@ -75,7 +75,7 @@ def _code_gates(repo: Path) -> list[dict[str, Any]]:
 
 def test_a_flag_names_the_test_what_it_bypasses_and_the_entry_point_within_200_characters(repo: Path) -> None:
     # AC 4, CRT-AC10 (CRT-B10)
-    for status, evidence, fix in (FLAG, NONE_FOUND):
+    for _status, evidence, fix in (FLAG, NONE_FOUND):
         assert len(evidence) <= 200 and len(fix) <= 200
     stand = FlagStand(verdicts=[{"ts-code-realpath": FLAG}, {"ts-code-realpath": NONE_FOUND}])
     out = _run(repo, stand)
