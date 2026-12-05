@@ -63,3 +63,57 @@ temperspec/h1: temperspec/h1 stopped at None (stopped)
 }
 temperspec/h1: temperspec/h1 stopped at None (stopped)
   The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/h1",
+  "message": "temperspec/h1 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "read_gap",
+    "item": "G6",
+    "reason": "unresolved_gap",
+    "artifacts": [
+      "gap_finding",
+      "gap_finding[G1]",
+      "gap_finding[G2]",
+      "gap_finding[G3]",
+      "gap_finding[G6]"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rdg-answers",
+        "text": "The findings of a gap's reading answer the gap, or state what was searched",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rdg-cited",
+        "text": "The findings name each file they rest on with its line ranges or ids",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--h1",
+    "resume": "tempergraph resume temperspec h1 --unit read_gap.G6 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "slot": "read_gap.G6"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/h1 --detail --unit read_gap",
+    "tempergraph attention"
+  ]
+}
+temperspec/h1: temperspec/h1 is waiting for a person
+  tempergraph resume temperspec h1 --unit read_gap.G6 --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/h1 --detail --unit read_gap
+        tempergraph attention

@@ -7,8 +7,12 @@
   "task_id": "h1",
   "workflow_version": "0.8.0+d58321fc0f17",
   "seq": 391,
-  "lease": null,
-  "pushed_at": "2026-12-05T10:10:04.840Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 2517225,
+    "since": "2026-12-05T10:10:56.167Z"
+  },
+  "pushed_at": "2026-12-05T10:10:58.714Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "87907ad280ab722833260601a357d94708a5f4e1e73176de0938675148891fb4",
@@ -110,7 +114,7 @@
     "run/loop/sessions/review.read_gap.U6.1.step.1/live.json": "ca077bab2923080f68da48294a64dc0d252e1ad72b7b35f71cebef21bf80a944",
     "run/loop/sessions/review.read_gap.U6.1.step.1/raw.jsonl": "af4b8c636dacb18cbd783b812b8fd203bf35037e0381b65675181479e1e1934f",
     "run/pause-workspace.json": "d34239e8efa8b7778d6f748482ed7e9e2c479199bdf876a70fd45d0b4b8c9878",
-    "run/process.log": "285e73a1f07436909d01d92b80c837f2988086909e5446840f8c2667fc0f9e75",
+    "run/process.log": "047f6a4e98b51e11ff2bd869e04116ce04fa54a0dd8f6970654ad88867facf29",
     "run/run.jsonl": "91c838862e97db59e9fd0c990e9d2a07e9b58592290ee6c843f529cce273ee91",
     "run/sessions/read_gap.G1.1.judge/activity.jsonl": "5faca8ab21539c3175ad10df4f03ce482e13a6bf107245160d7160c248e61f7f",
     "run/sessions/read_gap.G1.1.judge/digest.json": "17980bf9651001f71cad3c9bbcb90fd53dd27c40170acdad74b8085525f5ce61",
