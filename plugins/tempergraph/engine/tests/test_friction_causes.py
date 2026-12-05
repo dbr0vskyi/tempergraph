@@ -348,6 +348,26 @@ def test_frc_ac5_an_answered_ask_does_not_fire_the_friction_lens_in_dev_mode(rep
     assert rec["lenses"]["mode"] == "dev" and rec["lenses"]["friction"] is False
 
 
+def test_ask_ac14_undelivered_answers_are_one_engine_fault_and_no_other_cause(repo: Path) -> None:  # ASK-AC14, AC 3
+    spec = ask.broken_wf()
+    out = ask.run_broken(repo, "missing", spec, ask.ex(), task="U-1")
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "answers_undelivered", out.message
+    rows = [f for f in found(repo, "U-1") if f["unit"] == "plan"]
+    assert [f["cause"] for f in rows] == ["answers_undelivered"], rows
+    (f,) = rows
+    assert (f["class"], f["side"], f["count"]) == ("fault", "engine", 1)
+    assert "answers" in str(f["remedy"]).lower() and "file" in str(f["remedy"]).lower()
+    assert [x["cause"] for x in found(repo, "U-1") if x["class"] == "fault"] == ["answers_undelivered"]
+
+
+def test_ask_ac14_answers_that_reached_the_step_make_no_such_finding(repo: Path) -> None:  # ASK-AC14, AC 3
+    spec = ask.with_answers_step(ask.asking_wf())
+    ask.begin(repo, spec, task="U-2")
+    done = ask.again(repo, spec, task="U-2", answers={"env": "prod", "ticket": "PRJ-1"})
+    assert done.exit_code is ExitCode.FINISHED, done.message
+    assert not [f for f in found(repo, "U-2") if f["cause"] == "answers_undelivered"]
+
+
 # ---- FRC-B6: an agent's decision of the caller that started the run is designed
 
 

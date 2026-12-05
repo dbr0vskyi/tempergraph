@@ -2,10 +2,11 @@
 
 ## Purpose
 
-Steps hand work on as files ([PRM-B14](prompt-rendering.spec.md)), but a workflow also needs short values: a route, a gap list, a release-track mark, a story line, a tests-passed claim, handed on from a first step and routed on. This spec adds the `value` artifact kind and lists the template keys a prompt may name: the engine keys, the declared inputs, and the pointers of earlier artifacts. A template never receives an earlier artifact's content; it receives where it is or, for a value, the value itself, and the step reads what the pointer names with its own tools. A value is a claim like any other step output: the engine only parses and bounds it, and a check ties it to the evidence. Workflow authors, the prompt renderer and the prompt audit ([PRA](prompt-audit.spec.md)) depend on it; design notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+Steps hand work on as files ([PRM-B14](prompt-rendering.spec.md)), but a workflow also needs short values: a route, a gap list, a release-track mark, a story line, a tests-passed claim, handed on from a first step and routed on. This spec adds the `value` artifact kind and lists the template keys a prompt may name: the engine keys, the declared inputs, and the pointers of earlier artifacts. A template never receives an earlier artifact's content, the answers of an ask unit apart ([ASK-B3](ask-unit.spec.md)); it receives where it is or, for a value, the value itself, and the step reads what the pointer names with its own tools. A value is a claim like any other step output: the engine only parses and bounds it, and a check ties it to the evidence. Workflow authors, the prompt renderer and the prompt audit ([PRA](prompt-audit.spec.md)) depend on it; design notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
 ## Depends on
 
+- `ask-unit.spec.md`: the answers of an ask unit render as text (ASK-B3)
 - `budgets-and-failures.spec.md`: trip back clears (BUD-B4)
 - `check-contract-and-command-runs.spec.md`: check contract and command runs
 - `compiler-and-flow.spec.md`: order and routes (CMP-B10)
@@ -80,7 +81,7 @@ WHEN a judge's `references` or `subject` entry names a value THE engine SHALL gi
 
 ### VAL-B8 Template keys
 
-WHEN a template field `{name}` ([CON-B8](contracts.spec.md)) is rendered THE renderer SHALL look it up in this order: an engine key (`task_id`, `thread_id`, `workflow`, `unit`, `attempt`, `visit`, `branch`, `base`, `workdir` as the absolute workspace path, `run_label`); an item key in map items only (`item_id`, `item_index` 1-based, `item_count`, and `item`, the item's text up to 4,000 characters); a declared input (a workflow with no parameters has the one input `request`, the whole start request); a setting `settings.<name>` ([RST](run-settings-and-overrides.spec.md)); an earlier artifact a unit before this one produces (a `file` key renders its path relative to `workdir`; `url`, `wiki_page`, `tracker_issue` and `pull_request` their URL or id; `value` the value; a key the step of a map before this one produces, as VAL-B9 says); and `<unit>.<key>`, a key a sub-workflow unit before this one exposes, rendered the same way ([SWF-B12](subworkflow-unit.spec.md)); render nothing else, no file content, judge text or fact; and SHALL refuse at validation a field naming none of these, an input or artifact named like an engine or item key (`reserved-key`), and an item key outside a map.
+WHEN a template field `{name}` ([CON-B8](contracts.spec.md)) is rendered THE renderer SHALL look it up in this order: an engine key (`task_id`, `thread_id`, `workflow`, `unit`, `attempt`, `visit`, `branch`, `base`, `workdir` as the absolute workspace path, `run_label`); an item key in map items only (`item_id`, `item_index` 1-based, `item_count`, and `item`, the item's text up to 4,000 characters); a declared input (a workflow with no parameters has the one input `request`, the whole start request); a setting `settings.<name>` ([RST](run-settings-and-overrides.spec.md)); an earlier artifact a unit before this one produces (a `file` key renders its path relative to `workdir`, the `answers` of an ask unit excepted ([ASK-B3](ask-unit.spec.md)); `url`, `wiki_page`, `tracker_issue` and `pull_request` their URL or id; `value` the value; a key the step of a map before this one produces, as VAL-B9 says); and `<unit>.<key>`, a key a sub-workflow unit before this one exposes, rendered the same way ([SWF-B12](subworkflow-unit.spec.md)); render nothing else, no file content, judge text or fact; and SHALL refuse at validation a field naming none of these, an input or artifact named like an engine or item key (`reserved-key`), and an item key outside a map.
 
 - GIVEN an input named `workdir` WHEN validated THEN it is refused `reserved-key`
 - GIVEN `{item_id}` in a template outside a map WHEN validated THEN it is refused
@@ -94,7 +95,7 @@ WHEN a switch's predicate reads a value THE engine SHALL take the arm the value 
 
 ### VAL-B2 The code step finds the plan
 
-WHEN a template names an earlier `file` artifact THE renderer SHALL render its path, never its content.
+WHEN a template names an earlier `file` artifact, the `answers` of an ask unit apart ([ASK-B3](ask-unit.spec.md)), THE renderer SHALL render its path, never its content.
 
 - GIVEN a plan step producing `plan` (kind `file`) and a template `Implement {plan} for {task_id}` WHEN rendered THEN it reads `Implement docs/plans/billing.plan.md for PROJ-12` and the plan's content is not in the prompt
 
@@ -121,7 +122,7 @@ WHEN a template of a unit after a map names `{<key>}`, a key the map's step prod
 ## Acceptance criteria
 
 - VAL-AC1 (VAL-B5, VAL-B6, VAL-B8): Every scenario of VAL-B5, VAL-B6 and VAL-B8 has a fixture test
-- VAL-AC2 (VAL-B2, VAL-B7): A rendered prompt never contains the content of an earlier `file` artifact (canary test)
+- VAL-AC2 (VAL-B2, VAL-B7): A rendered prompt never contains the content of an earlier `file` artifact, the `answers` of an ask unit apart (canary test)
 - VAL-AC3 (VAL-B1): VAL-B1 holds offline with scripted steps, for both the valid and the invalid value
 - VAL-AC4 (VAL-B8, VAL-B3, VAL-B4): The list of engine and item keys in VAL-B8 equals the engine's constants (generated-table drift test)
 - VAL-AC5 (VAL-B9): Every scenario of VAL-B9 has a fixture test: the prompt of the unit after a sequential map and after a concurrent map lists the items' values in the order of the list, and a map that ran no item renders `none`

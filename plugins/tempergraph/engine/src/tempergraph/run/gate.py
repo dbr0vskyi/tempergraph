@@ -20,7 +20,7 @@ from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
                              "workflow_fault", "check_repeat", "merge_conflict", "map_check", "no_decision",
-                             "usage_limit", "command_killed", "machine_busy"})
+                             "usage_limit", "command_killed", "machine_busy", "answers_undelivered"})
 HUMAN_CAP = 100
 BLOCKERS_SHOWN = 20
 BLOCKER_CHARS = 1000

@@ -6,11 +6,22 @@ An ask unit pauses a run to take input from a person and stores the answers as a
 
 ## Depends on
 
-- `contracts.spec.md`: workflow fields (CON-B4); thread states and decisions (CON-B12)
+- `contracts.spec.md`: workflow fields (CON-B4); a judge's `references` (CON-B7); thread states and decisions (CON-B12)
 - `flow-extensions.spec.md`: deadlines (FLX-B8)
-- `gate-and-human.spec.md`: intervention row (HUM-B6)
+- `gate-and-human.spec.md`: intervention row (HUM-B6); what pauses as an escalation (HUM-B7); the blockers of a pause (HUM-B22)
+- `independence-guard.spec.md`: a judge's request names no folder of engine state (GRD-B13)
 - `overview.spec.md`: paths inside the workspace (OVR-B12)
-- `run-detail-document.spec.md`: run detail document
+- `run-detail-document.spec.md`: the pause block of the run detail (RDD-B22)
+- `self-improvement.spec.md`: class and side of a cause (SIL-B11)
+- `step-values-and-template-keys.spec.md`: template keys (VAL-B8)
+- `stop-document.spec.md`: the blockers of a pause in the stop document (STD-B10)
+- `worktree-mode.spec.md`: the two workspace modes (WTR-B17)
+
+## Does not own
+
+- How a template renders any key other than `answers`: `step-values-and-template-keys.spec.md`
+- What a judge may read besides its prompt: `independence-guard.spec.md`
+- How a finding of the loop is judged and filed: `friction-filing-decisions.spec.md`
 
 ## Behaviours
 
@@ -22,7 +33,7 @@ WHEN a unit of kind `ask` is declared THE engine SHALL read its `ask` field ([CO
 
 ### ASK-B6 The answers artifact
 
-WHEN an ask's answer set is complete THE engine SHALL write it to `runs/<workflow>/<thread>/answers/<unit>.json`, which becomes the unit's one artifact `answers` (kind `file`), read by a later step as a judge reference, a prompt input or step values like any artifact, the gate holding only the built-in answer check and the author's `check`.
+WHEN an ask's answer set is complete THE engine SHALL write it to `runs/<workflow>/<thread>/answers/<unit>.json`, which becomes the unit's one artifact `answers` (kind `file`) for checks, and keep each answer as a step value under its question's name, a later step and its judge being given the answers as ASK-B3 says, the gate holding only the built-in answer check and the author's `check`.
 
 - GIVEN a complete set WHEN the unit ends THEN `answers` points at the answers file
 
@@ -60,11 +71,13 @@ WHEN a `file` answer names a path outside the workspace THE engine SHALL exit 2 
 
 - GIVEN `answer:spec=/etc/passwd` for a `file` question WHEN resumed THEN it exits 2
 
-### ASK-B3 Answers reach later steps
+### ASK-B3 Answers reach a step and its judge as text
 
-WHEN a later step's prompt names `{answers}` and its judge references `answers` THE engine SHALL give the step the answers file and the judge grade against it.
+WHEN a later step's prompt names `{answers}` ([VAL-B8](step-values-and-template-keys.spec.md)), or the `references` of its gate's judge name `answers` ([CON-B7](contracts.spec.md)), THE engine SHALL put the answers in that session's prompt as text and not as a path, whether the run works in place or in its own worktree: each answer with its question's name and, after an applied deadline, the names that took their default (ASK-B12).
 
-- GIVEN a plan step naming `{answers}` WHEN it runs THEN the step reads the answers file and its judge grades against it
+- GIVEN an ask whose question `env` was answered `prod` and a later step naming `{answers}` in a run in its own worktree WHEN the step's session starts THEN its prompt holds `env` and `prod` and no path of the answers file
+- GIVEN the same workflow in a run in place WHEN the step's session starts THEN its prompt holds `env` and `prod`
+- GIVEN a gate whose judge's `references` name `answers`, in a run in its own worktree WHEN the judge's session starts THEN its prompt holds `env` and `prod`, and its request names no read root that is the state root or a run's folder ([GRD-B13](independence-guard.spec.md))
 
 ### ASK-B4 Listed for attention
 
@@ -98,6 +111,43 @@ WHEN an ask with `from` and `on_deadline: defaults` is entered and its list hold
 - GIVEN `from: open_questions`, `on_deadline: defaults` and a JSON list whose required question `owner` has no `default` WHEN the ask is entered THEN the run stops with exit 4 naming `owner` and no pause is written
 - GIVEN an ask with `from` and `on_deadline: defaults` WHEN it is validated THEN it is accepted, since the list is not known before the ask is entered
 
+### ASK-B14 Answers that cannot be read pause the run
+
+WHEN a step that takes the answers of an answered ask, or a judge that references them (ASK-B3), is about to start and the answers file of ASK-B6 is missing, cannot be read or is not in the form the engine wrote THE engine SHALL pause the run at that unit with kind `escalation` and reason `answers_undelivered` ([HUM-B7](gate-and-human.spec.md)).
+
+- GIVEN an ask answered `prod` for `env`, a step naming `{answers}` and the answers file deleted WHEN the step is reached THEN the run pauses at the step with reason `answers_undelivered`
+- GIVEN the same set and an answers file that is not valid JSON WHEN the step is reached THEN the run pauses at the step with the same reason
+- GIVEN a step that passed, a judge whose `references` name `answers` and an answers file deleted before the judge is to start WHEN the gate runs THEN the run pauses at the step's unit with the same reason
+
+### ASK-B15 A step or judge whose answers cannot be read starts no session
+
+WHEN the answers of an answered ask cannot be read (ASK-B14) as a step that takes them, or a judge that references them, is about to start THE engine SHALL start no session for it.
+
+- GIVEN a step naming `{answers}` and an answers file deleted WHEN the step is reached THEN no step session and no judge session starts
+- GIVEN a step that passed, a judge whose `references` name `answers` and an answers file deleted before the judge is to start WHEN the gate runs THEN no judge session starts
+
+### ASK-B16 The pause names the unit and the answers
+
+WHEN the run pauses with reason `answers_undelivered` THE engine SHALL list in the pause's `blockers` ([HUM-B22](gate-and-human.spec.md)) one entry with criterion `answers`, the ask unit's name as place and a problem that says the answers cannot be read and gives the word `missing`, `unreadable` or `malformed`.
+
+- GIVEN an answers file that was deleted WHEN the run pauses THEN `blockers` holds one entry with criterion `answers`, the ask unit as place and a problem that holds `missing`
+- GIVEN an answers file that is not valid JSON WHEN the run pauses THEN the entry's problem holds `malformed`
+
+### ASK-B17 Undelivered answers are a finding of the engine
+
+WHEN a segment of a thread ends at a pause with reason `answers_undelivered` THE loop SHALL make a finding on the paused unit with cause `answers_undelivered`, class `fault`, side `engine` ([SIL-B11](self-improvement.spec.md)) and a fixed remedy that names the run's answers file, and no other cause from that pause.
+
+- GIVEN a thread paused with reason `answers_undelivered` WHEN the invocation exits THEN the findings of the paused unit hold `answers_undelivered` of class `fault` and side `engine` with count 1
+- GIVEN a thread whose ask paused for input, was answered and whose step then ran WHEN the invocation exits THEN no finding has cause `answers_undelivered`
+
+### ASK-B18 A key that does not give one ask's answers is refused
+
+WHEN a step's prompt names `{answers}`, or the `references` of its gate's judge name `answers`, and more than one unit before the step outputs `answers`, or `answers` is also the name of a declared input or of a question that an ask unit before the step declares, THE engine SHALL refuse the workflow at validation, naming the step.
+
+- GIVEN an ask that declares a question named `answers` and a later step naming `{answers}` WHEN the workflow is validated THEN it is refused, naming the step
+- GIVEN two ask units before a step that names `{answers}` WHEN the workflow is validated THEN it is refused, naming the step
+- GIVEN one ask that declares no question named `answers` and a step naming `{answers}` WHEN the workflow is validated THEN it is accepted
+
 ## Acceptance criteria
 
 - ASK-AC1 (ASK-B1, ASK-B8, ASK-B9): Every scenario of ASK-B1 holds offline
@@ -108,6 +158,13 @@ WHEN an ask with `from` and `on_deadline: defaults` is entered and its list hold
 - ASK-AC6 (ASK-B11): When the ask's `check` refuses the answers a deadline would complete, the run stays paused at the ask with exit 3 and the check's problems, and the answers file holds only the answers already given
 - ASK-AC7 (ASK-B12): The `answers` artifact of an ask that continued on an applied deadline lists under `defaulted` exactly the questions that took their default
 - ASK-AC8 (ASK-B13): An ask with `from` and `on_deadline: defaults` stops before its pause with exit 4, naming the question, when its list holds a required question with no `default`
+- ASK-AC9 (ASK-B3): In a fixture run in its own worktree and one in place ([WTR-B17](worktree-mode.spec.md)), each an ask answered with a value that is not its question's default and followed by a step that names `{answers}`, the prompt the stand-in executor receives for the step holds the question's name and that value and no path of the answers file, and a step that copies the value into its artifact writes it; a gate's judge whose `references` name `answers` receives the same text, and its request names no read root that is the state root or a run's folder ([GRD-B13](independence-guard.spec.md))
+- ASK-AC10 (ASK-B3): After `resume --apply-deadline` has given an unanswered question its default, the text a following step and its judge receive lists that question among the names that took their default and lists no question that was answered
+- ASK-AC11 (ASK-B6): In the runs of ASK-AC9 the unit's artifact `answers` is still the path of the answers file, which holds the value the person gave, and the thread's step values hold that value under the question's name
+- ASK-AC12 (ASK-B14, ASK-B15): In a fixture run in its own worktree whose answers file is deleted after the ask ends, in one whose file is not valid JSON and in one whose file is deleted after the step passed, under a judge whose `references` name `answers`, the run pauses at the step's unit with kind `escalation` and reason `answers_undelivered`, no step session starts in the first two and no judge session starts in the third, and no artifact holds a default of a question
+- ASK-AC13 (ASK-B16): The stop document of a thread paused as in ASK-AC12 gives `pause.reason` `answers_undelivered` and one `pause.blockers` line with criterion `answers` and the ask unit as place ([STD-B10](stop-document.spec.md)), `status <thread> --detail` gives the same reason and entry ([RDD-B22](run-detail-document.spec.md)), and the problem holds `missing` for the deleted file and `malformed` for the invalid one
+- ASK-AC14 (ASK-B17): The findings of a thread paused as in ASK-AC12 hold on its paused unit `answers_undelivered` of class `fault` and side `engine`, with count 1 and a remedy that names the answers file, and no other cause from that pause; those of a run whose answers reached its step hold none
+- ASK-AC15 (ASK-B18): Validation refuses the first two workflows of ASK-B18, naming the step, and accepts the third
 
 ## Open questions
 
