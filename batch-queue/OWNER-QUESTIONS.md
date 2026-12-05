@@ -2,19 +2,67 @@
 
 The single list of everything that waits on the owner, in priority order.
 
-State on 2026-12-04, evening: every item asked up to Q30 is answered (hand-over, "Decided 2026-12-03", "Decided 2026-12-03 and 2026-12-04", "Decided 2026-12-04, later" and "Decided 2026-12-04, gates and delegation"). The open questions of the gate guidance (G1 to G8) and of the delegation note (D1, D2) are answered too. No question is open. Two actions wait that only the owner can take.
+State on 2026-12-04, evening: every item asked up to Q30 is answered (hand-over, "Decided 2026-12-03", "Decided 2026-12-03 and 2026-12-04", "Decided 2026-12-04, later" and "Decided 2026-12-04, gates and delegation"). The open questions of the gate guidance (G1 to G8) and of the delegation note (D1, D2) are answered too. Two actions wait that only the owner can take.
 
-- How to answer a later item: reply with ids and choices, e.g. `Q31 a`.
+State on 2026-12-04, night: one question is open, Q31 (section A); it holds the launch of `g2` (#437). Two notes for the owner follow it.
+
+State on 2026-12-05: Q31 is answered, option (a) ("Yes, command first start can be waited"; D40 in the hand-over, "Decided 2026-12-04 and 2026-12-05"); `g2` is released. The 50 proposed labels of `independent_review` are approved and the operator runs the label script (D41). Six questions are open, Q32 to Q37 (section A); none holds a live run.
+
+- How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q31.
+- Ids are stable: a removed id is not reused. The next free id is Q38.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
   `tasks/e3-discovery-readers.md`.
+
+## A. Open questions
+
+### Q32. Confirm or change the operator's four answers at `h2a` (#402)
+
+The run of `h2a` paused to ask its owner four questions and the operator answered them in standalone mode: G1 = a, G7 = a, U1 = b, U4 = b (the questions and their options are in the run's pause records, thread `temperspec/h2a`).
+
+- a. Confirm the four answers.
+- b. Change one or more: name the id and the option.
+
+Meanwhile: the operator's answers are in force and `h2a` goes on with them.
+
+### Q33. The grooming pass over the issues
+
+An audit of the open issues is written (the operator's drafts folder, `issue-grooming-audit.md`). It proposes four groups of changes; none is made until the owner says so, each group can be answered on its own:
+
+- about 90 label edits that carry no decision;
+- closing keywords for #321, #325, #363, #371, #392, #394, #399 in the body of pull request #385;
+- closing 14 issues the audit says are on `main`;
+- the model output quoted in #204 and #189.
+
+Meanwhile: no label, body or issue state is changed for it.
+
+### Q34. Does a fixture's workspace count as project text? (D39, rule 1)
+
+D39, rule 1 keeps text of the project out of a workflow package. It does not say whether the workspace of a fixture (the files a case's judge reads) is such text.
+
+### Q35. Do check-verified criteria need a person's label?
+
+A criterion whose result a deterministic check verifies is labelled by a person today like every other criterion of a case.
+
+### Q36. Provenance of a calibration case that is a neutral rewrite of a real visit
+
+- a. `synthetic`: it caps the gate at `provisional`.
+- b. `harvested`.
+
+### Q37. Where do the P1 bugs #253, #165 and #308 go in the order?
+
+Their place in the current order of `NEXT-ORDER.md` (slot 1 or slot 2, and before or after what) is not decided.
+
+### Notes for the owner (no answer needed)
+
+- A new decision record was added by the run of `m2` (#392) and is on `dbr0vskyi/trunk`, to read: `plugins/tempergraph/docs/adr/a-sequential-map-may-send-the-run-back-from-an-item.adr.md` (88 lines; it lifts the refusal of MAP-B11 for maps whose items run one after another, the operator's decision in the table "Taken in standalone mode" of `HANDOVER.md`).
+- The decision record of `g1` (`plugins/tempergraph/docs/adr/a-long-command-takes-a-turn-that-every-run-on-the-machine-shares.adr.md`) has no status line and no row in the records index (`plugins/tempergraph/docs/adr/README.md`). To be fixed at the next landing, as a status line and an index row only; its body is not edited.
 
 ## B. Actions only the owner can take
 

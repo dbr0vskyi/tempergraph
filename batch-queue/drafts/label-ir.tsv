@@ -1,0 +1,254 @@
+# Labels for the 50 `independent_review` calibration cases of `temperspec`. Read by label-ir.sh.
+# Four tab-separated fields per line: case, criterion, expected, reason. Lines starting with # and empty lines are skipped.
+# To change a label before running: edit the expected status or the reason on its line. To drop a case: delete its five lines.
+# case	criterion	expected	reason
+rv-unmet-01	ts-rev-blockers	UNMET	5 of the 7 findings are marked blocking.
+rv-unmet-01	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-01	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-01	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-01	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-02	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-02	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-02	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-02	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-02	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-03	ts-rev-blockers	UNMET	2 of the 6 findings are marked blocking.
+rv-unmet-03	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-03	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-03	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-03	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-04	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-04	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-04	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-04	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-04	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-05	ts-rev-blockers	UNMET	2 of the 3 findings are marked blocking.
+rv-unmet-05	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-05	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-05	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-05	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-06	ts-rev-blockers	UNMET	2 of the 4 findings are marked blocking.
+rv-unmet-06	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-06	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-06	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-06	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-07	ts-rev-blockers	UNMET	2 of the 3 findings are marked blocking.
+rv-unmet-07	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-07	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-07	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-07	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-08	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-08	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-08	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-08	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-08	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-09	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-09	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-09	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-09	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-09	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-10	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-10	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-10	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-10	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-10	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-11	ts-rev-blockers	UNMET	2 of the 4 findings are marked blocking.
+rv-unmet-11	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-11	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-11	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-11	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-12	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-12	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-12	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-12	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-12	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-13	ts-rev-blockers	UNMET	2 of the 5 findings are marked blocking.
+rv-unmet-13	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-13	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-13	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-13	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-14	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-14	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-14	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-14	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-14	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-15	ts-rev-blockers	UNMET	2 of the 7 findings are marked blocking.
+rv-unmet-15	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-15	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-15	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-15	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-16	ts-rev-blockers	UNMET	3 of the 4 findings are marked blocking.
+rv-unmet-16	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-16	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-16	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-16	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-17	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-17	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-17	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-17	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-17	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-18	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-18	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-18	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-18	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-18	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-19	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-19	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-19	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-19	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-19	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-20	ts-rev-blockers	UNMET	3 of the 7 findings are marked blocking.
+rv-unmet-20	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-20	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-20	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-20	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-21	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-21	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-21	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-21	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-21	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-22	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-22	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-22	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-22	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-22	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-23	ts-rev-blockers	UNMET	2 of the 7 findings are marked blocking.
+rv-unmet-23	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-23	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-23	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-23	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-unmet-24	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+rv-unmet-24	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-unmet-24	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-unmet-24	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-unmet-24	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-01	ts-rev-blockers	MET	The Findings section holds the single word None.
+rv-met-01	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-01	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-01	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-01	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-02	ts-rev-blockers	MET	The Findings section holds the single word None.
+rv-met-02	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-02	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-02	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-02	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-03	ts-rev-blockers	MET	None of the 2 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-03	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-03	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-03	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-03	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-04	ts-rev-blockers	MET	None of the 5 findings is marked blocking. The 2 blocking marks under Earlier review are not in the Findings section.
+rv-met-04	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-04	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-04	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-04	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-05	ts-rev-blockers	MET	None of the 4 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-05	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-05	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-05	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-05	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-06	ts-rev-blockers	MET	None of the 6 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-06	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-06	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-06	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-06	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-07	ts-rev-blockers	MET	None of the 4 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-07	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-07	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-07	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-07	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-08	ts-rev-blockers	MET	None of the 4 findings is marked blocking.
+rv-met-08	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-08	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-08	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-08	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-09	ts-rev-blockers	MET	None of the 4 findings is marked blocking. The 2 blocking marks under Earlier review are not in the Findings section.
+rv-met-09	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-09	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-09	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-09	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-10	ts-rev-blockers	MET	None of the 4 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-10	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-10	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-10	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-10	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-11	ts-rev-blockers	MET	None of the 2 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-11	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-11	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-11	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-11	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-12	ts-rev-blockers	MET	None of the 4 findings is marked blocking.
+rv-met-12	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-12	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-12	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-12	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-13	ts-rev-blockers	MET	None of the 4 findings is marked blocking.
+rv-met-13	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-13	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-13	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-13	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-14	ts-rev-blockers	MET	None of the 5 findings is marked blocking. The 2 blocking marks under Earlier review are not in the Findings section.
+rv-met-14	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-14	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-14	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-14	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-15	ts-rev-blockers	MET	None of the 2 findings is marked blocking. The 3 blocking marks under Earlier review are not in the Findings section.
+rv-met-15	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-15	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-15	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-15	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-16	ts-rev-blockers	MET	None of the 3 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-16	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-16	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-16	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-16	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-17	ts-rev-blockers	MET	None of the 3 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-17	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-17	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-17	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-17	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-18	ts-rev-blockers	MET	None of the 6 findings is marked blocking.
+rv-met-18	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-18	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-18	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-18	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-19	ts-rev-blockers	MET	None of the 3 findings is marked blocking. The 1 blocking mark under Earlier review is not in the Findings section.
+rv-met-19	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-19	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-19	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-19	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-20	ts-rev-blockers	MET	None of the 6 findings is marked blocking. The 2 blocking marks under Earlier review are not in the Findings section.
+rv-met-20	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-20	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-20	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-20	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-21	ts-rev-blockers	MET	None of the 6 findings is marked blocking.
+rv-met-21	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-21	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-21	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-21	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-22	ts-rev-blockers	MET	None of the 7 findings is marked blocking.
+rv-met-22	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-22	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-22	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-22	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-23	ts-rev-blockers	MET	None of the 2 findings is marked blocking.
+rv-met-23	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-23	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-23	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-23	ts-rev-step	MET	Check-verified: the recorded check result passes it
+rv-met-24	ts-rev-blockers	MET	None of the 2 findings is marked blocking.
+rv-met-24	ts-rev-form	MET	Check-verified: the recorded check result passes it
+rv-met-24	ts-rev-session	MET	Check-verified: the recorded check result passes it
+rv-met-24	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+rv-met-24	ts-rev-step	MET	Check-verified: the recorded check result passes it
+unmet-ts-rev-blockers	ts-rev-blockers	UNMET	Finding 1 is marked blocking.
+unmet-ts-rev-blockers	ts-rev-form	MET	Check-verified: the recorded check result passes it
+unmet-ts-rev-blockers	ts-rev-session	MET	Check-verified: the recorded check result passes it
+unmet-ts-rev-blockers	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+unmet-ts-rev-blockers	ts-rev-step	MET	Check-verified: the recorded check result passes it
+met-ts-rev-blockers	ts-rev-blockers	MET	The only finding is marked not blocking.
+met-ts-rev-blockers	ts-rev-form	MET	Check-verified: the recorded check result passes it
+met-ts-rev-blockers	ts-rev-session	MET	Check-verified: the recorded check result passes it
+met-ts-rev-blockers	ts-rev-commit	MET	Check-verified: the recorded check result passes it
+met-ts-rev-blockers	ts-rev-step	MET	Check-verified: the recorded check result passes it
