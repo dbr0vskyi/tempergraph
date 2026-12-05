@@ -126,19 +126,19 @@ The component specs, each owning what follows its name:
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries: which are read, who is a person, follow-up commits, escape findings.
-- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept in several sessions of a run or in several runs of a workflow, recorded as a finding for the proposer that files no issue alone.
+- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept in several sessions of a run or in several runs of a workflow, recorded as a finding that files no issue alone.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
 - [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records.
 - [friction-filing-decisions.spec.md](friction-filing-decisions.spec.md) FFD: how recorded answers attribute a friction finding, and the reasons and records of its filing decision.
 - [repeat-classes.spec.md](repeat-classes.spec.md) RPC: polish, avoidable or undecided repeats.
 - [environment-causes.spec.md](environment-causes.spec.md) ENC: when a cause of the environment files.
-- [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the dry-run setting, what decides whether an exit files, runs dry or is held, the two words kept for it, and the drafts a dry run keeps.
-- [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it: the candidates, the comment, the records and what a dry run shows.
+- [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the dry-run setting, what decides whether an exit files, runs dry or is held, and the drafts a dry run keeps.
+- [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it.
 - [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package since the registry's previous version: change-note entries, outcome revision notes and unreadable note files.
-- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: the filing outbox and its order, what a dry run and a listing show, and the verb that delivers it.
-- [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records, skipped records and local evidence it leaves, and the verb that lists them.
-- [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: a scrubbed view of the run's request, outcome, standards, prompts, criteria and diff, cut to the input cap.
+- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host, the filing outbox and the verb that delivers it.
+- [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records it leaves, and the verb that lists them.
+- [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: a scrubbed view of the run's request, outcome, standards, prompts, criteria and diff.
 - [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names a cluster's cause, every citation is checked without a model, and a local record keeps it.
 - [gate-judgement-files.spec.md](gate-judgement-files.spec.md) GJF: judgement files.
 - [proposer-brief.spec.md](proposer-brief.spec.md) PBR: the proposer's brief.
@@ -149,6 +149,8 @@ The component specs, each owning what follows its name:
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: commands a preview leaves to the gate.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
 - [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: cause rates per workflow version.
+- [published-run-rows.spec.md](published-run-rows.spec.md) PRR: what is read from a published row, and what is refused.
+- [run-statistics-aggregate.spec.md](run-statistics-aggregate.spec.md) RSA: the figures and counting rules of run statistics.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
