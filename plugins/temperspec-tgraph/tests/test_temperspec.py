@@ -165,8 +165,10 @@ def test_the_task_notes_rule_examples_match_the_parsers() -> None:
         ("docs/specs/session-expiry.spec.md", "SES-B1, SES-B2", True), ("src/auth/session.py", "lines 10-60", True)]
     assert "**Reading list**" in rule and "opens another file only for what the list does not answer" in rule
     report = _example(rule, "# Code report:")
-    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {}
-    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS[0] == "Rows"
+    # CRT-AC3: the Rows table is in the example of every lane
+    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {"AC 1": "done"}
+    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS == fmt.REPORT_HEADINGS
+    assert fmt.REPORT_HEADINGS[0] == "Rows"
     for route in fmt.ROUTES:
         assert f"`{route}`" in rule
     quick = fmt.parse_triage("## Acceptance criteria\n\n1. One\n\n## Gaps\n\nNone\n\n" + _example(rule, "## Route"))

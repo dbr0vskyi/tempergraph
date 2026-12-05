@@ -1917,6 +1917,65 @@ def _is_test(path: str) -> bool:
     return bool(set(Path(path).parts[:-1]) & TEST_DIRS or TEST_FILE.match(Path(path).name))
 
 
+TEST_HEAD = re.compile(r"^\s*(?:async\s+)?def\s+(test_\w+)|^\s*(?:it|test)\(\s*(['\"`])(.+?)\2")
+ABOVE_TEST = re.compile(r"^\s*(#|//|@|\*|/\*)")
+NAMED_TEST = re.compile(r"`([^`\n]+?::[^`\n]+?)`")
+CODE_SPAN = re.compile(r"`[^`\n]*`")
+
+
+def _test_spans(text: str, criterion: str) -> list[tuple[str, bool, bool]]:
+    """Each test of a test file (a `def test_`, `it(` or `test(` and the comment and decorator lines above it, up to
+    the next test's own): its name, whether the span names the criterion, and whether a skip mark covers it."""
+    lines = text.splitlines()
+    heads = [(i, m.group(1) or m.group(3)) for i, ln in enumerate(lines) if (m := TEST_HEAD.match(ln))]
+    starts = []
+    for i, _ in heads:
+        s = i
+        while s > 0 and ABOVE_TEST.match(lines[s - 1]):
+            s -= 1
+        starts.append(s)
+    out = []
+    for k, (i, name) in enumerate(heads):
+        end = starts[k + 1] if k + 1 < len(heads) else len(lines)
+        named, skipped = fmt.carried("\n".join(lines[starts[k]:end]), criterion)
+        skipped = named and (skipped or any(fmt.SKIP_MARK.search(x) for x in lines[starts[k]:i + 1]))
+        out.append((name, named, skipped))
+    return out
+
+
+def _named_test(ctx: Any, note: str, criterion: str) -> bool:
+    """A `path::name` code span of the Note names a test of a workspace file that carries the criterion and is not
+    skipped. What the Note says of how the test enters is no part of this."""
+    for span in NAMED_TEST.findall(note):
+        path, _, rest = span.partition("::")
+        text = _read_path(ctx, path.strip())
+        name = rest.split("::")[-1].split("[")[0].strip()
+        if text is not None and any(n == name and carried and not skipped
+                                    for n, carried, skipped in _test_spans(text, criterion)):
+            return True
+    return False
+
+
+def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckFinding]:
+    """ts-code-named: each acceptance criterion has a row of the report whose Note names a test that bears it out, or
+    gives a reason (a sentence outside the code spans)."""
+    note = _quick(ctx)
+    numbers = list(note.criteria) if note is not None else sorted(
+        {n for cell, _, _ in plan.proof for n in fmt.task_criteria(cell)})
+    notes = fmt.report_notes(report)
+    found: list[CheckFinding] = []
+    for n in numbers:
+        cid = f"AC {n}"
+        text = notes.get(cid, "")
+        reason = CODE_SPAN.sub("", text).strip(" .;-")
+        if _named_test(ctx, text, cid) or len(reason.split()) >= 3:
+            continue
+        found.append(_find("fail", criterion, cid, f"{cid} names no test that carries it and runs, and gives no reason",
+                           f"name a test as `path::name` in the row of {cid}, or give one sentence of why no test "
+                           "enters through a public entry point"))
+    return found
+
+
 def _proof(ctx: Any, plan: fmt.Plan, criterion: str) -> tuple[list[CheckFinding], list[str]]:
     """Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped.
     In the quick lane any of the note's test files may carry it. Returns the findings and `id -> file` lines."""
@@ -2184,7 +2243,11 @@ def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-reuse, ts-code-proof, ts-code-lane, ts-code-once,
     ts-code-commit, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
     ts-code-spend, ts-code-preview, ts-code-previewed, ts-code-session, ts-code-rerun, ts-code-ran,
-    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order.
+    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order, ts-code-named.
+
+    ts-code-named: the report's Rows table (every lane) has a row for each acceptance criterion whose Note names a
+    test (`path::name`) that a test file of the workspace holds, carrying the criterion and not skipped, or gives a
+    reason; what the Note says of how the test enters decides nothing.
 
     After the phases (a commit of the run names the step `phase`) the evidence holds the changed paths as two
     lists counted from the code step's entry (PHC-B19); any other run keeps the one line counted from the base.
@@ -2211,9 +2274,8 @@ def code_check(ctx: Any) -> Any:
             found.append(_find("fail", "ts-code-rows", report_path, "the code report cannot be read",
                                "write the report and name its path"))
     else:
-        wanted = fmt.QUICK_REPORT_HEADINGS if quick else fmt.REPORT_HEADINGS
         found += [_find("fail", "ts-code-rows", report_path, f"section `## {h}` is missing or out of order",
-                        f"add `## {h}`") for h in fmt.headings_missing(report, wanted) if not ctx.preview]
+                        f"add `## {h}`") for h in fmt.headings_missing(report, fmt.REPORT_HEADINGS) if not ctx.preview]
     if not plan.rows:
         found.append(_find("fail", "ts-code-rows", path, "the plan has no task row"))
     elif quick:  # no plan to mark: the report's rows, one per acceptance criterion
@@ -2246,6 +2308,8 @@ def code_check(ctx: Any) -> Any:
     found.append(_reuse(ctx, "ts-code-reuse"))
     proof, links = _proof(ctx, plan, "ts-code-proof")
     found += _test_first(ctx, plan, "ts-code-order")
+    if report is not None and not ctx.preview:
+        found += _named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
     found += proof + _lane(ctx, "ts-code-lane") + _prompt_says("ts-code-once") + _prompt_says("ts-code-preview")
     found += _prompt_says("ts-code-left")
     found.append(_evidence(lines, "ts-code-ran"))

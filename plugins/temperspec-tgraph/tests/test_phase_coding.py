@@ -611,7 +611,10 @@ class Stand:
             status = "completed" if self.finish else "in-progress"
             (work / "plan.md").write_text(re.sub(r"^status: .*$", f"status: {status}", text, flags=re.M),
                                           encoding="utf-8")
-        (work / "report.md").write_text("# Code report\n\n## Verification\n\n- `git --version`: passed\n\n"
+        # CRT-AC3: a Rows table in every lane; the named test is one the phases wrote (`# AC 1` above it)
+        (work / "report.md").write_text("# Code report\n\n## Rows\n\n| Row | Status | Note |\n|---|---|---|\n"
+                                        "| AC 1 | done | `tests/test_p1.py::test_p1` |\n\n"
+                                        "## Verification\n\n- `git --version`: passed\n\n"
                                         f"## Deviations\n\n- None\n\n<!-- code session {n} -->\n", encoding="utf-8")
         return answer("Coded.\nARTIFACT code_report: report.md\nARTIFACT tests_passed: yes", session_id=f"s-code-{n}")
 
