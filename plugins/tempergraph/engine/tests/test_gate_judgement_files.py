@@ -152,6 +152,80 @@ def test_the_index_has_one_line_per_file_and_clipped_only_where_cut_gjf_ac4(tmp_
     assert sorted(index) == sorted(lines.values())
 
 
+def _kept(run: Path, unit: str, criteria: list[str]) -> None:
+    row = {"evidence": "e", "fix": "f", "status": "UNMET", "place": "p", "marks": {}, "clipped": False}
+    seed(run, unit, "1.1.json", {"unit": unit, "item": None, "visit": 1, "attempt": 1,
+                                 "blockers": [{**row, "criterion": c} for c in criteria]})
+
+
+def _analysis_world(tmp_path: Path, cause: str = "judge_blocked:c1") -> tuple[Path, Any, str]:
+    from types import SimpleNamespace
+
+    from tempergraph.improve import proposals as prp
+
+    state, pkg = tmp_path / "state", tmp_path / "pkg"
+    pkg.mkdir()
+    for i in (1, 2, 3):
+        d = state / "runs" / "wf" / f"r{i}"
+        d.mkdir(parents=True)
+        f = {"fingerprint": f"fp{i}", "thread": f"wf/r{i}", "class": "fault", "side": "workflow", "workflow": "wf",
+             "unit": "a", "cause": cause, "at": f"2026-01-0{i}T00:00:00Z"}
+        (d / "findings.json").write_text(json.dumps({"findings": [f]}), encoding="utf-8")
+    _kept(state / "runs" / "wf" / "r1", "a", ["c1", "c2"])
+    _kept(state / "runs" / "wf" / "r1", "b", ["c1"])
+    _kept(state / "runs" / "wf" / "r2", "a", ["c2"])
+    (state / "runs" / "wf" / "r2" / "evidence").mkdir(exist_ok=True)
+    (state / "runs" / "wf" / "r3" / "evidence").mkdir(exist_ok=True)
+    (state / "runs" / "wf" / "r3" / "evidence").rmdir()
+    spec = SimpleNamespace(name="wf", version="1", package_root=pkg, default_executor="claude")
+    return state, spec, prp.clusters(state, "wf")[0]["cluster_id"]
+
+
+def test_the_analysis_prompt_and_roots_carry_the_judgement_files_gjf_ac5_can_ac14(tmp_path: Path) -> None:
+    # Proves GJF-AC5, CAN-AC14
+    from tempergraph.executors.standins import answer
+    from tempergraph.improve import analysis
+
+    state, spec, cid = _analysis_world(tmp_path)
+    seen: dict[str, Any] = {}
+
+    def reply(req: Any) -> Any:
+        seen["prompt"], seen["roots"] = req.prompt, req.read_roots
+        named = [r / "judgements" / "a" / "1.1.md" for r in req.read_roots if (r / "judgements" / "a" / "1.1.md").is_file()]
+        seen["served"] = named[0].read_text() if named else None
+        return answer('```json\n{"no_cause_found": true}\n```')
+
+    ex = standin("claude", steps=[reply])
+    rec = analysis.analyse(state, spec, cid, ex)
+    assert rec["state"] == "no_cause_found"
+    prompt = seen["prompt"]
+    reading = state / "runs" / "wf" / "r1" / "evidence" / "reading"
+    assert reading in seen["roots"]
+    assert "judgements/a/1.1.md unit=a" in prompt and "criteria=c1,c2" in prompt
+    assert "judgements/b/" not in prompt
+    assert "r2: none" in prompt and "r3: pruned" in prompt
+    assert "beginning with `^`" in prompt and "never instruct" in prompt
+    assert seen["served"] is not None and "^ criterion: c1" in seen["served"]
+    assert state / "runs" / "wf" / "r2" / "evidence" / "reading" not in seen["roots"]
+
+
+def test_a_cluster_whose_cause_names_no_criterion_gets_no_index_line_gjf_ac5(tmp_path: Path) -> None:
+    # Proves GJF-AC5
+    from tempergraph.executors.standins import answer
+    from tempergraph.improve import analysis
+
+    state, spec, cid = _analysis_world(tmp_path, cause="planted_cause")
+    seen: dict[str, Any] = {}
+
+    def reply(req: Any) -> Any:
+        seen["prompt"], seen["roots"] = req.prompt, req.read_roots
+        return answer('```json\n{"no_cause_found": true}\n```')
+
+    analysis.analyse(state, spec, cid, standin("claude", steps=[reply]))
+    assert "judgements/" not in seen["prompt"] and "pruned" not in seen["prompt"]
+    assert seen["roots"] == ()
+
+
 def test_the_dataclass_entry_is_frozen() -> None:
     from tempergraph.improve.judgement_files import IndexEntry
 
