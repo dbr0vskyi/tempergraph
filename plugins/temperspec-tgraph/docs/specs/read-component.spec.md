@@ -4,7 +4,7 @@
 
 The findings of the reading of one component folder say what the folder holds, or state what was searched, and name the files they rest on
 
-Part of the [overview](overview.spec.md). The [setup](setup.spec.md) step starts with one read-only reading session for each component folder that [list_components](list-components.spec.md) lists, three at a time on the engine's concurrent map; its one writing session then writes the specs from their findings ([parallel reading](parallel-reading.spec.md)).
+Part of the [overview](overview.spec.md). The [setup](setup.spec.md) step starts with one read-only reading session for each component folder that [prepare](prepare.spec.md) lists, three at a time on the engine's concurrent map; its one writing session then writes the specs from their findings ([parallel reading](parallel-reading.spec.md)).
 
 ## 6. Acceptance criteria
 

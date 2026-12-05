@@ -521,10 +521,9 @@ def test_routes_follow_the_values() -> None:  # AC 4, PRL-AC1, OWQ-AC2: the full
 
 
 def test_setup_runs_only_for_a_repository_with_no_overview_spec() -> None:  # AC 2, PRL-AC5
-    assert routing.route_setup(SimpleNamespace(artifact_keys=("setup_needed",))) == "list_components"
+    assert routing.route_setup(SimpleNamespace(artifact_keys=("setup_needed",))) == "read_component"
     assert routing.route_setup(SimpleNamespace(artifact_keys=("setup_ready",))) == "triage"
-    assert SPEC.order[:7] == ("prepare", "setup_route", "list_components", "read_component", "unread_components",
-                              "setup", "triage")
+    assert SPEC.order[:6] == ("prepare", "setup_route", "read_component", "unread_components", "setup", "triage")
 
 
 def _git(cwd: Path, *args: str) -> str:
@@ -615,11 +614,13 @@ def test_the_setup_skill_installs_rules_and_templates_and_keeps_local_edits(tmp_
 
 
 def test_prepare_installs_rules_and_the_project_note_once_and_reports_setup(
-        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 3: `prepare` also lists the component folders
     monkeypatch.setattr(Path, "home", lambda: repo / "no-home")
     (repo / "CLAUDE.md").write_text("# Project\n\nRun the tests with `pytest`.\n")
     ctx = SimpleNamespace(workdir=repo, unit="prepare", request={"task_id": "TASK-7"})
-    assert routing.prepare(ctx) == {"setup_needed": "yes"}
+    assert routing.prepare(ctx) == {"setup_needed": "yes", "component_list": ".tempergraph/component_list.json"}
+    listed = json.loads((repo / ".tempergraph" / "component_list.json").read_text(encoding="utf-8"))
+    assert isinstance(listed, list) and all(set(item) == {"id", "text"} for item in listed)
     text = (repo / "CLAUDE.md").read_text()
     assert text.startswith("# Project\n\nRun the tests with `pytest`.\n")  # the repository's own text is kept
     assert text.count(fmt.CONTEXT_START) == 1 and "temperspec" in text

@@ -288,11 +288,12 @@ def _back(failing: list[str], path: list[str]) -> str | None:
 
 def test_ogt_ac14_a_failing_spec_sync_goes_back_to_the_full_discovery() -> None:  # OGT-AC14, AC 1
     assert _back(["ts-spec-sync"], FULL_DISCOVERY_PATH) == "discovery"
-    assert not _serving("ts-spec-sync") & {"setup", "triage", "list_components", "read_component", "read_gap"}
+    assert not _serving("ts-spec-sync") & {"setup", "triage", "read_component", "read_gap"}
 
 
 def test_ogt_ac15_a_failing_spec_sync_goes_back_to_the_full_discovery_not_the_setup_step() -> None:  # OGT-AC15, AC 1
-    setup_path = ["list_components", "read_component", "setup", "triage", "discovery", "plan", "code"]
+    # AC 3: `prepare` lists the component folders, so no unit `list_components` stands before the reading sessions
+    setup_path = ["prepare", "read_component", "setup", "triage", "discovery", "plan", "code"]
     assert _back(["ts-spec-sync"], setup_path) == "discovery"
     short_then_full = ["triage", "discovery_short", "read_gap", "discovery", "plan"]
     assert _back(["ts-spec-sync"], short_then_full) == "discovery"

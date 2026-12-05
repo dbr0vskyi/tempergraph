@@ -2,8 +2,8 @@
 
 `prepare` runs no session: it installs the rule files and the project note, and sends a repository that has
 no overview spec through `setup`, which writes the overview and one spec per component from the code as it is.
-Setup starts with its reading sessions: `list_components` lists the component folders and `read_component` reads
-each in a read-only session, three at a time, before `setup` writes the specs from their findings (spec
+Setup starts with its reading sessions: `prepare` lists the component folders when setup is due and `read_component`
+reads each in a read-only session, three at a time, before `setup` writes the specs from their findings (spec
 parallel-reading). After them `unread_components` gives the writing session one line for each folder with no finding.
 
 `triage` reads the task, states its intent (goal, in scope, out of scope, assumptions), lists what the task leaves
@@ -89,7 +89,6 @@ from .routing import (
     commit_step,
     finalize,
     gap_items,
-    list_components,
     owner_questions,
     phase_items,
     prepare,
@@ -172,7 +171,7 @@ def _judge(unit: str, references: Any, timeout_s: int | None = None) -> Any:
 
 def workflow() -> Any:
     return Workflow(
-        order=["prepare", "setup_route", "list_components", "read_component", "unread_components", "setup", "triage",
+        order=["prepare", "setup_route", "read_component", "unread_components", "setup", "triage",
                "discovery_short",
                "read_gap", "owner_questions", "ask_route", "ask_owner", "discovery", "plan", "code_mode",
                "expand", "phase", "code", "regeneration", "code_join", "independent_review"],
@@ -202,13 +201,12 @@ def workflow() -> Any:
                 call=prepare, summary="Install rules and the project note; see if setup is due",
                 side_effects="workspace", gate=Gate(),
                 produces={"setup_needed": Value(choices=["yes"], optional=True),
-                          "setup_ready": Value(choices=["yes"], optional=True)}),
-            "setup_route": Route(select=route_setup, targets=["list_components", "triage"]),
-            "list_components": Script(
-                call=list_components, summary="List the component folders to read", side_effects="workspace",
-                gate=Gate(), produces={"component_list": "file"}),
+                          "setup_ready": Value(choices=["yes"], optional=True),
+                          # only when setup is due: the folders `read_component` reads (PRL-B4, PRL-B5)
+                          "component_list": "file"}),
+            "setup_route": Route(select=route_setup, targets=["read_component", "triage"]),
             "read_component": Map(
-                items_from=("list_components", "component_list"), mode="concurrent", concurrency=3,
+                items_from=("prepare", "component_list"), mode="concurrent", concurrency=3,
                 on_empty="skip",
                 step=Step(
                     prompt=text("prompts/read_component.md"), summary="Read one component folder; report findings",

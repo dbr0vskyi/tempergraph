@@ -8,20 +8,13 @@
       "summary": "Install rules and the project note; see if setup is due",
       "produces": [
         "setup_needed",
-        "setup_ready"
+        "setup_ready",
+        "component_list"
       ]
     },
     {
       "name": "setup_route",
       "kind": "route"
-    },
-    {
-      "name": "list_components",
-      "kind": "script",
-      "summary": "List the component folders to read",
-      "produces": [
-        "component_list"
-      ]
     },
     {
       "name": "read_component",
@@ -388,13 +381,13 @@
   "flow": {
     "setup_route": {
       "route": [
-        "list_components",
+        "read_component",
         "triage"
       ]
     },
     "read_component": {
       "map": {
-        "over": "list_components.component_list"
+        "over": "prepare.component_list"
       }
     },
     "triage": {

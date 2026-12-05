@@ -191,7 +191,8 @@ def ready(ctx: Any) -> dict[str, str]:
 
 
 def needed(ctx: Any) -> dict[str, str]:
-    return {"setup_needed": "yes"}
+    # `prepare` lists the component folders when setup is due (PRL-B4); the stand-in does the same
+    return {**routing.list_components(ctx), "setup_needed": "yes"}
 
 
 def _met(unit: str, status: str = "MET") -> str:
@@ -570,23 +571,24 @@ def test_fewer_than_two_component_folders_give_an_empty_list(tmp_path: Path, nam
 
 
 def test_the_setup_survey_is_a_list_script_and_a_concurrent_read_only_map() -> None:  # AC 2, PRL-AC6 (PRL-B6, PRL-B7)
-    lister = SPEC.units["list_components"]
-    assert lister.kind == "script" and lister.script is not None and 0 < len(lister.script.summary) <= 60
-    assert set(lister.script.produces) == {"component_list"}
+    assert "list_components" not in SPEC.units  # `prepare` lists the folders: the workflow holds the engine's most units
+    prepare = SPEC.units["prepare"]
+    assert prepare.script is not None
+    assert set(prepare.script.produces) == {"setup_needed", "setup_ready", "component_list"}
+    assert len(SPEC.units) == len(SPEC.order) == 20
     unit = SPEC.units["read_component"]
     assert unit.kind == "map" and unit.map is not None and unit.step is not None
-    assert unit.map.items_from == ("list_components", "component_list") and unit.map.extract is None
+    assert unit.map.items_from == ("prepare", "component_list") and unit.map.extract is None
     assert (unit.map.mode, unit.map.concurrency, unit.map.on_empty) == ("concurrent", 3, "skip")
     assert sorted(unit.step.tools) == ["list", "read", "search"]  # no web, no write, no command
     assert set(unit.step.produces) == {"component_finding"}
     assert unit.step.produces["component_finding"].max_chars == 2400  # PRL-AC9
     assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
-    assert SPEC.order[:7] == ("prepare", "setup_route", "list_components", "read_component", "unread_components",
-                              "setup", "triage")
+    assert SPEC.order[:6] == ("prepare", "setup_route", "read_component", "unread_components", "setup", "triage")
     unread = SPEC.units["unread_components"]
     assert unread.kind == "script" and unread.script is not None and unread.script.call is not None
     assert 1 <= len(unread.script.summary) <= 60 and set(unread.script.produces) == {"component_unread"}
-    assert set(SPEC.units["setup_route"].route_targets) == {"list_components", "triage"}
+    assert set(SPEC.units["setup_route"].route_targets) == {"read_component", "triage"}
     setup = SPEC.units["setup"].step
     assert setup is not None and set(setup.produces) == {"overview", "setup_note"} and setup.tools
 
@@ -929,7 +931,7 @@ def _context(tmp_path: Path, note: str | None, listed: list[dict[str, str]] | No
         artifacts["triage"] = {"triage_note": "note.md"}
     if listed is not None:
         (tmp_path / "components.json").write_text(json.dumps(listed), encoding="utf-8")
-        artifacts["list_components"] = {"component_list": "components.json"}
+        artifacts["prepare"] = {"component_list": "components.json"}
     return SimpleNamespace(unit="x", workdir=tmp_path, request={}, artifacts=artifacts, values=found, settings={})
 
 
@@ -1057,9 +1059,10 @@ def test_the_records_agree_with_the_setup_survey() -> None:  # AC 5, PRL-AC13
     _check_unread("setup", "unread_components", "component_unread")
     assert units["unread_components"]["kind"] == "script" and units["unread_components"]["produces"] == [
         "component_unread"]
-    assert units["list_components"]["kind"] == "script" and units["list_components"]["produces"] == ["component_list"]
-    assert entry["flow"]["read_component"] == {"map": {"over": "list_components.component_list"}}
-    assert entry["flow"]["setup_route"]["route"] == ["list_components", "triage"]
+    assert "list_components" not in units and "component_list" in units["prepare"]["produces"]
+    assert len(entry["units"]) == 20  # the engine's blueprint holds at most 20 units
+    assert entry["flow"]["read_component"] == {"map": {"over": "prepare.component_list"}}
+    assert entry["flow"]["setup_route"]["route"] == ["read_component", "triage"]
 
 
 def test_diagram_files_follow_the_spec() -> None:  # AC 5, SCF-B16

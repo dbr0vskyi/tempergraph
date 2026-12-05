@@ -42,9 +42,10 @@ def own_base(git: Any) -> str:
 
 
 def route_setup(view: Any) -> str:
-    """A repository with no overview spec is set up first, and its setup starts with `list_components`, which lists
-    the folders the reading sessions read before `setup` writes the specs; every other run starts at triage."""
-    return "list_components" if "setup_needed" in view.artifact_keys else "triage"
+    """A repository with no overview spec is set up first, and its setup starts with the reading sessions of
+    `read_component`, which read the folders `prepare` listed before `setup` writes the specs; every other run starts
+    at triage."""
+    return "read_component" if "setup_needed" in view.artifact_keys else "triage"
 
 
 def route_triage(view: Any) -> str:
@@ -160,9 +161,9 @@ COMPONENT_LIST = Path(".tempergraph") / "component_list.json"
 
 
 def list_components(ctx: Any) -> dict[str, str]:
-    """The script unit before `read_component`: the top-level folders of the repository that are not hidden, not
-    a dependency, build-output or documentation folder, as the list the map reads, in alphabetical order. Fewer
-    than two folders give an empty list, so no reading session starts (PRL-B4, PRL-B5)."""
+    """The list `prepare` calls when setup is due, and no unit of its own: the top-level folders of the repository that
+    are not hidden, not a dependency, build-output or documentation folder, as the list `read_component` reads, in
+    alphabetical order. Fewer than two folders give an empty list, so no reading session starts (PRL-B4, PRL-B5)."""
     workdir = Path(ctx.workdir)
     names = sorted(p.name for p in workdir.iterdir()
                    if p.is_dir() and not p.name.startswith(".") and p.name not in NOT_COMPONENTS)
@@ -286,7 +287,7 @@ def unread_components(ctx: Any) -> dict[str, str]:
     """The text of the key `component_unread` of the script unit `unread_components`, not of a `before` script: a line,
     led by its id, for each component folder whose reading session left no finding, or `none`; an unreadable list gives
     `none` (PRL-B17). It writes no file."""
-    pointer = ((getattr(ctx, "artifacts", None) or {}).get("list_components") or {}).get("component_list")
+    pointer = ((getattr(ctx, "artifacts", None) or {}).get("prepare") or {}).get("component_list")
     try:
         listed = json.loads((Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8"))
         ids = [str(entry["id"]) for entry in listed]
@@ -595,14 +596,18 @@ def prepare(ctx: Any) -> dict[str, str]:
     does not count), keep
     the temperspec block in the project-context file unless it already says where the specs are, write the commands
     file of a Python repository that has none, commit what changed, and say whether the repository still needs its
-    overview and specs."""
+    overview and specs. A repository with no overview spec also gets the list of its component folders, which
+    `read_component` reads (`list_components`; empty for fewer than two folders, PRL-B4, PRL-B5); one with an
+    overview spec gets no list."""
     workdir = Path(ctx.workdir)
     install_rules(ctx)
     write_context(workdir)
     write_commands(workdir)
     write_inventory(workdir)
     commit_step(ctx)
-    return {"setup_ready": "yes"} if has_overview(workdir) else {"setup_needed": "yes"}
+    if has_overview(workdir):
+        return {"setup_ready": "yes"}
+    return {**list_components(ctx), "setup_needed": "yes"}
 
 
 def commit_step(ctx: Any) -> dict[str, str]:

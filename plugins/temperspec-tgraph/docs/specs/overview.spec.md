@@ -8,7 +8,6 @@ Units:
 
 - [prepare](prepare.spec.md): Install rules and the project note; see if setup is due
 - [setup_route](setup-route.spec.md): a repository with no overview spec goes to setup
-- [list_components](list-components.spec.md): List the component folders to read
 - [read_component](read-component.spec.md): Read one component folder; report findings
 - [unread_components](unread-components.spec.md): List component folders with no finding
 - [setup](setup.spec.md): Write the overview spec and one spec per component
