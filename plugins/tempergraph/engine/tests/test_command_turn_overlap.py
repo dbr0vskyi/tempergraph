@@ -131,6 +131,36 @@ def test_trn_ac1_a_script_and_a_run_alone_take_their_turn_beside_a_check(
     assert lim > 0
 
 
+def test_trn_ac1_a_run_alone_after_a_retry_takes_its_turn_beside_a_check(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # TRN-AC1 (TRN-B1, TRN-B3), AC 3: one run's command is killed once, then runs alone after `retry` beside a check
+    from tempergraph.run.runner import resume
+
+    other = _second_repo(tmp_path)
+    _commit_naps(repo, {"r1": "3"})
+    _commit_naps(other, {"r2": "2"})
+    _seed(other, "T-2", "r2")
+    plans = {"r1": [{"cmd": "python nap.py r1", "limit": 1}], "r2": [{"cmd": "python nap.py r2", "limit": 20}]}
+    log = _setup(tmp_path, monkeypatch, {}, plans)
+    lim = limit(8)
+    ex1 = standin("claude", steps=[A_DONE] * 12, judges=[judge()] * 12)
+    ex2 = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    spec = _flow(lim)
+    paused = start(spec, "T-1", {"request": "r1"}, repo, registry(ex1), NO_SLEEP)
+    assert paused.exit_code is ExitCode.PAUSED and paused.payload["reason"] == "command_killed", paused.message
+    log.unlink(missing_ok=True)
+    t1, b1 = _drive(lambda: resume(spec, "T-1", repo, registry(ex1), decision="retry", settings=NO_SLEEP))
+    t2, b2 = _drive(lambda: start(spec, "T-2", {"request": "r2"}, other, registry(ex2), NO_SLEEP))
+    t1.start()
+    t2.start()
+    t1.join(timeout=240)
+    t2.join(timeout=240)
+    assert b1 and b2, "a run did not end"
+    assert b1[0].exit_code is ExitCode.FINISHED, b1[0].message
+    assert b2[0].exit_code is ExitCode.FINISHED, b2[0].message
+    _no_overlap(log, "r1", "r2")
+
+
 def _judge_gate() -> Any:
     from tempergraph.api import Judge
 
