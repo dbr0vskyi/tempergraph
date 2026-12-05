@@ -20,9 +20,12 @@ UNKNOWN = "?"  # CRV-B2: the version of a run whose log holds none
 MIN_RUNS = "rate.min_runs"
 
 
+REACH = frozenset({"unit_entered", "script", "check", "judgement", "gate"})  # CRV-B4: `gate` is written at every unit
+
+
 @dataclass(frozen=True, kw_only=True)
 class RunFacts:
-    """What the rates read of one real run: its thread, version, exit time, the units it entered and its judgements."""
+    """What the rates read of one real run: its thread, version, exit time, the units it reached and its judgements."""
 
     thread: str
     version: str
@@ -58,7 +61,7 @@ def scan(root: Path, workflow: str) -> list[RunFacts]:
         out.append(RunFacts(
             thread=t.thread_id, version=promotion.run_version(recs, t) or UNKNOWN,
             ended_at=str((t.exit or {}).get("ts") or t.started_at or ""),
-            units=frozenset(u for r in recs if r.get("kind") == "unit_entered" and (u := _unit(r))),
+            units=frozenset(u for r in recs if r.get("kind") in REACH and (u := _unit(r))),
             judgements=tuple(r for r in recs if r.get("kind") == "judgement")))
     return out
 

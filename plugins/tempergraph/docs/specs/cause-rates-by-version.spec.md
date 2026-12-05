@@ -7,7 +7,7 @@ The rate of a backlog cluster's cause on each workflow version tells a person, f
 ## Depends on
 
 - `promotion-check.spec.md`: real runs (PRO-B12); the current version of a workflow (PRO-B8)
-- `run-events.spec.md`: the version a run records (EVT-B10); the `unit_entered` and `judgement` records (EVT-B12)
+- `run-events.spec.md`: the version a run records (EVT-B10); the records of a unit (EVT-B12, EVT-B13)
 - `improvement-proposals.spec.md`: clusters and the ranked backlog (PRP-B12)
 - `friction-causes.spec.md`: the judge-block cause (FRC-B19)
 - `improvement-data.spec.md`: the loop report (IMD-B22); parameters with provenance (IMD-B23)
@@ -51,10 +51,11 @@ WHEN a cluster's cause is `judge_blocked:<criterion id>` ([FRC-B19](friction-cau
 
 ### CRV-B4 Any other cause is counted over runs
 
-WHEN a cluster's cause is not a judge block THE engine SHALL count, among the runs of one version, those that recorded a member finding of the cluster ([PRP-B12](improvement-proposals.spec.md)) as the occurrences and those that reached the cluster's unit, whose log holds a `unit_entered` record of it ([EVT-B12](run-events.spec.md)), as the denominator, each run once.
+WHEN a cluster's cause is not a judge block THE engine SHALL count, among the runs of one version, those that recorded a member finding of the cluster ([PRP-B12](improvement-proposals.spec.md)) as the occurrences and those that reached the cluster's unit as the denominator, each run once. A run reached a unit when its log holds a `unit_entered`, `script`, `check`, `judgement` or `gate` record of it ([EVT-B12](run-events.spec.md)): a unit of any kind writes `gate`, and a script, route or switch unit writes no `unit_entered`.
 
 - GIVEN ten runs of one version that reached unit `a`, three of which recorded findings of the cluster, one of the three recording two WHEN the cluster is counted THEN the occurrences are 3 and the denominator is 10
 - GIVEN a run that entered `a` in two visits WHEN the cluster is counted THEN the run adds 1 to the denominator
+- GIVEN a run whose log holds a `script` and a `gate` record of script unit `s` and no `unit_entered` record of it WHEN a cluster at `s` is counted THEN the run is in the denominator
 
 ### CRV-B5 The row of a version
 
@@ -156,7 +157,7 @@ WHEN a document holds a row THE engine SHALL carry in it the parameter `rate.min
 - CRV-AC1 (CRV-B1): Fixture run logs of one workflow that hold ten finished runs on one version, and a run of a trial, a dry run and a run at a pause of that version, give rows that count the ten finished runs only
 - CRV-AC2 (CRV-B2): A fixture run that began on one version and ended on a second counts, with all its records, under the second; a log with no `content_version` counts under its `workflow_version` and one with neither under `?`
 - CRV-AC3 (CRV-B3): Fixture judgements of one unit in which a criterion is a blocker in 2 of 5 on one version and in none of 6 on a later one give rows of 2 against 5 judgements (rate 0.4) and 0 against 6 (rate 0), and a judgement of another criterion or another unit is in neither figure
-- CRV-AC4 (CRV-B4): Fixture runs in which a cause occurs in 3 of the 10 runs that reached its unit on one version and in none of the 10 on a later one give rows of 3 against 10 runs (rate 0.3) and 0 against 10 runs (rate 0), and a run that entered the unit twice counts once
+- CRV-AC4 (CRV-B4): Fixture runs in which a cause occurs in 3 of the 10 runs that reached its unit on one version and in none of the 10 on a later one give rows of 3 against 10 runs (rate 0.3) and 0 against 10 runs (rate 0), a run that entered the unit twice counts once, and a fixture run whose script unit wrote `script`, `check` and `gate` records and no `unit_entered` record counts as a run that reached it
 - CRV-AC5 (CRV-B5, CRV-B6): Every row of a fixture holds `version`, `current`, `per`, `runs`, `occurrences`, `denominator`, `rate`, `first_run` and `last_run`, a denominator of 0 gives a null rate, and the first and last run are the runs that ended earliest and latest
 - CRV-AC6 (CRV-B7, CRV-B8): A fixture version of which 9 runs reached the unit has `too_few_runs` true and its text says `too few runs` with no percentage, one of which 10 did has it false and its text holds its percentage, and one of which none did says `no runs`
 - CRV-AC7 (CRV-B9, CRV-B10): A fixture package that changed since its last run has the changed version as its current version and a row of 0 runs for it, and a workflow that is not a package has its declared version

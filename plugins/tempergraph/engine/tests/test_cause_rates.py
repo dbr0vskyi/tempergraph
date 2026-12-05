@@ -9,15 +9,21 @@ import json
 from pathlib import Path
 from typing import Any
 
+from tempergraph.api import Gate, Judge, Routing, Script, Step, Workflow
+from tempergraph.constants import ExitCode
+from tempergraph.executors.standins import answer, standin
 from tempergraph.improve import params, rates
 from tempergraph.improve import promotion as pro
 from tempergraph.improve import proposals as prp
 from tempergraph.observe import report
 from tempergraph.package.loader import load, load_package
 from tempergraph.run.events import records as read_records
+from tempergraph.run.runner import start
+from tempergraph.store.layout import state_root_path
 
 from .fixtures.packages import minimal_package
-from .fixtures.workflows import named, two_step
+from .fixtures.workflows import crit, named, two_step
+from .test_run import NO_SLEEP, judge, registry
 
 WF = "demo"
 KEYS = {"version", "current", "per", "runs", "occurrences", "denominator", "rate", "first_run", "last_run",
@@ -175,6 +181,52 @@ def test_any_other_cause_is_counted_over_runs_crv_ac4(tmp_path: Path) -> None:
     assert (got["0.1.0"]["per"], got["0.1.0"]["occurrences"], got["0.1.0"]["denominator"],
             got["0.1.0"]["rate"]) == ("runs", 3, 10, 0.3)
     assert (got["0.2.0"]["occurrences"], got["0.2.0"]["denominator"], got["0.2.0"]["rate"]) == (0, 10, 0)
+
+
+def test_a_unit_that_writes_no_unit_entered_is_reached_crv_ac4(tmp_path: Path) -> None:
+    """CRV-AC4 (AC 1): a run whose log holds only `script`, `check` and `gate` records of a unit reached it."""
+    recs = [("run_started", {"workflow_version": "0.1.0", "origin": "cli"}),
+            ("script", {"unit": "s", "name": "s", "phase": "unit", "exit_code": 0}),
+            ("check", {"unit": "s", "result": "PASS"}), ("gate", {"unit": "s", "token": "PROCEED"}),
+            ("run_exit", {"exit_code": 0})]
+    for task in ("t1", "t2"):
+        put(tmp_path, WF, task, recs, "2026-03-01T10:00:00Z")
+    f = {"fingerprint": "t1-0", "thread": f"{WF}/t1", "class": "fault", "side": "workflow", "workflow": WF,
+         "unit": "s", "cause": "planted_cause", "at": "2026-03-01T10:00:00Z"}
+    (tmp_path / "runs" / WF / "t1" / "findings.json").write_text(json.dumps({"findings": [f]}), encoding="utf-8")
+    (row,) = rates.rows(tmp_path, None, the_cluster(tmp_path))
+    assert (row["runs"], row["occurrences"], row["denominator"]) == (2, 1, 2)
+
+
+def _probe(ctx: Any) -> dict[str, str]:
+    (ctx.workdir / "first.md").write_text("first\n", encoding="utf-8")
+    return {}
+
+
+def test_a_run_reaches_its_script_unit_crv_ac4(tmp_path: Path) -> None:
+    """CRV-AC4 (AC 1): a run the engine made through a script unit and a step counts at each: the script unit's own
+    records hold no `unit_entered`, and a cause at it is 1 of 1 runs."""
+    folder = tmp_path / "plain"
+    folder.mkdir()
+    wf = named(Workflow(order=["probe", "writer"], issue_repository="acme/x", routing=Routing(description="Reach"), units={
+        "probe": Script(call=_probe, produces={}, side_effects="workspace", gate=Gate()),
+        "writer": Step(prompt="Write for {request}", tools=["read", "write"], produces={"again": "file"},
+                       gate=Gate(judge=Judge(stance="Verify.", brief="Read first.md"), criteria=[crit("c-file")]))}))
+    ex = standin("claude", steps=[answer("Wrote\nARTIFACT again: first.md", session_id="s-1")], judges=[judge()])
+    out = start(wf, "T-1", {"request": "notes"}, folder, registry(ex), NO_SLEEP)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    root = state_root_path(folder)
+    log = root / "runs" / wf.name / "T-1" / "run.jsonl"
+    kinds = {str(r.get("kind")) for r in read_records(log) if r.get("unit") == "probe"}
+    assert "gate" in kinds and "unit_entered" not in kinds
+    at = next(str(r["ts"]) for r in read_records(log) if r.get("kind") == "run_exit")
+    planted = [{"fingerprint": f"fp-{u}", "thread": f"{wf.name}/T-1", "class": "fault", "side": "workflow",
+                "workflow": wf.name, "unit": u, "cause": "planted_cause", "at": at} for u in ("probe", "writer")]
+    (log.parent / "findings.json").write_text(json.dumps({"findings": planted}), encoding="utf-8")
+    by_unit = {str(c["unit"]): c for c in prp.clusters(root, wf.name)}
+    for unit in ("probe", "writer"):
+        (row,) = rates.rows(root, None, by_unit[unit])
+        assert (row["runs"], row["occurrences"], row["denominator"]) == (1, 1, 1), unit
 
 
 # -- CRV-B5, CRV-B6: the row, the first and the last run ------------------------------------------------------
