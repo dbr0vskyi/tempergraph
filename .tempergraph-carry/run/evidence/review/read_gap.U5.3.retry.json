@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U5.3.retry",
+  "view_chars": 10547,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        2,
+        3,
+        4
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The retry was rejected for citing line ranges it had not opened, yet this attempt used only two Greps, never read the triage row, the task file, the workflow checks.py ranges or judges/code.md, and only corrected the file paths."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure step 1: read the row in the triage note and the documents it names",
+      "status": "not_followed",
+      "turns": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Procedure step 2: read the line ranges the row needs",
+      "status": "not_followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Limits: read only, no file written, no command run",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Retry fix: name the full path of each checks.py citation",
+      "status": "unclear",
+      "turns": [
+        4
+      ]
+    },
+    {
+      "item": "What to hand over: end with ARTIFACT gap_finding line",
+      "status": "followed",
+      "turns": [
+        4
+      ]
+    }
+  ],
+  "none_found": false
+}

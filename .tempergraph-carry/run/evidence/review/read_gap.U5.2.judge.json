@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U5.2.judge",
+  "view_chars": 4618,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        6,
+        7,
+        9,
+        12
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.55,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded the checks.py line citations from grep output and never opened plugins/tempergraph/engine/src/tempergraph/run/checks.py with the read tool, so its claim that the cited path or lines are wrong is unverified."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
