@@ -409,7 +409,7 @@ def cmd_improve(env: Any, a: argparse.Namespace) -> int:
                 _emit(env, rdoc)
             else:
                 for r in versions:
-                    env.out.write(rates.row_text(r) + ("  (current)" if r["current"] else "") + "\n")
+                    env.out.write(rates.verb_text(r) + "\n")
                 env.out.write(rates.param_line() + "\n")
             return 0
         if a.action == "backlog":

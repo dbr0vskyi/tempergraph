@@ -162,6 +162,16 @@ def row_text(row: Mapping[str, Any]) -> str:
     return f"{head}, {tail}"
 
 
+def verb_text(row: Mapping[str, Any]) -> str:
+    """CRV-B11: the row as `improve rates` prints it: the text of CRV-B8, then the first and the last run of the
+    version with the time each ended, and a mark on the current version."""
+    text = row_text(row)
+    first, last = row.get("first_run"), row.get("last_run")
+    if first and last:
+        text += f", first {first['thread']} {first['ended_at']}, last {last['thread']} {last['ended_at']}"
+    return text + ("  (current)" if row["current"] else "")
+
+
 def param() -> dict[str, object]:
     """CRV-B17: the parameter that decides, with its provenance."""
     return params.PARAMS[MIN_RUNS].to_json()

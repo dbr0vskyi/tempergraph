@@ -104,10 +104,11 @@ WHEN no real run of the workflow's current version reached the cluster's unit TH
 
 ### CRV-B11 The verb prints the rows of a cluster
 
-WHEN `improve rates <workflow> <cluster> [--json]` runs THE engine SHALL print one row for each version in which a real run reached the cluster's unit and for the current version, ordered by the time of each version's first run, a current version with no run last, and be read-only ([OVR-B15](overview.spec.md)).
+WHEN `improve rates <workflow> <cluster> [--json]` runs THE engine SHALL print one row for each version in which a real run reached the cluster's unit and for the current version, ordered by the time of each version's first run, a current version with no run last, print in text after each row's text (CRV-B8) the thread and the end time of its first and of its last run (CRV-B6), and be read-only ([OVR-B15](overview.spec.md)).
 
 - GIVEN runs of two versions that reached unit `a`, a cause that occurs in the first and in none of the second WHEN `improve rates` runs on its cluster THEN it prints two rows, the second with rate 0 and its denominator
-- GIVEN a workflow whose current version has no run that reached the unit WHEN `improve rates` runs THEN the current version's row says `no runs`
+- GIVEN a version whose runs `w/t1` and `w/t3` ended first and last WHEN `improve rates` prints its row as text THEN the line holds `first w/t1` and `last w/t3`, each with the time the run ended
+- GIVEN a workflow whose current version has no run that reached the unit WHEN `improve rates` runs THEN the current version's row says `no runs` and names no first or last run
 - GIVEN a state root WHEN `improve rates` runs THEN no file of the state root is created or changed
 
 ### CRV-B12 The verb's JSON document
@@ -161,7 +162,7 @@ WHEN a document holds a row THE engine SHALL carry in it the parameter `rate.min
 - CRV-AC5 (CRV-B5, CRV-B6): Every row of a fixture holds `version`, `current`, `per`, `runs`, `occurrences`, `denominator`, `rate`, `first_run` and `last_run`, a denominator of 0 gives a null rate, and the first and last run are the runs that ended earliest and latest
 - CRV-AC6 (CRV-B7, CRV-B8): A fixture version of which 9 runs reached the unit has `too_few_runs` true and its text says `too few runs` with no percentage, one of which 10 did has it false and its text holds its percentage, and one of which none did says `no runs`
 - CRV-AC7 (CRV-B9, CRV-B10): A fixture package that changed since its last run has the changed version as its current version and a row of 0 runs for it, and a workflow that is not a package has its declared version
-- CRV-AC8 (CRV-B11, CRV-B12, CRV-B17): `improve rates` on a fixture cluster prints the rows in order and, with `--json`, the document of CRV-B12 with `rate.min_runs` in `params`, and creates and changes no file of the state root
+- CRV-AC8 (CRV-B11, CRV-B12, CRV-B17): `improve rates` on a fixture cluster prints the rows in order, in text each with the thread and end time of its first and last run, and, with `--json`, the document of CRV-B12 with `rate.min_runs` in `params`, and creates and changes no file of the state root
 - CRV-AC9 (CRV-B13, CRV-B14): `improve rates` on an id that no fixture cluster has exits 2 with the message `improve analyse` gives and on a cluster that names no unit exits 2 saying so, and the backlog and the loop report give that cluster, and a cluster of a workflow the catalog lacks, a null `current_rate`
 - CRV-AC10 (CRV-B15, CRV-B17): `improve backlog` on fixture clusters shows beside each cluster's `runs` the row of its workflow's current version, as `current_rate` in JSON and on the cluster's line in text, with `rate.min_runs` in `params`
 - CRV-AC11 (CRV-B16, CRV-B17): `report --loop` on a fixture state root lists under each workflow the clusters of its backlog with `current_rate`, in text and in JSON, counts the runs of a version outside the report's window too, and holds `rate.min_runs` in `params`

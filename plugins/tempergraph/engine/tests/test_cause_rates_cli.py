@@ -64,6 +64,9 @@ def test_rates_prints_the_rows_of_a_cluster_crv_ac8(world: tuple[Path, Catalog, 
     lines = text.strip().splitlines()
     assert lines[0].startswith(f"{OLD}: 2 of 3 runs") and "too few runs" in lines[0]
     assert lines[1].startswith(f"{cur}: 3 of 40 runs") and "7.5%" in lines[1] and lines[-1] == PARAM
+    assert f"first {WF}/o0 2026-02-01T10:00:00Z, last {WF}/o2 2026-02-01T10:00:00Z" in lines[0]  # AC 1, CRV-B11
+    assert f"first {WF}/c00 2026-03-01T10:00:00Z, last {WF}/c39 2026-03-01T10:00:00Z" in lines[1]
+    assert lines[1].endswith("(current)") and not lines[0].endswith("(current)")
     code, doc, err = cli(repo, None, "improve", "rates", WF, ids["planted_cause"], "--json", catalog=catalog)
     assert code == 0, err
     assert set(doc) == {"schema_version", "workflow", "cluster_id", "unit", "cause", "versions", "params"}
@@ -75,6 +78,21 @@ def test_rates_prints_the_rows_of_a_cluster_crv_ac8(world: tuple[Path, Catalog, 
     (p,) = [p for p in doc["params"] if p["name"] == "rate.min_runs"]
     assert p["value"] == 10 and p["provenance"] == "default_no_data"
     assert state_files(root) == before
+
+
+def test_rates_names_no_first_or_last_run_of_a_version_with_no_run_crv_ac8(
+        world: tuple[Path, Catalog, dict[str, str], str]) -> None:
+    """CRV-AC8 (AC 1, AC 4): the text of a current version no run reached says `no runs` and names no run."""
+    repo, catalog, ids, cur = world
+    spec = catalog.specs[WF]
+    assert spec.package_root is not None
+    (spec.package_root / "prompts" / "draft.md").write_text("Write the notes for {request}, briefly.\n", encoding="utf-8")
+    new = load_package(spec.package_root).workflow_version
+    code, text, err = cli(repo, None, "improve", "rates", WF, ids["planted_cause"], catalog=catalog)
+    assert code == 0, err
+    lines = text.strip().splitlines()
+    assert lines[2] == f"{new}: 0 of 0 runs, no runs  (current)" and new != cur
+    assert f"last {WF}/c39" in lines[1] and "(current)" not in lines[1]
 
 
 def test_rates_refuses_what_it_cannot_state_crv_ac9(world: tuple[Path, Catalog, dict[str, str], str]) -> None:
