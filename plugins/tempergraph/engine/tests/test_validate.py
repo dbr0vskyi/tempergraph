@@ -181,6 +181,15 @@ def test_codes_are_distinct_per_fixture() -> None:
     assert len({c for c, _ in CASES}) == len(CASES)
 
 
+@pytest.mark.parametrize(("seconds", "refused"), [(0, True), (14_401, True), (1, False), (14_400, False)])
+def test_clim_ac2_a_gate_check_timeout_is_a_whole_number_from_1_to_14400(seconds: int, refused: bool) -> None:  # CLIM-AC2
+    found = [f for f in errors(validate(_gate(two_step(), "draft", check_timeout_s=seconds), CLAUDE_ONLY))
+             if f.code == "timeout-invalid"]
+    assert bool(found) is refused
+    if refused:
+        assert found[0].unit == "draft" and "14400" in found[0].message.replace(",", "").replace("_", "")
+
+
 def test_a_well_formed_contest_is_not_refused_as_not_in_release() -> None:  # CTS-AC1 (CTS-B6)
     spec = two_step()
     step = Step(prompt="Alternative {request}", tools=["read"], produces={"alt": Value()},

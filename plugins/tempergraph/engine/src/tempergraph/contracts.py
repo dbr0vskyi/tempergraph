@@ -1023,6 +1023,7 @@ class OutcomeSpec:
     check: CallableRef | None = None
     assumptions: tuple[str, ...] = ()
     revisions: tuple[Mapping[str, Any], ...] = ()
+    check_timeout_s: int | None = None  # the outcome gate's check limit (CLIM-B3); None: the engine's 1800
 
 
 Trust = Literal["deterministic", "calibrated", "uncalibrated", "human", "unverified"]
