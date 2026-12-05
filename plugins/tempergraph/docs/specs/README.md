@@ -124,5 +124,6 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
 - [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: a cause's rate on each workflow version: the verb that prints it and the current version's rate in the backlog and the loop report.
+- [check-time-limit.spec.md](check-time-limit.spec.md) CLIM: a gate check's limit.
 - [published-run-rows.spec.md](published-run-rows.spec.md) PRR: facts read from a published row, and what is refused.
 - [run-statistics-aggregate.spec.md](run-statistics-aggregate.spec.md) RSA: run statistics figures and counting rules.

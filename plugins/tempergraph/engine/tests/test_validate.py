@@ -181,6 +181,33 @@ def test_codes_are_distinct_per_fixture() -> None:
     assert len({c for c, _ in CASES}) == len(CASES)
 
 
+@pytest.mark.parametrize(("seconds", "refused"), [(0, True), (14_401, True), (1, False), (14_400, False)])
+def test_clim_ac2_a_gate_check_timeout_is_a_whole_number_from_1_to_14400(seconds: int, refused: bool) -> None:  # CLIM-AC2
+    found = [f for f in errors(validate(_gate(two_step(), "draft", check_timeout_s=seconds), CLAUDE_ONLY))
+             if f.code == "timeout-invalid"]
+    assert bool(found) is refused
+    if refused:
+        assert found[0].unit == "draft" and "14400" in found[0].message.replace(",", "").replace("_", "")
+
+
+def _declared(**fields: Any) -> WorkflowSpec:
+    spec = two_step()
+    return api.Workflow(order=spec.order, units=spec.units, issue_repository="acme/x", **fields)
+
+
+def test_kil_ac13_a_workflow_declares_the_summary_pattern_of_a_prefix() -> None:  # KIL-AC13, CHK-B12
+    assert _declared(command_summary_patterns={"python": "FAILED"}).command_summary_patterns == {"python": "FAILED"}
+    assert _declared().command_summary_patterns == {}
+
+
+@pytest.mark.parametrize(("patterns", "word"), [({"python": "("}, "python"), ({"python": 3}, "python"),
+                                                ({4: "FAILED"}, "4")], ids=["no-compile", "value", "key"])
+def test_kil_ac13_a_summary_pattern_that_is_not_valid_is_refused_when_the_workflow_is_built(
+        patterns: dict[Any, Any], word: str) -> None:  # KIL-AC13, CHK-B12
+    with pytest.raises(ValueError, match=word):
+        _declared(command_summary_patterns=patterns)
+
+
 def test_a_well_formed_contest_is_not_refused_as_not_in_release() -> None:  # CTS-AC1 (CTS-B6)
     spec = two_step()
     step = Step(prompt="Alternative {request}", tools=["read"], produces={"alt": Value()},
