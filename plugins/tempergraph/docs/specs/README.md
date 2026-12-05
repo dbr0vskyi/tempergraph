@@ -19,7 +19,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.
 - [self-improvement.spec.md](self-improvement.spec.md) SIL: lenses, filing, calibration feedback.
 - [engine-cli.spec.md](engine-cli.spec.md) CLI: verbs, options, catalog.
-- [cli-help.spec.md](cli-help.spec.md) CLI: help texts and the command tree as JSON.
+- [cli-help.spec.md](cli-help.spec.md) CLI: the grouped verb list, help texts and the command tree as JSON.
 - [lifecycle-and-evals.spec.md](lifecycle-and-evals.spec.md) LIF: install, compatibility, diagrams, evals.
 - [plugin-shell.spec.md](plugin-shell.spec.md) SHL: the skills the engine plugin ships.
 - [executor-messages-api.spec.md](executor-messages-api.spec.md) EMA: the engine-owned loop on the Messages API.
@@ -34,10 +34,10 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
 - [local-observability-store.spec.md](local-observability-store.spec.md) LOS: state-root and home layouts, session and engine logs, retention.
 - [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
-- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR](../adr/own-observability-first-export-deferred.adr.md)).
+- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
 - [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
-- [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, the words judged, where a refusal hit.
+- [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, which words of a changed file are judged, where a refusal says it hit.
 - [proposal-judge.spec.md](proposal-judge.spec.md) PJG: what the proposal judge opens, its second session and what a proposal keeps of its reading.
 - [feedback-and-judge-reliability.spec.md](feedback-and-judge-reliability.spec.md) FBK: labels, reliability grades, labelling queue, binding-shift watch.
 - [workflow-lessons.spec.md](workflow-lessons.spec.md) LSN: per-step lessons files and how they render and change.
@@ -67,9 +67,9 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [ask-unit.spec.md](ask-unit.spec.md) ASK: questions, typed answers, the `input` pause.
 - [flow-extensions.spec.md](flow-extensions.spec.md) FLX: selective parallel, mapped sub-workflows, deadlines, fallback, breakpoints.
 - [check-contract-and-command-runs.spec.md](check-contract-and-command-runs.spec.md) CHK: the check contract, findings, facts, command runs, the check preview.
-- [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment of a command run and the folders it puts first on the Python import path.
-- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that `author verify` and `upgrade-check` report for the running engine.
-- [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check.
+- [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment a command run starts with and the folders it puts first on the Python import path.
+- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that the JSON reports of `author verify` and `upgrade-check` name for the running engine.
+- [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check beside its attempt's own record.
 - [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.
 - [map-unit.spec.md](map-unit.spec.md) MAP: map declaration, fan-out, per-item gates and budgets, the join.
 - [finalizer-contract.spec.md](finalizer-contract.spec.md) FIN: finalizer context, outcomes, once-only and exit-code rule.
@@ -119,10 +119,10 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [proposer-brief.spec.md](proposer-brief.spec.md) PBR: the proposer's brief.
 - [engine-workflow-boundary.spec.md](engine-workflow-boundary.spec.md) EWB: what the engine may know of a workflow package, the identifiers it holds none of, and the approaches it follows and avoids when a workflow asks for a change.
 - [killed-commands.spec.md](killed-commands.spec.md) KIL: a command killed at its limit: its row, its pause, `retry` that runs it alone, and the counter of those runs.
-- [stop-document.spec.md](stop-document.spec.md) STD: what the `why` verb prints.
+- [stop-document.spec.md](stop-document.spec.md) STD: why a thread is not running, as the one document the `why` verb prints.
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
-- [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: commands a preview leaves to the gate.
+- [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
-- [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: cause rates per workflow version.
+- [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: a cause's rate on each workflow version: the verb that prints it and the current version's rate in the backlog and the loop report.
 - [published-run-rows.spec.md](published-run-rows.spec.md) PRR: facts read from a published row, and what is refused.
 - [run-statistics-aggregate.spec.md](run-statistics-aggregate.spec.md) RSA: run statistics figures and counting rules.
