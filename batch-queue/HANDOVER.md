@@ -2,6 +2,9 @@
 
 ## State
 
+- 2026-12-05, later, state (holds over the lines below): the stats page is complete on trunk: `ss1` (#459), `ss2` (#460) and `ss3` (#461) have landed; trunk head `113c7a51`; page `/stats/`; it goes live with the stage merge to `main`; it has never been looked at in a browser: one visual check at the first deploy. `g4a` (#450, part 1) and `i287a` (#287, engine part) have landed: installed engine 0.11.0, digest `10f90e1dfc8b`; `code.check_timeout_s` and `outcome.check_timeout_s` are 3600 from the workflow; owner answers now reach later steps as text, so resume notes no longer need to repeat them. The list that names every spec moved from `overview.spec.md` to `plugins/tempergraph/docs/specs/README.md` at the landing of `g4a` (an operator's decision that departs from the decision of 2026-12-02 recorded in the request `s1-overview-index`, which asked to compress the list in place; that request is superseded unless the owner says otherwise; asked as Q47). `rel1` (#276, releases slice) has landed: the next merge of the stage pull request into `main` creates the tag and the release for engine 0.11.0 and starts the PyPI publish, which waits in the environment `pypi` (one required-reviewers rule seen on 2026-12-05). Live: `h1` (#418; about 50 USD; large; on its last pass under rule 3 of "Rules added 2026-12-05, cost"), `j1a` (#446), `g2` (#437), `q7` (#391; held for a clear machine after its suite was ended at its limit). `h2a` stays parked.
+- 2026-12-05, later, owner decision D45 on cost (holds over the lines below): the cost ceiling is raised and cost becomes a decision point (section "Decided 2026-12-05, the cost ceiling (D45)"; the operator's rule is "Rules added 2026-12-05, cost"; asked as Q46).
+
 - 2026-12-05, night, later, landings and bookkeeping (holds over the lines below): trunk `dbr0vskyi/trunk` at `503e38de`, pushed; engine 0.11.0 installed, digest `839374aabd99`. `g3` (#430; merge `3bd9ebb1`; 13.06 USD, 0 operator answers; landing fix `d6f9461c`; change notes `E0.11.0-13` (`fa75cc2a`) and `E0.8.0-6`), with the 48 calibration cases of `independent_review` (`653388c9`, merge `26a90ecd`; a hand change by a sub-agent, verdict make possible in a run through `j1a`, #446) and the stop-gap limit of 3600 s for the code gate (`2849b00a`, note `E0.8.0-7`; #450): trunk `d4679eee` → `f6677dae`. `f9` (#398; merge `c6041286`; 22.86 USD, 1 operator answer; note `E0.11.0-14`) and `m5` (#395, slice 1; merge `166548e4`; 14.41 USD, 2 operator answers; note `E0.11.0-15`) as one staged landing (`42f21c4b`, stamps `19027e09`): `f6677dae` → `19027e09` → `d9c157ef`. `m6` (#283, part of #278; merge `f96e3e4f`; 21.46 USD, 2 operator answers; note `E0.11.0-16`, stamps `a580dc26`): `d9c157ef` → `a580dc26` → `503e38de`. The full suites of the `m6` landing ran in the pipeline on the pushed side branch (run 47511948557, success on `a580dc26`, 9 min 28 s).
 - Landing fixes of 2026-12-05 (each has a row in `HAND-CHANGES.md`; 125 rows, 211 commits, 78 landing fixes). `f9`: the spec of the run settings over its byte budget (`c93504e6`); the flood path: with no cap a create whose issue list cannot be read is held in the outbox as `list_unreadable` and not sent unchecked (`5aecaaab`; an operator's decision, asked of the owner as Q40); the per-cause hold taken on both paths (`62d0f0f0`); the guide's statement of what bounds the volume (`b33d44a4`); a test outside the run's list (`2065fa9b`); the new record made to replace the older one whole (`cf286c1e`, rule D38); seven failing tests in five files outside the run's verification list in all (#464). `m5`: reach read for a unit of every kind (`f61b1a55`), first and last run in the text (`1991ce65`), no rate under 10 runs (`9c78fadd`), a cause counted under the version of its own segment (`360d362d`), specs (`1231ce29`, `df428064`). `m6`: spec wording about the session's own reading folder with tests through the real callers (`f44a19c5`), a tolerant reader for the proposer's `CANDIDATE:` line (`3ebac209`), decimal shares rounded (`9aa574ab`).
 - Releases (2026-12-05, night, later): result comments are posted on #430 and #398 (released `free`) and on #395 and #283 (released `queued`: later slices of #395 and item 7 of #283 are open); #430, #398, #395 and #283 stay open until the merge into `main` closes them. #402 (`h2a`) already holds the status comment about the stop (2026-12-05, 08:02Z); nothing was added.
@@ -355,6 +358,39 @@ Why it was asked: the owner wants the site to show that improvement is real, or 
 Pipeline order (owner, same day): publish the stats branch first (`publish-stats.sh`, the operator's after-landing step), then regenerate the aggregate file from the published rows (`ss1`; later the verb of `ss4`) and commit it with the landing; the site build reads only that committed file; the stage merge to `main` is what deploys the page (`.github/workflows/pages.yml`, paths under `site/`).
 
 Requests (the design's `s1` to `s4` are named `ss1` to `ss4` because the id `s1` belongs to the landed `s1-overview-index`): `ss1-aggregate-from-published-rows` (#459), `ss2-site-run-statistics-page` (#460), `ss3-site-friction-and-versions` (#461), `ss4-engine-verb-exports-run-aggregate` (#462, ENGINE, generic; related #246). Not measured yet, listed by the page with their reasons: hand fixes at landing (a hand ledger, from 2026-12-01 only), a person's share of answers (every recorded answer is an orchestrating agent's), lines changed (needs the diffs of each run's branch).
+
+## Decided 2026-12-05, the cost ceiling (D45)
+
+The owner, 2026-12-05: "I think we should increase cost cup to 80-100 usd as some tasks are really bigger, evaluate if it will help, apply your recommendations based on analysis". The operator's evaluation, from the published statistics rows (branch `dbr0vskyi/stats`, `accumulated/runs.jsonl`: 290 rows, 84 threads, 54 of them with a full reported cost):
+
+| Measure | Value |
+|---|---|
+| Cost per run (full cost) | median 18.1 USD; 75th percentile 22.9; 90th 28.8; 95th 35.2; largest 49.5 (one stopped thread reached 52.1) |
+
+| Cost band | Runs | Finished | Stopped | Other |
+|---|---|---|---|---|
+| 0 to 10 USD | 10 | 8 | 0 | 2 |
+| 10 to 20 USD | 19 | 17 | 1 | 1 |
+| 20 to 30 USD | 19 | 17 | 0 | 2 |
+| 30 to 40 USD | 5 | 2 | 3 | 0 |
+| 40 to 60 USD | 1 | 1 | 0 | 0 |
+
+The 7 threads stopped above 30 USD, and why (the last recorded pause cause before the stop, and this file's own notes): `i170c` 37.6, `i271` 36.9 and `i272` 35.2 (early threads, 2026-11-26 to 11-29: retry budget, blocked, tool access); `f1b` 38.5 (a criterion that could not be met; seven review visits); `m4b` 40.1 (the review kept sending the run back); `i203a` 52.1 (retry budget); `h2a` 32.9 (the gate's suite ended at its limit four times; the killed-command retry cap was spent). Two runs passed 45 USD while converging: `g1` finished at 49.5 with five operator answers (each trip back for a new valid finding); `h1` is live at about 50.
+
+Finding: none of the runs stopped above 30 USD was stopped because money ran out on a converging run, so a higher ceiling would not have saved any of them. It helps the rare large run that converges, and without a convergence test it would roughly double what a non-converging run costs before it is stopped. So the ceiling is raised together with a test (the rule: "Rules added 2026-12-05, cost"), and there are decision points by class instead of one stop.
+
+## Rules added 2026-12-05, cost
+
+Applies from 2026-12-05. The engine has no cost-cap setting, so this is the operator's rule; it replaces the informal line of about 40 USD (earlier lines of this file that mention "40 USD loops" or a stop at about 40 USD describe what happened then, and stay as history).
+
+1. Cost is a decision point, not a stop: 20 USD for a light request (site, CI, documents only), 40 USD for a standard one, 80 USD for a large one (an engine feature that spans specs, engine source and a package). The class is written in the request's row in `NEXT-ORDER.md` when the request is queued; unmarked requests are standard.
+2. Hard ceiling 100 USD: the operator stops the run and reports, whatever its state.
+3. Past its decision point a run continues only while it converges: the last trip back had a different, valid cause from the one before, AND the run got further than the last time (a later unit, or the same unit with fewer open findings). The same finding again, or no progress, is a stop.
+4. Stop at once, at any cost: no decision is left that makes progress (an infrastructure failure, or a spent retry cap that leaves only "pass work nobody judged"); a criterion cannot be met as written (D42, D43: the operator verifies the claim, adjusts the request outside the run and starts a new run from the old branch); the run is doing harm outside its request.
+5. Stop early in preference to late: at the plan gate, when the plan has about 12 rows or more, or spans engine and package, and the request can be split, the operator stops there (5 to 8 USD spent), splits the request and queues the parts.
+6. Not reasons to stop: a pause as such; a command ended at its limit while another run's suite was running (hold the answer until the machine is clear, then retry); a spent loop budget on a new valid finding (send it back); a spec gone stale on the base branch (bring the base in, retry); cost alone while the run converges.
+7. Every stop is recorded with one reason from a closed list, `cannot_converge`, `criterion_unmeetable`, `cost_ceiling`, `infrastructure`, `harm`, in this file's table of operator decisions ("Taken in standalone mode on 2026-12-04, owner may overrule"), with the cost at the stop.
+8. Reviewed after 20 more runs: runs stopped by reason, cost at stop, and whether any run that passed its decision point then finished.
 
 ## To re-review
 

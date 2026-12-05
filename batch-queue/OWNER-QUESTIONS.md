@@ -22,7 +22,7 @@ State on 2026-12-05, night, later: six questions are added, Q40 to Q45 (section 
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q46.
+- Ids are stable: a removed id is not reused. The next free id is Q49.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -122,6 +122,33 @@ Meanwhile: a.
 - c. Keep both `proposed`; requests stop calling them accepted.
 
 Meanwhile: requests keep treating both as accepted; no file is edited.
+
+### Q46. Are the cost decision points and the ceiling right? (D45, 2026-12-05)
+
+The operator's rule on cost (hand-over, "Rules added 2026-12-05, cost"): a decision point of 20 USD for a light request, 40 USD for a standard one, 80 USD for a large one; past it a run continues only while it converges; a hard ceiling of 100 USD at which the operator stops the run. Your words were "I think we should increase cost cup to 80-100 usd as some tasks are really bigger, evaluate if it will help, apply your recommendations based on analysis"; the evaluation is in "Decided 2026-12-05, the cost ceiling (D45)".
+
+- a. Keep the three numbers as written (20 / 40 / 80, ceiling 100).
+- b. Other numbers: give them.
+
+Meanwhile: the rule is in force as written.
+
+### Q47. Are the operator's decisions at the landing of `g4a` right?
+
+Taken by the operator, not asked before: (1) the list that names every spec moved from `overview.spec.md` to `plugins/tempergraph/docs/specs/README.md` and was not compressed in place, which departs from the decision of 2026-12-02 recorded in the request `s1-overview-index` (that request is superseded unless you say otherwise); (2) the wording added to the package's spec rule that allows it; (3) the limit of 3600 s for the outcome gate (`outcome.check_timeout_s`, as for `code.check_timeout_s`).
+
+- a. Confirm all three.
+- b. Undo one or more: name them.
+
+Meanwhile: all three stand.
+
+### Q48. Is the stage pull request #385 prepared for merging now?
+
+Preparing it means: the release date of 0.11.0 set, the queue folder removed from trunk, closing keywords for the issues the landings finish. The merge itself stays yours (the permission system refuses it from an agent). The next merge into `main` creates the tag and the release for engine 0.11.0 and starts the PyPI publish, which waits in the environment `pypi`.
+
+- a. Yes, prepare it now.
+- b. Wait: say until when or for what.
+
+Meanwhile: not prepared; runs go on.
 
 ### Notes for the owner (no answer needed)
 
