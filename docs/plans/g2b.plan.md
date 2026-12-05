@@ -1,7 +1,7 @@
 ---
 task: g2b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/command-turns.spec.md, plugins/tempergraph/docs/specs/killed-commands.spec.md, plugins/tempergraph/docs/specs/commands-left-to-the-gate.spec.md, plugins/tempergraph/docs/specs/script-units-and-hybrid-steps.spec.md]
 ---
 

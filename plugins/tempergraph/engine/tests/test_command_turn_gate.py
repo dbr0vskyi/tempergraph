@@ -64,7 +64,7 @@ def _held(tmp_path: Path) -> RunLock:
 
 def _busy(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: Any, names: dict[str, str],
           cmds: list[str], seed: bool = True, **kw: Any) -> tuple[Any, Any, Any, Path, RunLock]:
-    _commit_naps(repo, names)
+    _commit_naps(repo, names, declared=not seed)  # a seeded row decides; with none, the declaration makes the command long
     if seed:
         for n in names:  # `k` is recorded short (0.1 s): it starts while another run holds the turn and is killed at its limit
             _seed(repo, "T-1", n, 0.1 if n == "k" else 5000.0)
