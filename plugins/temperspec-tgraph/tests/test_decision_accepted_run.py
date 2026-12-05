@@ -234,6 +234,46 @@ def test_a_base_record_that_says_it_replaces_another_is_itself_accepted(repo: Pa
     assert first["failed"] == ["ts-dis-adrbody"] and NEWER in said, said
 
 
+def _commit_more(repo: Path, records: dict[str, str]) -> None:
+    for path, text in records.items():
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_bytes(text.encode("utf-8"))
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-q", "-m", "more"], cwd=repo, check=True, capture_output=True)
+
+
+def test_two_base_records_that_point_at_each_other_stay_accepted_in_a_run(repo: Path) -> None:
+    # ABH-AC5, AC 2, AC 5
+    one, two = "docs/adr/beside-one.adr.md", "docs/adr/beside-two.adr.md"
+    to_two = "Stands beside [`beside-two`](beside-two.adr.md), which draws the other boundary."
+    to_one = "Stands beside [`beside-one`](beside-one.adr.md), which draws the other boundary."
+    one_text = _under_title(OLD_TEXT.replace("The older choice", "Beside one"), to_two)
+    two_text = _under_title(OLD_TEXT.replace("The older choice", "Beside two").replace(
+        "Some history", "This does not replace `beside-one.adr.md`. Some history"), to_one)
+    _commit_more(repo, {one: one_text, two: two_text})
+    first, said = _first_check(repo, _put(one, _under_title(one_text, POINTER)))
+    assert first["result"] == "PASS", said
+    assert first["failed"] == [], said
+
+
+@pytest.mark.parametrize(("edited", "text", "failed"), [
+    (OLD, OLD_TEXT, "ts-dis-adrbody"),
+    (REPLACED, REPLACED_TEXT, "ts-dis-adrform"),
+])
+def test_a_context_that_replaces_one_record_and_names_a_second_leaves_the_second_accepted(
+        repo: Path, edited: str, text: str, failed: str) -> None:
+    # ABH-AC5, ABH-AC11, AC 2, AC 5
+    named = OLD_TEXT.replace("The older choice", "The naming choice").replace(
+        "Some history", "This replaces [`the-first-choice`](the-first-choice.adr.md) whole. It builds on "
+        "[`the-older-choice`](the-older-choice.adr.md). Some history")
+    _commit_more(repo, {"docs/adr/the-naming-choice.adr.md": named})
+    change = _put(edited, text.replace("Use the older way.", "Use the other way.")) if failed == "ts-dis-adrbody" \
+        else _put(edited, _under_title(text, POINTER))
+    first, said = _first_check(repo, change)
+    assert first["result"] == "FAIL", said
+    assert first["failed"] == [failed], said
+
+
 def test_a_run_that_removes_an_accepted_record_fails_the_gate_with_the_body_finding(repo: Path) -> None:
     # AC 2, ts-dis-adrbody
     def change(work: Path) -> list[str]:

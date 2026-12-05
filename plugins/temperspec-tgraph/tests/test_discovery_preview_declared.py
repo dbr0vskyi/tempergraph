@@ -35,6 +35,9 @@ TRUNK: dict[str, tuple[str, str, str | None]] = {
     "ts-dis-adrform": ("blocker", "check", CHECK), "ts-dis-adrbody": ("blocker", "check", CHECK),
     "ts-dis-adrpointer": ("blocker", "check", CHECK),
     "ts-dis-adrlead": ("warning", "check", CHECK),
+    "ts-dis-adrspecs": ("blocker", "check", CHECK),
+    "ts-dis-adrpair": ("warning", "check", CHECK),
+    "ts-dis-adrunread": ("warning", "check", CHECK),
     "ts-dis-general": ("blocker", "judge", None), "ts-dis-scope": ("warning", "judge", None),
     "ts-dis-reading": ("blocker", "check", CHECK), "ts-dis-uncertain": ("blocker", "check", CHECK),
     "ts-dis-architectural": ("blocker", "check", CHECK), "ts-dis-conflict": ("blocker", "check", CHECK),
@@ -164,6 +167,16 @@ def test_the_decision_record_rows_hold_the_spec_text_in_order() -> None:
     ids = list(rows)
     assert ids.index("ts-dis-adrform") + 1 == ids.index("ts-dis-adrbody")
     assert ids.index("ts-dis-adrbody") + 1 == ids.index("ts-dis-adrpointer")
+
+
+def test_the_spec_side_and_pair_rows_hold_the_spec_text_and_a_check_method() -> None:
+    # AC 3, AC 4, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-adrpointer
+    rows = _rows()
+    for cid in ("ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread", "ts-dis-adrpointer"):
+        assert rows[cid]["text"] == _spec_line(cid), cid
+        assert rows[cid]["check_method"].strip(), cid
+    assert rows["ts-dis-adrspecs"]["severity"] == "blocker"
+    assert rows["ts-dis-adrpair"]["severity"] == rows["ts-dis-adrunread"]["severity"] == "warning"
 
 
 def test_the_outcome_record_holds_an_authored_revision_for_the_preview_criteria() -> None:
