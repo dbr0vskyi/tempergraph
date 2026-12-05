@@ -268,3 +268,44 @@ def test_crt_ac7_the_evidence_lists_each_test_that_proves_a_criterion(tmp_path: 
     assert f"AC 1 -> {TEST}::test_a (lead: parse)" in tail and f"AC 1 -> {TEST}::test_b" in tail
     assert f"AC 2 -> {TEST}::test_two (only proof)" in tail
     assert tail.count("only proof") == 1
+
+
+# -- the judge's brief -----------------------------------------------------------------------------------------
+
+
+def _brief() -> str:
+    return " ".join((ROOT / "judges" / "code.md").read_text(encoding="utf-8").split())
+
+
+def test_crt_ac2_the_brief_reads_each_carrying_test_against_its_criterion() -> None:  # CRT-AC2, AC 1
+    brief = _brief()
+    assert "for each test that carries an acceptance criterion id, read the criterion in its spec" in brief
+    for defect in ("would pass if the criterion's result were absent", "asserts nothing about the criterion", "skipped"):
+        assert defect in brief
+
+
+def test_crt_ac8_the_brief_reads_each_lead_and_flags_what_no_code_writes() -> None:  # CRT-AC8, AC 2, AC 3
+    brief = _brief()
+    assert "open, for each lead and each named test, the code that writes what the test reads and the code of a function the test replaces" in brief
+    assert "flag a test the change adds or edits" in brief
+    assert "record, state, finding or input" in brief and "a field or a form that no code writes" in brief
+    assert "replaces the function its criterion is about" in brief
+    assert "a stand-in for something outside the system" in brief and "a model call, a clock, a network host" in brief
+    assert "a record whose every field and form some code writes" in brief and "are no flag" in brief
+    assert "names the test and what it bypasses" in brief and "the entry point" in brief
+    assert "none was found" in brief and "200 characters" in brief
+
+
+def test_crt_ac13_the_brief_reads_each_named_test_to_the_call_it_starts_at() -> None:  # CRT-AC13, AC 1, AC 3
+    brief = _brief()
+    assert "read each named test, with the code it calls, down to the call it starts at" in brief
+    assert "a command, a request, a start or resume of a run or an exported function of an interface is through a public entry point" in brief
+    assert "hands a function an input the system derives itself is not" in brief
+    assert "ts-code-entry" in brief and "naming the criterion and an entry point" in brief
+
+
+def test_crt_ac9_the_brief_treats_the_report_as_a_claim_and_grades_a_flag_by_the_evidence() -> None:  # CRT-AC9, AC 3
+    brief = _brief()
+    assert "what the code report says of its tests is a claim to check against the test files and the code they call, and decides no flag" in brief
+    assert "`ts-code-realpath` when the evidence marks its test the only proof" in brief
+    assert "`ts-code-flagged` otherwise" in brief
