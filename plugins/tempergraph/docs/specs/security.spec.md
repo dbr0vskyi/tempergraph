@@ -13,6 +13,7 @@ How the engine keeps operator input, model output and secrets away from process 
 - `executor-interface.spec.md`: executor interface
 - `finalizer-contract.spec.md`: how its commands run (FIN-B7)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
+- `loop-report-fields.spec.md`: the declared fields of a loop report (LRF-B1)
 - `run-events.spec.md`: journal cap (EVT-B7); activity journal (EVT-B17); resource lines (EVT-B18); live progress file (EVT-B19)
 - `schedule-ticks-and-unattended-fires.spec.md`: triggers (TCK-B14); adapters and trigger status (TCK-B15); the tick (TCK-B16)
 - `self-improvement.spec.md`: the loop child (SIL-B17); filing by attribution or by count (SIL-B18)
@@ -57,7 +58,7 @@ WHEN text is persisted or published THE engine SHALL pass it through a pattern s
 
 ### SEC-B9 The publish boundary is a file boundary
 
-WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL keep them in a local evidence file that no filing or publishing code imports or opens, and put in findings, ledger rows, issue bodies and pull-request text only names, counts, hashes and words from fixed lists.
+WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL keep them in a local evidence file that no filing or publishing code imports or opens, and put in findings, ledger rows, issue bodies and pull-request text only names, counts, hashes and words from fixed lists, and in a loop report only fields of a declared type (LRF-B1).
 
 - GIVEN a filed issue WHEN its body is read THEN it holds no request text
 

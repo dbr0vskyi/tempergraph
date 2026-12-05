@@ -101,9 +101,9 @@ WHEN the excerpt of [ISS-B10](loop-issues.spec.md) shows a record that holds the
 
 ### LFF-B10 A judgement's line names each criterion with its status
 
-WHEN the excerpt of [ISS-B10](loop-issues.spec.md) shows a judgement record THE loop SHALL write on its line each criterion that the judgement graded with its status ([JDG-B13](judge-and-verdict.spec.md)), the blockers first, at most 20, and how many it left out when it graded more.
+WHEN the excerpt of [ISS-B10](loop-issues.spec.md) shows a judgement record THE loop SHALL write on its line each criterion that the judgement graded with its status ([JDG-B13](judge-and-verdict.spec.md)), the blockers first, at most 20, and how many it left out when it graded more, then the attempt and item of the record and the visit that its unit was in.
 
-- GIVEN a judgement of the criteria `c1`, `c2` and `c3`, of which `c1` is UNMET and blocks and the others are MET WHEN the excerpt is written THEN its line names `c1` UNMET, `c2` MET and `c3` MET
+- GIVEN a judgement of the criteria `c1`, `c2` and `c3`, of which `c1` is UNMET and blocks and the others are MET, made at attempt 2 on the item `i1` while its unit was in visit 3 WHEN the excerpt is written THEN its line names `c1` UNMET, `c2` MET and `c3` MET, attempt 2, the item `i1` and visit 3
 - GIVEN a judgement of 25 criteria of which 2 block WHEN the excerpt is written THEN its line names 20 criteria, the 2 blockers among them, and says 5 were left out
 - GIVEN a judgement record that holds no statuses WHEN the excerpt is written THEN its line shows `not recorded` for them (LFF-B7)
 
@@ -112,7 +112,7 @@ WHEN the excerpt of [ISS-B10](loop-issues.spec.md) shows a judgement record THE 
 WHEN the records of the findings' units and the run's start and exit are more than the excerpt of [ISS-B10](loop-issues.spec.md) holds THE loop SHALL keep first the records their causes were made from (those that [friction-causes.spec.md](friction-causes.spec.md) names for a cause, and the records of the sessions in `sessions`), the latest of them when they alone are more than the excerpt holds, and fill the rest with the latest of the other records, in the order of the run log.
 
 - GIVEN a unit whose failed check record is followed by 60 other records of the unit WHEN the excerpt of its `check_fail` finding is written THEN the failed check record is among its lines and the excerpt says how many records it left out
-- GIVEN a unit whose blocking judgement record is followed by 60 other records WHEN the excerpt of its `judge_blocked` finding is written THEN the judgement record is among its lines
+- GIVEN a unit whose blocking judgement record is preceded by 200 records and followed by 60 others WHEN the excerpt of its `judge_blocked` finding is written THEN the judgement record is among its lines
 - GIVEN a finding that holds `sessions` and 60 later records of its unit WHEN the excerpt is written THEN the run-log records of its session are among its lines
 
 ### LFF-B12 The evidence line names the repeat class and the signals
@@ -122,6 +122,14 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding that h
 - GIVEN a `judge_blocked:c1` finding of repeat class `avoidable` whose signals are `repeated` 2 and `repaired` 3 WHEN its issue opens THEN its line under `## Evidence` shows `avoidable`, `repeated` 2 and `repaired` 3
 - GIVEN that issue open and a later exit whose finding of the cause holds `signals` `judge_unread` 1 WHEN it files THEN the "seen again" comment shows `judge_unread` 1 on the finding's line
 - GIVEN a finding of a cause that holds no `repeat_class` WHEN its issue opens THEN its line shows no class and no signal word
+
+### LFF-B13 The excerpt says how many records it left out and from which end
+
+WHEN the excerpt of [ISS-B10](loop-issues.spec.md) leaves records out THE loop SHALL say how many it left out and that it left out the earliest first: the records that no cause was made from before any other, and a record a cause was made from only when those alone are more than the excerpt holds.
+
+- GIVEN a unit with 200 records before its blocking judgement and 3 after it WHEN the excerpt of its `judge_blocked` finding is written THEN the judgement record is among its lines and the number says how many earliest records were left out
+- GIVEN 50 failed check records of a unit and no other record WHEN the excerpt is written THEN it holds the latest 40 and says that the 10 earliest were left out
+- GIVEN a failed check record followed by 60 other records of its unit WHEN the excerpt is written THEN it holds the failed check record and the latest others, and the records left out are the earliest of the others
 
 ## Acceptance criteria
 
@@ -134,6 +142,7 @@ WHEN the loop opens an issue or adds a "seen again" comment for a finding that h
 - LFF-AC7 (LFF-B7): Against a fake code host, a fixture `check_fail` finding with no `failed`, an `engine_error` finding with no `errors`, a `judge_unread_pass` finding with no `sessions` and a judgement record with no statuses each show `not recorded` where the fact would stand, in an issue and in a "seen again" comment, and never a zero or an empty list; a `gap_escalation` finding and a `declared_unused` finding show none
 - LFF-AC8 (LFF-B8): Against a fake code host, a canary placed in a fixture run's failed ids, error class, session key, item and criterion status, each holding a space or an `@`, and in a check's `evidence` and `notes`, reaches no issue and no comment, and the status `N/A` of a criterion is shown
 - LFF-AC9 (LFF-B9): Against a fake code host, the excerpt of a fixture run shows `failed` `a` and `b` on the line of a check record, `error` `item_model` and `item` `i2` on the line of an engine-error record of that item, `item` `i3` on the line of a record of that item and no `item` on the line of a record of a unit with no items, in an issue and in a "seen again" comment
-- LFF-AC10 (LFF-B10): Against a fake code host, the excerpt of a fixture run, in an issue and in a "seen again" comment, names each of the three criteria of a judgement with its status, names 20 of 25 criteria with the 2 blockers among them and says 5 were left out, and shows `not recorded` for a judgement record with no statuses
+- LFF-AC10 (LFF-B10): Against a fake code host, the excerpt of a fixture run, in an issue and in a "seen again" comment, names each of the three criteria of a judgement with its status, names 20 of 25 criteria with the 2 blockers among them and says 5 were left out, shows `not recorded` for a judgement record with no statuses, and shows the attempt, item and visit of a judgement
 - LFF-AC11 (LFF-B11): Against a fake code host, in an issue and in a "seen again" comment, a fixture run log in which the failed check record of a unit, its blocking judgement record and its engine-error record are each followed by 60 other records leaves, in the excerpt of each finding, the record that made it and the count of the records left out; the run-log records of the session of a finding that holds `sessions` are kept; 50 failed check records leave the latest 40; and a unit none of whose records made its cause keeps its last 40
 - LFF-AC12 (LFF-B12): Against a fake code host, the issue of a fixture `judge_blocked:c1` finding of repeat class `avoidable` with `signals` `repeated` 2 and `repaired` 3 shows the repeat class and both signal words with their numbers on its line under `## Evidence`, the "seen again" comment of a later exit shows the signals of its finding there, and the issue of a finding of a cause with no `repeat_class` shows neither
+- LFF-AC13 (LFF-B13): Against a fake code host, in an issue and in a "seen again" comment, a fixture run log of 200 records of a unit before its blocking judgement record and 3 after it leaves that record, with its criteria, statuses, attempt, item and visit, in the excerpt of its finding and says how many earliest records it left out; 50 failed check records leave the latest 40 and say that the 10 earliest were left out; and a failed check record followed by 60 other records stays with the latest others while the earliest of the others are the ones left out
