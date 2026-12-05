@@ -128,3 +128,108 @@ def test_the_twin_of_a_cluster_finds_the_record_under_the_listed_id_pbr_ac2(repo
     put(state_root_path(repo), "a3", "2026-12-01T00:00:00Z", **recorded_body())
     seen = run_proposer(repo, pkg, {**MEMBER, "cluster_id": "c-2", "twin_of": "c-1"})
     assert len(seen["files"]) == 1 and "a3" in seen["prompt"]
+
+
+# -- the candidate taken (PBR-AC4) -----------------------------------------------------------------------------
+
+class NoJudge:
+    """A judge executor that fails the test when a judge session is started."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def capabilities(self) -> Any:
+        return standin("claude").capabilities()
+
+    def run_judge(self, *args: Any, **kwargs: Any) -> Any:
+        self.calls += 1
+        raise AssertionError("a judge session was started")
+
+
+def propose_replying(repo: Path, pkg: Path, reply: str, *, edit: bool = True) -> tuple[dict[str, Any], NoJudge]:  # noqa: F811
+    root = state_root_path(repo)
+    member_finding(root, "W-1", "fp1")
+
+    def step(req: SessionRequest) -> SessionResult:
+        if edit:
+            (req.workdir / "prompts" / "draft.md").write_text(PROMPT)
+        return answer(f"Changed the template.\nRULE: {RULE}\n{reply}")
+
+    nj = NoJudge()
+    rec = prp.propose(root, load(pkg), MEMBER, standin("claude", steps=[step]), judge_executor=nj)
+    return rec, nj
+
+
+def test_a_candidate_number_is_kept_pbr_ac4(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC4
+    put(state_root_path(repo), "a1", "2026-12-01T00:00:00Z", **recorded_body())
+    seen: dict[str, Any] = {}
+    root = state_root_path(repo)
+    member_finding(root, "W-1", "fp1")
+    rec = prp.propose(root, load(pkg), MEMBER, _with_reply(seen, "CANDIDATE: 2"))
+    assert rec["analysis_id"] == "a1" and rec["candidate"] == 2 and rec["candidate_reason"] is None
+    assert rec["refusal"] != "candidate_unstated"
+
+
+def _with_reply(seen: dict[str, Any], reply: str) -> Any:
+    def step(req: SessionRequest) -> SessionResult:
+        (req.workdir / "prompts" / "draft.md").write_text(PROMPT)
+        return answer(f"Changed the template.\nRULE: {RULE}\n{reply}")
+
+    met = answer("```json\n" + json.dumps({"criteria": [{"n": n, "status": "MET", "evidence": "diff:1"} for n in (1, 2, 3)],
+                                           "gap": False, "confidence": 0.75}) + "\n```", tools=("Read",))
+    return standin("claude", steps=[step], judges=[met])
+
+
+def test_candidate_none_keeps_a_scrubbed_clipped_reason_pbr_ac4(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC4
+    put(state_root_path(repo), "a1", "2026-12-01T00:00:00Z", **recorded_body())
+    root = state_root_path(repo)
+    member_finding(root, "W-1", "fp1")
+    reason = f"the cause lies in the criterion {SECRET} " + "x" * 400
+    rec = prp.propose(root, load(pkg), MEMBER, _with_reply({}, f"CANDIDATE: none: {reason}"))
+    assert rec["analysis_id"] == "a1" and rec["candidate"] is None
+    assert rec["candidate_reason"].startswith("the cause lies in the criterion")
+    assert len(rec["candidate_reason"]) <= 300 and "PLANTED" not in rec["candidate_reason"]
+
+
+def test_an_unstated_candidate_is_refused_before_a_judge_session_pbr_ac4(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC4
+    put(state_root_path(repo), "a1", "2026-12-01T00:00:00Z", **recorded_body())
+    for reply in ("", "CANDIDATE: 3", "CANDIDATE: 0"):
+        rec, nj = propose_replying(repo, pkg, reply)
+        assert rec["state"] == "refused" and rec["refusal"] == "candidate_unstated", reply
+        assert nj.calls == 0
+
+
+def test_a_cluster_offered_no_file_has_no_candidate_keys_pbr_ac4(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC4
+    root = state_root_path(repo)
+    member_finding(root, "W-1", "fp1")
+    rec = prp.propose(root, load(pkg), MEMBER, _with_reply({}, ""))
+    assert not {"analysis_id", "candidate", "candidate_reason"} & set(rec)
+    assert rec["refusal"] != "candidate_unstated"
+
+
+def test_an_earlier_refusal_is_kept_pbr_ac4(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC4
+    put(state_root_path(repo), "a1", "2026-12-01T00:00:00Z", **recorded_body())
+    rec, nj = propose_replying(repo, pkg, "", edit=False)
+    assert rec["state"] == "refused" and rec["refusal"] == "empty_patch" and nj.calls == 0
+
+
+# -- every criterion of the task is carried by a test (AC 4) ---------------------------------------------------
+
+def test_every_criterion_is_carried_by_a_test_and_no_new_test_is_skipped_ac_4() -> None:
+    # Proves AC 4
+    import re
+
+    tests = Path(__file__).parent
+    ids = [f"GJF-AC{n}" for n in range(1, 6)] + [f"PBR-AC{n}" for n in range(1, 5)] + [f"CAN-AC{n}" for n in (14, 15, 16)]
+    others = "\n".join(p.read_text(encoding="utf-8") for p in sorted(tests.glob("test_*.py")))
+    for cid in ids:  # the ids above are built from parts, so this file's list does not carry them
+        assert re.search(rf"\b{cid}\b", others), cid
+    skip = re.compile(r"mark\.skip|pytest\.skip|skipif|xfail")
+    for name in ("test_gate_judgement_files.py", "test_proposer_brief.py"):
+        assert not skip.search((tests / name).read_text(encoding="utf-8").replace("mark\\.skip", "")
+                               .split("def test_every_criterion")[0]), name
