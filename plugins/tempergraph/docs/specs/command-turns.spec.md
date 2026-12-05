@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Runs on one machine slow each other down, and a long verification command that is slowed past its time limit is killed for it. This spec owns the machine's turn: one turn in the home folder, shared by every run that uses it and held by one run at a time, which a gate's check, a run alone and a script take before they start a command that is not short, share with the other commands of their run and give up when the last of them ends or the run is gone. It owns which commands are short (the thread's records of a command and the run setting for their share), the wait for the turn (what the run records of it, why it counts against no limit, the run setting that bounds it), the preview's refusal to wait and the pause with reason `machine_busy` that a spent wait causes. A short command never waits, and no command waits while no other run holds the turn. Operators who run several runs on one machine, the people who answer such pauses and the verbs that show a run's state depend on it. The reasons for the design are in [ADR `a-command-takes-the-machines-turn-unless-its-records-show-it-short`](../adr/a-command-takes-the-machines-turn-unless-its-records-show-it-short.adr.md).
+Runs on one machine slow each other down, and a long verification command that is slowed past its time limit is killed for it. This spec owns the machine's turn: one turn in the home folder, shared by every run that uses it and held by one run at a time, which a gate's check, a run alone and a script take before they start a long command, share with the other commands of their run and give up when the last of them ends or the run is gone. It owns which commands are long (what a repository declares, the thread's records of a command and the run setting for their share), the wait for the turn (what the run records of it, why it counts against no limit, the run setting that bounds it), the preview's refusal to wait and the pause with reason `machine_busy` that a spent wait causes. A command that is not long never waits, and no command waits while no other run holds the turn. Operators who run several runs on one machine, the repositories that declare their long commands, the people who answer such pauses and the verbs that show a run's state depend on it. The reasons for the design are in [ADR `a-command-takes-the-machines-turn-only-when-known-or-declared-long`](../adr/a-command-takes-the-machines-turn-only-when-known-or-declared-long.adr.md).
 
 ## Depends on
 
 - `budgets-and-failures.spec.md`: the counters and tries that a pause for a spent wait leaves as they stand (BUD-B8)
-- `check-contract-and-command-runs.spec.md`: a command's limit and a run that did not start (CHK-B12); a worker ended at its limit (CHK-B15); the check's limit (CHK-B16); the check preview (CHK-B17)
+- `check-contract-and-command-runs.spec.md`: the repository's command declaration (CHK-B11); a command's limit and a run that did not start (CHK-B12); a worker ended at its limit (CHK-B15); the check's limit (CHK-B16); the check preview (CHK-B17)
 - `commands-left-to-the-gate.spec.md`: a command the preview leaves to the gate (LTG-B1, LTG-B3)
 - `gate-and-human.spec.md`: decisions (HUM-B12); the entries of a pause's blockers (HUM-B21)
-- `killed-commands.spec.md`: the pause and the check record of a kill (KIL-B4, KIL-B5); the same command (KIL-B7); a run alone and what answers a check's call (KIL-B9, KIL-B10); its counter (KIL-B14)
+- `killed-commands.spec.md`: the pause and the check record of a kill (KIL-B4, KIL-B5); the same command (KIL-B7); a run alone and what answers a check's call (KIL-B9, KIL-B10); its counter (KIL-B14); the row that every finished command leaves (KIL-B22)
 - `run-events.spec.md`: the record envelope (EVT-B8); the `check` record (EVT-B12)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); refusals before spend (RST-B32)
 - `script-units-and-hybrid-steps.spec.md`: what a script is (SCR-B5)
@@ -20,7 +20,7 @@ Runs on one machine slow each other down, and a long verification command that i
 
 - When a command is heavy and a preview leaves it to the gate for its records: `commands-left-to-the-gate.spec.md`
 - What a script does when its command's wait is spent: `script-units-and-hybrid-steps.spec.md`
-- A command's limit, how it starts and what a check returns: `check-contract-and-command-runs.spec.md`
+- A command's limit, how it starts, how it is resolved against the repository's `commands` and what a check returns: `check-contract-and-command-runs.spec.md`
 - A command killed at its limit, its row, its pause and `retry` that runs it alone: `killed-commands.spec.md`
 - What `status` and `wait` print of a wait: `durability-and-resume.spec.md`
 - What `why` prints of a wait: `stop-document.spec.md`
@@ -43,28 +43,37 @@ WHEN a command that is about to take the machine's turn finds it held only by ot
 - GIVEN a run whose long command holds the turn and no other run on the machine WHEN a second item of that run asks for a long command THEN it starts without a wait and the run log holds no `turn_wait` record for it
 - GIVEN two items of one run that each run a long command WHEN a long command of another run asks for the turn THEN that command waits
 
-### TRN-B2 A short command never waits
+### TRN-B2 A command that is not long never waits
 
-WHEN a short command (TRN-B25) is about to start in a gate's check, a run alone, a script or the check preview THE engine SHALL start it without a wait, whichever run holds the turn.
+WHEN a command that is not long (TRN-B25) is about to start in a gate's check, a run alone, a script or the check preview THE engine SHALL start it without a wait, whichever run holds the turn.
 
 - GIVEN a command whose longest recorded run is within the share of the seconds it can be given and another run's long command holding the turn WHEN it is asked for THEN it starts without a wait
-- GIVEN a command with no run in the thread's records and another run's long command holding the turn WHEN it is asked for in a gate's check THEN it is long and waits (TRN-B1)
+- GIVEN a command with no recorded run and no declaration and another run's long command holding the turn WHEN a gate's check or a script asks for it THEN it starts without a wait, the run log holds no `turn_wait` record for it and the run does not pause
+- GIVEN the same command declared long by the repository and another run's long command holding the turn WHEN a gate's check asks for it THEN it waits (TRN-B1)
 
-### TRN-B25 A command is short only when its records show it
+### TRN-B25 A command is long when its repository declares it long or its records show it long
 
-WHEN a command is about to start THE engine SHALL call it short only when the thread's `command_runs.jsonl` holds a run of the same command (KIL-B7), in the workspace or at the base, none of its runs was killed at its limit and the longest ran for at most `command_turn_short_share` times the seconds it can be given, the smaller of its own limit and the seconds left of the check's limit (CHK-B12), and call it long in every other case, a command with no recorded run included.
+WHEN a command is about to start THE engine SHALL call it long when the repository declares it long (TRN-B27) or when the thread's `command_runs.jsonl` holds a run of the same command (KIL-B7), in the workspace or at the base, that was killed at its limit or that ran for more than `command_turn_short_share` times the seconds it can be given (CHK-B12), and call it not long in every other case, one with no recorded run and no declaration included.
 
-- GIVEN a share of 0.25 and 100 s that the command can be given WHEN its recorded runs took 20 s and 10 s THEN it is short, and when they took 60 s and then 20 s it is long, the longest deciding
+- GIVEN a share of 0.25 and 100 s that the command can be given, its own limit or the seconds left of the check's limit, the smaller, WHEN its recorded runs took 20 s and 10 s THEN it is not long, and when they took 60 s and then 20 s it is long, the longest deciding
 - GIVEN the same share and a recorded run killed at its limit WHEN the command is about to start THEN it is long
-- GIVEN a command with no run in the thread's records WHEN it is about to start THEN it is long
+- GIVEN a command with no run in the thread's records and no declaration WHEN it is about to start THEN it is not long
 
-### TRN-B26 The share that makes a command short is a run setting
+### TRN-B26 The share above which a recorded run makes a command long is a run setting
 
 WHEN the settings catalog is read THE engine SHALL hold at scope `run` the key `command_turn_short_share`, a number above 0 and at most 1, default 0.25, which a settings file or a profile sets and the flag layer overrides like every run key ([RST-B22](run-settings-and-overrides.spec.md)).
 
 - GIVEN no layer sets `run.command_turn_short_share` WHEN a run starts THEN its value is 0.25
 - GIVEN `--set run.command_turn_short_share=0` WHEN it is validated THEN it is refused `setting_value` before any spend ([RST-B32](run-settings-and-overrides.spec.md)), and `--set run.command_turn_short_share=1` is accepted
 - GIVEN `run.command_turn_short_share` of 0.1 and a free turn WHEN a preview asks for a command whose latest recorded run took 50 s of the 100 s it can be given THEN it starts, as `self_check_defer_share` alone decides what a preview leaves ([LTG-B3](commands-left-to-the-gate.spec.md))
+
+### TRN-B27 A repository declares the commands that are long
+
+WHEN a command is about to start and its words, after any leading `cd <folder> &&`, begin with a prefix that `tempergraph.commands.json` at the root of the workspace lists under `long_commands` ([CHK-B11](check-contract-and-command-runs.spec.md)) THE engine SHALL call it long (TRN-B25), whichever way the command was allowed and whatever its records say.
+
+- GIVEN a file whose `commands` list `make test` and `make lint` and whose `long_commands` list `make test` WHEN `make test unit` is about to start with no recorded run THEN it is long, and `make lint` and `make testing` are not
+- GIVEN that declaration and a recorded run of `make test unit` that took 1 s of the 100 s it can be given WHEN it is about to start THEN it is long
+- GIVEN a file that lists the prefix under `long_commands` WHEN the file is replaced by text that is not JSON, by one with a `schema_version` other than 1 or by one without the prefix, before the next start of a command with no recorded run THEN that command is not long
 
 ### TRN-B3 The turn is freed when its last command ends
 
@@ -109,7 +118,7 @@ WHEN a command has waited for the turn for as many seconds as `command_turn_wait
 WHEN a command's wait has been spent in a check or a script THE engine SHALL return every later long command that the same check or script asks for as not started and marked `turn_spent`, without a wait.
 
 - GIVEN a check whose first long command's wait is spent WHEN it asks for a second long command THEN the second run is not started and marked `turn_spent`, no process starts for it and no `turn_wait` record is written for it
-- GIVEN that check WHEN it asks for a short command THEN the command starts without a wait
+- GIVEN that check WHEN it asks for a command that is not long THEN the command starts without a wait
 
 ### TRN-B9 A spent wait pauses the gate
 
@@ -214,15 +223,17 @@ WHEN the home folder cannot be written THE engine SHALL start a long command wit
 
 ## Acceptance criteria
 
-- TRN-AC1 (TRN-B1, TRN-B2, TRN-B25): Two fixture runs started in the same second, each with a command whose thread's `command_runs.jsonl` holds a finished run of 0.5 to 0.8 of its limit, and two whose threads hold no run of their commands, each taking 0.8 of its limit when run alone, run those commands one after the other and kill neither at its limit, whether they share a state root or use two, and also when the first is a run alone ([KIL-B9](killed-commands.spec.md)) or a script; a fixture command whose longest recorded run is within the share starts without a wait while another run's long command holds the turn; and the command of a fixture run that is alone on the machine starts without a wait under its own limit ([CHK-B12](check-contract-and-command-runs.spec.md)), recorded or not
+- TRN-AC1 (TRN-B1, TRN-B25, TRN-B27): Two fixture runs started in the same second, each with a command whose thread's `command_runs.jsonl` holds a finished run of 0.5 to 0.8 of its limit, and two whose commands the repository declares long and whose threads hold no run of them, each taking 0.8 of its limit when run alone, run those commands one after the other and kill neither at its limit, whether they share a state root or use two, and also when the first is a run alone ([KIL-B9](killed-commands.spec.md)) or a script; and the command of a fixture run that is alone on the machine starts without a wait under its own limit ([CHK-B12](check-contract-and-command-runs.spec.md)), recorded, declared or not
 - TRN-AC2 (TRN-B3, TRN-B4): The command of a waiting fixture run starts within 5 seconds after the holder's command finished, after it was killed at its limit, after the holder's runner was killed and after the holder's run ended with its lock released while its command still ran as a process of its own, and it still waits after 30 seconds while the holder is alive, and does not start before the last of two commands of one holding run that share the turn has ended
 - TRN-AC3 (TRN-B5): A fixture command with a limit of 100 s that waited 60 s and then ran 90 s finishes, is not killed and has a `duration_s` of the 90 s, a fixture command asked for after 30 s of a 100 s check limit and a wait of 60 s is given a `limit_s` of 70, and a fixture check with a limit of 5 s whose command waits 8 s and then runs 3 s returns that command's finished run with no worker ended at its limit ([CHK-B15](check-contract-and-command-runs.spec.md), [CHK-B16](check-contract-and-command-runs.spec.md))
 - TRN-AC4 (TRN-B6, TRN-B26): `run.command_turn_wait_s` has the value 3,600 and `run.command_turn_short_share` the value 0.25 when no layer sets them; the first is refused `setting_value` before any spend at 0 and at 86,401 and the second at 0 and at 1.5, while 1 and 86,400 are accepted for the first and 1 for the second ([RST-B32](run-settings-and-overrides.spec.md)); and a fixture preview with `run.command_turn_short_share` at 0.1 and a free turn starts the command that it starts at the default
-- TRN-AC5 (TRN-B7, TRN-B8): A fixture run with `command_turn_wait_s` 2 and a holder that keeps the turn for 60 s gets for its long command a run that is not started and marked `turn_spent` after 2 s with no process started, gets the same without a wait for a second long command of the check or of the script, with no `turn_wait` record for it, and starts a short command without a wait; with a holder whose command ends after 1 s its long command starts and its run is not marked
+- TRN-AC5 (TRN-B7, TRN-B8): A fixture run with `command_turn_wait_s` 2 and a holder that keeps the turn for 60 s gets for its long command a run that is not started and marked `turn_spent` after 2 s with no process started, gets the same without a wait for a second long command of the check or of the script, with no `turn_wait` record for it, and starts a command that is not long without a wait; with a holder whose command ends after 1 s its long command starts and its run is not marked
 - TRN-AC6 (TRN-B9, TRN-B19, TRN-B20, TRN-B10): The gate of a fixture check that returns PASS, and of one that returns FAIL with a finding repeated on two attempts, each holding a run marked `turn_spent`, pauses with kind `escalation` and reason `machine_busy`, spends no retry, no infra try and nothing of the `command_killed` counter and starts no step or judge session; a result that also holds a killed command pauses with reason `command_killed` ([KIL-B4](killed-commands.spec.md)); and a fixture run alone whose wait is spent keeps the row of the run alone that finished, writes no `check` record and pauses the same way
 - TRN-AC7 (TRN-B11, TRN-B12): The pause of a fixture check with `cd sub && make test -j 4` marked `turn_spent` lists, after the entries of HUM-B21, one blocker with criterion `check`, place `make test` and a problem that holds the seconds of `command_turn_wait_s`, and no field holds `-j 4`; two such commands give two entries in the check's order; and the `check` record of that check has `result` `FAIL`, `environmental` true and `reason` `machine_busy`, while that of a check whose commands all started has no `reason` ([HUM-B21](gate-and-human.spec.md), [EVT-B12](run-events.spec.md))
 - TRN-AC8 (TRN-B13, TRN-B14, TRN-B21, TRN-B22, TRN-B23): The payload of a fixture gate with the back target `a` paused for a spent wait lists `proceed`, `retry`, `back:a` and `stop`, and `stop` exits 4 ([HUM-B12](gate-and-human.spec.md)); `retry` starts no step session, runs the listed command by itself in its turn, runs the check, whose call for the command is answered with that run ([KIL-B10](killed-commands.spec.md)), leaves the unit's retry budget, infra tries and `command_killed` counter as they stood with no `budget` record, and pauses at that gate with reason `machine_busy` when the turn stays held for `command_turn_wait_s` seconds
 - TRN-AC9 (TRN-B15, TRN-B24): The run log of a fixture run whose long command, in a check or in a script, waited 4 s holds a `turn_wait` record `waiting` with `prefix`, `cwd` and `at_base` and a later one `taken` with a `waited_s` of at least 4 and a `waiting_seq` equal to the first record's `seq`; a wait that reaches `command_turn_wait_s` ends with a record `spent` and a `waited_s` of at least that value; a wait cut short by the end of its check's worker ends with a record `spent`, a `waited_s` below that value and no run marked `turn_spent`; and a fixture run whose long command found the turn free holds no `turn_wait` record ([EVT-B8](run-events.spec.md))
-- TRN-AC10 (TRN-B16): A fixture preview that asks for a long command in the workspace and for one at the base while another run holds the turn starts no process, writes no `turn_wait` record and gets for each a run marked `left_to_gate` ([LTG-B1](commands-left-to-the-gate.spec.md), [CHK-B17](check-contract-and-command-runs.spec.md)), with the turn free it starts each command and holds the turn until it ends, and it starts the command while only its own run holds the turn
+- TRN-AC10 (TRN-B16, TRN-B2): A fixture preview that asks for a long command in the workspace and for one at the base while another run holds the turn starts no process, writes no `turn_wait` record and gets for each a run marked `left_to_gate` ([LTG-B1](commands-left-to-the-gate.spec.md), [CHK-B17](check-contract-and-command-runs.spec.md)), with the turn free it starts each command and holds the turn until it ends, it starts the command while only its own run holds the turn, and it starts a command that is not long while another run holds the turn
 - TRN-AC11 (TRN-B17): A fixture run started with a read-only home folder starts its long command without a wait and its run log holds no `turn_wait` record
 - TRN-AC12 (TRN-B18): A fixture run whose long command holds the turn starts the long command of a second fixture item of the same run without a wait and with no `turn_wait` record, whether the second is asked for in the same second or while the first runs, and a long command of a fixture run of another thread that asks meanwhile waits until the last of the two has ended
+- TRN-AC13 (TRN-B2, TRN-B25): While another run's long command holds the turn, a fixture command with no recorded run and no declaration starts without a wait, writes no `turn_wait` record and ends in no pause, in a gate's check and as a script unit's command, and twenty such calls of one check lengthen it by no wait; a fixture command that finished in 1 s with no request for reuse ([KIL-B22](killed-commands.spec.md)) starts without a wait at its next start, and one whose longest recorded run took more than the share waits
+- TRN-AC14 (TRN-B27): In a fixture repository whose `tempergraph.commands.json` lists a prefix under `long_commands`, a command that begins with it is long with no recorded run and with a recorded run of 1 s, in a gate's check, as a script unit's command and in a run alone ([KIL-B9](killed-commands.spec.md)); a command listed only under `commands` or sharing only letters with the prefix is not; and after the file turns into text that is not JSON, gains another `schema_version` or loses the prefix, a command with no recorded run is not long

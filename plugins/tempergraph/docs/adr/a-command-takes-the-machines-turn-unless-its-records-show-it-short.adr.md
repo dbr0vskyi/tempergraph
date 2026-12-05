@@ -1,5 +1,7 @@
 # A command takes the machine's turn unless its records show it short
 
+Replaced by [`a-command-takes-the-machines-turn-only-when-known-or-declared-long`](a-command-takes-the-machines-turn-only-when-known-or-declared-long.adr.md), which restates this record's decision and changes which commands take the turn and which finished commands leave a row. This record stays as it was and holds the options and the reasons.
+
 ## Context
 
 Runs that share one machine slow each other's long verification commands, and a command slowed past its limit is killed for it (issue 400). The turn built for them protects only a command whose latest recorded run was killed or took more than 0.8 of its limit, so a suite that takes 0.5 to 0.8 of its limit, and a command with no record, start beside another run's suite (issue 437). The owner decided on 2026-12-05 (D40) that a command's first start may wait for the turn, within the bound of every wait, and that a run alone still starts every command at once.

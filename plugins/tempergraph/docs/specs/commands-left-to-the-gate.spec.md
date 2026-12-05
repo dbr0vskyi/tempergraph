@@ -8,7 +8,7 @@ A step may run its gate's own check from inside its attempt, the check preview, 
 
 - `budgets-and-failures.spec.md`: the visit of a unit (BUD-B3)
 - `check-contract-and-command-runs.spec.md`: the check preview and its record (CHK-B17); a command's limit, its minimum start and the seconds left of the check's limit (CHK-B12); reuse of a run (CHK-B13); what a check returns (CHK-B14); a check worker ended at its limit (CHK-B15)
-- `command-turns.spec.md`: what the preview does while another run holds the machine's turn (TRN-B16)
+- `command-turns.spec.md`: what the preview does while another run holds the machine's turn (TRN-B16); when a command is long for the turn (TRN-B25)
 - `killed-commands.spec.md`: a killed command's row and run (KIL-B1, KIL-B2); a killed row is never reused (KIL-B3); a check result that holds a killed command pauses the gate (KIL-B4); the last finished duration of a command (KIL-B7)
 - `observability-and-cost.spec.md`: the `self_check` record kind (OBS-B7)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb and its rows (RST-B31, RST-B9, RST-B27); refusals before spend (RST-B32)
@@ -19,7 +19,7 @@ A step may run its gate's own check from inside its attempt, the check preview, 
 - A command run at the base: when it starts and when its run is reused: `check-contract-and-command-runs.spec.md`
 - A killed command's row, its pause and `retry`: `killed-commands.spec.md`
 - The sentence that tells a session what left to the gate means: `prompt-rendering.spec.md`
-- Which commands take the machine's turn and when a command is short: `command-turns.spec.md`
+- Which commands take the machine's turn and when a command is long for it: `command-turns.spec.md`
 
 ## Behaviours
 
@@ -81,11 +81,11 @@ WHEN the engine writes the `self_check` record of a preview call (CHK-B17, OBS-B
 
 ### LTG-B8 A command whose latest run shows it will not finish is heavy
 
-WHEN a command is about to start THE engine SHALL call it heavy when the latest run of the same command (KIL-B7) in the thread's `command_runs.jsonl`, in the workspace or at the base, was killed at its limit or finished after running for more seconds than `self_check_defer_share` times the seconds it can be given, the smaller of its own limit and the seconds left of the check's limit (CHK-B12), and call it not heavy otherwise.
+WHEN a command is about to start THE engine SHALL call it heavy when the latest run of the same command (KIL-B7) in the thread's `command_runs.jsonl`, in the workspace or at the base, was killed at its limit or finished after running for more seconds than `self_check_defer_share` times the seconds it can be given, the smaller of its own limit and the seconds left of the check's limit (CHK-B12), and call it not heavy otherwise, whether or not it is long for the turn (TRN-B25).
 
 - GIVEN a command whose latest recorded run was killed at its limit WHEN it is about to start THEN it is heavy and a preview leaves it to the gate (LTG-B3)
 - GIVEN a share of 0.5 and 100 s that the command can be given WHEN its latest recorded run finished after 60 s THEN it is heavy, and when that run finished after 50 s it is not heavy and LTG-B3 does not leave it
-- GIVEN a command with no run in the thread's records WHEN it is about to start THEN it is not heavy
+- GIVEN a command with no run in the thread's records that the repository declares long WHEN it is about to start THEN it is not heavy, and a preview leaves it to the gate only while another run holds the machine's turn ([TRN-B16](command-turns.spec.md))
 
 ## Acceptance criteria
 
@@ -96,4 +96,4 @@ WHEN a command is about to start THE engine SHALL call it heavy when the latest 
 - LTG-AC5 (LTG-B5): The lines a fixture preview prints for a command killed at its limit, for a command left on a finished record and for a command left on a killed record hold its declared prefix, its folder, the seconds given, the seconds ran, the last finished duration or `none recorded` and, for a left command, the seconds of the recorded run, say that it is left to the gate and that the gate runs it and hold no argument text; a fixture preview whose worker was ended at its limit prints no such line (CHK-B15)
 - LTG-AC6 (LTG-B6): The gate's check of a fixture attempt whose preview left a counting script to the gate, and of one whose preview killed it, starts the script once with a run not marked `left_to_gate`, and a fixture gate that kills it at its limit pauses with reason `command_killed` (KIL-B4)
 - LTG-AC7 (LTG-B7): The `self_check` record of each call of a fixture step that previews holds `findings` with the numbers of passing, failing and uncertain findings, `duration_s`, and `commands` with `run`, `reused`, `killed` and `left_to_gate` equal to the numbers of runs of those kinds in the call, all 0 for a call that asks for no command (OBS-B7)
-- LTG-AC8 (LTG-B8): A fixture thread whose `command_runs.jsonl` holds for a command a latest row that was killed at its limit, a latest row that finished after more seconds than the share times the seconds the command can be given, a latest row that finished within them, or no row, has the command heavy for the first two and not heavy for the last two, shown by a preview that leaves the first two to the gate and starts the last two (LTG-B3)
+- LTG-AC8 (LTG-B8): A fixture thread whose `command_runs.jsonl` holds for a command a latest row that was killed at its limit, a latest row that finished after more seconds than the share times the seconds the command can be given, a latest row that finished within them, or no row, has the command heavy for the first two and not heavy for the last two, shown by a preview that leaves the first two to the gate and starts the last two (LTG-B3); and a command that the repository declares long, with no row, is not heavy, so that a preview starts it with the turn free and leaves it only while another run holds the turn ([TRN-B16](command-turns.spec.md))

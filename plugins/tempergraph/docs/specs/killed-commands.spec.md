@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A command that a gate's check runs can pass its time limit and be killed at it. This spec owns what the engine does with such a command: the row it leaves in the thread's `command_runs.jsonl`, the class of a check result that holds it, the facts its pause shows, `retry`, which runs each killed command by itself under the gate's whole limit before the check runs once more, and the counter and run setting that bound those runs. A command killed at its limit is told apart from one that finished with a failing exit, so that a person, not a retry budget, decides what follows a kill. Operators, the people who answer such pauses and later readers of the thread's record of command runs depend on it.
+A command that a gate's check runs can pass its time limit and be killed at it. This spec owns what the engine does with such a command: the row it leaves in the thread's `command_runs.jsonl`, the class of a check result that holds it, the facts its pause shows, `retry`, which runs each killed command by itself under the gate's whole limit before the check runs once more, and the counter and run setting that bound those runs. It also owns the row that every finished command leaves there, the record from which the duration of a command is learned. A command killed at its limit is told apart from one that finished with a failing exit, so that a person, not a retry budget, decides what follows a kill. Operators, the people who answer such pauses and later readers of the thread's record of command runs depend on it.
 
 ## Depends on
 
@@ -187,6 +187,22 @@ WHEN the detail is built for a thread paused with reason `command_killed` THE en
 - GIVEN a thread paused for a command that waited 4 s, overlapped another run and reported a failure WHEN the detail is built THEN its line holds its waited seconds, its output path, `overlapped` and `reported a failure`
 - GIVEN a thread paused for a command that ran alone and reported no failure WHEN the detail is built THEN its line holds its waited seconds and its output path and neither `overlapped` nor `reported a failure`
 
+### KIL-B22 A command that finished leaves a row whether or not its call asked for reuse
+
+WHEN a command finishes ([CHK-B12](check-contract-and-command-runs.spec.md)) in a gate's check, in the check preview, at the base, as a script's command or in a run alone THE engine SHALL append one row of the command's reuse key, `at_base` and run to the thread's `command_runs.jsonl` before the call that ran it returns, whether or not the call asked for reuse.
+
+- GIVEN a command that runs for 1 s under a limit of 100 s and is asked for in a gate's check with `reuse=False` WHEN the call returns THEN `command_runs.jsonl` holds one row of it whose run has `outcome` `finished` and a `duration_s` of at least 1
+- GIVEN a script unit's command, the same command at the base and the same command in a preview, each finishing, WHEN the calls return THEN each has left one row, the one at the base with `at_base` true
+- GIVEN a command answered from an earlier run, and one that a preview left to the gate, WHEN their calls return THEN no row was appended for either
+
+### KIL-B23 A row left by a call that asked for no reuse is never reused
+
+WHEN `run` is called with `reuse=True` THE engine SHALL never return as reused a run whose row was left by a call that did not ask for reuse or whose exit code its prefix lists in `no_reuse_exit_codes` ([CHK-B13](check-contract-and-command-runs.spec.md)), in the workspace or at the base.
+
+- GIVEN a command that finished in a call with `reuse=False` and a tree that has not changed WHEN a gate's check asks for the same command with `reuse=True` THEN it starts and its run is not `reused`
+- GIVEN a command that exited with a code its prefix lists in `no_reuse_exit_codes` in a call with `reuse=True` WHEN the same command is asked for with `reuse=True` and the tree has not changed THEN it starts and its run is not `reused`, and the row of the first run is in the file
+- GIVEN a row of a call with `reuse=False` and a later row of the same key left by a call with `reuse=True` that finished WHEN the command is asked for with `reuse=True` THEN the later run is returned with `reused: true`
+
 ## Acceptance criteria
 
 - KIL-AC1 (KIL-B1): A fixture check that runs a script which sleeps past a limit of two seconds, asked for once with `reuse=True` and once with `reuse=False`, leaves one row in `command_runs.jsonl` for each call, found there when the call returns; a fixture check that kills a command and then outlives its worker's limit ([CHK-B16](check-contract-and-command-runs.spec.md)) leaves the row of the killed command in the file once the engine records the FAIL; and a command killed at the base ([CHK-B18](check-contract-and-command-runs.spec.md)) leaves its row with `at_base` true
@@ -203,3 +219,4 @@ WHEN the detail is built for a thread paused with reason `command_killed` THE en
 - KIL-AC12 (KIL-B18, KIL-B19): The entries of three fixture commands killed at a limit of 100 s differ in these facts: one that ran alone with a finished run of 95 s has `waited_s` 0, `overlapped` false and a `last_finished_s` of 95, one that is not long and started while another run's long command held the turn has `overlapped` true, and one that ran alone with no finished run, or with a finished run of 10 s, has `overlapped` false and a `last_finished_s` of null or 10; a fixture long command that waited 4 s for another run's command has a `waited_s` of at least 4 and an `elapsed_s` that holds none of the wait
 - KIL-AC13 (KIL-B20, KIL-B6): The entry of a fixture command that prints a line its prefix's `summary_pattern` matches and then runs past its limit has `reported_failure` true and an `output_path` of the file that holds the line, an entry of one that prints no such line or whose prefix declares no pattern has `reported_failure` false, no entry holds the command's arguments, and the command, finished in its run alone, is judged by the check as KIL-B11 says
 - KIL-AC14 (KIL-B21): The detail of a fixture thread paused for a command that waited, overlapped another run and reported a failure holds a line with its waited seconds, its output path, `overlapped` and `reported a failure`, and the line of a command that ran alone and reported none holds neither of those words
+- KIL-AC15 (KIL-B22, KIL-B23): A fixture command that finishes in a gate's check, in the check preview, in a run at the base, as a script unit's command and in a run alone leaves one row in `command_runs.jsonl` with `outcome` `finished` and its `duration_s` by the time its call returns, asked for with `reuse=False` and with `reuse=True`, and a command answered from an earlier run or left to the gate by a preview leaves none; a later call for the same command and an unchanged tree with `reuse=True` starts it and is not `reused` after a call with `reuse=False` and after a run whose exit code its prefix lists in `no_reuse_exit_codes` ([CHK-B13](check-contract-and-command-runs.spec.md)), and returns a finished run left by a call with `reuse=True` as `reused`
