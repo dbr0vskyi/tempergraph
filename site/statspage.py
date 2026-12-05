@@ -442,7 +442,9 @@ def _versions_section(data: dict[str, Any]) -> str:
         '<h2 id="stats-versions">The five figures for each engine version</h2>\n'
         '<p class="about">Each row holds the five figures for the runs counted under that engine version. '
         "A version of fewer than 10 runs shows counts only, with no rate, no interval and no per-run value. "
-        "The rows stand in version order and no row is ranked against another.</p>\n"
+        "The rows stand in version order and no row is ranked against another. Engine versions and workflow versions "
+        "changed together and the tasks of the runs differ, so a row tells what the runs of that version did and not "
+        "what the version caused, and the rows show no trend.</p>\n"
         f"{_versions_table(data)}\n</div>\n</section>\n"
     )
 

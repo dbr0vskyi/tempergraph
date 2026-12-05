@@ -196,6 +196,7 @@ def test_the_table_of_engine_versions_marks_no_version_better_or_worse(make_data
     assert a != b
     assert digits_only(a) == digits_only(b)
     plain = text(a).lower()
+    assert "changed together" in plain and "tasks of the runs differ" in plain and "show no trend" in plain
     for word in ("better", "worse", "improving", "unchanged", "difference"):
         assert word not in plain
     for arrow in "↑↓→←▲▼⇧⇩⬆⬇":
