@@ -191,6 +191,118 @@ def test_a_missing_field_fails_the_build_naming_the_field(
     assert "site: data/run-stats.json: lacks field groups.all_runs.runs" in err
 
 
+def _page(rel: str, body: str = "", canonical: str | None = None, head_extra: str = "") -> str:
+    """An indexable page of a small site, with the head `seo()` reads, as it stands after the build."""
+    url = SITE_URL + rel.removesuffix("index.html")
+    return (
+        "<!doctype html><html><head>"
+        f"<title>{rel}</title>"
+        f'<meta name="description" content="The page {rel}.">'
+        f'<link rel="canonical" href="{canonical or url}">'
+        f'<meta property="og:title" content="{rel}">'
+        f'<meta property="og:description" content="The page {rel}.">'
+        f'<meta property="og:url" content="{url}">'
+        f"{head_extra}</head><body><main>{body}</main></body></html>"
+    )
+
+
+@pytest.fixture
+def small_site(tmp_path: Path) -> Callable[..., Path]:
+    """Write a small built site (two indexable pages and an `llms.txt` that links both) and return its folder."""
+
+    def write(pages: dict[str, str] | None = None, llms: str | None = None) -> Path:
+        out = tmp_path / "small"
+        files = {"index.html": _page("index.html"), "other/index.html": _page("other/index.html", '<h2 id="top">Top</h2>')}
+        files.update(pages or {})
+        for rel, text in files.items():
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            (out / rel).write_text(text, encoding="utf-8")
+        text = llms if llms is not None else f"- [Home]({SITE_URL})\n- [Other]({SITE_URL}other/)\n"
+        (out / "llms.txt").write_text(text, encoding="utf-8")
+        return out
+
+    return write
+
+
+def _problems(out: Path) -> list[str]:
+    return site_build.check(out.resolve(), SITE_URL) + site_build.seo(out, SITE_URL)
+
+
+def test_the_small_site_of_the_fixture_has_no_problem(small_site: Callable[..., Path]) -> None:
+    # SBD-AC1, SBD-AC2, SBD-AC3, SBD-AC4, SBD-AC5, SBD-AC6, AC 5 (the baseline of the tests below)
+    assert _problems(small_site()) == []
+
+
+def test_sbd_ac1_a_placeholder_left_unfilled_is_reported_with_its_page(small_site: Callable[..., Path]) -> None:
+    # SBD-AC1, AC 5
+    out = small_site({"other/index.html": _page("other/index.html", "<p>{site}</p>")})
+    found = _problems(out)
+    assert any("other/index.html" in p and "{site}" in p for p in found), found
+    assert _problems(small_site({"other/index.html": _page("other/index.html", "<p>filled</p>")})) == []
+
+
+def test_sbd_ac2_a_link_to_a_file_not_written_is_reported_with_page_and_link(small_site: Callable[..., Path]) -> None:
+    # SBD-AC2, AC 5
+    found = _problems(small_site({"index.html": _page("index.html", '<a href="missing/">gone</a>')}))
+    assert any("index.html" in p and "missing/" in p for p in found), found
+    kept = _page("index.html", '<a href="other/">folder</a> <a href="mailto:someone@example.org">mail</a>')
+    assert _problems(small_site({"index.html": kept})) == []
+
+
+def test_sbd_ac3_a_fragment_matching_no_id_is_reported_with_page_and_fragment(small_site: Callable[..., Path]) -> None:
+    # SBD-AC3, AC 5
+    found = _problems(small_site({"index.html": _page("index.html", '<a href="other/#nothing">x</a>')}))
+    assert any("index.html" in p and "#nothing" in p for p in found), found
+    assert _problems(small_site({"index.html": _page("index.html", '<a href="other/#top">x</a>')})) == []
+
+
+def test_sbd_ac4_a_script_from_another_host_is_reported_with_page_and_address(small_site: Callable[..., Path]) -> None:
+    # SBD-AC4, AC 5
+    address = "https://cdn.example.org/x.js"
+    found = _problems(small_site({"index.html": _page("index.html", f'<script src="{address}"></script>')}))
+    assert any("index.html" in p and address in p for p in found), found
+    assert _problems(small_site({"index.html": _page("index.html", '<a href="https://example.org/">out</a>')})) == []
+
+
+def test_sbd_ac5_a_canonical_naming_another_address_is_reported(small_site: Callable[..., Path]) -> None:
+    # SBD-AC5, AC 5
+    wrong = _page("other/index.html", canonical=SITE_URL + "elsewhere/")
+    found = _problems(small_site({"other/index.html": wrong}))
+    assert any("other/index.html" in p and "canonical" in p for p in found), found
+    hidden = '<!doctype html><html><head><title>Hidden</title><meta name="robots" content="noindex"></head><body></body></html>'
+    assert _problems(small_site({"hidden/index.html": hidden})) == []
+
+
+def test_sbd_ac6_an_indexable_page_not_in_llms_txt_is_reported(small_site: Callable[..., Path]) -> None:
+    # SBD-AC6, AC 5
+    found = _problems(small_site(llms=f"- [Home]({SITE_URL})\n"))
+    assert any(p.startswith("other/index.html") and "not listed in llms.txt" in p for p in found), found
+    post = {"blog/post/index.html": _page("blog/post/index.html")}
+    assert _problems(small_site(post)) == []
+
+
+def test_sbd_ac7_a_problem_is_printed_on_the_error_stream_and_fails_the_build(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], small_site: Callable[..., Path]
+) -> None:
+    # SBD-AC7, AC 5
+    faulty = small_site({"index.html": _page("index.html", '<a href="missing/">gone</a>')})
+    monkeypatch.setattr(site_build, "build", lambda out, url: _problems(faulty))
+    monkeypatch.setattr(sys, "argv", ["build.py", "--out", str(faulty)])
+    assert site_build.main() == 1
+    captured = capsys.readouterr()
+    lines = captured.err.splitlines()
+    assert len(lines) == 1 and lines[0].startswith("site: ") and "missing/" in lines[0]
+    assert "site: built" not in captured.out
+
+    clean = small_site()
+    monkeypatch.setattr(site_build, "build", lambda out, url: _problems(clean))
+    monkeypatch.setattr(sys, "argv", ["build.py", "--out", str(clean)])
+    assert site_build.main() == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    assert captured.out.startswith("site: built")
+
+
 def test_the_committed_file_is_the_one_the_build_reads() -> None:
     # RSP-AC21, AC 5
     assert site_build.STATS_DATA == SITE / "data" / "run-stats.json"

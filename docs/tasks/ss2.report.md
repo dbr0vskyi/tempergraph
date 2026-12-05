@@ -3,7 +3,7 @@
 ## Verification
 
 - Phase 1 (plain run of `site/tests/test_stats_page_figures.py` and `site/tests/test_stats_page_text.py`): 30 tests passed, after two defects of my own first draft were fixed (a tuple assigned in the cause table; a running time written as minutes only below one hour, which made the markup depend on the value and broke RSP-AC9).
-- Phase 2 (plain run of `site/tests/test_stats_page_site.py`): 10 tests passed.
+- Phase 2 (plain run of `site/tests/test_stats_page_site.py`): 18 tests passed. On this visit row 2.1 gained the tests of SBD-AC1 to SBD-AC7 (one test each, with its GIVEN case that reports nothing, on small sites written in a temporary folder) that the outcome check had found named by no test; every other row kept its mark.
 - The plan's three commands (`python -m pytest site/tests`, `ruff check site/statspage.py site/build.py site/tests`, `mypy site/statspage.py`) were run once through the check preview after the last phase; the preview's result is the gate's evidence.
 
 ## Specs read beyond the plan's front matter
