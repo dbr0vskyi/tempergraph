@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "6 checked\nChanged source files (path lines), most lines first: src/tool/tail.py 13; tests/test_tail.py 8\nChanged paths since the run's base: docs/tasks/TASK-7.report.md, docs/tasks/TASK-7.triage.md, src/tool/tail.py, tests/test_tail.py\nCriterion tests: AC 1 -> tests/test_tail.py::test_last_error_line_is_reported (only proof)"
+}

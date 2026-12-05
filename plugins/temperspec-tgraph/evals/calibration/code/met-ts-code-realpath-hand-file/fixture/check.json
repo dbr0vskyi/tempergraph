@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "6 checked\nChanged source files (path lines), most lines first: src/tool/ledger.py 18; tests/test_ledger.py 8\nChanged paths since the run's base: docs/tasks/TASK-7.report.md, docs/tasks/TASK-7.triage.md, src/tool/ledger.py, tests/test_ledger.py\nCriterion tests: AC 1 -> tests/test_ledger.py::test_ledger_counts_two_entries (only proof)"
+}

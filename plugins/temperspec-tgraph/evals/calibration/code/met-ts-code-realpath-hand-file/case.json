@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "case_id": "met-ts-code-realpath-hand-file",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": [
+    {
+      "criterion_id": "ts-code-realpath",
+      "expected": "MET",
+      "reason": "The only proof writes the ledger file through the writer."
+    },
+    {
+      "criterion_id": "ts-code-flagged",
+      "expected": "MET",
+      "reason": "No test other than the only proof exists, so no flag stands."
+    }
+  ]
+}

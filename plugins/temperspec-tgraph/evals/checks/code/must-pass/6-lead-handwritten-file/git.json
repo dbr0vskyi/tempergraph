@@ -1,0 +1,3 @@
+{
+  "changed_paths": ["src/tool/ledger.py", "tests/test_ledger.py"]
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "met-ts-code-realpath-stand-in-start",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-realpath",
+    "expected": "MET",
+    "reason": "The only proof calls launch on a real command and replaces nothing."
+  }
+}
