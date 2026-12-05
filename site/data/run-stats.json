@@ -6,182 +6,182 @@
   "groups": {
     "all_runs": {
       "answers": {
-        "answers_per_run": 2.228,
-        "answers_total": 176,
+        "answers_per_run": 2.225,
+        "answers_total": 178,
         "by_cause": {
           "blocked": {
             "answers": 24,
             "count": 18,
-            "denominator": 79
+            "denominator": 80
           },
           "check_repeat": {
             "answers": 4,
             "count": 4,
-            "denominator": 79
+            "denominator": 80
           },
           "command_killed": {
-            "answers": 10,
-            "count": 6,
-            "denominator": 79
+            "answers": 11,
+            "count": 7,
+            "denominator": 80
           },
           "environmental": {
             "answers": 20,
             "count": 17,
-            "denominator": 79
+            "denominator": 80
           },
           "guard:outside_call:Bash": {
             "answers": 1,
             "count": 1,
-            "denominator": 79
+            "denominator": 80
           },
           "input": {
             "answers": 16,
             "count": 16,
-            "denominator": 79
+            "denominator": 80
           },
           "loop_budget": {
             "answers": 25,
             "count": 19,
-            "denominator": 79
+            "denominator": 80
           },
           "no_change": {
             "answers": 10,
             "count": 8,
-            "denominator": 79
+            "denominator": 80
           },
           "outcome_no_serving_unit": {
             "answers": 1,
             "count": 1,
-            "denominator": 79
+            "denominator": 80
           },
           "retry_budget": {
-            "answers": 21,
-            "count": 19,
-            "denominator": 79
+            "answers": 22,
+            "count": 20,
+            "denominator": 80
           },
           "tool_access": {
             "answers": 20,
             "count": 14,
-            "denominator": 79
+            "denominator": 80
           },
           "unparsed": {
             "answers": 1,
             "count": 1,
-            "denominator": 79
+            "denominator": 80
           },
           "unresolved_gap": {
             "answers": 23,
             "count": 19,
-            "denominator": 79
+            "denominator": 80
           }
         },
         "by_decision": {
           "back:code": {
             "answers": 16,
             "count": 16,
-            "denominator": 79
+            "denominator": 80
           },
           "back:discovery": {
             "answers": 3,
             "count": 2,
-            "denominator": 79
+            "denominator": 80
           },
           "back:plan": {
             "answers": 1,
             "count": 1,
-            "denominator": 79
+            "denominator": 80
           },
           "proceed": {
-            "answers": 95,
+            "answers": 97,
             "count": 48,
-            "denominator": 79
+            "denominator": 80
           },
           "retry": {
             "answers": 49,
             "count": 29,
-            "denominator": 79
+            "denominator": 80
           },
           "stop": {
             "answers": 12,
             "count": 12,
-            "denominator": 79
+            "denominator": 80
           }
         },
         "by_step": {
           "ask_owner": {
             "answers": 16,
             "count": 16,
-            "denominator": 79
+            "denominator": 80
           },
           "code": {
-            "answers": 58,
-            "count": 39,
-            "denominator": 79
+            "answers": 59,
+            "count": 40,
+            "denominator": 80
           },
           "discovery": {
             "answers": 11,
             "count": 11,
-            "denominator": 79
+            "denominator": 80
           },
           "expand": {
             "answers": 8,
             "count": 5,
-            "denominator": 79
+            "denominator": 80
           },
           "independent_review": {
             "answers": 17,
             "count": 15,
-            "denominator": 79
+            "denominator": 80
           },
           "outcome": {
-            "answers": 17,
-            "count": 15,
-            "denominator": 79
+            "answers": 18,
+            "count": 16,
+            "denominator": 80
           },
           "phase": {
             "answers": 30,
             "count": 16,
-            "denominator": 79
+            "denominator": 80
           },
           "plan": {
             "answers": 4,
             "count": 3,
-            "denominator": 79
+            "denominator": 80
           },
           "read_gap": {
             "answers": 5,
             "count": 4,
-            "denominator": 79
+            "denominator": 80
           },
           "regeneration": {
             "answers": 6,
             "count": 4,
-            "denominator": 79
+            "denominator": 80
           },
           "triage": {
             "answers": 4,
             "count": 3,
-            "denominator": 79
+            "denominator": 80
           }
         }
       },
       "by_last_exit": {
         "ended_on_budget_or_failure": 0,
-        "finished": 57,
+        "finished": 58,
         "other": 0,
         "paused": 5,
         "stopped": 17
       },
       "cost_usd": {
-        "denominator": 79,
-        "mean": 14.602503,
+        "denominator": 80,
+        "mean": 14.283253,
         "measured": 50,
-        "median": 14.883615
+        "median": 14.46829
       },
       "counts_only": false,
       "finished_without_operator_stop": {
-        "count": 56,
-        "denominator": 79
+        "count": 57,
+        "denominator": 80
       },
       "friction": {
         "code": {
@@ -239,44 +239,44 @@
         },
         "independent_review": {
           "loops:code": {
-            "denominator": 58,
+            "denominator": 59,
             "events": 26,
             "runs": 26
           },
           "loops:plan": {
-            "denominator": 58,
+            "denominator": 59,
             "events": 4,
             "runs": 4
           },
           "retries": {
-            "denominator": 58,
+            "denominator": 59,
             "events": 22,
             "runs": 21
           }
         },
         "outcome": {
           "loops:code": {
-            "denominator": 64,
+            "denominator": 65,
             "events": 1,
             "runs": 1
           },
           "loops:discovery": {
-            "denominator": 64,
+            "denominator": 65,
             "events": 3,
             "runs": 3
           },
           "loops:expand": {
-            "denominator": 64,
+            "denominator": 65,
             "events": 7,
             "runs": 7
           },
           "loops:plan": {
-            "denominator": 64,
+            "denominator": 65,
             "events": 5,
             "runs": 5
           },
           "loops:triage": {
-            "denominator": 64,
+            "denominator": 65,
             "events": 1,
             "runs": 1
           }
@@ -312,28 +312,28 @@
         },
         "read_gap": {
           "retries": {
-            "denominator": 72,
-            "events": 47,
-            "runs": 42
+            "denominator": 73,
+            "events": 48,
+            "runs": 43
           }
         },
         "regeneration": {
           "loops:code": {
-            "denominator": 54,
+            "denominator": 55,
             "events": 7,
             "runs": 7
           }
         },
         "triage": {
           "retries": {
-            "denominator": 76,
+            "denominator": 77,
             "events": 28,
             "runs": 28
           }
         }
       },
       "friction_events_per_run": {
-        "events": 401,
+        "events": 402,
         "kinds_summed": [
           "command_killed",
           "loops:code",
@@ -343,27 +343,27 @@
           "loops:triage",
           "retries"
         ],
-        "per_run": 5.076,
-        "runs": 79,
-        "runs_with_events": 78
+        "per_run": 5.025,
+        "runs": 80,
+        "runs_with_events": 79
       },
       "machines": 1,
       "no_operator_answer": {
-        "count": 15,
-        "denominator": 79
+        "count": 16,
+        "denominator": 80
       },
       "period": {
-        "end": "2026-12-05T12:05:49.917Z",
+        "end": "2026-12-05T12:39:32.782Z",
         "start": "2026-11-25T21:29:47.365Z"
       },
       "running_time_s": {
-        "denominator": 79,
-        "mean": 11515.425,
-        "measured": 79,
-        "median": 10303.256
+        "denominator": 80,
+        "mean": 11400.187,
+        "measured": 80,
+        "median": 9919.05
       },
-      "runs": 79,
-      "segments": 276
+      "runs": 80,
+      "segments": 279
     },
     "engine_versions": {
       "0.10.0": {
@@ -610,157 +610,157 @@
       },
       "0.11.0": {
         "answers": {
-          "answers_per_run": 2.381,
-          "answers_total": 50,
+          "answers_per_run": 2.364,
+          "answers_total": 52,
           "by_cause": {
             "blocked": {
               "answers": 5,
               "count": 4,
-              "denominator": 21
+              "denominator": 22
             },
             "command_killed": {
-              "answers": 5,
-              "count": 3,
-              "denominator": 21
+              "answers": 6,
+              "count": 4,
+              "denominator": 22
             },
             "environmental": {
               "answers": 4,
               "count": 3,
-              "denominator": 21
+              "denominator": 22
             },
             "input": {
               "answers": 8,
               "count": 8,
-              "denominator": 21
+              "denominator": 22
             },
             "loop_budget": {
               "answers": 8,
               "count": 6,
-              "denominator": 21
+              "denominator": 22
             },
             "no_change": {
               "answers": 1,
               "count": 1,
-              "denominator": 21
+              "denominator": 22
             },
             "retry_budget": {
-              "answers": 5,
-              "count": 4,
-              "denominator": 21
+              "answers": 6,
+              "count": 5,
+              "denominator": 22
             },
             "tool_access": {
               "answers": 4,
               "count": 3,
-              "denominator": 21
+              "denominator": 22
             },
             "unresolved_gap": {
               "answers": 10,
               "count": 9,
-              "denominator": 21
+              "denominator": 22
             }
           },
           "by_decision": {
             "back:code": {
               "answers": 4,
               "count": 4,
-              "denominator": 21
+              "denominator": 22
             },
             "back:discovery": {
               "answers": 3,
               "count": 2,
-              "denominator": 21
+              "denominator": 22
             },
             "proceed": {
-              "answers": 27,
+              "answers": 29,
               "count": 13,
-              "denominator": 21
+              "denominator": 22
             },
             "retry": {
               "answers": 13,
               "count": 8,
-              "denominator": 21
+              "denominator": 22
             },
             "stop": {
               "answers": 3,
               "count": 3,
-              "denominator": 21
+              "denominator": 22
             }
           },
           "by_step": {
             "ask_owner": {
               "answers": 8,
               "count": 8,
-              "denominator": 21
+              "denominator": 22
             },
             "code": {
-              "answers": 13,
-              "count": 7,
-              "denominator": 21
+              "answers": 14,
+              "count": 8,
+              "denominator": 22
             },
             "discovery": {
               "answers": 6,
               "count": 6,
-              "denominator": 21
+              "denominator": 22
             },
             "expand": {
               "answers": 2,
               "count": 1,
-              "denominator": 21
+              "denominator": 22
             },
             "independent_review": {
               "answers": 7,
               "count": 5,
-              "denominator": 21
+              "denominator": 22
             },
             "outcome": {
-              "answers": 3,
-              "count": 3,
-              "denominator": 21
+              "answers": 4,
+              "count": 4,
+              "denominator": 22
             },
             "phase": {
               "answers": 2,
               "count": 2,
-              "denominator": 21
+              "denominator": 22
             },
             "plan": {
               "answers": 4,
               "count": 3,
-              "denominator": 21
+              "denominator": 22
             },
             "read_gap": {
               "answers": 3,
               "count": 2,
-              "denominator": 21
+              "denominator": 22
             },
             "regeneration": {
               "answers": 1,
               "count": 1,
-              "denominator": 21
+              "denominator": 22
             },
             "triage": {
               "answers": 1,
               "count": 1,
-              "denominator": 21
+              "denominator": 22
             }
           }
         },
         "by_last_exit": {
           "ended_on_budget_or_failure": 0,
-          "finished": 14,
+          "finished": 15,
           "other": 0,
           "paused": 3,
           "stopped": 4
         },
         "cost_usd": {
-          "denominator": 21,
-          "mean": 13.417177,
+          "denominator": 22,
+          "mean": 12.189295,
           "measured": 13,
-          "median": 11.85088
+          "median": 10.284296
         },
         "counts_only": false,
         "finished_without_operator_stop": {
-          "count": 14,
-          "denominator": 21
+          "count": 15,
+          "denominator": 22
         },
         "friction": {
           "code": {
@@ -808,29 +808,29 @@
           },
           "independent_review": {
             "loops:code": {
-              "denominator": 16,
+              "denominator": 17,
               "events": 7,
               "runs": 7
             },
             "loops:plan": {
-              "denominator": 16,
+              "denominator": 17,
               "events": 2,
               "runs": 2
             },
             "retries": {
-              "denominator": 16,
+              "denominator": 17,
               "events": 5,
               "runs": 5
             }
           },
           "outcome": {
             "loops:discovery": {
-              "denominator": 16,
+              "denominator": 17,
               "events": 1,
               "runs": 1
             },
             "loops:plan": {
-              "denominator": 16,
+              "denominator": 17,
               "events": 1,
               "runs": 1
             }
@@ -866,28 +866,28 @@
           },
           "read_gap": {
             "retries": {
-              "denominator": 20,
-              "events": 17,
-              "runs": 13
+              "denominator": 21,
+              "events": 18,
+              "runs": 14
             }
           },
           "regeneration": {
             "loops:code": {
-              "denominator": 16,
+              "denominator": 17,
               "events": 3,
               "runs": 3
             }
           },
           "triage": {
             "retries": {
-              "denominator": 21,
+              "denominator": 22,
               "events": 5,
               "runs": 5
             }
           }
         },
         "friction_events_per_run": {
-          "events": 101,
+          "events": 102,
           "kinds_summed": [
             "command_killed",
             "loops:code",
@@ -896,27 +896,27 @@
             "loops:plan",
             "retries"
           ],
-          "per_run": 4.81,
-          "runs": 21,
-          "runs_with_events": 21
+          "per_run": 4.636,
+          "runs": 22,
+          "runs_with_events": 22
         },
         "machines": 1,
         "no_operator_answer": {
-          "count": 5,
-          "denominator": 21
+          "count": 6,
+          "denominator": 22
         },
         "period": {
-          "end": "2026-12-05T12:05:49.917Z",
+          "end": "2026-12-05T12:39:32.782Z",
           "start": "2026-12-03T17:01:23.112Z"
         },
         "running_time_s": {
-          "denominator": 21,
-          "mean": 9292.642,
-          "measured": 21,
-          "median": 5338.035
+          "denominator": 22,
+          "mean": 8974.631,
+          "measured": 22,
+          "median": 4911.389
         },
-        "runs": 21,
-        "segments": 75
+        "runs": 22,
+        "segments": 78
       },
       "0.2.0": {
         "answers": {
@@ -2466,8 +2466,8 @@
     },
     "last_20_runs": {
       "answers": {
-        "answers_per_run": 2.25,
-        "answers_total": 45,
+        "answers_per_run": 2.15,
+        "answers_total": 43,
         "by_cause": {
           "blocked": {
             "answers": 4,
@@ -2475,18 +2475,18 @@
             "denominator": 20
           },
           "command_killed": {
-            "answers": 5,
-            "count": 3,
+            "answers": 6,
+            "count": 4,
             "denominator": 20
           },
           "environmental": {
-            "answers": 4,
-            "count": 3,
+            "answers": 2,
+            "count": 2,
             "denominator": 20
           },
           "input": {
-            "answers": 8,
-            "count": 8,
+            "answers": 7,
+            "count": 7,
             "denominator": 20
           },
           "loop_budget": {
@@ -2500,8 +2500,8 @@
             "denominator": 20
           },
           "retry_budget": {
-            "answers": 4,
-            "count": 3,
+            "answers": 5,
+            "count": 4,
             "denominator": 20
           },
           "tool_access": {
@@ -2510,8 +2510,8 @@
             "denominator": 20
           },
           "unresolved_gap": {
-            "answers": 10,
-            "count": 9,
+            "answers": 9,
+            "count": 8,
             "denominator": 20
           }
         },
@@ -2527,13 +2527,13 @@
             "denominator": 20
           },
           "proceed": {
-            "answers": 25,
-            "count": 12,
+            "answers": 24,
+            "count": 11,
             "denominator": 20
           },
           "retry": {
-            "answers": 13,
-            "count": 8,
+            "answers": 12,
+            "count": 7,
             "denominator": 20
           },
           "stop": {
@@ -2544,8 +2544,8 @@
         },
         "by_step": {
           "ask_owner": {
-            "answers": 8,
-            "count": 8,
+            "answers": 7,
+            "count": 7,
             "denominator": 20
           },
           "code": {
@@ -2554,8 +2554,8 @@
             "denominator": 20
           },
           "discovery": {
-            "answers": 6,
-            "count": 6,
+            "answers": 5,
+            "count": 5,
             "denominator": 20
           },
           "expand": {
@@ -2609,9 +2609,9 @@
       },
       "cost_usd": {
         "denominator": 20,
-        "mean": 13.417177,
+        "mean": 12.189295,
         "measured": 13,
-        "median": 11.85088
+        "median": 10.284296
       },
       "counts_only": false,
       "finished_without_operator_stop": {
@@ -2621,24 +2621,24 @@
       "friction": {
         "code": {
           "command_killed": {
-            "denominator": 17,
+            "denominator": 16,
             "events": 4,
             "runs": 3
           },
           "loops:plan": {
-            "denominator": 17,
+            "denominator": 16,
             "events": 1,
             "runs": 1
           },
           "retries": {
-            "denominator": 17,
+            "denominator": 16,
             "events": 10,
             "runs": 7
           }
         },
         "discovery": {
           "retries": {
-            "denominator": 17,
+            "denominator": 16,
             "events": 2,
             "runs": 2
           }
@@ -2652,14 +2652,14 @@
         },
         "expand": {
           "loops:plan": {
-            "denominator": 12,
-            "events": 2,
-            "runs": 2
+            "denominator": 11,
+            "events": 1,
+            "runs": 1
           },
           "retries": {
-            "denominator": 12,
-            "events": 14,
-            "runs": 9
+            "denominator": 11,
+            "events": 12,
+            "runs": 8
           }
         },
         "independent_review": {
@@ -2688,29 +2688,29 @@
         },
         "phase": {
           "loops:expand": {
-            "denominator": 12,
+            "denominator": 11,
             "events": 1,
             "runs": 1
           },
           "loops:plan": {
-            "denominator": 12,
+            "denominator": 11,
             "events": 1,
             "runs": 1
           },
           "retries": {
-            "denominator": 12,
+            "denominator": 11,
             "events": 9,
             "runs": 7
           }
         },
         "plan": {
           "loops:discovery": {
-            "denominator": 17,
+            "denominator": 16,
             "events": 2,
             "runs": 2
           },
           "retries": {
-            "denominator": 17,
+            "denominator": 16,
             "events": 9,
             "runs": 8
           }
@@ -2718,7 +2718,7 @@
         "read_gap": {
           "retries": {
             "denominator": 19,
-            "events": 15,
+            "events": 14,
             "runs": 12
           }
         },
@@ -2738,7 +2738,7 @@
         }
       },
       "friction_events_per_run": {
-        "events": 91,
+        "events": 87,
         "kinds_summed": [
           "command_killed",
           "loops:code",
@@ -2747,27 +2747,27 @@
           "loops:plan",
           "retries"
         ],
-        "per_run": 4.55,
+        "per_run": 4.35,
         "runs": 20,
         "runs_with_events": 20
       },
       "machines": 1,
       "no_operator_answer": {
-        "count": 5,
+        "count": 6,
         "denominator": 20
       },
       "period": {
-        "end": "2026-12-05T12:05:49.917Z",
-        "start": "2026-12-03T21:34:40.979Z"
+        "end": "2026-12-05T12:39:32.782Z",
+        "start": "2026-12-03T23:33:48.053Z"
       },
       "running_time_s": {
         "denominator": 20,
-        "mean": 8760.274,
+        "mean": 8674.049,
         "measured": 20,
         "median": 4911.389
       },
       "runs": 20,
-      "segments": 69
+      "segments": 67
     },
     "workflow_versions": {
       "0.1.0": {
@@ -4102,157 +4102,157 @@
       },
       "0.8.0": {
         "answers": {
-          "answers_per_run": 2.158,
-          "answers_total": 41,
+          "answers_per_run": 2.15,
+          "answers_total": 43,
           "by_cause": {
             "blocked": {
               "answers": 4,
               "count": 3,
-              "denominator": 19
+              "denominator": 20
             },
             "command_killed": {
-              "answers": 5,
-              "count": 3,
-              "denominator": 19
+              "answers": 6,
+              "count": 4,
+              "denominator": 20
             },
             "environmental": {
               "answers": 2,
               "count": 2,
-              "denominator": 19
+              "denominator": 20
             },
             "input": {
               "answers": 7,
               "count": 7,
-              "denominator": 19
+              "denominator": 20
             },
             "loop_budget": {
               "answers": 5,
               "count": 5,
-              "denominator": 19
+              "denominator": 20
             },
             "no_change": {
               "answers": 1,
               "count": 1,
-              "denominator": 19
+              "denominator": 20
             },
             "retry_budget": {
-              "answers": 4,
-              "count": 3,
-              "denominator": 19
+              "answers": 5,
+              "count": 4,
+              "denominator": 20
             },
             "tool_access": {
               "answers": 4,
               "count": 3,
-              "denominator": 19
+              "denominator": 20
             },
             "unresolved_gap": {
               "answers": 9,
               "count": 8,
-              "denominator": 19
+              "denominator": 20
             }
           },
           "by_decision": {
             "back:code": {
               "answers": 3,
               "count": 3,
-              "denominator": 19
+              "denominator": 20
             },
             "back:discovery": {
               "answers": 2,
               "count": 1,
-              "denominator": 19
+              "denominator": 20
             },
             "proceed": {
-              "answers": 22,
+              "answers": 24,
               "count": 11,
-              "denominator": 19
+              "denominator": 20
             },
             "retry": {
               "answers": 12,
               "count": 7,
-              "denominator": 19
+              "denominator": 20
             },
             "stop": {
               "answers": 2,
               "count": 2,
-              "denominator": 19
+              "denominator": 20
             }
           },
           "by_step": {
             "ask_owner": {
               "answers": 7,
               "count": 7,
-              "denominator": 19
+              "denominator": 20
             },
             "code": {
-              "answers": 12,
-              "count": 6,
-              "denominator": 19
+              "answers": 13,
+              "count": 7,
+              "denominator": 20
             },
             "discovery": {
               "answers": 5,
               "count": 5,
-              "denominator": 19
+              "denominator": 20
             },
             "expand": {
               "answers": 2,
               "count": 1,
-              "denominator": 19
+              "denominator": 20
             },
             "independent_review": {
               "answers": 4,
               "count": 4,
-              "denominator": 19
+              "denominator": 20
             },
             "outcome": {
-              "answers": 2,
-              "count": 2,
-              "denominator": 19
+              "answers": 3,
+              "count": 3,
+              "denominator": 20
             },
             "phase": {
               "answers": 2,
               "count": 2,
-              "denominator": 19
+              "denominator": 20
             },
             "plan": {
               "answers": 2,
               "count": 2,
-              "denominator": 19
+              "denominator": 20
             },
             "read_gap": {
               "answers": 3,
               "count": 2,
-              "denominator": 19
+              "denominator": 20
             },
             "regeneration": {
               "answers": 1,
               "count": 1,
-              "denominator": 19
+              "denominator": 20
             },
             "triage": {
               "answers": 1,
               "count": 1,
-              "denominator": 19
+              "denominator": 20
             }
           }
         },
         "by_last_exit": {
           "ended_on_budget_or_failure": 0,
-          "finished": 13,
+          "finished": 14,
           "other": 0,
           "paused": 3,
           "stopped": 3
         },
         "cost_usd": {
-          "denominator": 19,
-          "mean": 13.417177,
+          "denominator": 20,
+          "mean": 12.189295,
           "measured": 13,
-          "median": 11.85088
+          "median": 10.284296
         },
         "counts_only": false,
         "finished_without_operator_stop": {
-          "count": 13,
-          "denominator": 19
+          "count": 14,
+          "denominator": 20
         },
         "friction": {
           "code": {
@@ -4300,24 +4300,24 @@
           },
           "independent_review": {
             "loops:code": {
-              "denominator": 14,
+              "denominator": 15,
               "events": 6,
               "runs": 6
             },
             "loops:plan": {
-              "denominator": 14,
+              "denominator": 15,
               "events": 1,
               "runs": 1
             },
             "retries": {
-              "denominator": 14,
+              "denominator": 15,
               "events": 4,
               "runs": 4
             }
           },
           "outcome": {
             "loops:discovery": {
-              "denominator": 14,
+              "denominator": 15,
               "events": 1,
               "runs": 1
             }
@@ -4353,28 +4353,28 @@
           },
           "read_gap": {
             "retries": {
-              "denominator": 18,
-              "events": 13,
-              "runs": 11
+              "denominator": 19,
+              "events": 14,
+              "runs": 12
             }
           },
           "regeneration": {
             "loops:code": {
-              "denominator": 14,
+              "denominator": 15,
               "events": 3,
               "runs": 3
             }
           },
           "triage": {
             "retries": {
-              "denominator": 19,
+              "denominator": 20,
               "events": 5,
               "runs": 5
             }
           }
         },
         "friction_events_per_run": {
-          "events": 86,
+          "events": 87,
           "kinds_summed": [
             "command_killed",
             "loops:code",
@@ -4383,27 +4383,27 @@
             "loops:plan",
             "retries"
           ],
-          "per_run": 4.526,
-          "runs": 19,
-          "runs_with_events": 19
+          "per_run": 4.35,
+          "runs": 20,
+          "runs_with_events": 20
         },
         "machines": 1,
         "no_operator_answer": {
-          "count": 5,
-          "denominator": 19
+          "count": 6,
+          "denominator": 20
         },
         "period": {
-          "end": "2026-12-05T12:05:49.917Z",
+          "end": "2026-12-05T12:39:32.782Z",
           "start": "2026-12-03T23:33:48.053Z"
         },
         "running_time_s": {
-          "denominator": 19,
-          "mean": 9009.715,
-          "measured": 19,
-          "median": 5338.035
+          "denominator": 20,
+          "mean": 8674.049,
+          "measured": 20,
+          "median": 4911.389
         },
-        "runs": 19,
-        "segments": 64
+        "runs": 20,
+        "segments": 67
       }
     }
   },
@@ -4411,9 +4411,9 @@
   "rule_set": "thread-first-segment-v2",
   "rules_document": "run-stats-counting-rules.md",
   "source": {
-    "commit": "625f0f553ed79ef6b96212f2a6800b23ee5c7acc",
-    "rows_read": 276,
-    "segments_counted": 276
+    "commit": "87fdfc741a7cc0d32553f7f9c3334ca8e3efc7fc",
+    "rows_read": 279,
+    "segments_counted": 279
   },
   "version_order": {
     "engine_versions": [
