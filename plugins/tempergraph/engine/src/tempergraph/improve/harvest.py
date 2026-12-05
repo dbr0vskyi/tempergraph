@@ -38,9 +38,10 @@ def _workspace(root: Path, workflow: str, thread: str) -> dict[str, Any]:
     return {k: ws.get(k) for k in ("mode", "branch", "base_commit", "path") if ws.get(k)}
 
 
-def _trip_backs(root: Path, spec: WorkflowSpec, gate: str) -> dict[tuple[str, Any], dict[str, Any]]:
+def _trip_backs(root: Path, spec: WorkflowSpec, gate: str) -> dict[tuple[str, Any], list[dict[str, Any]]]:
     """LIF-B23: per thread, the attempt of `gate` that had most recently proceeded when a later gate sent the run
-    back to the gate's unit or an earlier one (a gate record with verdict and token `BACK`). Ids only."""
+    back to the gate's unit or an earlier one (a gate record with the token `BACK`, whatever its verdict: a pause
+    answered `BACK` has another token). Every such trip back of the attempt is kept, in log order. Ids only."""
     from tempergraph.model import flow
     from tempergraph.run.events import records
 
@@ -50,7 +51,7 @@ def _trip_backs(root: Path, spec: WorkflowSpec, gate: str) -> dict[tuple[str, An
     at = order.index(gate)
     g, _, _ = calibration.gate_spec(spec, gate)
     declared = {str(c.id) for c in g.criteria if c.id}
-    found: dict[tuple[str, Any], dict[str, Any]] = {}
+    found: dict[tuple[str, Any], list[dict[str, Any]]] = {}
     base = root / "runs" / spec.name
     for path in sorted(base.glob("*/run.jsonl")) if base.is_dir() else []:
         try:
@@ -69,14 +70,14 @@ def _trip_backs(root: Path, spec: WorkflowSpec, gate: str) -> dict[tuple[str, An
             elif kind == "gate" and unit == gate and r.get("token") in ("PROCEED", "NEXT"):
                 # the engine's `gate` record names no attempt: it closes the attempt its `judgement` record named
                 proceeded = r.get("attempt") if r.get("attempt") is not None else judged.get(unit)
-            elif kind == "gate" and r.get("verdict") == "BACK" and r.get("token") == "BACK" and proceeded is not None:
+            elif kind == "gate" and r.get("token") == "BACK" and proceeded is not None:
                 target = str(r.get("route_target") or "")
                 target = flow.entry_unit(target) or target
                 if unit in order and target in order and order.index(unit) > at and order.index(target) <= at:
-                    found[(thread, proceeded)] = {
+                    found.setdefault((thread, proceeded), []).append({
                         "unit": unit, "attempt": r.get("attempt") if r.get("attempt") is not None else judged.get(unit),
                         "kind": "trip_back", "source": "fact",
-                        "failed": sorted(set(blockers.get(unit, ())) & declared)}
+                        "failed": sorted(set(blockers.get(unit, ())) & declared)})
     return found
 
 
@@ -95,31 +96,33 @@ def harvest(root: Path, spec: WorkflowSpec, gate: str) -> list[dict[str, Any]]:
     trips = _trip_backs(root, spec, gate)
     produced = sorted(step.produces) if step is not None else []
     blockers = sorted(calibration.judged_blockers(g))
-    entries: list[tuple[str, str, str, list[dict[str, Any]], dict[str, Any] | None]] = []
+    entries: list[tuple[str, str, str, list[dict[str, Any]], list[dict[str, Any]] | None, Any]] = []
     claimed: set[tuple[str, Any]] = set()
     for (thread, seq), labs in misses.items():
         cid = "h-" + hashlib.sha256(f"{thread}\0{seq}".encode()).hexdigest()[:10]
         trip = trips.get((thread, labs[0].get("attempt")))
         if trip is not None:
             claimed.add((thread, labs[0].get("attempt")))
-        entries.append((thread, str(seq), cid, labs, trip))
+        entries.append((thread, str(seq), cid, labs, trip, labs[0].get("attempt")))
     for (thread, attempt), trip in trips.items():
         if (thread, attempt) not in claimed:
             cid = "h-" + hashlib.sha256(f"{thread}\0trip_back\0{attempt}".encode()).hexdigest()[:10]
-            entries.append((thread, f"~{attempt}", cid, [], {**trip, "_attempt": attempt}))
+            entries.append((thread, f"~{attempt}", cid, [], trip, attempt))
     out = []
-    for thread, _key, cid, labs, trip in sorted(entries, key=lambda e: (e[0], e[1])):
+    for thread, _key, cid, labs, trip, attempt in sorted(entries, key=lambda e: (e[0], e[1])):
         proceeded = not labs or str(labs[0].get("gate_verdict")) in ("PROCEED", "NEXT")
         named = {str(x["criterion_id"]) for x in labs if x.get("criterion_id")}
         origin: dict[str, Any] = {"thread": thread, "run_id": labs[0].get("run_id") if labs else None,
-                                  "attempt": labs[0].get("attempt") if labs else (trip or {}).get("_attempt"),
+                                  "attempt": attempt,
                                   "gate_verdict": labs[0].get("gate_verdict") if labs else "PROCEED",
                                   "labels": [{"label_id": x.get("label_id"), "kind": x.get("label_kind")}
                                              for x in labs]}
-        if trip is not None:
-            trip = {k: v for k, v in trip.items() if k != "_attempt"}
-            origin["trip_back"] = trip
-            named |= set(trip["failed"])
+        if trip:
+            origin["trip_back"] = trip[-1]  # the latest later gate of the attempt is the candidate's
+            if len(trip) > 1:
+                origin["earlier_trip_backs"] = trip[:-1]  # none is overwritten by a later one
+            for t in trip:
+                named |= set(t["failed"])
         suggested = [{"criterion": c, "expected": "UNMET" if proceeded else "MET"} for c in sorted(named)]
         case = {"schema_version": 1, "case_id": cid, "gate": gate, "provenance": "harvested", "state": "candidate",
                 "origin": origin, "suggested": suggested,
@@ -130,7 +133,10 @@ def harvest(root: Path, spec: WorkflowSpec, gate: str) -> list[dict[str, Any]]:
         new = not path.exists()
         if not new:
             old = read_candidate(path)
-            if old.get("origin") != origin:  # LIF-B23: rewritten only when the merge adds an id
+            # LIF-B23: rewritten only when the merge adds an id; LIF-B22: and when a candidate written by an
+            # earlier rule holds a suggestion its origin does not give
+            if (old.get("origin") != origin or old.get("suggested") != suggested
+                    or old.get("criteria") != case.get("criteria")):
                 case["harvested_at"] = old.get("harvested_at", case["harvested_at"])
                 write_json(path, case)
         else:
@@ -165,6 +171,11 @@ def _escape_candidates(root: Path, spec: WorkflowSpec, produced: list[str], bloc
         if new:
             path.parent.mkdir(parents=True, exist_ok=True)
             write_json(path, case)
+        else:
+            old = read_candidate(path)
+            if old.get("suggested") != case["suggested"] or old.get("criteria") != case["criteria"]:
+                case["harvested_at"] = old.get("harvested_at", case["harvested_at"])  # LIF-B22: refresh a stale one
+                write_json(path, case)
         out.append({"case_id": cid, "path": str(path), "new": new, "thread": thread,
                     "suggested": case["suggested"], "criteria": "none named"})
     return out

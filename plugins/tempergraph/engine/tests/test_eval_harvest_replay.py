@@ -90,6 +90,13 @@ def test_an_escape_becomes_a_local_outcome_candidate_without_text(tmp_path: Path
     assert written and not any(CANARY in p.read_text() for p in written)
     assert not any("h-" in str(p) for p in tmp_path.rglob("*") if not p.is_relative_to(root))
     assert [r["new"] for r in hv.harvest(root, spec, "outcome")] == [False]
+    path = Path(out[0]["path"])  # an escape candidate written by an earlier rule is refreshed (LIF-B22)
+    old = hv.read_candidate(path)
+    old["suggested"] = [{"criterion": blockers[0], "expected": "UNMET"}]
+    old.pop("criteria")
+    path.write_text(json.dumps(old), encoding="utf-8")
+    assert [r["new"] for r in hv.harvest(root, spec, "outcome")] == [False]
+    assert hv.read_candidate(path)["suggested"] == [] and hv.read_candidate(path)["criteria"] == "none named"
 
 
 def run_log(root: Path, task: str, recs: list[dict[str, object]]) -> None:
@@ -162,6 +169,65 @@ def test_a_trip_back_merges_into_a_label_candidate_of_its_attempt(tmp_path: Path
     assert [x["label_id"] for x in origin["labels"]] == ["L1"] and origin["trip_back"]["unit"] == "review"
     assert [r["new"] for r in hv.harvest(root, spec, "draft")] == [False]
     assert (root / "ledger.jsonl").read_text() == ledger
+
+
+def test_a_back_token_is_a_trip_back_whatever_the_verdict(tmp_path: Path) -> None:  # LIF-AC17
+    pkg, root = tmp_path / "pkg", tmp_path / "state"
+    spec = spec_at(pkg)
+    run_log(root, "T-1", [  # the re-arm path: the token is BACK and the verdict is another word
+        gate_rec("draft", 1, "PROCEED", "PASS", "review.step"),
+        judgement_rec("review", 1, ["c-file"]),
+        gate_rec("review", 1, "BACK", "RETRY", "draft.step"),
+    ])
+    run_log(root, "T-2", [  # a pause is no trip back, whatever it says
+        gate_rec("draft", 1, "PROCEED", "PASS", "review.step"),
+        gate_rec("review", 1, "PAUSE", "RETRY", "draft.step"),
+    ])
+    rows = hv.harvest(root, spec, "draft")
+    assert [(r["thread"], r["new"]) for r in rows] == [("demo/T-1", True)]
+    assert rows[0]["suggested"] == [{"criterion": "c-file", "expected": "UNMET"}]
+    assert hv.read_candidate(Path(rows[0]["path"]))["origin"]["trip_back"]["unit"] == "review"
+
+
+def test_every_trip_back_of_an_attempt_is_kept(tmp_path: Path) -> None:  # LIF-AC17
+    pkg, root = tmp_path / "pkg", tmp_path / "state"
+    spec = spec_at(pkg)
+    run_log(root, "T-1", [  # the attempt of `draft` that proceeded was sent back twice, with no new proceed between
+        gate_rec("draft", 1, "PROCEED", "PASS", "review.step"),
+        judgement_rec("review", 1, ["c-file"]),
+        gate_rec("review", 1, "BACK", "RETRY", "draft.step"),
+        judgement_rec("review", 2, ["c-other"]),
+        gate_rec("review", 2, "BACK", "BACK", "draft.step"),
+    ])
+    (row,) = hv.harvest(root, spec, "draft")
+    origin = hv.read_candidate(Path(row["path"]))["origin"]
+    assert origin["trip_back"]["attempt"] == 2  # the latest later gate is the candidate's
+    assert [t["attempt"] for t in origin["earlier_trip_backs"]] == [1]  # the first is not overwritten
+    assert [s["criterion"] for s in row["suggested"]] == ["c-file"]  # a criterion the first named and the gate declares
+
+
+def test_a_candidate_written_before_is_refreshed_when_its_suggestion_differs(tmp_path: Path) -> None:  # LIF-AC16
+    pkg, root = tmp_path / "pkg", tmp_path / "state"
+    spec = spec_at(pkg)
+    append_jsonl(root / "ledger.jsonl", {"kind": "label", "schema_version": 1, "label_id": "L1", "workflow": "demo",
+                                         "thread": "demo/T-1", "run_id": "demo/T-1#0", "unit": "draft", "attempt": 1,
+                                         "gate_record": 1, "gate_verdict": "PROCEED", "criterion_id": None,
+                                         "label_kind": "override", "value": "disagree", "source": "person"})
+    (row,) = hv.harvest(root, spec, "draft")
+    path = Path(row["path"])
+    old = hv.read_candidate(path)
+    old["suggested"] = [{"criterion": "c-file", "expected": "UNMET"}]  # a candidate of the earlier rule: every criterion
+    old.pop("criteria", None)
+    old["harvested_at"] = "2000-01-01T00:00:00+00:00"
+    path.write_text(json.dumps(old), encoding="utf-8")
+    (again,) = hv.harvest(root, spec, "draft")
+    assert again["new"] is False and again["suggested"] == [] and again["criteria"] == "none named"
+    fresh = hv.read_candidate(path)
+    assert fresh["suggested"] == [] and fresh["criteria"] == "none named"
+    assert fresh["harvested_at"] == "2000-01-01T00:00:00+00:00"
+    text = path.read_text(encoding="utf-8")
+    hv.harvest(root, spec, "draft")
+    assert path.read_text(encoding="utf-8") == text  # a second harvest changes nothing
 
 
 def test_a_trip_back_is_found_in_the_log_of_a_real_run(repo: Path) -> None:  # LIF-AC17, AC 2
