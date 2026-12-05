@@ -122,6 +122,9 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
         unit = r.get("unit")
         if unit and r.get("child"):  # SWF-B4: a child's unit is its own line, `<unit>/<child unit>`, never the parent's own
             unit = f"{r['child']}/{unit}"
+        if unit and kind in ("unit_entered", "check", "agent_run"):  # the unit runs again: no gate record is pending
+            for k in [k for k in gated if k[0] == unit]:
+                del gated[k]
         if kind == "run_started":
             t.version = r.get("workflow_version") or t.version
             t.started_at = t.started_at or r.get("ts")
@@ -162,14 +165,18 @@ def fold(recs: Iterable[dict[str, Any]], folder: Path | None = None) -> Thread |
         elif kind == "gate" and unit:
             last_gate[unit] = r
             t.gates.append(r)
+            # a gate record with no judgement of its own (a check that failed, so the judge never ran) clears the
+            # earlier judgement of its unit and item: the pause that follows is not that judgement's (OBS-B19)
             j = judged.pop(pair_key(unit, r), None)
+            gated.pop(pair_key(unit, r), None)
             if j is not None:
                 j["gate_verdict"] = r.get("verdict")
                 gated[pair_key(unit, r)] = j
         elif kind == "pause" and unit:
-            # the pause that follows the gate record of the judgement, by unit and item, whatever the verdict (OBS-B19)
+            # the pause that follows the gate record of the judgement, by unit and item, whatever the verdict (OBS-B19);
+            # a breakpoint is written before the unit runs and follows no gate record
             j = gated.pop(pair_key(unit, r), None)
-            if j is not None:
+            if j is not None and r.get("pause_kind") != "breakpoint":
                 j["pause_reason"] = str(r.get("reason") or r.get("pause_kind") or "unknown")
         elif kind == "judgement" and unit:
             j = dict(r)

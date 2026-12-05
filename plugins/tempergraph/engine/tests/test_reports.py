@@ -148,6 +148,35 @@ def test_obs_ac6_a_map_unit_pairs_each_pause_with_its_own_item(repo: Path) -> No
     assert fig == {"judgements": 2, "gap": 1, "paused": {}, "unpaused": 1}
 
 
+def test_obs_ac6_a_later_pause_with_no_judgement_of_its_own_is_not_the_flags_pause(repo: Path) -> None:  # OBS-AC6, AC 5
+    root = state_root_path(repo)
+    flag = {"gap": True, "confidence_source": "judge"}
+    write_log(root, "T-1", [
+        # a: the flagged judgement passes; the unit comes back and a check FAIL gate (no judgement) pauses
+        {"kind": "judgement", "unit": "a", "statuses": [], **flag},
+        {"kind": "gate", "unit": "a", "verdict": "PROCEED"},
+        {"kind": "unit_entered", "unit": "a", "visit": 2},
+        {"kind": "check", "unit": "a", "result": "FAIL"},
+        {"kind": "gate", "unit": "a", "verdict": None},
+        {"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check_failed"},
+        # b: the flagged judgement passes; a breakpoint pauses before the unit runs again, with no record between
+        {"kind": "judgement", "unit": "b", "statuses": [], **flag},
+        {"kind": "gate", "unit": "b", "verdict": "PROCEED"},
+        {"kind": "pause", "unit": "b", "pause_kind": "breakpoint", "reason": "breakpoint"},
+        # c: the flagged judgement passes; a step failure pauses at a gate with no judgement
+        {"kind": "judgement", "unit": "c", "statuses": [], **flag},
+        {"kind": "gate", "unit": "c", "verdict": "PROCEED"},
+        {"kind": "gate", "unit": "c", "verdict": None},
+        {"kind": "pause", "unit": "c", "pause_kind": "escalation", "reason": "step_failed"},
+        # d: the flagged judgement is followed by its own pause, which still counts
+        {"kind": "judgement", "unit": "d", "statuses": [], **flag},
+        {"kind": "gate", "unit": "d", "verdict": "ESCALATE"},
+        {"kind": "pause", "unit": "d", "pause_kind": "escalation", "reason": "unresolved_gap"},
+    ])
+    fig = rep.report(root, None)["gap_flag"]["period"]
+    assert fig == {"judgements": 4, "gap": 4, "paused": {"unresolved_gap": 1}, "unpaused": 3}
+
+
 def test_obs_ac6_a_scripted_unverifiable_judge_counts_as_a_flag_pause(repo: Path) -> None:  # OBS-AC6, AC 5
     answers = [block([("MET", False, ""), ("UNVERIFIABLE", False, "")], gap=True, summary="out of reach")]
     drive(repo, answers, steps=1)
