@@ -3,6 +3,52 @@
   "session_key": "read_gap.U5.2.retry",
   "view_chars": 10328,
   "observations": [],
-  "conformance": [],
+  "conformance": [
+    {
+      "item": "Start the line with Answered:/Not answered:",
+      "status": "followed",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "Read only: no write, no command",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Name each file with line ranges or ids",
+      "status": "followed",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "Fix the previous blocker (stale nodes.py 816 citation, full research path)",
+      "status": "unclear",
+      "turns": [
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "item": "Reach: line for files the row does not name",
+      "status": "unclear",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "Use the web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
   "none_found": true
 }
