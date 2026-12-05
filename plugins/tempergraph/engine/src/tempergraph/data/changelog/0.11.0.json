@@ -408,6 +408,29 @@
         "KIL-AC14"
       ],
       "note": "The key `<unit>.check_timeout_s` (for example `outcome.check_timeout_s`) sets, in seconds from 1 to 14,400, how long a gate's check may run its commands before the check ends them; the default is 1,800 s, unchanged. It is read from the gate's declaration, from `check_timeout_s` in `outcome.json` for the outcome gate, from a settings file, a profile or `--set`, in the order of the other settings (the flag first), and a resumed run keeps the limit it had. The check, the criteria and the commands are still not settings. The pause for a command ended at its limit (`command_killed`) now shows, for each command, the limit it was given, how long it ran, when its last run finished, how long it waited for the machine, whether another run overlapped it and whether its output reported a failure, in the pause's payload and the `status --detail` line."
+    },
+    {
+      "id": "E0.11.0-18",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the answers of an ask unit reach a later step and its judge as text in the prompt, and a step or judge whose answers cannot be read starts no session",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; the answers file and the unit's `answers` artifact keep their form, so a thread that paused at an ask before this change reads its answers after it. To act by hand: a workflow with two ask units before a step that names `{answers}` is now refused at validation, so give the later ask's answers another artifact key or name them through the question's own name"
+      },
+      "proof": [
+        "ASK-AC9",
+        "ASK-AC10",
+        "ASK-AC11",
+        "ASK-AC12",
+        "ASK-AC13",
+        "ASK-AC14",
+        "ASK-AC15"
+      ],
+      "note": "A step whose prompt names `{answers}`, and a gate whose judge's `references` name `answers`, now receive the answers as text in the session's prompt, one `name: value` line for each answer and, after an applied deadline, the names that took their default, in a run in place and in its own worktree. Before, they received the absolute path of the answers file, which a session confined to its workspace, and a judge that may read no folder of the state root, could never open, so a step went on with the defaults. The unit's artifact `answers` is still the path, for checks; the answers file is unchanged. Nothing the session may read widens. When the answers file is missing, cannot be read or is not the form the engine wrote, the run pauses at the unit with kind `escalation` and reason `answers_undelivered`, no step or judge session starts, the pause lists one blocker with criterion `answers`, the ask unit as place and the problem word `missing`, `unreadable` or `malformed`, and the loop makes one finding with cause `answers_undelivered` (fault, engine) that holds no answer text; `retry` reads the file again. A reader of pause reasons must accept the new word. Validation refuses a step or judge that names `answers` when more than one earlier unit outputs `answers`, or when `answers` is also a declared input or a question of an earlier ask (`ask-answers-ambiguous`). The answers text is not marked as data, not size-bounded and not scrubbed."
     }
   ]
 }
