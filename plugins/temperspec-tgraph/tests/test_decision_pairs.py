@@ -1,7 +1,8 @@
 """Task d3: the discovery check reads every decision record and spec of the workspace. A run that writes a record
 replacing another leaves no spec naming the replaced record (ts-dis-adrspecs, ABH-B21); two records of which one names
 the other and that do not stand beside each other are a lead (ts-dis-adrpair, ABH-B18); a record the check cannot read
-is a lead that says not read and sits in no pair (ts-dis-adrunread). `AC <n>` are the task's."""
+is a lead that says not read and sits in no pair (ts-dis-adrunread). A pair is reported in a run that bears on it:
+the run wrote one of the two records, or a spec it wrote names one. `AC <n>` are the task's."""
 
 from __future__ import annotations
 
@@ -198,15 +199,16 @@ def test_a_pair_lead_keeps_both_paths_the_harm_and_what_to_do_on_long_paths(tmp_
 def test_two_records_beside_each_other_with_a_line_in_each_give_no_finding(tmp_path: Path) -> None:
     # ts-dis-adrpair, AC 4, AC 5
     records = acc._beside_pair("Draws a boundary beside `docs/adr/the-older-choice.adr.md`.")
-    found = _gate(tmp_path, records, {})
+    found = _gate(tmp_path, {OLD: records[OLD]}, {NEW: records[NEW]})
     assert _bad(found, "ts-dis-adrpair") == []
     assert _statuses(found, "ts-dis-adrpair") == ["pass"]
 
 
 def test_a_replaced_record_and_the_record_that_replaces_it_give_no_finding(tmp_path: Path) -> None:
     # ts-dis-adrpair, AC 4, AC 5
-    found = _gate(tmp_path, {OLD: acc.OLD_TEXT, NEW: _replacing()}, {})
+    found = _gate(tmp_path, {OLD: acc.OLD_TEXT}, {NEW: _replacing()})
     assert _bad(found, "ts-dis-adrpair") == []
+    assert _statuses(found, "ts-dis-adrpair") == ["pass"]
 
 
 @pytest.mark.parametrize("how", ["link", "code span", "pointer line"])
@@ -218,7 +220,7 @@ def test_a_record_that_names_another_with_no_line_back_gives_one_maybe_with_both
         named = acc._newer("It builds on `docs/adr/the-older-choice.adr.md`.")
     else:
         named = acc._under_title(acc._newer("History."), "Read `docs/adr/the-older-choice.adr.md` first.")
-    found = _gate(tmp_path, {OLD: acc.OLD_TEXT, NEW: named}, {})
+    found = _gate(tmp_path, {OLD: acc.OLD_TEXT}, {NEW: named})
     bad = _bad(found, "ts-dis-adrpair")
     assert [f.status for f in bad] == ["maybe"]
     text = f"{bad[0].place} {bad[0].message} {bad[0].fix}"
@@ -229,7 +231,7 @@ def test_a_path_from_the_root_and_the_same_path_relative_with_an_anchor_are_one_
     # ts-dis-adrpair, AC 4
     for n, target in enumerate(["`docs/adr/the-older-choice.adr.md`", "[x](the-older-choice.adr.md#decision)",
                                 "[x](docs/adr/the-older-choice.adr.md)"]):
-        found = _gate(tmp_path / str(n), {OLD: acc.OLD_TEXT, NEW: acc._newer(f"It builds on {target}.")}, {})
+        found = _gate(tmp_path / str(n), {OLD: acc.OLD_TEXT}, {NEW: acc._newer(f"It builds on {target}.")})
         assert [f.status for f in _bad(found, "ts-dis-adrpair")] == ["maybe"], target
 
 
@@ -237,33 +239,33 @@ def test_a_path_from_the_root_and_the_same_path_relative_with_an_anchor_are_one_
                                     "`docs/adr/no-such-record.adr.md`", "[x](no-such-record.adr.md)"])
 def test_a_bare_name_a_title_and_a_path_to_nothing_name_no_record(tmp_path: Path, naming: str) -> None:
     # ts-dis-adrpair, AC 4
-    found = _gate(tmp_path, {OLD: acc.OLD_TEXT, NEW: acc._newer(f"It builds on {naming}.")}, {})
-    assert _bad(found, "ts-dis-adrpair") == []
+    found = _gate(tmp_path, {OLD: acc.OLD_TEXT}, {NEW: acc._newer(f"It builds on {naming}.")})
+    assert _statuses(found, "ts-dis-adrpair") == ["pass"]
 
 
 def test_a_record_that_names_itself_is_in_no_pair(tmp_path: Path) -> None:
     # ts-dis-adrpair, AC 4
     selfish = {NEW: acc._newer("It restates itself, `docs/adr/the-newer-choice.adr.md`.")}
-    assert _bad(_gate(tmp_path / "s", selfish, {}), "ts-dis-adrpair") == []
+    assert _statuses(_gate(tmp_path / "s", {}, selfish), "ts-dis-adrpair") == ["pass"]
 
 
 def test_two_records_that_replace_one_record_each_leave_it_in_no_pair(tmp_path: Path) -> None:
     # ts-dis-adrpair, AC 4
     second = acc._newer("This replaces `docs/adr/the-older-choice.adr.md` whole.").replace("The newer", "The third")
-    found = _gate(tmp_path, {OLD: acc.OLD_TEXT, NEW: _replacing(), "docs/adr/the-third-choice.adr.md": second}, {})
+    found = _gate(tmp_path, {OLD: acc.OLD_TEXT}, {NEW: _replacing(), "docs/adr/the-third-choice.adr.md": second})
     paired = [f for f in _bad(found, "ts-dis-adrpair") if OLD in f"{f.place} {f.message}"]
-    assert paired == []
+    assert paired == [] and _statuses(found, "ts-dis-adrpair") == ["pass"]
 
 
 def test_a_pair_with_a_replaced_record_and_a_replaced_record_with_no_pointer_line_draw_no_finding(tmp_path: Path) -> None:
     # ts-dis-adrpair, AC 4
-    found = _gate(tmp_path, {OLD: acc.OLD_TEXT, NEW: _replacing("This replaces `docs/adr/the-older-choice.adr.md`.")}, {})
-    assert _bad(found, "ts-dis-adrpair") == []
+    found = _gate(tmp_path, {OLD: acc.OLD_TEXT}, {NEW: _replacing("This replaces `docs/adr/the-older-choice.adr.md`.")})
+    assert _statuses(found, "ts-dis-adrpair") == ["pass"]
 
 
 def test_a_pair_finding_fails_no_gate_and_a_workspace_with_no_record_is_n_a(tmp_path: Path) -> None:
     # ts-dis-adrpair, AC 4
-    found = _gate(tmp_path / "a", {OLD: acc.OLD_TEXT, NEW: acc._newer("It builds on `docs/adr/the-older-choice.adr.md`.")}, {})
+    found = _gate(tmp_path / "a", {OLD: acc.OLD_TEXT}, {NEW: acc._newer("It builds on `docs/adr/the-older-choice.adr.md`.")})
     assert [f.status for f in _bad(found, "ts-dis-adrpair")] == ["maybe"]
     assert not any(f.status == "fail" for f in acc._named(found, "ts-dis-adrpair"))
     none = _gate(tmp_path / "b", {SPEC_A: _spec("Nothing.")}, {})
@@ -274,16 +276,92 @@ def test_a_pair_finding_fails_no_gate_and_a_workspace_with_no_record_is_n_a(tmp_
 
 def test_a_run_whose_only_finding_is_a_pair_passes(tmp_path: Path) -> None:
     # ts-dis-adrpair, AC 4
-    sha = acc._repo(tmp_path, {OLD: acc.OLD_TEXT, NEW: acc._newer("It builds on `docs/adr/the-older-choice.adr.md`.")})
+    newer = acc._newer("It builds on `docs/adr/the-older-choice.adr.md`.")
+    sha = acc._repo(tmp_path, {OLD: acc.OLD_TEXT, NEW: newer})
+    acc._write(tmp_path, NEW, acc._under_title(newer, acc.POINTER))  # the one edit an accepted body takes
     ctx = acc.CheckContext(unit="discovery", workdir=tmp_path, request={"task_id": "i1"},
                            artifacts={"discovery": {"handoff": acc.HAND}},
-                           git=acc.GitFacts(base=sha, changed_paths=(acc.HAND,)), allow=acc.SPEC.allow_commands,
+                           git=acc.GitFacts(base=sha, changed_paths=(acc.HAND, NEW)), allow=acc.SPEC.allow_commands,
                            out_dir=tmp_path.parent / f"{tmp_path.name}.out", deadline_at=acc.time.monotonic() + 60)
     result = acc.run_check(acc.SPEC.units["discovery"].gate, ctx)[0]
     findings = list(result.findings)
     assert [f.status for f in _bad(findings, "ts-dis-adrpair")] == ["maybe"]
     assert not [f for f in findings if f.status == "fail"]
     assert result.result in ("PASS", "MAYBE")  # a lead is no failure: the gate's own verdict is never FAIL
+
+
+# -- which pairs a run reports: those it bears on ---------------------------------------------------------------------
+
+STALE = {f"docs/adr/stale-{n}.adr.md": acc.OLD_TEXT.replace("The older choice", f"Stale {n}") for n in "abcdef"}
+
+
+def _stale_repo() -> dict[str, str]:
+    """Records the run leaves alone: three pairs among them (a-b, c-d, e-f), each with no pointer line back, and
+    the older record, which names none and is named by none."""
+    files = dict(STALE)
+    for one, other in ("ab", "cd", "ef"):
+        path = f"docs/adr/stale-{one}.adr.md"
+        files[path] = files[path].replace("Some history of the choice, in the older table form.",
+                                          f"It builds on `docs/adr/stale-{other}.adr.md`.")
+    files[OLD] = acc.OLD_TEXT
+    return files
+
+
+def _pair_of(finding: Any) -> set[str]:
+    return {finding.place, finding.message.split("`")[1]}
+
+
+def test_the_stale_fixture_holds_three_pairs_when_a_run_writes_one_record_of_each(tmp_path: Path) -> None:
+    # ts-dis-adrpair, AC 4: the fixture of the tests below does hold the pairs they say are not reported
+    files = _stale_repo()
+    wrote = {f"docs/adr/stale-{n}.adr.md": files.pop(f"docs/adr/stale-{n}.adr.md") for n in "ace"}
+    bad = _bad(_gate(tmp_path, files, wrote), "ts-dis-adrpair")
+    assert sorted(sorted(_pair_of(f)) for f in bad) == [
+        [f"docs/adr/stale-{a}.adr.md", f"docs/adr/stale-{b}.adr.md"] for a, b in ("ab", "cd", "ef")]
+
+
+def test_a_run_reports_the_one_pair_that_holds_its_record_and_none_among_records_it_left_alone(tmp_path: Path) -> None:
+    # ts-dis-adrpair, AC 4, ABH-B18: several stale pairs among untouched records, one pair with the run's record
+    found = _gate(tmp_path, _stale_repo(), {NEW: acc._newer("It builds on `docs/adr/the-older-choice.adr.md`.")})
+    bad = _bad(found, "ts-dis-adrpair")
+    assert [f.status for f in bad] == ["maybe"]
+    assert _pair_of(bad[0]) == {OLD, NEW}
+    assert "stale-" not in " ".join(_whole(f) for f in acc._named(found, "ts-dis-adrpair"))
+
+
+def test_a_run_reports_a_pair_whose_untouched_record_names_the_record_it_wrote(tmp_path: Path) -> None:
+    # ts-dis-adrpair, AC 4: the direction of the naming does not matter, the run's record is one of the two
+    files = _stale_repo()
+    files[OLD] = acc._newer("It builds on `docs/adr/the-newer-choice.adr.md`.").replace("The newer", "The older")
+    bad = _bad(_gate(tmp_path, files, {NEW: acc._newer("History.")}), "ts-dis-adrpair")
+    assert [_pair_of(f) for f in bad] == [{OLD, NEW}]
+
+
+@pytest.mark.parametrize("naming", ["`docs/adr/stale-a.adr.md`", "[the record](../adr/stale-b.adr.md)"])
+def test_a_run_reports_a_pair_of_which_a_spec_it_wrote_names_one_record(tmp_path: Path, naming: str) -> None:
+    # ts-dis-adrpair, AC 4: either record of the pair, as a code span or a link in the changed spec
+    found = _gate(tmp_path, _stale_repo(), {SPEC_A: _spec(f"Read {naming} for the reason.")})
+    bad = _bad(found, "ts-dis-adrpair")
+    assert [_pair_of(f) for f in bad] == [{"docs/adr/stale-a.adr.md", "docs/adr/stale-b.adr.md"}]
+
+
+def test_a_spec_the_run_left_alone_and_the_runs_own_notes_bring_no_pair_in(tmp_path: Path) -> None:
+    # ts-dis-adrpair, AC 4: a spec of the base that names a record, and a hand-off that names one, are no reason
+    files = {**_stale_repo(), SPEC_A: _spec("Read `docs/adr/stale-a.adr.md`.")}
+    sha = acc._repo(tmp_path, files)
+    hand = tmp_path / acc.HAND
+    hand.write_text(hand.read_text(encoding="utf-8") + "\nSee `docs/adr/stale-c.adr.md`.\n", encoding="utf-8")
+    found = acc._run(tmp_path, SPEC_B, base=sha)
+    pair = acc._named(found, "ts-dis-adrpair")
+    assert [f.status for f in pair] == ["n_a"] and "no decision record" in pair[0].message
+
+
+def test_a_run_that_wrote_no_record_and_named_none_reports_no_pair_and_says_so(tmp_path: Path) -> None:
+    # ts-dis-adrpair, AC 4: not applicable, with the reason; a record the check cannot read is still a lead
+    found = _gate(tmp_path, _stale_repo(), {SPEC_B: _spec("Changed, and it names no record.")})
+    pair = acc._named(found, "ts-dis-adrpair")
+    assert [f.status for f in pair] == ["n_a"] and pair[0].message
+    assert _statuses(found, "ts-dis-adrunread") == ["pass"]
 
 
 # -- the not-read check and the cases the criteria name --------------------------------------------------------------
@@ -310,7 +388,7 @@ def test_a_context_that_replaces_one_record_and_names_a_second_leaves_the_second
     # AC 5, ts-dis-adrpair, ABH-AC11
     context = ("This replaces [the older record](the-older-choice.adr.md) whole. "
                "It builds on `docs/adr/another-older-choice.adr.md` and keeps it.")
-    found = _gate(tmp_path, {OLD: acc.OLD_TEXT, OTHER: acc.OTHER_TEXT, NEW: _replacing(context)}, {})
+    found = _gate(tmp_path, {OLD: acc.OLD_TEXT, OTHER: acc.OTHER_TEXT}, {NEW: _replacing(context)})
     bad = _bad(found, "ts-dis-adrpair")
     assert [f.status for f in bad] == ["maybe"]
     text = f"{bad[0].place} {bad[0].message} {bad[0].fix}"

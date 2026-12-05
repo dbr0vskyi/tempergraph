@@ -43,7 +43,7 @@ For: F5, since nothing new is read. Against: F3, because the owner is still aske
 
 ## Decision
 
-We will give a decision record exactly one of two relations to an accepted record: it stands beside it, each of the two carrying a pointer line that names the other, or it replaces it whole, with `replaces` before a link in its `Context` and the parts that still hold restated. No record overrides another in part. The gates read the two relations from those lines and that form, not from the meaning of a sentence. A replacement changes the specs that name the replaced record in the same run. A deterministic check lists as an advisory lead each pair of records that name each other under neither relation. The behaviours are ABH-B17 to ABH-B22 in `plugins/temperspec-tgraph/docs/specs/architectural-behaviours.spec.md`, and the checks are in `plugins/temperspec-tgraph/docs/specs/discovery.spec.md`.
+We will give a decision record exactly one of two relations to an accepted record: it stands beside it, each of the two carrying a pointer line that names the other, or it replaces it whole, with `replaces` before a link in its `Context` and the parts that still hold restated. No record overrides another in part. The gates read the two relations from those lines and that form, not from the meaning of a sentence. A replacement changes the specs that name the replaced record in the same run. A deterministic check gives a run, as an advisory lead, each pair of records in which one names the other under neither relation, when the run wrote one of the two or a spec it wrote names one; it reports no pair among records the run left alone. The behaviours are ABH-B17 to ABH-B22 in `plugins/temperspec-tgraph/docs/specs/architectural-behaviours.spec.md`, and the checks are in `plugins/temperspec-tgraph/docs/specs/discovery.spec.md`.
 
 ## Decision rationale
 
@@ -63,8 +63,8 @@ A run no longer pauses to ask how a boundary record stands beside an accepted on
 ## Risks
 
 - A writer reads "only draws a boundary" wrongly and writes a record beside an accepted one whose decision it changes. Limited by: the discovery judge reads both records, and the pair check lists a record that names another with neither relation. Noticed by: a judge finding or a pair lead naming both paths
-- A replacement written with words between `replaces` and its link is read as no replacement, so the replaced record counts as accepted. Limited by: the decision rule gives the form, and the pair check lists the two records. Noticed by: a pair lead that names the replacing record and the replaced one
-- The pair check lists many pairs on a repository whose records cite each other in `Current state`. Limited by: the lead fails no gate, spends no retry and pauses no run. Noticed by: the count of pairs in the report of the run that builds the check
+- A replacement written with words between `replaces` and its link is read as no replacement, so the replaced record counts as accepted. Limited by: the decision rule gives the form, and the pair check lists the two records in the run that writes the replacing record. Noticed by: a pair lead that names the replacing record and the replaced one
+- A repository whose records cite each other in `Current state` holds many pairs, and a judge that is given all of them at every run reads little else. Limited by: a run is given only the pairs that hold a record it wrote or a record that a spec it wrote names, and the lead fails no gate, spends no retry and pauses no run. Noticed by: the count of pair leads in a run's discovery check
 
 ## Assumptions
 
@@ -74,4 +74,4 @@ A run no longer pauses to ask how a boundary record stands beside an accepted on
 ## Revisit when
 
 - More than 1 of 10 consecutive runs that write a decision record pauses to ask the owner how the new record stands to an accepted one
-- The pair check lists more than 20 pairs on the records of one repository
+- The pair check gives one run more than 20 pair leads

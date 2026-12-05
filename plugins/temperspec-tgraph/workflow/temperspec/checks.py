@@ -1280,8 +1280,9 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
     replaces another record (its base copy, if it has one, did not already replace that record) is not named by any
     spec, and a spec that named the replaced record on the base commit
     names the replacing one. `pair_id` (leads): each pair of records, neither replaced by another record, in which one
-    names the other and the two do not stand beside each other. `unread_id` (leads): a record that cannot be read,
-    which is in no pair."""
+    names the other and the two do not stand beside each other, when the run bears on the pair: it added or changed
+    one of the two records, or a spec it added or changed names one of them. A pair among records the run left
+    alone is not reported in that run. `unread_id` (leads): a record that cannot be read, which is in no pair."""
     records, specs = _workspace_docs(ctx)
     if not records:
         why = "the workspace holds no decision record"
@@ -1299,7 +1300,8 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
     out: list[CheckFinding] = []
     # the spec side
     base = routing.own_base(ctx.git)
-    wrote = {p for p in _changed_docs(ctx) if p.endswith(".adr.md")}
+    changed = set(_changed_docs(ctx))
+    wrote = {p for p in changed if p.endswith(".adr.md")}
 
     def _already(new: str, old: str) -> bool:
         """Whether the base copy of `new` already replaced `old`: the run then wrote no replacement of it."""
@@ -1337,8 +1339,19 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
             if b in texts and a not in replaced_by and b not in replaced_by and b != a \
                     and not (b in pointed[a] and a in pointed[b]):
                 pairs.add((min(a, b), max(a, b)))
-    leads = [_find("maybe", pair_id, a, f"`{b}` {PAIR_SAYS}", FIX_PAIR) for a, b in sorted(pairs)]
-    out += leads or [_ok(pair_id)]
+    # What the run bears on: the records it wrote and the records a spec it wrote names. The run's own notes (the
+    # hand-off lists what the plan will read) are not counted, or every record read would bring its pairs in.
+    touched = wrote & known
+    for s in specs:
+        if s in changed and (t := _read_path(ctx, s)) is not None:
+            touched |= _named_records(s, t, known)
+    if not touched:
+        out.append(_find("n_a", pair_id, message="the run added or changed no decision record, and no spec it added "
+                         "or changed names one"))
+    else:
+        leads = [_find("maybe", pair_id, a, f"`{b}` {PAIR_SAYS}", FIX_PAIR) for a, b in sorted(pairs)
+                 if a in touched or b in touched]
+        out += leads or [_ok(pair_id)]
     out += [_find("maybe", unread_id, p, f"`{p}` is not read: the check cannot read it as text, so it is in no pair",
                   "make the record readable text") for p in unread] or [_ok(unread_id)]
     return out
