@@ -358,6 +358,14 @@ def report_text(doc: dict[str, Any]) -> str:
         esc = f" · {c['escapes']} escapes" if c["escapes"] else ""
         out.append(f"  criterion {c['workflow']}.{c['criterion']}: "
                    + ", ".join(f"{k} {v}" for k, v in sorted(c["statuses"].items())) + esc)
+    flags = doc.get("gap_flag")
+    if flags:
+        def _fig(f: dict[str, Any]) -> str:
+            pauses = "".join(f", pauses {k} {v}" for k, v in f["paused"].items())
+            return f"{f['judgements']} judgements, {f['gap']} set it{pauses}, none {f['unpaused']}"
+
+        out.append(f"gap flag: {_fig(flags['period'])}")
+        out += [f"  {tid}: {_fig(f)}" for tid, f in flags["threads"].items()]
     out += [f"  {t['class']}: {t['thread_id']} {t['unit']} attempt {t['attempt']}" for t in doc["timeouts"]]
     out += [f"  loop: {lp['thread_id']} {lp['session_key']} {lp['tool']} ×{lp['repeats']}" for lp in doc["loops"]]
     return "\n".join(out) + "\n"
