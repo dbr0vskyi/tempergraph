@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/q7",
+  "message": "temperspec/q7 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--q7",
+    "resume": "tempergraph resume temperspec q7 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "u1",
+        "text": "U1: Is a budget pause of a reading item a pause of its own, apart from the owner's one pause (OWQ-B1) and the record's C1? a) yes: the budget pause is the engine's pause (kind `budget`) and not a question to the owner; OWQ-B1 and the record stay as accepted, and `parallel-reading.spec.md` states that\u2026 b) follow the criterion and replace the record in the same run, restating what still holds and changing OWQ-B1 to allow the budget pause c) keep the record and OWQ-B1 and stop for a changed request",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "g3",
+        "text": "G3: Same question as U1, asked as the spec decision: which spec states that the one pause of OWQ-B1 and the budget pause are two events? a) `parallel-reading.spec.md` states it and `owner-questions.spec.md` stays as it is b) `owner-questions.spec.md` OWQ-B1 is reworded to name the budget pause c) keep what exists and stop for a changed request",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u6",
+        "text": "U6: What does a budget pause do on a run whose conversation value is `never`? a) it pauses and waits for a person, as the engine's `ask` does, on every conversation value b) it takes `proceed` after a deadline c) it ends the run as today (`stop`) on `never` only",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-06T12:19:04+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/q7 --detail --unit ask_owner",
+    "tempergraph attention"
+  ]
+}
+temperspec/q7: temperspec/q7 is waiting for a person
+  tempergraph resume temperspec q7 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/q7 --detail --unit ask_owner
+        tempergraph attention
