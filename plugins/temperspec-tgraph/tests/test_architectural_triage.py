@@ -296,14 +296,42 @@ def test_the_triage_prompt_says_how_a_conflict_is_written_and_asked() -> None:  
 
 
 def test_the_triage_prompt_says_which_records_are_accepted() -> None:  # ABH-AC5 AC 5
-    _said(_read("prompts", "triage.md"), "the base branch holds", "no other record there says it replaces",
-          "replace the record", "keep it and stop", "the default keeps", "another branch", "gets no decision")
+    _said(_read("prompts", "triage.md"), "the base branch holds", "no record there replaces",
+          "only the record named after `replaces` or `supersedes`", "pointer lines name each other",
+          "both accepted", "replace the record", "keep it and stop", "the default keeps", "another branch",
+          "gets no decision")
 
 
 def test_the_decision_rule_says_what_makes_a_record_accepted() -> None:  # ABH-AC5 AC 5
     _said(_read("rules", "decision.rule.md"), "counts as accepted", "base branch holds it",
-          "says in its `Context` that it replaces it", "status text is not read", "no status",
+          "only the record named by a link or code span directly after `replaces` or `supersedes`",
+          "pointer lines name each other", "are both accepted", "status text is not read", "no status",
           "another branch is not accepted")
+
+
+TWO_RELATIONS = ("stands beside an accepted", "pointer line", "names the other by path", "replaces it whole",
+                 "restate", "no third relation")
+
+
+def test_the_rule_and_the_prompts_and_the_discovery_brief_state_the_two_relations() -> None:  # ABH-AC9 AC 1
+    _said(_read("rules", "decision.rule.md"), *TWO_RELATIONS)
+    _said(_read("prompts", "triage.md"), "beside an accepted", "pointer line in each", "replacing it whole",
+          "no third")
+    _said(_read("prompts", "discovery.md"), "beside an accepted", "names the other by path", "replacing it whole",
+          "restated", "no third relation")
+    _said(_read("judges", "discovery.md"), "beside an accepted", "pointer line in each", "replaces an accepted",
+          "restates the parts")
+
+
+def test_the_rule_example_names_the_two_relations_in_its_context_line() -> None:  # ABH-AC13 AC 1
+    rule = _read("rules", "decision.rule.md")
+    example = rule.split("```markdown", 1)[1].split("```", 1)[0]
+    context = example.split("## Context", 1)[1].split("## Current state", 1)[0]
+    _said(context, "stands beside", "pointer line", "replaces", "restates")
+    # both relations, each of the two records with a pointer line that names the other, and no third relation
+    _said(context, "two relations", "each of the two", "pointer line that names the other", "no third relation",
+          "replaces it whole")
+    _said(rule, "A spec states what is verified, a decision record gives the reason for it")
 
 
 def test_the_task_notes_rule_gives_the_section_its_row_and_the_decision() -> None:  # ABH-AC3 AC 3
