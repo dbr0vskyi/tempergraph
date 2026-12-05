@@ -131,13 +131,13 @@ def test_ac2_the_record_replaces_one_record_and_leaves_the_other_two_as_accepted
 
 # spec stem -> (ids named by a mark, the request that moves them). A mark stands while its request is not built: the
 # marks of the repeat and environment rule (SIL-B11, FFD-B11, FFD-B15, FFD-B18, FRC-B1, FRC-B19, FRC-B20) left their
-# specs with the change that built the rule, and the mark of the first line's wording (LIT-B1) left `loop-issue-text`
-# with the change that reworded the line.
+# specs with the change that built the rule, the mark of the first line's wording (LIT-B1) left `loop-issue-text`
+# with the change that reworded the line, and the mark of the default cap (ICAP-B1, ICAP-B2) left `loop-issue-cap`
+# with the change that removed the default.
 MARKS: dict[str, list[tuple[list[str], str]]] = {
     "self-improvement": [(["SIL-B11"], "f2b")],
     "loop-issues": [(["ISS-B8", "ISS-B11"], "f1a"), (["ISS-B10"], "f2a")],
     "security": [(["SEC-B9"], "f2a")],
-    "loop-issue-cap": [(["ICAP-B1", "ICAP-B2"], "f9")],
 }
 
 
