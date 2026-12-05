@@ -1879,6 +1879,7 @@ class EngineNodes:
             git=gfacts,
             criteria=tuple({"id": c.id, "mechanical": c.mechanical} for c in u.gate.criteria),
             allow=tuple(self.ctx.spec.allow_commands),
+            summary_patterns=dict(self.ctx.spec.command_summary_patterns),
             alone=[checkmod.command_run_from(r) for r in att.get("alone_runs") or [] if isinstance(r, dict)],
             out_dir=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "checks"
             / (f"{unit}.{att['item']}" if att.get("item") else unit) / (str(att.get("attempt", 1)) + sub),

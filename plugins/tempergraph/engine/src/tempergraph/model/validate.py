@@ -456,8 +456,9 @@ class _Validator:
         for label, n in (("retry_budget", g.retry_budget), ("loop_budget", g.loop_budget)):
             if not isinstance(n, int) or n < 0:
                 self.err("budget-invalid", name, f"`{label}` must be an integer ≥ 0")
-        if not isinstance(g.check_timeout_s, int) or g.check_timeout_s <= 0:
-            self.err("timeout-invalid", name, "`check_timeout_s` must be a positive integer")
+        if (not isinstance(g.check_timeout_s, int) or isinstance(g.check_timeout_s, bool)
+                or not 1 <= g.check_timeout_s <= 14_400):
+            self.err("timeout-invalid", name, "`check_timeout_s` must be a whole number of seconds from 1 to 14400")
         if g.check is not None:
             self._callable(name, g.check, "check")
         self._may_skip(name, g)

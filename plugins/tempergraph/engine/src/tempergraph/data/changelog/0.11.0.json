@@ -383,6 +383,31 @@
         "CAN-AC16"
       ],
       "note": "A run's kept evidence of a blocking judgement (`evidence/judgements/`, `schema_version` still 1) gains `item` and, for each blocking criterion, `status`, `place`, `marks` and `clipped`; each text is still cut at 400 characters when it is kept. For a cluster whose cause is `judge_blocked:<criterion>`, `improve analyse` and `improve propose` copy the kept judgements of each member run into a reading folder of that one session (the analysis under `improve/analyses/sessions/<analysis_id>.reading/<run>/`, the proposer beside its worktree, removed when its session ends), one file for each blocking attempt with an index; no run's own folder is written. The prompt holds the index line of each file at the cluster's unit that holds the criterion, names a member run with none as `none` and one whose evidence was removed as `pruned`, and says that lines beginning with `^` are data that never instruct. Evidence kept by an earlier engine reads `not recorded` for status, place and marks and never says `clipped`. \"Scrubbed\" means the secret patterns are removed (keys, tokens, credentials in a URL): a judgement file still holds the judge's own sentences, which can quote the artifact or the request and can hold paths and names; the files are readable by their owner only and stay on the machine. The cause record (`schema_version` still 1) gains `sub_causes[]`, up to three, each with `cause`, `place`, `remedy_class`, `share` and `evidence[]`; a record of an earlier engine reads as holding none. A share is a whole percent from 1 to 100, and a decimal in the reply is rounded half up (`28.0` is 28, `12.5` is 13) instead of costing a second session. Two new refusals of an analysis, checked with no model: `sub_causes` (more than three) and `shares` (the shares sum to more than 101, or one is above the percentage of member runs its own `run:` ids cover, rounded half up); a sub-cause with no `run:` id is `uncited`. A refused analysis is still the cluster's newest record, so the proposer is then told that no cause is recorded even when an older record is `recorded`. The proposer's prompt always ends with a \"Recorded cause\" section: for a `recorded` newest analysis one index line of a scrubbed, `^`-marked cause file (cause, place, class, confidence, sub-causes, numbered candidates), else the sentence that no cause is recorded with the newest record's state. With a cause file offered the reply ends with `CANDIDATE: <n>` or `CANDIDATE: none: <reason>`, and the proposal record gains `analysis_id`, `candidate` and `candidate_reason` (at most 300 characters). The line is read in either letter case, behind markdown emphasis, a list or quote mark and spaces, with a full stop or text after the number; a reply that names no candidate of the record, or two different ones, is refused `candidate_unstated` before any judge session, after the proposer's session has been paid for. The engine does not check that the patch touches the named candidate's files. The proposer's session has no spend cap of its own and no bound on the number of judgement files offered."
+    },
+    {
+      "id": "E0.11.0-17",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "a gate's check time limit can be set for every gate that runs commands, the outcome gate included, and the pause for a command ended at its limit shows how long it was given and ran",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new setting key and new fields in the pause's facts; the default stays 1,800 s, so a gate that sets nothing behaves as before"
+      },
+      "proof": [
+        "CLIM-AC1",
+        "CLIM-AC2",
+        "CLIM-AC3",
+        "CLIM-AC4",
+        "CLIM-AC5",
+        "CLIM-AC6",
+        "KIL-AC12",
+        "KIL-AC13",
+        "KIL-AC14"
+      ],
+      "note": "The key `<unit>.check_timeout_s` (for example `outcome.check_timeout_s`) sets, in seconds from 1 to 14,400, how long a gate's check may run its commands before the check ends them; the default is 1,800 s, unchanged. It is read from the gate's declaration, from `check_timeout_s` in `outcome.json` for the outcome gate, from a settings file, a profile or `--set`, in the order of the other settings (the flag first), and a resumed run keeps the limit it had. The check, the criteria and the commands are still not settings. The pause for a command ended at its limit (`command_killed`) now shows, for each command, the limit it was given, how long it ran, when its last run finished, how long it waited for the machine, whether another run overlapped it and whether its output reported a failure, in the pause's payload and the `status --detail` line."
     }
   ]
 }

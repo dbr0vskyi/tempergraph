@@ -10,7 +10,11 @@ Read the JSON the run printed (`payload`). Show, in this order:
    - a usage-limit pause (reason `usage_limit`): the account's limit ended a session and nothing was spent or
      judged; say the reset instant from `payload.usage_limit_resets_at` (null when none was reported);
    - a command-killed pause (reason `command_killed`): a command of the gate's check passed its time limit and was
-     killed; show each entry of `payload.command_killed` and say that nothing was judged;
+     killed; show each entry of `payload.command_killed` with its `waited_s` (seconds waited), `overlapped`
+     (another run held the turn), `reported_failure` (its output already showed a failure) and `output_path`, and
+     say how they tell the commands apart: too slow now (ran alone, last finished run close to the limit),
+     overlapped (another run's command held the turn) or hung (alone, far past its last run or none, or it
+     reported a failure); say that nothing was judged;
    - a machine-busy pause (reason `machine_busy`): a long command waited for another run's command on the machine
      past `command_turn_wait_s` and was not started; show each entry of `payload.turn_spent` and say that nothing
      was judged;

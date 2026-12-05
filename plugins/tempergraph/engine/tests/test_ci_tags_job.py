@@ -145,7 +145,7 @@ DRY_RUN = "python .github/tag-versions.py --head HEAD --remote origin --dry-run"
 
 def test_the_spec_is_linked_owned_within_budget_and_every_criterion_has_a_test() -> None:
     # AC 11
-    overview = (SPECS / "overview.spec.md").read_text(encoding="utf-8")
+    overview = (SPECS / "README.md").read_text(encoding="utf-8")  # the index of the component specs
     for name in ("version-tags", "version-releases", "engine-pypi-publication"):
         spec = (SPECS / f"{name}.spec.md").read_text(encoding="utf-8")
         assert f"{name}.spec.md" in overview

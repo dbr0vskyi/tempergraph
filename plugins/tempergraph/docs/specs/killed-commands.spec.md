@@ -8,6 +8,7 @@ A command that a gate's check runs can pass its time limit and be killed at it. 
 
 - `budgets-and-failures.spec.md`: the visit a counter belongs to (BUD-B3); counters (BUD-B8); a check FAIL marked environmental escalates at once (BUD-B11)
 - `check-contract-and-command-runs.spec.md`: command runs and their limit (CHK-B12); reuse of runs by key (CHK-B13, CHK-B20); what a check returns (CHK-B14); the check worker's limit (CHK-B16); the check preview (CHK-B17); a run at the base (CHK-B18)
+- `check-time-limit.spec.md`: the limit a run alone runs under (CLIM-B7)
 - `commands-left-to-the-gate.spec.md`: what the check preview prints for a command it killed at its limit (LTG-B5)
 - `gate-and-human.spec.md`: the payload of a pause (HUM-B2); decisions (HUM-B12); refused decisions (HUM-B13); the blockers of an environmental escalation (HUM-B21)
 - `run-detail-document.spec.md`: the pause block and its lines (RDD-B22, RDD-B24)
@@ -65,7 +66,7 @@ WHEN the engine writes the `check` record of a check whose result holds a comman
 
 ### KIL-B6 The pause names each killed command
 
-WHEN a gate pauses with reason `command_killed` THE gate SHALL give the pause payload and the run log's `pause` record `command_killed`, one entry for each command killed at its limit in the order the check ran them, holding `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s` (the seconds it ran) and `last_finished_s`, and no argument text of the command.
+WHEN a gate pauses with reason `command_killed` THE gate SHALL give the pause payload and the run log's `pause` record `command_killed`, one entry for each command killed at its limit in the order the check ran them, holding `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s` (the seconds it ran), `last_finished_s`, `output_path` (its output file), `waited_s`, `overlapped` and `reported_failure` (KIL-B18, KIL-B19, KIL-B20), and no argument text of the command.
 
 - GIVEN a command run as `cd sub && make test -j 4` under the declared prefix `make test` and killed after 100 s of a limit of 100 s WHEN the gate pauses THEN its entry holds `prefix` `make test`, `cwd` `sub`, `at_base` false, `limit_s` 100 and an `elapsed_s` of at least 100, and no entry holds `-j 4`
 - GIVEN a check whose two commands were both killed WHEN the gate pauses THEN `command_killed` holds two entries in the order the check ran them
@@ -89,10 +90,10 @@ WHEN the detail is built for a thread paused with reason `command_killed` THE en
 
 ### KIL-B9 `retry` runs each killed command alone
 
-WHEN `retry` is answered at a pause with reason `command_killed` THE engine SHALL start no step session and run each command that the pause's `command_killed` names by itself (its run alone), one after another in the order of the entries, in the place it was killed (the workspace or a checkout of the base commit) under the gate's `check_timeout_s` and with no other command of the check running, and append the row of each run whatever its exit code.
+WHEN `retry` is answered at a pause with reason `command_killed` THE engine SHALL start no step session and run each command that the pause's `command_killed` names by itself (its run alone), one after another in the order of the entries, in the place it was killed (the workspace or a checkout of the base commit) under the gate's check limit in force and with no other command of the check running, and append the row of each run whatever its exit code.
 
 - GIVEN a check with two commands killed at their limits WHEN `retry` is answered THEN no step session starts and the second command starts only after the first has ended
-- GIVEN a command killed at a limit of 100 s that its check set with `timeout_s`, under a gate whose `check_timeout_s` is 1800, WHEN `retry` runs it alone THEN its row holds `limit_s` 1800
+- GIVEN a command killed at a limit of 100 s that its check set with `timeout_s`, under a gate whose limit in force ([CLIM-B7](check-time-limit.spec.md)) is 1800, WHEN `retry` runs it alone THEN its row holds `limit_s` 1800
 - GIVEN a command killed in its run at the base WHEN `retry` runs it alone THEN it runs in a checkout of the base commit and its row has `at_base` true
 
 ### KIL-B10 The check takes the results of the runs alone
@@ -155,16 +156,50 @@ WHEN a command is killed at its limit in the check preview or as a script's comm
 - GIVEN a script whose command passes its `timeout_s` WHEN it is killed THEN its row is in `command_runs.jsonl`, the attempt fails as a timeout and no pause has reason `command_killed`
 - GIVEN a step with `self_check: true` whose preview runs a command that is killed at its limit WHEN the preview prints THEN the row is in the file, the preview prints the check's findings and the command as not finished ([LTG-B5](commands-left-to-the-gate.spec.md)), and no state, budget or pause changes
 
+### KIL-B18 The seconds a killed command waited for the turn
+
+WHEN a pause names a command killed at its limit THE engine SHALL give its entry `waited_s`, the seconds the command waited for the machine's turn before it started, and 0 when it did not wait.
+
+- GIVEN a long command that waited 4 s for another run's command and was then killed at its limit WHEN the gate pauses THEN its entry holds a `waited_s` of at least 4
+- GIVEN a command that started without a wait and was killed at its limit WHEN the gate pauses THEN its entry holds `waited_s` 0
+- GIVEN a command that waited 60 s and was then killed after running for its limit of 100 s WHEN the gate pauses THEN its entry holds an `elapsed_s` of at least 100 and a `waited_s` of at least 60
+
+### KIL-B19 Whether another run held the turn while a killed command ran
+
+WHEN a pause names a command killed at its limit THE engine SHALL give its entry `overlapped`, true when a run other than the command's own held the machine's turn at the moment the command started or at the moment it was killed, and false when none did.
+
+- GIVEN a command that is not long, started while another run's long command held the turn, and killed at its limit WHEN the gate pauses THEN its entry holds `overlapped` true
+- GIVEN a command that is not long, started while no run held the turn, and killed at its limit while another run held it WHEN the gate pauses THEN its entry holds `overlapped` true
+- GIVEN a long command that took the turn, held it until it was killed and met no other run's hold at its start or at its end WHEN the gate pauses THEN its entry holds `overlapped` false
+
+### KIL-B20 A failure that a killed command had reported
+
+WHEN a pause names a command killed at its limit THE engine SHALL give its entry `reported_failure`, true when a line of the output the command wrote before it was killed matches the `summary_pattern` that its prefix declares ([CHK-B12](check-contract-and-command-runs.spec.md)), and false when the prefix declares none or no line matches.
+
+- GIVEN a prefix whose `summary_pattern` matches `FAILED` and a command that prints `FAILED test_a` and then runs past its limit WHEN the gate pauses THEN its entry holds `reported_failure` true and an `output_path` of a file that holds that line
+- GIVEN that prefix and a command that prints only progress lines and runs past its limit WHEN the gate pauses THEN its entry holds `reported_failure` false
+- GIVEN a prefix that declares no `summary_pattern` and a command that prints `FAILED test_a` and runs past its limit WHEN the gate pauses THEN its entry holds `reported_failure` false
+
+### KIL-B21 The detail line carries the facts of its entry
+
+WHEN the detail is built for a thread paused with reason `command_killed` THE engine SHALL add to the line of each entry its `waited_s`, its `output_path`, the word `overlapped` when `overlapped` is true and the words `reported a failure` when `reported_failure` is true.
+
+- GIVEN a thread paused for a command that waited 4 s, overlapped another run and reported a failure WHEN the detail is built THEN its line holds its waited seconds, its output path, `overlapped` and `reported a failure`
+- GIVEN a thread paused for a command that ran alone and reported no failure WHEN the detail is built THEN its line holds its waited seconds and its output path and neither `overlapped` nor `reported a failure`
+
 ## Acceptance criteria
 
 - KIL-AC1 (KIL-B1): A fixture check that runs a script which sleeps past a limit of two seconds, asked for once with `reuse=True` and once with `reuse=False`, leaves one row in `command_runs.jsonl` for each call, found there when the call returns; a fixture check that kills a command and then outlives its worker's limit ([CHK-B16](check-contract-and-command-runs.spec.md)) leaves the row of the killed command in the file once the engine records the FAIL; and a command killed at the base ([CHK-B18](check-contract-and-command-runs.spec.md)) leaves its row with `at_base` true
 - KIL-AC2 (KIL-B2): The row of a fixture command killed at a limit of two seconds holds a run with `outcome` `killed`, `limit_s` 2, a `duration_s` of at least 2, `prefix` and `cwd`, and the row of a fixture command that finishes under `reuse=True` holds `outcome` `finished`, its `limit_s`, `prefix` and `cwd` ([CHK-B12](check-contract-and-command-runs.spec.md), [CHK-B13](check-contract-and-command-runs.spec.md), [CHK-B20](check-contract-and-command-runs.spec.md))
 - KIL-AC3 (KIL-B3): A fixture command killed at its limit and then asked for by a gate's check with `reuse=True`, in the workspace and at the base, starts and is not `reused`; a later finished row of its key is returned as `reused`; and a row written with no `outcome` is returned as `reused`
 - KIL-AC4 (KIL-B4, KIL-B5): A fixture check that kills a command and returns FAIL with a finding repeated on two attempts, one that returns PASS and one that returns a result marked environmental each pause the gate with kind `escalation` and reason `command_killed`, spend no retry and no infra try ([BUD-B11](budgets-and-failures.spec.md), [CHK-B14](check-contract-and-command-runs.spec.md)), start no step or judge session, list their blockers as [HUM-B21](gate-and-human.spec.md) says and leave a `check` record ([EVT-B12](run-events.spec.md)) with `result` `FAIL`, `environmental` true and `reason` `command_killed`; a check with no killed command leaves no `reason`; and a fixture worker ended at its limit pauses with reason `environmental`
-- KIL-AC5 (KIL-B6, KIL-B7): The payload of the pause ([HUM-B2](gate-and-human.spec.md)) and its `pause` record ([EVT-B13](run-events.spec.md)) of a fixture check with two killed commands, one run as `cd sub && make test -j 4`, hold two entries in the check's order with `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s` and `last_finished_s`, no entry holds `-j 4`, and `last_finished_s` is the `duration_s` of the latest finished row of the same argument list in the same folder, null when none is recorded
+- KIL-AC5 (KIL-B6, KIL-B7): The payload of the pause ([HUM-B2](gate-and-human.spec.md)) and its `pause` record ([EVT-B13](run-events.spec.md)) of a fixture check with two killed commands, one run as `cd sub && make test -j 4`, hold two entries in the check's order with `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s`, `last_finished_s` and `output_path`, no entry holds `-j 4`, and `last_finished_s` is the `duration_s` of the latest finished row of the same argument list in the same folder, null when none is recorded
 - KIL-AC6 (KIL-B8): The detail ([RDD-B22](run-detail-document.spec.md), [RDD-B24](run-detail-document.spec.md)) of a fixture thread paused for two killed commands holds `pause.command_killed` with the two entries and two lines in `pause.lines`, one with `at base` for the command killed at the base and one with `none recorded` for a command with no finished run, and the detail of a thread paused at an approval holds no `command_killed` key
-- KIL-AC7 (KIL-B9, KIL-B10, KIL-B11): A fixture run paused with two killed commands, one of them killed at the base, and answered `retry` starts no step session, runs the commands one after the other with rows that hold the gate's `check_timeout_s` as `limit_s` and `at_base` true for the base command, then runs the check, whose calls for the two commands return their runs alone with `reused: true`, start no process and keep an exit code that the prefix lists in `no_reuse_exit_codes`; a check that fails exit code 1 then retries the step as [BUD-B8](budgets-and-failures.spec.md) says and does not pause for a killed command
+- KIL-AC7 (KIL-B9, KIL-B10, KIL-B11): A fixture run paused with two killed commands, one of them killed at the base, and answered `retry` starts no step session, runs the commands one after the other with rows that hold the gate's check limit in force ([CLIM-B7](check-time-limit.spec.md)) as `limit_s` and `at_base` true for the base command, then runs the check, whose calls for the two commands return their runs alone with `reused: true`, start no process and keep an exit code that the prefix lists in `no_reuse_exit_codes`; a check that fails exit code 1 then retries the step as [BUD-B8](budgets-and-failures.spec.md) says and does not pause for a killed command
 - KIL-AC8 (KIL-B12): A fixture run whose second killed command is killed in its run alone pauses with reason `command_killed` and one entry for it with `limit_s` equal to the gate's `check_timeout_s`, writes no `check` record for that retry, and after a further `retry` in which that command finishes runs the check, which returns the runs alone of both commands
 - KIL-AC9 (KIL-B13, KIL-B14, KIL-B15): `command_killed_retries` reads 2 when no layer sets it and `--set run.command_killed_retries=11` is refused `setting_value` ([RST-B32](run-settings-and-overrides.spec.md)); a `retry` that runs killed commands alone writes a `budget` record ([EVT-B13](run-events.spec.md)) for `command_killed` with `used` 1 and the key as `limit` and leaves the unit's retry budget and infra tries as they stand ([BUD-B3](budgets-and-failures.spec.md), [BUD-B8](budgets-and-failures.spec.md)); the counter survives a resume and starts at 0 in a later visit; and with the counter at or above the key's value `retry` exits 2 naming the key and its value, writes nothing and leaves `proceed`, `back:<unit>` and `stop` accepted ([HUM-B13](gate-and-human.spec.md))
 - KIL-AC10 (KIL-B16): The payload of a fixture gate with the back target `a` paused for a killed command lists `proceed`, `retry`, `back:a` and `stop`, and `proceed`, `back:a` and `stop` answered there act as at an environmental escalation ([HUM-B12](gate-and-human.spec.md))
 - KIL-AC11 (KIL-B17): A fixture script unit whose command passes its `timeout_s` leaves its row and fails as a timeout ([SCR-B8](script-units-and-hybrid-steps.spec.md)), and a fixture step's preview whose command is killed leaves its row and prints the check's findings and the command as not finished ([LTG-B5](commands-left-to-the-gate.spec.md)); neither pauses with reason `command_killed` or charges the counter
+- KIL-AC12 (KIL-B18, KIL-B19): The entries of three fixture commands killed at a limit of 100 s differ in these facts: one that ran alone with a finished run of 95 s has `waited_s` 0, `overlapped` false and a `last_finished_s` of 95, one that is not long and started while another run's long command held the turn has `overlapped` true, and one that ran alone with no finished run, or with a finished run of 10 s, has `overlapped` false and a `last_finished_s` of null or 10; a fixture long command that waited 4 s for another run's command has a `waited_s` of at least 4 and an `elapsed_s` that holds none of the wait
+- KIL-AC13 (KIL-B20, KIL-B6): The entry of a fixture command that prints a line its prefix's `summary_pattern` matches and then runs past its limit has `reported_failure` true and an `output_path` of the file that holds the line, an entry of one that prints no such line or whose prefix declares no pattern has `reported_failure` false, no entry holds the command's arguments, and the command, finished in its run alone, is judged by the check as KIL-B11 says
+- KIL-AC14 (KIL-B21): The detail of a fixture thread paused for a command that waited, overlapped another run and reported a failure holds a line with its waited seconds, its output path, `overlapped` and `reported a failure`, and the line of a command that ran alone and reported none holds neither of those words
