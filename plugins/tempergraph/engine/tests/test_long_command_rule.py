@@ -33,7 +33,7 @@ def test_ltg_ac8_a_command_with_no_record_is_not_long(tmp_path: Path) -> None:  
 
 
 def test_ltg_ac8_the_preview_reads_is_long_and_the_turn_reads_is_short(base_repo: tuple[Path, str],  # noqa: F811
-                                                                        tmp_path: Path) -> None:  # LTG-AC8 (LTG-B8)
+                                                                        tmp_path: Path) -> None:  # LTG-AC8 (LTG-B8), TRN-AC14
     repo, base = base_repo
     store = tmp_path / "runs.jsonl"
     _record(store, ("sleep", "9"), 90.0)
