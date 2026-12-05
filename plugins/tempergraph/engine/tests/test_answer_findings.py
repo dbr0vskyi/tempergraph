@@ -99,6 +99,18 @@ def test_frc_ac7_a_budget_pause_whose_last_judgement_set_the_flag_is_answer_over
     assert f["cause"] == "answer_overrode:budget"
 
 
+def test_frc_ac7_a_proceed_over_an_unread_or_discarded_judgement_makes_answer_overrode_gap() -> None:
+    # FRC-AC7, AC 3: a judgement the engine could not read, one that timed out and one the independence guard
+    # discarded pause with the reasons `unparsed` and `guard:<reason>`, and their placeholder sets `gap` true
+    for cause in ("unparsed", "guard:outside_call"):
+        (f,) = derived([row(cause=cause, pause_kind="escalation", answered={"check": None, "gap": True})])
+        assert f["cause"] == "answer_overrode:gap", cause
+    # a record that holds no gap fact, and a `retry`, make no finding of this cause
+    assert not derived([row(cause="unparsed", pause_kind="escalation", answered={"check": None, "gap": False})])
+    assert not derived([row(cause="unparsed", pause_kind="escalation", decision="retry",
+                            answered={"check": None, "gap": True})])
+
+
 def test_frc_ac7_an_environmental_fail_answered_proceed_makes_answer_overrode_environment(
         repo: Path) -> None:  # FRC-AC7, AC 3, AC 14
     pause_env(finding("c-a", "no git"))
