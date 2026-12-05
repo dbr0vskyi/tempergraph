@@ -154,6 +154,21 @@
       },
       "proof": [],
       "note": "The section `The overview spec` of the spec rule says that the overview's Purpose names every component spec by its path, or links the `README.md` of the same folder that names each of them once by its path, when the list would not leave the overview room to grow. A new spec adds its line to the list wherever it is kept."
+    },
+    {
+      "id": "E0.8.0-10",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the check of the outcome gate has 3600 s, not 1800 s",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one limit in the package's outcome file; no setting, prompt, criterion or stored document of a run changes, and a check that ended within 1800 s ends as before"
+      },
+      "proof": [],
+      "note": "`outcome.json` holds `check_timeout_s` 3600, where it held none and the outcome gate's check ran under the engine's default of 1800 s. The engine suite takes about 1840 s alone, and the fixed 1800 s ended the check at 97 percent. The code gate's check has had 3600 s. Operator's decision at landing, open to the owner's correction; `--set outcome.check_timeout_s=<seconds>` still overrides it. The outcome file's revision is 37."
     }
   ]
 }
