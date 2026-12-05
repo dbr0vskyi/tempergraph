@@ -673,7 +673,11 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
             lines.append(" ".join(scrub(str(x)) for x in (
                 f"killed: {c.get('prefix')}", f"in {c['cwd']}," if c.get("cwd") else "",
                 "at base," if c.get("at_base") else "", f"limit {c.get('limit_s')} s,", f"ran {c.get('elapsed_s')} s,",
-                f"last finished {last} s" if last is not None else "last finished none recorded") if x))
+                f"last finished {last} s" if last is not None else "last finished none recorded",
+                f"waited {c['waited_s']} s" if c.get("waited_s") is not None else "",
+                "overlapped" if c.get("overlapped") else "",
+                "reported a failure" if c.get("reported_failure") else "",
+                f"output {c['output_path']}" if c.get("output_path") else "") if x))
     block["lines"] = lines
     return block
 

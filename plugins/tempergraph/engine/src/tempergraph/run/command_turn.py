@@ -78,6 +78,13 @@ def _own(state: dict[str, object], thread: str, run_lock: Path) -> bool:
     return state.get("thread") == thread and state.get("run_lock") == str(run_lock)
 
 
+def held_by_other(home: Path, thread: str, run_lock: Path) -> bool:
+    """KIL-B19: whether a run other than the given thread and run lock holds the turn now. Read-only: it writes no
+    file and makes no lock file; False when the turn file is missing or unreadable."""
+    state = _read(_paths(home)[0])
+    return state is not None and _held(state) and not _own(state, thread, run_lock)
+
+
 def _write(path: Path, doc: dict[str, object]) -> None:
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(doc), encoding="utf-8")

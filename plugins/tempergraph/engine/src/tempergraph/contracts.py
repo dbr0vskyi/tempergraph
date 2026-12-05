@@ -561,6 +561,9 @@ class WorkflowSpec:
     profiles: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     outcome: OutcomeSpec | None = None
     allow_commands: tuple[str, ...] = ()  # the workflow-wide command allow-list (WFM-B8, WFM-B9, WFM-B10, WFM-B11)
+    # an allow-list prefix to the `summary_pattern` of its command runs (CHK-B12): a line of a killed command's output
+    # that matches it is a reported failure (KIL-B20)
+    command_summary_patterns: Mapping[str, str] = field(default_factory=dict)
     builtin: bool | str = False  # a workflow the engine ships, by its flag, for example `upgrade` (WFM-B7, UWF-B6, UWF-B5, UWF-B7)
     package_root: Path | None = None
     extra: Mapping[str, Any] = field(default_factory=dict)  # fields outside this release

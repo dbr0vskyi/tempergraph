@@ -121,6 +121,8 @@ class CheckContext:
     turn_off: bool = False  # TRN-B8: a wait was spent; later long commands of the context are not started
     waited_s: float = 0.0  # TRN-B5: the seconds waited, left out of every limit
     no_reuse_exit_codes: Mapping[str, tuple[int, ...]] = field(default_factory=dict)  # per allow-list prefix
+    # per allow-list prefix: the workflow's `command_summary_patterns` (CHK-B12, KIL-B20)
+    summary_patterns: Mapping[str, str] = field(default_factory=dict)
     base_dir: Path | None = None  # where a run at the base makes its checkout (CHK-B18); a temporary folder when None
     alone: list[CommandRun] = field(default_factory=list)  # KIL-B9, KIL-B10: the runs alone a `retry` made, answered from
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
@@ -179,15 +181,18 @@ class CheckContext:
             recorded = self._recorded_heavy(cmd, limit)
             if recorded is not None:
                 return self._added(self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0]))
+        waited = 0.0
         if self.preview:  # TRN-B16
             token, spent = self._preview_take(cmd, limit, pp, False, timeout_s, left)
         else:
-            token, spent, limit = self._take(cmd, limit, timeout_s, pp, False)
+            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, False)
         if spent is not None:
             return spent
+        over = self._other_holds()
         try:
             r = run_command(cmd, self.workdir, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
-                            python_path=pp)
+                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix))
+            r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
         self.runs.append(r)
@@ -225,15 +230,18 @@ class CheckContext:
                               extra={"refused": "python path outside the workspace"})
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
         limit = min(timeout_s, left) if timeout_s else left
+        waited = 0.0
         if self.preview:  # TRN-B16
             token, spent = self._preview_take(cmd, limit, pp, True, timeout_s, left)
         else:
-            token, spent, limit = self._take(cmd, limit, timeout_s, pp, True)
+            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, True)
         if spent is not None:
             return spent
+        over = self._other_holds()
         try:
             r = run_command(cmd, where, out_dir / f"{len(self.runs) + 1}.out", limit, main=self.main_checkout,
-                            python_path=pp)
+                            python_path=pp, summary_pattern=self.summary_patterns.get(cmd.prefix))
+            r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
         r.at_base = True
@@ -284,16 +292,22 @@ class CheckContext:
             self.turn_record({"state": state, "prefix": cmd.prefix, "cwd": cmd.cwd or None, "at_base": at_base,
                               "waited_s": round(waited, 3)})
 
+    def _other_holds(self) -> bool:
+        """KIL-B19: whether another run holds the machine's turn now (a read; False for a context with no turn)."""
+        if self.turn_home is None or self.turn_lock is None:
+            return False
+        return command_turn.held_by_other(self.turn_home, self.turn_thread, self.turn_lock)
+
     def _take(self, cmd: ResolvedCommand, limit: float, timeout_s: float | None, pp: list[str], at_base: bool
-              ) -> tuple[str | None, CommandRun | None, float]:
+              ) -> tuple[str | None, CommandRun | None, float, float]:
         """TRN-B1, TRN-B2, TRN-B7, TRN-B8: take the turn for a long command, waiting as long as `turn_wait_s` allows.
         Returns the token to release, the run to return when the wait was spent (nothing is started), and the limit
         the command has now; the seconds waited move the check's deadline, so the wait counts against no limit."""
         if not self._long(cmd, limit):
-            return None, None, limit
+            return None, None, limit, 0.0
         assert self.turn_home is not None and self.turn_lock is not None
         if self.turn_off:
-            return None, self._spent(cmd, limit, pp, at_base), limit
+            return None, self._spent(cmd, limit, pp, at_base), limit, 0.0
         got = command_turn.acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix, self.turn_wait_s,
                                    on_wait=lambda s: self._note(s, cmd, at_base, 0.0), clock=self.turn_clock,
                                    sleep=self.turn_sleep, token=self.turn_token or None)
@@ -303,10 +317,10 @@ class CheckContext:
             self._note(got.state, cmd, at_base, got.waited_s)
         if got.state == "spent":
             self.turn_off = True
-            return None, self._spent(cmd, limit, pp, at_base), limit
+            return None, self._spent(cmd, limit, pp, at_base), limit, got.waited_s
         if got.waited_s > 0:
             limit = min(timeout_s, self.deadline_s) if timeout_s else self.deadline_s
-        return got.token, None, limit
+        return got.token, None, limit, got.waited_s
 
     def _spent(self, cmd: ResolvedCommand, limit: float, pp: list[str], at_base: bool) -> CommandRun:
         return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=pp,
@@ -541,7 +555,8 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         prefix=str(doc.get("prefix") or ""), cwd=doc.get("cwd") or None,
         left_to_gate=bool(doc.get("left_to_gate")),
         recorded_s=float(doc["recorded_s"]) if doc.get("recorded_s") is not None else None,
-        turn_spent=bool(doc.get("turn_spent")))
+        turn_spent=bool(doc.get("turn_spent")), waited_s=float(doc.get("waited_s") or 0),
+        overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")))
 
 
 def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, timeout_s: float) -> CommandRun | None:
@@ -571,11 +586,14 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
             return None
         if python_path_outside(pp, where):
             return None
-    token, spent, _ = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
+    token, spent, _, waited = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
     if spent is not None:
         return spent
+    over = ctx._other_holds()
     try:
-        r = run_command(cmd, where, out_path, timeout_s, main=ctx.main_checkout, python_path=pp)
+        r = run_command(cmd, where, out_path, timeout_s, main=ctx.main_checkout, python_path=pp,
+                        summary_pattern=ctx.summary_patterns.get(cmd.prefix))
+        r.waited_s, r.overlapped = waited, over or ctx._other_holds()
     finally:
         ctx._free(token)
     if r.exit_code is None and not r.timed_out:
@@ -599,7 +617,8 @@ def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
     killed = [r for r in runs if r.get("timed_out")]
     if not killed:
         return [], []
-    keys = ("prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s")
+    keys = ("prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s", "output_path", "waited_s",
+            "overlapped", "reported_failure")
     return [{k: e[k] for k in keys} for e in _entries(killed, store_rows(store))], [dict(r) for r in killed]
 
 
@@ -633,7 +652,9 @@ def _entries(runs: Sequence[Mapping[str, Any]], rows: Sequence[Mapping[str, Any]
                         "at_base": bool(r.get("at_base")), "limit_s": r.get("limit_s"),
                         "elapsed_s": float(r.get("duration_s") or 0), "last_finished_s": _last_finished(rows, r),
                         "recorded_s": float(rec) if rec is not None else None,
-                        "left": bool(r.get("left_to_gate"))})
+                        "left": bool(r.get("left_to_gate")), "output_path": str(r.get("output_path") or ""),
+                        "waited_s": float(r.get("waited_s") or 0), "overlapped": bool(r.get("overlapped")),
+                        "reported_failure": bool(r.get("reported_failure"))})
     return entries
 
 
