@@ -1,5 +1,7 @@
 # Code report: STANDIN-1
 
+<!-- CRT-AC3: every criterion has a Rows entry naming a test or giving a reason -->
+
 ## Rows
 
 | Row | Status | Note |
