@@ -2215,6 +2215,9 @@ class EngineNodes:
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
             criteria_digest=criteria_digest(g.criteria), **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
+            # JDG-B27: the statement of a judge that set the flag, one scrubbed line (judgement None: no key)
+            **({"gap_statement": clip(judgement.summary, 300)}
+               if judgement is not None and judgement.gap and clip(judgement.summary, 300) else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))

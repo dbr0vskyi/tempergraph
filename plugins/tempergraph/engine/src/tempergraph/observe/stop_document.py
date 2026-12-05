@@ -164,6 +164,17 @@ def _failed_ids(recs: list[dict[str, Any]], unit: str, item: Any, number: Any, c
     return []
 
 
+def _gap_statement(recs: list[dict[str, Any]], unit: str, item: Any, number: Any, child: str | None) -> Any:
+    """STD-B25: the statement of the newest `judgement` record of the attempt (None when it holds none)."""
+    for r in reversed(recs):
+        if r.get("kind") != "judgement" or r.get("unit") != unit or r.get("child") != child:
+            continue
+        if r.get("attempt") not in (number, None) or (item is not None and r.get("item") != item):
+            continue
+        return r.get("gap_statement")
+    return None
+
+
 def _gate_check(scoped: list[dict[str, Any]], unit: str, item: str | None) -> dict[str, Any] | None:
     """STD-B23: the check of the unit's last visit when that visit has no attempt (a gate with no step, whose check
     record names no attempt); the attempt's number and the logs command are not recorded."""
@@ -209,6 +220,8 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
         out["judge"] = {"met": jdg["met"], "total": jdg["total"],
                         "unmet": [{"id": c.get("id") if c.get("id") else c.get("n"), "status": c.get("status")}
                                   for c in jdg.get("criteria") or [] if c.get("status") != "MET"]}
+        if jdg.get("gap") is True and jdg.get("confidence_source") != "engine_placeholder":
+            out["judge"]["gap_statement"] = _text(_gap_statement(recs, unit, att.get("item"), number, child))
     return out
 
 
@@ -380,6 +393,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
             else:
                 out.append(f"judged: {judge['met']} of {judge['total']} met")
                 out += listed("unmet criteria:", "unmet")
+                if "gap_statement" in judge:
+                    out.append(f"gap statement: {_shown(judge['gap_statement'])}")
     cost = model.get("cost") or {}
     out.append(f"cost: reported {_shown(cost.get('reported'))}, estimated {_shown(cost.get('estimated'))}, "
                f"incomplete {_shown(cost.get('incomplete'))}")

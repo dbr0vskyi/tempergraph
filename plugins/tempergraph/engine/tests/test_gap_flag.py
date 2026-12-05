@@ -75,6 +75,42 @@ def test_jdg_ac17_a_judging_failure_still_pauses_with_or_without_the_flag(  # AC
     assert pauses(repo) and "retry" not in request_kinds(ex)
 
 
+CANARY = "sk-ant-CANARY0123456789abcdef"
+
+
+def judgements(repo: Path) -> list[dict[str, Any]]:
+    return [r for r in records(repo) if r["kind"] == "judgement"]
+
+
+def test_jdg_ac18_a_flagged_judgement_keeps_one_scrubbed_line_of_the_summary(repo: Path) -> None:  # AC 1
+    summary = f"registry out of reach\nkey {CANARY} seen " + "x" * 400
+    drive(repo, [block([("MET", False, ""), ("MET", False, "")], gap=True, summary=summary)], steps=2)
+    first = judgements(repo)[0]
+    statement = first["gap_statement"]
+    assert first["gap"] is True and "\n" not in statement and 0 < len(statement) <= 300
+    assert statement.startswith("registry out of reach") and "CANARY" not in statement
+
+
+def test_jdg_ac18_a_reread_judgement_keeps_the_statement_of_the_reread(repo: Path) -> None:  # AC 1
+    first = block([("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=True, summary="first statement")
+    again = block([("MET", False, ""), ("MET", False, "")], gap=True, summary="second statement")
+    _, ex = drive(repo, [first, again], steps=2)
+    assert "judge_reread" in request_kinds(ex)
+    assert judgements(repo)[0]["gap_statement"] == "second statement"
+
+
+@pytest.mark.parametrize("gap,summary", [(False, "not needed"), (True, ""), (True, "  \n ")])
+def test_jdg_ac18_no_flag_or_no_summary_leaves_no_statement(repo: Path, gap: bool, summary: str) -> None:  # AC 1
+    drive(repo, [block([("MET", False, ""), ("MET", False, "")], gap=gap, summary=summary)], steps=2)
+    assert "gap_statement" not in judgements(repo)[0]
+
+
+def test_jdg_ac18_a_judgement_the_engine_could_not_read_leaves_no_statement(repo: Path) -> None:  # AC 1
+    drive(repo, [judge("no block"), judge("still none")], steps=1)
+    first = judgements(repo)[0]
+    assert first["confidence_source"] == "engine_placeholder" and "gap_statement" not in first
+
+
 def test_jdg_ac8_an_upstream_claim_judged_met_beside_the_flag_sends_the_run_back(repo: Path) -> None:  # AC 1
     flagged = verdict_block("MET").replace('"gap": false', '"gap": true')
     assert '"gap": true' in flagged
