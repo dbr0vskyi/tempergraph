@@ -1041,7 +1041,7 @@
           "id": "ts-dis-adrpair",
           "severity": "warning",
           "verified_by": "check",
-          "text": "Each pair of decision records of the workspace, neither of which another record replaces, in which one names the other by its path in a link, a code span or a pointer line and the two do not stand beside each other (ABH-B18), reaches the judge as a lead that names both paths and the harm, two records that may disagree, each read without the other, and the lead fails no gate, spends no retry and pauses no run",
+          "text": "Each pair of decision records of the workspace, neither of which another record replaces, in which one names the other by its path in a link, a code span or a pointer line without the two standing beside each other (ABH-B18), reaches the judge as a lead that names both paths and the harm, two records that may disagree, each read without the other, and the lead fails no gate, spends no retry and pauses no run",
           "check_method": "Read every `.adr.md` of the workspace: the paths its links and code spans name and, in its pointer lines, any path written in them, resolved from the repository root or relative to its folder with an anchor cut off; report as a `maybe` lead each pair of records, neither replaced by another record, in which one names the other and the pointer lines of the two do not each name the other; a record that names itself, a bare file name, a title in prose and a path that resolves to nothing name no record; never a failure",
           "source": "interview",
           "verifier": {
