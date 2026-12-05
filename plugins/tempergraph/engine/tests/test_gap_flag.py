@@ -91,7 +91,7 @@ def test_jdg_ac18_a_flagged_judgement_keeps_one_scrubbed_line_of_the_summary(rep
     assert statement.startswith("registry out of reach") and "CANARY" not in statement
 
 
-def test_jdg_ac18_a_reread_judgement_keeps_the_statement_of_the_reread(repo: Path) -> None:  # AC 1
+def test_jdg_ac18_a_reread_judgement_keeps_the_statement_of_the_reread(repo: Path) -> None:  # JDG-AC18, AC 1
     first = block([("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=True, summary="first statement")
     again = block([("MET", False, ""), ("MET", False, "")], gap=True, summary="second statement")
     _, ex = drive(repo, [first, again], steps=2)
@@ -100,12 +100,12 @@ def test_jdg_ac18_a_reread_judgement_keeps_the_statement_of_the_reread(repo: Pat
 
 
 @pytest.mark.parametrize("gap,summary", [(False, "not needed"), (True, ""), (True, "  \n ")])
-def test_jdg_ac18_no_flag_or_no_summary_leaves_no_statement(repo: Path, gap: bool, summary: str) -> None:  # AC 1
+def test_jdg_ac18_no_flag_or_no_summary_leaves_no_statement(repo: Path, gap: bool, summary: str) -> None:  # JDG-AC18, AC 1
     drive(repo, [block([("MET", False, ""), ("MET", False, "")], gap=gap, summary=summary)], steps=2)
     assert "gap_statement" not in judgements(repo)[0]
 
 
-def test_jdg_ac18_a_judgement_the_engine_could_not_read_leaves_no_statement(repo: Path) -> None:  # AC 1
+def test_jdg_ac18_a_judgement_the_engine_could_not_read_leaves_no_statement(repo: Path) -> None:  # JDG-AC18, AC 1
     drive(repo, [judge("no block"), judge("still none")], steps=1)
     first = judgements(repo)[0]
     assert first["confidence_source"] == "engine_placeholder" and "gap_statement" not in first
