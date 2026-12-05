@@ -1,0 +1,29 @@
+<!--
+title: The problem is the pipeline, not the software
+date: 2026-02-06
+tags: pipelines, constraints, feedback loops
+summary: Creating software is no longer the hard part. Building reliable, automated pipelines that create it is, and it takes two things: constraints and closed feedback loops.
+author: yevhenii
+-->
+<p>The software engineering problem of today is not the creation of software. It is the creation of reliable, solid, bulletproof automated pipelines for creating software.</p>
+<p class="note">First posted on <a href="https://www.threads.com/@dbr0vskyi.lives/post/DUbOhxLgntB">Threads, 6 February 2026</a>. It follows <a href="{root}blog/writing-software-has-changed/index.html">the way you write software has already changed</a>.</p>
+<p>We are one step away from full SDLC automation. Once requirements are clear and the architecture is reviewed, the modern engineer's role shifts. You review the architecture. You set up the automation pipeline (ha, the easy part, you say). And you audit the artifacts the pipeline produces.</p>
+
+<h2>What you need</h2>
+<p>How do you build this automation pipeline? I don't have the full blueprint yet, but I can share some insights, after shooting myself in the foot a couple of times. What I know for sure is that you need two things: constraints and closed feedback loops. These are pure engineering tasks.</p>
+<p>Neither one is a trick for writing better prompts. Both are design work on the pipeline itself, the kind engineers already do on any system, and the rest of this post takes them in turn. [CHECK VOICE]</p>
+
+<h2>Closing the feedback loop</h2>
+<p>Closing the feedback loop means providing a reliable signal for your AI and your agents. As soon as the AI can evaluate the result of its work, it can handle the iteration without you. The signal can be a failed test, a passed test, a UI element appearing, or an API returning 200 OK. You are just setting the goal. The signal comes from the work itself, so you do not have to read every output to know whether it went right. [EXAMPLE NEEDED: one concrete loop from a real pipeline, with the signal named]</p>
+<p>Your task is to understand your "manual" pipeline deeply. Automate it bottom-up, step by step, and identify the gaps where the loop needs to be closed.</p>
+
+<h2>Setting constraints</h2>
+<p>Constraints have always been important, but they are critical with AI. This "T9 on steroids" cannot natively differentiate responsibilities between docs, code modules or services unless you explicitly define the boundaries.</p>
+<p>If you don't set constraints, you end up with leaky abstractions, accidental coupling, and docs that describe specific edge cases rather than architectural patterns. Your job is to know how to set those guardrails effectively. A boundary the model has not been told about is a boundary it will cross, and nothing in the work will tell it so. [CHECK VOICE]</p>
+
+<h2>Back to the roots</h2>
+<p>I haven't invented anything new here. These ideas have existed for a long time. We are just getting back to the roots.</p>
+<p>CS fundamentals will be in higher demand than ever. Manual coding is dead. You aren't a factory worker anymore. You are building automated factories and maintaining them. Your new challenge is creating automated systems guided by expert oversight. The engineer is still there, and still needs to know the subject, but works on the system that produces the software and not on each piece of it. [CHECK VOICE]</p>
+
+<h2>Next</h2>
+<p>I wrote that I had no full blueprint yet. <a href="{root}blog/why-tempergraph/index.html">The next post</a> is what I built from these two ideas.</p>
