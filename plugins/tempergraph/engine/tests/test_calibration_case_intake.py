@@ -273,3 +273,223 @@ def test_a_reach_is_drafted_for_a_blocker_that_names_one_held_reference(repo: Pa
     assert set(json.loads((folder / "fixture" / "references.json").read_text())) == {"notes", "tag"}
     none, none_folder = drafted(spec, repo, judged(repo, "draft")[0]["attempt"], "draft")
     assert none["reach"] == {} and json.loads((none_folder / "fixture" / "references.json").read_text()) == {}
+
+
+# -- a rewritten case enters a package (CCI-B6 to CCI-B9, CCI-B13) --------------------------------------------------
+
+REQUEST_CANARY = "CANARY-REQUEST please prepare the release notes for version one point two"
+ACCOUNT_CANARY = "CANARY-ACCOUNT I wrote the notes into the file called notes dot md"
+REVIEW_CANARY = "CANARY-REVIEW the reviewer said the second section reads far too long"
+FEEDBACK_CANARY = "CANARY-FEEDBACK the person asked to shorten the opening paragraph"
+SOURCE_LINE = "def compute_the_release_total(items): return sum(items)"
+SHARED_LINE = "the shared helper line that three files hold alike"
+PAIR_LINE = "the paired helper line that only two files hold"
+SHORT_OK, SHORT_REFUSED = "abcdefghijklmnopqrs", "abcdefghijklmnopqrst"
+PUNCT = "-" * 30
+
+
+def commit_files(repo: Path, files: dict[str, str]) -> None:
+    import subprocess
+
+    for name, text in files.items():
+        (repo / name).write_text(text)
+    subprocess.run(["git", "add", *files], cwd=repo, check=True)
+    subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "-m", "files"],
+                   cwd=repo, check=True)
+
+
+def run_with_canaries(repo: Path, tmp_path: Path, criteria: list[Any] | None = None) -> Any:
+    """A finished thread whose request and account carry canaries, in a workspace holding known lines."""
+    commit_files(repo, {"src.py": SOURCE_LINE + "\n", "h1.txt": SHARED_LINE + "\n", "h2.txt": SHARED_LINE + "\n",
+                        "h3.txt": SHARED_LINE + "\n", "p1.txt": PAIR_LINE + "\n", "p2.txt": PAIR_LINE + "\n"})
+    request = "\n".join([REQUEST_CANARY, SHORT_OK, SHORT_REFUSED, PUNCT, "short"])
+    spec = dataclasses.replace(visit_spec(criteria), package_root=tmp_path / "pkg")
+    (tmp_path / "pkg").mkdir()
+    ex = standin("claude", steps=[
+        answer("Wrote\nARTIFACT notes: notes.md\nARTIFACT tag: x", session_id="s-d1"),
+        answer(f"{ACCOUNT_CANARY}\nARTIFACT verdict: ok", session_id="s-r1")],
+        judges=[judge(verdict_block("MET")), judge(verdict_block(*(["MET"] * len(spec.units["review"].gate.criteria))))])
+    out = start(spec, "T-1", {"request": request}, repo, registry(ex), NO_SLEEP)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    evidence = run_dir(state_root_path(repo), "demo", "T-1") / "evidence"
+    evidence.mkdir(parents=True, exist_ok=True)
+    (evidence / "pull_request.jsonl").write_text(json.dumps({"review": REVIEW_CANARY}) + "\n")
+    (evidence / "record.json").write_text(json.dumps({"feedback": FEEDBACK_CANARY}) + "\n")
+    return spec
+
+
+def rewrite(tmp_path: Path, name: str = "fx", **lines: str) -> Path:
+    """A rewritten fixture: neutral text of its own, a workspace of its own."""
+    fx = tmp_path / name
+    (fx / "workspace").mkdir(parents=True)
+    (fx / "request.md").write_text(lines.get("request", "Prepare notes about the first release.\n"))
+    (fx / "account.md").write_text(lines.get("account", "The notes were written to a file.\n"))
+    (fx / "references.json").write_text(json.dumps({"notes": "notes.md", "tag": "x"}))
+    (fx / "subject.json").write_text(json.dumps({"verdict": "ok"}))
+    (fx / "workspace" / "main.txt").write_text(lines.get("workspace", "Nothing like the project.\n"))
+    return fx
+
+
+def first_draft(spec: Any, repo: Path, gate: str = "review") -> str:
+    doc, _ = drafted(spec, repo, judged(repo, gate)[0]["attempt"], gate)
+    return str(doc["draft_id"])
+
+
+def add(spec: Any, repo: Path, draft_id: str, fixture: Path, case: str = "real-0") -> dict[str, Any]:
+    from tempergraph.improve import intake
+
+    return intake.add(state_root_path(repo), spec, "review", case, draft_id, fixture)
+
+
+def test_a_rewritten_fixture_is_added_as_a_candidate_holdout_case(repo: Path, tmp_path: Path) -> None:  # CCI-AC5
+    spec = run_with_canaries(repo, tmp_path, [crit("c-review", "Reads `notes`")])
+    doc, _ = drafted(spec, repo, judged(repo)[0]["attempt"])
+    assert doc["reach"] == {"c-review": "notes"}
+    fx = rewrite(tmp_path)
+    out = add(spec, repo, str(doc["draft_id"]), fx)
+    folder = cal.calibration_dir(tmp_path / "pkg", "review") / "real-0"
+    case = cal.load_case(folder, "review")
+    assert out["case_id"] == "real-0"
+    assert (case.provenance, case.state, case.split, case.labels) == ("harvested", "candidate", "holdout", [])
+    assert (folder / "fixture" / "request.md").read_text() == (fx / "request.md").read_text()
+    for key in ("thread", "run_id", "gate", "attempt", "judgement", "head_commit", "dirty", "criteria_digest"):
+        assert case.doc["origin"][key] == doc[key]
+    assert case.reach == {"c-review": "notes"}
+    assert not list((tmp_path / "pkg").rglob("scores.jsonl"))
+    # a key the offered references lack drops its reach
+    (fx / "references.json").write_text(json.dumps({"tag": "x"}))
+    add(spec, repo, str(doc["draft_id"]), fx, "real-1")
+    assert cal.load_case(cal.calibration_dir(tmp_path / "pkg", "review") / "real-1", "review").reach == {}
+
+
+def test_the_drafts_own_fixture_and_a_held_case_id_are_refused(repo: Path, tmp_path: Path) -> None:  # CCI-AC5
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    own = state_root_path(repo) / "evals" / "drafts" / "review" / did / "fixture"
+    before = tree(tmp_path / "pkg")
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, own)
+    assert tree(tmp_path / "pkg") == before
+    add(spec, repo, did, rewrite(tmp_path))
+    held = tree(tmp_path / "pkg")
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, rewrite(tmp_path, "fx2", request="Another neutral request about notes.\n"))
+    assert tree(tmp_path / "pkg") == held
+
+
+def test_a_line_of_the_threads_text_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC6
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    root = state_root_path(repo)
+    state_before = tree(root)
+    canaries = (REQUEST_CANARY, ACCOUNT_CANARY, REVIEW_CANARY, FEEDBACK_CANARY)
+    offered = (REQUEST_CANARY, f"{ACCOUNT_CANARY} ARTIFACT verdict: ok", REVIEW_CANARY, FEEDBACK_CANARY)
+    for i, canary in enumerate(offered):
+        fx = rewrite(tmp_path, f"bad{i}", request=f"Neutral first line here.\n{canary}\n")
+        with pytest.raises(cal.CalibrationError) as exc:
+            add(spec, repo, did, fx, f"bad-{i}")
+        message = str(exc.value)
+        assert "request.md" in message and "2" in message and "CANARY" not in message
+        assert not (tmp_path / "pkg" / "evals").exists() and tree(root) == state_before
+    ok = add(spec, repo, did, rewrite(tmp_path))
+    assert "CANARY" not in json.dumps(ok)
+    for p in (tmp_path / "pkg").rglob("*"):
+        if p.is_file():
+            assert not any(c in p.read_text(errors="ignore") for c in canaries)
+
+
+def test_a_source_the_verb_cannot_read_refuses_with_nothing_written(repo: Path, tmp_path: Path) -> None:  # CCI-AC6
+    import shutil
+
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    root = state_root_path(repo)
+    fx = rewrite(tmp_path)
+    run = run_dir(root, "demo", "T-1")
+    evidence = run / "evidence"
+    moved = tmp_path / "evidence.moved"
+    shutil.move(str(evidence), moved)
+    evidence.write_text("not a folder")  # evidence that cannot be read
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, fx)
+    evidence.unlink()
+    shutil.move(str(moved), evidence)
+    log = run / "run.jsonl"
+    original = log.read_text()
+    log.write_text(original.replace('"head_commit": "', '"head_commit": "0000'))
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, fx)
+    log.write_text(original)
+    checkpoint = engine_file.checkpoint_of(root, "demo", "T-1")
+    saved = checkpoint.read_bytes()
+    checkpoint.unlink()
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, fx)
+    checkpoint.write_bytes(saved)
+    assert not (tmp_path / "pkg" / "evals").exists()
+
+
+def test_a_workspace_line_of_the_graded_commit_is_refused_and_a_link_is_refused(repo: Path, tmp_path: Path) -> None:  # CCI-AC7
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    fx = rewrite(tmp_path, workspace=f"fine\n{SOURCE_LINE}\n")
+    with pytest.raises(cal.CalibrationError) as exc:
+        add(spec, repo, did, fx)
+    assert "main.txt" in str(exc.value) and "compute_the_release_total" not in str(exc.value)
+    assert not (tmp_path / "pkg" / "evals").exists()
+    linked = rewrite(tmp_path, "fx-link")
+    (linked / "workspace" / "link.txt").symlink_to(tmp_path / "fx" / "request.md")
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, linked)
+    assert not (tmp_path / "pkg" / "evals").exists()
+
+
+def test_the_comparison_limits(repo: Path, tmp_path: Path) -> None:  # CCI-AC8
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+
+    def refused(**lines: str) -> bool:
+        fx = rewrite(tmp_path, f"fx-{len(list(tmp_path.glob('fx-*')))}", **lines)
+        try:
+            add(spec, repo, did, fx, f"case-{fx.name}")
+        except cal.CalibrationError:
+            return True
+        return False
+
+    assert not refused(request=SHORT_OK + "\n")
+    assert refused(request=SHORT_REFUSED + "\n")
+    assert not refused(request=PUNCT + "\n")
+    assert not refused(workspace=SHARED_LINE + "\n")  # in three files
+    assert refused(workspace=PAIR_LINE + "\n")  # in two files
+
+
+def test_no_filing_or_publishing_module_imports_the_intake_module() -> None:  # CCI-AC8, SEC-AC3
+    from .conftest import SRC
+
+    importers = []
+    for p in sorted(Path(SRC).rglob("*.py")):
+        text = p.read_text(encoding="utf-8")
+        if p.name != "intake.py" and ("improve.intake" in text or "improve import intake" in text
+                                      or "from . import intake" in text or "from .intake" in text):
+            importers.append(p.name)
+    assert set(importers) <= {"improve.py"}  # the CLI verb module only; no filing or publishing module
+
+
+def test_add_and_reach_leave_a_reviewed_case_as_it_was(repo: Path, tmp_path: Path) -> None:  # CCI-AC10
+    spec = run_with_canaries(repo, tmp_path)
+    pkg = tmp_path / "pkg"
+    make_case(spec, "old-0", True, label=False)
+    cal.write_label(spec, "review", "old-0", "c-review", "UNMET", "Planted.", "dana", person=True)
+    old = case_json(spec, "old-0").read_bytes()
+    did = first_draft(spec, repo)
+    add(spec, repo, did, rewrite(tmp_path))
+    cal.set_reach(spec, "review", "real-0", "c-review", "notes")
+    assert case_json(spec, "old-0").read_bytes() == old
+    us, _ = cal.usable(spec, "review")
+    assert [u.case.case_id for u in us] == ["old-0"] and us[0].stale_labels == []
+    assert all(c.state != "tune" and c.split == "holdout" for c in cal.cases(pkg, "review"))
+    assert not list(pkg.rglob("scores.jsonl"))
+    held = tree(cal.calibration_dir(pkg, "review") / "real-0")
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, rewrite(tmp_path, "fx2"))
+    assert tree(cal.calibration_dir(pkg, "review") / "real-0") == held and case_json(spec, "old-0").read_bytes() == old

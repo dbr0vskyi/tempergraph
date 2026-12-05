@@ -166,6 +166,158 @@ def export_workspace(homes: list[Path], commit: str, dest: Path) -> int:
     raise CalibrationError(f"the repository does not hold commit {commit[:12]}")
 
 
+MIN_LINE = 20  # CCI-B8: a trimmed line shorter than this is never compared
+COMMON = 3  # CCI-B9: a workspace line that stands in this many files or more is common and not compared
+
+
+def _strings(value: Any, out: list[str]) -> None:
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            _strings(k, out)
+            _strings(v, out)
+    elif isinstance(value, (list, tuple, set)):
+        for v in value:
+            _strings(v, out)
+
+
+def _lines(texts: list[str]) -> set[str]:
+    found: set[str] = set()
+    for text in texts:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line):
+                found.add(line)
+    return found
+
+
+def _evidence_lines(run: Path) -> set[str]:
+    """Every line of every text file of the thread's local evidence; a file read as JSON also gives its strings."""
+    folder = run / "evidence"
+    if not folder.exists():
+        return set()
+    if not folder.is_dir():
+        raise CalibrationError("the thread's evidence cannot be read")
+    texts: list[str] = []
+    for p in sorted(folder.rglob("*")):
+        if not p.is_file():
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raise CalibrationError("the thread's evidence cannot be read") from None
+        texts.append(text)
+        if p.suffix in (".json", ".jsonl"):
+            for part in (text.splitlines() if p.suffix == ".jsonl" else [text]):
+                try:
+                    _strings(json.loads(part), texts)
+                except ValueError:
+                    continue
+    return _lines(texts)
+
+
+def _thread_lines(root: Path, spec: WorkflowSpec, task: str) -> set[str]:
+    texts: list[str] = []
+    for snap in snapshots(root, spec, task):
+        _strings(dict(snap.values or {}), texts)
+    return _lines(texts) | _evidence_lines(run_dir(root, spec.name, task))
+
+
+def _workspace_lines(homes: list[Path], commit: str) -> set[str]:
+    """The lines of the graded commit's files that stand in fewer than COMMON of its files."""
+    import tempfile
+
+    counts: dict[str, int] = {}
+    with tempfile.TemporaryDirectory(prefix="tempergraph-intake-") as tmp:
+        export_workspace(homes, commit, Path(tmp))
+        for p in sorted(Path(tmp).rglob("*")):
+            if p.is_file() and not p.is_symlink():
+                for line in _lines([p.read_text(encoding="utf-8", errors="replace")]):
+                    counts[line] = counts.get(line, 0) + 1
+    # a line counts once for each file, so count files, not occurrences
+    return {line for line, n in counts.items() if n < COMMON}
+
+
+def _offered(fixture: Path) -> list[Path]:
+    if fixture.is_symlink() or not fixture.is_dir():
+        raise CalibrationError(f"{fixture}: the offered fixture is not a folder")
+    files: list[Path] = []
+    for p in sorted(fixture.rglob("*")):
+        if p.is_symlink():
+            raise CalibrationError(f"{p.relative_to(fixture)}: a link in the offered fixture is refused")
+        if p.is_file():
+            files.append(p)
+    return files
+
+
+def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: Path) -> list[Path]:
+    """CCI-B7 to CCI-B9: refuses, naming files and first line numbers and no text, a fixture that holds a line of the
+    thread's local evidence or of the graded workspace. Returns the files of the offered fixture."""
+    files = _offered(fixture)
+    thread, gate = str(doc.get("thread") or ""), str(doc.get("gate") or "")
+    task = _thread(spec, thread)
+    rec, homes = _visit(root, task, thread, gate, int(doc.get("attempt") or 0))
+    local = _thread_lines(root, spec, task)
+    workspace = _workspace_lines(homes, str(rec["head_commit"]))
+    hits: list[str] = []
+    for p in files:
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raise CalibrationError(f"{p.name}: the offered file cannot be read") from None
+        for n, raw in enumerate(text.splitlines(), 1):
+            line = raw.strip()
+            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line) and (line in local or line in workspace):
+                hits.append(f"{p.relative_to(fixture)}:{n}")
+                break
+    if hits:
+        raise CalibrationError("the fixture holds a line of the thread's text; rewrite it in your own words ("
+                               + ", ".join(hits) + ")")
+    return files
+
+
+def add(root: Path, spec: WorkflowSpec, gate: str, case_id: str, draft_ref: str, fixture: Path) -> dict[str, Any]:
+    """`evals add`: a rewritten fixture enters the package as a `harvested` `candidate` `holdout` case (CCI-B6)."""
+    pkg = spec.package_root
+    if pkg is None:
+        raise CalibrationError("the workflow has no package folder")
+    calibration.gate_spec(spec, gate)
+    try:
+        doc = json.loads((drafts_dir(root, gate) / draft_ref / "case.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise CalibrationError(f"no draft {draft_ref} of {gate} (build one with `evals draft`)") from None
+    dest = calibration.calibration_dir(pkg, gate) / case_id
+    if dest.exists():
+        raise CalibrationError(f"the package already holds case {gate}/{case_id}")
+    files = check_rewrite(root, spec, doc, fixture)
+    try:
+        refs = json.loads((fixture / "references.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        refs = {}
+    held = refs if isinstance(refs, dict) else {}
+    reach = {str(c): str(k) for c, k in dict(doc.get("reach") or {}).items() if k in held}
+    work = dest.with_name(f".{case_id}.building")
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        (work / "fixture").mkdir(parents=True)
+        for p in files:
+            target = work / "fixture" / p.relative_to(fixture)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(p, target)
+        origin = {k: doc.get(k) for k in ("thread", "run_id", "gate", "attempt", "judgement", "head_commit", "dirty",
+                                          "criteria_digest", "draft_id")}
+        case = calibration.Case(case_id=case_id, gate=gate, folder=work, labels=[], provenance="harvested",
+                                state="candidate", split="holdout", reach=reach, doc={"origin": origin})
+        case.save()
+        work.rename(dest)
+    except BaseException:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
+    return {"case_id": case_id, "gate": gate, "path": str(dest), "draft_id": draft_ref, "files": len(files),
+            "reach": reach}
+
+
 def draft(root: Path, spec: WorkflowSpec, thread: str, gate: str, attempt: int) -> dict[str, Any]:
     """`evals draft`: builds `evals/drafts/<gate>/<draft id>/` of the state root, and nothing else (CCI-B1 to CCI-B5)."""
     task = _thread(spec, thread)
