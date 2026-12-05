@@ -345,7 +345,11 @@ def _exit_chart(data: dict[str, Any]) -> str:
         lists.append(f'<div class="chart-group">\n<p class="group">{name}</p>\n<ul class="stats-bars">\n' + "\n".join(bars)
                      + "\n</ul>\n</div>")
     table = _table("Runs by how their last segment ended", ["Last segment ended"] + [n for _, n in GROUPS], rows)
-    return _chart("exit", "Runs by how their last segment ended.", "Each bar is a count of runs against the runs of its group.",
+    return _chart("exit", "Runs by how their last segment ended.",
+                  "Each bar is a count of runs against the runs of its group. "
+                  "\"Finished\" counts every run whose last segment ended with the work done, including a run that had "
+                  "an operator's stop earlier. The headline \"Finished without an operator's stop\" leaves those runs out, "
+                  "so it can be lower.",
                   lists, table)
 
 

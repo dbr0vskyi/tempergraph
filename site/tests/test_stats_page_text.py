@@ -222,3 +222,12 @@ def test_load_reads_the_committed_file_and_the_page_builds_from_it() -> None:
     loaded = statspage.load(committed)
     assert loaded["groups"]["all_runs"]["runs"] == json.loads(committed.read_text(encoding="utf-8"))["groups"]["all_runs"]["runs"]
     assert "{{" not in statspage.render(loaded)
+
+
+def test_the_finished_bar_says_how_it_differs_from_the_headline(make_data: Make, make_group: Make) -> None:
+    # RSP-AC16: two measures with similar names are told apart where the bar is shown
+    markup = statspage.render(with_causes(make_data, make_group))
+    chart = text(part(markup, r'(<figure class="chart" aria-labelledby="chart-exit">.*?</figure>)'))
+    assert ('"Finished" counts every run whose last segment ended with the work done, including a run that had an '
+            "operator's stop earlier.") in chart
+    assert "The headline \"Finished without an operator's stop\" leaves those runs out, so it can be lower." in chart
