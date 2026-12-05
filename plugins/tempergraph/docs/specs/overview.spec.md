@@ -61,7 +61,7 @@ The component specs, each owning what follows its name:
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
 - [local-observability-store.spec.md](local-observability-store.spec.md) LOS: state-root and home layouts, session and engine logs, retention.
 - [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
-- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
+- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred.
 - [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
 - [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
 - [proposal-literal-check.spec.md](proposal-literal-check.spec.md) PLC: the literals a proposal's added text may not hold, the words judged, where a refusal hit.
@@ -82,6 +82,8 @@ The component specs, each owning what follows its name:
 - [engine-update.spec.md](engine-update.spec.md) UPD: the `install` and `update` verbs and the workflow registry.
 - [version-metadata.spec.md](version-metadata.spec.md) VER: release record, changelog, transforms, stamps, compatibility states.
 - [version-tags.spec.md](version-tags.spec.md) VTG: the tag that marks each plugin version and the CI job that creates it.
+- [version-releases.spec.md](version-releases.spec.md) VRL: the release on the code host that follows each version tag.
+- [engine-pypi-publication.spec.md](engine-pypi-publication.spec.md) EPP: the engine's publish to PyPI, started by its tag.
 - [state-and-run-migration.spec.md](state-and-run-migration.spec.md) MIG: store layout migration and threads across releases.
 - [workflow-upgrade.spec.md](workflow-upgrade.spec.md) WUP: the `upgrade` verb from baseline to stamp.
 - [upgrade-workflow.spec.md](upgrade-workflow.spec.md) UWF: the gated workflow that makes model-assisted upgrade edits.
@@ -92,9 +94,9 @@ The component specs, each owning what follows its name:
 - [ask-unit.spec.md](ask-unit.spec.md) ASK: questions, typed answers, the `input` pause.
 - [flow-extensions.spec.md](flow-extensions.spec.md) FLX: selective parallel, mapped sub-workflows, deadlines, fallback, breakpoints.
 - [check-contract-and-command-runs.spec.md](check-contract-and-command-runs.spec.md) CHK: the check contract, findings, facts, command runs, the check preview.
-- [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment a command run starts with and the folders it puts first on the Python import path.
-- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that the JSON reports of `author verify` and `upgrade-check` name for the running engine.
-- [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check beside its attempt's own record.
+- [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment of a command run and the folders it puts first on the Python import path.
+- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that `author verify` and `upgrade-check` report for the running engine.
+- [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check.
 - [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.
 - [map-unit.spec.md](map-unit.spec.md) MAP: map declaration, fan-out, per-item gates and budgets, the join.
 - [finalizer-contract.spec.md](finalizer-contract.spec.md) FIN: finalizer context, outcomes, once-only and exit-code rule.
@@ -122,11 +124,11 @@ The component specs, each owning what follows its name:
 - [loop-issues.spec.md](loop-issues.spec.md) ISS: the labels and body of the loop's issues, and what a closed issue changes.
 - [loop-issue-text.spec.md](loop-issue-text.spec.md) LIT: the first line of the loop's texts and what they never hold.
 - [loop-failure-facts.spec.md](loop-failure-facts.spec.md) LFF: the facts a finding and its issue give of what failed.
-- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate that names another issue binds its cause to it; what a closed target decides.
+- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate binds its cause to the issue it names; what a closed target decides.
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
-- [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries: which are read, who is a person, follow-up commits, escape findings.
-- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept in several sessions of a run or in several runs of a workflow, recorded as a finding for the proposer that files no issue alone.
+- [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries.
+- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
 - [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records.

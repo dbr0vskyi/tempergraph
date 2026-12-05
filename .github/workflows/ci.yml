@@ -2,7 +2,8 @@
 # The suite also runs every workflow package's own tests (tests/test_workflow_packages.py). It runs in three shares on
 # three machines per Python version; the `engine` jobs gather the results under the names the ruleset requires.
 # The file also runs the repository's version check on pull requests into main and on pushes to main and, on a push to
-# main, creates the annotated tag of each plugin version (.github/tag-versions.py). A run for a pull request is
+# main, creates the annotated tag of each plugin version (.github/tag-versions.py), the release of each tag and the
+# publish of a new engine tag (.github/release-versions.py). A run for a pull request is
 # cancelled by a newer commit; a run for main is not, so the tag job of a push is never lost.
 name: CI
 on:
@@ -110,8 +111,9 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: python .github/check-versions.py --base "$BEFORE" --head "$GITHUB_SHA"
   # The tags (.github/tag-versions.py): after the version check passes on a push to main, each plugin version that has
-  # no tag gets one on the pushed commit, and a tag is never moved. Only this job may write to the repository, and only
-  # one runs at a time.
+  # no tag gets one on the pushed commit, and a tag is never moved. The job also creates the release of each version tag
+  # that has none (.github/release-versions.py) and starts the engine publish (publish-pypi.yml) for an engine tag it
+  # created. Only this job may write to the repository or start a run of another workflow, and only one runs at a time.
   tags:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: versions
@@ -119,6 +121,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: write
     concurrency:
       group: tag-versions
       cancel-in-progress: false
@@ -133,4 +136,16 @@ jobs:
       - run: |
           git config --global user.name "tempergraph CI"
           git config --global user.email "ci@users.noreply.github.com"
-      - run: python .github/tag-versions.py --head "$GITHUB_SHA" --remote origin
+      # `pipefail` (bash's default here) keeps a failed script a failed step; the file keeps the `tagged` lines for the
+      # release step.
+      - id: tag
+        shell: bash
+        run: python .github/tag-versions.py --head "$GITHUB_SHA" --remote origin | tee "$RUNNER_TEMP/tagged.txt"
+      # Runs when the tag script failed a plugin too: the tags that exist get their release, and an engine tag that this
+      # run created starts the publish workflow (.github/release-versions.py).
+      - name: Releases and the engine publish
+        if: ${{ !cancelled() && steps.tag.conclusion != 'skipped' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: python .github/release-versions.py --head "$GITHUB_SHA" --remote origin --tagged "$RUNNER_TEMP/tagged.txt"
