@@ -116,6 +116,9 @@ CAUSES: dict[str, Cause] = {
                                 "or raise the run's attempt cap"),
     "finalizer_undelivered": Cause(klass="fault", side="workflow",
                                    remedy="Fix the finalizer or its environment so the last stage delivers"),
+    "answers_undelivered": Cause(klass="fault", side="engine",
+                                 remedy="The answers file of the ask unit was missing, unreadable or malformed when a "
+                                        "step or judge needed it: find what removed or changed the file"),
     "judge_unparsed": Cause(klass="fault", side="engine", remedy="The judge's answer could not be parsed twice"),
     "guard": Cause(klass="fault", side="engine", remedy="The independence guard discarded a judgement"),
     "engine_error": Cause(klass="fault", side="engine", remedy="The engine recorded an internal error"),
@@ -491,6 +494,8 @@ def derive(records: Sequence[Mapping[str, Any]], interventions: Iterable[Mapping
             elif reason == "tool_access":  # SIL-B14: the gate writes kind `escalation` with this reason
                 for t in r.get("tool_access") or [{"class": "unclassified"}]:
                     add(unit, f"tool_access:{t.get('class') or 'unclassified'}")
+            elif reason == "answers_undelivered":  # ASK-B17: the one finding of this pause
+                add(unit, "answers_undelivered")
             elif pk == "input":  # FRC-B5: an ask unit's designed pause
                 add(unit, "input")
             elif pk == "budget":

@@ -286,6 +286,24 @@ def test_an_optional_judge_reference_to_answers_pauses_the_same_way(repo: Path) 
     assert not [c for c in e.calls if c.kind == "judge"]
 
 
+def test_a_step_or_judge_taking_ambiguous_answers_is_refused_naming_the_step() -> None:  # ASK-AC15 (ASK-B18)
+    def two_asks(refs: Any = None, prompt: str = "Plan {request} from {answers}") -> Any:
+        spec = with_answers_step(asking_wf(), refs, prompt)
+        units = {"first": spec.units["details"], "second": Ask(questions=[Question("x", "X?")]),
+                 "plan": spec.units["plan"]}
+        return dataclasses.replace(spec, order=["first", "second", "plan"], units=units)
+
+    for spec in (two_asks(), two_asks(["answers"], "Plan {request}")):
+        bad = [e for e in errors(validate(spec, CAPS)) if e.code.startswith("ask-")]
+        assert bad and all(e.unit == "plan" for e in bad), bad
+    clash = with_answers_step(asking_wf())
+    units = {**clash.units, "details": Ask(questions=[Question("answers", "Which?")])}
+    bad = [e for e in errors(validate(dataclasses.replace(clash, units=units), CAPS)) if e.code.startswith("ask-")]
+    assert bad and bad[0].unit == "plan", bad
+    one = with_answers_step(asking_wf(), ["answers"])
+    assert not [e for e in errors(validate(one, CAPS)) if e.code.startswith("ask-")]
+
+
 def test_questions_come_from_a_list_an_earlier_step_wrote(repo: Path) -> None:  # ASK-B2
     def wf(call: Any) -> Any:
         units = {"discover": Script(call=call, produces={"open_questions": "file"}, gate=Gate()),
