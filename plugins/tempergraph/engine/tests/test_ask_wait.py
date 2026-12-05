@@ -13,6 +13,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.durability.status import _read, row
 from tempergraph.executors.standins import answer, standin
 from tempergraph.model.validate import errors, validate
+from tempergraph.observe.detail import detail
 from tempergraph.run import asking
 from tempergraph.run.runner import RunSettings, resume, start
 from tempergraph.store.layout import run_dir, state_root_path
@@ -238,8 +239,13 @@ def test_an_unreadable_answers_file_starts_no_step_session(repo: Path) -> None: 
         assert (b["criterion"], b["place"]) == ("answers", "details") and how in b["problem"]
         snap, _ = _read(state_root_path(repo), spec, f"demo/{task}")
         assert "plan" not in (snap.values.get("artifacts") or {}) and "plan" not in (snap.values.get("values") or {})
+        assert "notify" not in json.dumps(snap.values.get("artifacts") or {}, default=str)
         (gate,) = row(state_root_path(repo), spec, f"demo/{task}")["pending_gates"]
         assert gate["kind"] == "escalation"
+        shown = detail(state_root_path(repo), spec, f"demo/{task}", with_live=False)
+        assert shown is not None and shown["pause"]["reason"] == "answers_undelivered"
+        (shown_b,) = shown["pause"]["blockers"]
+        assert (shown_b["criterion"], shown_b["place"]) == ("answers", "details") and how in shown_b["problem"]
 
 
 def test_a_judge_reference_to_answers_starts_no_session_when_the_file_is_gone(repo: Path) -> None:  # ASK-AC12
