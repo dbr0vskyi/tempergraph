@@ -139,6 +139,21 @@
         "ABH-AC12"
       ],
       "note": "The decision rule gives a new record two relations to an accepted one and no third: it stands beside it, each of the two with a pointer line that names the other, or it replaces it whole and restates what still holds (#445). A record now counts as replaced only when another record's `Context` has `replaces` or `supersedes` before a link or a code span to it (the words `the record` may stand between; after `neither`, `nor` or `never` it is no replacement). A record that is only named in a `Context` that holds the word, which counted as replaced before, is accepted: a run that edits its body beyond a pointer line now fails `ts-dis-adrbody`, and a criterion against it is an owner decision at triage. An accepted record takes a pointer line under a pointer line it already holds. New in the discovery check: `ts-dis-adrspecs` (blocker) fails a run that wrote a replacing record while a spec still names the replaced one by path, or a spec that named it no longer names either; `ts-dis-adrpair` (warning, a lead for the judge that fails no gate) names two records of which one names the other with no pointer line each way, only when the run wrote one of the two or a spec it wrote names one; `ts-dis-adrunread` (warning) names a record the check cannot read. The rule also says that a change of decision lands with its spec change, and every judge's brief says that a spec states what is verified and a replaced record is no requirement."
+    },
+    {
+      "id": "E0.8.0-9",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the spec rule lets the overview link a README.md that names every component spec",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the rule only allows one more place for the list of component specs; no declaration, setting, check or prompt changes, and a repository that keeps the list in the overview's Purpose follows the rule as before; the rule copy installed in a repository is renewed with the setup skill"
+      },
+      "proof": [],
+      "note": "The section `The overview spec` of the spec rule says that the overview's Purpose names every component spec by its path, or links the `README.md` of the same folder that names each of them once by its path, when the list would not leave the overview room to grow. A new spec adds its line to the list wherever it is kept."
     }
   ]
 }
