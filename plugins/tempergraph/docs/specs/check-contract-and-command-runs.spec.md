@@ -70,7 +70,7 @@ WHEN `run` starts a resolved command through the engine's check launch site ([SE
 WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true`, the key a digest of argv, working folder, `python_path`, resolved program path and the content of the tree, and SHALL store for reuse no run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`; the content of the tree is every file git tracks and every untracked file git does not ignore (every file, outside a git repository), outside the state root, each by path, bytes and executable bit ([decision](../adr/a-stored-command-run-is-keyed-on-the-trees-content.adr.md)).
 
 - GIVEN an earlier run that exited 0 or 1 WHEN the key matches THEN it is reused
-- GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes` WHEN the key matches THEN it was not stored and runs again
+- GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes` WHEN the key matches THEN its duration is stored and it is never returned as reused, and the command runs again
 - GIVEN an earlier run made while files were not yet committed WHEN those files are committed with no other change and the same command runs with `reuse=True` THEN the earlier run is reused
 - GIVEN an earlier run WHEN a tracked file changes, or an untracked file that git does not ignore is added or removed, and the same command runs with `reuse=True` THEN it runs again
 
