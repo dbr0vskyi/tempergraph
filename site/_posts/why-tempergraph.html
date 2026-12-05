@@ -1,0 +1,37 @@
+<!--
+title: Why tempergraph exists
+date: 2026-12-04
+tags: tempergraph, gates, trust
+summary: Chaining model calls was never the hard part. Trusting the result is. Why tempergraph was built around constraints and closed feedback loops, and what it does about trust.
+author: yevhenii
+-->
+<p>Chaining model calls was never the hard part. Trusting the result is.</p>
+<p class="note">First posted on <a href="https://www.threads.com/@dbr0vskyi.lives/post/Dgh9LK5Avcj">Threads, 4 December 2026</a>.</p>
+<p>A while ago I wrote that <a href="{root}blog/build-the-pipeline/index.html">the real problem isn't creating software but building reliable pipelines that create it</a>, and that you need two things for that: constraints and closed feedback loops. That came from <a href="{root}blog/writing-software-has-changed/index.html">a longer argument about how the work has already changed</a>. tempergraph is what those ideas turned into. It is a tool for the part of that pipeline where a person would otherwise have to look at everything.</p>
+
+<h2>Good practice as the default</h2>
+<p>I built a framework where good practice is the default and works the same across teams. You don't have to hope everyone remembers it. The constraints and the feedback loops look like this in practice:</p>
+<ul>
+  <li>Define what a good result is before the first step runs.</li>
+  <li>Check every step: rules where rules can decide, an independent judge where they can't.</li>
+  <li>Record every run, so a workflow gets better instead of just getting rerun.</li>
+</ul>
+
+<h2>Speed you can trust</h2>
+<p>Speed you can't trust isn't speed. If every result needs a full review, you drown in reviews and the gain is gone. A model call is cheap to chain into the next one, and what costs you is reading what comes out. [CHECK VOICE]</p>
+<p>Blind trust isn't the answer either. You need to know where your attention is actually needed. That is what the gates do: they settle what rules and judges can, and bring you only what needs you.</p>
+
+<p>A gate is the point after a step where this checking happens, and its verdict is recorded with the run.</p>
+
+<h2>It does not care what runs your steps</h2>
+<p>tempergraph is an executor-agnostic engine, so you don't have to throw away what you already have. There are three ways to use it:</p>
+<ul>
+  <li>Build your own workflows on top of your current tools.</li>
+  <li>Plug it into your existing solution.</li>
+  <li>Run it standalone with ready-made workflows, ours or ones shared by others.</li>
+</ul>
+
+<h2>The plan</h2>
+<p>Temper a workflow on your own machine until it needs you less and less, then move it into the pipeline. The aim is that a workflow earns trust through its own records, not through someone vouching for it. [CHECK VOICE] [EXAMPLE NEEDED: one workflow he tempered, and what it needed less of afterwards]</p>
+<p>These are not pretty made-up numbers. Everything on this site comes from real runs, and the records are public. The measured example is <a href="{root}blog/731-verdicts/index.html">731 verdicts: what the gates settled in 21 real runs</a>, with the figures, the sources and what they do not show yet.</p>
+<p>The repository is at <a href="https://github.com/dbr0vskyi/tempergraph">github.com/dbr0vskyi/tempergraph</a>. If you like the idea, give it a star to support it and watch the repository to get updates. Improvements land daily.</p>
