@@ -61,8 +61,10 @@ def _flow(unit: Any, before: tuple[Any, ...] = (), after: tuple[Any, ...] = ()) 
 
 def _run(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: Any, names: dict[str, str],
          seeded: dict[str, float] | None = None, bound: bool = False, hold: bool = True,
-         hold_s: float = 1.0) -> tuple[Any, Any, Path, Any]:
-    _commit_naps(repo, names)
+         hold_s: float = 1.0, declared: bool | None = None) -> tuple[Any, Any, Path, Any]:
+    """`declared` commits the repository's declaration that `python nap.py` is long (TRN-B27); by default it does when no
+    row is seeded, since a command with no row and no declaration is not long."""
+    _commit_naps(repo, names, declared=not seeded if declared is None else declared)
     for n, secs in (seeded or {}).items():
         _seed(repo, "T-1", n, secs)
     log = _setup(tmp_path, monkeypatch, {}, {})
@@ -82,7 +84,7 @@ def _waits(repo: Path) -> list[dict[str, Any]]:
 
 def test_trn_ac1_a_script_units_command_waits_for_the_turn(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # TRN-AC1 (TRN-B1, TRN-B25), AC 3: a command with no record is long; the script's own limit is under the wait
+    # TRN-AC1 (TRN-B1, TRN-B27), AC 1: a declared command with no record waits; the script's own limit is under the wait
     spec = _flow(Script(run=["python", "nap.py", "r1"], gate=Gate(), timeout_s=3))
     t0 = time.monotonic()
     out, _, log, _ = _run(repo, tmp_path, monkeypatch, spec, {"r1": "0.2"}, hold_s=4.0)
@@ -92,6 +94,18 @@ def test_trn_ac1_a_script_units_command_waits_for_the_turn(
     waits = _waits(repo)
     assert [w["state"] for w in waits] == ["waiting", "taken"]
     assert all(w["prefix"] == "python" for w in waits)
+
+
+def test_scr_ac9_a_script_command_with_no_record_and_no_declaration_starts_at_once(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # SCR-AC9 (SCR-B13), TRN-AC1 (TRN-B2, TRN-B25), AC 1: beside a holder that stays, no wait, no spent wait, no pause
+    spec = _flow(Script(run=["python", "nap.py", "r1"], gate=Gate(), timeout_s=20))
+    out, _, log, lock = _run(repo, tmp_path, monkeypatch, spec, {"r1": "0.1"}, declared=False, bound=True)
+    lock.release()
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert log.read_text().splitlines() == ["r1 start", "r1 end"]
+    assert _waits(repo) == []
+    assert not [r for r in records(repo) if r.get("turn_spent")]  # and the run finished: no pause
 
 
 def test_trn_ac1_a_script_command_recorded_short_starts_at_once(

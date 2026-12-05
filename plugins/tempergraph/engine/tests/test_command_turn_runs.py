@@ -39,8 +39,13 @@ def _second_repo(tmp_path: Path) -> Path:
     return root
 
 
-def _commit_naps(root: Path, naps: dict[str, str]) -> None:
+def _commit_naps(root: Path, naps: dict[str, str], declared: bool = True) -> None:
+    """Commit `nap.py` and its nap files; `declared` also commits the repository's declaration that `python nap.py` is long
+    (TRN-B27), as a command with no record needs to wait for the turn at its first start."""
     (root / "nap.py").write_text(NAP)
+    if declared:
+        (root / "tempergraph.commands.json").write_text(
+            json.dumps({"schema_version": 1, "long_commands": ["python nap.py"]}), encoding="utf-8")
     for name, text in naps.items():
         (root / f"nap-{name}.txt").write_text(text)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
@@ -135,12 +140,12 @@ def _holder(tmp_path: Path) -> RunLock:
 
 def test_trn_ac1_a_run_with_no_record_of_its_command_waits_for_the_turn(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # TRN-AC1 (TRN-B2, TRN-B25), AC 2: a first start has no record and is long
+    # TRN-AC1 (TRN-B2, TRN-B27), TRN-AC14, AC 1: a first start of a declared command has no record and waits
     _commit_naps(repo, {"r1": "1"})
     log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": 20}]})
     lock = _holder(tmp_path)
     ended = time.monotonic()
-    timer = threading.Timer(1.0, lock.release)
+    timer = threading.Timer(4.0, lock.release)  # held past the run's start-up, so the check finds the turn held
     timer.start()
     ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
     out = start(_flow(limit(8)), "T-1", {"request": "r1"}, repo, registry(ex), NO_SLEEP)
@@ -155,8 +160,8 @@ def test_trn_ac1_a_run_with_no_record_of_its_command_waits_for_the_turn(
 
 def test_trn_ac1_a_short_command_starts_while_another_run_holds_the_turn(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # TRN-AC1 (TRN-B2, TRN-B25), AC 5: recorded at 1 s of a limit of about 20 s, the command is short
-    _commit_naps(repo, {"r1": "1"})
+    # TRN-AC1 (TRN-B2, TRN-B25), AC 5: recorded at 1 s of a limit of about 20 s, the command is short (not declared)
+    _commit_naps(repo, {"r1": "1"}, declared=False)
     _seed(repo, "T-1", "r1", 0.3)
     log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": 20}]})
     lock = _holder(tmp_path)
@@ -170,12 +175,12 @@ def test_trn_ac1_a_short_command_starts_while_another_run_holds_the_turn(
 
 def test_trn_ac4_the_short_share_setting_reaches_the_run(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # TRN-AC4 (TRN-B26): the same seed as above is long under a share of 0.01
-    _commit_naps(repo, {"r1": "1"})
+    # TRN-AC4 (TRN-B26): the same seed as above is long under a share of 0.01 (not declared)
+    _commit_naps(repo, {"r1": "1"}, declared=False)
     _seed(repo, "T-1", "r1", 0.3)
     log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": 20}]})
     lock = _holder(tmp_path)
-    timer = threading.Timer(1.0, lock.release)
+    timer = threading.Timer(4.0, lock.release)  # held past the run's start-up
     timer.start()
     ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
     settings = dataclasses.replace(NO_SLEEP, flags={"run.command_turn_short_share": 0.01})

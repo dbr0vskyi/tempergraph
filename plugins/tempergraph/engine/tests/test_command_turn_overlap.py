@@ -38,7 +38,7 @@ def _pair(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, repo: Path, shared_ro
     other = repo if shared_root else _second_repo(tmp_path)
     nap = str(NAP_SHARE * lim)
     for root in {repo, other}:
-        _commit_naps(root, {"r1": nap, "r2": nap})
+        _commit_naps(root, {"r1": nap, "r2": nap}, declared=not seeds)  # no row to learn from: the repository declares
     for share in seeds:
         _seed(repo, "T-1", "r1", share * lim)
         _seed(other, "T-2", "r2", share * lim)
@@ -77,7 +77,8 @@ def test_trn_ac1_two_runs_with_commands_recorded_at_half_and_four_fifths_of_thei
 @pytest.mark.parametrize("shared_root", [True, False], ids=["one-state-root", "two-state-roots"])
 def test_trn_ac1_two_runs_with_no_record_of_their_commands_take_turns(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shared_root: bool) -> None:
-    # TRN-AC1 (TRN-B2, TRN-B25), TRN-AC3, AC 2: no record in either thread; the wait counts against neither limit
+    # TRN-AC1 (TRN-B2, TRN-B27), TRN-AC3, TRN-AC14, AC 1: no record in either thread, both declared long; the wait counts
+    # against neither limit
     log, o1, o2, other = _pair(tmp_path, monkeypatch, repo, shared_root, ())
     assert o1.exit_code is ExitCode.FINISHED, o1.message
     assert o2.exit_code is ExitCode.FINISHED, o2.message
@@ -92,7 +93,7 @@ def test_trn_ac1_a_lone_run_and_a_short_command_start_without_a_wait(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # TRN-AC1 (TRN-B2, TRN-B26), AC 4 and AC 5: a lone run with no record, then a short command beside a holder
     lim = limit(8)
-    _commit_naps(repo, {"r1": "0.5"})
+    _commit_naps(repo, {"r1": "0.5"}, declared=False)  # no record and no declaration
     log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": lim}]})
     ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
     out = start(_flow(lim), "T-1", {"request": "r1"}, repo, registry(ex), NO_SLEEP)
