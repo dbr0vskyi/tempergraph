@@ -444,6 +444,19 @@ def test_a_workspace_line_of_the_graded_commit_is_refused_and_a_link_is_refused(
     assert not (tmp_path / "pkg" / "evals").exists()
 
 
+def test_a_workspace_line_is_compared_only_for_files_under_workspace(repo: Path, tmp_path: Path) -> None:  # CCI-AC7
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    # CCI-B7: the graded workspace is compared for a file under `workspace/` only; a line of the request or the
+    # account that stands in a workspace file is no line of the thread's local evidence
+    outside = rewrite(tmp_path, "fx-outside", request=f"{SOURCE_LINE}\n", account=f"{SOURCE_LINE}\n")
+    assert add(spec, repo, did, outside, "case-outside")["case_id"] == "case-outside"
+    inside = rewrite(tmp_path, "fx-inside", workspace=f"{SOURCE_LINE}\n")
+    with pytest.raises(cal.CalibrationError) as exc:
+        add(spec, repo, did, inside, "case-inside")
+    assert "workspace" in str(exc.value) and "main.txt" in str(exc.value)
+
+
 def test_the_comparison_limits(repo: Path, tmp_path: Path) -> None:  # CCI-AC8
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)

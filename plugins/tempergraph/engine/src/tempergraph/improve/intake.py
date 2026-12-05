@@ -266,9 +266,11 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
             text = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
             raise CalibrationError(f"{p.name}: the offered file cannot be read") from None
+        under_workspace = p.relative_to(fixture).parts[0] == "workspace"  # CCI-B7: the workspace is compared there only
         for n, raw in enumerate(text.splitlines(), 1):
             line = raw.strip()
-            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line) and (line in local or line in workspace):
+            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line) and (
+                    line in local or (under_workspace and line in workspace)):
                 hits.append(f"{p.relative_to(fixture)}:{n}")
                 break
     if hits:
