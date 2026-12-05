@@ -37,8 +37,11 @@ def asking_callable(ctx: Any) -> dict[str, str]:
 
 def deadline_callable(ctx: Any) -> dict[str, str]:
     """Sets its own clock near its end before it asks for a command."""
-    ctx.deadline_at = time.monotonic() + 15
-    SEEN.append((ctx.run(_cmd("c1"), timeout_s=20), ctx.deadline_s))
+    began = time.monotonic()
+    ctx.deadline_at = began + 15
+    got = ctx.run(_cmd("c1"), timeout_s=20)
+    left = ctx.deadline_s
+    SEEN.append((got, left, time.monotonic() - began))
     return {}
 
 
@@ -57,7 +60,8 @@ def _flow(unit: Any, before: tuple[Any, ...] = (), after: tuple[Any, ...] = ()) 
 
 
 def _run(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: Any, names: dict[str, str],
-         seeded: dict[str, float] | None = None, bound: bool = False, hold: bool = True) -> tuple[Any, Any, Path, Any]:
+         seeded: dict[str, float] | None = None, bound: bool = False, hold: bool = True,
+         hold_s: float = 1.0) -> tuple[Any, Any, Path, Any]:
     _commit_naps(repo, names)
     for n, secs in (seeded or {}).items():
         _seed(repo, "T-1", n, secs)
@@ -67,7 +71,7 @@ def _run(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, spec: Any,
     settings = dataclasses.replace(NO_SLEEP, flags=BOUND) if bound else NO_SLEEP
     holder = {"lock": lock}
     if lock is not None and not bound:
-        threading.Timer(1.0, lock.release).start()  # the holder's run ends after about a second
+        threading.Timer(hold_s, lock.release).start()  # the holder's run ends after `hold_s` seconds
     out = start(spec, "T-1", {"request": "r1"}, repo, registry(ex), settings)
     return out, ex, log, holder["lock"]
 
@@ -79,12 +83,12 @@ def _waits(repo: Path) -> list[dict[str, Any]]:
 def test_trn_ac1_a_script_units_command_waits_for_the_turn(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # TRN-AC1 (TRN-B1, TRN-B25), AC 3: a command with no record is long; the script's own limit is under the wait
-    spec = _flow(Script(run=["python", "nap.py", "r1"], gate=Gate(), timeout_s=1))
+    spec = _flow(Script(run=["python", "nap.py", "r1"], gate=Gate(), timeout_s=3))
     t0 = time.monotonic()
-    out, _, log, _ = _run(repo, tmp_path, monkeypatch, spec, {"r1": "0.2"})
+    out, _, log, _ = _run(repo, tmp_path, monkeypatch, spec, {"r1": "0.2"}, hold_s=4.0)
     assert out.exit_code is ExitCode.FINISHED, out.message
-    assert time.monotonic() - t0 >= 1.0
-    assert log.read_text().splitlines() == ["r1 start", "r1 end"]  # not killed at 1 s: the wait counts against no limit
+    assert time.monotonic() - t0 >= 4.0
+    assert log.read_text().splitlines() == ["r1 start", "r1 end"]  # not killed at 3 s: the wait (4 s) counts against no limit
     waits = _waits(repo)
     assert [w["state"] for w in waits] == ["waiting", "taken"]
     assert all(w["prefix"] == "python" for w in waits)
@@ -131,9 +135,10 @@ def test_trn_ac5_a_callable_that_set_its_own_deadline_keeps_the_seconds_after_a_
     out, _, _, _ = _run(repo, tmp_path, monkeypatch, _flow(Script(call=deadline_callable, gate=Gate())),
                         {"c1": "0.1"})
     assert out.exit_code is ExitCode.FINISHED, out.message
-    ((got, left),) = SEEN
+    ((got, left, took),) = SEEN
     assert got.waited_s > 0 and not got.timed_out
-    assert left > 14  # 15 s were set, about 1 s was waited, and the command took 0.1 s
+    # 15 s were set; only the seconds not spent waiting are gone, however long the command took on a loaded machine
+    assert left > 15 - (took - got.waited_s) - 0.25
     assert [w["state"] for w in _waits(repo)] == ["waiting", "taken"]
 
 

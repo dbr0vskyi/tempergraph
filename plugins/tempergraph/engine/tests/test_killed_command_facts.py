@@ -51,14 +51,16 @@ def test_kil_ac12_a_command_alone_with_a_finished_run_close_to_its_limit(
 
 def test_kil_ac12_a_command_that_ran_while_another_runs_command_held_the_turn(
         base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
-    # KIL-AC12, KIL-B19: overlapped; the command is not long, so it takes no turn and starts at once
+    # KIL-AC12, KIL-B19: overlapped; the command is recorded short (TRN-B25), so it takes no turn and starts at once
     repo, base = base_repo
-    ctx, _, held = _ctx(repo, tmp_path, base, store=tmp_path / "runs.jsonl", holder=True)
+    store = tmp_path / "runs.jsonl"
+    _record(store, ("sleep", "30"), 0.05, limit=1)
+    ctx, _, held = _ctx(repo, tmp_path, base, store=store, holder=True)
     assert held is not None
     r = ctx.run("sleep 30", timeout_s=1)
     assert r.timed_out
-    e = _entry(ctx, tmp_path / "runs.jsonl")
-    assert e["overlapped"] is True and e["waited_s"] == 0 and e["last_finished_s"] is None
+    e = _entry(ctx, store)
+    assert e["overlapped"] is True and e["waited_s"] == 0 and e["last_finished_s"] == 0.05
     held[0].release()
     ctx.cleanup()
 
