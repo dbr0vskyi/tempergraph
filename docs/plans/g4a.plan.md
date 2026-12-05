@@ -52,20 +52,55 @@ specs: [plugins/tempergraph/docs/specs/check-time-limit.spec.md, plugins/temperg
 Goal: `check_timeout_s` resolves from the gate, the outcome file, a settings file, a profile and the flag, shows in `config show` and `run --check`, is refused before spend when out of range, and the resolved value is in the gate and in the compiled outcome gate (R1, R2, R3).
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 1.1 | test | R2 | `plugins/tempergraph/engine/tests/test_validate.py` | CLIM-AC2 | Add tests: a gate that declares `check_timeout_s` 0 or 14,401 is refused with code `timeout-invalid` for its unit, and one that declares 1 or 14,400 validates. No existing test in the file pins the limit's range, so none else changes | |
+| 1.2 | test | R1 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | CLIM-AC1 | New file. On a fixture workflow whose unit has a gate with a check: `config show` prints value, layer and `ref` of `code.check_timeout_s` for a settings file, a profile and `--set`, flag over profile over file, lower values shadowed; `run --check` with the same options reports the same `settings_digest`; 1,800 when no layer sets it; a unit whose gate declares no check is refused `setting_not_for_kind`; 0, 1.5 and 14,401 are refused `setting_value` by `run --check`, `run` and `resume` before any file is created under the state root while 1 and 14,400 are accepted | |
+| 1.3 | test | R2, R3 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | CLIM-AC2 | Add tests: a fixture gate that declares 3,600 shows 3,600 from `workflow:unit` and loses to a settings file, a profile and the flag; a fixture `outcome.json` that holds `check_timeout_s` 14,401 (and 0) is refused at validation with `timeout-invalid` for unit `outcome`, while 1 and 14,400 read | |
+| 1.4 | test | R3 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | CLIM-AC3 | Add tests: a fixture workflow whose `outcome.json` holds `check_timeout_s` 3,600 shows `outcome.check_timeout_s` 3,600 from `workflow:unit` and 7200 from `flag` under `--set`; one whose file holds none shows 1,800 and the compiled `outcome` gate holds `check_timeout_s` 1,800; the compiled gate holds the resolved value after `effective_spec` and `with_outcome`; `--set outcome.retry_budget=1` stays refused | |
+| 1.5 | code | R2 | `plugins/tempergraph/engine/src/tempergraph/model/validate.py` | | In `_unit`, refuse a `check_timeout_s` that is not an int from 1 to 14,400 with code `timeout-invalid` and a message naming the range | |
+| 1.6 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/contracts.py` | | Add the optional field `check_timeout_s: int \| None = None` to `OutcomeSpec`; every construction is by keyword, so no test or caller breaks | |
+| 1.7 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/outcome.py` | | In `parse_outcome`, read `check_timeout_s` from the file, refuse a value that is not a whole number from 1 to 14,400 (a bool or 1.5 included) with finding code `timeout-invalid`, unit `outcome`, and put it in the `OutcomeSpec` slot; in `outcome_unit`, build the gate with `check_timeout_s` from the slot, 1,800 when it is None | |
+| 1.8 | code | R1, R2, R3 | `plugins/tempergraph/engine/src/tempergraph/settings.py` | | Add the catalog key `check_timeout_s` (`Entry(frozenset({"unit"}), _int(1, 14_400), 1800)`); `_workflow_values` puts a gate's declared value (when not 1,800) on `workflow:unit` as `<unit>.check_timeout_s` with ref `units.<name>.gate.check_timeout_s` for a unit whose gate declares a check, whatever its kind, and `outcome.check_timeout_s` from the outcome slot with ref `outcome.json`; `targets` lists `<unit>.check_timeout_s` for each unit whose gate declares a check, and `outcome.check_timeout_s` when the workflow has an outcome with final criteria; `parse_key` accepts the name `outcome` for this key only and refuses the key for a unit with no check as `setting_not_for_kind`; `effective_spec` writes the resolved value into the gate and into the outcome slot | |
+
 ### Phase 2: The limit in force bounds the check, the preview and the run alone
 
 Goal: a command that fails or is ended behaves the same at every limit, a step session cannot change the limit, and a hanging command is ended with its tree at the limit in force of each layer, in the check, the preview and the run alone after `retry` (R4, R5, R6).
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 2.1 | test | R4 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | CLIM-AC4 | Add tests with the fixture checks of `tests/fixtures/killing_checks.py`: a command that exits 1 fails the gate under limits of 1,800 and 14,400; a command that takes 4 s pauses the gate with reason `command_killed` under 2 s and passes it under 60 s with the same check; `--set code.check=…` and `--set code.criteria=…` are refused `not_a_setting` before any file is created under the state root | |
+| 2.2 | test | R5 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | CLIM-AC5 | Add tests: a fixture step session writes a settings file entry for `code.check_timeout_s`; the next check runs under the limit resolved at the start, also after a resume without `--reload-settings`, and a resume with `--reload-settings` reads the entry | |
+| 2.3 | test | R6 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | CLIM-AC6 | Add tests: a fixture command that hangs and starts a child that outlives it, with the limit set by the gate, by `outcome.json`, by a settings file, by a profile and by the flag, is ended with its process tree at that limit and the gate pauses with `limit_s` equal to it; the preview prints it as not finished with that limit given; a `retry` answered with `--set` of another limit runs it alone with that `limit_s`; a thread started with `--set` and resumed with no override keeps its limit | |
 
 ### Phase 3: A killed command is reported with its wait, its overlap and its reported failure
 
 Goal: the entry, the pause and the detail line of each command killed at its limit carry `waited_s`, `overlapped`, `reported_failure` and `output_path`, with no argument text, and entries without them still read (R7, R8).
 Weight: medium
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 3.1 | test | R7 | `plugins/tempergraph/engine/tests/test_killed_command_facts.py` | KIL-AC12 | New file. Three fixture cases read differently from the entry's facts alone: a command that ran alone with a finished run close to its limit, one that ran while another run's long command held the turn (`overlapped` true, also when the hold began after the start), and one that ran alone far past its last run or with none; a long command that waited 4 s holds `waited_s` of at least 4 and a command with no wait holds 0 | |
+| 3.2 | test | R8 | `plugins/tempergraph/engine/tests/test_killed_command_facts.py` | KIL-AC13 | Add tests: a command that prints a line its prefix's `summary_pattern` matches and then runs past its limit has `reported_failure` true and an `output_path` of the file that holds the line; one that prints no such line, or whose prefix declares no pattern, has it false; no entry holds the command's arguments; the command finished in its run alone is judged by the check as KIL-B11 says | |
+| 3.3 | test | R7, R8 | `plugins/tempergraph/engine/tests/test_killed_command_facts.py` | KIL-AC14 | Add tests: the detail of a fixture thread paused for a command that waited, overlapped and reported a failure holds a line with its waited seconds, its output path, `overlapped` and `reported a failure`; the line of a command that ran alone and reported none holds neither word; a thread whose entries hold only the six earlier keys still reads, its line leaving the absent facts out, and `retry` runs its killed commands | |
+| 3.4 | test | R7, R8 | `plugins/tempergraph/engine/tests/test_command_killed.py` | KIL-AC5 | Change the assertion at line 364 that pins the six keys of an entry to the ten keys `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s`, `last_finished_s`, `output_path`, `waited_s`, `overlapped`, `reported_failure`; the other entries of this file are read by key and are unchanged | |
+| 3.5 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/run/command_turn.py` | | Add a read-only function that says whether a run other than the given thread and run lock holds the turn now (the file's `_held` and `_own`, no write, no lock file made, False when the file is missing or unreadable) | |
+| 3.6 | code | R7, R8 | `plugins/tempergraph/engine/src/tempergraph/run/commands.py` | | Add to `CommandRun` the fields `waited_s: float = 0.0`, `overlapped: bool = False` and `reported_failure: bool = False`, written by `to_json`; give `run_command` an optional `summary_pattern` argument and set `reported_failure` when a line of the output file, read after the kill or the end, matches it; no pattern gives False | |
+| 3.7 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Make `_take` return the command's own wait next to the token; in `run`, `_run_at_base` and `run_alone` set `waited_s` on the run and set `overlapped` from `command_turn`'s read-only look at the moment the command starts and the moment it ends (False for a context with no turn); `command_run_from` reads the three new keys with defaults | |
+| 3.8 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Add the context field `summary_patterns: Mapping[str, str]` (per allow-list prefix, empty by default) and pass the prefix's pattern to `run_command` in `run`, `_run_at_base` and `run_alone`; in `killed_commands` and `_entries` add `output_path`, `waited_s`, `overlapped` and `reported_failure` to each entry, with no argument text | |
+| 3.9 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/run/check_worker.py` | | Carry `summary_patterns` through `context_doc` and `_context_from`, as `no_reuse_exit_codes` is | |
+| 3.10 | code | R7, R8 | `plugins/tempergraph/engine/src/tempergraph/observe/detail.py` | | In the line of each `command_killed` entry add `waited <n> s` and `output <path>` when the key is present, the word `overlapped` when true and the words `reported a failure` when true, all scrubbed; an entry without these keys gives the earlier line | |
+
 ### Phase 4: The documents that list the facts of a pause
 
 Goal: the guide and the skill reference name the new facts of a `command_killed` pause (R9).
 Weight: light
+
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 4.1 | docs | R9 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In the `command_killed` row (line 82) add that the pause also names each command's waited seconds, whether another run held the turn (overlapped), whether it had reported a failure and where its output is, still never its arguments | |
+| 4.2 | docs | R9 | `plugins/tempergraph/skills/run/references/pauses.md` | | In the command-killed instruction (lines 12-13) name the facts to show for each entry: seconds waited, overlapped, reported failure and output path, with how they tell a command too slow now, one that overlapped and one that hung apart | |
 
 ## 3. Verification
 
@@ -74,7 +109,13 @@ Weight: light
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
-The expand step writes the proof table: one row for each of AC 1 to AC 5 with the test file and the command above that runs it.
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_check_time_limit.py tests/test_killed_command_facts.py tests/test_command_killed.py tests/test_detail_pause_block.py tests/test_settings.py tests/test_validate.py` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_check_time_limit.py tests/test_killed_command_facts.py tests/test_command_killed.py tests/test_detail_pause_block.py tests/test_settings.py tests/test_validate.py` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_check_time_limit.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_check_time_limit.py tests/test_killed_command_facts.py tests/test_command_killed.py tests/test_detail_pause_block.py tests/test_settings.py tests/test_validate.py` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_killed_command_facts.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_check_time_limit.py tests/test_killed_command_facts.py tests/test_command_killed.py tests/test_detail_pause_block.py tests/test_settings.py tests/test_validate.py` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_killed_command_facts.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_check_time_limit.py tests/test_killed_command_facts.py tests/test_command_killed.py tests/test_detail_pause_block.py tests/test_settings.py tests/test_validate.py` |
 
 ## 4. Docs to update
 
