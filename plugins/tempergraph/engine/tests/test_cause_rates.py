@@ -150,6 +150,9 @@ def test_a_judge_block_is_counted_over_judgements_crv_ac3(tmp_path: Path) -> Non
                                                               judged({"c1": "MET"})))
     run(tmp_path, "v2a", at="2026-03-02T10:00:00Z", wver="0.2.0", judgements=tuple(judged({"c1": "MET"})
                                                                                      for _ in range(6)))
+    for i in range(9):  # enough runs on each version to state a rate (CRV-B5, CRV-B7)
+        run(tmp_path, f"v1x{i}", at="2026-03-01T12:00:00Z")
+        run(tmp_path, f"v2x{i}", at="2026-03-02T12:00:00Z", wver="0.2.0")
     got = by_version(rates.rows(tmp_path, None, the_cluster(tmp_path)))
     one, two = got["0.1.0"], got["0.2.0"]
     assert (one["per"], one["occurrences"], one["denominator"], one["rate"]) == ("judgements", 2, 5, 0.4)
@@ -258,7 +261,7 @@ def test_a_row_holds_its_keys_and_its_first_and_last_run_crv_ac5(tmp_path: Path)
 
 
 def test_too_few_runs_and_the_text_of_a_row_crv_ac6(tmp_path: Path) -> None:
-    """CRV-AC6 (AC 2, AC 4): 9 runs are too few, 10 are not, none say `no runs`."""
+    """CRV-AC6 (AC 2, AC 4): 9 runs are too few and state no rate, 10 are not, none say `no runs`."""
     for i in range(9):
         run(tmp_path, f"f{i}", at="2026-03-01T10:00:00Z", findings=1 if i < 4 else 0)
     for i in range(10):
@@ -267,7 +270,9 @@ def test_too_few_runs_and_the_text_of_a_row_crv_ac6(tmp_path: Path) -> None:
     few, enough, none = rows["0.1.0"], rows["0.2.0"], rows["0.3.0"]
     assert few["too_few_runs"] is True and enough["too_few_runs"] is False
     assert "too few runs" in rates.row_text(few) and "%" not in rates.row_text(few)
-    assert "9 of 10" in rates.row_text(few)
+    assert "(9, needs 10)" in rates.row_text(few)
+    assert (few["rate"], few["occurrences"], few["denominator"], few["runs"]) == (None, 4, 9, 9)  # CRV-B5: counts stay
+    assert enough["rate"] == 0.3
     assert "30.0%" in rates.row_text(enough) and "too few" not in rates.row_text(enough)
     assert "no runs" in rates.row_text(none) and "%" not in rates.row_text(none)
     assert rates.param()["name"] == "rate.min_runs" == params.PARAMS["rate.min_runs"].name
@@ -297,12 +302,13 @@ def test_the_current_version_of_a_package_is_read_anew_crv_ac7(tmp_path: Path) -
     cl = the_cluster(tmp_path, name)
     (only,) = rates.rows(tmp_path, spec, cl)
     assert only["version"] == old and only["current"] is True and only["runs"] == 1
+    assert (only["occurrences"], only["denominator"], only["rate"], only["too_few_runs"]) == (1, 1, None, True)
     (pkg / "prompts" / "draft.md").write_text("Write the notes for {request} into notes.md, briefly.\n",
                                               encoding="utf-8")
     new = load_package(pkg).workflow_version
     assert new != old and rates.current_version(spec) == new
     rows = rates.rows(tmp_path, spec, cl)
-    assert [(r["version"], r["current"], r["runs"], r["rate"]) for r in rows] == [(old, False, 1, 1.0),
+    assert [(r["version"], r["current"], r["runs"], r["rate"]) for r in rows] == [(old, False, 1, None),
                                                                               (new, True, 0, None)]
     assert rates.current_rates(tmp_path, name, spec, [cl])[cl["cluster_id"]]["version"] == new
 

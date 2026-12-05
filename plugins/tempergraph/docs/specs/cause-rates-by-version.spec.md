@@ -59,11 +59,12 @@ WHEN a cluster's cause is not a judge block THE engine SHALL count, among the ru
 
 ### CRV-B5 The row of a version
 
-WHEN the runs of one version have been counted for a cluster THE engine SHALL give the version one row holding `version`, `current` (whether it is the workflow's current version), `per` (`judgements` for a judge block, else `runs`), `runs` (the runs of the version that reached the unit), `occurrences`, `denominator` and `rate` (the occurrences over the denominator, rounded to three places, null when the denominator is 0).
+WHEN the runs of one version have been counted for a cluster THE engine SHALL give the version one row holding `version`, `current` (whether it is the workflow's current version), `per` (`judgements` for a judge block, else `runs`), `runs` (the runs of the version that reached the unit), `occurrences`, `denominator` and `rate` (the occurrences over the denominator, rounded to three places, and null when the denominator is 0 or the row has too few runs (CRV-B7), so that no rate is stated from fewer runs than the limit; the counts stay).
 
-- GIVEN 3 occurrences against a denominator of 40 WHEN the row is read THEN `rate` is 0.075
-- GIVEN no occurrence against a denominator of 12 WHEN the row is read THEN `rate` is 0 and `denominator` is 12
+- GIVEN 3 occurrences against a denominator of 40 in a version of 40 runs WHEN the row is read THEN `rate` is 0.075
+- GIVEN no occurrence against a denominator of 12 in a version of 12 runs WHEN the row is read THEN `rate` is 0 and `denominator` is 12
 - GIVEN a denominator of 0 WHEN the row is read THEN `rate` is null
+- GIVEN 2 occurrences against a denominator of 3 in a version of 3 runs WHEN the row is read THEN `rate` is null, `occurrences` is 2, `denominator` is 3 and `too_few_runs` is true
 
 ### CRV-B6 The first and the last run of a row
 
@@ -82,11 +83,12 @@ WHEN a row's `runs` is below the parameter `rate.min_runs` (10, [IMD-B23](improv
 
 ### CRV-B8 A row as text
 
-WHEN a row is printed as text THE engine SHALL print its version, its `occurrences` of its `denominator` followed by its `per`, and its rate as a percentage to one decimal place, and in place of the rate `no runs` when its `runs` is 0, else `too few runs` with its `runs` and the limit when `too_few_runs` is true.
+WHEN a row is printed as text THE engine SHALL print its version, its `occurrences` of its `denominator` followed by its `per`, and its rate as a percentage to one decimal place, and in place of the rate `no runs` when its `runs` is 0, else `too few runs` with its `runs` and the limit (`too few runs (4, needs 10)`) when `too_few_runs` is true, else `rate n/a` when its `denominator` is 0.
 
 - GIVEN a row of 3 occurrences against 40 runs WHEN it is printed THEN the text holds `3 of 40 runs` and `7.5%`
 - GIVEN a row of which 4 runs reached the unit WHEN it is printed THEN the text says `too few runs` and holds no percentage
 - GIVEN a row of which no run reached the unit WHEN it is printed THEN the text says `no runs`
+- GIVEN a judge-block row of 10 runs none of which holds a judgement of the criterion WHEN it is printed THEN the text says `rate n/a`
 
 ### CRV-B9 The current version
 
@@ -100,7 +102,7 @@ WHEN the current version of a workflow is needed THE engine SHALL take the conte
 WHEN no real run of the workflow's current version reached the cluster's unit THE engine SHALL give that version a row with `runs`, `occurrences` and `denominator` 0, `rate`, `first_run` and `last_run` null and `current` true.
 
 - GIVEN a package whose files differ from those of its last run WHEN a cluster's rows are read THEN the current version's row has `runs` 0 and `rate` null, and the row of the version of that last run holds that run's figures
-- GIVEN a current version of which one run reached the unit WHEN the rows are read THEN its row has `runs` 1
+- GIVEN a current version of which one run reached the unit WHEN the rows are read THEN its row has `runs` 1 and `rate` null
 
 ### CRV-B11 The verb prints the rows of a cluster
 
@@ -138,7 +140,7 @@ WHEN `improve backlog` lists a cluster THE engine SHALL show, beside its all-tim
 
 - GIVEN a cluster of 23 runs whose workflow's current version has 3 occurrences against 40 runs WHEN the backlog is printed THEN its line holds `23 runs` and `3 of 40 runs`
 - GIVEN a cluster whose workflow's current version has 4 runs that reached its unit WHEN the backlog is printed THEN its line says `too few runs`
-- GIVEN that cluster WHEN `improve backlog --json` runs THEN its `current_rate` holds the figures of the row and `too_few_runs` true
+- GIVEN that cluster WHEN `improve backlog --json` runs THEN its `current_rate` holds the counts of the row, `rate` null and `too_few_runs` true
 
 ### CRV-B16 The loop report lists each cluster with its rate
 
@@ -157,10 +159,10 @@ WHEN a document holds a row THE engine SHALL carry in it the parameter `rate.min
 
 - CRV-AC1 (CRV-B1): Fixture run logs of one workflow that hold ten finished runs on one version, and a run of a trial, a dry run and a run at a pause of that version, give rows that count the ten finished runs only
 - CRV-AC2 (CRV-B2): A fixture run that began on one version and ended on a second counts, with all its records, under the second; a log with no `content_version` counts under its `workflow_version` and one with neither under `?`
-- CRV-AC3 (CRV-B3): Fixture judgements of one unit in which a criterion is a blocker in 2 of 5 on one version and in none of 6 on a later one give rows of 2 against 5 judgements (rate 0.4) and 0 against 6 (rate 0), and a judgement of another criterion or another unit is in neither figure
+- CRV-AC3 (CRV-B3): Fixture judgements of one unit in which a criterion is a blocker in 2 of 5 on one version and in none of 6 on a later one give, in versions of enough runs, rows of 2 against 5 judgements (rate 0.4) and 0 against 6 (rate 0), and a judgement of another criterion or another unit is in neither figure
 - CRV-AC4 (CRV-B4): Fixture runs in which a cause occurs in 3 of the 10 runs that reached its unit on one version and in none of the 10 on a later one give rows of 3 against 10 runs (rate 0.3) and 0 against 10 runs (rate 0), a run that entered the unit twice counts once, and a fixture run whose script unit wrote `script`, `check` and `gate` records and no `unit_entered` record counts as a run that reached it
-- CRV-AC5 (CRV-B5, CRV-B6): Every row of a fixture holds `version`, `current`, `per`, `runs`, `occurrences`, `denominator`, `rate`, `first_run` and `last_run`, a denominator of 0 gives a null rate, and the first and last run are the runs that ended earliest and latest
-- CRV-AC6 (CRV-B7, CRV-B8): A fixture version of which 9 runs reached the unit has `too_few_runs` true and its text says `too few runs` with no percentage, one of which 10 did has it false and its text holds its percentage, and one of which none did says `no runs`
+- CRV-AC5 (CRV-B5, CRV-B6): Every row of a fixture holds `version`, `current`, `per`, `runs`, `occurrences`, `denominator`, `rate`, `first_run` and `last_run`, a denominator of 0 and a version of too few runs give a null rate with their counts kept, and the first and last run are the runs that ended earliest and latest
+- CRV-AC6 (CRV-B7, CRV-B8): A fixture version of which 9 runs reached the unit has `too_few_runs` true, a null `rate` and a text that says `too few runs` with no percentage, one of which 10 did has it false and its text holds its percentage, one of which none did says `no runs`, and one of 10 runs with a denominator of 0 says `rate n/a`
 - CRV-AC7 (CRV-B9, CRV-B10): A fixture package that changed since its last run has the changed version as its current version and a row of 0 runs for it, and a workflow that is not a package has its declared version
 - CRV-AC8 (CRV-B11, CRV-B12, CRV-B17): `improve rates` on a fixture cluster prints the rows in order, in text each with the thread and end time of its first and last run, and, with `--json`, the document of CRV-B12 with `rate.min_runs` in `params`, and creates and changes no file of the state root
 - CRV-AC9 (CRV-B13, CRV-B14): `improve rates` on an id that no fixture cluster has exits 2 with the message `improve analyse` gives and on a cluster that names no unit exits 2 saying so, and the backlog and the loop report give that cluster, and a cluster of a workflow the catalog lacks, a null `current_rate`

@@ -86,13 +86,13 @@ def _status_of(s: Mapping[str, Any], token: str) -> bool:
 
 def _row(version: str, current: bool, per: str, group: Sequence[RunFacts], occurrences: int, denominator: int
          ) -> dict[str, Any]:
-    """CRV-B5 to CRV-B7."""
+    """CRV-B5 to CRV-B7: no rate is stated from fewer runs than `rate.min_runs`; the counts stay."""
     ordered = sorted(group, key=lambda r: (r.ended_at, r.thread))
     ends = [{"thread": r.thread, "ended_at": r.ended_at} for r in ordered]
+    few = len(group) < params.value(MIN_RUNS)
     return {"version": version, "current": current, "per": per, "runs": len(group), "occurrences": occurrences,
-            "denominator": denominator, "rate": round(occurrences / denominator, 3) if denominator else None,
-            "first_run": ends[0] if ends else None, "last_run": ends[-1] if ends else None,
-            "too_few_runs": len(group) < params.value(MIN_RUNS)}
+            "denominator": denominator, "rate": round(occurrences / denominator, 3) if denominator and not few else None,
+            "first_run": ends[0] if ends else None, "last_run": ends[-1] if ends else None, "too_few_runs": few}
 
 
 def cluster_rows(runs: Sequence[RunFacts], cluster: Mapping[str, Any], current: str | None) -> list[dict[str, Any]]:
@@ -154,7 +154,7 @@ def row_text(row: Mapping[str, Any]) -> str:
     if not row["runs"]:
         tail = "no runs"
     elif row["too_few_runs"]:
-        tail = f"too few runs ({row['runs']} of {int(params.value(MIN_RUNS))})"
+        tail = f"too few runs ({row['runs']}, needs {int(params.value(MIN_RUNS))})"
     elif not row["denominator"]:
         tail = "rate n/a"
     else:

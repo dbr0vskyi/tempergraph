@@ -62,7 +62,7 @@ def test_rates_prints_the_rows_of_a_cluster_crv_ac8(world: tuple[Path, Catalog, 
     code, text, err = cli(repo, None, "improve", "rates", WF, ids["planted_cause"], catalog=catalog)
     assert code == 0, err
     lines = text.strip().splitlines()
-    assert lines[0].startswith(f"{OLD}: 2 of 3 runs") and "too few runs" in lines[0]
+    assert lines[0].startswith(f"{OLD}: 2 of 3 runs, too few runs (3, needs 10)") and "%" not in lines[0]
     assert lines[1].startswith(f"{cur}: 3 of 40 runs") and "7.5%" in lines[1] and lines[-1] == PARAM
     assert f"first {WF}/o0 2026-02-01T10:00:00Z, last {WF}/o2 2026-02-01T10:00:00Z" in lines[0]  # AC 1, CRV-B11
     assert f"first {WF}/c00 2026-03-01T10:00:00Z, last {WF}/c39 2026-03-01T10:00:00Z" in lines[1]
@@ -74,6 +74,7 @@ def test_rates_prints_the_rows_of_a_cluster_crv_ac8(world: tuple[Path, Catalog, 
     assert [v["version"] for v in doc["versions"]] == [OLD, cur] and all(set(v) >= KEYS for v in doc["versions"])
     old, now = doc["versions"]
     assert (old["occurrences"], old["denominator"], old["too_few_runs"], old["current"]) == (2, 3, True, False)
+    assert old["rate"] is None and old["runs"] == 3 and old["first_run"]["thread"] == f"{WF}/o0"  # CRV-B5: no rate
     assert (now["occurrences"], now["denominator"], now["rate"], now["current"]) == (3, 40, 0.075, True)
     (p,) = [p for p in doc["params"] if p["name"] == "rate.min_runs"]
     assert p["value"] == 10 and p["provenance"] == "default_no_data"
@@ -142,7 +143,8 @@ def test_backlog_shows_the_current_rate_crv_ac10(world: tuple[Path, Catalog, dic
     assert (rate["version"], rate["occurrences"], rate["denominator"], rate["runs"], rate["too_few_runs"]) \
         == (cur, 3, 40, 40, False)
     few = by["review_cause"]["current_rate"]
-    assert (few["runs"], few["occurrences"], few["too_few_runs"]) == (4, 2, True)
+    assert (few["runs"], few["occurrences"], few["too_few_runs"], few["rate"]) == (4, 2, True, None)
+    assert rate["rate"] == 0.075
     assert doc["schema_version"] == 1
     assert any(p["name"] == "rate.min_runs" and p["value"] == 10 for p in doc["params"])
     code, text, err = cli(repo, None, "improve", "backlog", WF, catalog=catalog)
