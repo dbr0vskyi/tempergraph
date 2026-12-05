@@ -104,6 +104,21 @@
       },
       "proof": [],
       "note": "The folder `evals/calibration/independent_review` holds 48 more cases, 24 known-bad and 24 known-good, each a neutral rewrite of one real review visit on an invented sample project. Every one is a candidate on the holdout split: it carries no label, and no judge has been scored on it, so the gate's judge stays unscored until a person confirms the labels and scores it. The new cases and the two seed cases that were there declare `reach` for the criterion `ts-rev-blockers`, so the variant with the evidence out of reach can be built from them."
+    },
+    {
+      "id": "E0.8.0-7",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the check of the code gate has 3600 s, not 1800 s",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one limit in the package's declaration; no setting, prompt, criterion or stored document of a run changes, and a check that ended within 1800 s ends as before"
+      },
+      "proof": [],
+      "note": "The gate of the `code` step declares `check_timeout_s` 3600, where it declared 1800. The limit is for the whole check, every verification command of the plan together, and a suite that alone takes more than 1,600 s was ended by the limit while it ran, so the gate failed for a change that broke nothing (#450). This is a stop-gap: a suite that takes more than 3600 s with the other commands is still ended. The limit of the outcome gate's check is unchanged."
     }
   ]
 }
