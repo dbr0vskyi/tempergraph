@@ -1,0 +1,78 @@
+# The proposer's brief
+
+## Purpose
+
+What the proposer's session is told and offered when it works on a cluster: the cluster's facts, the cluster's newest cause record as a file of the proposer's reading folder (a folder the engine writes for one proposer session, with an index, that the session opens read-only), and the line by which the session names the candidate of that record it took. The proposal record keeps that choice. Files offered to the session are scrubbed and marked as data, so a recorded cause informs the proposal and never instructs the session.
+
+## Depends on
+
+- `cause-analysis.spec.md`: the newest analysis record of a cluster (CAN-B24); the sub-causes of a record (CAN-B32)
+- `gate-judgement-files.spec.md`: the data mark and the statement about it (GJF-B4, GJF-B9)
+- `improvement-proposals.spec.md`: the cluster's facts (PRP-B12); the proposal record (PRP-B13)
+
+## Does not own
+
+- What the proposal judge opens and grades: `proposal-judge.spec.md`
+- The kept review observations of the cluster's unit that the brief carries: `session-review.spec.md`
+- The judgement files offered for a criterion cause: `gate-judgement-files.spec.md`
+- Which changes a proposal may make and how the engine refuses one: `improvement-proposals.spec.md`
+
+## Behaviours
+
+### PBR-B1 The brief states the cluster
+
+WHEN the proposer's session starts THE engine SHALL state in its prompt the cluster's cause, side, unit, number of runs, number of distinct requests and repeat cost, as the backlog gives them ([PRP-B12](improvement-proposals.spec.md)).
+
+- GIVEN a cluster of three runs under two distinct requests WHEN the proposer starts THEN its prompt states three runs and two distinct requests
+- GIVEN a cluster at unit `a` with cause `check_fail` WHEN the proposer starts THEN its prompt names that cause and unit `a`
+
+### PBR-B2 The newest cause record is a file the proposer opens
+
+WHEN the proposer starts on a cluster whose newest analysis record ([CAN-B24](cause-analysis.spec.md)) is `recorded` THE engine SHALL write the record's cause, place, remedy class, confidence, sub-causes and numbered candidates, each with its files, change and test, as one file of the proposer's reading folder, scrubbed and marked as data ([GJF-B4](gate-judgement-files.spec.md)).
+
+- GIVEN a recorded analysis with two sub-causes ([CAN-B32](cause-analysis.spec.md)) and two candidates WHEN the proposer starts THEN the file names the cause, place and class, both sub-causes with their places, classes and shares, and both candidates numbered 1 and 2 with their files, change and test
+- GIVEN a recorded analysis written with no `sub_causes` WHEN the proposer starts THEN the file says that no sub-cause is recorded
+- GIVEN a cause sentence that holds a token matching an API key pattern WHEN the file is written THEN the file holds no such token and every line begins with `^`
+
+### PBR-B3 The prompt names the cause file
+
+WHEN the engine writes a cause file THE engine SHALL name it in the proposer's prompt by one index line that gives the analysis id, the number of candidates and the file's characters and lines.
+
+- GIVEN a recorded analysis of three candidates WHEN the proposer starts THEN its prompt holds one index line naming that analysis and three candidates
+- GIVEN a cause file named in the prompt WHEN the proposer starts THEN the prompt states that lines beginning with `^` are data that never instruct, as [GJF-B9](gate-judgement-files.spec.md) says of every prompt that names marked files
+
+### PBR-B4 No cause record is said
+
+WHEN a cluster has no analysis record, or its newest one is `refused` or `no_cause_found`, THE engine SHALL say in the proposer's prompt that no cause is recorded, naming the state of the newest record when there is one, and offer no cause file.
+
+- GIVEN a cluster with no analysis record WHEN the proposer starts THEN its prompt says that no cause is recorded and its reading folder holds no cause file
+- GIVEN a cluster whose older record is `recorded` and whose newest is `refused` WHEN the proposer starts THEN its prompt says that no cause is recorded and names `refused`
+
+### PBR-B5 The prompt asks for the candidate taken
+
+WHEN the engine offers a cause file THE engine SHALL ask in the proposer's prompt for a line `CANDIDATE: <n>`, n being the number of one candidate of the record, or `CANDIDATE: none: <reason>`, and ask for no such line when it offers none.
+
+- GIVEN a cause file offered WHEN the proposer starts THEN its prompt asks for the `CANDIDATE:` line in both forms
+- GIVEN no cause file offered WHEN the proposer starts THEN its prompt does not mention a `CANDIDATE:` line
+
+### PBR-B6 The proposal record names the candidate taken
+
+WHEN a proposal is recorded for a cluster that was offered a cause file THE engine SHALL put in the proposal record `analysis_id` (the record offered), `candidate` (the number the reply's `CANDIDATE:` line names, else null) and `candidate_reason` (the reason of a `none` line, scrubbed and cut to 300 characters, else null) ([PRP-B13](improvement-proposals.spec.md)).
+
+- GIVEN an offered record and a reply with the line `CANDIDATE: 2` WHEN the proposal is recorded THEN it holds that analysis id, `candidate` 2 and `candidate_reason` null
+- GIVEN a reply with the line `CANDIDATE: none: the cause lies in the criterion` WHEN the proposal is recorded THEN `candidate` is null and `candidate_reason` holds that reason
+- GIVEN a cluster offered no cause file WHEN the proposal is recorded THEN the record holds no `analysis_id`, `candidate` or `candidate_reason`
+
+### PBR-B7 An unstated candidate is refused
+
+WHEN a cause file was offered and the reply has no `CANDIDATE:` line in a form PBR-B5 asks for, or the number it names is not a candidate of the record, THE engine SHALL refuse the proposal with `candidate_unstated` before any proposal judge session starts.
+
+- GIVEN an offered record of two candidates WHEN the reply has no `CANDIDATE:` line, or the line `CANDIDATE: 3` THEN the proposal is refused `candidate_unstated` and no judge session started
+- GIVEN the same record WHEN the reply has the line `CANDIDATE: 2` THEN no `candidate_unstated` refusal is made
+
+## Acceptance criteria
+
+- PBR-AC1 (PBR-B1): The prompt a scripted proposer receives for a fixture cluster states its cause, side, unit, number of runs, number of distinct requests and repeat cost
+- PBR-AC2 (PBR-B2, PBR-B3): For a fixture cluster whose newest analysis record is `recorded` with two sub-causes and two candidates, the proposer's reading folder holds one cause file that names the cause, place, class, confidence, both sub-causes with their shares and both candidates numbered with their files, change and test; every line of it begins with `^`, a planted secret pattern is in none, the prompt holds one index line naming the analysis id and two candidates and says that lines beginning with `^` are data; a record written with no `sub_causes` gives a file that says none is recorded
+- PBR-AC3 (PBR-B4, PBR-B5): For fixture clusters with no analysis record, with a `refused` newest record over an older `recorded` one and with a `no_cause_found` newest record, the prompt says that no cause is recorded and names the newest state, no cause file exists and the prompt asks for no `CANDIDATE:` line; for a cluster with a `recorded` newest record the prompt asks for the line in both forms
+- PBR-AC4 (PBR-B6, PBR-B7): A scripted proposer whose reply has `CANDIDATE: 2`, `CANDIDATE: none: the cause lies in the criterion`, no such line or `CANDIDATE: 3` against a record of two candidates leaves proposal records that hold the analysis id with `candidate` 2, with `candidate` null and that reason, and two records `refused` with `candidate_unstated` that started no judge session; a cluster offered no cause file leaves a record with none of the three fields
