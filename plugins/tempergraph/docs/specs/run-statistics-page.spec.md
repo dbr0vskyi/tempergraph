@@ -2,17 +2,19 @@
 
 ## Purpose
 
-The page of the project site, served at `stats/`, that shows how much supervision the project's own runs needed. For all runs and for the last 20 runs it shows five figures, each with its count and its denominator, beside a statement of what the figures are and what they leave out. It is built from the committed data file of the run statistics aggregate and from nothing else.
+The page of the project site, served at `stats/`, that shows how much supervision the project's own runs needed. For all runs and for the last 20 runs it shows five figures, each with its count and its denominator, beside a statement of what the figures are and what they leave out. It shows the same five figures for each engine version, and for each of these groups where friction falls by step and kind. It is built from the committed data file of the run statistics aggregate and from nothing else.
 
 ## Depends on
 
 - `run-statistics-aggregate.spec.md`: the groups, figures, period and source commit the page shows (RSA-B3, RSA-B8 to RSA-B14, RSA-B17)
-- `site-build.spec.md`: how a failed build ends (SBD-B7)
+- `site-build.spec.md`: how a failed build ends and a link to a fragment that matches nothing (SBD-B3, SBD-B7)
 
 ## Does not own
 
 - What each figure counts, how the groups are chosen and how the data file is written: `run-statistics-aggregate.spec.md`
 - The checks every page of the site passes and how a problem fails the build: `site-build.spec.md`
+- What a retry counter and a loop counter count: `budgets-and-failures.spec.md`
+- What the killed-command counter counts: `killed-commands.spec.md`
 
 ## Behaviours
 
@@ -165,6 +167,84 @@ WHEN any page of the site is built THE header navigation SHALL link to the page 
 - GIVEN the home page WHEN the site is built THEN its header navigation holds a link to `stats/`
 - GIVEN the statistics page WHEN the site is built THEN its own header link to `stats/` is marked as the current page
 
+### RSP-B24 Friction by step and kind for each group
+
+WHEN the page is built THE page SHALL show friction by step and kind for all runs, for the last 20 runs and for each engine version that RSA-B8 groups, each in a table of its own under a heading that names the group, with a row for each step and a column for each kind that the data file gives for the group, and no total row or column.
+
+- GIVEN a file whose groups are all runs, the last 20 runs and two engine versions WHEN the page is built THEN the page holds four tables of friction, one for each of the four groups
+- GIVEN a group whose friction holds step `a` with kind `k1` and step `b` with kind `k2` WHEN the page is built THEN its table has rows `a` and `b`, columns `k1` and `k2`, and no row or column that adds cells together
+
+### RSP-B25 A cell shows its counts
+
+WHEN the page shows a cell of friction THE page SHALL show in it the runs that had an event of its kind against the runs that reached its step, and the events of the cell on their own, each as the data file holds them for that step and kind (RSA-B13).
+
+- GIVEN a cell for which the file holds 4 runs with an event, 12 runs that reached the step and 6 events WHEN the page is built THEN the cell shows 4 of 12 runs and 6 events
+- GIVEN a group of 40 runs of which 30 reached step `a` and 15 reached step `b` WHEN the page is built THEN the cells of `a` show 30 as the runs that reached the step, the cells of `b` show 15, and none shows 40
+
+### RSP-B26 A share and a tint from 10 runs at a step
+
+WHEN 10 runs or more reached a step in a group THE page SHALL show with each cell of that step, beside its counts, the share of those runs that had an event of the cell's kind as a whole percent, and give the cell a background tint in one of a fixed set of steps that rise with that share, the same set in every table of the page.
+
+- GIVEN a step that 10 runs reached, 3 of which had an event of one kind WHEN the page is built THEN the cell of that kind shows 3 of 10 runs, 30% and a tint
+- GIVEN cells in two tables whose shares are 30%, 30% and 60% WHEN the page is built THEN the two cells of 30% have the same tint and the cell of 60% has a step no lower
+
+### RSP-B27 Counts only below 10 runs at a step
+
+WHEN fewer than 10 runs reached a step in a group THE page SHALL show each cell of that step as counts only, as RSP-B4 states for a group of fewer than 10 runs, with no percentage, no tint and no bar, however many runs the group holds.
+
+- GIVEN a step that 9 runs reached in a group of 40 runs WHEN the page is built THEN each cell of that step shows its counts and no percentage, no tint and no bar
+- GIVEN a group of 9 runs WHEN the page is built THEN every cell of its table shows counts only
+
+### RSP-B28 The five figures for each engine version
+
+WHEN the page is built THE page SHALL show the five figures of RSP-B3 for each engine version that RSA-B8 groups, each as RSP-B3 to RSP-B8 give it for a group, in one table with a row for each version, in version order, oldest first, with the numbers of a version compared as numbers.
+
+- GIVEN a file with the engine versions `1.9.0`, `1.10.0` and `1.2.0` WHEN the page is built THEN the rows of the table follow in the order `1.2.0`, `1.9.0`, `1.10.0`
+- GIVEN an engine version of 12 runs whose cost is measured on 8 of them WHEN the page is built THEN its row shows 8 against 12 and the mean and the median of cost that the file holds for it
+
+### RSP-B29 No bar and no tint for a version of fewer than 10 runs
+
+WHEN an engine version has fewer than 10 runs THE page SHALL draw no bar and no tint for any of its figures.
+
+- GIVEN a version of 6 runs of which 3 finished without an operator's stop and a version of 24 runs of which 18 did WHEN the page is built THEN the first shows 3 of 6 with no percentage, no interval, no bar and no tint, and the second shows 18 of 24 with its percentage and its interval
+- GIVEN a version of 9 runs and a version of 10 runs WHEN the page is built THEN the 9-run version has no bar and no tint, and the 10-run version's figures follow RSP-B5 and RSP-B6
+
+### RSP-B30 Kinds of friction are named in words
+
+WHEN the page names a kind of friction THE page SHALL name `retries` as retries, `command_killed` as killed commands, a kind `loops:x` as loops in x, and any other kind as the data file has it.
+
+- GIVEN the kind `command_killed` WHEN the page names it THEN it reads killed commands
+- GIVEN the kind `loops:plan` WHEN the page names it THEN it reads loops in plan
+- GIVEN a kind `k9` that the page has no words for WHEN the page names it THEN it reads `k9`
+
+### RSP-B31 A legend says what each kind counts
+
+WHEN the page shows friction by step and kind THE page SHALL state beside the tables what each kind that RSP-B30 names in words counts, and that a run with events of several kinds counts in the cell of each.
+
+- GIVEN tables whose kinds are `retries` and `loops:plan` WHEN the page is built THEN the text beside the tables says what retries count and what loops in plan count
+- GIVEN the text beside the tables WHEN it is read THEN it says that a run with events of two kinds counts in the cell of each
+
+### RSP-B32 A group's table is reached by a link
+
+WHEN the page shows friction by step and kind THE page SHALL give above the tables a list of links, one for each group, each to the heading of that group's table on the page.
+
+- GIVEN a file with two engine versions WHEN the page is built THEN the list holds a link for all runs, one for the last 20 runs and one for each version, and the fragment of each link is the id of the heading of that group's table
+- GIVEN a link of the list WHEN the build checks the site THEN it reports no fragment that matches nothing (SBD-B3)
+
+### RSP-B33 The opening section links the tables
+
+WHEN the page is built THE page SHALL link from its opening section to the section that holds the friction tables and to the section that holds the table of engine versions, each by an anchor to the heading of that section.
+
+- GIVEN the built page WHEN the links of its opening section are read THEN one names the id of the heading of the section with the friction tables and one the id of the heading of the section with the table of engine versions
+- GIVEN these links WHEN the build checks the site THEN it reports no fragment that matches nothing (SBD-B3)
+
+### RSP-B34 No version is marked better or worse
+
+WHEN the page shows the five figures of several engine versions in one table THE page SHALL mark no version as better or worse than another: no mark that sets the highest or the lowest number of a figure apart from the others, no arrow, no signed difference and none of the words better, worse, improving or unchanged.
+
+- GIVEN two data files that differ in which of two versions holds the higher number of every figure WHEN the page is built from each THEN the markup of the table of engine versions differs between the two builds in digits only
+- GIVEN versions whose figures differ WHEN the page is built THEN each row shows its own numbers and the table states no difference between rows
+
 ## Acceptance criteria
 
 - RSP-AC1 (RSP-B1): In the built page the disclaimer comes before the five figures, and the five figures before the first chart or table
@@ -190,3 +270,15 @@ WHEN any page of the site is built THE header navigation SHALL link to the page 
 - RSP-AC21 (RSP-B21): With the network made unreachable and no run store, the build writes the page with the bytes it writes when they are reachable
 - RSP-AC22 (RSP-B22): A build with no data file, with a data file of an unknown format version, or with a data file without a field the page shows, exits with status 1 and prints a message that names the file and the fault
 - RSP-AC23 (RSP-B23): In the built home page the header navigation holds a link to `stats/`, and in the built statistics page the same link is marked as the current page
+- RSP-AC24 (RSP-B24): On a fixture with the groups of all runs, the last 20 runs and two engine versions, the built page holds one table of friction under a heading for each of the four groups, with a row for each step and a column for each kind that the fixture gives for that group, and no total row or column
+- RSP-AC25 (RSP-B25): On a fixture in which two steps of one group were reached by different numbers of runs, each built cell shows the runs with an event, the runs that reached its own step and the events that the fixture holds for its step and kind
+- RSP-AC26 (RSP-B26): On a fixture with a step that 10 runs reached, the built page shows each cell of that step with its share as a whole percent and a tint, and two cells of equal share have the same tint in whatever table they stand
+- RSP-AC27 (RSP-B27): On a fixture with a step that 9 runs reached in a group of 40 runs, and on a fixture of a group of 9 runs, the built page shows each cell of such a step as counts only, with no percentage, no tint and no bar
+- RSP-AC28 (RSP-B28): On a fixture with the engine versions `1.9.0`, `1.10.0` and `1.2.0`, the built page holds one table whose rows follow in the order `1.2.0`, `1.9.0`, `1.10.0`, each row holding the five figures that RSP-B3 to RSP-B8 give for a group of its runs
+- RSP-AC29 (RSP-B29): On a fixture with an engine version of fewer than 10 runs and one of 10 runs or more, the built page shows the first version's figures as counts against its runs with no percentage, no interval, no bar and no tint, and the second version's with the percentages and intervals of RSP-B5
+- RSP-AC30 (RSP-B30): The built page names the kinds `command_killed` and `loops:plan` of a fixture as killed commands and loops in plan, and a kind of the fixture that it has no words for as the fixture has it
+- RSP-AC31 (RSP-B31): The built page states beside its friction tables what each kind that RSP-B30 names in words counts, and that a run with events of several kinds counts in the cell of each
+- RSP-AC32 (RSP-B32): In the built page the list above the friction tables holds a link for each group, and the fragment of each link is the id of the heading of that group's table
+- RSP-AC33 (RSP-B33): In the built page the opening section holds a link to the heading of the section with the friction tables and one to the heading of the section with the table of engine versions, and the build reports no fragment that matches nothing
+- RSP-AC34 (RSP-B34): Built from two fixtures that differ in which of two engine versions holds the higher number of every figure, the table of engine versions differs in digits only and states no difference between rows
+- RSP-AC35 (RSP-B22, RSP-B24, RSP-B28): A build on a fixture whose engine version group lacks a figure that the page shows for it, such as the friction of a step or the runs that finished without an operator's stop, exits with status 1 and prints a message that names the file and the missing field
