@@ -1024,7 +1024,7 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
-    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-reading, ts-dis-uncertain,
+    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain,
     ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
@@ -1045,6 +1045,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording")
     found += _spec_names(ctx, specs, "ts-dis-specname")
     found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody", "ts-dis-adrpointer")
+    found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
@@ -1225,6 +1226,101 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: s
         out += (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
     else:
         out += [_find("n_a", c, message="the step created or changed no decision record") for c in (form_id, lead_id)]
+    return out
+
+
+_LINK_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)")
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+FIX_SPECS = ("change the spec to state the decision as the replacing record gives it and to name the replacing "
+             "record by its path, and to name the replaced record no more")
+FIX_PAIR = ("add a pointer line directly under the title of each of the two records that names the other by path "
+            "(they stand beside each other), or replace one whole with the other")
+PAIR_HARM = ("two records that may disagree, each read without the other")
+
+
+def _workspace_docs(ctx: Any) -> tuple[list[str], list[str]]:
+    """(decision records, specs) of the workspace: every `.adr.md` and `.spec.md` file, with the changed ones that
+    sit in a folder the walk skips."""
+    files = _walk(ctx)
+    for p in _changed_docs(ctx):
+        if p not in files and (Path(ctx.workdir) / p).is_file():
+            files.append(p)
+    return ([p for p in files if p.endswith(".adr.md")], [p for p in files if p.endswith(".spec.md")])
+
+
+def _named_records(path: str, text: str, known: set[str], plain: bool = False) -> set[str]:
+    """The records of `known` that a document names by path: a link target or a code span, and, when `plain`, any
+    path written in a pointer line (`_pointer_targets`). The link's text is not read."""
+    out: set[str] = set()
+    for pattern in (_LINK_TARGET, _CODE_SPAN):
+        for m in pattern.finditer(text):
+            if (r := _resolve_record(path, m.group(1), known)) is not None:
+                out.add(r)
+    if plain:
+        out |= _pointer_targets(path, text, known)
+    out.discard(path)
+    return out
+
+
+def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> list[CheckFinding]:
+    """The checks over every decision record and spec of the workspace. `specs_id`: a record the run wrote that
+    replaces another record is not named by any spec, and a spec that named the replaced record on the base commit
+    names the replacing one. `pair_id` (leads): each pair of records, neither replaced by another record, in which one
+    names the other and the two do not stand beside each other. `unread_id` (leads): a record that cannot be read,
+    which is in no pair."""
+    records, specs = _workspace_docs(ctx)
+    if not records:
+        why = "the workspace holds no decision record"
+        return [_find("n_a", c, message=why) for c in (specs_id, pair_id, unread_id)]
+    known = set(records)
+    # The engine decodes with replacement, so a record that is not text shows as U+FFFD or NUL.
+    texts = {p: t for p in records if (t := _read_path(ctx, p)) is not None and "�" not in t and "\0" not in t}
+    unread = [p for p in records if p not in texts]
+    pointed = {p: _pointer_targets(p, t, known) for p, t in texts.items()}
+    replaced_by: dict[str, set[str]] = {}
+    for p, t in texts.items():
+        for target in _replaced_targets(p, t, known):
+            if target != p and not (p in pointed.get(target, set()) and target in pointed.get(p, set())):
+                replaced_by.setdefault(target, set()).add(p)
+    out: list[CheckFinding] = []
+    # the spec side
+    base = routing.own_base(ctx.git)
+    wrote = {p for p in _changed_docs(ctx) if p.endswith(".adr.md")}
+    replacements = sorted((new, old) for old, news in replaced_by.items() for new in news
+                          if new in wrote and (not base or _at_ref(ctx, base, old) is not None))
+    if not replacements:
+        out.append(_find("n_a", specs_id, message="the run wrote no decision record that replaces another record"))
+    else:
+        spec_texts = {s: _read_path(ctx, s) or "" for s in specs}
+        now = {s: _named_records(s, t, known) for s, t in spec_texts.items()}
+        before: dict[str, set[str]] = {}
+        if base:
+            for s in specs:
+                if (t := _at_ref(ctx, base, s)) is not None:
+                    before[s] = _named_records(s, t, known)
+        for new, old in replacements:
+            for s in specs:
+                if old in now[s]:
+                    why = "still names the replaced record"
+                elif old in before.get(s, set()) and new not in now[s]:
+                    why = "named the replaced record on the base and does not name the replacing one"
+                else:
+                    continue
+                out.append(_find("fail", specs_id, s, f"`{s}` {why}: `{new}` replaces `{old}`", FIX_SPECS))
+        out += [] if any(f.criterion == specs_id for f in out) else [_ok(specs_id)]
+    # the pair check
+    names = {p: _named_records(p, t, known, plain=True) for p, t in texts.items()}
+    pairs: set[tuple[str, str]] = set()
+    for a, named in names.items():
+        for b in named:
+            if b in texts and a not in replaced_by and b not in replaced_by and b != a \
+                    and not (b in pointed[a] and a in pointed[b]):
+                pairs.add((min(a, b), max(a, b)))
+    leads = [_find("maybe", pair_id, f"{a}, {b}", f"`{a}` and `{b}`: one names the other and the two do not "
+                   f"stand beside each other, so there are {PAIR_HARM}", FIX_PAIR) for a, b in sorted(pairs)]
+    out += leads or [_ok(pair_id)]
+    out += [_find("maybe", unread_id, p, f"`{p}` is not read: the check cannot read it as text, so it is in no pair",
+                  "make the record readable text") for p in unread] or [_ok(unread_id)]
     return out
 
 
