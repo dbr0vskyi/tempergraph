@@ -431,6 +431,30 @@
         "ASK-AC15"
       ],
       "note": "A step whose prompt names `{answers}`, and a gate whose judge's `references` name `answers`, now receive the answers as text in the session's prompt, one `name: value` line for each answer and, after an applied deadline, the names that took their default, in a run in place and in its own worktree. Before, they received the absolute path of the answers file, which a session confined to its workspace, and a judge that may read no folder of the state root, could never open, so a step went on with the defaults. The unit's artifact `answers` is still the path, for checks; the answers file is unchanged. Nothing the session may read widens. When the answers file is missing, cannot be read or is not the form the engine wrote, the run pauses at the unit with kind `escalation` and reason `answers_undelivered`, no step or judge session starts, the pause lists one blocker with criterion `answers`, the ask unit as place and the problem word `missing`, `unreadable` or `malformed`, and the loop makes one finding with cause `answers_undelivered` (fault, engine) that holds no answer text; `retry` reads the file again. A reader of pause reasons must accept the new word. Validation refuses a step or judge that names `answers` when more than one earlier unit outputs `answers`, or when `answers` is also a declared input or a question of an earlier ask (`ask-answers-ambiguous`). The answers text is not marked as data, not size-bounded and not scrubbed."
+    },
+    {
+      "id": "E0.11.0-19",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a judgement that grades nothing unmet no longer pauses a run because the judge set its gap flag; a judgement whose only open point is a PARTIAL blocker is retried, and `report` counts the judgements that set the flag and the pauses that followed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a script or person that waited for the pause reason `unresolved_gap` on a judgement with every criterion met now sees the run go on, and reads the flag from the `gap` and `gap_statement` fields of the `judgement` record or from `report`; an answer `proceed` at that pause is no longer needed"
+      },
+      "proof": [
+        "JDG-AC13",
+        "JDG-AC17",
+        "JDG-AC18",
+        "JDG-AC19",
+        "OBS-AC6",
+        "STD-AC17",
+        "FRC-AC7",
+        "PJG-AC9"
+      ],
+      "note": "The judge's `gap` flag decides no verdict: the grades alone do. A judgement that grades every criterion MET or not applicable now goes on, with or without the flag, and no pause follows; one whose only open point is a blocker graded PARTIAL is retried within the gate's retry budget as it is without the flag, and a retry whose budget is spent pauses with the reason `retry_budget` as before. A blocker graded UNVERIFIABLE, a judgement the engine could not read, one that timed out and one the independence guard discarded still ask a person with the reasons they had. The answer format now tells the judge to grade UNVERIFIABLE a criterion whose grade rests on something its tools cannot reach and to say in `summary` what was out of reach when it sets `gap`. A judgement that sets the flag with a `summary` keeps one scrubbed line of it, at most 300 characters, as `gap_statement` in its `judgement` record, and the stop document of a pause shows it beside the unmet criteria (`not recorded` for a record written by an earlier engine). `report` shows, for the period and for each thread with a judgement that set the flag, the judgements, those that set it, those followed by a pause at their gate counted by the pause's reason, and those followed by none; a flag followed by an approval or budget pause is counted under that reason. A re-read that marks its `gap` and fails no criterion now goes on, and so does a proposal whose second judgement does; a judge that sets `gap` while grading every criterion MET still pays for the one re-read when it marks the gap unread. A pause answered `proceed` for the reasons `unresolved_gap`, `unparsed` or `guard:<reason>` is read as `answer_overrode:gap` from the reason alone."
     }
   ]
 }
