@@ -57,7 +57,7 @@ def test_a_spec_left_naming_the_replaced_record_fails_with_the_three_paths(tmp_p
     found = _gate(tmp_path, {OLD: acc.OLD_TEXT, SPEC_A: spec}, {NEW: _replacing()})
     bad = _bad(found, "ts-dis-adrspecs")
     assert [f.status for f in bad] == ["fail"]
-    text = f"{bad[0].place} {bad[0].message}"
+    text = f"{bad[0].place} {bad[0].message} {bad[0].fix}"
     assert SPEC_A in text and OLD in text and NEW in text
 
 
@@ -68,7 +68,7 @@ def test_a_spec_that_named_the_replaced_record_on_the_base_and_not_the_new_one_f
     found = _gate(tmp_path, {OLD: acc.OLD_TEXT, SPEC_A: base_spec}, {NEW: _replacing(), SPEC_A: run_spec})
     bad = _bad(found, "ts-dis-adrspecs")
     assert [f.status for f in bad] == ["fail"]
-    text = f"{bad[0].place} {bad[0].message}"
+    text = f"{bad[0].place} {bad[0].message} {bad[0].fix}"
     assert SPEC_A in text and OLD in text and NEW in text
 
 
@@ -113,7 +113,7 @@ def test_a_record_that_replaces_two_records_is_checked_for_each(tmp_path: Path) 
                "`docs/adr/another-older-choice.adr.md` whole.")
     spec = _spec("Read `docs/adr/the-older-choice.adr.md` and `docs/adr/another-older-choice.adr.md`.")
     found = _gate(tmp_path, {OLD: acc.OLD_TEXT, OTHER: acc.OTHER_TEXT, SPEC_A: spec}, {NEW: _replacing(context)})
-    text = " ".join(f"{f.place} {f.message}" for f in _bad(found, "ts-dis-adrspecs"))
+    text = " ".join(f"{f.place} {f.message} {f.fix}" for f in _bad(found, "ts-dis-adrspecs"))
     assert OLD in text and OTHER in text and NEW in text
     assert len(_bad(found, "ts-dis-adrspecs")) == 2
 
@@ -142,6 +142,54 @@ def test_the_spec_side_finding_fails_the_gate(tmp_path: Path) -> None:
     found = _gate(tmp_path, {OLD: acc.OLD_TEXT, SPEC_A: _spec("Read `docs/adr/the-older-choice.adr.md`.")},
                   {NEW: _replacing()})
     assert any(f.criterion == "ts-dis-adrspecs" and f.status == "fail" for f in found)
+
+
+# -- the findings on long paths: the engine clips a finding's place, message and fix at 200 characters each --------
+
+LONG_FOLDER = "packages/a-folder-of-a-large-product/docs"
+LONG_OLD = f"{LONG_FOLDER}/adr/{'-'.join(['the-older-choice-of-a-long-title'] * 2)}.adr.md"
+LONG_NEW = f"{LONG_FOLDER}/adr/{'-'.join(['the-newer-choice-of-a-long-title'] * 2)}.adr.md"
+LONG_SPEC = f"{LONG_FOLDER}/specs/{'-'.join(['a-component-of-a-long-name'] * 2)}-and-its-parts.spec.md"
+
+
+def _whole(finding: Any) -> str:
+    return f"{finding.place} {finding.message} {finding.fix}"
+
+
+def test_the_long_paths_are_as_long_as_a_real_record_path() -> None:
+    # ts-dis-adrspecs, ts-dis-adrpair: the fixture of the two tests below
+    assert all(118 <= len(p) <= 125 for p in (LONG_OLD, LONG_NEW, LONG_SPEC)), [len(LONG_OLD), len(LONG_NEW), len(LONG_SPEC)]
+
+
+@pytest.mark.parametrize("base_names", [False, True])
+def test_a_spec_side_failure_keeps_the_three_paths_and_what_to_do_on_long_paths(tmp_path: Path, base_names: bool) -> None:
+    # ABH-AC12, ts-dis-adrspecs, AC 3: `_gate` runs the engine's `run_check`, which clips each field
+    naming = _spec(f"Read `{LONG_OLD}` for the reason.")
+    run_files = {LONG_NEW: _replacing(f"This replaces `{LONG_OLD}` whole.")}
+    if base_names:
+        run_files[LONG_SPEC] = _spec("The reason is stated elsewhere.")
+    found = _gate(tmp_path, {LONG_OLD: acc.OLD_TEXT, LONG_SPEC: naming}, run_files)
+    bad = _bad(found, "ts-dis-adrspecs")
+    assert [f.status for f in bad] == ["fail"]
+    assert all(len(x) <= 200 for x in (bad[0].place, bad[0].message, bad[0].fix))
+    text = _whole(bad[0])
+    assert LONG_SPEC in text and f"`{LONG_OLD}`" in text and f"`{LONG_NEW}`" in text
+    assert "is replaced" in bad[0].message and bad[0].message.endswith(("still names it", "now names neither record"))
+    assert bad[0].fix.endswith("replaces it: state its decision and name it, not the replaced record")
+
+
+def test_a_pair_lead_keeps_both_paths_the_harm_and_what_to_do_on_long_paths(tmp_path: Path) -> None:
+    # ts-dis-adrpair, AC 4: both paths whole and the harm, after the engine's clip
+    named = acc._newer(f"It builds on `{LONG_OLD}`.")
+    found = _gate(tmp_path, {LONG_OLD: acc.OLD_TEXT}, {LONG_NEW: named})
+    bad = _bad(found, "ts-dis-adrpair")
+    assert [f.status for f in bad] == ["maybe"]
+    assert all(len(x) <= 200 for x in (bad[0].place, bad[0].message, bad[0].fix))
+    text = _whole(bad[0])
+    assert LONG_OLD in text and LONG_NEW in text
+    assert "may disagree, each read without the other" in bad[0].fix
+    assert "pointer line" in bad[0].fix and bad[0].fix.endswith("replace one whole with the other")
+    assert bad[0].message.endswith("no pointer line each way")
 
 
 # -- the pair check --------------------------------------------------------------------------------------------------
@@ -265,7 +313,7 @@ def test_a_context_that_replaces_one_record_and_names_a_second_leaves_the_second
     found = _gate(tmp_path, {OLD: acc.OLD_TEXT, OTHER: acc.OTHER_TEXT, NEW: _replacing(context)}, {})
     bad = _bad(found, "ts-dis-adrpair")
     assert [f.status for f in bad] == ["maybe"]
-    text = f"{bad[0].place} {bad[0].message}"
+    text = f"{bad[0].place} {bad[0].message} {bad[0].fix}"
     assert OTHER in text and NEW in text and OLD not in text
 
 

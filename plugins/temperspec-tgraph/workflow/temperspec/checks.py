@@ -1239,11 +1239,16 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: s
 
 _LINK_TARGET = re.compile(r"\]\(\s*<?([^)\s>]+)")
 _CODE_SPAN = re.compile(r"`([^`\n]+)`")
-FIX_SPECS = ("change the spec to state the decision as the replacing record gives it and to name the replacing "
-             "record by its path, and to name the replaced record no more")
-FIX_PAIR = ("add a pointer line directly under the title of each of the two records that names the other by path "
-            "(they stand beside each other), or replace one whole with the other")
-PAIR_HARM = ("two records that may disagree, each read without the other")
+# The engine clips a finding's place, message and fix at 200 characters each, and a record's path can be over 100. So
+# each field holds one path at most, the path comes first, and the words after it are few: nothing a reader needs
+# stands behind a path where the clip would take it.
+SPECS_STILL = "is replaced and this spec still names it"
+SPECS_BASE = "is replaced: this spec named it on the base and now names neither record"
+FIX_SPECS = "replaces it: state its decision and name it, not the replaced record"
+PAIR_SAYS = "is named by this record or names it, with no pointer line each way"
+PAIR_HARM = "two records that may disagree, each read without the other"
+FIX_PAIR = (f"{PAIR_HARM}: add a pointer line under the title of each that names the other by path, or replace one "
+            "whole with the other")
 
 
 def _workspace_docs(ctx: Any) -> tuple[list[str], list[str]]:
@@ -1317,12 +1322,12 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
         for new, old in replacements:
             for s in specs:
                 if old in now[s]:
-                    why = "still names the replaced record"
+                    why = SPECS_STILL
                 elif old in before.get(s, set()) and new not in now[s]:
-                    why = "named the replaced record on the base and does not name the replacing one"
+                    why = SPECS_BASE
                 else:
                     continue
-                out.append(_find("fail", specs_id, s, f"`{s}` {why}: `{new}` replaces `{old}`", FIX_SPECS))
+                out.append(_find("fail", specs_id, s, f"`{old}` {why}", f"`{new}` {FIX_SPECS}"))
         out += [] if any(f.criterion == specs_id for f in out) else [_ok(specs_id)]
     # the pair check
     names = {p: _named_records(p, t, known, plain=True) for p, t in texts.items()}
@@ -1332,8 +1337,7 @@ def _decision_pairs(ctx: Any, specs_id: str, pair_id: str, unread_id: str) -> li
             if b in texts and a not in replaced_by and b not in replaced_by and b != a \
                     and not (b in pointed[a] and a in pointed[b]):
                 pairs.add((min(a, b), max(a, b)))
-    leads = [_find("maybe", pair_id, f"{a}, {b}", f"`{a}` and `{b}`: one names the other and the two do not "
-                   f"stand beside each other, so there are {PAIR_HARM}", FIX_PAIR) for a, b in sorted(pairs)]
+    leads = [_find("maybe", pair_id, a, f"`{b}` {PAIR_SAYS}", FIX_PAIR) for a, b in sorted(pairs)]
     out += leads or [_ok(pair_id)]
     out += [_find("maybe", unread_id, p, f"`{p}` is not read: the check cannot read it as text, so it is in no pair",
                   "make the record readable text") for p in unread] or [_ok(unread_id)]
