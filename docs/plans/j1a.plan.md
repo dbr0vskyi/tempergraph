@@ -1,7 +1,7 @@
 ---
 task: j1a
 complexity: complex
-status: in-progress
+status: planned
 specs: [plugins/tempergraph/docs/specs/calibration-case-intake.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md, plugins/tempergraph/docs/specs/run-events.spec.md, plugins/tempergraph/docs/specs/run-options.spec.md, plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md]
 ---
 
@@ -124,7 +124,7 @@ Weight: light
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
 | 6.1 | test | R12 | `plugins/tempergraph/engine/tests/test_cli.py` | ROP-AC14 | Add a test using the `cli` helper: each synopsis of ROP-B16 parses with the built CLI; a call lacking `--attempt`, `--draft`, `--fixture`, `--criterion` or `--reference` exits 2 with the state root and package byte-equal; `evals --help` names `draft`, `add` and `reach`; a refusal of any of the three exits 2. No existing test in the file pins the `evals` subparser list |  |
-| 6.2 | test | R12 | `plugins/tempergraph/engine/tests/test_eval_harvest_replay.py` | AC 1 | In `test_harvest_and_replay_in_the_cli` (line 118) keep the assertion that the text names `evals label` and add one that it names `evals draft <thread> <gate> --attempt <n>` |  |
+| 6.2 | test | R12 | `plugins/tempergraph/engine/tests/test_eval_harvest_replay.py` | AC 1 | In `test_harvest_and_replay_in_the_cli` (the text assertion at line 191) keep the assertion that the text names `evals label` and add one that it names `evals draft <thread> <gate> --attempt <n>` |  |
 | 6.3 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | In the `evals` parsers add `draft` (thread, gate, required `--attempt` int, `--json`), `add` (WORKFLOW/GATE/CASE, required `--draft` and `--fixture`, `--json`) and `reach` (WORKFLOW/GATE/CASE, required `--criterion` and `--reference`, `--json`) with help lines, and extend the `evals` help line at line 37 to name them; none takes `--caller` |  |
 | 6.4 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/cli/improve.py` | | In `cmd_evals` dispatch `draft`, `add` and `reach` to `improve/intake.py` and the reach setter of `calibration.py`, turning each refusal into a usage error (exit 2) and printing ids, paths and counts only, never text; pass the spec to the bar's lines, `cal.needed(st, spec)` at line 260; replace the text after `evals harvest` (lines 238 and 239) with one that names `tempergraph evals draft <thread> <gate> --attempt <n>` and still names `tempergraph evals label`; fix the final error text to list the verbs |  |
 | 6.5 | docs | R12 | `plugins/tempergraph/skills/evals/SKILL.md` | | Rewrite step 5 (a candidate is no label and not in the package: `evals draft` builds what the judge was given, the person or an agent rewrites it in their own words, `evals add` adds it only as a rewrite, then `evals label` by a person) and step 3 (`evals reach` declares a blocker's reference, `evals bar` names the cases lacking one); keep the rule that the skill never writes a gold label |  |
