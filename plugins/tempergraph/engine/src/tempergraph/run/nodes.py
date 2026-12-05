@@ -151,6 +151,7 @@ class RunContext:
     self_check_limit: int = 3  # CHK-B17
     self_check_defer_share: float = 0.8  # LTG-B4
     command_turn_wait_s: int = 3600  # TRN-B6
+    command_turn_short_share: float = 0.25  # TRN-B26
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -1925,6 +1926,7 @@ class EngineNodes:
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
             reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl",
             defer_share=self.ctx.self_check_defer_share,
+            short_share=self.ctx.command_turn_short_share,  # TRN-B26
             turn_wait_s=float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
             turn_thread=f"{self.ctx.spec.name}/{self.ctx.task_id}",
             turn_lock=lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id), turn_home=home_path())

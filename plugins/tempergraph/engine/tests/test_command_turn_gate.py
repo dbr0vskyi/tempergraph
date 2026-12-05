@@ -66,8 +66,8 @@ def _busy(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: An
           cmds: list[str], seed: bool = True, **kw: Any) -> tuple[Any, Any, Any, Path, RunLock]:
     _commit_naps(repo, names)
     if seed:
-        for n in (n for n in names if n != "k"):  # `k` has no record: it is no long command and is killed at its limit
-            _seed(repo, "T-1", n, 5000.0)
+        for n in names:  # `k` is recorded short (0.1 s): it starts while another run holds the turn and is killed at its limit
+            _seed(repo, "T-1", n, 0.1 if n == "k" else 5000.0)
     log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": c, "limit": kw.get("cmd_limit", 20)} for c in cmds]})
     lock = _held(tmp_path)
     spec = _flow(check, limit(20))

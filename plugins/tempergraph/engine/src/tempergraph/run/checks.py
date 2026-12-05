@@ -109,6 +109,7 @@ class CheckContext:
     runs: list[CommandRun] = field(default_factory=list)
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
     defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
+    short_share: float = 0.25  # TRN-B26: `run.command_turn_short_share`
     # TRN-B1: the machine's turn for a long command; no turn when `turn_home` or `turn_lock` is None
     turn_wait_s: float = 3600.0  # TRN-B6: `run.command_turn_wait_s`
     turn_thread: str = ""
@@ -281,11 +282,12 @@ class CheckContext:
         return None if seconds is None else (seconds,)
 
     def _long(self, cmd: ResolvedCommand, limit: float) -> bool:
-        """LTG-B8: whether the command takes the machine's turn; never when the context has no turn (TRN-B2)."""
-        if self.turn_home is None or self.turn_lock is None or self.reuse_store is None:
+        """TRN-B25: whether the command takes the machine's turn: every command the thread's records do not show short,
+        one with no record included; never when the context has no turn."""
+        if self.turn_home is None or self.turn_lock is None:
             return False
         argv = tuple(scrub(a) for a in cmd.argv)
-        return is_long(store_rows(self.reuse_store), argv, cmd.cwd, limit, self.defer_share) is not None
+        return not is_short(store_rows(self.reuse_store), argv, cmd.cwd, limit, self.short_share)
 
     def _note(self, state: str, cmd: ResolvedCommand, at_base: bool, waited: float) -> None:
         if self.turn_record is not None:
@@ -506,6 +508,17 @@ def is_long(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | N
         return None
     seconds = float(last.get("duration_s") or 0)
     return seconds if _is_killed(last) or seconds > share * limit else None
+
+
+def is_short(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | None, limit: float,
+             share: float) -> bool:
+    """TRN-B25: whether the thread's records show the command short: it has at least one run, none was killed, and the
+    longest took at most `share` times the seconds it can be given, `limit`. No record means not short."""
+    seen = [row["run"] for row in rows if _same_command(row["run"], argv, cwd)
+            and (_is_killed(row["run"]) or row["run"].get("finished", True))]
+    if not seen or any(_is_killed(r) for r in seen):
+        return False
+    return max(float(r.get("duration_s") or 0) for r in seen) <= share * limit
 
 
 def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | None, unit: str, item: str | None,

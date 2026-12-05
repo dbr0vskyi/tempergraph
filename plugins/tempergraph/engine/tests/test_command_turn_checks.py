@@ -121,10 +121,116 @@ def test_a_spent_wait_marks_the_run_and_later_long_commands_wait_no_more(
     again = ctx.run("sleep 0.3", timeout_s=100)
     assert again.turn_spent and again.not_started
     assert [c["state"] for c in calls] == ["waiting", "spent"]  # no wait, no record
-    short = ctx.run("sleep 0.1", timeout_s=100)  # no record: not long, starts
+    _record(store, ("sleep", "0.1"), 1.0)
+    short = ctx.run("sleep 0.1", timeout_s=100)  # recorded short: starts
     assert short.finished and not short.turn_spent
     assert ctx.runs[:2] == [r, again]
     assert command_run_from(r.to_json()).turn_spent
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trn_ac1_a_command_with_no_record_waits_while_another_run_holds_the_turn(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC1 (TRN-B2, TRN-B25), AC 2
+    repo, base = base_repo
+    fake = Fake(release_at=1)
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=tmp_path / "none.jsonl", holder=True, fake=fake)
+    assert held is not None
+    fake.on_release = lambda: command_turn.release(tmp_path / "home", held[1])
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.finished and not r.turn_spent
+    assert [c["state"] for c in calls] == ["waiting", "taken"]
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trn_ac1_a_context_with_no_record_store_takes_the_turn(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC1 (TRN-B25), AC 2
+    repo, base = base_repo
+    fake = Fake(release_at=1)
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=None, holder=True, fake=fake)
+    assert held is not None
+    fake.on_release = lambda: command_turn.release(tmp_path / "home", held[1])
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.finished and [c["state"] for c in calls] == ["waiting", "taken"]
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trn_ac1_a_command_recorded_at_half_and_four_fifths_of_its_limit_takes_the_turn(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC1 (TRN-B1, TRN-B25), AC 1
+    repo, base = base_repo
+    store = _long_store(tmp_path, seconds=50.0)
+    _record(store, ("sleep", "0.2"), 80.0)
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=store, holder=True, wait_s=2, fake=Fake())
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.turn_spent and [c["state"] for c in calls] == ["waiting", "spent"]
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trn_ac1_a_command_recorded_short_starts_with_no_turn_record(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC1 (TRN-B25), AC 5
+    repo, base = base_repo
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=_long_store(tmp_path, seconds=5), holder=True)
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.finished and not r.turn_spent and calls == []
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trn_ac1_a_lone_run_starts_a_command_with_no_record_at_once(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC1 (TRN-B1, TRN-B25), AC 4: a run alone waits for nobody and leaves the turn free
+    repo, base = base_repo
+    ctx, calls, _ = _ctx(repo, tmp_path, base, store=tmp_path / "none.jsonl")
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.finished and not r.turn_spent and calls == []
+    assert _turn_free(tmp_path / "home")
+    ctx.cleanup()
+
+
+def test_trn_ac10_a_preview_leaves_a_workspace_command_with_no_record_while_the_turn_is_held(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC10 (TRN-B16), AC 3
+    repo, base = base_repo
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=tmp_path / "none.jsonl", holder=True)
+    ctx.preview = True
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.left_to_gate and r.not_started and calls == []
+    assert command_counts([r.to_json()])["left_to_gate"] == 1
+    assert held is not None
+    held[0].release()
+    ctx.cleanup()
+
+
+def test_trn_ac10_a_preview_starts_a_workspace_command_when_the_turn_is_free_and_frees_it(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC10 (TRN-B16), AC 3
+    repo, base = base_repo
+    ctx, calls, _ = _ctx(repo, tmp_path, base, store=tmp_path / "none.jsonl")
+    ctx.preview = True
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.finished and not r.left_to_gate and calls == []
+    assert _turn_free(tmp_path / "home")
+    ctx.cleanup()
+
+
+def test_trn_ac10_a_preview_starts_a_command_recorded_short_while_the_turn_is_held(
+        base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # TRN-AC10 (TRN-B16, TRN-B25), AC 5
+    repo, base = base_repo
+    ctx, calls, held = _ctx(repo, tmp_path, base, store=_long_store(tmp_path, seconds=1), holder=True)
+    ctx.preview = True
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.finished and not r.left_to_gate and calls == []
     assert held is not None
     held[0].release()
     ctx.cleanup()
