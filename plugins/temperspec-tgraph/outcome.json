@@ -2060,7 +2060,7 @@
           "id": "ts-code-flagged",
           "severity": "warning",
           "verified_by": "judge",
-          "text": "Any other test that builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about, is listed in the gate's result with the test, what it bypasses and the entry point that reaches the same code, and blocks nothing (CRT-B8, CRT-B10, CRT-B12)",
+          "text": "No test that is not the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about; the flag of one that does is an unmet warning in the gate's result and blocks nothing (CRT-B8, CRT-B10, CRT-B12)",
           "check_method": "Read each lead and each named test the evidence does not mark the only proof, then the code that writes what it reads and the code of a function it replaces",
           "source": "created",
           "verifier": {
@@ -2068,21 +2068,13 @@
               "plan"
             ],
             "scale": {
-              "met": "no other test builds a shape no producer writes or replaces the function its criterion is about, or each one that does is listed with the test, what it bypasses and the entry point",
-              "partial": "a flagged test is listed without what it bypasses or without the entry point",
-              "unmet": "a test that builds a shape no producer writes or replaces the function its criterion is about is not listed",
-              "evidence": "per flag: the test, what it bypasses and the entry point",
+              "met": "no test that is not the only proof of a criterion builds a shape no producer writes or replaces the function its criterion is about",
+              "partial": "such a test was not read against the code that writes what it reads",
+              "unmet": "a test that is not the only proof of a criterion builds a shape no producer writes or replaces the function its criterion is about",
+              "evidence": "per flag: the test, what it bypasses and the entry point, in the judge's own finding",
               "seeds": [
                 "met-ts-code-realpath-hand-file",
-                "unmet-ts-code-realpath-hand-file",
-                "met-ts-code-realpath-hand-record",
-                "unmet-ts-code-realpath-hand-record",
-                "met-ts-code-realpath-stand-in-start",
-                "unmet-ts-code-realpath-stand-in-start",
-                "met-ts-code-realpath-derived-input",
-                "unmet-ts-code-realpath-derived-input",
-                "met-ts-code-realpath-invented-lines",
-                "unmet-ts-code-realpath-invented-lines"
+                "unmet-ts-code-flagged-hand-file"
               ]
             }
           },
