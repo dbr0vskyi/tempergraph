@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "session_key": "code.2.retry",
+  "kind": "retry",
+  "unit": "code",
+  "attempt": 2,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 106,
+  "peak_context": 100470,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 55333,
+  "files_reread": 10,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 21,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 9.35
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 19,
+      "failures": 2,
+      "refused": 0,
+      "duration_s": 1438.107
+    },
+    "Glob": {
+      "capability": "list",
+      "calls": 1,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.035
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 10,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.442
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 3,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.137
+    }
+  },
+  "declared_unused": [
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [
+    {
+      "first_turn": 19,
+      "last_turn": 51,
+      "minutes": 16.6,
+      "tokens": 163
+    },
+    {
+      "first_turn": 87,
+      "last_turn": 104,
+      "minutes": 31.0,
+      "tokens": 114
+    }
+  ],
+  "shell_for_files": 1,
+  "cd_before_git": 0,
+  "outside_workspace": 11,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "14724f4eea721167",
+    "22315f20fcd2b25f",
+    "28b202b206dc06fc",
+    "2bfe878b3e0ea67d",
+    "38ef954997e09d1e",
+    "5c77faf30ebbda59",
+    "78892d842539186c",
+    "7927f9b5c5084e93",
+    "833b1626eebd1447",
+    "8be577beae22f393",
+    "8edb2dcb95c76fcf",
+    "c402fb5b45e6f2c3",
+    "c66443d1b12a3ddb",
+    "cef77bf53b55efe1",
+    "d8acd003b9b8de5d",
+    "deaebd9ad1d5754c",
+    "eb238d854fa923ab"
+  ],
+  "_wrote": [
+    "1366b76cb1b60026",
+    "631f0d5c7cdfc5af",
+    "d7fcf71112b78cfd"
+  ]
+}
