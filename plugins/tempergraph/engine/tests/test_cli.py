@@ -150,7 +150,7 @@ def test_usage_refusals_exit_2(repo: Path, argv: list[str]) -> None:
 
 
 def test_calibration_case_verbs_synopses_and_refusals(
-        repo: Path, capsys: pytest.CaptureFixture[str]) -> None:  # ROP-AC14 (ROP-B16)
+        repo: Path, capsys: pytest.CaptureFixture[str]) -> None:  # ROP-AC18 (ROP-B20)
     capsys.readouterr()
     cli(repo, None, "evals", "--help")
     helped = capsys.readouterr().out

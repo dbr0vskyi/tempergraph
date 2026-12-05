@@ -338,7 +338,7 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:
-    """`evals draft|add|reach` (ROP-B16): ids, paths and counts are printed, never text."""
+    """`evals draft|add|reach` (ROP-B20): ids, paths and counts are printed, never text."""
     from pathlib import Path
 
     from tempergraph.cli.main import _emit, _root, _spec
