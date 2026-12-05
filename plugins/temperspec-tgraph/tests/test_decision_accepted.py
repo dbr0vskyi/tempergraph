@@ -433,6 +433,27 @@ def test_a_second_line_that_is_not_a_set_apart_pointer_line_still_fails(tmp_path
     assert _body_status(tmp_path, OLD, text, base) == ["fail"]
 
 
+@pytest.mark.parametrize("form", ["two blank lines around", "no blank line under the base title",
+                                  "two blank lines under the base title", "second line, extra blank lines"])
+def test_a_pointer_line_passes_whatever_blank_lines_surround_it(tmp_path: Path, form: str) -> None:
+    # ts-dis-adrpointer, ts-dis-adrbody, AC 2: a difference in blank lines carries no meaning
+    if form == "no blank line under the base title":
+        held = OLD_TEXT.replace("# The older choice\n\n", "# The older choice\n", 1)
+        text = _under_title(OLD_TEXT, POINTER)
+    elif form == "two blank lines under the base title":
+        held = OLD_TEXT.replace("# The older choice\n\n", "# The older choice\n\n\n", 1)
+        text = held.replace("# The older choice\n\n\n", f"# The older choice\n\n\n{POINTER}\n\n", 1)
+    elif form == "second line, extra blank lines":
+        held = _held()
+        text = held.replace(POINTER + "\n", POINTER + "\n\n\n" + SECOND + "\n\n", 1)
+    else:
+        held = OLD_TEXT
+        text = held.replace("# The older choice\n\n", f"# The older choice\n\n\n{POINTER}\n\n\n", 1)
+    base = _repo(tmp_path, {OLD: held})
+    assert _body_status(tmp_path, OLD, text, base) == ["pass"]
+    assert [f.status for f in _named(_run(tmp_path, OLD, base=base), "ts-dis-adrpointer")] == ["pass"]
+
+
 def test_with_no_base_commit_a_record_is_read_as_before(tmp_path: Path) -> None:
     # AC 3, ts-dis-adrform, ts-dis-adrlead
     _repo(tmp_path, {OLD: OLD_TEXT})

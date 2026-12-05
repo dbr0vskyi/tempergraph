@@ -1076,7 +1076,6 @@ def _preview_handoff(ctx: Any) -> tuple[str | None, str]:
 # in it (a run writes a sentence with a link, and the sentence goes on after the link). A heading or a table row is
 # a section or a row added to the body, not a pointer line.
 POINTER_LINE = re.compile(r"^(?![\s#|]).*[\w./-]+\.(?:spec|adr)\.md\b")
-REPLACES = re.compile(r"\b(?:replac|supersed)", re.I)
 FIX_BODY = ("restore the base copy of the record, add at most one pointer line directly under its title that names "
             "the spec or the record by path, and write a new record that replaces it for a changed decision")
 
@@ -1175,9 +1174,18 @@ def _body_edit(base: str, text: str) -> int:
     if title is None or new[:title + 1] != old[:title + 1]:
         return first
     for k in range(title + 2, len(new) - 1):
-        if not new[k - 1].strip() and POINTER_LINE.match(new[k]) and not new[k + 1].strip() \
-                and new[:k] + new[k + 2:] == old:
-            return 0
+        if not new[k - 1].strip() and POINTER_LINE.match(new[k]) and not new[k + 1].strip():
+            # blank lines at the place of the added line carry no meaning: compare what stays on each side of it
+            left, right = new[:k], new[k + 1:]
+            while left and not left[-1].strip():
+                left.pop()
+            while right and not right[0].strip():
+                right.pop(0)
+            rest = old[len(left):]
+            while rest and not rest[0].strip():
+                rest.pop(0)
+            if old[:len(left)] == left and rest == right:
+                return 0
         if new[k].strip() and not POINTER_LINE.match(new[k]):
             break  # only the head block (pointer lines set apart by blank lines) may take the added line
     return first

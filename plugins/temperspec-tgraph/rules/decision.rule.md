@@ -18,7 +18,7 @@ The sections run in the order a decision is reasoned, so the options are weighed
 
 ## Context
 
-The problem, and why it needs deciding now. A record that stands beside an accepted one names it here and carries a pointer line; a record that replaces another says `replaces` or `supersedes` followed by a link or a code span, and restates what still holds.
+The problem, and why it needs deciding now. A new record has two relations to an accepted one, and no third relation. A record stands beside an accepted one when each of the two records carries a pointer line that names the other by path. A record replaces it whole when it says `replaces` or `supersedes` followed by a link or a code span, and restates what still holds.
 
 ## Current state
 

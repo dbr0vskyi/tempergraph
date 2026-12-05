@@ -328,6 +328,9 @@ def test_the_rule_example_names_the_two_relations_in_its_context_line() -> None:
     example = rule.split("```markdown", 1)[1].split("```", 1)[0]
     context = example.split("## Context", 1)[1].split("## Current state", 1)[0]
     _said(context, "stands beside", "pointer line", "replaces", "restates")
+    # both relations, each of the two records with a pointer line that names the other, and no third relation
+    _said(context, "two relations", "each of the two", "pointer line that names the other", "no third relation",
+          "replaces it whole")
     _said(rule, "A spec states what is verified, a decision record gives the reason for it")
 
 
