@@ -118,6 +118,7 @@ def test_trn_ac6_a_check_with_no_finding_lists_check_fail_before_each_unstarted_
 def test_trn_ac6_a_killed_command_wins_over_a_spent_wait(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # TRN-AC6 (TRN-B9, KIL-B4): a result that also holds a killed command pauses with command_killed
+    # TRN-AC1 (TRN-B25): `k` is recorded short, so it starts while another run holds the turn; the long `r1` waits
     out, _, _, _, lock = _busy(repo, tmp_path, monkeypatch, passing_check, {"k": "hold", "r1": "1"},
                                ["python nap.py k", "python nap.py r1"], cmd_limit=1)
     lock.release()
