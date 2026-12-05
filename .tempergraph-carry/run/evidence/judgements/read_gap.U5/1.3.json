@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: The gap row is U5 (docs/tasks/h1.triage.md:44), which asks how the gate learns the added or edited tests and which record kinds and producers exist. The finding's `_proof` citations hold up. `checks.py:1929` reads `files = list(note.change_tests) if note is not None else [row.file]`. `checks.py:1906` builds one row per criterion pointing at `(note.change_tests or [\"\"])[0]`. But the findi…",
+      "fix": "Say the gate's test set comes from the note's `change_tests` (`_proof`, 1929) and from the changed paths and name-only diff (`_traced`, 2422-2424). Drop \"no file uses it to pick tests\". Read the durability-and-resume and run-events specs for record kinds."
+    }
+  ]
+}

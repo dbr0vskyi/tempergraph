@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Checked against U5 at docs/tasks/h1.triage.md:44. checks.py:1610-1618 quotes `def _git_lines ... The lines a read-only git command printed`. The diff commands sit at 561, 1326, 1418, 1699, 1980, 2044, 2422 and 2445. _proof at 1920-1948 matches the description. Task lines 43-45 match. judges/code.md lines 9 and 11 give changed source lines and files plus Criterion tests links, with no tes…",
+      "fix": "Cite nodes.py 1887 and 1894 (or say the note's 816 is stale), and give the research path in full."
+    }
+  ]
+}
