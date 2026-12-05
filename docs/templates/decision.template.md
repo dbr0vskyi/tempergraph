@@ -2,7 +2,7 @@
 
 ## Context
 
-The problem, and why it needs deciding now. A record that replaces another links it here.
+The problem, and why it needs deciding now. A record that stands beside an accepted one names it here and carries a pointer line; a record that replaces another says `replaces` or `supersedes` followed by a link or a code span, and restates what still holds.
 
 ## Current state
 
