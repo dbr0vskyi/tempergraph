@@ -57,6 +57,7 @@ def blocked_run(repo: Path, evidence_two: str = "missing") -> Path:
 
 
 def test_a_blocking_attempt_keeps_every_field_and_a_passing_one_nothing_gjf_ac1(repo: Path) -> None:
+    # Proves GJF-AC1
     run = blocked_run(repo, evidence_two="x" * 500)
     kept = json.loads((run / "evidence" / "judgements" / "draft" / "1.1.json").read_text())
     assert (kept["unit"], kept["visit"], kept["attempt"]) == ("draft", 1, 1) and "item" in kept
@@ -72,6 +73,7 @@ def test_a_blocking_attempt_keeps_every_field_and_a_passing_one_nothing_gjf_ac1(
 
 
 def test_the_folder_holds_one_marked_file_for_the_blocking_attempt_gjf_ac2(repo: Path) -> None:
+    # Proves GJF-AC2
     run = blocked_run(repo)
     entries = build_judgement_files(run)
     reading = run / "evidence" / "reading" / "judgements"
@@ -114,6 +116,7 @@ def test_nothing_is_written_for_a_run_that_never_blocked_gjf_ac2(tmp_path: Path)
 
 
 def test_a_planted_secret_is_in_no_file_and_every_line_is_marked_gjf_ac3(tmp_path: Path) -> None:
+    # Proves GJF-AC3
     run = tmp_path / "run"
     seed(run, "a", "1.1.json", {"schema_version": 1, "unit": "a", "item": None, "visit": 1, "attempt": 1,
                                 "blockers": [{"criterion": "c1", "evidence": f"key {SECRET} leaked\nline two",
@@ -129,6 +132,7 @@ def test_a_planted_secret_is_in_no_file_and_every_line_is_marked_gjf_ac3(tmp_pat
 
 
 def test_the_index_has_one_line_per_file_and_clipped_only_where_cut_gjf_ac4(tmp_path: Path) -> None:
+    # Proves GJF-AC4
     run = tmp_path / "run"
     row = {"criterion": "c1", "evidence": "e", "fix": "f", "status": "UNMET", "place": "p", "marks": {},
            "clipped": False}
