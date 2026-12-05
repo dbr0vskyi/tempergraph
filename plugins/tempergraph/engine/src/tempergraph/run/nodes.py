@@ -2167,7 +2167,8 @@ class EngineNodes:
             confidence=outcome.confidence,
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
-            criteria_digest=criteria_digest(g.criteria), **({"claim": claim[0]} if claim else {}),
+            criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
+            **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),

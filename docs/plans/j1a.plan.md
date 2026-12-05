@@ -1,7 +1,7 @@
 ---
 task: j1a
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/calibration-case-intake.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md, plugins/tempergraph/docs/specs/run-events.spec.md, plugins/tempergraph/docs/specs/run-options.spec.md, plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md]
 ---
 
@@ -55,8 +55,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 1.1 | test | R1 | `plugins/tempergraph/engine/tests/test_judgement_commit.py` | EVT-AC15 | New file. Run a fixture workflow with a judged gate in a git workspace on stand-in executors, once with a clean workspace and once with an uncommitted file at the judge session's start; the `judgement` record holds `head_commit` equal to the workspace's head and `dirty` false in the first run and true in the second, and a retry inside one visit records the head of its own judge session. No existing test pins the record's exact keys (the only exact `judgement` rows are recorded fixture data under `tests/fixtures/recorded/`, which no code reads by key set) |  |
-| 1.2 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` | | In `_judge_session`, write `head_commit` and `dirty` from the `before = gitmod.fingerprint(workdir)` fingerprint taken before the first judge session (`Fingerprint.head`, `Fingerprint.dirty`) as two keys of the `judgement` record written by the `self.ctx.log.write("judgement", ...)` call after the guard; the step's own `before` (line 715) and the one of `_judge_limited` stay as they are, and no other key and no model call change |  |
+| 1.1 | test | R1 | `plugins/tempergraph/engine/tests/test_judgement_commit.py` | EVT-AC15 | New file. Run a fixture workflow with a judged gate in a git workspace on stand-in executors, once with a clean workspace and once with an uncommitted file at the judge session's start; the `judgement` record holds `head_commit` equal to the workspace's head and `dirty` false in the first run and true in the second, and a retry inside one visit records the head of its own judge session. No existing test pins the record's exact keys (the only exact `judgement` rows are recorded fixture data under `tests/fixtures/recorded/`, which no code reads by key set) | ✓ 2026-12-05 |
+| 1.2 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` | | In `_judge_session`, write `head_commit` and `dirty` from the `before = gitmod.fingerprint(workdir)` fingerprint taken before the first judge session (`Fingerprint.head`, `Fingerprint.dirty`) as two keys of the `judgement` record written by the `self.ctx.log.write("judgement", ...)` call after the guard; the step's own `before` (line 715) and the one of `_judge_limited` stay as they are, and no other key and no model call change | ✓ 2026-12-05 |
 
 ### Phase 2: Harvest names criteria and lists trip backs
 
