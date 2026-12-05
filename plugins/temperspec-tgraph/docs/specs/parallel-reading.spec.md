@@ -8,6 +8,16 @@ The discovery and setup steps read before they write. When a step has two or mor
 
 - `../../../tempergraph/docs/specs/judge-and-verdict.spec.md`: check first (JDG-B1); one re-ask (JDG-B2); one re-read (JDG-B17)
 - `../../../tempergraph/docs/specs/step-values-and-template-keys.spec.md`: a value over its size is kept whole when its entry says so, and is in the run log (VAL-B11, VAL-B12)
+- `../../../tempergraph/docs/specs/map-unit.spec.md`: item budgets, pauses and the join (MAP-B10); resuming one item (MAP-B6)
+- `../../../tempergraph/docs/specs/gate-and-human.spec.md`: what a pause shows (HUM-B2, HUM-B22); the answers that settle it (HUM-B12)
+- `owner-questions.spec.md`: the one pause for the owner's questions (OWQ-B1)
+
+## Does not own
+
+- What `proceed`, `retry` and `stop` do to one item of a map: `../../../tempergraph/docs/specs/map-unit.spec.md`
+- What a pause carries and how a person answers it: `../../../tempergraph/docs/specs/gate-and-human.spec.md`
+- The owner's questions and the pause that holds them: `owner-questions.spec.md`
+- The values of the conversation setting and what each lets a run ask: `conversation.spec.md`
 
 ## Behaviours
 
@@ -78,10 +88,11 @@ WHEN a reading session is briefed THE workflow SHALL tell it to end with its fin
 
 ### PRL-B10 The writing session waits for every reading session
 
-WHEN the reading sessions of a step have started THE workflow SHALL start the step's writing session only after every one of them has ended with its findings.
+WHEN the reading sessions of a step have started THE workflow SHALL start the step's writing session only after every one of them has ended with its findings, or a person has answered `proceed` at the pause of one that spent its retry budget (PRL-B16).
 
 - GIVEN three reading sessions of which the first to start ends last WHEN they have all ended THEN the writing session starts after the last of them
 - GIVEN a reading session that ends with no findings line WHEN the other reading sessions have ended THEN that session runs again, alone, and the writing session has not started
+- GIVEN a reading session that has spent its retry budget and a pause that no person has answered WHEN the other reading sessions have ended THEN the writing session has not started
 
 ### PRL-B11 The writing session is given the findings
 
@@ -121,6 +132,29 @@ WHEN a reading session ends with a finding of more characters than its brief ask
 - GIVEN a reading session whose finding has one character more WHEN it ends THEN the finding is kept whole and the session is not retried for its size
 - GIVEN a reading session of the discovery step whose finding has 3,000 characters WHEN it ends THEN the session runs once, the brief of the writing session holds all 3,000 characters, and the run log holds one record with `gap_finding`, 3,000, 2,400 and `kept`
 
+### PRL-B16 A reading session that spends its retry budget pauses the run
+
+WHEN a reading session has spent its retry budget THE workflow SHALL pause the run for a person at that session, whatever the conversation value, the pause naming the session's subject, showing the findings that failed its last attempt and offering `proceed`, `retry` and `stop` ([MAP-B10](../../../tempergraph/docs/specs/map-unit.spec.md)).
+
+- GIVEN three reading sessions of which the second fails every attempt WHEN it has spent its retry budget THEN the run pauses, the pause names the second subject and shows the findings that failed its last attempt, and the other two sessions keep their findings and start no new session
+- GIVEN `never` and a reading session that fails every attempt WHEN it has spent its retry budget THEN the run pauses and stays paused until a person answers
+- GIVEN a reading session that fails its first attempt and passes its second WHEN the reading sessions end THEN the run does not pause for it
+
+### PRL-B17 The writing session is told which subject has no finding
+
+WHEN the writing session of a step starts and a person has answered `proceed` at the pause of a reading session none of whose attempts left a findings line THE workflow SHALL brief it with a line for that subject, led as the lines of PRL-B11 are, that says the subject has no finding and that the session reads it itself.
+
+- GIVEN reading sessions of gaps G1, G2 and G3 where no attempt of the session of G2 left a findings line and a person answered `proceed` at its pause WHEN the writing session starts THEN its brief lists the findings of G1 and G3 and holds a line led by G2 that says G2 has no finding and that the session reads it itself
+- GIVEN reading sessions of the folders `src` and `tests` where no attempt of the session of `tests` left a findings line and a person answered `proceed` at its pause WHEN the writing session of the setup step starts THEN its brief lists the finding of `src` and holds a line led by `tests` that says `tests` has no finding and that the session reads it itself
+- GIVEN reading sessions that have all ended with findings WHEN the writing session starts THEN its brief holds no line that says a subject has no finding
+
+### PRL-B18 A spent reading budget is not a question for the owner
+
+WHEN a run whose conversation value is `blocking` or `always` has a reading session that spends its retry budget THE workflow SHALL keep that pause apart from the pause for the owner's questions, which stays the one pause that [OWQ-B1](owner-questions.spec.md) states, with every question in it.
+
+- GIVEN `blocking`, a triage note with two owner decisions and a reading session that spends its retry budget WHEN a person answers `proceed` and the other reading sessions have ended THEN the run pauses a second time, once, with both owner decisions in that pause
+- GIVEN `blocking`, a triage note with no owner decision and a reading session that spends its retry budget WHEN a person answers `proceed` and the other reading sessions have ended THEN the run goes on to the writing session with no second pause
+
 ## Acceptance criteria
 
 - PRL-AC1 (PRL-B1): In a stand-in run of the full discovery step on a triage note that lists three gaps, three reading sessions run, one for each gap; with two gaps two run; a run that takes the short visit starts none; the items read from a note with one gap and uncertainty rows routed to the code, to the owner and to the plan are the gap and the row routed to the code
@@ -138,6 +172,11 @@ WHEN a reading session ends with a finding of more characters than its brief ask
 - PRL-AC13 (PRL-B13): A stand-in run of a visit with three reading sessions holds three judge sessions for them, one for each, besides the judge session of the writing session, and a reading session whose findings the judge does not accept is the only one that runs again
 - PRL-AC14 (PRL-B14): A stand-in run of the full discovery step with three reading sessions and one of the setup step with three each start one judge session for each attempt of the writing session and one for each attempt of a reading session
 - PRL-AC15 (PRL-B15): For the reading finding of each step, the size declared on the step equals the number of characters its brief states and the step declares that a finding over it is kept whole; in a stand-in run a finding of exactly that many characters and one of one character more are each kept whole with one reading session; and one of 3,000 characters passes with one reading session, is whole in the brief of the writing session, and leaves one `value_overflow` record with its key, 3,000, 2,400 and `kept`
+- PRL-AC16 (PRL-B16): In a stand-in run of the full discovery step on three gaps in which the reading session of the second gap ends with no findings line in every attempt, the run pauses when that session's retries are spent, the pause names the second gap, lists the findings that failed its last attempt and offers `proceed`, `retry` and `stop` ([HUM-B2, HUM-B22](../../../tempergraph/docs/specs/gate-and-human.spec.md)), and the other two sessions keep their findings and start no new session; a session that passes on its second attempt leaves no pause
+- PRL-AC17 (PRL-B16): The same pause holds in a stand-in run on `never`, where the run stays paused until a person answers, and in a stand-in run of the setup step in which the reading session of one of two component folders ends with no findings line in every attempt
+- PRL-AC18 (PRL-B16): In the run of PRL-AC16, an answer `retry` starts a new attempt of the second session alone, with a fresh retry budget and no session of the other two, and an answer `stop` ends the run with no writing session ([MAP-B6](../../../tempergraph/docs/specs/map-unit.spec.md), [HUM-B12](../../../tempergraph/docs/specs/gate-and-human.spec.md))
+- PRL-AC19 (PRL-B10, PRL-B17): In the run of PRL-AC16, the writing session does not start before an answer `proceed` and starts after it and after the other two sessions have ended, and its brief lists the findings of the other two gaps and holds a line led by the second gap that says it has no finding and that the session reads it itself; the same holds for a folder in a run of the setup step, and the brief of a run whose reading sessions all ended with findings holds no such line
+- PRL-AC20 (PRL-B18): In a stand-in run on `blocking` whose triage note lists two owner decisions and in which a reading session spends its retry budget, the answer `proceed` is followed by a second pause that holds both owner decisions, and in a run whose note lists no owner decision by no second pause
 
 ## Open questions
 
