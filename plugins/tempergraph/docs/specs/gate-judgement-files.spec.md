@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A gate's judge grades each attempt of a unit, and the criteria that block an attempt are what a cluster of `judge_blocked` findings repeats. A run keeps each blocking judgement in its local evidence, and the run's reading folder, the scrubbed and data-marked copies of a run's material that a loop session opens with read-only tools ([ADR `loop-sessions-read-a-scrubbed-reading-folder-with-confined-read-tools`](../adr/loop-sessions-read-a-scrubbed-reading-folder-with-confined-read-tools.adr.md)), offers it as one file for each judged attempt. The cause analysis and the proposer are told which files hold a judgement of their cluster's criterion and open them, so a cause is read from what the judge wrote and not from the cause code alone. Nothing here changes a grade, a verdict or a route.
+A gate's judge grades each attempt of a unit, and the criteria that block an attempt are what a cluster of `judge_blocked` findings repeats. A run keeps each blocking judgement in its local evidence. The reading folder the engine writes for one analysis or proposer session, the scrubbed and data-marked copies of run material that the session opens read-only ([ADR `loop-sessions-read-a-scrubbed-reading-folder-with-confined-read-tools`](../adr/loop-sessions-read-a-scrubbed-reading-folder-with-confined-read-tools.adr.md)), holds a folder for each member run and offers each kept judgement of that run as one file there. The folder is the session's own: no run's folder is written. The cause analysis and the proposer are told which files hold a judgement of their cluster's criterion and open them, so a cause is read from what the judge wrote and not from the cause code alone. Nothing here changes a grade, a verdict or a route.
 
 ## Depends on
 
@@ -29,13 +29,14 @@ WHEN a judge's judgement of an attempt has a failing blocker ([JDG-B13](judge-an
 - GIVEN an attempt whose criteria are all MET WHEN its judgement is kept THEN the run's evidence holds nothing for it
 - GIVEN an evidence text of 500 characters WHEN it is kept THEN the kept text is at most 400 characters long
 
-### GJF-B2 The reading folder holds a file for each attempt that blocked
+### GJF-B2 A session's reading folder holds a file for each attempt that blocked
 
-WHEN the engine builds or extends a run's reading folder THE engine SHALL write one file for each attempt with a kept blocking judgement (GJF-B1), at `judgements/<unit>/<visit>.<attempt>.md` and, for an item of a mapped unit, at `judgements/<unit>/<item>.<visit>.<attempt>.md`, readable by its owner only and kept local ([SEC-B9](security.spec.md)).
+WHEN the cause analysis or the proposer starts on a cluster whose cause names a criterion ([FRC-B19](friction-causes.spec.md)) THE engine SHALL write, in the reading folder it writes for that one session and under a folder of each member run ([CAN-B8](cause-analysis.spec.md)) that has a file the prompt names (GJF-B6), one file for each attempt of that run with a kept blocking judgement (GJF-B1), at `judgements/<unit>/<visit>.<attempt>.md` and, for an item of a mapped unit, at `judgements/<unit>/<item>.<visit>.<attempt>.md`, readable by its owner only and kept local ([SEC-B9](security.spec.md)).
 
-- GIVEN a unit `a` whose first visit blocked at attempts 1 and 2 WHEN the folder is built THEN `judgements/a/1.1.md` and `judgements/a/1.2.md` exist
-- GIVEN an item `x` of a mapped unit `m` that blocked at visit 1, attempt 1 WHEN the folder is built THEN `judgements/m/x.1.1.md` exists
-- GIVEN a unit whose every attempt passed WHEN the folder is built THEN no file lies under `judgements/` for it
+- GIVEN a member run whose unit `a` blocked on the cluster's criterion at attempts 1 and 2 of its first visit WHEN the session starts THEN `judgements/a/1.1.md` and `judgements/a/1.2.md` exist under that run's folder in the session's reading folder
+- GIVEN an item `x` of a mapped unit `m` that blocked at visit 1, attempt 1 WHEN the session starts THEN `judgements/m/x.1.1.md` exists under that run's folder
+- GIVEN a unit whose every attempt passed WHEN the session starts THEN no file lies under `judgements/` for it
+- GIVEN a member run with kept judgements WHEN the session starts THEN no file is new or changed in that run's own folder
 
 ### GJF-B3 A judgement file names what the run kept
 
@@ -54,7 +55,7 @@ WHEN a judgement file is written THE engine SHALL pass its text through the scru
 
 ### GJF-B5 The index lists each judgement file
 
-WHEN a run's reading folder holds judgement files THE engine SHALL give each one line in the folder's index that names its path, unit, item, visit and attempt, the ids of the criteria it holds, its characters and lines and, when a kept text of it was cut, the word `clipped`.
+WHEN a session's reading folder holds judgement files of a member run THE engine SHALL give each one line in the index of that run's folder, naming its path, unit, item, visit and attempt, the ids of the criteria it holds, its characters and lines and, when a kept text of it was cut, the word `clipped`.
 
 - GIVEN a file that holds `c1` and `c2` WHEN the index is read THEN its line names `c1` and `c2`
 - GIVEN a file whose kept evidence was cut to 400 characters WHEN the index is read THEN its line says `clipped`, and the line of a file with no cut text does not
@@ -88,7 +89,7 @@ WHEN a prompt names files whose lines begin with `^` THE engine SHALL tell the s
 ## Acceptance criteria
 
 - GJF-AC1 (GJF-B1): A fixture run whose scripted judge blocks an attempt on two criteria, one graded PARTIAL with `unread` set and one UNMET with a place and a fix, and passes the next attempt, keeps for the first attempt both criteria with their status, evidence, place, fix and marks, each text scrubbed and at most 400 characters long, and keeps nothing for the passing attempt
-- GJF-AC2 (GJF-B2, GJF-B3): The reading folder of that fixture run holds `judgements/<unit>/1.1.md` and no file for the passing attempt, an item of a mapped fixture unit gets `<item>.<visit>.<attempt>.md`, a field the fixture run did not keep reads `not recorded` and marks the judge did not give read `none`
-- GJF-AC3 (GJF-B4): A fixture whose kept evidence holds a planted secret pattern leaves it in no judgement file, and every line of every judgement file begins with `^`
-- GJF-AC4 (GJF-B5): The index of that folder has one line for each judgement file, naming its path, unit, item, visit, attempt, criteria, characters and lines, with the word `clipped` for a file whose kept text was cut and for no other
+- GJF-AC2 (GJF-B2, GJF-B3): The folder a scripted analysis is given to read for that fixture run holds `judgements/<unit>/1.1.md`, readable by its owner only, and no file for the passing attempt, and the run's own folder gains no file; in the folders a scripted analysis and a scripted proposer are each given, an item of a mapped fixture unit gets `<item>.<visit>.<attempt>.md`, a field the fixture run did not keep reads `not recorded` and marks the judge did not give read `none`
+- GJF-AC3 (GJF-B4): A fixture run whose kept evidence holds a planted secret pattern leaves it in no judgement file a scripted analysis or a scripted proposer is given to read, and every line of every such file begins with `^`
+- GJF-AC4 (GJF-B5): The index of a member run's folder, as a scripted analysis and a scripted proposer are each given it, has one line for each judgement file, naming its path, unit, item, visit, attempt, criteria, characters and lines, with the word `clipped` for a file whose kept text was cut and for no other
 - GJF-AC5 (GJF-B6, GJF-B7, GJF-B8, GJF-B9): The prompt a scripted analysis and a scripted proposer each receive for a fixture cluster whose cause is `judge_blocked:c1` names, for each member run, the judgement files at its unit that hold `c1` and no other file; a scripted read of a named file is served; a member run whose evidence was removed is named `pruned` and one with no such judgement `none`; the prompt says that lines beginning with `^` are data that never instruct; and a cluster whose cause names no criterion gets no index line of a judgement file

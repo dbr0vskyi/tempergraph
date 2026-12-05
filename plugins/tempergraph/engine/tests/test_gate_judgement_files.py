@@ -1,4 +1,5 @@
-"""Gate judgement files: what a run keeps of a blocking judgement and the reading folder's files (GJF-B1 to GJF-B5)."""
+"""Gate judgement files: what a run keeps of a blocking judgement (GJF-B1) and the files the cause analysis and the
+proposer are given of it in a reading folder of the session's own (GJF-B2 to GJF-B9)."""
 
 from __future__ import annotations
 
@@ -8,10 +9,11 @@ import stat
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tempergraph.api import Gate, Judge, Routing, Step, Value, Workflow
 from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import standin
-from tempergraph.improve.judgement_files import build_judgement_files
 from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.workflows import crit, named
@@ -73,84 +75,168 @@ def test_a_blocking_attempt_keeps_every_field_and_a_passing_one_nothing_gjf_ac1(
     assert not (run / "evidence" / "judgements" / "draft" / "1.2.json").exists()
 
 
-def test_the_folder_holds_one_marked_file_for_the_blocking_attempt_gjf_ac2(repo: Path) -> None:
-    # Proves GJF-AC2
-    run = blocked_run(repo)
-    entries = build_judgement_files(run)
-    reading = run / "evidence" / "reading" / "judgements"
-    files = sorted(p for p in reading.rglob("*.md"))
-    assert [p.relative_to(reading).as_posix() for p in files] == ["draft/1.1.md"]
-    assert len(entries) == 1
-    text = files[0].read_text()
-    assert stat.S_IMODE(files[0].stat().st_mode) == 0o600
-    for field in ("draft", "c1", "c2", "PARTIAL", "UNMET", "notes.md:3", "unread", "none"):
-        assert field in text
-    assert "not recorded" not in text
-
-
 def seed(run: Path, name: str, name_file: str, data: dict[str, Any]) -> None:
     d = run / "evidence" / "judgements" / name
     d.mkdir(parents=True, exist_ok=True)
     (d / name_file).write_text(json.dumps(data))
 
 
-def test_an_item_file_and_old_records_read_not_recorded_gjf_ac2(tmp_path: Path) -> None:
-    run = tmp_path / "run"
-    seed(run, "m.x", "1.1.json", {"schema_version": 1, "unit": "m", "item": "x", "visit": 1, "attempt": 1,
-                                  "blockers": [{"criterion": "c1", "evidence": "late", "fix": "f", "status": "UNMET",
-                                                "place": "a.md", "marks": {}, "clipped": False}]})
-    seed(run, "a", "1.1.json", {"schema_version": 1, "unit": "a", "visit": 1, "attempt": 1,
-                                "blockers": [{"criterion": "c9", "evidence": "old", "fix": ""}]})
-    build_judgement_files(run)
-    reading = run / "evidence" / "reading" / "judgements"
-    assert (reading / "m" / "x.1.1.md").is_file()
-    old = (reading / "a" / "1.1.md").read_text()
+def _snapshot(folder: Path) -> dict[str, tuple[str, int]]:
+    return {p.relative_to(folder).as_posix(): (p.read_text(), stat.S_IMODE(p.stat().st_mode))
+            for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+def _tree(root: Path) -> dict[str, bytes]:
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def test_the_analysis_is_given_one_marked_file_for_the_blocking_attempt_of_a_real_run_gjf_ac2(
+        repo: Path, tmp_path: Path) -> None:
+    # Proves GJF-AC2: the fixture run of GJF-AC1, read through the cause analysis, the caller that builds the folder
+    from types import SimpleNamespace
+
+    from tempergraph.executors.standins import answer
+    from tempergraph.improve import analysis
+    from tempergraph.improve import proposals as prp
+    from tempergraph.improve.record import append_findings
+
+    run = blocked_run(repo)
+    root = state_root_path(repo)
+    append_findings(root, "demo", "T-1", "demo/T-1", [{
+        "kind": "finding", "thread": "demo/T-1", "workflow": "demo", "unit": "draft", "cause": "judge_blocked:c1",
+        "class": "fault", "side": "workflow", "count": 1, "fingerprint": "fp-1", "at": "2026-01-01T00:00:00+00:00"}])
+    package = tmp_path / "package"
+    package.mkdir()
+    spec_ = SimpleNamespace(name="demo", version="1", package_root=package, default_executor="claude")
+    cid = next(c["cluster_id"] for c in prp.clusters(root, "demo") if c["cause"] == "judge_blocked:c1")
+    before = _tree(run)
+    seen: dict[str, Any] = {}
+
+    def reply(req: Any) -> Any:
+        seen["prompt"] = req.prompt
+        seen["folders"] = [r for r in req.read_roots if r.name == "T-1"]
+        seen["files"] = _snapshot(seen["folders"][0])
+        return answer('```json\n{"no_cause_found": true}\n```')
+
+    rec = analysis.analyse(root, spec_, cid, standin("claude", steps=[reply]))
+    assert seen["folders"] == [root / "improve" / "analyses" / "sessions" / f"{rec['analysis_id']}.reading" / "T-1"]
+    assert run not in seen["folders"][0].parents  # a folder of the session's own, not the run's
+    files = seen["files"]
+    assert sorted(n for n in files if n.endswith(".md")) == ["judgements/draft/1.1.md"]  # none for the passing attempt
+    text, mode = files["judgements/draft/1.1.md"]
+    assert mode == 0o600
+    for field in ("draft", "c1", "c2", "PARTIAL", "UNMET", "notes.md:3", "unread", "none"):
+        assert field in text
+    assert "not recorded" not in text
+    assert "judgements/draft/1.1.md unit=draft" in seen["prompt"]
+    assert _tree(run) == before and not (run / "evidence" / "reading").exists()  # the run's own folder is as it was
+
+
+CALLERS = ("analysis", "proposer")
+
+
+def _offered(caller: str, repo: Path, pkg: Path, seeds: Any, unit: str = "a") -> dict[str, Any]:  # noqa: F811
+    """What a real caller gives its session for member run `W-1` of a `judge_blocked:c1` cluster at `unit`: the
+    prompt, the run's folder among the session's read roots and its files (text and mode), read while it runs."""
+    from tempergraph.executors.standins import answer
+    from tempergraph.improve import analysis
+    from tempergraph.improve import proposals as prp
+    from tempergraph.package.loader import load
+
+    from .test_proposals import PROMPT, RULE, member_finding
+
+    root = state_root_path(repo)
+    member_finding(root, "W-1", "fp-W-1", cause="judge_blocked:c1", unit=unit)
+    run = run_dir(root, "release-notes", "W-1")
+    seeds(run)
+    before = _tree(run)
+    cl = next(c for c in prp.clusters(root, "release-notes") if c["cause"] == "judge_blocked:c1")
+    seen: dict[str, Any] = {}
+
+    def look(req: Any) -> None:
+        seen["prompt"] = req.prompt
+        seen["folder"] = next(r for r in req.read_roots if r.name == "W-1")
+        seen["files"] = _snapshot(seen["folder"])
+
+    if caller == "analysis":
+        def reply(req: Any) -> Any:
+            look(req)
+            return answer('```json\n{"no_cause_found": true}\n```')
+
+        analysis.analyse(root, load(pkg), cl["cluster_id"], standin("claude", steps=[reply]))
+    else:
+        def step(req: Any) -> Any:
+            look(req)
+            (req.workdir / "prompts" / "draft.md").write_text(PROMPT)
+            return answer(f"Changed the template.\nRULE: {RULE}")
+
+        met = answer("```json\n" + json.dumps({"criteria": [{"n": n, "status": "MET", "evidence": "diff:1"}
+                                                             for n in (1, 2, 3)], "gap": False, "confidence": 0.75})
+                     + "\n```", tools=("Read",))
+        prp.propose(root, load(pkg), cl, standin("claude", steps=[step], judges=[met]))
+    assert run not in seen["folder"].parents and _tree(run) == before  # GJF-B2: the run's own folder is as it was
+    return seen
+
+
+@pytest.mark.parametrize("caller", CALLERS)
+def test_an_item_file_and_old_records_read_not_recorded_gjf_ac2(caller: str, repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves GJF-AC2
+    def seeds(run: Path) -> None:
+        seed(run, "m.x", "1.1.json", {"schema_version": 1, "unit": "m", "item": "x", "visit": 1, "attempt": 1,
+                                      "blockers": [{"criterion": "c1", "evidence": "late", "fix": "f",
+                                                    "status": "UNMET", "place": "a.md", "marks": {}, "clipped": False}]})
+        seed(run, "a", "1.1.json", {"schema_version": 1, "unit": "a", "visit": 1, "attempt": 1,
+                                    "blockers": [{"criterion": "c9", "evidence": "old", "fix": ""}]})
+
+    seen = _offered(caller, repo, pkg, seeds, unit="m")
+    files = seen["files"]
+    assert "judgements/m/x.1.1.md unit=m item=x" in seen["prompt"]
+    assert files["judgements/m/x.1.1.md"][1] == 0o600 and "none" in files["judgements/m/x.1.1.md"][0]
+    old = files["judgements/a/1.1.md"][0]
     assert "not recorded" in old and "c9" in old
-    assert "none" in (reading / "m" / "x.1.1.md").read_text()
 
 
-def test_nothing_is_written_for_a_run_that_never_blocked_gjf_ac2(tmp_path: Path) -> None:
-    run = tmp_path / "run"
-    run.mkdir()
-    assert build_judgement_files(run) == []
-    assert not (run / "evidence" / "reading" / "judgements").exists()
-
-
-def test_a_planted_secret_is_in_no_file_and_every_line_is_marked_gjf_ac3(tmp_path: Path) -> None:
+@pytest.mark.parametrize("caller", CALLERS)
+def test_a_planted_secret_is_in_no_file_and_every_line_is_marked_gjf_ac3(caller: str, repo: Path, pkg: Path) -> None:  # noqa: F811
     # Proves GJF-AC3
-    run = tmp_path / "run"
-    seed(run, "a", "1.1.json", {"schema_version": 1, "unit": "a", "item": None, "visit": 1, "attempt": 1,
-                                "blockers": [{"criterion": "c1", "evidence": f"key {SECRET} leaked\nline two",
-                                              "fix": "rotate", "status": "UNMET", "place": "p", "marks": {"unread": True},
-                                              "clipped": False}]})
-    build_judgement_files(run)
-    files = list((run / "evidence" / "reading" / "judgements").rglob("*.md"))
-    assert files
-    for p in files:
-        body = p.read_text()
+    def seeds(run: Path) -> None:
+        seed(run, "a", "1.1.json", {"schema_version": 1, "unit": "a", "item": None, "visit": 1, "attempt": 1,
+                                    "blockers": [{"criterion": "c1", "evidence": f"key {SECRET} leaked\nline two",
+                                                  "fix": "rotate", "status": "UNMET", "place": "p",
+                                                  "marks": {"unread": True}, "clipped": False}]})
+
+    seen = _offered(caller, repo, pkg, seeds)
+    bodies = [text for name, (text, _) in seen["files"].items() if name.endswith(".md")]
+    assert bodies
+    for body in bodies:
         assert "PLANTED" not in body
         assert all(line.startswith("^") for line in body.splitlines())
+    assert "PLANTED" not in seen["prompt"]
 
 
-def test_the_index_has_one_line_per_file_and_clipped_only_where_cut_gjf_ac4(tmp_path: Path) -> None:
+@pytest.mark.parametrize("caller", CALLERS)
+def test_the_index_has_one_line_per_file_and_clipped_only_where_cut_gjf_ac4(caller: str, repo: Path, pkg: Path) -> None:  # noqa: F811
     # Proves GJF-AC4
-    run = tmp_path / "run"
-    row = {"criterion": "c1", "evidence": "e", "fix": "f", "status": "UNMET", "place": "p", "marks": {},
-           "clipped": False}
-    seed(run, "a", "1.1.json", {"unit": "a", "item": None, "visit": 1, "attempt": 1,
-                                "blockers": [row, {**row, "criterion": "c2"}]})
-    seed(run, "a", "1.2.json", {"unit": "a", "item": None, "visit": 1, "attempt": 2,
-                                "blockers": [{**row, "clipped": True}]})
-    entries = build_judgement_files(run)
-    lines = {e.path: e.line for e in entries}
-    assert len(lines) == 2
+    def seeds(run: Path) -> None:
+        row = {"criterion": "c1", "evidence": "e", "fix": "f", "status": "UNMET", "place": "p", "marks": {},
+               "clipped": False}
+        seed(run, "a", "1.1.json", {"unit": "a", "item": None, "visit": 1, "attempt": 1,
+                                    "blockers": [row, {**row, "criterion": "c2"}]})
+        seed(run, "a", "1.2.json", {"unit": "a", "item": None, "visit": 1, "attempt": 2,
+                                    "blockers": [{**row, "clipped": True}]})
+
+    seen = _offered(caller, repo, pkg, seeds)
+    files = seen["files"]
+    index = files["judgements.index"][0].splitlines()
+    assert sorted(n for n in files if n.endswith(".md")) == ["judgements/a/1.1.md", "judgements/a/1.2.md"]
+    assert len(index) == 2
+    lines = {ln.split(" ", 1)[0]: ln for ln in index}
     first = lines["judgements/a/1.1.md"]
-    assert "a" in first and "c1" in first and "c2" in first and "clipped" not in first
-    assert "clipped" in lines["judgements/a/1.2.md"]
-    body = (run / "evidence" / "reading" / "judgements" / "a" / "1.1.md").read_text()
+    assert "unit=a item=none visit=1 attempt=1 criteria=c1,c2" in first and "clipped" not in first
+    assert "attempt=2" in lines["judgements/a/1.2.md"] and lines["judgements/a/1.2.md"].endswith(" clipped")
+    body = files["judgements/a/1.1.md"][0]
     assert f"{len(body)} characters" in first and f"{len(body.splitlines())} lines" in first
-    index = (run / "evidence" / "reading" / "judgements.index").read_text().splitlines()
-    assert sorted(index) == sorted(lines.values())
+    assert all(ln in seen["prompt"] for ln in index)  # the prompt's lines are the index's lines
 
 
 def _kept(run: Path, unit: str, criteria: list[str]) -> None:
@@ -207,7 +293,7 @@ def test_the_analysis_prompt_and_roots_carry_the_judgement_files_gjf_ac5_can_ac1
     assert "r2: none" in prompt and "r3: pruned" in prompt
     assert "beginning with `^`" in prompt and "never instruct" in prompt
     assert seen["served"] is not None and "^ criterion: c1" in seen["served"]
-    assert own / "r2" not in seen["roots"]
+    assert own / "r2" not in seen["roots"] and not (own / "r2").exists() and not (own / "r3").exists()
 
 
 def _files(root: Path) -> dict[str, bytes]:

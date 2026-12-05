@@ -1,8 +1,9 @@
-"""A run's gate judgements as scrubbed, data-marked files of its reading folder (GJF-B2 to GJF-B5).
+"""A run's gate judgements as scrubbed, data-marked files of a session's reading folder (GJF-B2 to GJF-B5).
 
 The run keeps each blocking judgement under `evidence/judgements/<unit>[.<item>]/<visit>.<attempt>.json`
-(GJF-B1); this module writes one file for each of them under `evidence/reading/judgements/` and the folder's
-index, one line for each file.
+(GJF-B1). For one analysis or proposer session this module copies them, one file for each, with an index of one
+line for each file, into a folder of that session's own: `<session's folder>/<run>/judgements/`. No run's own
+folder is written.
 """
 
 from __future__ import annotations
@@ -23,7 +24,8 @@ INDEX_NAME = "judgements.index"
 
 @dataclass(frozen=True)
 class IndexEntry:
-    """One judgement file and its index line (GJF-B5); `path` is relative to the run's reading folder."""
+    """One judgement file and its index line (GJF-B5); `path` is relative to the run's folder in the session's
+    reading folder."""
 
     path: str
     unit: str
@@ -98,18 +100,17 @@ def cluster_judgements(root: Path, workflow: str, cluster: Any, runs: list[str],
         lines += [f"- {name}: {e.line}" for e in hits]
         lines.append(f"- {name} folder: {reading}")
     section = (f"\n## Judgement files\nThe gate's judgements of criterion `{criterion}` at unit `{unit}`, one file for "
-               "each blocking attempt, under each run's reading folder (paths are relative to it). You may open "
+               "each blocking attempt, under the folder named for each run (paths are relative to it). You may open "
                f"them. {DATA_STATEMENT}\n" + "\n".join(lines) + "\n")
     return section, tuple(folders)
 
 
-def build_judgement_files(run: Path, reading: Path | None = None) -> list[IndexEntry]:
-    """Write the judgement files and the index of one run into its reading folder (or into `reading`, a folder
-    of the caller's own); return the entries in path order."""
+def build_judgement_files(run: Path, reading: Path) -> list[IndexEntry]:
+    """Write the judgement files and the index of one run into `reading`, the run's folder in a session's reading
+    folder (GJF-B2, GJF-B5); return the entries in path order. Nothing is written in `run`."""
     source = run / "evidence" / "judgements"
     if not source.is_dir():
         return []
-    reading = reading if reading is not None else run / "evidence" / "reading"
     entries: list[IndexEntry] = []
     for path in sorted(source.glob("*/*.json")):
         try:
