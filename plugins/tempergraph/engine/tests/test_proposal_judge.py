@@ -232,17 +232,19 @@ def test_pjg_ac7_a_failing_criterion_beside_an_unread_one_starts_no_second_sessi
     assert rec["spend"]["sessions"] == 2
 
 
-@pytest.mark.parametrize("second", [
-    block([("MET", False, ""), ("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=True, summary="open it"),
-    block([("MET", False, ""), ("MET", False, ""), ("PARTIAL", True, "open prompts/draft.md")]),
+@pytest.mark.parametrize("second, state, refusal", [
+    (block([("MET", False, ""), ("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=True,
+           summary="open it"), "drafted", None),
+    (block([("MET", False, ""), ("MET", False, ""), ("PARTIAL", True, "open prompts/draft.md")]),
+     "refused", "judge_not_met"),
 ], ids=["gap", "unread"])
 def test_pjg_ac9_a_second_answer_that_is_unread_starts_no_third_session(
-        repo: Path, world: Path, second: str) -> None:
-    # PJG-AC9 (PJG-B7), task AC 2, AC 4
+        repo: Path, world: Path, second: str, state: str, refusal: str | None) -> None:
+    # PJG-AC9 (PJG-B7), task AC 1: the verdict of the second answer comes from its grades alone
     ex = proposer([answer(UNREAD), answer(second)])
     rec = judged(repo, world, ex)
     assert [c.request.kind for c in ex.calls] == ["step", "judge", "judge_reread"]
-    assert rec["state"] == "refused" and rec["refusal"] == "judge_not_met"
+    assert rec["state"] == state and rec["refusal"] == refusal
 
 
 def test_pjg_ac8_a_second_answer_with_no_judgement_block_escalates(repo: Path, world: Path) -> None:
