@@ -389,7 +389,7 @@
       "audience": "operator",
       "kind": "added",
       "breaking": false,
-      "surface": "setting",
+      "surface": "cli",
       "subject": "a gate's check time limit can be set for every gate that runs commands, the outcome gate included, and the pause for a command ended at its limit shows how long it was given and ran",
       "detect": [],
       "migrate": {
