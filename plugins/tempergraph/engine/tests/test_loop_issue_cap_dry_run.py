@@ -58,6 +58,18 @@ def test_icap_ac11_no_cap_marks_nothing_capped(tmp_path: Path) -> None:  # ICAP-
     assert not host.issues and not Outbox.at(tmp_path).path.exists()
 
 
+def test_icap_ac19_a_dry_run_under_no_cap_says_none_on_each_create(tmp_path: Path) -> None:  # ICAP-AC19; AC 3
+    res = dry(causes(5), Recorder(), tmp_path, None)
+    assert [r["op"] for r in res] == ["would_file"] * 5
+    assert all(r["issue_cap"] == "none" and "capped" not in r for r in res)  # the word, never a number
+    for name, rec in (("closed", Recorder(fail_closed=2)), ("open", Recorder(fail_search=2))):
+        res = dry(causes(2), rec, tmp_path / name, None)
+        assert all(r["issue_cap"] == "none" for r in res)
+    for cap in (0, 2, 3):  # a set cap shows as it did: no `issue_cap` on a `would_file`
+        res = dry(causes(3), Recorder(), tmp_path / f"cap{cap}", cap)
+        assert all("issue_cap" not in r for r in res), cap
+
+
 def test_icap_ac11_creates_over_the_cap_show_capped_and_nothing_is_written(tmp_path: Path) -> None:  # ICAP-AC11; AC 9
     host = Recorder()
     res = dry(causes(5), host, tmp_path, 2)

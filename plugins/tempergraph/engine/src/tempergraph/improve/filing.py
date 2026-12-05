@@ -1180,7 +1180,7 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
     """PBD-B9, ICAP-B11, LFS-B8 to LFS-B10: the records of a dry run for a decision that is not a stop. A comment
     is a `would_comment` record for each finding, or one `would_bind` record for a pre-bind; a create is a
     `would_file` record for each finding, with `capped` `true` when the cap would keep it (and the note
-    `count_unreadable` when the count cannot be read); a muted cause is a `would_file` with `muted` `true` and no draft. With `drafts`
+    `count_unreadable` when the count cannot be read, ICAP-B19: with no cap each carries `issue_cap` `none`); a muted cause is a `would_file` with `muted` `true` and no draft. With `drafts`
     each write has a draft made from the payload a filing sends, and its records hold `draft`, the path, or
     `draft_failed` `true` when the draft could not be written."""
     def named(draft: dict[str, Any]) -> dict[str, Any]:
@@ -1208,7 +1208,10 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
                  "fingerprint": str(x.candidate.finding.get("fingerprint")), "reason": x.reason, **where} for x in ds]
     note = v.note
     capped = False  # ICAP-B15: with no cap nothing is capped and no count is read
-    if issue_cap is not None:
+    if issue_cap is None:
+        extra_cap: dict[str, Any] = {"issue_cap": "none"}  # ICAP-B19: no cap is the word, never a number
+    else:
+        extra_cap = {}
         today = _today(host, repo, listed, now, counts)  # ICAP-B11: the group is one create, counted once
         capped = today is None or today >= issue_cap
         if today is None:
@@ -1216,7 +1219,7 @@ def _dry_records(v: _Verdict, host: CodeHost, repo: str, key: str, ds: Sequence[
         elif not capped:
             counts[repo] = today + 1
     where = named({"op": "create", "repo": repo, "title": p["title"], "labels": p["labels"], "body": p["body"]})
-    return would_file({**({"capped": True} if capped else {}), **where}, note)
+    return would_file({**({"capped": True} if capped else {}), **extra_cap, **where}, note)
 
 
 def file(decisions: Sequence[Decision], host: CodeHost, outbox: Outbox, *, dry_run: bool = False,

@@ -119,3 +119,43 @@ def test_icap_ac16_improvement_is_a_known_manifest_field(tmp_path: Path) -> None
 
     assert "manifest-field-unknown" not in codes({"improvement": {"issue_cap": 2}})
     assert "manifest-field-unknown" in codes({"improvement": {"issue_cap": 2}, "other": 1})
+
+
+def test_icap_ac20_a_declared_cap_that_is_not_a_whole_number_from_0_to_50_is_reported(tmp_path: Path) -> None:
+    # ICAP-AC20, ICAP-B16, AC 2: the value declares nothing, and the loader says so as a warning
+    (tmp_path / ".claude-plugin").mkdir()
+    (tmp_path / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": "demo-tgraph", "version": "1"}))
+    base = {"schema_version": 1, "name": "demo", "entry": "m:f", "workflow_api": 0}
+
+    def found(extra: dict[str, Any]) -> list[Any]:
+        (tmp_path / "tempergraph.json").write_text(json.dumps({**base, **extra}))
+        got = read_manifests(tmp_path)
+        assert isinstance(got, list)
+        return [f for f in got if f.code == "manifest-field-invalid"]
+
+    for ok in (0, 2, 50):
+        assert found({"improvement": {"issue_cap": ok}}) == [], ok
+    assert found({}) == []  # no declaration is not an invalid one
+    assert found({"improvement": {}}) == []
+    for bad in (51, 100, -1, True, "2", 1.5, None):
+        (f,) = found({"improvement": {"issue_cap": bad}})
+        assert f.severity == "warning" and "improvement.issue_cap" in f.message and "no cap" in f.message, bad
+    (f,) = found({"improvement": 3})
+    assert f.severity == "warning" and "improvement" in f.message
+
+
+def test_icap_ac20_validation_of_a_loadable_package_lists_the_invalid_cap(tmp_path: Path) -> None:
+    # ICAP-AC20, ICAP-B20, AC 2: a package that loads cleanly still has the warning in its validation findings
+    from tempergraph.package.loader import load_package, package_findings
+
+    from .fixtures.packages import minimal_package
+
+    root = minimal_package(tmp_path, "demo-pkg")
+    manifest = json.loads((root / "tempergraph.json").read_text())
+
+    def codes(improvement: Any) -> list[str]:
+        (root / "tempergraph.json").write_text(json.dumps({**manifest, "improvement": improvement}))
+        return [f.code for f in package_findings(load_package(root).spec)]
+
+    assert "manifest-field-invalid" not in codes({"issue_cap": 2})
+    assert "manifest-field-invalid" in codes({"issue_cap": 100})

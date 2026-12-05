@@ -165,6 +165,28 @@ WHEN two filings send findings of one cause key ([ISS-B7](loop-issues.spec.md)) 
 - GIVEN no cap and the same two filings WHEN both end THEN the code host holds one new issue for the cause and one comment on it
 - GIVEN no cap and two overlapping filings of two causes WHEN both end THEN the code host holds one new issue for each cause and no comment
 
+### ICAP-B18 `config show` says no cap in a word
+
+WHEN `config show` ([RST-B31](run-settings-and-overrides.spec.md)) runs and no layer sets `run.loop_issue_cap` THE engine SHALL add to the document the member `loop_issue_cap` with the word `none`, beside the rows ([RST-B9](run-settings-and-overrides.spec.md)), so that no cap cannot be read as a number or as a key it does not show.
+
+- GIVEN no flag, profile, settings file or package declaration sets the key WHEN `config show` runs THEN the document holds `loop_issue_cap` `none` and no row for the key
+- GIVEN a settings file that sets the key to 0 WHEN `config show` runs THEN the document holds the row with 0 and no `loop_issue_cap` member
+- GIVEN no layer sets the key and `--key run.attempt_cap` WHEN `config show` runs THEN the document holds no `loop_issue_cap` member
+
+### ICAP-B19 A dry run says no cap in a word
+
+WHEN the loop runs dry ([SIL-B6](self-improvement.spec.md)) and no cap is in force THE loop SHALL give each create it shows as `would_file` the member `issue_cap` with the word `none`, and give none to a `would_file` under a cap.
+
+- GIVEN a dry run, no cap and three causes that would each open an issue WHEN the loop child ends THEN each of the three `would_file` records holds `issue_cap` `none` and none holds `capped`
+- GIVEN a dry run and a cap of 0 WHEN the loop child ends THEN each `would_file` holds `capped` `true` and no `issue_cap`
+
+### ICAP-B20 A cap that a package cannot declare is reported
+
+WHEN a package's `tempergraph.json` holds an `improvement.issue_cap` that is not a whole number from 0 to 50, or an `improvement` that is not an object, THE engine SHALL report a warning, `manifest-field-invalid`, that names the field and says the package declares no cap, in the findings of the package's validation and of its manifest read.
+
+- GIVEN a package that declares `improvement.issue_cap` 100 WHEN the package is validated THEN the findings hold the warning and the package's workflow has no cap from it
+- GIVEN a package that declares `improvement.issue_cap` 0 WHEN the package is validated THEN the findings hold no such warning
+
 ## Acceptance criteria
 
 - ICAP-AC1 (ICAP-B1): On a fixture workflow, `run.loop_issue_cap` has no row in `config show` and no cap in force when no flag, profile, settings file or package declaration sets it, has a row of 0 with the layer of the file's entry when a settings file sets it to 0 and a row of 7 from `flag` for `--set run.loop_issue_cap=7`, and is refused at 51 as `setting_value` in the same words by `run --check`, `run` and `resume` before any file is created under the state root, while 50 is accepted
@@ -184,3 +206,6 @@ WHEN two filings send findings of one cause key ([ISS-B7](loop-issues.spec.md)) 
 - ICAP-AC15 (ICAP-B15): Against a fake code host, a filing under no cap opens an issue for each of six causes that would each open one, sends before them the creates that a cap kept at an earlier filing, the oldest queue time first, leaves no `capped` result and no outbox entry marked `capped`, and sends a create when a read of the repository's issues fails twice and when another filing keeps the repository's lock past its wait
 - ICAP-AC16 (ICAP-B16, ICAP-B3): For a fixture package that declares `improvement.issue_cap` 2, `config show` prints the key with the layer `package`, a final exit with no other layer files under a cap of 2, a flag, a profile, an `overrides` entry and a `defaults` entry of a settings file each win over it and show it as shadowed, and a package that declares 0 sends no create and keeps each in the outbox
 - ICAP-AC17 (ICAP-B17): Against a memory code host, two overlapping filings of one cause, the second begun before the first has ended, leave one new issue and one comment on it under a cap and under no cap, and two overlapping filings of two causes leave one new issue for each and no comment
+- ICAP-AC18 (ICAP-B18): On a fixture workflow, `config show` holds `loop_issue_cap` `none` and no row for the key when no layer sets it, also when `--key` names the key, holds neither the member nor a missing row when a settings file sets 0 or a flag sets 7, and holds no member when `--key` leaves the key out
+- ICAP-AC19 (ICAP-B19): Against a memory code host, a dry run under no cap gives each `would_file` the member `issue_cap` `none` and no `capped`, also when a read of the repository's issues fails twice, and a dry run under a cap of 0, 2 or 3 gives no `would_file` an `issue_cap`
+- ICAP-AC20 (ICAP-B20): For a fixture package that declares `improvement.issue_cap` 51, 100, -1, `true`, `"2"`, 1.5 or null, or an `improvement` that is not an object, the manifest read and the package's validation each hold a `manifest-field-invalid` warning, and for 0, 2 or 50, or no declaration, neither does

@@ -48,6 +48,23 @@ def test_icap_ac1_config_show_prints_the_value_and_its_layer(repo: Path) -> None
     assert row["value"] == 7 and row["layer"] == "flag"
 
 
+def test_icap_ac18_config_show_says_none_when_no_layer_sets_the_cap(repo: Path) -> None:  # ICAP-AC18, AC 3
+    code, shown, _ = cli(repo, None, "config", "show", "demo")
+    assert code == 0 and shown["loop_issue_cap"] == "none"  # the word, not a number and not a missing row
+    assert not any(r["key"] == KEY for r in shown["rows"])  # the rows stay those of `settings_resolved` (RST-B9)
+    code, shown, _ = cli(repo, None, "config", "show", "demo", "--key", KEY)
+    assert shown["loop_issue_cap"] == "none" and shown["rows"] == []
+    code, shown, _ = cli(repo, None, "config", "show", "demo", "--key", "run.attempt_cap")
+    assert "loop_issue_cap" not in shown  # a filter that leaves the key out leaves the word out
+    for argv in (("--set", f"{KEY}=7"), ("--set", f"{KEY}=0")):  # a set cap, 0 included, has its row and no word
+        code, shown, _ = cli(repo, None, "config", "show", "demo", *argv)
+        assert code == 0 and "loop_issue_cap" not in shown
+        assert any(r["key"] == KEY for r in shown["rows"])
+    write_setting(repo, loop_issue_cap=0)
+    code, shown, _ = cli(repo, None, "config", "show", "demo")
+    assert "loop_issue_cap" not in shown and next(r for r in shown["rows"] if r["key"] == KEY)["value"] == 0
+
+
 def test_icap_ac1_a_bad_value_is_refused_in_the_same_words_before_any_file(repo: Path) -> None:  # ICAP-AC1
     code, _, _ = cli(repo, standin_paused(), "run", "demo", "notes", "--task-id", "C-1")
     assert code == 3
