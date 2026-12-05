@@ -98,8 +98,10 @@ def test_every_named_seed_has_a_case() -> None:
     for gate, c in rows:
         for seed in ((c.get("verifier") or {}).get("scale") or {}).get("seeds") or []:
             case = json.loads((ROOT / "evals" / "calibration" / gate / seed / "case.json").read_text())
-            assert case["seed"]["criterion_id"] == c["id"]
-            assert case["seed"]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
+            block = case["seed"] if isinstance(case["seed"], list) else [case["seed"]]  # one entry or a list
+            mine = [e for e in block if e["criterion_id"] == c["id"]]
+            assert mine, (gate, seed, c["id"])
+            assert mine[0]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
 
 
 # -- the rule files say what the format module reads ----------------------------------------------------
