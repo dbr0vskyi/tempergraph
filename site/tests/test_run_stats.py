@@ -49,6 +49,7 @@ def make_row(
         "segment": segment,
         "engine_version": "e1",
         "workflow_version": "w1",
+        "started_at": "2026-01-01T09:00:00.000Z",
         "ended_at": "2026-01-01T10:00:00.000Z",
         "exit_code": 0,
         "reason": "pushed",
@@ -119,7 +120,7 @@ def test_prr_ac3_copies_with_different_end_time_are_refused(tmp_path: Path) -> N
     loaded = rs.load(write_rows(tmp_path / "r.jsonl", [a, b]))
     assert len(loaded.problems) == 1
     problem = loaded.problems[0]
-    assert "m1/wf/t1/0" in problem
+    assert "line 2" in problem
     assert "ended_at" in problem
 
 
@@ -135,7 +136,7 @@ def test_prr_ac3_same_thread_and_segment_on_two_machines_count_two(tmp_path: Pat
 def test_prr_ac4_schema_version_2_is_refused(tmp_path: Path) -> None:
     loaded = rs.load(write_rows(tmp_path / "r.jsonl", [make_row(schema_version=2)]))
     assert len(loaded.problems) == 1
-    assert "m1/wf/t1/0" in loaded.problems[0]
+    assert "line 1" in loaded.problems[0]
     assert "schema_version" in loaded.problems[0]
 
 
@@ -146,6 +147,7 @@ def test_prr_ac4_schema_version_2_is_refused(tmp_path: Path) -> None:
     ("over", "fact"),
     [
         ({"ended_at": MISSING}, "ended_at"),
+        ({"started_at": MISSING}, "started_at"),
         ({"thread_id": None}, "thread_id"),
         ({"exit_code": 4, "reason": MISSING}, "reason"),
         ({"engine_version": None}, "engine_version"),
@@ -185,7 +187,7 @@ def test_prr_ac6_step_of_81_characters_is_refused(tmp_path: Path) -> None:
     row = make_row(by_unit={"s" * 81: {}})
     loaded = rs.load(write_rows(tmp_path / "r.jsonl", [row]))
     assert len(loaded.problems) == 1
-    assert "m1/wf/t1/0" in loaded.problems[0]
+    assert "line 1" in loaded.problems[0]
     assert "step" in loaded.problems[0]
 
 
@@ -229,9 +231,27 @@ def test_prr_ac7_ac3_two_refused_rows_are_both_reported(
     out = tmp_path / "out" / "stats.json"
     assert rs.main([str(src), "--out", str(out)]) == 2
     err = capsys.readouterr().err
-    assert "m1/wf/a/0" in err and "ended_at" in err
-    assert "m1/wf/b/0" in err and "engine_version" in err
+    assert "line 1" in err and "ended_at" in err
+    assert "line 2" in err and "engine_version" in err
     assert not out.exists()
+
+
+def test_refusal_message_holds_no_text_of_the_row(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    secret = "SECRET-thread/../../etc"
+    rows = [
+        make_row("SECRET-machine", secret, 4, ended_at=MISSING),
+        make_row("m1", "wf/ok", 0, schema_version=7),
+        make_row("m1", "wf/dup", 0),
+        make_row("m1", "wf/dup", 0, ended_at="2026-01-01T11:00:00.000Z"),
+        make_row("m1", "wf/step", 0, by_unit={"SECRET-step" + "x" * 80: {}}),
+    ]
+    src = write_rows(tmp_path / "r.jsonl", rows)
+    assert rs.main([str(src), "--out", str(tmp_path / "o.json")]) == 2
+    err = capsys.readouterr().err
+    assert "SECRET" not in err and "m1" not in err and "wf/" not in err
+    assert "line 1" in err and "line 2" in err and "line 4" in err and "line 5" in err
 
 
 def test_prr_ac7_ac3_row_without_thread_id_and_non_object_line_are_reported_by_line(
@@ -390,7 +410,7 @@ def test_rsa_ac3_ac2_runs_and_first_segment_versions(tmp_path: Path) -> None:
     assert sorted(groups["engine_versions"]) == ["e1", "e2"]
     assert sum(g["runs"] for g in groups["engine_versions"].values()) == groups["all_runs"]["runs"]
     # R1's answers, friction and cost are in e1 and in no figure of e2
-    assert figure(groups["engine_versions"]["e2"]["answers"]["total"]) == (1, 1)
+    assert groups["engine_versions"]["e2"]["answers"]["answers_total"] == 1
     assert groups["engine_versions"]["e2"]["friction"] == {}
 
 
@@ -413,7 +433,7 @@ def test_rsa_ac4_ac2_largest_counter_and_summed_running_time(tmp_path: Path) -> 
         make_row(segment=1, ended_at=at(11), budgets=[counter("a", "retries", 3)], wall_s=20.0),
     ]
     group = build_doc(tmp_path, rows)["groups"]["all_runs"]
-    assert group["friction"]["a"]["retries"] == {"count": 3, "denominator": 1}
+    assert group["friction"]["a"]["retries"] == {"runs": 1, "denominator": 1, "events": 3}
     assert group["running_time_s"]["mean"] == 30.0
     assert group["running_time_s"]["median"] == 30.0
 
@@ -424,11 +444,11 @@ def test_rsa_ac4_ac2_counter_a_later_row_does_not_give_keeps_its_value(tmp_path:
         make_row(segment=1, ended_at=at(11)),
     ]
     group = build_doc(tmp_path, rows)["groups"]["all_runs"]
-    assert group["friction"]["a"]["retries"] == {"count": 2, "denominator": 1}
+    assert group["friction"]["a"]["retries"] == {"runs": 1, "denominator": 1, "events": 2}
 
 
 def window_rows(count: int) -> list[dict[str, Any]]:
-    return [make_row("m1", f"wf/r{n:02d}", 0, ended_at=day(n)) for n in range(1, count + 1)]
+    return [make_row("m1", f"wf/r{n:02d}", 0, started_at=day(n), ended_at=day(n)) for n in range(1, count + 1)]
 
 
 # RSA-AC5 (and AC 2): the last-20 window is ordered by the end of each run's first segment
@@ -447,8 +467,8 @@ def test_rsa_ac5_ac2_window_of_12_runs_holds_all_12(tmp_path: Path) -> None:
 def test_rsa_ac5_ac2_a_run_keeps_the_place_of_its_first_segment(tmp_path: Path) -> None:
     rows = window_rows(23)[1:]  # runs ended on days 2 to 23, 22 runs
     rows += [
-        make_row("m1", "wf/late", 0, ended_at=day(1), exit_code=3),
-        make_row("m1", "wf/late", 1, ended_at=day(28)),
+        make_row("m1", "wf/late", 0, started_at=day(1), ended_at=day(1), exit_code=3),
+        make_row("m1", "wf/late", 1, started_at=day(28), ended_at=day(28)),
     ]
     doc = build_doc(tmp_path, rows)
     window = doc["groups"]["last_20_runs"]
@@ -500,29 +520,78 @@ def test_rsa_ac7_ac2_person_stop_is_an_operator_stop(tmp_path: Path) -> None:
     assert figure(group["finished_without_operator_stop"]) == (1, 2)  # only wf/q
 
 
-# RSA-AC8 (and AC 2): answers in total and by cause, decision and step
+# RSA-AC8 (and AC 2): a cell counts whole runs; the answers are reported on their own
 def test_rsa_ac8_ac2_answers_in_total_and_by_cause_decision_and_step(tmp_path: Path) -> None:
     answers = build_doc(tmp_path, fixture_rows())["groups"]["all_runs"]["answers"]
     # R1 has two answers (c1 and c2), R3 one (c1); the engine's re-open of R5 is none
-    assert figure(answers["total"]) == (3, 5)
+    assert answers["answers_total"] == 3
+    assert answers["answers_per_run"] == 0.6
     assert answers["by_cause"] == {
-        "c1": {"count": 2, "denominator": 5},
-        "c2": {"count": 1, "denominator": 5},
+        "c1": {"count": 2, "denominator": 5, "answers": 2},
+        "c2": {"count": 1, "denominator": 5, "answers": 1},
     }
-    assert sum(v["count"] for v in answers["by_cause"].values()) == answers["total"]["count"]
     assert answers["by_decision"] == {
-        "proceed": {"count": 2, "denominator": 5},
-        "retry": {"count": 1, "denominator": 5},
+        "proceed": {"count": 2, "denominator": 5, "answers": 2},
+        "retry": {"count": 1, "denominator": 5, "answers": 1},
     }
     assert answers["by_step"] == {
-        "a": {"count": 2, "denominator": 5},
-        "b": {"count": 1, "denominator": 5},
+        "a": {"count": 2, "denominator": 5, "answers": 2},
+        "b": {"count": 1, "denominator": 5, "answers": 1},
     }
+
+
+def answering_rows() -> list[dict[str, Any]]:
+    """Run A has four answers (c1 twice, c2 twice); run B has one (c1); run C none."""
+    kinds = [("c1", "proceed", "a"), ("c1", "retry", "a"), ("c2", "proceed", "b"), ("c2", "proceed", "b")]
+    rows = [make_row(thread="wf/A", segment=0, exit_code=3, ended_at=at(8))]
+    for n, (cause, decision, unit) in enumerate(kinds, start=1):
+        rows.append(
+            make_row(thread="wf/A", segment=n, ended_at=at(8, n), exit_code=3 if n < 4 else 0,
+                     answered=answer(cause, decision, unit))
+        )
+    rows += [
+        make_row(thread="wf/B", segment=0, exit_code=3),
+        make_row(thread="wf/B", segment=1, ended_at=at(11), answered=answer("c1", "proceed", "a")),
+        make_row(thread="wf/C", segment=0),
+    ]
+    return rows
+
+
+def test_a_count_never_exceeds_its_denominator_in_any_breakdown(tmp_path: Path) -> None:
+    doc = build_doc(tmp_path, answering_rows() + fixture_rows())
+    cells = 0
+    for group in [doc["groups"]["all_runs"], doc["groups"]["last_20_runs"],
+                  *doc["groups"]["engine_versions"].values(), *doc["groups"]["workflow_versions"].values()]:
+        for table in ("by_cause", "by_decision", "by_step"):
+            for cell in group["answers"][table].values():
+                cells += 1
+                assert 0 < cell["count"] <= cell["denominator"] == group["runs"]
+                assert cell["count"] <= cell["answers"]
+        for steps in group["friction"].values():
+            for cell in steps.values():
+                assert 0 <= cell["runs"] <= cell["denominator"] <= group["runs"]
+    assert cells > 10
+
+
+def test_answers_are_reported_separately_and_add_up(tmp_path: Path) -> None:
+    group = build_doc(tmp_path, answering_rows())["groups"]["all_runs"]
+    answers = group["answers"]
+    assert group["runs"] == 3
+    assert answers["answers_total"] == 5
+    assert answers["answers_per_run"] == 1.667
+    assert answers["by_cause"] == {
+        "c1": {"count": 2, "denominator": 3, "answers": 3},
+        "c2": {"count": 1, "denominator": 3, "answers": 2},
+    }
+    for table in ("by_cause", "by_decision", "by_step"):
+        assert sum(c["answers"] for c in answers[table].values()) == answers["answers_total"]
+    assert figure(group["no_operator_answer"]) == (1, 3)
 
 
 def test_rsa_ac8_ac2_segment_with_no_decision_adds_no_answer(tmp_path: Path) -> None:
     answers = build_doc(tmp_path, [make_row()])["groups"]["all_runs"]["answers"]
-    assert figure(answers["total"]) == (0, 1)
+    assert answers["answers_total"] == 0
+    assert answers["answers_per_run"] == 0.0
     assert answers["by_cause"] == {}
 
 
@@ -530,11 +599,11 @@ def test_rsa_ac8_ac2_segment_with_no_decision_adds_no_answer(tmp_path: Path) -> 
 def test_rsa_ac9_ac2_friction_denominator_is_the_runs_that_reached_the_step(tmp_path: Path) -> None:
     friction = build_doc(tmp_path, fixture_rows())["groups"]["all_runs"]["friction"]
     # step a: reached by R1 and R4 (2 of 5 runs); R1's counter 1 then 3 adds 3
-    assert friction["a"] == {"retries": {"count": 3, "denominator": 2}}
+    assert friction["a"] == {"retries": {"runs": 1, "denominator": 2, "events": 3}}
     # step b: reached by R1, R2 and R5; two kinds stay two cells and are never summed
     assert friction["b"] == {
-        "loops": {"count": 2, "denominator": 3},
-        "retries": {"count": 1, "denominator": 3},
+        "loops": {"runs": 1, "denominator": 3, "events": 2},
+        "retries": {"runs": 1, "denominator": 3, "events": 1},
     }
 
 
@@ -546,7 +615,7 @@ def test_rsa_ac9_ac2_three_runs_two_reached_the_step(tmp_path: Path) -> None:
         make_row(thread="wf/z"),
     ]
     friction = build_doc(tmp_path, rows)["groups"]["all_runs"]["friction"]
-    assert friction == {"a": {"retries": {"count": 2, "denominator": 2}}}
+    assert friction == {"a": {"retries": {"runs": 1, "denominator": 2, "events": 2}}}
 
 
 # RSA-AC10 (and AC 2): mean and median over the measured runs with their number and the denominator
@@ -564,6 +633,87 @@ def test_rsa_ac10_ac2_group_with_nothing_measured_has_null_mean_and_median(tmp_p
     group = build_doc(tmp_path, rows)["groups"]["all_runs"]
     assert group["cost_usd"] == {"mean": None, "median": None, "measured": 0, "denominator": 1}
     assert group["running_time_s"] == {"mean": None, "median": None, "measured": 0, "denominator": 1}
+
+
+# RSA-AC13: the friction cell and the headline figure are not shares
+def test_friction_cell_and_headline_figure_shape(tmp_path: Path) -> None:
+    rows = [
+        make_row(thread="wf/x", budgets=[counter("a", "retries", 3), counter("a", "loops:code", 1)]),
+        make_row(thread="wf/y", by_unit={"a": {}}),
+        make_row(thread="wf/z", budgets=[counter("b", "retries", 0)]),
+    ]
+    group = build_doc(tmp_path, rows)["groups"]["all_runs"]
+    assert group["friction"]["a"]["retries"] == {"runs": 1, "denominator": 2, "events": 3}
+    assert group["friction"]["a"]["loops:code"] == {"runs": 1, "denominator": 2, "events": 1}
+    assert group["friction"]["b"]["retries"] == {"runs": 0, "denominator": 1, "events": 0}
+    assert group["friction_events_per_run"] == {
+        "events": 4,
+        "per_run": 1.333,
+        "runs": 3,
+        "runs_with_events": 1,
+        "kinds_summed": ["loops:code", "retries"],
+    }
+    # the events of the cells add up to the headline figure
+    cells = [c["events"] for step in group["friction"].values() for c in step.values()]
+    assert sum(cells) == group["friction_events_per_run"]["events"]
+
+
+# RSA-AC14: the last 20 runs are chosen by the first start, ties by thread id
+def test_window_is_chosen_by_first_start_with_a_tie_by_thread_id(tmp_path: Path) -> None:
+    # 19 runs start and end on days 5 to 23; two start together on day 2; one starts first
+    # and ends last, so a window by end time would hold other runs
+    rows = [make_row("m1", f"wf/r{n:02d}", 0, started_at=day(n), ended_at=day(n)) for n in range(5, 24)]
+    rows += [
+        make_row("m1", "wf/tieB", 0, started_at=day(2), ended_at=day(4)),
+        make_row("m1", "wf/tieA", 0, started_at=day(2), ended_at=day(3)),
+        make_row("m1", "wf/early", 0, started_at=day(1), ended_at=day(28)),  # started first, ended last
+    ]
+    doc = build_doc(tmp_path, rows)
+    window = doc["groups"]["last_20_runs"]
+    assert doc["groups"]["all_runs"]["runs"] == 22
+    assert window["runs"] == 20
+    # ordered by (start, thread id): early, tieA, tieB, r05 ... so early and tieA are out, tieB is in
+    assert window["period"] == {"start": day(4), "end": day(23)}
+    # the same rows in the other order give the same window
+    again = build_doc(tmp_path / "again", list(reversed(rows)))
+    assert again["groups"]["last_20_runs"] == window
+
+
+# RSA-AC15: counts_only below 10 runs, the threshold named, versions in version order
+@pytest.mark.parametrize(("runs", "counts_only"), [(9, True), (10, False), (11, False)])
+def test_counts_only_below_the_threshold(tmp_path: Path, runs: int, counts_only: bool) -> None:
+    doc = build_doc(tmp_path, window_rows(runs))
+    assert doc["min_runs_for_rate"] == 10
+    assert doc["groups"]["all_runs"]["runs"] == runs
+    assert doc["groups"]["all_runs"]["counts_only"] is counts_only
+    assert doc["groups"]["last_20_runs"]["counts_only"] is counts_only
+
+
+def test_versions_are_listed_in_version_order(tmp_path: Path) -> None:
+    rows = [
+        make_row(thread=f"wf/{v}", engine_version=v, workflow_version=v)
+        for v in ("0.10.0", "0.9.0", "0.2.0", "0.11.0", "0.9.0+abc")
+    ]
+    doc = build_doc(tmp_path, rows)
+    wanted = ["0.2.0", "0.9.0", "0.9.0+abc", "0.10.0", "0.11.0"]
+    assert doc["version_order"] == {"engine_versions": wanted, "workflow_versions": wanted}
+    assert sorted(doc["groups"]["engine_versions"]) == sorted(wanted)
+
+
+def test_runs_are_counted_by_last_exit(tmp_path: Path) -> None:
+    rows = [
+        make_row(thread="wf/done"),
+        make_row(thread="wf/paused", exit_code=3, reason="input"),
+        make_row(thread="wf/stopped", exit_code=4, reason="person"),
+        make_row(thread="wf/budget", exit_code=5, reason="budget"),
+        make_row(thread="wf/re", segment=0, exit_code=3, reason="input"),
+        make_row(thread="wf/re", segment=1, ended_at=at(11)),
+    ]
+    group = build_doc(tmp_path, rows)["groups"]["all_runs"]
+    assert group["by_last_exit"] == {
+        "ended_on_budget_or_failure": 1, "finished": 2, "other": 0, "paused": 1, "stopped": 1,
+    }
+    assert sum(group["by_last_exit"].values()) == group["runs"]
 
 
 # === Phase 3: the file ====================================================================
@@ -706,8 +856,8 @@ def test_rsa_ac12_ac4_file_names_its_format_rules_and_source(tmp_path: Path) -> 
     out = tmp_path / "out.json"
     assert run_command(src, out, "--commit", COMMIT) == 0
     doc = json.loads(out.read_text())
-    assert doc["format"] == {"name": "tempergraph-run-stats", "version": 1}
-    assert doc["rule_set"] == "thread-first-segment-v1"
+    assert doc["format"] == {"name": "tempergraph-run-stats", "version": 2}
+    assert doc["rule_set"] == "thread-first-segment-v2"
     assert doc["rules_document"] == "run-stats-counting-rules.md"
     assert doc["source"] == {"rows_read": 5, "segments_counted": 4, "commit": COMMIT}
 
@@ -744,8 +894,8 @@ def test_rsa_ac1_ac1_command_line_writes_the_file_and_refuses_with_exit_2(tmp_pa
 
 def test_ac5_committed_file_names_its_source_and_its_document() -> None:
     doc = json.loads(COMMITTED.read_text(encoding="utf-8"))
-    assert doc["format"] == {"name": "tempergraph-run-stats", "version": 1}
-    assert doc["rule_set"] == "thread-first-segment-v1"
+    assert doc["format"] == {"name": "tempergraph-run-stats", "version": 2}
+    assert doc["rule_set"] == "thread-first-segment-v2"
     commit = doc["source"]["commit"]
     assert isinstance(commit, str) and re.fullmatch(r"[0-9a-f]{7,64}", commit)
     assert isinstance(doc["source"]["rows_read"], int) and doc["source"]["rows_read"] > 0
@@ -760,5 +910,5 @@ def test_ac5_committed_file_names_its_source_and_its_document() -> None:
     document = SITE / "tools" / doc["rules_document"]
     assert document.is_file()
     words = document.read_text(encoding="utf-8")
-    for needed in ("thread-first-segment-v1", "RSA-B4", "RSA-B5", "RSA-B6", "RSA-B10", "RSA-B11", "RSA-B13"):
+    for needed in ("thread-first-segment-v2", "RSA-B4", "RSA-B5", "RSA-B6", "RSA-B10", "RSA-B11", "RSA-B13"):
         assert needed in words, needed

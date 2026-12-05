@@ -7,9 +7,9 @@ SOURCE is a rows file (one JSON row to a line) or a checkout of the stats branch
 store, no network, no clock and no git. It writes one sorted, deterministic JSON
 file (`--out`, default `site/data/run-stats.json`). Exit 0: the file was written.
 Exit 2: a refusal; every refused row is reported on the error stream by
-`<machine>/<thread>/<segment>` (or `line <n>`) and the fact at fault, and no file
+`line <n>` and the field at fault (never the row's text), and no file
 is written and an existing file is left as it was. The rules are in
-`run-stats-counting-rules.md` beside this script (rule set `thread-first-segment-v1`).
+`run-stats-counting-rules.md` beside this script (rule set `thread-first-segment-v2`).
 
 What a row gives (spec PRR-B2) and how a figure reads it (spec RSA-B6). A row is one
 segment. "thread so far" means the row gives the counter for the whole thread when
@@ -21,7 +21,8 @@ gives it for its own segment, so a run takes the sum.
 | schema version                        | `schema_version` (must be 1)               |                   |
 | machine, thread id, segment number    | `machine`, `thread_id`, `segment`          |                   |
 | engine version, workflow version      | `engine_version`, `workflow_version`       |                   |
-| end time                              | `ended_at` (ISO 8601; no offset is UTC)    |                   |
+| start and end time                    | `started_at`, `ended_at` (ISO 8601; no     |                   |
+|                                       | offset is UTC)                             |                   |
 | exit code                             | `exit_code`                                |                   |
 | exit reason (only when the code is 4) | `reason`                                   |                   |
 | decision that started the segment     | `answered.decision`, `.cause`, `.unit`,    |                   |
@@ -76,6 +77,7 @@ class Segment:
     segment: int
     engine_version: str
     workflow_version: str
+    started: datetime
     ended: datetime
     exit_code: int
     exit_reason: str | None
@@ -121,18 +123,6 @@ def _parse_time(value: Any) -> datetime | None:
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=UTC)
     return moment
-
-
-def _row_label(row: dict[str, Any], line: int) -> str:
-    machine, thread, segment = row.get("machine"), row.get("thread_id"), row.get("segment")
-    if (
-        isinstance(machine, str)
-        and isinstance(thread, str)
-        and isinstance(segment, int)
-        and not isinstance(segment, bool)
-    ):
-        return f"{machine}/{thread}/{segment}"
-    return f"line {line}"
 
 
 def _read_row(row: dict[str, Any]) -> tuple[Segment | None, list[str]]:
@@ -185,6 +175,13 @@ def _read_row(row: dict[str, Any]) -> tuple[Segment | None, list[str]]:
         bad.append("ended_at: missing")
     elif ended is None:
         bad.append("ended_at: not an ISO 8601 date and time")
+
+    started_at = row.get("started_at")
+    started = _parse_time(started_at)
+    if started_at is None:
+        bad.append("started_at: missing")
+    elif started is None:
+        bad.append("started_at: not an ISO 8601 date and time")
 
     exit_reason: str | None = None
     if row.get("exit_code") == 4:
@@ -256,7 +253,7 @@ def _read_row(row: dict[str, Any]) -> tuple[Segment | None, list[str]]:
     reported = measure("reported_cost_usd")
     wall_s = measure("wall_s")
 
-    if bad or ended is None:
+    if bad or ended is None or started is None:
         return None, bad
     return (
         Segment(
@@ -265,6 +262,7 @@ def _read_row(row: dict[str, Any]) -> tuple[Segment | None, list[str]]:
             segment=segment,
             engine_version=engine_version,
             workflow_version=workflow_version,
+            started=started,
             ended=ended,
             exit_code=exit_code,
             exit_reason=exit_reason,
@@ -284,6 +282,7 @@ def _first_difference(a: Segment, b: Segment) -> str:
     for name in (
         "engine_version",
         "workflow_version",
+        "started",
         "ended",
         "exit_code",
         "exit_reason",
@@ -295,7 +294,7 @@ def _first_difference(a: Segment, b: Segment) -> str:
         "wall_s",
     ):
         if getattr(a, name) != getattr(b, name):
-            return "ended_at" if name == "ended" else name
+            return {"ended": "ended_at", "started": "started_at"}.get(name, name)
     return "a fact"
 
 
@@ -328,7 +327,7 @@ def load(source: Path) -> Loaded:
         if not isinstance(row, dict):
             problems.append(f"line {number}: not a JSON object")
             continue
-        label = _row_label(row, number)
+        label = f"line {number}"
         segment, bad = _read_row(row)
         if segment is None:
             problems.extend(f"{label}: {why}" for why in bad)
@@ -353,8 +352,9 @@ COST_PLACES = 6
 SECONDS_PLACES = 3
 
 FORMAT_NAME = "tempergraph-run-stats"
-FORMAT_VERSION = 1
-RULE_SET = "thread-first-segment-v1"
+FORMAT_VERSION = 2
+RULE_SET = "thread-first-segment-v2"
+MIN_RUNS_FOR_RATE = 10
 RULES_DOCUMENT = "run-stats-counting-rules.md"
 
 # Every string the command writes of its own: the words of the format (RSA-B15). All other
@@ -387,7 +387,22 @@ FORMAT_WORDS: tuple[str, ...] = (
     "finished_without_operator_stop",
     "no_operator_answer",
     "answers",
-    "total",
+    "answers_total",
+    "answers_per_run",
+    "counts_only",
+    "min_runs_for_rate",
+    "version_order",
+    "by_last_exit",
+    "finished",
+    "paused",
+    "stopped",
+    "ended_on_budget_or_failure",
+    "other",
+    "events",
+    "per_run",
+    "kinds_summed",
+    "runs_with_events",
+    "friction_events_per_run",
     "by_cause",
     "by_decision",
     "by_step",
@@ -413,6 +428,10 @@ class Run:
     @property
     def first(self) -> Segment:
         return self.segments[0]  # the lowest segment number decides the versions (RSA-B5)
+
+    @property
+    def started(self) -> datetime:
+        return self.first.started  # the window is ordered by the first start (RSA-B7)
 
     @property
     def last(self) -> Segment:
@@ -490,64 +509,121 @@ def _measures(values: list[float | None], runs: int, places: int) -> dict[str, A
     }
 
 
-def _tally(names: list[str], runs: int) -> dict[str, dict[str, int]]:
-    counts: dict[str, int] = {}
-    for name in names:
-        counts[name] = counts.get(name, 0) + 1
-    return {name: _fraction(counts[name], runs) for name in sorted(counts)}
+def _tally(per_run: list[list[str]], runs: int) -> dict[str, dict[str, int]]:
+    """One cell for each name: `count` runs with at least one answer of that name (of
+    `denominator` runs), and `answers`, how many answers of that name, on its own."""
+    run_counts: dict[str, int] = {}
+    answer_counts: dict[str, int] = {}
+    for names in per_run:
+        for name in names:
+            answer_counts[name] = answer_counts.get(name, 0) + 1
+        for name in set(names):
+            run_counts[name] = run_counts.get(name, 0) + 1
+    return {
+        name: {"count": run_counts[name], "denominator": runs, "answers": answer_counts[name]}
+        for name in sorted(answer_counts)
+    }
+
+
+def _last_exit(runs: list[Run]) -> dict[str, int]:
+    """Plain counts of the group's runs by the exit code of the last published segment."""
+    names = {0: "finished", 3: "paused", 4: "stopped", 5: "ended_on_budget_or_failure"}
+    counts = {name: 0 for name in names.values()}
+    counts["other"] = 0
+    for run in runs:
+        counts[names.get(run.last.exit_code, "other")] += 1
+    return dict(sorted(counts.items()))
 
 
 def _group(runs: list[Run]) -> dict[str, Any]:
     n = len(runs)
     segments = [s for r in runs for s in r.segments]
     ends = sorted((s.ended, s.ended_at) for s in segments)
-    answers = [a for r in runs for a in _operator_answers(r)]
+    per_run = [_operator_answers(r) for r in runs]
+    answers_total = sum(len(a) for a in per_run)
 
     reached: dict[str, int] = {}
-    cells: dict[str, dict[str, int]] = {}
+    with_event: dict[str, dict[str, int]] = {}
+    events: dict[str, dict[str, int]] = {}
+    kinds: set[str] = set()
+    event_total = 0
+    runs_with_events = 0
     for run in runs:
         for step in _steps(run):
             reached[step] = reached.get(step, 0) + 1
+        run_events = 0
         for (step, kind), value in _counters(run).items():
-            cells.setdefault(step, {})
-            cells[step][kind] = cells[step].get(kind, 0) + value
+            events.setdefault(step, {})
+            events[step][kind] = events[step].get(kind, 0) + value
+            kinds.add(kind)
+            run_events += value
+            if value > 0:
+                with_event.setdefault(step, {})
+                with_event[step][kind] = with_event[step].get(kind, 0) + 1
+        event_total += run_events
+        runs_with_events += run_events > 0
     friction = {
-        step: {kind: _fraction(cells[step][kind], reached[step]) for kind in sorted(cells[step])}
-        for step in sorted(cells)
+        step: {
+            kind: {
+                "runs": with_event.get(step, {}).get(kind, 0),
+                "denominator": reached[step],
+                "events": events[step][kind],
+            }
+            for kind in sorted(events[step])
+        }
+        for step in sorted(events)
     }
 
     return {
         "machines": len({r.machine for r in runs}),
         "runs": n,
+        "counts_only": n < MIN_RUNS_FOR_RATE,
         "segments": len(segments),
         "period": {
             "start": ends[0][1] if ends else None,
             "end": ends[-1][1] if ends else None,
         },
         "finished_without_operator_stop": _fraction(sum(_finished_without_stop(r) for r in runs), n),
-        "no_operator_answer": _fraction(sum(not _operator_answers(r) for r in runs), n),
+        "no_operator_answer": _fraction(sum(not a for a in per_run), n),
+        "by_last_exit": _last_exit(runs),
         "answers": {
-            "total": _fraction(len(answers), n),
-            "by_cause": _tally([a.cause for a in answers], n),
-            "by_decision": _tally([a.decision for a in answers], n),
-            "by_step": _tally([a.step for a in answers], n),
+            "answers_total": answers_total,
+            "answers_per_run": round(answers_total / n, 3) if n else None,
+            "by_cause": _tally([[a.cause for a in answers] for answers in per_run], n),
+            "by_decision": _tally([[a.decision for a in answers] for answers in per_run], n),
+            "by_step": _tally([[a.step for a in answers] for answers in per_run], n),
         },
         "friction": friction,
+        "friction_events_per_run": {
+            "events": event_total,
+            "per_run": round(event_total / n, 3) if n else None,
+            "runs": n,
+            "runs_with_events": runs_with_events,
+            "kinds_summed": sorted(kinds),
+        },
         "cost_usd": _measures([_run_cost(r) for r in runs], n, COST_PLACES),
         "running_time_s": _measures([_run_seconds(r) for r in runs], n, SECONDS_PLACES),
     }
 
 
+def _version_key(version: str) -> tuple[Any, ...]:
+    """Order versions by their numbers ("0.9.0" before "0.10.0"), then by text."""
+    parts = re.findall(r"\d+|[A-Za-z]+", version)
+    return (tuple((0, int(p), "") if p.isdigit() else (1, 0, p) for p in parts), version)
+
+
 def build(loaded: Loaded, commit: str | None) -> dict[str, Any]:
     """Count the accepted segments into the groups of the aggregate."""
     runs = _runs(loaded)
-    window = sorted(runs, key=lambda r: (r.first.ended, r.machine, r.thread_id))[-WINDOW:]
-    engines = sorted({r.first.engine_version for r in runs})
-    workflows = sorted({r.first.workflow_version for r in runs})
+    window = sorted(runs, key=lambda r: (r.started, r.thread_id, r.machine))[-WINDOW:]
+    engines = sorted({r.first.engine_version for r in runs}, key=_version_key)
+    workflows = sorted({r.first.workflow_version for r in runs}, key=_version_key)
     return {
         "format": {"name": FORMAT_NAME, "version": FORMAT_VERSION},
         "rule_set": RULE_SET,
         "rules_document": RULES_DOCUMENT,
+        "min_runs_for_rate": MIN_RUNS_FOR_RATE,
+        "version_order": {"engine_versions": engines, "workflow_versions": workflows},
         "source": {
             "rows_read": loaded.rows_read,
             "segments_counted": len(loaded.segments),

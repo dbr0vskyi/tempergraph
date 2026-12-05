@@ -57,6 +57,7 @@ We will count a thread as one run, under the engine version and the workflow ver
 ## Consequences
 
 - The versions' runs add up to all runs, so a reader can print "n of N" for a version.
+- A cell of a cause, a decision or a step holds whole runs and so never exceeds its denominator; the number of answers is a separate figure with its own name, never a `{count, denominator}` pair. (Operator's decision at landing, open to the owner's correction.)
 - A version's cell fills as threads start on it, so it lags a release.
 - The public figures and the engine's cause rates can differ for a thread that changed version; the file names its rule set, so a reader can tell which rule counted.
 - Counting per segment later would give another file from the same rows, under another rule set name.

@@ -68,11 +68,11 @@ WHEN a run has several rows THE aggregator SHALL take the run's value of a count
 
 ### RSA-B7 The last 20 runs
 
-WHEN the aggregator builds the window of the last 20 runs THE aggregator SHALL take from all runs the 20 whose first segments ended latest, ordered by that end time and then by machine and thread id, or every run when there are fewer than 20.
+WHEN the aggregator builds the window of the last 20 runs THE aggregator SHALL take from all runs the 20 whose first segments started latest, ordered by that start time, then by thread id and then by machine, or every run when there are fewer than 20.
 
-- GIVEN 25 runs WHEN the aggregator builds the window THEN it holds the 20 whose first segments ended latest
+- GIVEN 25 runs WHEN the aggregator builds the window THEN it holds the 20 whose first segments started latest, a tie in the start time going by thread id
 - GIVEN 12 runs WHEN the aggregator builds the window THEN it holds all 12
-- GIVEN a run whose first segment ended early and whose last segment ended after every other row WHEN the aggregator builds the window THEN the run's place is the one its first segment gives
+- GIVEN a run whose first segment started early and whose last segment ended after every other row WHEN the aggregator builds the window THEN the run's place is the one its first segment gives
 
 ### RSA-B8 The groups of the aggregate
 
@@ -106,18 +106,19 @@ WHEN the aggregator counts the runs of a group with no operator answer THE aggre
 
 ### RSA-B12 Answers per run
 
-WHEN the aggregator counts answers THE aggregator SHALL give, for a group, the operator answers in total and for each cause, each decision and each step, each against the group's runs, counting the decision that started a segment as one answer.
+WHEN the aggregator counts answers THE aggregator SHALL give, for a group, the operator answers in total and for each cause, each decision and each step, counting the decision that started a segment as one answer. A cell of a cause, a decision or a step holds the runs with at least one such answer against the group's runs, and the number of its answers on its own; the group holds the answers in total and per run as plain numbers.
 
 - GIVEN a run whose second and third segments a decision at a pause each started WHEN the aggregator counts answers THEN the run adds 2 answers
-- GIVEN answers of two causes WHEN the aggregator counts answers THEN each cause holds its own answers and the causes add up to the total
+- GIVEN a run with two answers of one cause WHEN the aggregator counts answers THEN the cell of the cause holds 1 run and 2 answers, and its count never exceeds the group's runs
+- GIVEN answers of two causes WHEN the aggregator counts answers THEN the answers of the causes add up to the answers in total
 - GIVEN a segment that no decision started WHEN the aggregator counts answers THEN it adds none
 
 ### RSA-B13 Friction per step and kind
 
-WHEN the aggregator counts friction THE aggregator SHALL give, for a group, for each step and each kind of counter its rows give for the step, the sum of its runs' values of that counter (RSA-B6) against the number of the group's runs that reached the step, a run having reached a step when one of its rows gives the step.
+WHEN the aggregator counts friction THE aggregator SHALL give, for a group, for each step and each kind of counter its rows give for the step, the runs that reached the step and had an event of that kind, the runs that reached the step, and the sum of its runs' values of that counter (RSA-B6) as events on its own, a run having reached a step when one of its rows gives the step, and for the group the sum of all events, its runs and the kinds summed as one headline figure that is not a share.
 
 - GIVEN a run whose rows give a step's counter of kind `k1` as 1 and then 2 WHEN the aggregator counts friction THEN the run adds 2 to the cell of that step and `k1`
-- GIVEN three runs of which two reached step `a` WHEN the aggregator counts friction THEN the denominator of the cells of `a` is 2
+- GIVEN three runs of which two reached step `a` WHEN the aggregator counts friction THEN the denominator of the cells of `a` is 2, and a cell holds `events` apart from its runs
 - GIVEN a step whose rows give a counter of kind `k1` as 2 and one of kind `k2` as 1 WHEN the aggregator counts friction THEN its cells hold 2 and 1 and no cell holds their sum
 
 ### RSA-B14 Cost and running time per run
@@ -165,7 +166,7 @@ WHEN the commit id the aggregator is told holds a character other than a hexadec
 - RSA-AC5 (RSA-B7): On a fixture of 25 runs the window of the last 20 runs holds the 20 whose first segments ended latest, and on a fixture of 12 runs it holds all 12
 - RSA-AC6 (RSA-B8, RSA-B9): The groups of all runs, of the last 20 runs and of each version of a first segment state machines, runs, segments and period, and each figure holds its count and its denominator
 - RSA-AC7 (RSA-B10, RSA-B11): On a fixture with a run that finished after pauses, a run stopped by request and resumed to exit code 0, a run that ended with exit code 5 and a run resumed by a caller of kind `engine`, the two figures count the runs that the scenarios of RSA-B10 and RSA-B11 name
-- RSA-AC8 (RSA-B12): On a fixture of answers of two causes, the answers are given in total and for each cause, decision and step, each against the group's runs
+- RSA-AC8 (RSA-B12): On a fixture of answers of two causes, a cell of a cause, decision or step holds runs against the group's runs and its answers apart, and no count exceeds its denominator
 - RSA-AC9 (RSA-B13): On a fixture of three runs of which two reached step `a`, the cells of `a` have the denominator 2, and a counter given as 1 and then 2 adds 2
 - RSA-AC10 (RSA-B14): On a fixture with a measured run, a run with a null cost and a run with a reported cost only, the mean and the median of cost are over the runs measured and the figure states how many
 - RSA-AC11 (RSA-B15): A test that walks every string of a built file, whose rows hold a marker in an unread field, a machine and a thread, finds each string to be a word of the aggregate's format, the commit id or a value the rows hold, and finds neither name nor marker
