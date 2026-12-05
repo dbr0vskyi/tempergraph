@@ -4,33 +4,31 @@
   "view_chars": 5223,
   "observations": [
     {
-      "category": "judge_unread",
+      "category": "dead_end_repeated",
       "turns": [
+        8,
         11,
         12,
-        14,
         15,
         17
       ],
       "remedy_class": "brief",
-      "confidence": 0.5,
+      "confidence": 0.3,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge located the research file and grepped it repeatedly but never opened it with the read tool, so claims resting on it were graded from search output alone."
+      "note": "The judge searched for command_runs five times, once on a path that does not exist, before it settled the reading of the cited file."
     },
     {
-      "category": "judge_unread",
+      "category": "judge_shallow",
       "turns": [
-        3,
-        4,
         7,
         19
       ],
-      "remedy_class": "brief",
-      "confidence": 0.4,
-      "check": "unsupported",
+      "remedy_class": "criterion",
+      "confidence": 0.25,
+      "check": "kept",
       "corroborated": false,
-      "note": "The judge confirmed the git diff lines in checks.py at eight line numbers, but its two reads of that file were small and the line numbers appear to come from a grep, so most were not read in the file."
+      "note": "Several of the checks.py line numbers in the grade came from a grep rather than a read of the file, although the judge correctly capped criterion 1 at PARTIAL."
     }
   ],
   "conformance": [],

@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.1.judge",
+  "view_chars": 4937,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        10
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while stating it had not opened plan.rule.md, task-notes.rule.md, judges/code.md, code.spec.md or several call sites the findings rest on."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        8,
+        10
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Some evidence came only from a grep result at turn 8, which the intent says should cap the grade at PARTIAL, yet the grades were MET."
+    },
+    {
+      "category": "environment_fault",
+      "turns": [
+        2,
+        3,
+        5
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Two reads failed on paths missing the plugins/temperspec-tgraph/ prefix and needed a glob to find the files, so the findings may have cited paths that were not repo-relative."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

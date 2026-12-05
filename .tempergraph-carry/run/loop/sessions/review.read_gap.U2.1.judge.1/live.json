@@ -3,12 +3,12 @@
   "session_key": "review.read_gap.U2.1.judge.1",
   "open_tool": null,
   "recent": [],
-  "last_text": "",
-  "tokens_so_far": null,
-  "turns_so_far": null,
+  "last_text": "```",
+  "tokens_so_far": 1928,
+  "turns_so_far": 1,
   "pgid": 2306932,
-  "last_event_at": "2026-12-05T09:57:08.562Z",
-  "updated_at": "2026-12-05T09:57:08.563Z",
+  "last_event_at": "2026-12-05T09:57:25.443Z",
+  "updated_at": "2026-12-05T09:57:25.443Z",
   "pid": 2264052,
   "ended": false
 }

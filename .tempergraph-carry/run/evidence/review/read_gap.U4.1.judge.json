@@ -6,14 +6,17 @@
     {
       "category": "judge_shallow",
       "turns": [
+        2,
+        3,
+        4,
         9,
         11
       ],
-      "remedy_class": "criterion",
-      "confidence": 0.3,
+      "remedy_class": "brief",
+      "confidence": 0.4,
       "check": "kept",
       "corroborated": false,
-      "note": "The judge accepted a 'Not answered' finding for U4 as a real search without running any search or list itself, so the claim that no file states the split was not checked beyond the files the findings named."
+      "note": "The judge accepted the 'Not answered' findings after reading the cited files but never ran a search or list of its own to check that the findings' claim of an empty search was real."
     }
   ],
   "conformance": [],

@@ -9,11 +9,11 @@
         5,
         12
       ],
-      "remedy_class": "brief",
-      "confidence": 0.6,
+      "remedy_class": "judge_model",
+      "confidence": 0.55,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge graded the claim that the hashes are in HAND-CHANGES.md at lines 59, 93, 106, 118 and 127 as met using only grep output from turn 5, never opening that file with the read tool, so the grade should have been PARTIAL or the file opened at those lines."
+      "note": "The judge graded both criteria MET and said it opened the ledger lines, but it only saw HAND-CHANGES.md lines 59, 93, 106, 118 and 127 as search output and never read that file, so those claims should have been PARTIAL."
     }
   ],
   "conformance": [],

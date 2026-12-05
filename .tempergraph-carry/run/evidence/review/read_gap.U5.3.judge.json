@@ -8,28 +8,16 @@
       "turns": [
         4,
         6,
-        14
-      ],
-      "remedy_class": "judge_model",
-      "confidence": 0.6,
-      "check": "unsupported",
-      "corroborated": false,
-      "note": "The judge confirmed nodes.py line numbers (1328, 1887, 1894) from a search's printed lines without ever opening nodes.py, and then said it read the files directly."
-    },
-    {
-      "category": "judge_shallow",
-      "turns": [
-        4,
         7,
         10,
         12,
         14
       ],
-      "remedy_class": "judge_model",
-      "confidence": 0.4,
-      "check": "kept",
+      "remedy_class": "brief",
+      "confidence": 0.65,
+      "check": "unsupported",
       "corroborated": false,
-      "note": "Seven checks.py diff-read locations were declared confirmed after only three short reads, so some confirmations probably rest on grep output rather than a reading of the file."
+      "note": "The verdict reports confirming line numbers in nodes.py (never opened) and several checks.py locations that only the grep output showed, while claiming to have read the files directly; the brief should require opening each named file at its lines before citing them."
     }
   ],
   "conformance": [],

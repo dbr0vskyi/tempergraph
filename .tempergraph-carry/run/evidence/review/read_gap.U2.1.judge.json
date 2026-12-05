@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U2.1.judge",
+  "view_chars": 4786,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        4,
+        5,
+        6,
+        7,
+        12,
+        14
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge opened only three files yet said the findings' cited files hold, and its wording checks rest on grep output plus an unconfirmed line 193 claim from a 1826-character read, so the brief should require opening each cited path and range before grading MET."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
