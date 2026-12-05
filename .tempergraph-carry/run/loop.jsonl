@@ -11,3 +11,4 @@
 {"ts": "2026-12-05T09:55:31.276Z", "kind": "review_done", "session_key": "read_gap.U5.2.judge", "observations": [{"category": "judge_unread", "turns": [6, 7, 9, 12], "remedy_class": "judge_model", "confidence": 0.55, "check": "unsupported", "corroborated": false}], "kept": 0, "none_found": false, "cost_usd": 0.025448, "reported": true}
 {"ts": "2026-12-05T09:55:40.668Z", "kind": "review_session", "session_key": "review.read_gap.U5.2.retry.1", "reviewed": "read_gap.U5.2.retry", "ok": true, "executor": "claude", "alias": "medium", "effort": "max"}
 {"ts": "2026-12-05T09:55:40.669Z", "kind": "review_done", "session_key": "read_gap.U5.2.retry", "observations": [], "kept": 0, "none_found": true, "cost_usd": 0.029, "reported": true}
+{"ts": "2026-12-05T09:55:56.366Z", "kind": "loop_started", "ticket": "393c506712164bd6", "lenses": {"friction": true, "outcome": false}, "findings": 2, "trigger": null, "fingerprints": ["7fee97b207f37bad", "a3fa610ad80a3aae"], "held": false}
