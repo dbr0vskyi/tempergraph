@@ -55,7 +55,7 @@ The component specs, each owning what follows its name:
 - [run-options.spec.md](run-options.spec.md) ROP: run options.
 - [lifecycle-hooks.spec.md](lifecycle-hooks.spec.md) HOK: lifecycle hooks.
 - [session-contract.spec.md](session-contract.spec.md) SSN: the session contract.
-- [schedule-timing-formats.spec.md](schedule-timing-formats.spec.md) STM: the exact timing formats of a schedule (`--at`, `--rrule`, `--every`, `--cron`) and their refusals, split from SCH.
+- [schedule-timing-formats.spec.md](schedule-timing-formats.spec.md) STM: the timing formats of a schedule (`--at`, `--rrule`, `--every`, `--cron`) and their refusals, split from SCH.
 - [run-events.spec.md](run-events.spec.md) EVT: record envelope, observer record kinds, activity journal, `events`, hook events.
 - [run-detail-document.spec.md](run-detail-document.spec.md) RDD: one thread in full, for the monitor and people.
 - [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
@@ -93,7 +93,7 @@ The component specs, each owning what follows its name:
 - [flow-extensions.spec.md](flow-extensions.spec.md) FLX: selective parallel, mapped sub-workflows, deadlines, fallback, breakpoints.
 - [check-contract-and-command-runs.spec.md](check-contract-and-command-runs.spec.md) CHK: the check contract, findings, facts, command runs, the check preview.
 - [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment a command run starts with and the folders it puts first on the Python import path.
-- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that the JSON reports of `author verify` and `upgrade-check` name for the running engine.
+- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and source folder that the JSON reports of `author verify` and `upgrade-check` name for the running engine.
 - [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check beside its attempt's own record.
 - [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.
 - [map-unit.spec.md](map-unit.spec.md) MAP: map declaration, fan-out, per-item gates and budgets, the join.
@@ -126,20 +126,20 @@ The component specs, each owning what follows its name:
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries: which are read, who is a person, follow-up commits, escape findings.
-- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept in several sessions of a run or in several runs of a workflow, recorded as a finding for the proposer that files no issue alone.
+- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept in several sessions of a run or runs of a workflow, recorded as a finding for the proposer that files no issue alone.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
 - [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records.
 - [friction-filing-decisions.spec.md](friction-filing-decisions.spec.md) FFD: how recorded answers attribute a friction finding, and the reasons and records of its filing decision.
 - [repeat-classes.spec.md](repeat-classes.spec.md) RPC: polish, avoidable or undecided repeats.
 - [environment-causes.spec.md](environment-causes.spec.md) ENC: when a cause of the environment files.
-- [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the dry-run setting, what decides whether an exit files, runs dry or is held, the two words kept for it, and the drafts a dry run keeps.
+- [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the dry-run setting, what decides whether an exit files, runs dry or is held, the two words kept for it and the drafts a dry run keeps.
 - [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it: the candidates, the comment, the records and what a dry run shows.
-- [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package between the version the registry saw before its latest change and the one it sees now: the change-note entries, the outcome revision notes and the note files that could not be read.
-- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: the creates kept in the filing outbox and their order, what a dry run and an outbox listing show, and the verb that delivers the outbox.
+- [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package since the version the registry saw before its latest change: the change-note entries, the outcome revision notes and the unreadable note files.
+- [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host: the creates kept in the filing outbox and their order, what a dry run and an outbox listing show, and the verb that delivers it.
 - [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records, skipped records and local evidence it leaves, and the verb that lists them.
-- [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: the view of a run's request, outcome statement, declared standard files, writers' prompts, gate criteria and diff, how it is scrubbed and cut to the input cap and which commits its diff is taken between.
-- [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names the cause of a cluster, the engine checks every citation without a model, and a local record keeps the result.
+- [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: the view of a run's request, outcome statement, declared standard files, writers' prompts, gate criteria and diff, its scrubbing and cut to the input cap and the commits its diff spans.
+- [cause-analysis.spec.md](cause-analysis.spec.md) CAN: one read-only session names the cause of a cluster, the engine checks every citation without a model and a local record keeps the result.
 - [engine-workflow-boundary.spec.md](engine-workflow-boundary.spec.md) EWB: what the engine may know of a workflow package, the identifiers it holds none of, and the approaches it follows and avoids when a workflow asks for a change.
 - [killed-commands.spec.md](killed-commands.spec.md) KIL: a command killed at its limit: its row, its pause, `retry` that runs it alone, and the counter of those runs.
 - [stop-document.spec.md](stop-document.spec.md) STD: what the `why` verb prints.
@@ -147,6 +147,7 @@ The component specs, each owning what follows its name:
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: commands a preview leaves to the gate.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
 - [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: cause rates per workflow version.
+- [check-time-limit.spec.md](check-time-limit.spec.md) CLIM: a gate check's limit.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
