@@ -33,7 +33,15 @@ def test_a_miss_becomes_a_local_candidate_without_request_text(tmp_path: Path) -
     label(root, "demo/T-1", "disagree", kind="pushback", criterion="c2")
     label(root, "demo/T-2", "disagree", verdict="RETRY", seq=30)
     label(root, "demo/T-3", "agree")
+
+    def grades() -> object:  # what `labels grades` prints
+        from tempergraph.improve import reliability as rel
+
+        return rel.report(root, spec.name, cal.judged_gates(spec), lambda gate, binding: cal.passing(spec, gate))
+
+    figures = grades()
     rows = hv.harvest(root, spec, "review")
+    assert grades() == figures  # a harvest moves no `labels grades` figure (LIF-AC16)
     assert [(r["thread"], r["new"]) for r in rows] == [("demo/T-1", True), ("demo/T-2", True)]
     assert rows[0]["suggested"] == [{"criterion": "c2", "expected": "UNMET"}]
     assert rows[1]["suggested"] == [] and rows[1]["criteria"] == "none named"  # LIF-AC16: a label naming none
