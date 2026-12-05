@@ -11,7 +11,7 @@ import re
 import shutil
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -99,6 +99,7 @@ class Reply:
     evidence: list[str]
     candidates: list[dict[str, Any]]
     confidence: float
+    sub_causes: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,28 @@ def _sentence(v: Any) -> str | None:
         return None
     s = " ".join(v.split())
     return s or None
+
+
+def _paired(place: str, cls: Any) -> bool:
+    if not isinstance(cls, str):
+        return False
+    if place in PLACE_WORDS:
+        return cls == place
+    return cls in CLASSES and cls not in PLACE_WORDS
+
+
+def _read_sub(raw: Any) -> dict[str, Any] | None:
+    """CAN-B32: a sub-cause read as the cause is, with a whole share from 1 to 100 and a list of ids."""
+    if not isinstance(raw, dict) or set(raw) != {"cause", "place", "remedy_class", "share", "evidence"}:
+        return None
+    cause, place, share, ev = _sentence(raw["cause"]), _sentence(raw["place"]), raw["share"], raw["evidence"]
+    if cause is None or place is None or not _paired(place, raw["remedy_class"]):
+        return None
+    if isinstance(share, bool) or not isinstance(share, int) or not 1 <= share <= 100:
+        return None
+    if not isinstance(ev, list) or not all(isinstance(e, str) for e in ev):
+        return None
+    return {"cause": cause, "place": place, "remedy_class": raw["remedy_class"], "share": share, "evidence": list(ev)}
 
 
 def read_reply(text: str) -> Reply | NoCause | None:
@@ -126,8 +149,17 @@ def read_reply(text: str) -> Reply | NoCause | None:
         return None
     if d == {"no_cause_found": True}:
         return NoCause()
-    if set(d) != _KEYS:
+    if set(d) != _KEYS and set(d) != _KEYS | {"sub_causes"}:
         return None
+    raw_subs = d.get("sub_causes", [])
+    if not isinstance(raw_subs, list):
+        return None
+    subs: list[dict[str, Any]] = []
+    for raw in raw_subs:
+        sub = _read_sub(raw)
+        if sub is None:
+            return None
+        subs.append(sub)
     cause, place, cls = _sentence(d["cause"]), _sentence(d["place"]), d["remedy_class"]
     conf, ev, cands = d["confidence"], d["evidence"], d["candidates"]
     if cause is None or place is None or not isinstance(cls, str):
@@ -152,7 +184,7 @@ def read_reply(text: str) -> Reply | NoCause | None:
             return None
         out.append({"files": list(files), "change": change, "test": test})
     return Reply(cause=cause, place=place, remedy_class=cls, evidence=list(ev), candidates=out,
-                 confidence=float(conf))
+                 confidence=float(conf), sub_causes=subs)
 
 
 def _engine_side(cluster: Mapping[str, Any]) -> bool:
@@ -197,30 +229,52 @@ def _outside(path: str) -> bool:
     return path.startswith("/") or ".." in Path(path).parts
 
 
+def _shares_broken(subs: Sequence[Mapping[str, Any]], member_runs: Sequence[str]) -> bool:
+    """CAN-B35: no model; integer arithmetic, a percentage rounded half up to a whole percent."""
+    if sum(int(s["share"]) for s in subs) > 101:
+        return True
+    n = len(member_runs)
+    for s in subs:
+        covered = len({i[4:] for i in s["evidence"] if i.startswith("run:") and i[4:] in member_runs})
+        pct = (200 * covered + n) // (2 * n) if n else 0
+        if int(s["share"]) > pct:
+            return True
+    return False
+
+
 def judge_reply(reply: Reply | NoCause, *, root: Path, workflow: str, cluster: Mapping[str, Any],
                 member_runs: Sequence[str], package_dir: Path, engine_source: Path | None) -> dict[str, Any]:
     """CAN-B14: the record body of a reply, with at most one refusal, the first of the fixed order."""
     if isinstance(reply, NoCause):
         return {"state": "no_cause_found", "refusal": None, "cause": None, "place": None, "remedy_class": None,
-                "evidence": [], "candidates": [], "confidence": None}
+                "evidence": [], "candidates": [], "confidence": None, "sub_causes": []}
+    subs = [dict(s) for s in reply.sub_causes]
     body: dict[str, Any] = {"cause": reply.cause, "place": reply.place, "remedy_class": reply.remedy_class,
                             "evidence": list(reply.evidence), "candidates": [dict(c) for c in reply.candidates],
-                            "confidence": reply.confidence}
+                            "confidence": reply.confidence, "sub_causes": subs}
     file_place = reply.place not in PLACE_WORDS
     refusal: str | None = None
     missing: list[str] = []
     if not 1 <= len(reply.candidates) <= 3:
         refusal = "candidates"
-    elif not reply.evidence or (file_place and any(not c["files"] for c in reply.candidates)):
+    elif len(subs) > 3:
+        refusal = "sub_causes"
+    elif (not reply.evidence or (file_place and any(not c["files"] for c in reply.candidates))
+          or any(not any(i.startswith("run:") for i in s["evidence"]) for s in subs)):
         refusal = "uncited"
     else:
-        missing = check_citations(reply.evidence, cluster, member_runs, package_dir, engine_source)
+        ids = [*reply.evidence, *(i for s in subs for i in s["evidence"])]
+        missing = check_citations(ids, cluster, member_runs, package_dir, engine_source)
         if missing:
             refusal = "citation_missing"
-        elif (file_place and _outside(reply.place)) or any(_outside(f) for c in reply.candidates for f in c["files"]):
+        elif _shares_broken(subs, member_runs):
+            refusal = "shares"
+        elif (any(_outside(s["place"]) for s in subs if s["place"] not in PLACE_WORDS)
+              or (file_place and _outside(reply.place)) or any(_outside(f) for c in reply.candidates for f in c["files"])):
             refusal = "outside_package"
         else:
-            sentences = [reply.cause, *(s for c in reply.candidates for s in (c["change"], c["test"]))]
+            sentences = [reply.cause, *(s for c in reply.candidates for s in (c["change"], c["test"])),
+                         *(s["cause"] for s in subs)]
             shingles = _request_shingles(root, workflow, [f"{workflow}/{r}" for r in member_runs])
             added = [Added(file="reply", text=s, ranges=((0, len(s)),)) for s in sentences]
             if literal_hits(added, shingles):
@@ -245,12 +299,17 @@ _REPLY_SHAPE = (
     '"remedy_class": "<a change class of the package files, or the place word>", '
     '"evidence": ["finding:<fingerprint>", "run:<run>", "file:<path>:<line>"], '
     '"candidates": [{"files": ["<package path>"], "change": "<one sentence>", "test": "<one sentence>"}], '
-    '"confidence": <0 to 1>}'
+    '"confidence": <0 to 1>, "sub_causes": [{"cause": "<one sentence>", "place": "<as for the cause>", '
+    '"remedy_class": "<as for the cause>", "share": <whole percent of the cluster\'s runs, 1 to 100>, '
+    '"evidence": ["run:<run>"]}]}'
 )
+_SUB_NOTE = (" `sub_causes` is optional: at most three other causes of the same cluster, each citing at least one "
+             "`run:<run>` id; a share is a whole percent no larger than the share of member runs the sub-cause's own "
+             "`run:` ids cover, and the shares sum to at most 100.")
 
 
 def build_prompt(cluster: Mapping[str, Any], findings: Sequence[Mapping[str, Any]], member_runs: Sequence[str],
-                 observations: str, citable: Sequence[str]) -> str:
+                 observations: str, citable: Sequence[str], judgements: str = "") -> str:
     """CAN-B7: the cluster's facts, each member finding and run, the kept observations (datamarked), the citable ids."""
     facts = (f"- cause: {cluster.get('cause')}\n- unit: {cluster.get('unit')}\n- side: {cluster.get('side')}\n"
              f"- runs: {cluster.get('runs')}, distinct requests: {cluster.get('distinct_requests')}\n"
@@ -260,13 +319,13 @@ def build_prompt(cluster: Mapping[str, Any], findings: Sequence[Mapping[str, Any
         "You find the cause of one cluster of findings the engine recorded across runs of a workflow. Your folder is "
         "the workflow package; you may read, search and list files, and nothing else. Do not change any file.\n\n"
         f"## Cluster\n{facts}\n## Member findings\n{lines}\n\n## Member runs\n" + "\n".join(member_runs) + "\n"
-        + observations
+        + observations + judgements
         + "\n## Evidence you may cite\n" + "\n".join(citable)
         + "\nand `file:<path>:<line>` for a line of a file you read (a path inside the package; for a cluster of the "
         "engine or an executor, a line of the engine's source folder). Every id is checked by the engine.\n\n"
         "## Reply\nName one cause, where it lies, and one to three candidate changes (never a ticket id, URL, number or "
         "quotation from a run). Cite at least one id. End with one fenced JSON block (three backticks, `json`) of this "
-        f"shape:\n{_REPLY_SHAPE}\nor, when no cause can be shown, {{\"no_cause_found\": true}}. Only the last "
+        f"shape:\n{_REPLY_SHAPE}\n{_SUB_NOTE}\nor, when no cause can be shown, {{\"no_cause_found\": true}}. Only the last "
         "fenced block is read.\n")
 
 
@@ -374,7 +433,8 @@ def ask(*, executor: Any, prompt: str, package_dir: Path, session_root: Path, an
 
 
 def _empty_body() -> dict[str, Any]:
-    return {"cause": None, "place": None, "remedy_class": None, "evidence": [], "candidates": [], "confidence": None}
+    return {"cause": None, "place": None, "remedy_class": None, "evidence": [], "candidates": [], "confidence": None,
+            "sub_causes": []}
 
 
 def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source: Path | None = None) -> dict[str, Any]:
@@ -408,10 +468,15 @@ def analyse(root: Path, spec: Any, cluster_id: str, executor: Any, engine_source
     src: Path | None = None
     if engine_side:
         src = Path(engine_source) if engine_source is not None else Path(__file__).resolve().parents[1]
-    prompt = build_prompt(cl, findings, runs, prp._observations_block(root, wf, cl), citable)
+    from tempergraph.improve.judgement_files import cluster_judgements
+
     aid = new_analysis_id()
+    # CAN-B22: the judgement files are written in the analysis's own session folder, never in a member run's
+    section, folders = cluster_judgements(root, wf, cl, runs, analyses_dir(root) / "sessions" / f"{aid}.reading")
+    prompt = build_prompt(cl, findings, runs, prp._observations_block(root, wf, cl), citable, section)
+    roots = ((src,) if src is not None else ()) + tuple(folders)
     got = ask(executor=executor, prompt=prompt, package_dir=pkg, session_root=analyses_dir(root) / "sessions",
-              analysis_id=aid, cap=cap, read_roots=(src,) if src is not None else ())
+              analysis_id=aid, cap=cap, read_roots=roots)
     head = {"analysis_id": aid, "workflow": wf, "cluster_id": listed["cluster_id"], "base_version": spec.version,
             "author": "person", "spend": got.spend}
     if got.changed:

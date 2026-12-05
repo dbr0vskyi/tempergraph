@@ -2284,13 +2284,24 @@ class EngineNodes:
         visit, attempt = int(att.get("visit", 1)), int(att.get("attempt", 1))
         path = (run_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id) / "evidence" / "judgements"
                 / (f"{unit}.{att['item']}" if att.get("item") else unit) / f"{visit}.{attempt}.json")
-        rows = [{"criterion": b.get("criterion"),
-                 "evidence": clip(scrub(str(b.get("evidence") or b.get("problem") or "")), 400),
-                 "fix": clip(scrub(str(b.get("fix") or "")), 400)} for b in blockers]
+        def cut(value: Any) -> tuple[str, bool]:  # GJF-B1: scrubbed, one line, at most 400 characters
+            return clip(str(value or ""), 400), len(clip(str(value or ""), 10**9)) > 400
+
+        rows = []
+        for b in blockers:
+            evidence, c1 = cut(b.get("evidence") or b.get("problem"))
+            fix, c2 = cut(b.get("fix"))
+            place, c3 = cut(b.get("place"))
+            head, sep, _ = str(b.get("problem") or "").partition(": ")
+            marks = {k: (clip(str(b[k]), 400) if k == "defect_in" else True)
+                     for k in ("unread", "no_change", "defect_in") if b.get(k)}
+            rows.append({"criterion": b.get("criterion"), "evidence": evidence, "fix": fix,
+                         "status": clip(head, 40) if sep and head else None, "place": place or None,
+                         "marks": marks, "clipped": c1 or c2 or c3})
         with contextlib.suppress(OSError):
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            write_json(path, {"schema_version": 1, "unit": unit, "visit": visit, "attempt": attempt,
-                              "blockers": rows}, mode=0o600)
+            write_json(path, {"schema_version": 1, "unit": unit, "item": att.get("item"), "visit": visit,
+                              "attempt": attempt, "blockers": rows}, mode=0o600)
 
     # -- gate, human, finalizer --------------------------------------------------------------------
 
