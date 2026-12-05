@@ -1,0 +1,39 @@
+<!--
+title: Chaining model calls was never the hard part
+date: 2026-12-04
+tags: tempergraph, gates, trust
+summary: tempergraph is what constraints and closed feedback loops turned into: define a good result before the first step, check every step, record every run, and bring a person only what needs them.
+author: yevhenii
+-->
+<p>A while ago I wrote that the real problem isn't creating software but building reliable pipelines that create it, and that you need two things for that: <a href="{root}blog/constraints-and-feedback-loops/index.html">constraints and closed feedback loops</a>. Before that, I wrote that <a href="{root}blog/the-way-we-write-software-is-outdated/index.html">the way we write software is outdated</a>. Well, here's what it turned into: tempergraph. Chaining model calls was never the hard part. Trusting the result is.</p>
+<p class="note">First posted on Threads, <a href="https://www.threads.com/@dbr0vskyi.lives/post/Dgh9LK5Avcj">4 December 2026</a>.</p>
+
+<h2>Good practice as the default</h2>
+<p>So I built a framework where good practice is the default and works the same across teams. You don't have to hope everyone remembers it.</p>
+<p>A practice that lives in someone's memory holds only as long as that person is in the room. The next person, or the next run, skips the check nobody wrote down. A default doesn't depend on anyone remembering. [CHECK VOICE]</p>
+<p>The constraints and the feedback loops, in practice:</p>
+<ul>
+  <li>define what a good result is before the first step runs;</li>
+  <li>check every step: rules where rules can decide, an independent judge where they can't;</li>
+  <li>record every run, so a workflow gets better instead of just getting rerun.</li>
+</ul>
+<p>In tempergraph, every step is followed by a gate. Its check is a script, and only when the script passes does the judge run. The judge sees the result and its references but never the step's reasoning, and it cannot edit the work. A rule, not a model, turns the judge's findings into a verdict: proceed, retry with the findings, go back to an earlier step, or pause for a person.</p>
+
+<h2>Speed you can't trust</h2>
+<p>Speed you can't trust isn't speed. If every result needs a full review, you drown in reviews and the gain is gone.</p>
+<p>Blind trust isn't the answer either. You need to know where your attention is actually needed. That's what the gates do: they settle what rules and judges can, and bring you only what needs you.</p>
+<p>Here is what that looked like in real runs. Twenty-one runs of the temperspec delivery workflow produced 731 gate verdicts. 697 of them were settled inside the run: a step passed, was retried with the findings that failed it, or went back to the step where the problem started. 34 were handed up for a decision. The full breakdown, and what those runs don't show yet, is in <a href="{root}blog/731-verdicts/index.html">731 verdicts</a>.</p>
+
+<h2>It doesn't care what runs your steps</h2>
+<p>And it doesn't care what runs your steps. It's an executor-agnostic engine, so you don't have to throw away what you already have:</p>
+<ul>
+  <li><a href="{root}build-a-workflow/index.html">build your own workflows</a> on top of your current tools;</li>
+  <li>plug it into your existing solution;</li>
+  <li>or run it standalone with ready-made workflows, ours or ones shared by others.</li>
+</ul>
+<p>Today Claude Code is the one executor built; the others are specified. [CHECK VOICE]</p>
+
+<h2>Temper it, then move it</h2>
+<p>The plan: temper a workflow on your own machine until it needs you less and less, then move it into the pipeline.</p>
+<p>And no, these aren't pretty made-up numbers. Everything on the site comes from real runs, and the records are public.</p>
+<p>The code is at <a href="https://github.com/dbr0vskyi/tempergraph">github.com/dbr0vskyi/tempergraph</a>.</p>
