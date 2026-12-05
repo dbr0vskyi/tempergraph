@@ -194,7 +194,7 @@ WHEN a sub-cause cites an evidence id, names a place or gives a sentence THE eng
 
 ### CAN-B35 Shares are checked against the cited runs
 
-WHEN the shares of a record's sub-causes sum to more than 101 (the 100 of the whole and the one point that rounding up to three shares to whole percents can add), or one sub-cause's share is above the percentage of the cluster's member runs (CAN-B8) that the member runs named by its own `run:` ids make up, rounded half up to a whole percent, THE engine SHALL refuse the record with `shares`.
+WHEN the shares of a record's sub-causes sum to more than 101, or one sub-cause's share is above the percentage of the cluster's member runs (CAN-B8) that the member runs named by its own `run:` ids make up, rounded half up to a whole percent, THE engine SHALL refuse the record with `shares`.
 
 - GIVEN 40 member runs and a sub-cause that cites 11 of them (27.5 percent) WHEN it states a share of 28 THEN no `shares` refusal is made, and WHEN it states 29 THEN the record is `refused` with `shares`
 - GIVEN 38 member runs and a sub-cause that cites 5 of them (13.16 percent) WHEN it states a share of 13 THEN no `shares` refusal is made, and WHEN it states 14 THEN the record is `refused` with `shares`
