@@ -98,7 +98,7 @@ A quick note ends with a Change section, which is the plan of the code step:
 - `Specs` names each spec file to edit as a path in a code span with the behaviour and criterion ids to add or reword in parentheses (an id to remove is written `remove <id>` and the quick lane refuses it); it is `None` when no spec changes. It names the owner spec of every gap row.
 - A path of the repository's declared bookkeeping list (`bookkeeping` in `tempergraph.regenerations.json`) under `Files` is not counted as a code file; its changed lines still count toward the line limit.
 - The code gate measures the change afterwards. A decision record changed, a spec file added or removed, a spec edited that `Specs` does not name, more than 2 spec files, 2 behaviour ids, 3 criterion ids or 30 changed spec lines, an id removed, a code file changed that `Files` does not name, more than 2 code files, or more than 200 changed lines sends the run back to triage, which then routes it to `plan`; the message names the number measured and the limit. Spec lines do not count toward the 200. A run that came back to triage never takes `quick` again.
-- Each acceptance criterion is one row of the code report, with the id `AC <n>`, and is carried by a test in one of the `Tests` files.
+- Each acceptance criterion is one row of the code report, with the id `AC <n>`, and is carried by a test in one of the `Tests` files; the Note of the row follows the code report's rule (a test through a public entry point, or one sentence of reason, in every lane).
 - Triage writes this note and nothing else.
 
 ### Owner decisions (the conversation setting)
@@ -192,6 +192,12 @@ Two or three sentences.
 ```markdown
 # Code report: TASK-12
 
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | `tests/test_session.py::test_idle_session_refused` |
+
 ## Verification
 
 - `pytest tests/test_session.py`: passed, 14 tests
@@ -202,7 +208,7 @@ Two or three sentences.
 ```
 
 - A row's progress is marked in the plan, not here (`plan.rule.md`, Status and marks).
-- **Rows** comes first, and only in the quick lane, where there is no plan to mark: one line per acceptance criterion, with the id `AC <n>`.
+- **Rows** comes first, in every lane: one line per acceptance criterion, with the id `AC <n>`. Its Note is either a code span `path::name` of a test that starts at a public entry point (what a user or a caller runs, not a function handed an input the system derives itself), or one sentence of why no such test exists, with no such span. The gate reads the named test in the test files and the code it calls; what the Note says of how the test enters decides nothing.
 
   ```markdown
   ## Rows
@@ -212,7 +218,7 @@ Two or three sentences.
   | AC 1 | done | `tests/test_session.py::test_idle_session_refused` |
   ```
 
-  `Status` is `done` only when the change exists in the file the note's Change section names; otherwise `open`, with the reason.
+  `Status` is `done` only when the change exists in the file the note's Change section names (in the quick lane, where there is no plan to mark; in another lane the plan's marks say it); otherwise `open`, with the reason.
 - **Verification** reports each command of the plan as the step saw it. These are claims: the gate runs the commands itself.
 - **Deviations** lists every place where the code differs from the plan, with the reason, or `None`, and every row left unmarked with the reason. The code step edits the plan only to mark rows and set its status.
 
