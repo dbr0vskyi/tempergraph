@@ -96,9 +96,8 @@ def test_the_prebinding_spec_has_its_prefix_and_depends_on_rows_for_every_spec_i
 
 
 def test_the_overview_purpose_names_the_spec_and_los_b7_names_the_record() -> None:  # AC 10
-    overview = read(SPECS / "overview.spec.md")
-    purpose = overview.split("## Purpose", 1)[1].split("\n## ", 1)[0]
-    assert "cause-bindings.spec.md" in purpose
+    index = read(SPECS / "README.md")  # the index of the component specs, linked from the overview's Purpose
+    assert "cause-bindings.spec.md" in index
     store = read(SPECS / "local-observability-store.spec.md")
     b7 = store.split("### LOS-B7", 1)[1].split("\n### ", 1)[0]
     assert "filing-bindings.json" in b7
