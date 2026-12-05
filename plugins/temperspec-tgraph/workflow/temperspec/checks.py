@@ -1294,19 +1294,19 @@ def _packages(ctx: Any) -> list[tuple[str, list[str]]]:
     return out
 
 
-def _untracked(ctx: Any, path: str) -> bool:
+def _untracked(ctx: Any, path: str, reuse: bool = False) -> bool:
     """True for a file the session created and git does not track yet: the workspace holds it and no commit does.
     Git is asked once for a check, for every untracked file, and the command carries no path: a path with a space or
     another character a shell reads is compared as text."""
-    return path in _untracked_paths(ctx) and _read_path(ctx, path) is not None
+    return path in _untracked_paths(ctx, reuse) and _read_path(ctx, path) is not None
 
 
-def _untracked_paths(ctx: Any) -> frozenset[str]:
+def _untracked_paths(ctx: Any, reuse: bool = False) -> frozenset[str]:
     held = getattr(ctx, "_ts_untracked", None)
     if isinstance(held, frozenset):
         return held
     paths: frozenset[str] = frozenset()
-    run = ctx.run("git status --porcelain --untracked-files=all -z")
+    run = ctx.run("git status --porcelain --untracked-files=all -z", reuse=reuse)
     if not run.not_started and run.exit_code == 0:
         try:
             out = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
@@ -1318,13 +1318,14 @@ def _untracked_paths(ctx: Any) -> frozenset[str]:
     return paths
 
 
-def _added_lines(ctx: Any, path: str) -> list[tuple[int, str]]:
-    """(line number, text) of the lines the run added to a spec; every line when there is no base to compare."""
+def _added_lines(ctx: Any, path: str, reuse: bool = False) -> list[tuple[int, str]]:
+    """(line number, text) of the lines the run added to a spec; every line when there is no base to compare.
+    With `reuse` the diff is asked for with reuse, so a second gate run on the same tree starts nothing (CHK-B13)."""
     base = getattr(ctx.git, "base", None) if ctx.git is not None else None
-    if base and not _untracked(ctx, path):
+    if base and not _untracked(ctx, path, reuse):
         got = ctx.resolve("git diff --unified=0 HEAD")  # the path is one argument, whatever it holds
         run = ctx.run(replace(got, argv=("git", "diff", "--unified=0", base, "--", path))
-                      if hasattr(got, "argv") else f"git diff --unified=0 {base} -- {path}")
+                      if hasattr(got, "argv") else f"git diff --unified=0 {base} -- {path}", reuse=reuse)
         if not run.not_started and run.exit_code == 0:
             try:
                 diff = Path(run.output_path).read_text(encoding="utf-8", errors="replace")
@@ -1976,12 +1977,129 @@ def _named(ctx: Any, plan: fmt.Plan, report: str, criterion: str) -> list[CheckF
     return found
 
 
-def _proof(ctx: Any, plan: fmt.Plan, criterion: str) -> tuple[list[CheckFinding], list[str]]:
+LEAD_SUFFIXES = (".py", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs")
+LEAD_FILE_BYTES = 1_000_000
+LEAD_PATHS = 500
+PY_PATCH_STR = re.compile(r"""(?:\bpatch|monkeypatch\.setattr)\(\s*['"]([\w.]+)['"]""")
+PY_PATCH_OBJ = re.compile(r"""(?:patch\.object|monkeypatch\.setattr)\(\s*[\w.]+\s*,\s*['"](\w+)['"]""")
+JS_SPY = re.compile(r"""(?:jest|vi)\.spyOn\(\s*[\w.]+\s*,\s*['"`](\w+)['"`]""")
+JS_MOCK = re.compile(r"""(?:jest|vi)\.mock\(\s*['"`]([^'"`]+)['"`]""")
+DEFINED = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function)\s+(\w+)", re.M)
+DEF_HEAD = re.compile(r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?(?:def|class|function)\s+(\w+)")
+WRITE_CALL = re.compile(r"write_text|write_bytes|\.write\(|\bopen\(|writeFile|appendFile|json\.dump|\.dump\(")
+FILE_LITERAL = re.compile(r"""['"]([\w./-]*\w\.(?:jsonl|ndjson|json|txt|csv|log|ya?ml|toml|ini|lock|db))['"]""")
+
+
+@dataclass(frozen=True)
+class Lead:
+    """A test the change adds or edits that replaces a function a changed source file defines (kind `function`) or
+    writes by hand a file that source writes (kind `file`); `what` is the name or the file."""
+    file: str
+    test: str
+    kind: str
+    what: str
+
+
+def _test_ranges(text: str) -> list[tuple[str, int, int]]:
+    """(name, first line, last line), 1-based, of each test with the comment and decorator lines above it."""
+    lines = text.splitlines()
+    heads = [(i, m.group(1) or m.group(3)) for i, ln in enumerate(lines) if (m := TEST_HEAD.match(ln))]
+    starts = []
+    for i, _ in heads:
+        s = i
+        while s > 0 and ABOVE_TEST.match(lines[s - 1]):
+            s -= 1
+        starts.append(s)
+    return [(name, starts[k] + 1, (starts[k + 1] if k + 1 < len(heads) else len(lines)))
+            for k, (_, name) in enumerate(heads)]
+
+
+def _writers(text: str) -> set[str]:
+    """Names of the functions of a source whose body holds a write call (every function when none does)."""
+    lines = text.splitlines()
+    heads = [(i, m.group(1)) for i, ln in enumerate(lines) if (m := DEF_HEAD.match(ln))]
+    found = {name for k, (i, name) in enumerate(heads)
+             if WRITE_CALL.search("\n".join(lines[i:heads[k + 1][0] if k + 1 < len(heads) else len(lines)]))}
+    return found or {name for _, name in heads}
+
+
+def _leads(ctx: Any) -> list[Lead]:
+    """Each test that a changed test file adds or edits and that replaces a function a changed source file defines,
+    or writes by hand a file a changed source file writes while calling none of that source file's writers. It reads
+    the test files and the code alone, never the code report. No lead for another language, a file over 1,000,000
+    bytes or a change of over 500 paths."""
+    paths = list(ctx.git.changed_paths) if ctx.git is not None else []
+    if len(paths) > LEAD_PATHS:
+        return []
+
+    def _text(path: str) -> str | None:
+        if not path.endswith(LEAD_SUFFIXES):
+            return None
+        try:
+            if (Path(ctx.workdir) / path).stat().st_size > LEAD_FILE_BYTES:
+                return None
+        except OSError:
+            return None
+        return _read_path(ctx, path)
+
+    sources = {p: t for p in paths if not _is_test(p) and not p.startswith(IGNORED_BY_LANE)
+               and (t := _text(p)) is not None}
+    defined: dict[str, str] = {}
+    written: dict[str, tuple[str, set[str]]] = {}  # file name -> (source file, its writing functions)
+    for p, t in sources.items():
+        for name in DEFINED.findall(t):
+            defined.setdefault(name, p)
+        defined.setdefault(Path(p).stem, p)
+        if WRITE_CALL.search(t):
+            for lit in FILE_LITERAL.findall(t):
+                written.setdefault(Path(lit).name, (p, _writers(t)))
+    found: list[Lead] = []
+    for tp in paths:
+        text = _text(tp) if _is_test(tp) else None
+        if text is None or not (defined or written):
+            continue
+        added = {n for n, _ in _added_lines(ctx, tp, reuse=True)}
+        lines = text.splitlines()
+        js = not tp.endswith(".py")
+        for name, first, last in _test_ranges(text):
+            if not added & set(range(first, last + 1)):
+                continue
+            span = "\n".join(lines[first - 1:last])
+            replaced = ([m.group(1) for m in JS_SPY.finditer(span)] + [Path(m.group(1)).stem for m in JS_MOCK.finditer(span)]
+                        if js else [m.group(1).split(".")[-1] for m in PY_PATCH_STR.finditer(span)]
+                        + [m.group(1) for m in PY_PATCH_OBJ.finditer(span)])
+            hit = [n for n in dict.fromkeys(replaced) if n in defined]
+            for n in hit:
+                found.append(Lead(tp, name, "function", n))
+            if hit or not WRITE_CALL.search(span):
+                continue
+            for lit in dict.fromkeys(Path(x).name for x in FILE_LITERAL.findall(span)):
+                if lit in written and not any(re.search(rf"\b{re.escape(w)}\s*\(", span) for w in written[lit][1]):
+                    found.append(Lead(tp, name, "file", lit))
+    return found
+
+
+def _lead_findings(leads: list[Lead], criterion: str) -> list[CheckFinding]:
+    """One `maybe` finding for each lead (at most 12), or one pass: a lead fails nothing."""
+    out = [_find("maybe", criterion, f"{lead.file}::{lead.test}"[:200],
+                 (f"`{lead.test}` replaces `{lead.what}`, which the change defines" if lead.kind == "function" else
+                  f"`{lead.test}` writes `{lead.what}` by hand, and a source file of the change writes it")[:200],
+                 (f"does a test through a public entry point reach the code of `{lead.what}` without the stand-in?"
+                  if lead.kind == "function" else
+                  f"does a test through a public entry point write `{lead.what}` with the code that writes it?")[:200])
+           for lead in leads[:12]]
+    return out or [_ok(criterion)]
+
+
+def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = None
+           ) -> tuple[list[CheckFinding], list[str]]:
     """Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped.
-    In the quick lane any of the note's test files may carry it. Returns the findings and `id -> file` lines."""
+    In the quick lane any of the note's test files may carry it. Returns the findings and the lines of the evidence:
+    `<id> -> <file>::<test>` for each test that proves a criterion, `(only proof)` on the one test of its criterion,
+    `(lead: <name or file>)` on a test that is a lead."""
     note = _quick(ctx)
     found: list[CheckFinding] = []
-    links: list[str] = []
+    proving: dict[str, list[tuple[str, str]]] = {}
     for row in plan.rows:
         if row.kind != "test":
             continue
@@ -1997,13 +2115,20 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str) -> tuple[list[CheckFinding]
             got = {f: fmt.carried(text or "", cid) for f, text in texts.items()}
             live = [f for f, (named, skipped) in got.items() if named and not skipped]
             if live:
-                links.append(f"{cid} -> {live[0]}")
+                mine = proving.setdefault(cid, [])
+                for f in live:
+                    mine += [(f, n) for n, carried, skipped in _test_spans(texts[f] or "", cid)
+                             if carried and not skipped and (f, n) not in mine]
             elif any(named for named, _ in got.values()):
                 found.append(_find("fail", criterion, next(iter(texts)), f"the test that carries {cid} is skipped",
                                    "remove the skip; a criterion is proved by a test that runs"))
             else:
                 found.append(_find("fail", criterion, next(iter(texts)), f"no test in the file carries {cid}",
                                    f"name {cid} in the test's name or in a comment on it"))
+    marked = {(lead.file, lead.test): lead.what for lead in leads or []}
+    links = [f"{cid} -> {f}::{n}" + (" (only proof)" if len(tests) == 1 else "")
+             + (f" (lead: {marked[(f, n)]})" if (f, n) in marked else "")
+             for cid, tests in proving.items() for f, n in tests]
     return (found[:12] or [_ok(criterion)]), links
 
 
@@ -2243,7 +2368,12 @@ def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-reuse, ts-code-proof, ts-code-lane, ts-code-once,
     ts-code-commit, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
     ts-code-spend, ts-code-preview, ts-code-previewed, ts-code-session, ts-code-rerun, ts-code-ran,
-    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order, ts-code-named.
+    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads.
+
+    ts-code-leads: a `maybe` finding, which fails nothing, for each test the change adds or edits that replaces a
+    function a changed source file defines or writes by hand a file that source writes and calls none of its
+    writers; read from the test files and the code alone, never from the report. The evidence's `Criterion tests:`
+    line lists each test that proves each criterion, marks the only proof and marks a lead.
 
     ts-code-named: the report's Rows table (every lane) has a row for each acceptance criterion whose Note names a
     test (`path::name`) that a test file of the workspace holds, carrying the criterion and not skipped, or gives a
@@ -2305,8 +2435,10 @@ def code_check(ctx: Any) -> Any:
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
     found += verified
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree, and counted by the line below
+    leads = _leads(ctx)  # its git runs are asked for with reuse, so the line below counts them
     found.append(_reuse(ctx, "ts-code-reuse"))
-    proof, links = _proof(ctx, plan, "ts-code-proof")
+    proof, links = _proof(ctx, plan, "ts-code-proof", leads)
+    found += _lead_findings(leads, "ts-code-leads")
     found += _test_first(ctx, plan, "ts-code-order")
     if report is not None and not ctx.preview:
         found += _named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]

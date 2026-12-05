@@ -4,6 +4,7 @@ own scratch workspaces from the recorded check cases, so it passes alone."""
 from __future__ import annotations
 
 import importlib
+import subprocess
 import time
 from pathlib import Path
 from typing import Any
@@ -41,11 +42,14 @@ def _report(rows: list[tuple[str, str, str]]) -> str:
             "\n\n## Verification\n\n- `git --version`: exited 0\n\n## Deviations\n\n- None\n")
 
 
-def _quick(work: Path, tests: str | None = None, report: str | None = None) -> Any:
+def _quick(work: Path, tests: str | None = None, report: str | None = None, source: str | None = None) -> Any:
     """The code gate's result on a copy of the quick-lane case, with a test file or a report of its own."""
     _copy(CASES / "3-quick", work)
     if tests is not None:
         (work / TEST).write_text(tests, encoding="utf-8")
+    if source is not None:
+        (work / "src/tool").mkdir(parents=True, exist_ok=True)
+        (work / "src/tool/config.py").write_text(source, encoding="utf-8")
     if report is not None:
         (work / "code_report.md").write_text(report, encoding="utf-8")
     ctx = _context("code", work, {"triage": {"triage_note": "triage_note.md"}, "code": {"code_report": "code_report.md"}},
@@ -156,3 +160,111 @@ def test_crt_ac3_the_prompt_the_rule_and_the_example_ask_for_a_test_or_a_reason(
         assert "one sentence" in low and "every lane" in low, label
     assert "only in the quick lane" not in rule
     assert "| Row | Status | Note |" in example and "`tests/" in example
+
+
+# -- leads and the evidence of proofs (phase 2) ---------------------------------------------------------
+
+SRC_PARSE = "def parse(text):\n    return text.split()\n\n\ndef load(path):\n    return parse(path.read_text())\n"
+SRC_LOG = ('def append(path, entry):\n    with open(path / "log.jsonl", "a") as fh:\n        fh.write(entry)\n\n\n'
+           'def total(path):\n    return len((path / "log.jsonl").read_text().splitlines())\n')
+
+
+def _two(first: str, second: str = "    assert True\n", head: str = "") -> str:
+    return (f'"""Tests."""\n{head}\n\ndef test_prints_one_line():  # AC 1\n{first}\n\n'
+            f"def test_exits_with_two():  # AC 2\n{second}")
+
+
+def _leads(res: Any) -> list[Any]:
+    return [f for f in res.findings if f.criterion == "ts-code-leads"]
+
+
+def test_crt_ac5_a_replaced_function_of_the_change_is_a_lead(tmp_path: Path) -> None:  # CRT-AC5, AC 2
+    patched = _two('    with patch("tool.config.parse") as p:\n        p.return_value = []\n        assert True\n',
+                   head="from unittest.mock import patch\n")
+    res = _quick(tmp_path / "a", tests=patched, report=NAMED, source=SRC_PARSE)
+    leads = _leads(res)
+    assert res.result != "FAIL" and not _by(res, "ts-code-leads"), res.evidence
+    assert [f.status for f in leads] == ["maybe"] and "parse" in leads[0].message
+    assert "test_prints_one_line" in leads[0].message and len(leads[0].message) <= 200 and len(leads[0].fix) <= 200
+    # a clock no changed source file defines is no lead
+    clock = _two('    with patch("time.monotonic") as p:\n        p.return_value = 1\n        assert True\n',
+                 head="from unittest.mock import patch\n")
+    res = _quick(tmp_path / "b", tests=clock, report=NAMED, source=SRC_PARSE)
+    assert [f.status for f in _leads(res)] == ["pass"] and res.result == "PASS"
+    # a test the change did not edit (a base and a diff that leave it out) is no lead
+    work = tmp_path / "c"
+    _copy(CASES / "3-quick", work)
+    old = patched.replace("test_prints_one_line", "test_old_one") + "\n\ndef test_new():  # AC 3\n    assert True\n"
+    (work / "src/tool").mkdir(parents=True, exist_ok=True)
+    (work / "src/tool/config.py").write_text(SRC_PARSE, encoding="utf-8")
+    (work / TEST).write_text(old, encoding="utf-8")
+    git = ("git", "-c", "user.name=t", "-c", "user.email=t@example.com")
+    for argv in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "base")):
+        subprocess.run([*git, *argv], cwd=work, check=True, capture_output=True)
+    base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, check=True, capture_output=True, text=True).stdout.strip()
+    (work / TEST).write_text(old.replace("def test_new():  # AC 3\n    assert True",
+                                         "def test_new():  # AC 3\n    assert 1 == 1"), encoding="utf-8")
+    both = _context("code", work, {}, {}, CHANGED)
+    both.git = GitFacts(base=base, changed_paths=CHANGED)
+    assert [lead.test for lead in checks._leads(both)] == []
+    nobase = _context("code", work, {}, {}, CHANGED)  # no base: every test of a touched test file
+    assert [lead.test for lead in checks._leads(nobase)] == ["test_old_one"]
+    assert checks._leads(nobase)[0].what == "parse"
+
+
+def test_crt_ac6_a_file_a_test_writes_by_hand_and_a_source_writes_is_a_lead(tmp_path: Path) -> None:  # CRT-AC6, AC 2
+    by_hand = _two('    (tmp_path / "log.jsonl").write_text("1\\n2\\n")\n    assert total(tmp_path) == 2\n',
+                   head="from tool.config import total\n").replace("def test_prints_one_line()",
+                                                                  "def test_prints_one_line(tmp_path)")
+    res = _quick(tmp_path / "a", tests=by_hand, report=NAMED, source=SRC_LOG)
+    leads = _leads(res)
+    assert res.result != "FAIL" and not _by(res, "ts-code-leads"), res.evidence
+    assert [f.status for f in leads] == ["maybe"] and "log.jsonl" in leads[0].message
+    # the same test calling the function that writes the file
+    through = by_hand.replace("    assert total(tmp_path) == 2", "    append(tmp_path, 'x')\n    assert total(tmp_path) == 3"
+                              ).replace("import total", "import append, total")
+    res = _quick(tmp_path / "b", tests=through, report=NAMED, source=SRC_LOG)
+    assert [f.status for f in _leads(res)] == ["pass"]
+    # a file no source file writes
+    other = by_hand.replace("log.jsonl", "notes.txt")
+    res = _quick(tmp_path / "c", tests=other, report=NAMED, source=SRC_LOG)
+    assert [f.status for f in _leads(res)] == ["pass"] and res.result == "PASS"
+
+
+def test_crt_ac9_leads_do_not_read_the_report_and_are_bounded(tmp_path: Path) -> None:  # CRT-AC9, AC 3
+    patched = _two('    with patch("tool.config.parse"):\n        assert True\n', head="from unittest.mock import patch\n")
+    chatty = _report([("AC 1", "done", f"`{TEST}::test_prints_one_line` enters through the command `tool run`"),
+                      ("AC 2", "done", f"`{TEST}::test_exits_with_two`")])
+    one = _leads(_quick(tmp_path / "a", tests=patched, report=NAMED, source=SRC_PARSE))
+    two = _leads(_quick(tmp_path / "b", tests=patched, report=chatty, source=SRC_PARSE))
+    assert one and [(f.status, f.place, f.message, f.fix) for f in one] == [(f.status, f.place, f.message, f.fix)
+                                                                          for f in two]
+    work = tmp_path / "w"
+    _copy(CASES / "3-quick", work)
+    (work / "src/tool").mkdir(parents=True, exist_ok=True)
+    (work / "src/tool/config.py").write_text(SRC_PARSE, encoding="utf-8")
+    (work / TEST).write_text(patched, encoding="utf-8")
+    # a failing git (a base no repository holds): every test of the touched test file
+    failing = _context("code", work, {}, {}, CHANGED)
+    failing.git = GitFacts(base="a" * 40, changed_paths=CHANGED)
+    assert [lead.test for lead in checks._leads(failing)] == ["test_prints_one_line"]
+    # a test file over 1,000,000 bytes gives no lead and no failure
+    (work / TEST).write_text(patched + "# " + "x" * 1_000_001 + "\n", encoding="utf-8")
+    assert checks._leads(_context("code", work, {}, {}, CHANGED)) == []
+    # a change of over 500 paths gives no lead
+    (work / TEST).write_text(patched, encoding="utf-8")
+    many = (*CHANGED, *(f"src/gen/f{i}.py" for i in range(501)))
+    assert checks._leads(_context("code", work, {}, {}, many)) == []
+    assert [lead.test for lead in checks._leads(_context("code", work, {}, {}, CHANGED))] == ["test_prints_one_line"]
+
+
+def test_crt_ac7_the_evidence_lists_each_test_that_proves_a_criterion(tmp_path: Path) -> None:  # CRT-AC7, AC 4
+    tests = ('from unittest.mock import patch\n\n\ndef test_a():  # AC 1\n    with patch("tool.config.parse"):\n'
+             '        assert True\n\n\ndef test_b():  # AC 1\n    assert True\n\n\ndef test_two():  # AC 2\n    assert True\n')
+    rep = _report([("AC 1", "done", f"`{TEST}::test_a`"), ("AC 2", "done", f"`{TEST}::test_two`")])
+    res = _quick(tmp_path / "a", tests=tests, report=rep, source=SRC_PARSE)
+    tail = res.evidence.split("Criterion tests:")[1]
+    assert res.evidence.rstrip().endswith(tail.rstrip()) and "\n" not in tail.strip()
+    assert f"AC 1 -> {TEST}::test_a (lead: parse)" in tail and f"AC 1 -> {TEST}::test_b" in tail
+    assert f"AC 2 -> {TEST}::test_two (only proof)" in tail
+    assert tail.count("only proof") == 1

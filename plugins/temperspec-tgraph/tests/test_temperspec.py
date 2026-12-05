@@ -758,7 +758,9 @@ def test_a_quick_change_inside_its_limits_passes_the_code_gate(tmp_path: Path) -
     res, _ = run_check(SPEC.units["code"].gate, ctx)
     assert res.result == "PASS", res.evidence
     assert _named(res, "ts-code-lane") == ["pass"] and _named(res, "ts-code-proof") == ["pass"]
-    assert "Criterion tests: AC 1 -> tests/test_config.py; AC 2 -> tests/test_config.py" in res.evidence
+    assert ("Criterion tests: AC 1 -> tests/test_config.py::test_missing_config_prints_one_line_naming_the_file "
+            "(only proof); AC 2 -> tests/test_config.py::test_missing_config_exits_with_code_2 (only proof)"
+            ) in res.evidence  # CRT-AC7
 
 
 @pytest.mark.parametrize("changed", [
