@@ -16,6 +16,7 @@ from tempergraph.run.checks import CheckContext, GitFacts, run_check
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
 checks = importlib.import_module("tgwf_temperspec.checks")
+LEADS = ROOT / "evals" / "checks" / "code" / "leads"
 CHECKS = ROOT / "evals" / "checks" / "code" / "must-pass"
 CALIBRATION = ROOT / "evals" / "calibration" / "code"
 SHAPES = ("hand-file", "hand-record", "stand-in-start", "derived-input", "invented-lines")
@@ -30,7 +31,7 @@ def _copy(src: Path, dst: Path) -> None:
 
 
 def _check(case: str, work: Path) -> Any:
-    folder = CHECKS / case
+    folder = (LEADS if "-lead-" in case else CHECKS) / case
     _copy(folder, work)
     facts = json.loads((folder / "git.json").read_text(encoding="utf-8"))
     ctx = CheckContext(unit="code", workdir=work, request={}, allow=SPEC.allow_commands,
