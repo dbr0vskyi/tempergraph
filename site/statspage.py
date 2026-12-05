@@ -1,0 +1,387 @@
+"""The run statistics page of the site: read the committed data file and render the page's content.
+
+`load` reads `site/data/run-stats.json` and refuses a file the page cannot show, with one line that names the file
+and the fault. `render` turns the loaded data into the content of `<main>` for `site/stats/index.html`. Both use the
+standard library only, the network and no run store; the same data always gives the same string.
+
+Spec: `plugins/tempergraph/docs/specs/run-statistics-page.spec.md` (RSP).
+"""
+
+from __future__ import annotations
+
+import html
+import json
+import math
+from pathlib import Path
+from statistics import NormalDist
+from typing import Any
+
+FILE = "data/run-stats.json"
+FORMAT = "tempergraph-run-stats"
+VERSION = 2
+THRESHOLD = 10  # RSP-B4: a group of fewer runs shows counts only
+Z = NormalDist().inv_cdf(0.95)  # RSP-B5: the 90% Wilson score interval
+
+GROUPS = (("all_runs", "All runs"), ("last_20_runs", "Last 20 runs"))
+EXIT_KEYS = (
+    ("finished", "Finished"),
+    ("stopped", "Stopped by an operator"),
+    ("paused", "Paused, waiting for an answer"),
+    ("ended_on_budget_or_failure", "Ended on a spent budget or a failure"),
+    ("other", "Other"),
+)
+
+
+class StatsError(Exception):
+    """The data file cannot be shown; the message names the file and the fault."""
+
+
+def _fault(what: str) -> StatsError:
+    return StatsError(f"{FILE}: {what}")
+
+
+def _lack(path: str) -> StatsError:
+    return _fault(f"lacks field {path}")
+
+
+def _is_int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _is_num(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _get(node: Any, path: str, key: str, kind: str) -> Any:
+    """`node[key]` when it exists with the kind (`int`, `num`, `num?` for a number or null, `str`, `dict`, `list`)."""
+    here = f"{path}.{key}" if path else key
+    if not isinstance(node, dict) or key not in node:
+        raise _lack(here)
+    value = node[key]
+    ok = {
+        "int": _is_int(value),
+        "num": _is_num(value),
+        "num?": value is None or _is_num(value),
+        "str": isinstance(value, str) and value != "",
+        "dict": isinstance(value, dict),
+        "list": isinstance(value, list),
+    }[kind]
+    if not ok:
+        raise _lack(here)
+    return value
+
+
+def _check_group(group: Any, path: str) -> None:
+    """The fields the page shows of `all_runs` and `last_20_runs` (RSP-B3 to RSP-B8, RSP-B15)."""
+    runs = _get(group, path, "runs", "int")
+    _get(group, path, "machines", "int")
+    period = _get(group, path, "period", "dict")
+    _get(period, f"{path}.period", "start", "str")
+    _get(period, f"{path}.period", "end", "str")
+    last = _get(group, path, "by_last_exit", "dict")
+    for key, _ in EXIT_KEYS:
+        _get(last, f"{path}.by_last_exit", key, "int")
+    answers = _get(group, path, "answers", "dict")
+    causes = _get(answers, f"{path}.answers", "by_cause", "dict")
+    for cause, entry in causes.items():
+        for key in ("count", "denominator", "answers"):
+            _get(entry, f"{path}.answers.by_cause.{cause}", key, "int")
+    _get(answers, f"{path}.answers", "answers_total", "int")
+    for name in ("finished_without_operator_stop", "no_operator_answer"):
+        part = _get(group, path, name, "dict")
+        _get(part, f"{path}.{name}", "count", "int")
+        _get(part, f"{path}.{name}", "denominator", "int")
+    friction = _get(group, path, "friction_events_per_run", "dict")
+    _get(friction, f"{path}.friction_events_per_run", "events", "int")
+    for name in ("cost_usd", "running_time_s"):
+        part = _get(group, path, name, "dict")
+        _get(part, f"{path}.{name}", "measured", "int")
+        _get(part, f"{path}.{name}", "denominator", "int")
+    if runs >= THRESHOLD:
+        _get(answers, f"{path}.answers", "answers_per_run", "num?")
+        _get(friction, f"{path}.friction_events_per_run", "per_run", "num?")
+        for name in ("cost_usd", "running_time_s"):
+            for key in ("mean", "median"):
+                _get(group[name], f"{path}.{name}", key, "num?")
+
+
+def check(data: Any) -> None:
+    """Raise `StatsError` for data the page cannot show."""
+    form = _get(data, "", "format", "dict")
+    name = _get(form, "format", "name", "str")
+    version = _get(form, "format", "version", "int")
+    if (name, version) != (FORMAT, VERSION):
+        raise _fault(f"has format {name} version {version}, the page reads {FORMAT} version {VERSION}")
+    _get(_get(data, "", "source", "dict"), "source", "commit", "str")
+    order = _get(data, "", "version_order", "dict")
+    groups = _get(data, "", "groups", "dict")
+    for key, _ in GROUPS:
+        _check_group(_get(groups, "groups", key, "dict"), f"groups.{key}")
+    for kind in ("engine_versions", "workflow_versions"):
+        listed = _get(order, "version_order", kind, "list")
+        held = _get(groups, "groups", kind, "dict")
+        for version_name in listed:
+            if not isinstance(version_name, str):
+                raise _lack(f"version_order.{kind}")
+            _get(_get(held, f"groups.{kind}", version_name, "dict"), f"groups.{kind}.{version_name}", "runs", "int")
+        for version_name in held:
+            if version_name not in listed:
+                raise _lack(f"version_order.{kind}.{version_name}")
+
+
+def load(path: Path) -> dict[str, Any]:
+    """Read and check the data file; raise `StatsError` with a message that names the file and the fault."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except OSError:
+        raise _fault("is missing") from None
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        raise _fault("is not valid JSON") from None
+    check(data)
+    assert isinstance(data, dict)
+    return data
+
+
+# Numbers ----------------------------------------------------------------------------------------------------------
+
+
+def _percent(count: int, den: int) -> int:
+    """A share as a whole percent, half up."""
+    return (200 * count + den) // (2 * den)
+
+
+def wilson(count: int, den: int) -> tuple[int, int]:
+    """The 90% Wilson score interval of `count` in `den`, as whole percents."""
+    p = count / den
+    scale = 1 + Z * Z / den
+    centre = (p + Z * Z / (2 * den)) / scale
+    half = Z * math.sqrt(p * (1 - p) / den + Z * Z / (4 * den * den)) / scale
+    return math.floor((centre - half) * 100 + 0.5), math.floor((centre + half) * 100 + 0.5)
+
+
+def _money(value: float) -> str:
+    return f"${value:.2f}"
+
+
+def _duration(seconds: float) -> str:
+    hours, minutes = divmod(round(seconds / 60), 60)
+    return f"{hours} h {minutes:02d} min"
+
+
+def _plural(n: int, one: str, many: str) -> str:
+    return f"{n} {one if n == 1 else many}"
+
+
+def _e(value: Any) -> str:
+    return html.escape(str(value))
+
+
+# The five figures (RSP-B2 to RSP-B8) --------------------------------------------------------------------------------
+# Each takes a group and returns the lines of its tile; the markup follows the group's runs and nothing else.
+
+
+def _share(part: dict[str, Any], big: bool) -> list[str]:
+    count, den = part["count"], part["denominator"]
+    lines = [f'<p class="num">{count} <small>of {den} runs</small></p>']
+    if big and den > 0:
+        low, high = wilson(count, den)
+        lines.append(f'<p class="what">{_percent(count, den)}% of runs, 90% interval {low}% to {high}%</p>')
+    return lines
+
+
+def _finished(group: dict[str, Any], big: bool) -> list[str]:
+    return _share(group["finished_without_operator_stop"], big)
+
+
+def _no_answer(group: dict[str, Any], big: bool) -> list[str]:
+    return _share(group["no_operator_answer"], big)
+
+
+def _per_run(value: float | None, what: str) -> str:
+    if value is None:
+        return f'<p class="what">{what} per run is not measured</p>'
+    return f'<p class="what">{value:.2f} {what} per run</p>'
+
+
+def _answers(group: dict[str, Any], big: bool) -> list[str]:
+    lines = [f'<p class="num">{group["answers"]["answers_total"]} <small>answers in {group["runs"]} runs</small></p>']
+    if big:
+        lines.append(_per_run(group["answers"]["answers_per_run"], "answers"))
+    return lines
+
+
+def _friction(group: dict[str, Any], big: bool) -> list[str]:
+    part = group["friction_events_per_run"]
+    lines = [f'<p class="num">{part["events"]} <small>events in {group["runs"]} runs</small></p>']
+    if big:
+        lines.append(_per_run(part["per_run"], "friction events"))
+    return lines
+
+
+def _measured(group: dict[str, Any], big: bool) -> list[str]:
+    lines: list[str] = []
+    for key, what, label, show in (
+        ("cost_usd", "cost", "Cost", _money),
+        ("running_time_s", "running time", "Running time", _duration),
+    ):
+        part = group[key]
+        lines.append(f'<p class="num">{part["measured"]} <small>of {part["denominator"]} runs with a measured {what}</small></p>')
+        if big:
+            if part["mean"] is None or part["median"] is None:
+                lines.append(f'<p class="what">{label} is not measured</p>')
+            else:
+                lines.append(f'<p class="what">{label} per run: mean {show(part["mean"])}, median {show(part["median"])}</p>')
+    return lines
+
+
+FIGURES = (
+    ("finished", "Finished without an operator's stop",
+     "Runs whose last segment ended with the work done and no operator's stop.", _finished),
+    ("no-answer", "Runs with no operator answer",
+     "Runs in which no operator answered a pause.", _no_answer),
+    ("answers", "Operator answers",
+     "Answers given at pauses, in total over the runs of the group.", _answers),
+    ("friction", "Friction events",
+     "Retries, loops and killed commands, in total over the runs of the group.", _friction),
+    ("cost-time", "Cost and running time",
+     "Runs whose cost was measured and runs whose running time was measured.", _measured),
+)
+
+
+def _tile(label: str, lines: list[str]) -> str:
+    return f'<div class="stat">\n<p class="group">{label}</p>\n' + "\n".join(lines) + "\n</div>"
+
+
+def _figure_block(slug: str, title: str, about: str, make: Any, data: dict[str, Any]) -> str:
+    tiles = []
+    for key, label in GROUPS:
+        group = data["groups"][key]
+        tiles.append(_tile(label, make(group, group["runs"] >= THRESHOLD)))
+    return (f'<article class="figure-block" aria-labelledby="fig-{slug}">\n<h3 id="fig-{slug}">{title}</h3>\n'
+            f'<p class="about">{about}</p>\n<div class="pair">\n' + "\n".join(tiles) + "\n</div>\n</article>")
+
+
+# The disclaimer and the first section (RSP-B1, RSP-B11 to RSP-B15) -----------------------------------------------------
+
+
+def _disclaimer(data: dict[str, Any]) -> str:
+    groups = data["groups"]
+    everything = groups["all_runs"]
+    lines = [
+        '<div class="disclaimer">',
+        ("<p><strong>These figures are real and demonstrative.</strong> They are computed from the published run rows of "
+         "this project's own development runs: a small sample from one project, shown to make visible how much "
+         "supervision the runs needed, not a benchmark.</p>"),
+        (f"<p>All runs: {_plural(everything['runs'], 'run', 'runs')} on "
+         f"{_plural(everything['machines'], 'machine', 'machines')}. Runs of each version:</p>"),
+    ]
+    for kind, name in (("engine_versions", "Engine"), ("workflow_versions", "Workflow")):
+        lines.append("<ul>")
+        for version in data["version_order"][kind]:
+            lines.append(f"<li>{name} {_e(version)}: {_plural(groups[kind][version]['runs'], 'run', 'runs')}</li>")
+        lines.append("</ul>")
+    lines.append(
+        "<p>An orchestrating agent, not a person, answered the pauses of these runs, so human in the loop is "
+        "measured as operator answers.</p>"
+    )
+    lines.append("</div>")
+    return "\n".join(lines)
+
+
+def _not_measured() -> str:
+    return (
+        '<h2>Not measured yet</h2>\n<ul class="not-measured">\n'
+        "<li><strong>Hand fixes at landing</strong>: changes a person makes by hand when a run's work is merged "
+        "are not recorded in any run row, so nothing counts them.</li>\n"
+        "<li><strong>A person's share of answers</strong>: an orchestrating agent answered the pauses, so no run row "
+        "holds an answer that a person gave.</li>\n"
+        "<li><strong>Lines changed</strong>: no run row records how many lines of the repository a run changed.</li>\n"
+        "</ul>"
+    )
+
+
+def _source(data: dict[str, Any]) -> str:
+    period = data["groups"]["all_runs"]["period"]
+
+    def when(stamp: str) -> str:
+        return f'<time datetime="{_e(stamp)}">{_e(stamp[:10])}</time>'
+
+    return (f'<p class="source">Built from the run rows at commit <code>{_e(data["source"]["commit"])}</code> of the '
+            f'statistics branch. All runs span {when(period["start"])} to {when(period["end"])}.</p>')
+
+
+# The charts (RSP-B16, RSP-B17) --------------------------------------------------------------------------------------
+
+
+def _bar(label: str, count: int, den: int) -> str:
+    return (f'<li><span class="label">{label}</span> <span class="track" style="--n:{count};--d:{max(den, 1)}"></span> '
+            f'<span class="value">{count} of {den}</span></li>')
+
+
+def _chart(slug: str, title: str, about: str, lists: list[str], table: str) -> str:
+    return (f'<figure class="chart" aria-labelledby="chart-{slug}">\n<figcaption id="chart-{slug}"><strong>{title}</strong> '
+            f"{about}</figcaption>\n" + "\n".join(lists) + "\n</figure>\n" + table)
+
+
+def _table(caption: str, heads: list[str], rows: list[tuple[str, list[str]]]) -> str:
+    head = "".join(f'<th scope="col">{h}</th>' for h in heads)
+    body = "\n".join(f'<tr><th scope="row">{label}</th>' + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
+                     for label, cells in rows)
+    return (f"<table>\n<caption>{caption}</caption>\n<thead><tr>{head}</tr></thead>\n<tbody>\n{body}\n</tbody>\n</table>")
+
+
+def _exit_chart(data: dict[str, Any]) -> str:
+    lists = []
+    rows: list[tuple[str, list[str]]] = [(label, []) for _, label in EXIT_KEYS]
+    for key, name in GROUPS:
+        group = data["groups"][key]
+        bars = []
+        for i, (field, label) in enumerate(EXIT_KEYS):
+            count = group["by_last_exit"][field]
+            bars.append(_bar(label, count, group["runs"]))
+            rows[i][1].append(f"{count} of {group['runs']}")
+        lists.append(f'<div class="chart-group">\n<p class="group">{name}</p>\n<ul class="stats-bars">\n' + "\n".join(bars)
+                     + "\n</ul>\n</div>")
+    table = _table("Runs by how their last segment ended", ["Last segment ended"] + [n for _, n in GROUPS], rows)
+    return _chart("exit", "Runs by how their last segment ended.", "Each bar is a count of runs against the runs of its group.",
+                  lists, table)
+
+
+def _cause_chart(data: dict[str, Any]) -> str:
+    causes = sorted({c for key, _ in GROUPS for c in data["groups"][key]["answers"]["by_cause"]})
+    lists = []
+    cells: dict[str, list[str]] = {c: [] for c in causes}
+    for key, name in GROUPS:
+        group = data["groups"][key]
+        held = group["answers"]["by_cause"]
+        bars = []
+        for cause in causes:
+            entry = held.get(cause, {"count": 0, "denominator": group["runs"], "answers": 0})
+            bars.append(_bar(_e(cause), entry["count"], entry["denominator"]))
+            cells[cause] += [f"{entry['count']} of {entry['denominator']}", str(entry["answers"])]
+        lists.append(f'<div class="chart-group">\n<p class="group">{name}</p>\n<ul class="stats-bars">\n' + "\n".join(bars)
+                     + "\n</ul>\n</div>")
+    heads = ["Cause"]
+    for _, name in GROUPS:
+        heads += [f"{name}: runs", f"{name}: answers"]
+    rows = [(_e(c), cells[c]) for c in causes]
+    table = _table("Runs by the cause of an operator answer, with the answers of each cause", heads, rows)
+    return _chart("cause", "Runs by the cause of an operator answer.",
+                  "Each bar is a count of runs with an answer of that cause against the runs of its group; causes are in name order.",
+                  lists, table)
+
+
+def render(data: dict[str, Any]) -> str:
+    """The content of `<main>` for the statistics page."""
+    blocks = "\n".join(_figure_block(slug, title, about, make, data) for slug, title, about, make in FIGURES)
+    return (
+        '<section class="stats-page" aria-labelledby="stats-title">\n<div class="wrap">\n'
+        '<h1 id="stats-title">Run statistics</h1>\n'
+        f"{_disclaimer(data)}\n{_not_measured()}\n{_source(data)}\n"
+        f"<h2>The five figures</h2>\n{blocks}\n</div>\n</section>\n"
+        '<section class="stats-page" aria-labelledby="stats-charts">\n<div class="wrap">\n'
+        '<h2 id="stats-charts">Charts and tables</h2>\n'
+        f"{_exit_chart(data)}\n{_cause_chart(data)}\n</div>\n</section>\n"
+    )

@@ -95,7 +95,7 @@ The component specs, each owning what follows its name:
 - [flow-extensions.spec.md](flow-extensions.spec.md) FLX: selective parallel, mapped sub-workflows, deadlines, fallback, breakpoints.
 - [check-contract-and-command-runs.spec.md](check-contract-and-command-runs.spec.md) CHK: the check contract, findings, facts, command runs, the check preview.
 - [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment of a command run and the folders it puts first on the Python import path.
-- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that `author verify` and `upgrade-check` report for the running engine.
+- [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that `author verify` and `upgrade-check` report.
 - [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check.
 - [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.
 - [map-unit.spec.md](map-unit.spec.md) MAP: map declaration, fan-out, per-item gates and budgets, the join.
@@ -124,11 +124,11 @@ The component specs, each owning what follows its name:
 - [loop-issues.spec.md](loop-issues.spec.md) ISS: the labels and body of the loop's issues, and what a closed issue changes.
 - [loop-issue-text.spec.md](loop-issue-text.spec.md) LIT: the first line of the loop's texts and what they never hold.
 - [loop-failure-facts.spec.md](loop-failure-facts.spec.md) LFF: the facts a finding and its issue give of what failed.
-- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate binds its cause to the issue it names; what a closed target decides.
+- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate binds its cause to the issue it names.
 - [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
 - [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
 - [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads a run's recorded pull request into `later[]` entries.
-- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs, recorded as a finding for the proposer that files no issue alone.
+- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept across sessions or runs.
 - [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of reviews that hit a usage limit, and the loop child's summary.
 - [decision-reasons.spec.md](decision-reasons.spec.md) CLI (split from engine-cli): the reason word a decision at a pause carries, and the rule that an agent's decision gives one.
 - [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records.
@@ -137,7 +137,7 @@ The component specs, each owning what follows its name:
 - [environment-causes.spec.md](environment-causes.spec.md) ENC: when a cause of the environment files.
 - [loop-filing-state.spec.md](loop-filing-state.spec.md) LFS: the dry-run setting, what decides whether an exit files, runs dry or is held, and the drafts a dry run keeps.
 - [cause-prebinding.spec.md](cause-prebinding.spec.md) PBD: a cause whose findings would open a new issue goes, as a comment, to the one open issue that names it.
-- [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package since the registry's previous version: change-note entries, outcome revision notes and unreadable note files.
+- [workflow-change-report.spec.md](workflow-change-report.spec.md) WCR: what changed in a registered workflow's package since the registry's previous version.
 - [loop-issue-cap.spec.md](loop-issue-cap.spec.md) ICAP: the daily cap on the loop's new issues in a repository, counted on the code host, the filing outbox and the verb that delivers it.
 - [artifact-lens.spec.md](artifact-lens.spec.md) ALN: the tool-less review of what a run delivered, at a final exit in dev mode and in probation: the four categories checked with no model, the records it leaves, and the verb that lists them.
 - [artifact-review-view.spec.md](artifact-review-view.spec.md) ALN (split from artifact-lens): what that reviewer reads: a scrubbed view of the run's request, outcome, standards, prompts, criteria and diff.
@@ -153,6 +153,8 @@ The component specs, each owning what follows its name:
 - [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: cause rates per workflow version.
 - [published-run-rows.spec.md](published-run-rows.spec.md) PRR: facts read from a published row, and what is refused.
 - [run-statistics-aggregate.spec.md](run-statistics-aggregate.spec.md) RSA: run statistics figures and counting rules.
+- [site-build.spec.md](site-build.spec.md) SBD: the checks of the site build.
+- [run-statistics-page.spec.md](run-statistics-page.spec.md) RSP: the run statistics page.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
