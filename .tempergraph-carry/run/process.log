@@ -1,0 +1,65 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/j1a",
+  "message": "temperspec/j1a is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--j1a",
+    "resume": "tempergraph resume temperspec j1a --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "u1",
+        "text": "U1: Does the workspace of a fixture count as project text that the refusal of criterion 3 compares? a) no: compare request, account, feedback and reviews only; the workspace is the rewriter's to reduce b) yes: also compare workspace files against the thread's workspace",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u2",
+        "text": "U2: A gate with no judged blocker that depends on a reference cannot build `out_of_reach`, and JCL-B16 requires it. What does the bar do for such a gate? a) keep JCL-B16 as it is: the gate stays `below_bar` until a blocker declares a reference, and the cases still needed say so b) exempt such a gate from the `out_of_reach` requirement (changes the bar and the record `judges-accepted-on-labelled-error-rates`)",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-06T11:56:39+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/j1a --detail --unit ask_owner",
+    "tempergraph attention"
+  ]
+}
+temperspec/j1a: temperspec/j1a is waiting for a person
+  tempergraph resume temperspec j1a --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/j1a --detail --unit ask_owner
+        tempergraph attention
