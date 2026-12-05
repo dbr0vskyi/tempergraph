@@ -129,8 +129,51 @@ def test_every_figure_and_table_is_in_the_markup_with_no_script(built: tuple[Pat
     assert " onclick=" not in main and " onload=" not in main and "hidden" not in main
     assert main.count('class="figure-block"') == 5
     assert len(re.findall(r"<figure\b", main)) == 2
-    assert len(re.findall(r"<table\b", main)) == 2
-    assert "<details" not in main
+    committed = json.loads(site_build.STATS_DATA.read_text(encoding="utf-8"))
+    versions = len(committed["groups"]["engine_versions"])
+    # the two charts' tables, a friction table for each window and each engine version, and the table of versions
+    assert len(re.findall(r"<table\b", main)) == 2 + (2 + versions) + 1
+    assert len(re.findall(r'<h3 id="friction-', main)) == 2 + versions
+    assert "<details" not in main and "<form" not in main
+
+
+def test_every_anchor_of_the_page_matches_an_id_and_the_opening_section_links_the_new_views(
+    built: tuple[Path, list[str]],
+) -> None:
+    # RSP-AC32, RSP-AC33, AC 5
+    out, problems = built
+    main = main_of(out / "stats" / "index.html")
+    ids = set(re.findall(r'\bid="([^"]+)"', main))
+    fragments = re.findall(r'href="#([^"]+)"', main)
+    assert fragments and set(fragments) <= ids
+    opening = main.split("</section>", 1)[0]
+    assert 'href="#stats-friction"' in opening and 'href="#stats-versions"' in opening
+    assert {"stats-friction", "stats-versions"} <= ids
+    assert [p for p in problems if "stats/" in p and "#" in p] == []
+
+
+def test_the_head_text_and_the_listing_line_name_the_new_views(built: tuple[Path, list[str]]) -> None:
+    # RSP-AC33, AC 5
+    out, _ = built
+    head = (out / "stats" / "index.html").read_text(encoding="utf-8").split("</head>", 1)[0]
+    description = re.search(r'<meta name="description" content="([^"]*)"', head)
+    og = re.search(r'<meta property="og:description" content="([^"]*)"', head)
+    listing = (out / "llms.txt").read_text(encoding="utf-8").splitlines()
+    line = next(entry for entry in listing if f"({SITE_URL}stats/)" in entry)
+    assert description and og
+    for said in (description.group(1), og.group(1), line):
+        assert "friction by step and kind" in said, said
+        assert "engine version" in said, said
+
+
+def test_the_inline_styles_stay_the_bar_lengths_with_the_new_tables(built: tuple[Path, list[str]]) -> None:
+    # RSP-AC18, AC 3
+    out, _ = built
+    main = main_of(out / "stats" / "index.html")
+    assert 'id="stats-versions"' in main and 'id="stats-friction"' in main
+    assert 'class="heat-' in main
+    for style in re.findall(r'style="([^"]*)"', main):
+        assert re.fullmatch(r"--n:\d+;--d:\d+", style), style
 
 
 def test_the_page_is_built_from_the_file_alone_with_no_network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -189,6 +232,22 @@ def test_a_missing_field_fails_the_build_naming_the_field(
     code, err = run_main(write_json(tmp_path, data))
     assert code == 1
     assert "site: data/run-stats.json: lacks field groups.all_runs.runs" in err
+
+
+def test_a_version_lacking_friction_or_a_figure_fails_the_build_naming_the_field(
+    run_main: Callable[[Path], tuple[int, str]], tmp_path: Path, make_data: Make, write_json: Callable[..., Path]
+) -> None:
+    # RSP-AC35, AC 5
+    data = make_data()
+    del data["groups"]["engine_versions"]["0.1.0"]["friction"]
+    code, err = run_main(write_json(tmp_path, data))
+    assert code == 1
+    assert "site: data/run-stats.json: lacks field groups.engine_versions.0.1.0.friction" in err.splitlines()
+    data = make_data()
+    del data["groups"]["engine_versions"]["0.2.0"]["finished_without_operator_stop"]
+    code, err = run_main(write_json(tmp_path, data))
+    assert code == 1
+    assert "site: data/run-stats.json: lacks field groups.engine_versions.0.2.0.finished_without_operator_stop" in err.splitlines()
 
 
 def _page(rel: str, body: str = "", canonical: str | None = None, head_extra: str = "") -> str:

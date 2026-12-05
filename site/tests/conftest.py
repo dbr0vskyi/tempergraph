@@ -38,8 +38,19 @@ def _group(
     by_cause: dict[str, tuple[int, int]] | None = None,
     machines: int = 1,
     period: dict[str, str] | None = None,
+    friction: dict[str, dict[str, tuple[int, int, int]]] | None = None,
 ) -> dict[str, Any]:
-    """A group in the shape the aggregate writes: `by_cause` maps a cause to (runs, answers)."""
+    """A group in the shape the aggregate writes: `by_cause` maps a cause to (runs, answers).
+
+    `friction` maps a step to a kind to (runs with an event, runs that reached the step, events); the default is one
+    step `code` with one kind `retries`.
+    """
+    if friction is None:
+        friction = {"code": {"retries": (1, runs, 1)}}
+    cells = {
+        step: {kind: {"denominator": den, "events": ev, "runs": hit} for kind, (hit, den, ev) in kinds.items()}
+        for step, kinds in friction.items()
+    }
     finished = runs if finished is None else finished
     no_answer = runs if no_answer is None else no_answer
     cost = (runs, 1.0, 1.0) if cost is None else cost
@@ -55,6 +66,7 @@ def _group(
         "cost_usd": {"denominator": runs, "mean": cost[1], "measured": cost[0], "median": cost[2]},
         "counts_only": runs < 10,
         "finished_without_operator_stop": {"count": finished, "denominator": runs},
+        "friction": cells,
         "friction_events_per_run": {"events": events, "kinds_summed": ["command_killed", "loops:code", "retries"],
                                     "per_run": events_per_run, "runs": runs},
         "machines": machines,
@@ -68,7 +80,7 @@ def _group(
 def _data(
     all_runs: dict[str, Any] | None = None,
     last_20: dict[str, Any] | None = None,
-    engines: dict[str, int] | None = None,
+    engines: dict[str, int | dict[str, Any]] | None = None,
     workflows: dict[str, int] | None = None,
     commit: str | None = "625f0f553ed79ef6b96212f2a6800b23ee5c7acc",
 ) -> dict[str, Any]:
@@ -81,7 +93,7 @@ def _data(
         "groups": {
             "all_runs": all_runs,
             "last_20_runs": last_20,
-            "engine_versions": {v: _group(n) for v, n in engines.items()},
+            "engine_versions": {v: (n if isinstance(n, dict) else _group(n)) for v, n in engines.items()},
             "workflow_versions": {v: _group(n) for v, n in workflows.items()},
         },
         "min_runs_for_rate": 10,

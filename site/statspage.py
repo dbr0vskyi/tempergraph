@@ -4,6 +4,9 @@
 and the fault. `render` turns the loaded data into the content of `<main>` for `site/stats/index.html`. Both use the
 standard library only, the network and no run store; the same data always gives the same string.
 
+The page holds the five figures of all runs and of the last 20 runs, the table of the five figures of each engine
+version, and the friction by step and kind of every group, each in a table with its legend and links.
+
 Spec: `plugins/tempergraph/docs/specs/run-statistics-page.spec.md` (RSP).
 """
 
@@ -71,13 +74,26 @@ def _get(node: Any, path: str, key: str, kind: str) -> Any:
     return value
 
 
-def _check_group(group: Any, path: str) -> None:
-    """The fields the page shows of `all_runs` and `last_20_runs` (RSP-B3 to RSP-B8, RSP-B15)."""
+def _check_friction(group: Any, path: str) -> None:
+    """The friction of a shown group: every step an object of kinds, every kind a cell of whole counts (RSP-B24, RSP-B25)."""
+    steps = _get(group, path, "friction", "dict")
+    for step in steps:
+        kinds = _get(steps, f"{path}.friction", step, "dict")
+        for kind in kinds:
+            cell = _get(kinds, f"{path}.friction.{step}", kind, "dict")
+            for key in ("denominator", "events", "runs"):
+                _get(cell, f"{path}.friction.{step}.{kind}", key, "int")
+
+
+def _check_group(group: Any, path: str, *, window: bool = True) -> None:
+    """The fields the page shows of a group: the five figures and the friction of every shown group, and the machines
+    and the period of the two windows (RSP-B3 to RSP-B8, RSP-B15, RSP-B22, RSP-B24, RSP-B28)."""
     runs = _get(group, path, "runs", "int")
-    _get(group, path, "machines", "int")
-    period = _get(group, path, "period", "dict")
-    _get(period, f"{path}.period", "start", "str")
-    _get(period, f"{path}.period", "end", "str")
+    if window:
+        _get(group, path, "machines", "int")
+        period = _get(group, path, "period", "dict")
+        _get(period, f"{path}.period", "start", "str")
+        _get(period, f"{path}.period", "end", "str")
     last = _get(group, path, "by_last_exit", "dict")
     for key, _ in EXIT_KEYS:
         _get(last, f"{path}.by_last_exit", key, "int")
@@ -98,6 +114,7 @@ def _check_group(group: Any, path: str) -> None:
         part = _get(group, path, name, "dict")
         _get(part, f"{path}.{name}", "measured", "int")
         _get(part, f"{path}.{name}", "denominator", "int")
+    _check_friction(group, path)
     if runs >= THRESHOLD:
         _get(answers, f"{path}.answers", "answers_per_run", "num?")
         _get(friction, f"{path}.friction_events_per_run", "per_run", "num?")
@@ -128,6 +145,8 @@ def check(data: Any) -> None:
         for version_name in held:
             if version_name not in listed:
                 raise _lack(f"version_order.{kind}.{version_name}")
+    for version_name in order["engine_versions"]:
+        _check_group(groups["engine_versions"][version_name], f"groups.engine_versions.{version_name}", window=False)
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -391,6 +410,120 @@ def _cause_chart(data: dict[str, Any]) -> str:
                   lists, table)
 
 
+# The five figures for each engine version (RSP-B28, RSP-B29, RSP-B34) -------------------------------------------------
+
+
+def _version_key(version: str) -> tuple[tuple[int, int, str], ...]:
+    """Oldest first: the numeric parts of a version compare as numbers, any other part as text."""
+    return tuple((0, int(part), "") if part.isdigit() else (1, 0, part) for part in version.split("."))
+
+
+def _engine_versions(data: dict[str, Any]) -> list[str]:
+    return sorted(data["groups"]["engine_versions"], key=_version_key)
+
+
+def _versions_table(data: dict[str, Any]) -> str:
+    """One row for each engine version; a cell holds the lines of the figure for the version's own runs."""
+    heads = "".join(f'<th scope="col">{title}</th>' for _, title, _, _ in FIGURES)
+    body = []
+    for version in _engine_versions(data):
+        group = data["groups"]["engine_versions"][version]
+        big = group["runs"] >= THRESHOLD
+        cells = "".join("<td>\n" + "\n".join(make(group, big)) + "\n</td>" for _, _, _, make in FIGURES)
+        body.append(f'<tr><th scope="row">{_e(version)} <small>{_plural(group["runs"], "run", "runs")}</small></th>{cells}</tr>')
+    return ("<table>\n<caption>The five figures for each engine version, oldest version first</caption>\n"
+            f'<thead><tr><th scope="col">Engine version</th>{heads}</tr></thead>\n<tbody>\n' + "\n".join(body)
+            + "\n</tbody>\n</table>")
+
+
+def _versions_section(data: dict[str, Any]) -> str:
+    return (
+        '<section class="stats-page" aria-labelledby="stats-versions">\n<div class="wrap">\n'
+        '<h2 id="stats-versions">The five figures for each engine version</h2>\n'
+        '<p class="about">Each row holds the five figures for the runs counted under that engine version. '
+        "A version of fewer than 10 runs shows counts only, with no rate, no interval and no per-run value. "
+        "The rows stand in version order and no row is ranked against another.</p>\n"
+        f"{_versions_table(data)}\n</div>\n</section>\n"
+    )
+
+
+# Friction by step and kind (RSP-B24 to RSP-B27, RSP-B30 to RSP-B32) ---------------------------------------------------
+
+
+def _heat(share: int) -> int:
+    """The step of the tint of a whole percent: 0 to 9, 10 to 24, 25 to 49, 50 to 100."""
+    return 1 if share < 10 else 2 if share < 25 else 3 if share < 50 else 4
+
+
+def _friction_cell(cell: dict[str, Any] | None) -> str:
+    if cell is None:
+        return '<td class="none">no counter</td>'
+    runs, den = cell["runs"], cell["denominator"]
+    counts = (f'<span class="count">{runs} of {den} runs</span> '
+              f'<span class="events">{_plural(cell["events"], "event", "events")}</span>')
+    if den < THRESHOLD:
+        return f"<td>{counts}</td>"
+    share = _percent(runs, den)
+    return f'<td class="heat-{_heat(share)}">{counts} <span class="share">{share}%</span></td>'
+
+
+def _friction_table(label: str, group: dict[str, Any]) -> str:
+    friction = group["friction"]
+    steps = sorted(friction)
+    caption = f"{label}: {_plural(group['runs'], 'run', 'runs')}"
+    if not steps:
+        return (f"<table>\n<caption>{caption}</caption>\n<tbody>\n"
+                "<tr><td>No friction counters in this group</td></tr>\n</tbody>\n</table>")
+    kinds = sorted({kind for step in steps for kind in friction[step]})
+    heads = '<th scope="col">Step</th>' + "".join(f'<th scope="col">{_e(_kind(k))}</th>' for k in kinds)
+    body = "\n".join(
+        f'<tr><th scope="row">{_e(step)}</th>' + "".join(_friction_cell(friction[step].get(k)) for k in kinds) + "</tr>"
+        for step in steps
+    )
+    return f"<table>\n<caption>{caption}</caption>\n<thead><tr>{heads}</tr></thead>\n<tbody>\n{body}\n</tbody>\n</table>"
+
+
+def _legend(kinds: list[str]) -> str:
+    """What each kind that the page names in words counts (budgets and failures, killed commands)."""
+    items = []
+    for kind in kinds:
+        if kind == "retries":
+            what = "a step ran again after a failed check, a failed step, an engine timeout or a stall"
+        elif kind == "command_killed":
+            what = "a command was killed and a retry ran it again on its own"
+        elif kind.startswith("loops:"):
+            what = f"the run was sent back to {_e(kind[6:])} by a route, an upstream claim or an attribution"
+        else:
+            continue
+        items.append(f"<li><strong>{_e(_kind(kind))}</strong>: {what}.</li>")
+    return '<ul class="legend">\n' + "\n".join(items) + "\n</ul>"
+
+
+def _friction_section(data: dict[str, Any]) -> str:
+    groups = [("all-runs", "All runs", data["groups"]["all_runs"]),
+              ("last-20-runs", "Last 20 runs", data["groups"]["last_20_runs"])]
+    for version in _engine_versions(data):
+        groups.append((f"engine-{_e(version)}", f"Engine {_e(version)}", data["groups"]["engine_versions"][version]))
+    kinds = sorted({k for _, _, g in groups for step in g["friction"].values() for k in step})
+    links = "\n".join(f'<li><a href="#friction-{slug}">{label}</a></li>' for slug, label, _ in groups)
+    tables = "\n".join(
+        f'<h3 id="friction-{slug}">{label}: friction by step and kind</h3>\n{_friction_table(label, g)}'
+        for slug, label, g in groups
+    )
+    return (
+        '<section class="stats-page" aria-labelledby="stats-friction">\n<div class="wrap">\n'
+        '<h2 id="stats-friction">Friction by step and kind</h2>\n'
+        '<p class="about">Each cell shows the runs that had an event of its kind against the runs that reached the '
+        "step, and the events of the cell. A run with events of several kinds counts in the cell of each kind, so the "
+        "cells of a row do not add up and no table has a total. Where 10 runs or more reached a step, a cell also "
+        "shows the share of those runs as a whole percent and a tint in four steps (0 to 9, 10 to 24, 25 to 49 and "
+        "50 to 100 percent); where fewer reached it, a cell shows counts only. A cell with no number has no counter "
+        "for that step and kind.</p>\n"
+        f"{_legend(kinds)}\n"
+        f'<ul class="friction-links">\n{links}\n</ul>\n{tables}\n</div>\n</section>\n'
+    )
+
+
 def render(data: dict[str, Any]) -> str:
     """The content of `<main>` for the statistics page."""
     blocks = "\n".join(_figure_block(slug, title, about, make, data) for slug, title, about, make in FIGURES)
@@ -398,8 +531,12 @@ def render(data: dict[str, Any]) -> str:
         '<section class="stats-page" aria-labelledby="stats-title">\n<div class="wrap">\n'
         '<h1 id="stats-title">Run statistics</h1>\n'
         f"{_disclaimer(data)}\n{_not_measured()}\n{_source(data)}\n"
-        f"<h2>The five figures</h2>\n{blocks}\n</div>\n</section>\n"
+        f"<h2>The five figures</h2>\n{blocks}\n"
+        '<p class="views">Also on this page: <a href="#stats-friction">friction by step and kind</a> and '
+        '<a href="#stats-versions">the five figures for each engine version</a>.</p>\n'
+        "</div>\n</section>\n"
         '<section class="stats-page" aria-labelledby="stats-charts">\n<div class="wrap">\n'
         '<h2 id="stats-charts">Charts and tables</h2>\n'
         f"{_exit_chart(data)}\n{_cause_chart(data)}\n</div>\n</section>\n"
+        f"{_versions_section(data)}{_friction_section(data)}"
     )
