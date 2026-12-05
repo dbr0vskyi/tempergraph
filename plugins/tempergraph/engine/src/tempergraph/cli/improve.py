@@ -567,9 +567,10 @@ def _outbox(env: Any, a: argparse.Namespace, root: Any) -> int:
     raise _usage("improve outbox needs list, clear or send")
 
 
-def _file_issue_cap(root: Any) -> int:
+def _file_issue_cap(root: Any) -> int | None:
     """ICAP-B13: `run.loop_issue_cap` from the settings files with no workflow: the `defaults` and the `overrides`
-    entries for workflow `*`, ranked as RST-B22 ranks them; a value the catalog refuses, or none, gives 3."""
+    entries for workflow `*`, ranked as RST-B22 ranks them; a value the catalog refuses, a files error, or no value
+    gives no cap (None)."""
     from collections.abc import Mapping
 
     from tempergraph import settings as rst
@@ -578,7 +579,7 @@ def _file_issue_cap(root: Any) -> int:
     try:
         files = rst.load_files(root, home_path())
     except Exception:
-        return 3
+        return None
     key = "run.loop_issue_cap"
     for doc_name, section in (("project", "overrides"), ("user", "overrides"), ("project", "defaults"),
                               ("user", "defaults")):
@@ -597,8 +598,8 @@ def _file_issue_cap(root: Any) -> int:
             try:
                 return int(rst.CATALOG["loop_issue_cap"].check(values[-1]))
             except (rst.SettingError, KeyError, TypeError, ValueError, AttributeError):
-                return 3
-    return 3
+                return None
+    return None
 
 
 def _out(env: Any, a: argparse.Namespace, doc: Any, line: str) -> None:

@@ -1361,9 +1361,12 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
         digest = settled.resolved.digest
     except SettingsRefused as exc:
         findings, rows, digest = exc.findings, [], None
+    cap_key = "run.loop_issue_cap"  # ICAP-B18: no row for the key means no cap, said as the word and never a number
+    no_cap = not findings and not any(r["key"] == cap_key for r in rows) and (not a.key or fnmatch.fnmatch(cap_key, a.key))
     if a.key:
         rows = [r for r in rows if fnmatch.fnmatch(r["key"], a.key)]
     _emit(env, {"schema_version": 1, "workflow": spec.name, "settings_digest": digest, "rows": rows,
+                **({"loop_issue_cap": "none"} if no_cap else {}),
                 "findings": [{"code": f.code, "message": f.message} for f in findings]})
     return int(ExitCode.USAGE) if findings else 0
 

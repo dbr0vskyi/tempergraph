@@ -585,7 +585,8 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
     if child.mode() == "off" or spec.builtin:
         return None
     held: str | None = None
-    issue_cap = 3  # ICAP-B2: the cap in force at this exit; 3 when the settings cannot be resolved
+    # ICAP-B2: the cap in force at this exit; the package's cap (else none) when the settings cannot be resolved
+    issue_cap: int | None = rst.package_cap(spec)
     if options is not None:
         try:  # as `status` resolves a snapshot (RST-B27): a files error or any failure leaves the setting unread
             files = rst.load_files(root, (settings.home if settings else None) or home_path())
@@ -594,10 +595,10 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
                 got = values.get("loop_autonomy")
                 held = str(got) if got else None
                 cap = values.get("loop_issue_cap")
-                issue_cap = cap if isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50 else 3
+                issue_cap = cap if isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50 else None
         except Exception:  # noqa: BLE001 - the hold is best effort; the loop never stops a run
             held = None
-            issue_cap = 3
+            issue_cap = rst.package_cap(spec)
     names = list(judges.values())
     executor = max(set(names), key=names.count) if names else spec.default_executor
     # LFS-B1, LFS-B3, LFS-B5: the thread's value of `run.loop_dry_run` (its snapshot, no file read), else the legacy rule

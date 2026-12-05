@@ -48,10 +48,11 @@ def filing_clock() -> datetime:
     return datetime.now(UTC)
 
 
-def _ticket_cap(t: Mapping[str, Any]) -> int:
-    """ICAP-B2: the ticket's `issue_cap`; 3 when it holds none or a value that is not a whole number from 0 to 50."""
-    v = t.get("issue_cap", 3)
-    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 50 else 3
+def _ticket_cap(t: Mapping[str, Any]) -> int | None:
+    """ICAP-B2: the ticket's `issue_cap`; None (no cap) when it holds none or a value that is not a whole number
+    from 0 to 50."""
+    v = t.get("issue_cap")
+    return v if isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 50 else None
 
 
 sleep = time.sleep
@@ -142,7 +143,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
              run_cost_usd: float = 0.0, trial: bool = False, daily_cap_usd: float | None = None,
              loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
              loop_autonomy: str | None = None, dry_source: str = "default", lift: bool = False,
-             issue_cap: int = 3, base_branch: str = "", own_repository: str | None = None,
+             issue_cap: int | None = None, base_branch: str = "", own_repository: str | None = None,
              told: dict[str, Any] | None = None) -> Path | None:
     """Writes the ticket when a judged lens fired at this final exit and there is a fault to judge, when the
     outcome lens has candidates, or when the session review (SRV-B13, SRV-B14, SRV-B15) has a depth other than none;
@@ -668,7 +669,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
                                            _own_repository(t, root))
         append_jsonl(log, loop_summary.build(root, wf, task, results, filing=t.get("filing"),
                                                   filing_source=t.get("filing_source"),
-                                                  issue_cap=_ticket_cap(t), sent=sent, waiting=waiting,
+                                                  issue_cap="none" if (cap_now := _ticket_cap(t)) is None else cap_now,
+                                                  sent=sent, waiting=waiting,
                                                   withheld=sum(1 for r in report_rows if r.get("state") == "withheld"),
                                                   notice=reports.notice(other) if other else None))
     except Exception:  # noqa: BLE001 - best effort (SIL-B1)

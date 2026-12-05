@@ -5,7 +5,7 @@ child opened or commented on, and the three kept review observations with the hi
 and confidence and never a note, and `review_failed`, the reviews that ended failed counted by error class (SIL-B24):
 a review ended failed when the latest `review_done` or `review_failed` record of its session is `review_failed`, and
 a `review_failed` record naming no session counts as one review of class `error`. `capped` is the creates the exit kept
-for the daily issue cap (0 in a dry run) and `issue_cap` the ticket's cap (SIL-B53). `held_back` is the findings
+for the daily issue cap (0 in a dry run) and `issue_cap` the ticket's cap or the word `none` for no cap (SIL-B53). `held_back` is the findings
 recorded instead of filed counted by reason, `{}` when none, in a filing, a dry run and under autonomy `record`
 (SIL-B54). `attention` and the detail
 document read it (CLI-B20, RDD-B7).
@@ -62,11 +62,11 @@ def _held_back(results: Sequence[Mapping[str, Any]]) -> dict[str, int]:
 
 def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]], *,
           filing: str | None = None, filing_source: str | None = None,
-          issue_cap: int | None = None, sent: Sequence[Mapping[str, Any]] = (), waiting: int = 0,
+          issue_cap: int | str | None = None, sent: Sequence[Mapping[str, Any]] = (), waiting: int = 0,
           withheld: int = 0, notice: str | None = None) -> dict[str, Any]:
     """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52).
 
-    `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's value (SIL-B53).
+    `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's cap or the word `none` for no cap (SIL-B53).
     `sent` is each report sent at this exit with kind, repository, number and link, `waiting` the outbox's entries when
     the child ended, `withheld` the reports withheld at this exit and `notice` the text of SIL-B57, held only when
     given (SIL-B55, SIL-B56)."""

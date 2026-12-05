@@ -153,6 +153,27 @@ def over_budget(package_path: Path | None, budgets: Mapping[str, int] | None = N
     return out
 
 
+def improvement_findings(engine: Mapping[str, Any]) -> list[Finding]:
+    """ICAP-B20: a warning for an `improvement` block that is not an object and for an `improvement.issue_cap` that
+    is not a whole number from 0 to 50; either declares no cap."""
+    improvement = engine.get("improvement")
+    if improvement is not None and not isinstance(improvement, dict):
+        return [_err("manifest-field-invalid", "tempergraph.json improvement must be an object, such as "
+                     "{\"issue_cap\": 2}; the package declares no cap", "warning")]
+    if isinstance(improvement, dict) and "issue_cap" in improvement:
+        cap = improvement["issue_cap"]
+        if not (isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50):
+            return [_err("manifest-field-invalid", f"tempergraph.json improvement.issue_cap {cap!r} must be a "
+                         "whole number from 0 to 50; the package declares no cap", "warning")]
+    return []
+
+
+def improvement_findings_of(package_path: Path) -> list[Finding]:
+    """`improvement_findings` of the package's `tempergraph.json`; none when it cannot be read (the manifest read says so)."""
+    doc = _object(package_path / ENGINE_JSON)
+    return [] if isinstance(doc, Finding) else improvement_findings(doc)
+
+
 def read_manifests(package_path: Path) -> Manifests | list[Finding]:
     """Step 1 of PKG-B15, PKG-B16, PKG-B17: both manifests, the plugin name is the workflow name plus `-tgraph`,
     `schema_version` known; no import, no model."""
@@ -199,10 +220,11 @@ def read_manifests(package_path: Path) -> Manifests | list[Finding]:
         out.append(_err("manifest", "text_budgets must map a package-relative glob to a positive number of "
                         "characters, such as {\"prompts/*.md\": 12000}"))
     unknown = set(engine) - {"schema_version", "name", "entry", "workflow_api", "docs", "surfaces", "audit",
-                             "step_files", "text_budgets"}
+                             "step_files", "text_budgets", "improvement"}
     if unknown:
         out.append(_err("manifest-field-unknown", f"tempergraph.json fields {sorted(unknown)} are unknown "
                         "(the version comes from plugin.json)", "warning"))
+    out += improvement_findings(engine)
     if any(f.severity == "error" for f in out):
         return out
     return Manifests(plugin=plugin, engine=PackageManifest(

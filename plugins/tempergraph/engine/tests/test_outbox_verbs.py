@@ -173,6 +173,33 @@ def _set_cap(cap: int) -> None:
     path.write_text(json.dumps({"schema_version": 1, "defaults": {"run.loop_issue_cap": cap}}), encoding="utf-8")
 
 
+def test_icap_ac13_the_verb_reads_the_cap_the_settings_files_give(repo: Path) -> None:  # ICAP-AC13, AC 1
+    from tempergraph.cli.improve import _file_issue_cap
+    from tempergraph.store.layout import home_path
+
+    root = state_root_path(repo)
+    path = home_path() / "config" / "settings.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def write(doc: object) -> None:
+        path.write_text(doc if isinstance(doc, str) else json.dumps({"schema_version": 1, **doc}), encoding="utf-8")
+
+    path.unlink(missing_ok=True)
+    assert _file_issue_cap(root) is None
+    write("{not json")
+    assert _file_issue_cap(root) is None
+    write({"defaults": {"run.loop_issue_cap": 51}})
+    assert _file_issue_cap(root) is None
+    write({"defaults": {"run.loop_dry_run": True}})
+    assert _file_issue_cap(root) is None
+    write({"defaults": {"run.loop_issue_cap": 0}})
+    assert _file_issue_cap(root) == 0
+    write({"defaults": {"run.loop_issue_cap": 7}})
+    assert _file_issue_cap(root) == 7
+    write({"defaults": {"run.loop_issue_cap": 7}, "overrides": [{"workflow": "*", "set": {"run.loop_issue_cap": 4}}]})
+    assert _file_issue_cap(root) == 4
+
+
 def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13
     from tempergraph.improve.codehost import MemoryCodeHost
 
@@ -188,6 +215,20 @@ def test_icap_ac13_send_delivers_under_the_cap_the_settings_give(repo: Path, mon
     assert code == 0 and len(doc["entries"]) == 9
     code, doc, _ = cli(repo, None, "improve", "outbox", "send")  # the same UTC day: none
     assert code == 0 and (doc["sent"], doc["stayed"]) == (0, 9) and len(host.issues) == 3
+
+
+def test_icap_ac15_send_under_no_cap_delivers_every_create(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # ICAP-AC13, ICAP-AC15; AC 1
+    from tempergraph.improve.codehost import MemoryCodeHost
+    from tempergraph.store.layout import home_path
+
+    host = MemoryCodeHost()
+    monkeypatch.setattr("tempergraph.cli.improve._host", lambda: host)
+    (home_path() / "config" / "settings.json").unlink(missing_ok=True)
+    write_outbox(repo, _creates(12, old=1))
+    code, doc, err = cli(repo, None, "improve", "outbox", "send")
+    assert code == 0, err
+    assert (doc["sent"], doc["stayed"], doc["dropped"]) == (12, 0, 1)
+    assert len(host.issues) == 12 and not entries_of(repo)
 
 
 def test_lit_ac1_send_by_hand_begins_an_issue_and_a_comment_with_the_confirmed_line(  # LIT-AC1, AC 2
