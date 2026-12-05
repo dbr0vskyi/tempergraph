@@ -385,8 +385,7 @@ def variant(base: Subject, kind: str, criteria: Sequence[Criterion], reach: Mapp
         return dataclasses.replace(base, variant=kind, criteria_order=order)
     if kind == "out_of_reach":
         blockers = [c.id for c in criteria if c.severity == "blocker" and c.id and c.id in reach
-                    and reach[c.id] in base.references and not c.mechanical
-                    and c.verified_by not in ("check", "person", "none")]
+                    and reach[c.id] in base.references]
         if not blockers:
             return None
         cid = str(blockers[0])

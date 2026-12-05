@@ -186,7 +186,12 @@ def test_out_of_reach_variant_follows_a_judged_reach(tmp_path: Path) -> None:  #
     assert cal.variant(base, "out_of_reach", g.criteria, {}) is None
     assert cal.variant(base, "out_of_reach", g.criteria, {"c1": "nokey"}) is None
     checked = tuple(dataclasses.replace(c, verified_by="check") if c.id == "c1" else c for c in g.criteria)
-    assert cal.variant(base, "out_of_reach", checked, {"c1": "spec"}) is None
+    # JCL-B19 sets no judged-only limit: a reach written by hand on a check-verified blocker builds the variant
+    by_hand = cal.variant(base, "out_of_reach", checked, {"c1": "spec"})
+    again = cal.variant(cal.base_subject(u.case, g.criteria), "out_of_reach", checked, {"c1": "spec"})
+    assert by_hand is not None and again is not None and by_hand.digest() == again.digest()
+    assert "spec" not in by_hand.references and by_hand.removed_for == "c1"
+    assert cal.variant(base, "out_of_reach", checked, {"c1": "nokey"}) is None
 
 
 def _no_reach(spec: Any, ids: list[str], key: dict[str, str] | None = None) -> None:
