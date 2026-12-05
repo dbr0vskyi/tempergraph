@@ -11,8 +11,8 @@ is left alone, and a release is never changed or removed. A tag whose notes cann
 host refuses, fails alone and the others still get theirs.
 
 `--tagged <file>` holds the output of `tag-versions.py`; when a line `tagged <tag> <commit>` names the engine plugin's tag,
-the script starts one run of the publish workflow (`publish-pypi.yml`) for that tag. The start does not wait for the
-releases and does not depend on them.
+the script starts one run of the publish workflow (`publish-pypi.yml`) for that tag. The start comes first, does not
+wait for the releases and does not depend on them: it happens even when the releases cannot be listed.
 
 Exit status: 0 nothing failed, 1 at least one tag or the publish start failed, 2 the revision is missing, the remote
 cannot be reached, the `--tagged` file cannot be read or the releases cannot be listed.
@@ -98,7 +98,6 @@ def notes_of(commit: str, folder: str, engine: bool, version: str) -> tuple[str,
 
 def run(head_rev: str, remote: str, tagged: str | None) -> int:
     head = tags.resolve(head_rev)
-    existing = tags.remote_tags(remote)
     plugins: list[tuple[str, str, bool]] = []
     for folder in tags.folders(head):
         try:
@@ -113,6 +112,17 @@ def run(head_rev: str, remote: str, tagged: str | None) -> int:
     engine_name = next((name for name, _folder, engine in plugins if engine), None)
     engine_pattern = re.compile(rf"{re.escape(engine_name)}--v\d+\.\d+\.\d+") if engine_name else None
     started = tagged_engine_tags(tagged, engine_pattern) if tagged is not None else []
+    failed = 0
+    # The start comes before the listing of the releases and needs none of them: a run that cannot list the releases
+    # still starts the publish of the engine tag it was told about, for no later run will see that tag as new (EPP-B1).
+    for tag in started:
+        code, reason = host("workflow", "run", PUBLISH_WORKFLOW, "--ref", tag)
+        if code != 0:
+            failed += 1
+            print(f"FAIL {tag}: the publish was not started: {reason}", flush=True)
+        else:
+            print(f"started the publish for {tag}", flush=True)
+    existing = tags.remote_tags(remote)
     released = released_tags()
 
     def versions(name: str) -> list[tuple[tuple[int, int, int], str]]:
@@ -125,7 +135,7 @@ def run(head_rev: str, remote: str, tagged: str | None) -> int:
 
     engine_tags = versions(engine_name) if engine_name else []
     highest = engine_tags[-1][1] if engine_tags else None
-    failed = created = 0
+    created = 0
     for name, folder, engine in plugins:
         for number, tag in versions(name):
             if tag in released or not tags.in_history(existing[tag], head):
@@ -144,13 +154,6 @@ def run(head_rev: str, remote: str, tagged: str | None) -> int:
             except (tags.Failure, tags.GitError) as exc:
                 failed += 1
                 print(f"FAIL {tag}: {exc}")
-    for tag in started:
-        code, reason = host("workflow", "run", PUBLISH_WORKFLOW, "--ref", tag)
-        if code != 0:
-            failed += 1
-            print(f"FAIL {tag}: the publish was not started: {reason}")
-        else:
-            print(f"started the publish for {tag}")
     if not created:
         print("no releases created")
     if failed:

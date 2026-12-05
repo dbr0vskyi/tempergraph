@@ -551,6 +551,37 @@ def test_releases_that_cannot_be_listed_end_the_run_with_status_2_and_create_not
     assert not any(call.startswith("release create") for call in host.calls())
 
 
+def test_the_publish_of_a_new_engine_tag_starts_though_the_releases_cannot_be_listed(
+        repo: Path, remote: Path, host: Host, tmp_path: Path) -> None:
+    # EPP-AC1, AC 5: the start does not depend on the releases (EPP-B1); nothing starts it again after this run
+    plugin(repo, "tempergraph", "0.11.0", engine=True)
+    plugin(repo, "a", "1.0.0")
+    head = commit(repo)
+    tag_on_remote(repo, "tempergraph--v0.11.0", head)
+    tag_on_remote(repo, "a--v1.0.0", head)
+    tagged = tagged_file(tmp_path, f"tagged tempergraph--v0.11.0 {head}\ntagged a--v1.0.0 {head}\n")
+    code, out = run_release(repo, head, host, "--tagged", tagged, GH_FAIL_LIST="1")
+    assert code == 2, out
+    assert "cannot list the releases" in out
+    assert starts(host) == [PUBLISH + "tempergraph--v0.11.0"]
+    assert host.releases() == {}
+    assert not any(call.startswith("release create") for call in host.calls())
+
+
+def test_a_refused_start_and_releases_that_cannot_be_listed_both_end_the_run_without_a_release(
+        repo: Path, remote: Path, host: Host, tmp_path: Path) -> None:
+    # EPP-AC1, AC 5
+    plugin(repo, "tempergraph", "0.11.0", engine=True)
+    head = commit(repo)
+    tag_on_remote(repo, "tempergraph--v0.11.0", head)
+    tagged = tagged_file(tmp_path, f"tagged tempergraph--v0.11.0 {head}\n")
+    code, out = run_release(repo, head, host, "--tagged", tagged, GH_FAIL_LIST="1", GH_REFUSE_WORKFLOW="1")
+    assert code == 2, out
+    assert "FAIL tempergraph--v0.11.0: the publish was not started" in out
+    assert "cannot list the releases" in out
+    assert host.releases() == {}
+
+
 def test_a_missing_head_ends_the_run_with_status_2(repo: Path, remote: Path, host: Host) -> None:
     # VRL-AC13, AC 4
     code, out = run_release(repo, "no-such-revision", host)
