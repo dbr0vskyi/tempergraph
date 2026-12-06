@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 37,
+  "revision": 38,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -2029,6 +2029,118 @@
             "check": "tgwf_temperspec.checks:code_check"
           },
           "severity": "warning"
+        },
+        {
+          "id": "ts-code-named",
+          "verified_by": "check",
+          "text": "Each acceptance criterion of the task has a test that the code report names, that a test file holds, that carries the criterion's id and that is not skipped, or a reason of one sentence why no test through a public entry point exists (CRT-B3, CRT-B4)",
+          "check_method": "Read each row of the code report's Rows table: its Note holds a `path::name` code span that a test file of the workspace bears out, or one sentence of reason",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "severity": "blocker",
+          "serves": [
+            "ts-accepted"
+          ]
+        },
+        {
+          "id": "ts-code-leads",
+          "verified_by": "check",
+          "text": "Each test the change adds or edits that replaces a function a source file of the change defines, or that writes by hand a file a source file of the repository writes without calling that source file, is listed as a lead in a finding that fails nothing (CRT-B5, CRT-B6)",
+          "check_method": "Read the added lines of the change's test files for patch idioms naming a function a changed source file defines, and for hand-written files a source file also writes; list each as a finding that fails nothing",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          },
+          "severity": "warning"
+        },
+        {
+          "id": "ts-code-realpath",
+          "severity": "blocker",
+          "verified_by": "judge",
+          "text": "No test that is the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about (CRT-B8, CRT-B10, CRT-B11)",
+          "check_method": "Read each lead and each named test the evidence marks the only proof, then the code that writes what it reads and the code of a function it replaces",
+          "source": "created",
+          "verifier": {
+            "references": [
+              "plan"
+            ],
+            "scale": {
+              "met": "no test that is the only proof of a criterion builds a shape no producer writes or replaces the function its criterion is about",
+              "partial": "a lead of an only proof was not opened, or a flag does not name the test, what it bypasses or the entry point",
+              "unmet": "a test that is the only proof of a criterion builds a record, state, finding or input in a shape no producer writes, or replaces the function its criterion is about",
+              "evidence": "per flag: the test, what it bypasses, the code read that shows no producer writes the shape, and the entry point",
+              "seeds": [
+                "met-ts-code-realpath-hand-file",
+                "unmet-ts-code-realpath-hand-file",
+                "met-ts-code-realpath-hand-record",
+                "unmet-ts-code-realpath-hand-record",
+                "met-ts-code-realpath-stand-in-start",
+                "unmet-ts-code-realpath-stand-in-start",
+                "met-ts-code-realpath-derived-input",
+                "unmet-ts-code-realpath-derived-input",
+                "met-ts-code-realpath-invented-lines",
+                "unmet-ts-code-realpath-invented-lines"
+              ]
+            }
+          },
+          "serves": [
+            "ts-accepted",
+            "ts-traced"
+          ]
+        },
+        {
+          "id": "ts-code-flagged",
+          "severity": "warning",
+          "verified_by": "judge",
+          "text": "No test that is not the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about, where the flag of one that does is an unmet warning in the gate's result and blocks nothing (CRT-B8, CRT-B10, CRT-B12)",
+          "check_method": "Read each lead and each named test the evidence does not mark the only proof, then the code that writes what it reads and the code of a function it replaces",
+          "source": "created",
+          "verifier": {
+            "references": [
+              "plan"
+            ],
+            "scale": {
+              "met": "no test that is not the only proof of a criterion builds a shape no producer writes or replaces the function its criterion is about",
+              "partial": "such a test was not read against the code that writes what it reads",
+              "unmet": "a test that is not the only proof of a criterion builds a shape no producer writes or replaces the function its criterion is about",
+              "evidence": "per flag: the test, what it bypasses and the entry point, in the judge's own finding",
+              "seeds": [
+                "met-ts-code-realpath-hand-file",
+                "unmet-ts-code-flagged-hand-file"
+              ]
+            }
+          },
+          "serves": [
+            "ts-traced"
+          ]
+        },
+        {
+          "id": "ts-code-entry",
+          "severity": "blocker",
+          "verified_by": "judge",
+          "text": "Each acceptance criterion of the task has a named test that starts at a public entry point, or a reason of one sentence that no public entry point contradicts (CRT-B13, CRT-B14)",
+          "check_method": "Read each named test with the code it calls down to the call it starts at, and each reason against the commands and entry points that reach the criterion's result",
+          "source": "created",
+          "verifier": {
+            "references": [
+              "plan"
+            ],
+            "scale": {
+              "met": "each criterion has a named test that starts at a public entry point, or a reason that no entry point contradicts",
+              "partial": "a named test was not read to the call it starts at",
+              "unmet": "a criterion has no test through a public entry point and no reason that stands",
+              "evidence": "per criterion: the test and the call it starts at, or the reason and the entry point checked",
+              "seeds": [
+                "met-ts-code-realpath-derived-input",
+                "unmet-ts-code-realpath-derived-input"
+              ]
+            }
+          },
+          "serves": [
+            "ts-accepted"
+          ]
         }
       ]
     },
@@ -2408,6 +2520,12 @@
       "origin": "authored",
       "at": "2026-12-05T15:00:00.000Z",
       "note": "the check of the outcome gate has 3600 s, as the check of the code gate has: the engine suite takes about 1840 s alone and the fixed 1800 s ended it at 97 percent (operator's decision at landing of g4a, open to the owner's correction); no criterion changes"
+    },
+    {
+      "revision": 38,
+      "origin": "authored",
+      "at": "2026-12-06T04:28:02.000Z",
+      "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
     }
   ]
 }

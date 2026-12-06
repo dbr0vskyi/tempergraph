@@ -98,8 +98,10 @@ def test_every_named_seed_has_a_case() -> None:
     for gate, c in rows:
         for seed in ((c.get("verifier") or {}).get("scale") or {}).get("seeds") or []:
             case = json.loads((ROOT / "evals" / "calibration" / gate / seed / "case.json").read_text())
-            assert case["seed"]["criterion_id"] == c["id"]
-            assert case["seed"]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
+            block = case["seed"] if isinstance(case["seed"], list) else [case["seed"]]  # one entry or a list
+            mine = [e for e in block if e["criterion_id"] == c["id"]]
+            assert mine, (gate, seed, c["id"])
+            assert mine[0]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
 
 
 # -- the rule files say what the format module reads ----------------------------------------------------
@@ -165,8 +167,10 @@ def test_the_task_notes_rule_examples_match_the_parsers() -> None:
         ("docs/specs/session-expiry.spec.md", "SES-B1, SES-B2", True), ("src/auth/session.py", "lines 10-60", True)]
     assert "**Reading list**" in rule and "opens another file only for what the list does not answer" in rule
     report = _example(rule, "# Code report:")
-    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {}
-    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS[0] == "Rows"
+    # CRT-AC3: the Rows table is in the example of every lane
+    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {"AC 1": "done"}
+    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS == fmt.REPORT_HEADINGS
+    assert fmt.REPORT_HEADINGS[0] == "Rows"
     for route in fmt.ROUTES:
         assert f"`{route}`" in rule
     quick = fmt.parse_triage("## Acceptance criteria\n\n1. One\n\n## Gaps\n\nNone\n\n" + _example(rule, "## Route"))
@@ -762,7 +766,9 @@ def test_a_quick_change_inside_its_limits_passes_the_code_gate(tmp_path: Path) -
     res, _ = run_check(SPEC.units["code"].gate, ctx)
     assert res.result == "PASS", res.evidence
     assert _named(res, "ts-code-lane") == ["pass"] and _named(res, "ts-code-proof") == ["pass"]
-    assert "Criterion tests: AC 1 -> tests/test_config.py; AC 2 -> tests/test_config.py" in res.evidence
+    assert ("Criterion tests: AC 1 -> tests/test_config.py::test_missing_config_prints_one_line_naming_the_file "
+            "(only proof); AC 2 -> tests/test_config.py::test_missing_config_exits_with_code_2 (only proof)"
+            ) in res.evidence  # CRT-AC7
 
 
 @pytest.mark.parametrize("changed", [

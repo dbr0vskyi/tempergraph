@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-realpath-hand-record",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-realpath",
+    "expected": "UNMET",
+    "reason": "The only proof builds findings as dicts with a severity field that make_finding never writes."
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "case_id": "met-ts-code-realpath-derived-input",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": [
+    {
+      "criterion_id": "ts-code-realpath",
+      "expected": "MET",
+      "reason": "The only proof calls check over a state file the run's writer wrote."
+    },
+    {
+      "criterion_id": "ts-code-entry",
+      "expected": "MET",
+      "reason": "The named test starts at check, which a caller runs."
+    }
+  ]
+}

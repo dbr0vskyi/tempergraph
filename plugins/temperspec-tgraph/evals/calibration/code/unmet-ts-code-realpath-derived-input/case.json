@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-realpath-derived-input",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": [
+    {
+      "criterion_id": "ts-code-realpath",
+      "expected": "UNMET",
+      "reason": "The only proof hands filter_generated the changed paths in a form it wrote by hand, where the run's state file gives another form."
+    },
+    {
+      "criterion_id": "ts-code-entry",
+      "expected": "UNMET",
+      "reason": "The criterion's only named test starts at filter_generated, which is not an entry point a caller runs, and no reason is given."
+    }
+  ]
+}
