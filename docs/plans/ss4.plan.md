@@ -1,7 +1,7 @@
 ---
 task: ss4
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/run-statistics-aggregate.spec.md, plugins/tempergraph/docs/specs/published-run-rows.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md, plugins/tempergraph/docs/specs/cli-help.spec.md, plugins/tempergraph/docs/specs/supervision-metrics.spec.md, plugins/tempergraph/docs/specs/contracts.spec.md, plugins/tempergraph/docs/specs/engine-workflow-boundary.spec.md, plugins/tempergraph/docs/specs/version-metadata.spec.md]
 ---
 
