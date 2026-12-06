@@ -749,3 +749,11 @@ table.args td:first-child code { overflow-wrap: normal; }
   .doc-cards { grid-template-columns: 1fr; }
 }
 @media (min-width: 1101px) { .doc-layout:has(.doc-aside:empty) { grid-template-columns: 240px minmax(0, 860px); } .doc-aside:empty { display: none; } }
+.steps { padding-left: 1.4em; }
+.steps li { margin: 0 0 10px; }
+.steps li a, .prose li a[href^="#E"] { white-space: nowrap; }
+.full-note { margin: 0 0 8px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.full-note > summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.full-note > summary code { color: var(--ink-3); margin-right: 4px; }
+.full-note[open] { border-color: var(--line-2); }
+.full-note[open] > summary { margin-bottom: 8px; }

@@ -103,6 +103,7 @@ def digest(name: str) -> str:
 KINDS = {  # change-note kind -> heading, in the order a release post shows them
     "added": "New",
     "behaviour": "Behaviour changes",
+    "fixed": "Fixed",
     "tightened": "Tightened",
     "changed": "Changed",
     "executor": "Executors",
