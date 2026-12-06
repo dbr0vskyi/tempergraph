@@ -58,7 +58,7 @@ def test_trn_ac1_chk_b13_scenario_names_the_row_as_never_reused():
 
 def test_ac5_change_note_names_the_turn():
     # AC 5
-    from tempergraph.constants import ENGINE_VERSION
+    ENGINE_VERSION = "0.11.0"  # the release whose note names the turn; a later release has its own notes
 
     note = json.loads((SRC / "data" / "changelog" / f"{ENGINE_VERSION}.json").read_text(encoding="utf-8"))
     assert note["engine_version"] == ENGINE_VERSION
