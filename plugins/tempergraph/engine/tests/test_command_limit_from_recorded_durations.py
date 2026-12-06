@@ -494,6 +494,55 @@ def test_clrd_ac6_a_command_killed_at_its_given_seconds_pauses_with_its_entry(re
     assert entry["limit_s"] == pytest.approx(1.125 * limit) and "30" not in json.dumps(entry)
 
 
+def _hang_nap(ctx: Any) -> CheckResult:
+    ctx.run("python nap.py h")  # `nap-h.txt` holds 3600: the command hangs
+    return CheckResult(result="PASS", evidence="hang")
+
+
+def _grow_nap(ctx: Any) -> CheckResult:
+    r = ctx.run("python nap.py g")
+    return CheckResult(result="PASS" if r.finished and not r.timed_out else "FAIL", evidence="grow")
+
+
+def _with_python(spec: Any) -> Any:
+    import dataclasses
+
+    return dataclasses.replace(spec, allow_commands=("sleep", "python"))
+
+
+def test_clrd_ac3_through_start_a_hanging_command_is_ended_at_the_ceiling_times_the_limit(repo: Path) -> None:  # CLRD-AC3 (CLRD-B3), AC 3
+    limit = _gate_limit(4)
+    _commit_naps(repo, {"h": "3600"})
+    # recorded at four fifths of the ceiling's seconds (2 x limit): 1.25 times the record is the ceiling itself
+    _seed(state_root_path(repo) / "runs" / "demo", "T-old", 0.8 * 2 * limit, argv=[*NAP_ARGV, "h"])
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, _with_python(gate_flow(repo, check=callable_ref(_hang_nap), check_timeout_s=limit)))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    (entry,) = out.payload["command_killed"]
+    assert entry["limit_s"] == pytest.approx(2 * limit), entry  # the ceiling times the gate's limit, not 2.5 times it
+    (rec,) = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
+    assert rec["reason"] == "command_killed"
+    (longer,) = rec["longer_limits"]
+    assert longer["limit_s"] == pytest.approx(2 * limit) and longer["gate_limit_s"] == limit
+
+
+def test_clrd_ac2_through_start_a_series_of_growing_runs_is_never_ended_at_a_limit_nobody_raised(repo: Path) -> None:  # CLRD-AC2 (CLRD-B1), AC 2
+    limit = _gate_limit(4)
+    seconds, given = 0.9 * limit, []
+    _seed(state_root_path(repo) / "runs" / "demo", "T-old", 0.9 * limit, argv=[*NAP_ARGV, "g"])  # the run before them
+    for n in (1, 2, 3):  # three runs of one gate, each taking a tenth longer than the one before; nothing else changes
+        _commit_naps(repo, {"g": f"{seconds:.3f}"})
+        ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+        out = go(repo, ex, _with_python(gate_flow(repo, check=callable_ref(_grow_nap), check_timeout_s=limit)),
+                 task=f"T-{n}")
+        assert out.exit_code is ExitCode.FINISHED, (n, out.message, out.payload)  # none is ended at a limit
+        (rec,) = [r for r in records(repo, f"T-{n}") if r["kind"] == "check" and r["unit"] == "b"]
+        given.append([e["limit_s"] for e in rec.get("longer_limits", [])])
+        seconds *= 1.1
+    assert all(g and g[0] > limit for g in given), given  # each was given more than the gate's limit, from the rows before
+    assert given[2][0] > given[1][0]  # and the third run, 1.089 times the limit, was given more than the second
+
+
 def test_clrd_ac6_a_check_whose_commands_got_what_remained_has_no_longer_limits(repo: Path) -> None:  # CLRD-AC6 (CLRD-B7)
     ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
     out = go(repo, ex, gate_flow(repo, check=callable_ref(_two_naps), check_timeout_s=_gate_limit(4)))
