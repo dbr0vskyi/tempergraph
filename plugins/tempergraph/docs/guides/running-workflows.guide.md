@@ -86,6 +86,8 @@ Some pauses are not about a failed gate. They show their kind in `tempergraph at
 
 While a run waits for the machine's turn, `status` and `wait` show `turn_wait` (the command's prefix, its folder and the instant the wait began) on its row, and `why` says that it waits; the row holds nothing once the wait ends.
 
+To have the first start of a command wait for another run's command on the machine, list its command prefix under `long_commands` in `tempergraph.commands.json` at the repository root, next to `commands` (`{"schema_version": 1, "commands": ["python -m pytest"], "long_commands": ["python -m pytest"]}`). A prefix matches whole words at the start of a command, `python3 -m pytest` is a prefix of its own, and a file that is not valid, has another `schema_version` or lists no such key marks nothing. A prefix that is not listed keeps the meaning it had; a command nobody lists starts at once and waits only after its records in the thread show it killed or over `run.command_turn_short_share` of its limit.
+
 ```sh
 tempergraph run <workflow> 'the request' --pause-before <step>   # stop before a step, with nothing spent on it
 tempergraph resume <workflow> <thread> --answers answers.json
