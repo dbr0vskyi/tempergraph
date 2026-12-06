@@ -1,0 +1,602 @@
+{
+  "format": {
+    "name": "tempergraph-run-stats",
+    "version": 2
+  },
+  "groups": {
+    "all_runs": {
+      "answers": {
+        "answers_per_run": 0.6,
+        "answers_total": 3,
+        "by_cause": {
+          "c1": {
+            "answers": 2,
+            "count": 2,
+            "denominator": 5
+          },
+          "c2": {
+            "answers": 1,
+            "count": 1,
+            "denominator": 5
+          }
+        },
+        "by_decision": {
+          "proceed": {
+            "answers": 2,
+            "count": 2,
+            "denominator": 5
+          },
+          "retry": {
+            "answers": 1,
+            "count": 1,
+            "denominator": 5
+          }
+        },
+        "by_step": {
+          "a": {
+            "answers": 2,
+            "count": 2,
+            "denominator": 5
+          },
+          "b": {
+            "answers": 1,
+            "count": 1,
+            "denominator": 5
+          }
+        }
+      },
+      "by_last_exit": {
+        "ended_on_budget_or_failure": 1,
+        "finished": 4,
+        "other": 0,
+        "paused": 0,
+        "stopped": 0
+      },
+      "cost_usd": {
+        "denominator": 5,
+        "mean": 3.5,
+        "measured": 4,
+        "median": 4.0
+      },
+      "counts_only": true,
+      "finished_without_operator_stop": {
+        "count": 3,
+        "denominator": 5
+      },
+      "friction": {
+        "a": {
+          "retries": {
+            "denominator": 2,
+            "events": 3,
+            "runs": 1
+          }
+        },
+        "b": {
+          "loops": {
+            "denominator": 3,
+            "events": 2,
+            "runs": 1
+          },
+          "retries": {
+            "denominator": 3,
+            "events": 1,
+            "runs": 1
+          }
+        }
+      },
+      "friction_events_per_run": {
+        "events": 6,
+        "kinds_summed": [
+          "loops",
+          "retries"
+        ],
+        "per_run": 1.2,
+        "runs": 5,
+        "runs_with_events": 2
+      },
+      "machines": 2,
+      "no_operator_answer": {
+        "count": 3,
+        "denominator": 5
+      },
+      "period": {
+        "end": "2026-01-01T15:00:00.000Z",
+        "start": "2026-01-01T09:00:00.000Z"
+      },
+      "running_time_s": {
+        "denominator": 5,
+        "mean": 12.75,
+        "measured": 4,
+        "median": 7.0
+      },
+      "runs": 5,
+      "segments": 9
+    },
+    "engine_versions": {
+      "e1": {
+        "answers": {
+          "answers_per_run": 0.5,
+          "answers_total": 2,
+          "by_cause": {
+            "c1": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            },
+            "c2": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            }
+          },
+          "by_decision": {
+            "proceed": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            },
+            "retry": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            }
+          },
+          "by_step": {
+            "a": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            },
+            "b": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            }
+          }
+        },
+        "by_last_exit": {
+          "ended_on_budget_or_failure": 1,
+          "finished": 3,
+          "other": 0,
+          "paused": 0,
+          "stopped": 0
+        },
+        "cost_usd": {
+          "denominator": 4,
+          "mean": 3.5,
+          "measured": 4,
+          "median": 4.0
+        },
+        "counts_only": true,
+        "finished_without_operator_stop": {
+          "count": 3,
+          "denominator": 4
+        },
+        "friction": {
+          "a": {
+            "retries": {
+              "denominator": 2,
+              "events": 3,
+              "runs": 1
+            }
+          },
+          "b": {
+            "loops": {
+              "denominator": 3,
+              "events": 2,
+              "runs": 1
+            },
+            "retries": {
+              "denominator": 3,
+              "events": 1,
+              "runs": 1
+            }
+          }
+        },
+        "friction_events_per_run": {
+          "events": 6,
+          "kinds_summed": [
+            "loops",
+            "retries"
+          ],
+          "per_run": 1.5,
+          "runs": 4,
+          "runs_with_events": 2
+        },
+        "machines": 2,
+        "no_operator_answer": {
+          "count": 3,
+          "denominator": 4
+        },
+        "period": {
+          "end": "2026-01-01T15:00:00.000Z",
+          "start": "2026-01-01T10:00:00.000Z"
+        },
+        "running_time_s": {
+          "denominator": 4,
+          "mean": 14.667,
+          "measured": 3,
+          "median": 7.0
+        },
+        "runs": 4,
+        "segments": 7
+      },
+      "e2": {
+        "answers": {
+          "answers_per_run": 1.0,
+          "answers_total": 1,
+          "by_cause": {
+            "c1": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 1
+            }
+          },
+          "by_decision": {
+            "proceed": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 1
+            }
+          },
+          "by_step": {
+            "a": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 1
+            }
+          }
+        },
+        "by_last_exit": {
+          "ended_on_budget_or_failure": 0,
+          "finished": 1,
+          "other": 0,
+          "paused": 0,
+          "stopped": 0
+        },
+        "cost_usd": {
+          "denominator": 1,
+          "mean": null,
+          "measured": 0,
+          "median": null
+        },
+        "counts_only": true,
+        "finished_without_operator_stop": {
+          "count": 0,
+          "denominator": 1
+        },
+        "friction": {},
+        "friction_events_per_run": {
+          "events": 0,
+          "kinds_summed": [],
+          "per_run": 0.0,
+          "runs": 1,
+          "runs_with_events": 0
+        },
+        "machines": 1,
+        "no_operator_answer": {
+          "count": 0,
+          "denominator": 1
+        },
+        "period": {
+          "end": "2026-01-01T09:30:00.000Z",
+          "start": "2026-01-01T09:00:00.000Z"
+        },
+        "running_time_s": {
+          "denominator": 1,
+          "mean": 7.0,
+          "measured": 1,
+          "median": 7.0
+        },
+        "runs": 1,
+        "segments": 2
+      }
+    },
+    "last_20_runs": {
+      "answers": {
+        "answers_per_run": 0.6,
+        "answers_total": 3,
+        "by_cause": {
+          "c1": {
+            "answers": 2,
+            "count": 2,
+            "denominator": 5
+          },
+          "c2": {
+            "answers": 1,
+            "count": 1,
+            "denominator": 5
+          }
+        },
+        "by_decision": {
+          "proceed": {
+            "answers": 2,
+            "count": 2,
+            "denominator": 5
+          },
+          "retry": {
+            "answers": 1,
+            "count": 1,
+            "denominator": 5
+          }
+        },
+        "by_step": {
+          "a": {
+            "answers": 2,
+            "count": 2,
+            "denominator": 5
+          },
+          "b": {
+            "answers": 1,
+            "count": 1,
+            "denominator": 5
+          }
+        }
+      },
+      "by_last_exit": {
+        "ended_on_budget_or_failure": 1,
+        "finished": 4,
+        "other": 0,
+        "paused": 0,
+        "stopped": 0
+      },
+      "cost_usd": {
+        "denominator": 5,
+        "mean": 3.5,
+        "measured": 4,
+        "median": 4.0
+      },
+      "counts_only": true,
+      "finished_without_operator_stop": {
+        "count": 3,
+        "denominator": 5
+      },
+      "friction": {
+        "a": {
+          "retries": {
+            "denominator": 2,
+            "events": 3,
+            "runs": 1
+          }
+        },
+        "b": {
+          "loops": {
+            "denominator": 3,
+            "events": 2,
+            "runs": 1
+          },
+          "retries": {
+            "denominator": 3,
+            "events": 1,
+            "runs": 1
+          }
+        }
+      },
+      "friction_events_per_run": {
+        "events": 6,
+        "kinds_summed": [
+          "loops",
+          "retries"
+        ],
+        "per_run": 1.2,
+        "runs": 5,
+        "runs_with_events": 2
+      },
+      "machines": 2,
+      "no_operator_answer": {
+        "count": 3,
+        "denominator": 5
+      },
+      "period": {
+        "end": "2026-01-01T15:00:00.000Z",
+        "start": "2026-01-01T09:00:00.000Z"
+      },
+      "running_time_s": {
+        "denominator": 5,
+        "mean": 12.75,
+        "measured": 4,
+        "median": 7.0
+      },
+      "runs": 5,
+      "segments": 9
+    },
+    "workflow_versions": {
+      "w1": {
+        "answers": {
+          "answers_per_run": 0.5,
+          "answers_total": 2,
+          "by_cause": {
+            "c1": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            },
+            "c2": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            }
+          },
+          "by_decision": {
+            "proceed": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            },
+            "retry": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            }
+          },
+          "by_step": {
+            "a": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            },
+            "b": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 4
+            }
+          }
+        },
+        "by_last_exit": {
+          "ended_on_budget_or_failure": 1,
+          "finished": 3,
+          "other": 0,
+          "paused": 0,
+          "stopped": 0
+        },
+        "cost_usd": {
+          "denominator": 4,
+          "mean": 3.5,
+          "measured": 4,
+          "median": 4.0
+        },
+        "counts_only": true,
+        "finished_without_operator_stop": {
+          "count": 3,
+          "denominator": 4
+        },
+        "friction": {
+          "a": {
+            "retries": {
+              "denominator": 2,
+              "events": 3,
+              "runs": 1
+            }
+          },
+          "b": {
+            "loops": {
+              "denominator": 3,
+              "events": 2,
+              "runs": 1
+            },
+            "retries": {
+              "denominator": 3,
+              "events": 1,
+              "runs": 1
+            }
+          }
+        },
+        "friction_events_per_run": {
+          "events": 6,
+          "kinds_summed": [
+            "loops",
+            "retries"
+          ],
+          "per_run": 1.5,
+          "runs": 4,
+          "runs_with_events": 2
+        },
+        "machines": 2,
+        "no_operator_answer": {
+          "count": 3,
+          "denominator": 4
+        },
+        "period": {
+          "end": "2026-01-01T15:00:00.000Z",
+          "start": "2026-01-01T10:00:00.000Z"
+        },
+        "running_time_s": {
+          "denominator": 4,
+          "mean": 14.667,
+          "measured": 3,
+          "median": 7.0
+        },
+        "runs": 4,
+        "segments": 7
+      },
+      "w2": {
+        "answers": {
+          "answers_per_run": 1.0,
+          "answers_total": 1,
+          "by_cause": {
+            "c1": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 1
+            }
+          },
+          "by_decision": {
+            "proceed": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 1
+            }
+          },
+          "by_step": {
+            "a": {
+              "answers": 1,
+              "count": 1,
+              "denominator": 1
+            }
+          }
+        },
+        "by_last_exit": {
+          "ended_on_budget_or_failure": 0,
+          "finished": 1,
+          "other": 0,
+          "paused": 0,
+          "stopped": 0
+        },
+        "cost_usd": {
+          "denominator": 1,
+          "mean": null,
+          "measured": 0,
+          "median": null
+        },
+        "counts_only": true,
+        "finished_without_operator_stop": {
+          "count": 0,
+          "denominator": 1
+        },
+        "friction": {},
+        "friction_events_per_run": {
+          "events": 0,
+          "kinds_summed": [],
+          "per_run": 0.0,
+          "runs": 1,
+          "runs_with_events": 0
+        },
+        "machines": 1,
+        "no_operator_answer": {
+          "count": 0,
+          "denominator": 1
+        },
+        "period": {
+          "end": "2026-01-01T09:30:00.000Z",
+          "start": "2026-01-01T09:00:00.000Z"
+        },
+        "running_time_s": {
+          "denominator": 1,
+          "mean": 7.0,
+          "measured": 1,
+          "median": 7.0
+        },
+        "runs": 1,
+        "segments": 2
+      }
+    }
+  },
+  "min_runs_for_rate": 10,
+  "rule_set": "thread-first-segment-v2",
+  "rules_document": "run-stats-counting-rules.md",
+  "source": {
+    "commit": "b495dba042938a142deec1c6db6bacb31091d2fa",
+    "rows_read": 10,
+    "segments_counted": 9
+  },
+  "version_order": {
+    "engine_versions": [
+      "e1",
+      "e2"
+    ],
+    "workflow_versions": [
+      "w1",
+      "w2"
+    ]
+  }
+}

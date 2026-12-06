@@ -51,6 +51,24 @@ def repository_commands(workdir: Path) -> list[str]:
     return list(dict.fromkeys(out))[:REPO_COMMANDS_MAX]
 
 
+def long_commands(workdir: Path) -> list[str]:
+    """TRN-B27: the command prefixes a repository lists under `long_commands` in `tempergraph.commands.json` at its
+    root (list form only). It adds nothing to the allow-list; an entry that is not plain words is dropped."""
+    try:
+        doc = json.loads((workdir / REPO_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    got = doc.get("long_commands") if isinstance(doc, dict) and doc.get("schema_version") == 1 else None
+    items = got if isinstance(got, list) else []
+    out = [" ".join(c.split()) for c in items if isinstance(c, str) and _plain(c)]
+    return list(dict.fromkeys(out))[:REPO_COMMANDS_MAX]
+
+
+def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
+    """TRN-B27: whether a prefix is whole words at the start of the command's words."""
+    return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)
+
+
 def expand(commands: Sequence[str], workdir: Path) -> tuple[str, ...]:
     """A step's commands with `@repository` replaced by what the repository declares."""
     out: list[str] = []
@@ -94,6 +112,10 @@ class CommandRun:
     cwd: str | None = None  # KIL-B2: the command's folder, None for none
     left_to_gate: bool = False  # LTG-B1: a preview did not start it; the gate runs it
     recorded_s: float | None = None  # LTG-B5: the seconds of the recorded run that left the command
+    turn_spent: bool = False  # TRN-B7: the wait for the machine's turn reached its bound; nothing was started
+    waited_s: float = 0.0  # KIL-B18: the seconds this command waited for the machine's turn
+    overlapped: bool = False  # KIL-B19: another run held the turn when the command started or when it ended
+    reported_failure: bool = False  # KIL-B20: a line of its output matches the `summary_pattern` of its prefix
 
     def to_json(self) -> dict[str, object]:
         return {"argv": list(self.argv), "program_path": self.program_path, "exit_code": self.exit_code,
@@ -101,7 +123,10 @@ class CommandRun:
                 "reused": self.reused, "at_base": self.at_base, "duration_s": round(self.duration_s, 3), "output_path": self.output_path,
                 "tail": self.tail, "python_path": list(self.python_path), "outcome": self.outcome,
                 "limit_s": self.limit_s, "prefix": self.prefix, "cwd": self.cwd,
-                "left_to_gate": self.left_to_gate, "recorded_s": self.recorded_s}
+                "left_to_gate": self.left_to_gate, "recorded_s": self.recorded_s,
+                "waited_s": round(self.waited_s, 3), "overlapped": self.overlapped,
+                "reported_failure": self.reported_failure,
+                **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
 
 
 def python_path_outside(python_path: object, workdir: Path, exists: bool = True) -> bool:
@@ -173,7 +198,8 @@ def _placeholders(text: str, workdir: Path, main: Path | None) -> str:
 
 def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: float, *,
                 main: Path | None = None, finished_codes: Sequence[int] | None = None,
-                env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = ()) -> CommandRun:
+                env_extra: Mapping[str, str] | None = None, python_path: Sequence[str] = (),
+                summary_pattern: str | None = None) -> CommandRun:
     out_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     cwd = workdir / cmd.cwd if cmd.cwd else workdir
     t0 = time.monotonic()
@@ -208,6 +234,12 @@ def run_command(cmd: ResolvedCommand, workdir: Path, out_path: Path, timeout_s: 
     normal = proc.returncode is not None and proc.returncode >= 0 and not run.timed_out
     run.finished = normal and (finished_codes is None or proc.returncode in finished_codes)
     text = out_path.read_text(encoding="utf-8", errors="replace")
+    if summary_pattern:  # KIL-B20: the whole output, not the tail
+        try:
+            pat = re.compile(summary_pattern)
+            run.reported_failure = any(pat.search(ln) for ln in text.splitlines())
+        except re.error:
+            run.reported_failure = False
     tail = "\n".join(text.splitlines()[-TAIL_LINES:])
     run.tail = head_tail(_placeholders(scrub(tail), workdir, main), TAIL_CHARS)
     return run

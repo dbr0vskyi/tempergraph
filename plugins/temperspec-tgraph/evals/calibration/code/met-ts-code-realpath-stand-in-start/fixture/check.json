@@ -1,0 +1,5 @@
+{
+  "result": "PASS",
+  "findings": [],
+  "evidence": "6 checked\nChanged source lines: 17. Reading budget: 10 files (one per 50 lines, floor 10, ceiling 50).\nChanged source files (path lines), most lines first: src/tool/launch.py 11; tests/test_launch.py 6\nChanged paths since the run's base: docs/tasks/TASK-7.report.md, docs/tasks/TASK-7.triage.md, src/tool/launch.py, tests/test_launch.py\nCriterion tests: AC 1 -> tests/test_launch.py::test_launch_records_the_exit_code (only proof)"
+}

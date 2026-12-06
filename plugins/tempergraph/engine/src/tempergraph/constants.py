@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from enum import IntEnum
 
-ENGINE_VERSION = "0.10.0"
+ENGINE_VERSION = "0.11.0"
 RELEASE = 2  # the release this engine builds (ADR `first-release-is-simple-trusted-workflows-on-one-machine`, ADR `release-two-adds-upgrade-ladders-judge-risk-and-complexity-routing`)
 WORKFLOW_API = 1  # the declaration interface level (PKG-B13, VER-B8)
 LOADS_WORKFLOW_API_FROM = 1
@@ -58,7 +58,7 @@ SCHEMA = {
 # Verb words are reserved and refused as run input (CLI-B2, CLI-AC3).
 RESERVED_VERBS = frozenset(
     {
-        "run", "resume", "rerun", "config", "status", "events", "logs", "wait", "attention", "list",
+        "run", "resume", "rerun", "config", "status", "events", "logs", "wait", "attention", "list", "aggregate",
         "graph", "report", "validate", "audit", "executors", "batch", "orchestrate", "schedule", "stop",
         "worktree", "update", "install", "workflows", "upgrade", "upgrade-check", "facts", "stats",
         "store", "hooks", "improve", "label", "labels", "evals", "supervision", "author", "blueprint",

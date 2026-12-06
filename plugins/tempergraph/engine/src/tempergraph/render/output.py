@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import Any
 
 from tempergraph.contracts import ProducesKind, ValueKind
 from tempergraph.security.scrub import scrub
@@ -24,7 +25,10 @@ class ParsedOutput:
     values: dict[str, str] = field(default_factory=dict)
     blocked: str | None = None
     upstream: tuple[str, str] | None = None
-    issues: list[str] = field(default_factory=list)  # value_invalid:<k>, value_missing:<k>, value_clipped:<k>
+    # value_invalid:<k>, value_missing:<k>, value_overflow:<k>:<chars>:<max_chars>
+    issues: list[str] = field(default_factory=list)
+    # each value over its size: key, chars, max_chars, outcome (`failed` or `kept`)
+    overflows: list[dict[str, Any]] = field(default_factory=list)
 
 
 def parse_output(text: str, produces: Mapping[str, ProducesKind], upstream_allowed: tuple[str, ...] = ()) -> ParsedOutput:
@@ -56,9 +60,14 @@ def parse_output(text: str, produces: Mapping[str, ProducesKind], upstream_allow
                     out.issues.append(f"value_missing:{key}")
                 continue
             val = scrub(raw.strip())
+            failed = False
             if len(val) > kind.max_chars:
-                val = val[: kind.max_chars]
-                out.issues.append(f"value_clipped:{key}")
+                keep = kind.overflow == "keep"
+                out.overflows.append({"key": key, "chars": len(val), "max_chars": kind.max_chars,
+                                      "outcome": "kept" if keep else "failed"})
+                if not keep:
+                    out.issues.append(f"value_overflow:{key}:{len(val)}:{kind.max_chars}")
+                    failed = True
             if kind.choices is not None:
                 norm = val.strip().lower()
                 if norm not in [c.lower() for c in kind.choices]:
@@ -68,5 +77,6 @@ def parse_output(text: str, produces: Mapping[str, ProducesKind], upstream_allow
             if kind.pattern is not None and not re.fullmatch(kind.pattern, val):
                 out.issues.append(f"value_invalid:{key}")
                 continue
-            out.values[key] = val
+            if not failed:
+                out.values[key] = val
     return out

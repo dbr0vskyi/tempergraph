@@ -135,14 +135,14 @@ def test_a_seen_again_comment_carries_the_same_context(tmp_path: Path) -> None: 
     assert "Seen again" in body and "0.3.0" in body and "agent_run unit=plan" in body and CANARY not in body
 
 
-def test_the_log_shows_at_most_forty_lines_and_says_how_many_it_left_out() -> None:  # ISS-AC10
+def test_the_log_shows_at_most_forty_lines_and_says_how_many_it_left_out() -> None:  # ISS-AC10, LFF-AC11
     many = [RECORDS[0]] + [{"kind": "attempt_start", "ts": f"2026-11-25T04:{n // 60:02d}:{n % 60:02d}", "unit": "plan",
                             "attempt": n} for n in range(55)]
     lines, left = issue_context.log_lines(many, ["plan"])
     assert len(lines) == issue_context.LOG_LINES == 40 and left == 16
-    assert "attempt=54" in lines[-1]
-    host_ctx = issue_context.build(many, [finding(unit="plan")])
-    assert host_ctx["log_left_out"] == 16
+    assert "attempt=54" in lines[-1] and "attempt=15" in lines[0] and not any("attempt=14 " in ln + " " for ln in lines)
+    host_ctx = issue_context.build(many, [finding(unit="plan")])  # no record made the cause: the last 40 stay
+    assert host_ctx["log_left_out"] == 16 and host_ctx["log"] == lines
 
 
 def test_the_context_of_a_paused_segment_is_built_from_that_segment() -> None:  # ISS-AC13, AC 7
@@ -209,12 +209,15 @@ def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-A
     rec = [{"kind": "run_started", "ts": "t"},
            {"kind": "agent_run", "unit": "plan", "model": value, "executor": value, "reason": [value, "ok_one"],
             "statuses": {value: "UNMET", "c-ok": "UNMET", "c-two": value}},
+           {"kind": "judgement", "unit": "plan",
+            "statuses": [{"n": 1, "id": value, "status": "UNMET"}, {"n": 2, "id": "c-list", "status": "UNMET"}]},
            {"kind": "session_opened", "unit": "plan", "model": value},
            {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value}]
     lines, _ = issue_context.log_lines(rec, ["plan"])
     assert lines and not any("@" in ln for ln in lines)
     assert any("reason=ok_one" in ln for ln in lines)  # the element that passes stays
     assert any("c-ok:UNMET" in ln for ln in lines)  # the pair that passes stays
+    assert any("statuses=c-list:UNMET" in ln for ln in lines)  # the same for the list shape
     env = issue_context.environment(rec, ["plan"], mode=value, judge_executor=value)
     assert "@" not in json.dumps(env)
     assert "executors" not in env and "judge_executor" not in env and "improvement_mode" not in env
@@ -259,7 +262,7 @@ def test_a_loop_child_files_an_issue_with_the_runs_context(repo: Path, monkeypat
     assert "demo/CX-1" in section(text, "## Run") and "tempergraph status demo/CX-1" in text
     assert "attempt_start unit=draft" in section(text, "## Run log") and "run_exit" in section(text, "## Run log")
     assert "Release 1.2 notes" not in text  # no request text
-    assert text.splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+    assert text.splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
 
 
 def test_the_first_line_of_an_issue_and_a_comment_holds_none_of_the_runs_free_text(tmp_path: Path) -> None:
@@ -274,5 +277,5 @@ def test_the_first_line_of_an_issue_and_a_comment_holds_none_of_the_runs_free_te
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     assert len(host.issues) == 1 and len(host.comments) == 1
     for text in (host.issues[0]["body"], host.comments[0]["body"]):
-        assert text.splitlines()[0] == "Filed by tempergraph's improvement loop, sent with no confirmation."
+        assert text.splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
         assert CANARY not in text.splitlines()[0] and CANARY not in section(text, "## Run log")

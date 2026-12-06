@@ -107,6 +107,30 @@ def test_a_check_that_fails_named_criteria_leaves_their_ids_and_files(repo: Path
     no_canary(repo, "T-1", host)
 
 
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_a_failed_id_that_is_no_id_is_left_out_of_the_finding_and_the_report(repo: Path, dry_run: bool) -> None:
+    # FFD-AC21, LFF-AC8, ISS-B10, #210: a value with a space or an `@` is never squeezed into a word
+    plan(fail(finding(f"two words {CANARY}", CANARY), finding(f"me@{CANARY}", CANARY), finding("c-ok", CANARY)), PASS)
+    ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
+    assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
+    found, got, host = through_the_loop(repo, "T-1", dry_run)
+    assert found["check_fail:draft"]["failed"] == ["c-ok"]
+    assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
+    no_canary(repo, "T-1", host)
+    if not dry_run:
+        assert "failed `c-ok`." in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
+
+
+def test_a_check_that_fails_only_values_that_are_no_ids_is_held_back(repo: Path) -> None:  # FFD-AC21, FFD-AC17, #210
+    plan(fail(finding(f"two words {CANARY}", CANARY)), PASS)
+    ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
+    assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
+    found, got, host = through_the_loop(repo, "T-1")
+    assert "failed" not in found["check_fail:draft"]
+    assert (got["check_fail:draft"]["op"], got["check_fail:draft"]["reason"]) == ("recorded", "no_failing_thing")
+    no_canary(repo, "T-1", host)
+
+
 def test_a_check_that_fails_with_no_criterion_id_is_held_back(repo: Path) -> None:  # FFD-AC21, FFD-AC17, AC 1
     plan(fail(), PASS)
     ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
@@ -118,40 +142,54 @@ def test_a_check_that_fails_with_no_criterion_id_is_held_back(repo: Path) -> Non
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_a_judge_that_leaves_a_criterion_unmet_names_it_and_files(repo: Path, dry_run: bool) -> None:
-    # FFD-AC17, FRC-AC19, AC 1, AC 3
+def test_a_judge_block_repaired_by_its_retry_is_recorded_and_files_nothing(repo: Path, dry_run: bool) -> None:
+    # FFD-AC17, FFD-AC11, FRC-AC19, AC 1, AC 3
+    writes = {"n": 0}
+
+    def drafting(req: Any) -> Any:  # a step that changes a file of the workspace each time it runs
+        writes["n"] += 1
+        (req.workdir / f"draft-{writes['n']}.md").write_text("draft\n", encoding="utf-8")  # a new path: git sees it
+        return DRAFT
+
     plan(PASS)
-    ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(UNMET), judge(), judge()])
+    ex = standin("claude", steps=[drafting, drafting, REVIEW], judges=[judge(UNMET), judge(), judge()])
     assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     blocked = found["judge_blocked:c-file"]
     assert (blocked["unit"], blocked["class"]) == ("draft", "fault")  # the gate retried the step: a fault
-    assert got["judge_blocked:c-file"]["op"] == ("would_file" if dry_run else "filed")
-    assert len(host.issues) == (0 if dry_run else 1)
+    # the retry changed a file and the block's mark was met: `repaired` (RPC-B6), recorded, never filed (FFD-AC11)
+    assert blocked["repeat_class"] in ("polish", "undecided") and "repaired" in blocked["signals"], blocked["signals"]
+    assert got["judge_blocked:c-file"]["op"] == "recorded"
+    assert got["judge_blocked:c-file"]["reason"] == blocked["repeat_class"]
+    assert not host.issues and not host.comments
 
 
 @pytest.mark.parametrize("dry_run", [False, True])
-def test_a_trip_back_and_the_block_that_began_it_are_recorded_designed(repo: Path, dry_run: bool) -> None:
-    # FFD-AC18, FRC-AC19, AC 2, AC 3
+def test_a_trip_back_and_the_block_that_began_it_are_avoidable_and_file(repo: Path, dry_run: bool) -> None:
+    # FFD-AC18, FFD-AC11, FFD-AC17, FRC-AC19, AC 2, AC 3
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge()])
     assert run(repo, chain(), ex, "T-1").exit_code is ExitCode.FINISHED
     found, got, host = through_the_loop(repo, "T-1", dry_run)
     for cause in ("trip_back:draft", "judge_blocked:c-review"):
-        assert found[cause]["class"] == "designed", cause
-        assert (got[cause]["op"], got[cause]["reason"]) == ("recorded", "designed"), cause
-    assert not host.issues and not host.comments
+        assert found[cause]["class"] == "fault", cause
+        assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
+        assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
+    assert len(host.issues) == (0 if dry_run else 2)
 
 
-def test_a_spent_loop_budget_is_recorded_designed_with_the_block_it_cut_off(repo: Path) -> None:
-    # FFD-AC18, FRC-AC19, FRC-AC20, AC 2: the second block met the spent budget; its gate said BACK and paused
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_a_spent_loop_budget_is_avoidable_with_the_block_it_cut_off(repo: Path, dry_run: bool) -> None:
+    # FFD-AC18, FFD-AC11, FRC-AC19, FRC-AC20, AC 2: the second block met the spent budget; its gate said BACK and paused
     ex = standin("claude", steps=[DRAFT, REVIEW, DRAFT, REVIEW], judges=[judge(), judge(BACK), judge(), judge(BACK)])
     out = run(repo, chain(loop_budget=1), ex, "T-1")
     assert out.exit_code is ExitCode.PAUSED and out.payload["kind"] == "budget", out.message
-    found, got, host = through_the_loop(repo, "T-1")
+    found, got, host = through_the_loop(repo, "T-1", dry_run)
     for cause in ("loop_budget_spent", "trip_back:draft", "judge_blocked:c-review"):
-        assert found[cause]["class"] == "designed", cause
-        assert (got[cause]["op"], got[cause]["reason"]) == ("recorded", "designed"), cause
-    assert found["judge_blocked:c-review"]["count"] == 2 and not host.issues
+        assert found[cause]["class"] == "fault", cause
+        assert found[cause]["repeat_class"] == "avoidable" and "defect_elsewhere" in found[cause]["signals"], cause
+        assert got[cause]["op"] == ("would_file" if dry_run else "filed"), cause
+    assert found["judge_blocked:c-review"]["count"] == 2
+    assert len(host.issues) == (0 if dry_run else 3)
 
 
 def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault() -> None:  # FRC-AC19, AC 2
@@ -159,9 +197,9 @@ def test_a_verdict_back_that_pauses_for_another_reason_leaves_the_block_a_fault(
             {"kind": "gate", "unit": "review", "verdict": "BACK", "token": "ESCALATE"},
             {"kind": "pause", "unit": "review", "pause_kind": "escalation", "reason": "back_target_not_allowed"}]
     (f,) = [x for x in causes.derive(recs) if x["cause"] == "judge_blocked:c-review"]
-    assert f["class"] == "fault"
+    assert f.get("class", "fault") == "fault"  # a judge block is a fault whatever its gate did
     (g,) = [x for x in causes.derive(recs[:2]) if x["cause"] == "judge_blocked:c-review"]
-    assert g["class"] == "fault"  # no pause record followed
+    assert g.get("class", "fault") == "fault"  # no pause record followed
 
 
 def override_runs(repo: Path, environmental: bool, findings: tuple[dict[str, Any], ...]) -> None:
@@ -186,15 +224,15 @@ def _state_file_reset(findings: tuple[dict[str, Any], ...], environmental: bool)
         plan(fail(*findings), fail(*findings))
 
 
-def test_an_answer_past_an_environmental_failure_is_recorded_designed_in_three_runs(repo: Path) -> None:
-    # FFD-AC18, FRC-AC14, AC 2
+def test_an_answer_past_an_environmental_failure_is_recorded_local_in_three_runs(repo: Path) -> None:
+    # FFD-AC18, FFD-AC5, ENC-AC2, FRC-AC14, AC 2
     override_runs(repo, True, (finding("c-a", CANARY),))
     found, got, host = through_the_loop(repo, "T-3")
     over = found["answer_overrode:environment"]
-    assert over["class"] == "designed" and over["criteria"] == {"c-a": 1}
+    assert over["class"] == "infra" and over["criteria"] == {"c-a": 1}
     assert (got["answer_overrode:environment"]["op"], got["answer_overrode:environment"]["reason"]) == (
-        "recorded", "designed")
-    assert not host.issues
+        "recorded", "local")
+    assert not host.issues and not host.comments
     no_canary(repo, "T-3", host)
 
 
@@ -239,9 +277,9 @@ def test_a_retry_that_meets_the_same_blocker_names_it_and_files_by_the_count(rep
     assert (held["op"], held["reason"]) == ("recorded", "no_failing_thing")  # FFD-AC17: a finding at no unit
 
 
-def test_the_ids_of_an_answered_decision_reach_a_finding_as_words_only() -> None:  # FFD-AC21, AC 1
+def test_the_ids_of_an_answered_decision_reach_a_finding_as_ids_only() -> None:  # FFD-AC21, AC 1
     iv = {"kind": "intervention", "unit": "a", "decision": "retry", "item": "none",
           "answered": {"check": "FAIL", "environmental": False, "failed": ["c-x", "see /srv/notes.md line 3", " "]}}
     recs = [{"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check"}]
     (f,) = [x for x in causes.derive(recs, [iv]) if x["cause"] == "retry_same_failure"]
-    assert f["failed"] == ["c-x", "seesrvnotes.mdline3"]  # as the ids of a check record: no space, no path separator
+    assert f["failed"] == ["c-x"]  # a value that is no id is left out, never squeezed into a word (ISS-B10, #210)

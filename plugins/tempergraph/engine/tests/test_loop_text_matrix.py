@@ -25,8 +25,8 @@ from .test_loop_issues import MARKER_LINE, MINE, pkg, trialled  # noqa: F401 - `
 from .test_outbox_verbs import _set_cap
 from .test_run import registry
 
-AUTO = "Filed by tempergraph's improvement loop, sent with no confirmation."
-HAND = "Filed by tempergraph's improvement loop, sent after a confirmation."
+AUTO = "Written by tempergraph's improvement loop (unconfirmed)."
+HAND = "Written by tempergraph's improvement loop (confirmed)."
 REPO = "team/notes"
 TOOL = "mcp__srv@owner__run"  # a tool name as a session recorded it
 CAUSE = f"unknown_tool_name:{TOOL}"
@@ -64,7 +64,7 @@ def exit_of(root: Path, n: int, host: Any, cause: str = CAUSE, **ticket: Any) ->
 
 def texts(host: MemoryCodeHost) -> list[str]:
     return [*(i["title"] + "\n" + i["body"] for i in host.issues if "tempergraph-loop" in i["labels"]
-              and i["body"].startswith("Filed by")), *(c["body"] for c in host.comments)]
+              and i["body"].startswith("Written by")), *(c["body"] for c in host.comments)]
 
 
 def clean(host: MemoryCodeHost) -> None:
@@ -135,7 +135,7 @@ def test_lit_a_trial_result_keeps_its_marker_in_each_kind_of_send(  # LIT-AC4, L
     assert kinds == [AUTO, AUTO, HAND]
     for c in host.comments:
         assert c["body"].splitlines()[0] == MARKER_LINE and bindings.is_loop_comment(c["body"])
-        assert "@" not in c["body"] and "owner" not in c["body"] and c["body"].count("Filed by tempergraph's") == 1
+        assert "@" not in c["body"] and "owner" not in c["body"] and c["body"].count("Written by tempergraph's") == 1
 
 
 def old_entries(person: int) -> list[dict[str, Any]]:

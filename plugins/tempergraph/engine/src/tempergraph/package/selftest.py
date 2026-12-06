@@ -1,6 +1,7 @@
 """The generated tests of a scaffolded package (SCF-B14, SCF-B15, SCF-B16, SCF-B17), as engine functions: the package's own
 `tests/test_<module>_generated.py` calls them, and `author verify` rung 4 calls them in process, so both
-give the same answer. Each returns the problems found; an empty list passes. Model-free."""
+give the same answer, except `diagram_current`, which rung 4 leaves to rung 10 (SCF-B27). Each returns the problems
+found; an empty list passes. Model-free."""
 
 from __future__ import annotations
 
@@ -24,17 +25,16 @@ def _spec(root: Path) -> WorkflowSpec:
 def diagram_current(root: Path, tmp: Path) -> list[str]:
     from tempergraph.model.diagram import diagram_model
 
+    remedy = (f"regenerate it with `tempergraph author verify {root}`, or, in a run, with the regeneration "
+              "the repository declares for the package")
     try:
         have = json.loads((root / "diagram" / "model.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return ["diagram/model.json is missing; run `tempergraph scaffold <session> --out <dir> --update` or "
-                "`tempergraph upgrade-check <workflow> --stamp`"]
+        return [f"diagram/model.json is missing; {remedy}"]
     if not (root / "diagram" / "workflow.md").is_file():
-        return ["diagram/workflow.md is missing; regenerate it with `tempergraph upgrade-check <workflow> --stamp`"]
+        return [f"diagram/workflow.md is missing; {remedy}"]
     want = diagram_model(_spec(root))["digest"]
-    return [] if have.get("digest") == want else [
-        "diagram/model.json does not match the spec (digest); regenerate it with "
-        "`tempergraph upgrade-check <workflow> --stamp`"]
+    return [] if have.get("digest") == want else [f"diagram/model.json does not match the spec (digest); {remedy}"]
 
 
 def summaries(root: Path, tmp: Path) -> list[str]:

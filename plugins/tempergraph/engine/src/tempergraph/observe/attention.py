@@ -140,11 +140,19 @@ def loop_summaries(state_root: Path) -> list[dict[str, Any]]:
         s = loop_summary.newest(state_root, wdir.name) if wdir.is_dir() else None
         held = s.get("review_failed") if s is not None else None
         failed = {str(k): int(v) for k, v in held.items()} if isinstance(held, dict) else {}
-        if s is None or not (s.get("recorded") or s.get("top") or failed):
+        if s is None:
+            continue
+        sent = [x for x in s.get("sent") or [] if isinstance(x, dict)] if isinstance(s.get("sent"), list) else []
+        waiting = int(s.get("waiting") or 0) if isinstance(s.get("waiting"), int) else 0
+        withheld = int(s.get("withheld") or 0) if isinstance(s.get("withheld"), int) else 0
+        notice = s.get("notice") if isinstance(s.get("notice"), str) and s.get("notice") else None
+        if not (s.get("recorded") or s.get("top") or failed or sent or waiting or withheld or notice):
             continue
         thread = str(s.get("thread") or "")
         out.append({"workflow": wdir.name, "thread": thread, "at": s.get("ts"), "recorded": int(s.get("recorded") or 0),
                     "filed": int(s.get("filed") or 0), "top": list(s.get("top") or []), "review_failed": failed,
+                    "sent": sent, "waiting": waiting, "withheld": withheld,
+                    **({"notice": notice} if notice else {}),
                     "command": f"tempergraph improve review show {thread}", "state_root": str(state_root)})
     return out
 
@@ -177,7 +185,16 @@ def loop_line(s: dict[str, Any]) -> str:
     failed = s.get("review_failed") or {}
     lost = f", {sum(failed.values())} reviews failed: " + ", ".join(f"{k} {n}" for k, n in sorted(failed.items())) \
         if failed else ""
-    return f"  loop  {s['thread']}: {s['recorded']} recorded, {s['filed']} filed{lost}{rows}\n        {s['command']}"
+    from tempergraph.improve import reports
+
+    reported = ""
+    if s.get("sent") or s.get("waiting") or s.get("withheld") or s.get("notice"):
+        reported = "".join(f"\n        {reports.report_line({**x, 'state': 'sent'})}" for x in s.get("sent") or [])
+        reported += f"\n        {s.get('waiting') or 0} waiting, {s.get('withheld') or 0} withheld"
+        if s.get("notice"):
+            reported += f"\n        {s['notice']}"
+    return (f"  loop  {s['thread']}: {s['recorded']} recorded, {s['filed']} filed{lost}{rows}{reported}\n"
+            f"        {s['command']}")
 
 
 def stale_line(s: dict[str, Any]) -> str:

@@ -214,6 +214,41 @@ def load(path: Path) -> dict[str, Any]:
     return dict(got) if isinstance(got, dict) else {}
 
 
+class Undelivered(Exception):
+    """The answers file cannot be given to a session (ASK-B14): `problem` is `missing`, `unreadable` or `malformed`."""
+
+    def __init__(self, problem: str) -> None:
+        super().__init__(problem)
+        self.problem = problem
+
+
+def read_answers(path: Path) -> tuple[dict[str, Any], list[str]]:
+    """The answers and the names that took their default, read strictly from the file the engine wrote."""
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise Undelivered("missing") from None
+    except (OSError, UnicodeDecodeError):
+        raise Undelivered("unreadable") from None
+    try:
+        doc = json.loads(raw)
+    except ValueError:
+        raise Undelivered("malformed") from None
+    got = doc.get("answers") if isinstance(doc, dict) else None
+    held = doc.get("defaulted", []) if isinstance(doc, dict) else []
+    if not isinstance(got, dict) or not isinstance(held, list):
+        raise Undelivered("malformed")
+    return dict(got), [str(x) for x in held]
+
+
+def answers_text(answers: Mapping[str, Any], defaulted_names: Sequence[str] = ()) -> str:
+    """ASK-B3: one `name: value` line for each answer, then the names that took their default."""
+    lines = [f"{k}: {', '.join(str(x) for x in v) if isinstance(v, list) else v}" for k, v in answers.items()]
+    if defaulted_names:
+        lines.append("Names that took their default: " + ", ".join(defaulted_names))
+    return "\n".join(lines)
+
+
 def defaulted(qs: Sequence[AskQuestion], answers: Mapping[str, Any]) -> list[str]:
     """ASK-B12: the questions an applied deadline fills from their default, in question order."""
     return [q.name for q in qs if q.name not in answers and q.default is not None]

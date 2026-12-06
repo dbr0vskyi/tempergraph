@@ -98,8 +98,10 @@ def test_every_named_seed_has_a_case() -> None:
     for gate, c in rows:
         for seed in ((c.get("verifier") or {}).get("scale") or {}).get("seeds") or []:
             case = json.loads((ROOT / "evals" / "calibration" / gate / seed / "case.json").read_text())
-            assert case["seed"]["criterion_id"] == c["id"]
-            assert case["seed"]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
+            block = case["seed"] if isinstance(case["seed"], list) else [case["seed"]]  # one entry or a list
+            mine = [e for e in block if e["criterion_id"] == c["id"]]
+            assert mine, (gate, seed, c["id"])
+            assert mine[0]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
 
 
 # -- the rule files say what the format module reads ----------------------------------------------------
@@ -165,8 +167,10 @@ def test_the_task_notes_rule_examples_match_the_parsers() -> None:
         ("docs/specs/session-expiry.spec.md", "SES-B1, SES-B2", True), ("src/auth/session.py", "lines 10-60", True)]
     assert "**Reading list**" in rule and "opens another file only for what the list does not answer" in rule
     report = _example(rule, "# Code report:")
-    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {}
-    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS[0] == "Rows"
+    # CRT-AC3: the Rows table is in the example of every lane
+    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {"AC 1": "done"}
+    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS == fmt.REPORT_HEADINGS
+    assert fmt.REPORT_HEADINGS[0] == "Rows"
     for route in fmt.ROUTES:
         assert f"`{route}`" in rule
     quick = fmt.parse_triage("## Acceptance criteria\n\n1. One\n\n## Gaps\n\nNone\n\n" + _example(rule, "## Route"))
@@ -281,7 +285,10 @@ def test_ac17_the_outcome_record_holds_revision_32_and_the_spec_texts() -> None:
 # that mark the sentence and the sentence itself: a file that holds the mark holds the whole sentence.
 ARCH_SENTENCE = ("A criterion that conflicts with an architectural behaviour or an accepted decision record is asked "
                  "of the owner before the spec or the record is read as the defect.")
+REASON_SENTENCE = ("A spec states what is verified, a decision record gives the reason for it, and a record that "
+                   "another record replaces is read as the reason for an earlier decision and never as a requirement.")
 SHARED_SENTENCES = (
+    ("is read as the reason for an earlier decision", REASON_SENTENCE),
     ("rank above the specs", "The task's acceptance criteria rank above the specs and decision records, those above "
      "the plan, and the plan above the code."),
     ("asked of the owner before", ARCH_SENTENCE),
@@ -299,7 +306,7 @@ SHARED_SENTENCES = (
     ("never `ls`", "read, search and list files with the file tools (read, grep, glob), never `ls`, `cat`, `wc` or "
      "`python -c`."),
 )
-IN_EVERY_BRIEF = ("rank above the specs", "asked of the owner before", "claims to verify", "the line behind its MET",
+IN_EVERY_BRIEF = ("rank above the specs", "asked of the owner before", "is read as the reason for an earlier decision", "claims to verify", "the line behind its MET",
                   "from the file you read")
 
 
@@ -307,6 +314,7 @@ def test_the_documents_rule_and_every_brief_ask_the_owner_of_a_conflict_beside_t
     """ABH-AC8 (AC 8): the sentence of ABH-B15 sits beside the unchanged truth ranking."""
     rule = (ROOT / "rules" / "documents.rule.md").read_text()
     assert ARCH_SENTENCE in rule
+    assert REASON_SENTENCE in (ROOT / "rules" / "decision.rule.md").read_text()  # ABH-AC13
     positions = [rule.index(w) for w in ("1. The task's acceptance criteria", "2. Specs and decision records",
                                          "3. The plan", "4. The code")]
     assert positions == sorted(positions)
@@ -315,6 +323,8 @@ def test_the_documents_rule_and_every_brief_ask_the_owner_of_a_conflict_beside_t
     for brief in briefs:
         text = brief.read_text()
         assert "rank above the specs" in text and ARCH_SENTENCE in text, brief.name
+        flat = " ".join(text.split())  # ABH-AC13: after the conflict sentence, before the claims sentence
+        assert flat.index(ARCH_SENTENCE) < flat.index(REASON_SENTENCE) < flat.index("What a step said"), brief.name
 
 
 def test_a_sentence_shared_by_prompts_or_briefs_reads_the_same_in_each() -> None:
@@ -756,7 +766,9 @@ def test_a_quick_change_inside_its_limits_passes_the_code_gate(tmp_path: Path) -
     res, _ = run_check(SPEC.units["code"].gate, ctx)
     assert res.result == "PASS", res.evidence
     assert _named(res, "ts-code-lane") == ["pass"] and _named(res, "ts-code-proof") == ["pass"]
-    assert "Criterion tests: AC 1 -> tests/test_config.py; AC 2 -> tests/test_config.py" in res.evidence
+    assert ("Criterion tests: AC 1 -> tests/test_config.py::test_missing_config_prints_one_line_naming_the_file "
+            "(only proof); AC 2 -> tests/test_config.py::test_missing_config_exits_with_code_2 (only proof)"
+            ) in res.evidence  # CRT-AC7
 
 
 @pytest.mark.parametrize("changed", [

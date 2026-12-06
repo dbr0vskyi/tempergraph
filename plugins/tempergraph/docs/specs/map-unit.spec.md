@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A map runs one step once per item of a list that an earlier unit produced, gates each item on its own, and passes when every item has passed. Its sequential form runs one fresh session per item in the run's own worktree: an earlier unit writes the list, the map's step runs once per item, and a join follows. [CMP](compiler-and-flow.spec.md) names the primitive; this spec owns its declaration and its per-item rules. A map over a sub-workflow is [FLX-B7](flow-extensions.spec.md); a contest's slots reuse the item machinery ([CTS](contest-unit.spec.md)). Whether per-item work pays is a workflow's own measurement, which it can route on ([SWM](measured-switches.spec.md), [CXR](complexity-routing.spec.md)). Workflow authors and the compiler depend on it; design and build notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+A map runs one step once per item of a list that an earlier unit produced, gates each item on its own, and passes when every item has passed. Its sequential form runs one fresh session per item in the run's own worktree: an earlier unit writes the list, the map's step runs once per item, and a join follows. [CMP](compiler-and-flow.spec.md) names the primitive; this spec owns its declaration and its per-item rules. A map over a sub-workflow is [FLX-B7](flow-extensions.spec.md); a contest's slots reuse the item machinery ([CTS](contest-unit.spec.md)). Whether per-item work pays is a workflow's own measurement, which it can route on ([SWM](measured-switches.spec.md), [CXR](complexity-routing.spec.md)). Workflow authors and the compiler depend on it; design and build notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md), and the reasons a sequential map's gate may send the run back from an item and a concurrent map's may not are in [ADR `a-sequential-map-may-send-the-run-back-from-an-item`](../adr/a-sequential-map-may-send-the-run-back-from-an-item.adr.md).
 
 ## Depends on
 
@@ -63,9 +63,11 @@ WHEN a sequential map runs its items THE engine SHALL gate each on its own and s
 
 ### MAP-B3 Trip back reruns every item
 
-WHEN a join gate sends the run back before the map THE engine SHALL read the list again and run every item of the new list as a new visit, an item's check deciding whether an item that needs no change passes.
+WHEN a join gate, the gate of one of the map's items (MAP-B17) or a person's decision at the pause of an item sends the run back before the map THE engine SHALL read the list again and run every item of the new list as a new visit, an item's check deciding whether an item that needs no change passes.
 
 - GIVEN a map that passed p1 to p3 and a join gate back to the plan unit WHEN the plan and fork rerun THEN every item of the new list runs
+- GIVEN a sequential map whose gate sent the run back from p2 to the unit the list comes from WHEN that unit has run again THEN the list is read again and p1, p2 and p3 all run as a new visit
+- GIVEN a pause at p2 answered with `back:a` WHEN `a` has run again THEN the list is read again and every item runs as a new visit
 
 ### MAP-B4 A drained run resumes at the pending item
 
@@ -82,9 +84,10 @@ WHEN a person resumes a map with several pending item pauses without naming one 
 
 ### MAP-B11 What is refused
 
-WHEN a workflow with a map is validated THE engine SHALL refuse `back_targets` on a map's gate and an upstream line offered to an item (a trip back from one item would reset its siblings; a defect across items is found at the join); `items_from` naming a unit that does not precede the map on every path or a key it does not produce; `concurrent` with a writing step and no worktrees ([WSP](workspace-and-concurrency.spec.md)); and a map inside a map or a `wait` or `ask` as the item ([FLX-B11](flow-extensions.spec.md)).
+WHEN a workflow with a map is validated THE engine SHALL refuse `on_fail: back` on a map's gate, `back_targets` on the gate of a concurrent map and an upstream line offered to its items, `items_from` naming a unit that does not precede the map on every path or a key it does not produce, `concurrent` with a writing step and no worktrees ([WSP](workspace-and-concurrency.spec.md)), and a map inside a map or a `wait` or `ask` as the item ([FLX-B11](flow-extensions.spec.md)).
 
-- GIVEN `back_targets` on a map's gate WHEN validated THEN it is refused with its own finding code
+- GIVEN `back_targets` on the gate of a concurrent map WHEN validated THEN it is refused with its own finding code
+- GIVEN `back_targets` that name an earlier unit on the gate of a sequential map WHEN validated THEN it validates
 - GIVEN a concurrent map whose step declares `write` in a workflow that declares `workspace: in_place` WHEN validated THEN it is refused with its own finding code
 
 ### MAP-B12 The joined result is checked once
@@ -100,10 +103,17 @@ WHEN the check of MAP-B12 fails THE engine SHALL end the map blocked, not retrie
 
 - GIVEN two items whose merged files fail the check WHEN the check ends THEN the run pauses at the map listing the failing finding, no retry is spent, the run branch still holds both merge commits, and no item or model session starts
 
+### MAP-B17 A trip back from an item is the map's own trip
+
+WHEN the gate of an item of a sequential map sends the run back to one of its back targets THE engine SHALL count the trip on the map unit's loop budget for that target, shared by every item of the map, and spend no retry of the item ([BUD-B8](budgets-and-failures.spec.md)).
+
+- GIVEN a sequential map `m` of items p1 to p3 whose gate lists the back target `a` with a loop budget of 1, and a judge that places the defect of p2 in the output of `a` WHEN the gate of p2 decides THEN the run goes back to `a` with the finding as the reason of its visit, one trip to `a` is counted and no retry of p2 is spent
+- GIVEN the same map and a second finding that places a defect in the output of `a` WHEN the gate decides THEN no second trip is made and the gate applies its `on_budget_spent`: under `ask` the run pauses at the item with kind `budget`, and `back:a` is among its decisions
+
 ## Acceptance criteria
 
 - MAP-AC1 (MAP-B1, MAP-B2, MAP-B3, MAP-B4, MAP-B5, MAP-B6, MAP-B8, MAP-B9): Every scenario of MAP-B1 to MAP-B6 holds offline with scripted executors and a scratch git repository
-- MAP-AC2 (MAP-B11, MAP-B7): Every refusal of MAP-B11 has a fixture workflow that fails validation with its own finding code
+- MAP-AC2 (MAP-B11, MAP-B7): Every refusal of MAP-B11 has a fixture workflow that fails validation with its own finding code, and a sequential map whose gate lists an earlier unit as a back target validates
 - MAP-AC3 (MAP-B10): A passed item starts no session after a resume, a person's retry of a sibling, or a re-open (scripted executor call count)
 - MAP-AC4 (MAP-B9): Sequential item k sees the commits of items 1 to k−1 and nothing of k+1
 - MAP-AC5 (MAP-B7, MAP-B9): A concurrent map of five items with `concurrency` 2 validates, runs two items at once and never a third, and runs every item; the same map with `concurrency` 11 fails validation
@@ -112,3 +122,4 @@ WHEN the check of MAP-B12 fails THE engine SHALL end the map blocked, not retrie
 - MAP-AC8 (MAP-B12): In a concurrent map whose step declares `write`, a gate check that records its calls is called once with the run's worktree as its working directory and no item, after the last merge and before the next unit's first session, besides the one call per item attempt in that item's own worktree
 - MAP-AC9 (MAP-B13): When the gate check run on the joined result of a concurrent map whose step declares `write` fails, the run pauses at the map listing the failing finding, spends no retry, the run branch still holds the merge commits, and no item or model session starts
 - MAP-AC10 (MAP-B6): In a concurrent map where p2 alone is paused and every other item has passed, a resume that names `phase.p2`, or names no item, with `proceed` ends the run as finished after the join, a `retry` runs p2 alone again first, and no other item starts a session
+- MAP-AC15 (MAP-B17, MAP-B3): In an offline run of a sequential map of three items whose gate lists the back target `a` with a loop budget of 1, a judge that places the defect of the second item in the output of `a` sends the run back to `a` with the finding as the reason of its visit, no retry of that item is spent, and when `a` has run the list is read again and the three items run as a new visit; a second such finding pauses the run at the item with kind `budget` and `back:a` among its decisions, and a person's `back:a` there runs the three items as a new visit

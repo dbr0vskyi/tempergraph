@@ -137,6 +137,8 @@ def _artifact_block(produces: Mapping[str, object]) -> str:
             desc = "one line"
             if kind.choices:
                 desc += " (one of: " + ", ".join(kind.choices) + ")"
+            elif kind.overflow != "keep":  # VAL-B10: the size is said where the value is asked for, before a refusal
+                desc += f" of at most {kind.max_chars} characters"
             lines.append(f"`ARTIFACT {key}: <{desc}>`")
         else:
             lines.append(f"`ARTIFACT {key}: <{kind}>`")

@@ -13,6 +13,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.durability.status import _read, row
 from tempergraph.executors.standins import answer, standin
 from tempergraph.model.validate import errors, validate
+from tempergraph.observe.detail import detail
 from tempergraph.run import asking
 from tempergraph.run.runner import RunSettings, resume, start
 from tempergraph.store.layout import run_dir, state_root_path
@@ -163,16 +164,199 @@ def test_the_authors_check_keeps_the_run_asking(repo: Path) -> None:
     assert again(repo, spec, answers={"ticket": "PRJ-12"}).exit_code is ExitCode.FINISHED
 
 
-def test_answers_reach_later_steps_as_an_artifact_and_values(repo: Path) -> None:  # ASK-B3
-    spec = asking_wf()
-    spec = dataclasses.replace(spec, units={**spec.units, "plan": plan_step("Plan {request} from {answers}")})
+def with_answers_step(spec: Any, judge_refs: Any = None, prompt: str = "Plan {request} from {answers}") -> Any:
+    st = Step(prompt=prompt, tools=["read"],
+              gate=Gate(judge=Judge(stance="V.", references=judge_refs or []), criteria=[crit("c1")]))
+    return dataclasses.replace(spec, units={**spec.units, "plan": st})
+
+
+def test_answers_reach_later_steps_as_text_and_values(repo: Path) -> None:  # ASK-AC9, ASK-AC11 (ASK-B3)
+    spec = with_answers_step(asking_wf())
     assert not errors(validate(spec, CAPS))
     e = ex()
     begin(repo, spec, e)
     again(repo, spec, e, answers={"env": "prod", "ticket": "PRJ-1"})
     step = next(c for c in e.calls if c.kind == "step")
     path = asking.answers_path(run_dir(state_root_path(repo), "demo", "A-1"), "details")
-    assert str(path) in step.request.prompt
+    prompt = step.request.prompt
+    for text in ("env: prod", "ticket: PRJ-1"):
+        assert text in prompt
+    assert str(path) not in prompt and "answers/details.json" not in prompt
+    snap, _ = _read(state_root_path(repo), spec, "demo/A-1")
+    given = snap.values["values"]["details"]
+    assert given["env"] == "prod" and given["ticket"] == "PRJ-1"
+    assert str(snap.values["artifacts"]["details"]["answers"]) == str(path)
+
+
+def test_names_that_took_their_default_are_listed_in_the_step_prompt(repo: Path) -> None:  # ASK-AC10 (ASK-B12)
+    spec = with_answers_step(defaults_wf())
+    e = ex()
+    begin(repo, spec, e)
+    again(repo, spec, e, answers={"env": "prod"})
+    _expire(repo)
+    out = again(repo, spec, e, apply_deadline=True)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    prompt = next(c for c in e.calls if c.kind == "step").request.prompt
+    assert "env: prod" in prompt
+    line = next(x for x in prompt.splitlines() if x.startswith("Names that took their default"))
+    assert "notify" in line and "ticket" in line and "env" not in line
+
+
+CANARY = "canaryword-7731"
+
+
+def write_notes(ctx: Any) -> dict[str, str]:
+    (ctx.workdir / "notes.md").write_text(f"{CANARY}\n")
+    return {"notes": "notes.md"}
+
+
+def test_a_file_artifact_renders_its_path_and_the_answers_render_as_text(repo: Path) -> None:
+    # VAL-AC2 (VAL-B2, VAL-B7), AC 1
+    base = asking_wf()
+    units = {"notes": Script(call=write_notes, produces={"notes": "file"}, gate=Gate()),
+             "details": base.units["details"],
+             "plan": plan_step("Notes {notes}, answers {answers}")}
+    spec = dataclasses.replace(base, order=["notes", "details", "plan"], units=units)
+    e = ex()
+    begin(repo, spec, e)
+    out = again(repo, spec, e, answers={"env": "prod", "ticket": "PRJ-1"})
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    prompt = next(c for c in e.calls if c.kind == "step").request.prompt
+    assert "notes.md" in prompt and CANARY not in prompt
+    assert "env: prod" in prompt
+
+
+BREAK: dict[str, Any] = {}
+
+
+def break_the_file(ctx: Any) -> dict[str, str]:
+    """A script between the ask and the step: it breaks the answers file the way the test says."""
+    path = Path(BREAK["path"])
+    if BREAK["how"] == "missing":
+        path.unlink()
+    else:
+        path.write_text("{not json")
+    return {}
+
+
+def broken_wf(refs: Any = None, prompt: str = "Plan {request} from {answers}") -> Any:
+    spec = with_answers_step(asking_wf(), refs, prompt)
+    units = {"details": spec.units["details"], "breaker": Script(call=break_the_file, gate=Gate()),
+             "plan": spec.units["plan"]}
+    return dataclasses.replace(spec, order=["details", "breaker", "plan"], units=units)
+
+
+def run_broken(repo: Path, how: str, spec: Any, e: Any, task: str = "A-1") -> Any:
+    BREAK.update(how=how, path=str(asking.answers_path(run_dir(state_root_path(repo), "demo", task), "details")))
+    begin(repo, spec, e, task=task)
+    return again(repo, spec, e, task=task, answers={"env": "prod", "ticket": "PRJ-1"})
+
+
+def test_an_unreadable_answers_file_starts_no_step_session(repo: Path) -> None:  # ASK-AC12, ASK-AC13 (ASK-B14, ASK-B16)
+    for n, how in enumerate(("missing", "malformed")):
+        task, e, spec = f"A-{n + 1}", ex(), broken_wf()
+        out = run_broken(repo, how, spec, e, task)
+        assert out.exit_code is ExitCode.PAUSED, out.message
+        assert out.payload["kind"] == "escalation" and out.payload["reason"] == "answers_undelivered"
+        assert not [c for c in e.calls if c.kind == "step"]
+        (b,) = out.payload["blockers"]
+        assert (b["criterion"], b["place"]) == ("answers", "details") and how in b["problem"]
+        snap, _ = _read(state_root_path(repo), spec, f"demo/{task}")
+        assert "plan" not in (snap.values.get("artifacts") or {}) and "plan" not in (snap.values.get("values") or {})
+        assert "notify" not in json.dumps(snap.values.get("artifacts") or {}, default=str)
+        (gate,) = row(state_root_path(repo), spec, f"demo/{task}")["pending_gates"]
+        assert gate["kind"] == "escalation"
+        shown = detail(state_root_path(repo), spec, f"demo/{task}", with_live=False)
+        assert shown is not None and shown["pause"]["reason"] == "answers_undelivered"
+        (shown_b,) = shown["pause"]["blockers"]
+        assert (shown_b["criterion"], shown_b["place"]) == ("answers", "details") and how in shown_b["problem"]
+
+
+def test_a_judge_reference_to_answers_starts_no_session_when_the_file_is_gone(repo: Path) -> None:  # ASK-AC12
+    class Breaking:
+        """A stand-in that removes the answers file while the step runs, so only the judge finds it gone."""
+
+        def __init__(self) -> None:
+            self.inner = ex()
+            self.name = self.inner.name
+            self.judged = 0
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.inner, name)
+
+        def run_step(self, req: Any, sink: Any) -> Any:
+            asking.answers_path(run_dir(state_root_path(repo), "demo", "A-1"), "details").unlink()
+            return self.inner.run_step(req, sink)
+
+        def run_judge(self, req: Any, views: Any, sink: Any) -> Any:
+            self.judged += 1
+            return self.inner.run_judge(req, views, sink)
+
+    spec = with_answers_step(asking_wf(), ["answers"], "Plan {request}")
+    e = Breaking()
+    begin(repo, spec, e)
+    out = again(repo, spec, e, answers={"env": "prod", "ticket": "PRJ-1"})
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "answers_undelivered", out.message
+    assert e.judged == 0
+    (b,) = out.payload["blockers"]
+    assert b["criterion"] == "answers" and "missing" in b["problem"]
+
+
+def test_an_optional_judge_reference_to_answers_pauses_the_same_way(repo: Path) -> None:  # ASK-AC12 (ASK-B14)
+    spec = broken_wf({"answers": "optional"}, prompt="Plan {request}")
+    e = ex()
+    out = run_broken(repo, "missing", spec, e)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "answers_undelivered", out.message
+    assert not [c for c in e.calls if c.kind == "judge"]
+
+
+def test_an_upstream_claim_judged_with_unreadable_answers_keeps_the_pause_reason(repo: Path) -> None:
+    # ASK-AC12, ASK-AC13 (ASK-B14, ASK-B16, ASK-B17): the claim judge of a step finds the answers gone
+    claim = answer("The answers are thin\nUPSTREAM details: the answers name no scope", session_id="s-claim")
+
+    class Claiming:
+        def __init__(self) -> None:
+            self.inner = standin("claude", steps=[claim], judges=[JUDGE])
+            self.name = self.inner.name
+
+        def __getattr__(self, name: str) -> Any:
+            return getattr(self.inner, name)
+
+        def run_step(self, req: Any, sink: Any) -> Any:
+            asking.answers_path(run_dir(state_root_path(repo), "demo", "A-1"), "details").unlink()
+            return self.inner.run_step(req, sink)
+
+    base = asking_wf()
+    step = Step(prompt="Plan {request}", tools=["read"],
+                gate=Gate(judge=Judge(stance="V.", references=["answers"]), criteria=[crit("c1")],
+                          back_targets=["details"]))
+    spec = dataclasses.replace(base, units={**base.units, "plan": step})
+    assert not errors(validate(spec, CAPS))
+    e = Claiming()
+    begin(repo, spec, e)
+    out = again(repo, spec, e, answers={"env": "prod", "ticket": "PRJ-1"})
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "answers_undelivered", out.message
+    assert not [c for c in e.inner.calls if c.kind == "judge"]
+    (b,) = out.payload["blockers"]
+    assert (b["criterion"], b["place"]) == ("answers", "details") and "missing" in b["problem"]
+
+
+def test_a_step_or_judge_taking_ambiguous_answers_is_refused_naming_the_step() -> None:  # ASK-AC15 (ASK-B18)
+    def two_asks(refs: Any = None, prompt: str = "Plan {request} from {answers}") -> Any:
+        spec = with_answers_step(asking_wf(), refs, prompt)
+        units = {"first": spec.units["details"], "second": Ask(questions=[Question("x", "X?")]),
+                 "plan": spec.units["plan"]}
+        return dataclasses.replace(spec, order=["first", "second", "plan"], units=units)
+
+    for spec in (two_asks(), two_asks(["answers"], "Plan {request}")):
+        bad = [e for e in errors(validate(spec, CAPS)) if e.code.startswith("ask-")]
+        assert bad and all(e.unit == "plan" for e in bad), bad
+    clash = with_answers_step(asking_wf())
+    units = {**clash.units, "details": Ask(questions=[Question("answers", "Which?")])}
+    bad = [e for e in errors(validate(dataclasses.replace(clash, units=units), CAPS)) if e.code.startswith("ask-")]
+    assert bad and bad[0].unit == "plan", bad
+    one = with_answers_step(asking_wf(), ["answers"])
+    assert not [e for e in errors(validate(one, CAPS)) if e.code.startswith("ask-")]
 
 
 def test_questions_come_from_a_list_an_earlier_step_wrote(repo: Path) -> None:  # ASK-B2

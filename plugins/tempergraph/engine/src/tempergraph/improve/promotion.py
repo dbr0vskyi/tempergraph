@@ -69,6 +69,27 @@ def _escapes(t: Any) -> int:
     return sum(int(c["escapes"]) for c in report.criteria([t]))
 
 
+def real_run(recs: Sequence[Mapping[str, Any]], thread: Any) -> bool:
+    """PRO-B12: whether a run log is a real finished run: its last `run_exit` holds 0, 4 or 5, and no segment is a
+    trial, scenario, eval, sub-workflow or dry run, nor is the run a rerun of a trial. `thread` is the folded log."""
+    starts = [r for r in recs if r.get("kind") == "run_started"]
+    if thread is None or not starts or thread.exit is None or int(thread.exit.get("exit_code") or 0) not in FINAL_EXITS:
+        return False
+    rerun = starts[0].get("rerun_of") or {}
+    if any(s.get("origin") in EXCLUDED_ORIGINS or str(s.get("origin") or "").startswith(CHILD_ORIGIN)
+           or s.get("dry_run") for s in starts):
+        return False
+    return not (isinstance(rerun, Mapping) and rerun.get("origin") == "trial")
+
+
+def run_version(recs: Sequence[Mapping[str, Any]], thread: Any) -> str | None:
+    """The version a run ended on (VER-B14): the latest `content_version` of its `run_started` records, else the
+    folded thread's workflow version."""
+    starts = [r for r in recs if r.get("kind") == "run_started"]
+    return next((s.get("content_version") for s in reversed(starts) if s.get("content_version")), None) \
+        or thread.version
+
+
 def window(root: Path, spec: WorkflowSpec, version: str, size: int, *, restart_on_escape: bool = False
            ) -> list[WindowRun]:
     """PRO-B8: the last `size` finished runs of this workflow version, oldest first. Only the workflow's own runs
@@ -83,17 +104,9 @@ def window(root: Path, spec: WorkflowSpec, version: str, size: int, *, restart_o
     for log in sorted(base.glob("*/run.jsonl")) if base.is_dir() else []:
         recs = list(read_records(log))
         t = report.fold(recs, log.parent)
-        starts = [r for r in recs if r.get("kind") == "run_started"]
-        if t is None or not starts or t.exit is None or int(t.exit.get("exit_code") or 0) not in FINAL_EXITS:
+        if t is None or not real_run(recs, t):
             continue
-        first = starts[0]
-        rerun = first.get("rerun_of") or {}
-        if any(s.get("origin") in EXCLUDED_ORIGINS or str(s.get("origin") or "").startswith(CHILD_ORIGIN)
-               or s.get("dry_run") for s in starts) \
-                or (isinstance(rerun, Mapping) and rerun.get("origin") == "trial"):
-            continue
-        ran = next((s.get("content_version") for s in reversed(starts) if s.get("content_version")), None) \
-            or t.version
+        ran = run_version(recs, t)
         if ran != version and not (ran == spec.version and "+" not in str(ran)):
             continue
         task = next((r for r in recs if r.get("kind") == "task"), {})

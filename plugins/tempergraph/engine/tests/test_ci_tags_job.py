@@ -1,4 +1,4 @@
-"""The tag job of the CI workflow (`.github/workflows/ci.yml`, version-tags spec: VTG-B16 to VTG-B25).
+"""The tag job of the CI workflow (`.github/workflows/ci.yml`, version-tags spec: VTG-B16 to VTG-B26).
 
 No test here runs the workflow file on GitHub: these tests read it as text. The live check is the first push to
 `main` after the merge that raises a plugin version: the job `tags` creates the tag, and a re-run of the job creates
@@ -77,6 +77,41 @@ def test_only_the_tag_job_may_write_and_the_default_is_read() -> None:
         assert has_key == (name == "tags"), name
 
 
+def test_only_the_tag_job_may_start_a_workflow_run() -> None:
+    # VTG-AC19, AC 5
+    assert TEXT.count("actions: write") == 1
+    assert "    permissions:\n      contents: write\n      actions: write\n" in "\n".join(LINES)
+    assert "actions: write" in "\n".join(job_block("tags"))
+    for name in jobs():
+        if name != "tags":
+            assert "actions: write" not in "\n".join(job_block(name)), name
+
+
+def steps(name: str) -> list[str]:
+    """The steps of one job, each as its text (read as text)."""
+    out: list[list[str]] = []
+    for line in job_block(name):
+        if line.startswith("      - "):
+            out.append([line])
+        elif out and line.startswith("        "):
+            out[-1].append(line)
+    return ["\n".join(step) for step in out]
+
+
+def test_the_release_step_follows_the_tag_script_and_runs_when_a_plugin_failed() -> None:
+    # VTG-AC16, VRL-AC13, EPP-AC1, AC 1, AC 4, AC 5
+    found = steps("tags")
+    index = next(i for i, step in enumerate(found) if "id: tag" in step)
+    tag, release = found[index], found[index + 1]
+    assert "shell: bash" in tag
+    assert 'python .github/tag-versions.py --head "$GITHUB_SHA" --remote origin | tee "$RUNNER_TEMP/tagged.txt"' in tag
+    assert ('python .github/release-versions.py --head "$GITHUB_SHA" --remote origin '
+            '--tagged "$RUNNER_TEMP/tagged.txt"') in release
+    condition = next(line for line in release.splitlines() if line.strip().startswith("if:"))
+    assert "!cancelled()" in condition and "steps.tag.conclusion != 'skipped'" in condition
+    assert "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}" in release
+
+
 def test_the_tag_job_pushes_with_the_built_in_token_and_no_other_secret_is_named() -> None:
     # VTG-AC16, AC 9
     assert set(re.findall(r"secrets\.(\w+)", TEXT)) <= {"GITHUB_TOKEN"}
@@ -110,17 +145,29 @@ DRY_RUN = "python .github/tag-versions.py --head HEAD --remote origin --dry-run"
 
 def test_the_spec_is_linked_owned_within_budget_and_every_criterion_has_a_test() -> None:
     # AC 11
-    spec = (SPECS / "version-tags.spec.md").read_text(encoding="utf-8")
-    assert "version-tags.spec.md" in (SPECS / "overview.spec.md").read_text(encoding="utf-8")
+    overview = (SPECS / "README.md").read_text(encoding="utf-8")  # the index of the component specs
+    for name in ("version-tags", "version-releases", "engine-pypi-publication"):
+        spec = (SPECS / f"{name}.spec.md").read_text(encoding="utf-8")
+        assert f"{name}.spec.md" in overview
+        assert len(spec.splitlines()) <= 400 and len(spec.encode("utf-8")) <= 30_720, name
     metadata = (SPECS / "version-metadata.spec.md").read_text(encoding="utf-8")
     owned = metadata[metadata.index("## Does not own"):]
     owned = owned[:owned.index("\n## ", 1)]
     assert "`version-tags.spec.md`" in owned
-    assert len(spec.splitlines()) <= 400 and len(spec.encode("utf-8")) <= 30_720
-    tests = "".join((TESTS / name).read_text(encoding="utf-8")
-                    for name in ("test_repository_tags.py", "test_ci_tags_job.py"))
-    for number in range(1, 19):
-        assert re.search(rf"VTG-AC{number}\b", tests), number
+
+    def read(*names: str) -> str:
+        return "".join((TESTS / name).read_text(encoding="utf-8") for name in names)
+
+    tags = read("test_repository_tags.py", "test_ci_tags_job.py")
+    for number in range(1, 20):
+        assert re.search(rf"VTG-AC{number}\b", tags), number
+    releases = read("test_repository_releases.py")
+    for number in range(1, 14):
+        assert re.search(rf"VRL-AC{number}\b", releases), number
+    assert re.search(r"EPP-AC1\b", releases)
+    publish = read("test_publish_pypi_workflow.py")
+    for number in range(2, 7):
+        assert re.search(rf"EPP-AC{number}\b", publish), number
 
 
 def test_contributing_states_the_tag_in_its_versions_section() -> None:
@@ -135,6 +182,8 @@ def test_contributing_states_the_tag_in_its_versions_section() -> None:
     assert "push to `main`" in flat and "version check" in flat
     assert "never moved" in flat
     assert DRY_RUN in flat
+    for word in ("release", "required reviewers", "pypi", "publish"):
+        assert word in flat, word
 
 
 # -- AC 13: the live check -------------------------------------------------------------------------------------

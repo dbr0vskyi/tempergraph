@@ -19,6 +19,9 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - writes the docs section `docs/` (see `docsgen.py`): the user guides rendered from their markdown, a CLI
   reference generated from `tempergraph help --json` with hand-written overlays, and the search index;
 - fills `{stat:NAME}` with a count taken from the repository at build time (see `stats()`);
+- fills `<!-- stats: page -->` (the run statistics page, `stats/`) from the committed data file
+  `site/data/run-stats.json` alone (see `statspage.py`): a missing file, an unknown format or a missing field is a
+  problem that names the file and the fault;
 - writes `robots.txt`, `llms.txt`, `sitemap.xml` and `.nojekyll`;
 - then checks the result and exits 1 on any problem: a local link or image that resolves to no file, a `#fragment`
   with no matching id, a placeholder left unfilled, a stylesheet, script or image loaded from another host, an
@@ -43,6 +46,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import docsgen
+import statspage
 
 SITE = Path(__file__).resolve().parent
 REPO = SITE.parent
@@ -52,6 +56,8 @@ POSTS = SITE / "_posts"
 RELEASES = SITE / "blog" / "releases.json"
 AUTHORS = SITE / "blog" / "authors.json"
 CHANGELOG = REPO / "plugins" / "tempergraph" / "engine" / "src" / "tempergraph" / "data" / "changelog"
+STATS_DATA = SITE / "data" / "run-stats.json"
+STATS_MARKER = "<!-- stats: page -->"
 HIDDEN = (PARTIALS, LAYOUTS, POSTS)
 LATEST = 3
 SHARED = ("logo.svg", "social-preview.png", "how-it-works-light.svg", "how-it-works-dark.svg")
@@ -101,7 +107,7 @@ KINDS = {  # change-note kind -> heading, in the order a release post shows them
     "changed": "Changed",
     "executor": "Executors",
 }
-FRONT = re.compile(r"\A<!--\n(.*?)\n-->\n", re.S)
+FRONT = re.compile(r"\A<!--\n(.*?)\n-->\n", re.DOTALL)
 
 
 class Post:
@@ -396,7 +402,7 @@ def feed(posts: list[Post], site_url: str) -> str:
 def stats() -> dict[str, str]:
     """Counts the home page shows, taken from the repository so they never go stale."""
     plugins = REPO / "plugins"
-    tests = sum(len(re.findall(r"^\s*(?:async )?def test_", p.read_text(encoding="utf-8"), re.M))
+    tests = sum(len(re.findall(r"^\s*(?:async )?def test_", p.read_text(encoding="utf-8"), re.MULTILINE))
                 for p in plugins.rglob("test_*.py") if "tests" in p.parts and not any("fixture" in x for x in p.parts))
     releases = sum(1 for p in CHANGELOG.glob("*.json") if json.loads(p.read_text(encoding="utf-8"))["entries"])
     engine = json.loads((CHANGELOG.parent / "release.json").read_text(encoding="utf-8"))["engine_version"]
@@ -524,10 +530,15 @@ def build(out: Path, site_url: str) -> list[str]:
     posts, problems = blog(out, site_url)
     problems += docsgen.write(out, site_url, render, fill)
     counts = stats()
+    try:
+        stats_page = statspage.render(statspage.load(STATS_DATA))
+    except statspage.StatsError as error:
+        problems.append(str(error))
+        stats_page = ""
     for page in pages():
         dest = out / page.relative_to(SITE)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        text = fill_page(page.read_text(encoding="utf-8"), posts, counts)
+        text = fill_page(page.read_text(encoding="utf-8"), posts, counts).replace(STATS_MARKER, stats_page)
         dest.write_text(render(page, site_url, text), encoding="utf-8")
     shutil.copytree(SITE / "assets", out / "assets")
     for name in SHARED:

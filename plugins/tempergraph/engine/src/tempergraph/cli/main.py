@@ -7,6 +7,7 @@ Exit codes are the caller contract (CON-B12, CON-B13, ADR `exit-codes-as-caller-
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import json
 import logging
@@ -19,10 +20,10 @@ from typing import IO, Any
 
 from tempergraph import executor_compat
 from tempergraph.catalog import Catalog, PackageNotLoaded, from_registry, resolve_request
+from tempergraph.cli import aggregate_cli, observe_cli, schedule_cli
 from tempergraph.cli import audit as audit_cli
 from tempergraph.cli import author as author_cli
 from tempergraph.cli import install as install_cli
-from tempergraph.cli import observe_cli, schedule_cli
 from tempergraph.cli import upgrade as upgrade_cli
 from tempergraph.cli import workflows as workflows_cli
 from tempergraph.constants import SCHEMA, ExitCode
@@ -31,7 +32,7 @@ from tempergraph.executors.registry import Registry, default_registry
 from tempergraph.store.layout import ROOT_VAR
 
 # Every verb word of CLI-B7, CLI-B8, CLI-B14, reserved so it is never read as a workflow or a request (CLI-B2, AC-3).
-VERBS = ("attention", "audit", "author", "batch", "blueprint", "carry", "config", "evals", "events", "executors", "facts",
+VERBS = ("aggregate", "attention", "audit", "author", "batch", "blueprint", "carry", "config", "evals", "events", "executors", "facts",
          "graph", "hooks", "improve", "install", "label", "labels", "list", "literals", "logs", "orchestrate",
          "outcome", "promote-check", "report", "rerun", "resume", "run", "scaffold", "schedule", "self-check",
          "stats", "status", "stop", "store", "supervision", "update", "upgrade", "upgrade-check", "validate", "wait",
@@ -57,7 +58,7 @@ HELP_GROUPS = (
                       "report", "config")),
     ("Inspect and improve workflows", ("list", "graph", "validate", "audit", "outcome", "executors", "self-check",
                                        "improve", "label", "labels", "evals", "promote-check", "supervision", "stats",
-                                       "store")),
+                                       "aggregate", "store")),
     ("Author and upgrade workflows", ("author", "blueprint", "scaffold", "literals", "upgrade", "upgrade-check",
                                       "hooks")),
     ("Install, register and place runs", ("install", "update", "workflows", "worktree", "carry", "schedule", "help")),
@@ -92,13 +93,16 @@ STAR_POSITIONALS = ("request", "paths", "selectors")
 def _parse(given: list[str]) -> argparse.Namespace:
     """Parse the command line the same way on every supported Python. Python 3.11's argparse fills a `*` positional
     when it meets the first option and then refuses the positional words after that option
-    (`author start x --from sources templates`); 3.12 takes them. Those words join the positional here."""
+    (`author start x --from sources templates`); 3.12 takes them. Those words join the positional here. A bare `--`
+    ends the options on every version: the words after it join the positional as given, also when the positional was
+    filled before an option (`run demo --detach -- --answers x`, `run demo fix it --detach -- --answers x`)."""
     a, extra = _parser().parse_known_args(given)
     if extra:
         target = next((n for n in STAR_POSITIONALS if isinstance(getattr(a, n, None), list)), None)
-        if target is None or any(w.startswith("-") for w in extra):
+        end = extra.index("--") if "--" in extra else len(extra)
+        if target is None or any(w.startswith("-") for w in extra[:end]):
             raise UsageError(f"unrecognized arguments: {' '.join(extra)}")
-        getattr(a, target).extend(extra)
+        getattr(a, target).extend(extra[:end] + extra[end + 1:])
     return a
 
 
@@ -249,6 +253,7 @@ def _parser() -> _Parser:
     wr.add_argument("--json", action="store_true", help="print the list as JSON")
     _caller_options(wr)
     observe_cli.add_parsers(sub)
+    aggregate_cli.add_parsers(sub)
     ca = sub.add_parser("carry", help="a run's state on its own git branch, to move it between machines: push, pull, status, drop")
     ca.add_argument("action", choices=("push", "pull", "status", "drop"),
                     help="push the thread's state to its branch, pull it, show its status or drop the "
@@ -364,6 +369,7 @@ def _run_options(p: argparse.ArgumentParser, start: bool = True) -> None:
     _caller_options(p)
     p.add_argument("--schedule", metavar="FIRE_ID", help="reserved to the schedule tick: needs its fire token")
     p.add_argument("--json", action="store_true", help="print the outcome as JSON")
+    p.add_argument("--detach", action="store_true", help="start the run in the background and return once it has started")
     p.add_argument("--carry", action="store_true",
                    help="keep this thread's state on its own git branch so another machine can pick it up")
     _settings_options(p, resume=not start)
@@ -399,6 +405,7 @@ class Env:
     run_settings: Callable[..., Any] | None = None  # tests pass a factory to replace the backoff sleep
     signals: tuple[Mapping[str, str], bool] | None = None  # (environment, terminal); tests stub them (PRV-AC1)
     hand_over: Callable[[Path, list[str]], int] | None = None  # tests replace the pinned engine's launch
+    starter: Callable[..., bool] | None = None  # tests replace the launch of a detached run's process (DTR-B7)
     argv: tuple[str, ...] = ()  # this process's own arguments, handed unchanged to a pinned engine (MIG-B12, MIG-B13, MIG-B14)
 
     def caller(self, a: argparse.Namespace) -> dict[str, Any]:
@@ -549,15 +556,68 @@ def next_commands(out: Any) -> list[str]:
     return [f"tempergraph status {tid} --detail", f"tempergraph logs {tid}"]
 
 
-def _report(env: Env, out: Any, as_json: bool) -> int:
+def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
+    """SIL-B63 (and SIL-B62 for `attention`): what the loop child of this exit sent, kept waiting and withheld, when the child has ended before the
+    command does (`TEMPERGRAPH_LOOP=inline`). The summary is the thread's newest, written at or after `since`; none,
+    or one that holds nothing to report, gives None. Reads only, and never changes the exit (OVR-B4)."""
+    if since is None or not out.thread_id or "/" not in str(out.thread_id):
+        return None
+    try:
+        from tempergraph.improve import child, loop_summary
+
+        root = _root_or_none(env)
+        if child.mode() != "inline" or root is None:
+            return None
+        workflow, _, task = str(out.thread_id).partition("/")
+        s = loop_summary.thread_newest(root, workflow, task)
+        if s is None or str(s.get("ts") or "") < since:
+            return None
+        sent = [x for x in s.get("sent") or [] if isinstance(x, dict)] if isinstance(s.get("sent"), list) else []
+        waiting = int(s["waiting"]) if isinstance(s.get("waiting"), int) else 0
+        withheld = int(s["withheld"]) if isinstance(s.get("withheld"), int) else 0
+        notice = s.get("notice") if isinstance(s.get("notice"), str) and s.get("notice") else None
+        if not (sent or waiting or withheld or notice):
+            return None
+        return {"sent": sent, "waiting": waiting, "withheld": withheld, **({"notice": notice} if notice else {})}
+    except Exception:  # noqa: BLE001 - the exit's own result stands
+        return None
+
+
+def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
     after = next_commands(out)
     doc = {"schema_version": 1, "exit_code": int(out.exit_code), "reason": out.reason, "thread_id": out.thread_id,
            "message": out.message, "payload": out.payload, "refusals": out.refusals, "warnings": out.warnings,
            "next": after}
+    loop = _loop_exit(env, out, since)
+    later: str | None = None
+    if loop is not None:
+        doc["loop"] = loop
+    else:  # SIL-B64: the loop files after this exit has printed; one line says so, and where a report may go
+        try:
+            handed = getattr(out, "loop_after", None)
+            if handed:
+                from tempergraph.improve import reports
+
+                later = reports.exit_line(handed.get("repositories") or [])
+                doc["loop"] = {"after_exit": True, "repositories": list(handed.get("repositories") or []),
+                               "notice": later}
+        except Exception:  # noqa: BLE001 - the exit's own result stands
+            later = None
     if as_json:
         _emit(env, doc)
     line = out.message or out.reason or ExitCode(out.exit_code).name.lower()
     env.err.write(f"{out.thread_id or 'tempergraph'}: {line}\n")
+    if loop is not None:  # in the words of `improve reports` (SIL-B60)
+        from tempergraph.improve import reports
+
+        for x in loop["sent"]:
+            env.err.write(f"  {reports.report_line({**x, 'state': 'sent'})}\n")
+        env.err.write(f"  {loop['waiting']} waiting, {loop['withheld']} withheld\n")
+        if loop.get("notice"):
+            env.err.write(f"  {loop['notice']}\n")
+    if later:
+        with contextlib.suppress(Exception):  # SIL-B58: a line that cannot be printed never changes the exit
+            env.err.write(f"  {later}\n")
     if out.payload and out.payload.get("resume"):
         env.err.write(f"  {out.payload['resume']}\n")
     for i, cmd in enumerate(after):  # CLI-B27
@@ -668,8 +728,18 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             doc["message"] = res.message
         _emit(env, doc)
         return int(CHECK_EXIT[doc["status"]])
-    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, _settings(env, a))
-    return _report(env, out, a.json)
+    settings = _settings(env, a)
+    if getattr(a, "detach", False):  # DTR-B1, DTR-B4: refused first, then the process starts the run
+        from tempergraph.cli import detach_start
+        from tempergraph.run.runner import probe_start
+
+        return detach_start.detach(env, a, "run", thread_id(spec.name, res.task_id),
+                                   lambda: probe_start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings))
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()
+    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings)
+    return _report(env, out, a.json, since)
 
 
 def cmd_resume(env: Env, a: argparse.Namespace) -> int:
@@ -707,6 +777,17 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         raise UsageError("one --decision a resume; only answer:<name>=<value> repeats")
     settings = dataclasses.replace(_settings(env, a), answers=answers, apply_deadline=bool(a.apply_deadline),
                                    unit=a.unit, operator_reason=a.operator_reason)
+    if getattr(a, "detach", False):  # DTR-B1, DTR-B4
+        from tempergraph.cli import detach_start
+        from tempergraph.run.runner import probe_resume
+
+        return detach_start.detach(env, a, "resume", thread_id(spec.name, task),
+                                   lambda: probe_resume(spec, task, env.cwd, env.registry,
+                                                        decision=words[0] if words else None, feedback=feedback,
+                                                        settings=settings))
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()
     out = resume(spec, task, env.cwd, env.registry, decision=words[0] if words else None, feedback=feedback,
                  settings=settings)
     if out.exit_code == ExitCode.FINISHED:  # MIG-B12, MIG-B13, MIG-B14: a pin ends with its thread
@@ -715,7 +796,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         root = _root_or_none(env)
         if root is not None:
             engine_file.unpin(root, spec.name, task)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def _pinned_engine(env: Env, spec: WorkflowSpec, task: str, a: argparse.Namespace) -> int | None:
@@ -755,6 +836,9 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()  # SIL-B63: a summary older than this command is never named
     out = rerun(spec, task, env.cwd, env.registry, start_at=a.start_at, feedback=_feedback_text(env, a),
                 settings=_settings(env, a, mutating=not a.check), task_id=a.task_id, workspace_from=a.rerun_workspace,
                 same_branch=a.same_branch, drop_rulings=a.drop_rulings, accept_external=a.accept_external,
@@ -766,7 +850,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
         _emit(env, {"schema_version": 1, "status": "error", "reason": out.reason, "message": out.message,
                     "refusals": out.refusals or [out.message]})
         return int(out.exit_code)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def _root(env: Env) -> Path:
@@ -1278,9 +1362,12 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
         digest = settled.resolved.digest
     except SettingsRefused as exc:
         findings, rows, digest = exc.findings, [], None
+    cap_key = "run.loop_issue_cap"  # ICAP-B18: no row for the key means no cap, said as the word and never a number
+    no_cap = not findings and not any(r["key"] == cap_key for r in rows) and (not a.key or fnmatch.fnmatch(cap_key, a.key))
     if a.key:
         rows = [r for r in rows if fnmatch.fnmatch(r["key"], a.key)]
     _emit(env, {"schema_version": 1, "workflow": spec.name, "settings_digest": digest, "rows": rows,
+                **({"loop_issue_cap": "none"} if no_cap else {}),
                 "findings": [{"code": f.code, "message": f.message} for f in findings]})
     return int(ExitCode.USAGE) if findings else 0
 
@@ -1320,7 +1407,7 @@ def cmd_outcome(env: Env, a: argparse.Namespace) -> int:
 
 
 COMMANDS: dict[str, Callable[[Env, argparse.Namespace], int]] = {
-    "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "list": cmd_list, "validate": cmd_validate,
+    "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "aggregate": aggregate_cli.cmd_aggregate, "list": cmd_list, "validate": cmd_validate,
     "executors": cmd_executors, "events": cmd_events, "facts": cmd_facts, "why": cmd_why,"self-check": cmd_self_check, "hooks": cmd_hooks, "graph": cmd_graph, "wait": cmd_wait,
     "stop": cmd_stop, "carry": cmd_carry, "worktree": cmd_worktree, "config": cmd_config, "rerun": cmd_rerun, "outcome": cmd_outcome,
     "help": cmd_help,
@@ -1352,12 +1439,20 @@ def _improve() -> Any:
 def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, registry: Registry | None = None,
          cwd: Path | None = None, out: IO[str] | None = None, err: IO[str] | None = None,
          run_settings: Callable[..., Any] | None = None, signals: tuple[Mapping[str, str], bool] | None = None,
-         hand_over: Callable[[Path, list[str]], int] | None = None) -> int:
+         hand_over: Callable[[Path, list[str]], int] | None = None,
+         caller_block: dict[str, Any] | None = None, starter: Callable[..., bool] | None = None) -> int:
     out, err = out or sys.stdout, err or sys.stderr
     root_before = os.environ.get(ROOT_VAR)
     try:
         given = tuple(argv if argv is not None else sys.argv[1:])
         a = _parse(list(given))
+        if caller_block is not None:  # the detached process gives the ticket's caller block (`Env.caller` returns it as is)
+            from tempergraph.cli.detached import caller_refusal
+
+            refused = caller_refusal(a, caller_block, signals[0] if signals else os.environ)
+            if refused:  # DTR-B11, SEC-B6: a block this process's own signals contradict is no command's block
+                raise UsageError(refused)
+            a.caller_block = caller_block
         if a.state_root:  # read by `state_root_path` outside git; inside a repository it changes nothing
             declared = Path(a.state_root).expanduser()
             os.environ[ROOT_VAR] = str((declared if declared.is_absolute() else (cwd or Path.cwd()) / declared).resolve())
@@ -1365,11 +1460,12 @@ def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, r
             raise UsageError("a verb is needed; `tempergraph --help` lists them")
         if a.verb not in COMMANDS:
             raise UsageError(f"{a.verb}: not in this release")
-        light = a.verb == "help" or (a.verb == "supervision" and getattr(a, "action", None) in ("hook", "log", "close"))
+        light = (a.verb in ("help", "aggregate")
+                 or (a.verb == "supervision" and getattr(a, "action", None) in ("hook", "log", "close")))
         env = Env(catalog=catalog if catalog is not None else Catalog() if light else from_registry(),
                   registry=registry if registry is not None else default_registry(),
                   cwd=(cwd or Path.cwd()).resolve(), out=out, err=err, run_settings=run_settings,
-                  signals=signals, argv=given, hand_over=hand_over)
+                  signals=signals, argv=given, hand_over=hand_over, starter=starter)
         return COMMANDS[a.verb](env, a)
     except UsageError as exc:
         err.write(f"tempergraph: {exc}\n")

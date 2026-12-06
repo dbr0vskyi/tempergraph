@@ -381,3 +381,33 @@ def test_the_discovery_prompt_states_the_budget_and_the_moved_ids() -> None:  # 
     assert "400 lines" in prompt and "30,720 bytes" in prompt and "split by capability" in prompt
     assert "keeps its id" in prompt
     assert all(f.status == "pass" for f in checks._prompt_says("ts-dis-narrow"))
+
+
+@pytest.mark.parametrize("cid, severity, by", [
+    ("ts-code-named", "blocker", "check"), ("ts-code-leads", "warning", "check"),
+    ("ts-code-realpath", "blocker", "judge"), ("ts-code-flagged", "warning", "judge"),
+    ("ts-code-entry", "blocker", "judge"),
+])
+def test_the_criterion_tests_gate_criteria_have_the_text_of_their_spec_rows(
+        cid: str, severity: str, by: str) -> None:  # CRT-AC3, CRT-AC5, CRT-AC8, CRT-AC12, CRT-AC14
+    where, row = _criteria()[cid]
+    assert where == "code" and row["text"] == _rows("code.spec.md")[cid]
+    assert row["severity"] == severity and row["verified_by"] == by
+    if by == "check":
+        assert row["verifier"]["check"] == "tgwf_temperspec.checks:code_check"
+    else:
+        scale = row["verifier"]["scale"]
+        assert all(k in scale for k in ("met", "partial", "unmet", "evidence")) and scale["seeds"]
+        assert row["verifier"]["references"] == ["plan"]
+        assert len(scale["seeds"]) >= 2
+    if cid == "ts-code-flagged":
+        assert row["text"].startswith("No test that is not the only proof of a criterion")
+        assert "unmet warning in the gate's result and blocks nothing" in row["text"]
+        assert "not the only proof" in row["verifier"]["scale"]["unmet"] + row["check_method"]
+        assert "unmet-ts-code-flagged-hand-file" in row["verifier"]["scale"]["seeds"]
+    o = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    note = o["revisions"][-1]["note"]
+    assert all(c in note for c in ("ts-code-named", "ts-code-leads", "ts-code-realpath", "ts-code-flagged", "ts-code-entry"))
+    for spec in ("criterion-tests.spec.md", "code.spec.md"):
+        text = (ROOT / "docs" / "specs" / spec).read_text(encoding="utf-8")
+        assert len(text.splitlines()) <= 400 and len(text.encode("utf-8")) <= 30720

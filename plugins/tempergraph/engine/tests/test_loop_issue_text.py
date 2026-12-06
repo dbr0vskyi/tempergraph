@@ -107,7 +107,10 @@ def test_lit_ac3_a_workflow_name_with_an_at_sign_is_left_out_of_the_title(tmp_pa
     assert "@" not in host.issues[0]["body"]
 
 
-LINE = "Filed by tempergraph's improvement loop, sent with no confirmation."
+LINE = "Written by tempergraph's improvement loop (unconfirmed)."
+LINE_CONFIRMED = "Written by tempergraph's improvement loop (confirmed)."
+EARLIER_LINES = ("Filed by tempergraph's improvement loop, sent with no confirmation.",
+                 "Filed by tempergraph's improvement loop, sent after a confirmation.")
 
 
 def _hidden_on_their_own_lines(text: str) -> None:
@@ -153,9 +156,41 @@ def test_lit_ac1_a_bound_comment_begins_with_the_line_then_its_sentence(tmp_path
     assert lines[2].startswith("<!-- tempergraph:fp=")
 
 
-def test_lit_ac1_a_confirmation_changes_only_the_ending_of_the_line() -> None:  # LIT-AC1, AC 2
+def test_lit_ac1_a_confirmation_changes_the_line_to_the_confirmed_one() -> None:  # LIT-AC1, AC 1
     assert filing.first_line(None) == LINE
-    assert filing.first_line("person") == "Filed by tempergraph's improvement loop, sent after a confirmation."
+    assert filing.first_line("person") == LINE_CONFIRMED
+
+
+@pytest.mark.parametrize("line", [LINE, LINE_CONFIRMED, *EARLIER_LINES])
+def test_lit_ac1_a_text_with_each_of_the_four_lines_is_read_as_the_loops_own(  # LIT-AC1, AC 2
+        tmp_path: Path, line: str) -> None:
+    from tempergraph.improve import bindings
+
+    c = cand()
+    hidden = f"<!-- {filing.marker('ab12cd34ef56ab78')} -->\n<!-- tempergraph:cause={filing.cause_key(c.finding)} -->"
+    host = MemoryCodeHost()
+    host.create(REPO, "[loop] retry", f"{line}\n{hidden}\n\n## Summary\nold", ["tempergraph-loop", "machine-filed"])
+    assert bindings.is_loop_comment(f"{line}\n{hidden}\n\n**Seen again**")
+    assert bindings.is_loop_comment(f"<!-- tg-agent: kind=result agent=loop -->\n{line}\nnote")
+    assert not bindings.is_loop_comment(line)  # the hidden lines decide, never the visible line alone
+    file_one(host, tmp_path, c)
+    assert len(host.issues) == 1 and len(host.comments) == 1  # the issue is the loop's own: it takes its comment
+    assert host.comments[0]["body"].splitlines()[0] == LINE
+    assert host.issues[0]["labels"] == ["tempergraph-loop", "machine-filed"]  # the labels are unchanged
+
+
+@pytest.mark.parametrize("held", [LINE, LINE_CONFIRMED, *EARLIER_LINES])
+def test_lit_ac1_place_line_keeps_a_held_line_and_a_confirmation_puts_the_confirmed_one(held: str) -> None:
+    # LIT-AC1, AC 1, AC 2
+    from tempergraph.improve.loop_text import AGENT_MARKER, place_line
+
+    marker = f"{AGENT_MARKER} kind=result agent=loop -->"
+    for head in ("", marker + "\n"):
+        text = f"{head}{held}\nbody"
+        assert place_line(text) == text
+        assert place_line(text, "by hand") == f"{head}{LINE_CONFIRMED}\nbody"
+    assert place_line("body") == LINE + "\nbody" and place_line("body", "by hand") == LINE_CONFIRMED + "\nbody"
+    assert place_line(f"{marker}\nbody") == f"{marker}\n{LINE}\nbody"
 
 
 def test_lit_ac1_free_text_of_the_run_is_in_no_first_line(tmp_path: Path) -> None:  # LIT-AC1, AC 2

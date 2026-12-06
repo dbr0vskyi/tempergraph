@@ -156,8 +156,9 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
             "child": str(path), "issue_repository": repo, "issue_labels": labels}
 
 
-ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "recovered",
-                 "failed")  # `failed`: the ids a finding names as failed (FFD-B20), ids only
+ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "repeat_class", "signals",
+                 "failed", "errors", "sessions")  # ids only: `repeat_class` and `signals` (RPC-B1: words and numbers),
+# `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2)
 
 
 def _side(code: str, executor: str | None) -> str:

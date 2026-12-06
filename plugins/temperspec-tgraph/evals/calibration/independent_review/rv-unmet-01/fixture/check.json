@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-12.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `src/mailroom/sender.py:21` what `collect_rows` hands back feeds both the list of sent batches and the notice, and it hands back nothing if appending to the ledger throws (a full disk or a read-only folder is enough). The fallback right under it swaps in an empty list. A batch that really went out then appears in the summary with no sent entry, a held-back total of zero and no notice at all, which criterion 1 rules out: the notice must not hinge on any other step. The one test with a broken ledger also breaks the summary builder, so a broken ledger with a summary that still gets written is never exercised.\n2. `src/mailroom/cli.py:11` inside `flush_queue` a single `try` wraps both the ledger write and the printing of the notice. A ledger error lands in the catch-all handler, and the notice is skipped on the terminal and in the summary even though the mail has left. Criterion 1 wants the notice on every send.\n3. `src/mailroom/sentlog.py:6` `list_rows` treats a `queued` row as still queued as long as no newer `sent` or `held_back` row shares its key. Whether the queue still contains the entry is never looked at. Run `mailroom queue clear` (the change leaves that command silent in the ledger) and the batch stays queued in the ledger forever. By the guide's definition a queued batch is one the queue holds, so the table is wrong and its total no longer matches the queue.\n4. `src/mailroom/sender.py:26` `queued_total` simply measures the queue, and the queue also holds `again` entries. The ledger table leaves those out because they carry no batch, and the spec counts batches. One `again` entry is enough for the closing output to print a total that the table contradicts, while criterion 3 wants the totals worded and counted as the ledger does.\n5. `src/mailroom/progress.py:6` the names of the sent batches and the two totals were added by `progress_lines` to the progress view only. Criterion 3 puts them in the last output of a command that ends for good, and neither `send` nor `resume` prints anything new, inline mode included, where the sender is already done when the command returns. The spec rewrote the criterion as progress output; the criterion wins over the spec."
+}

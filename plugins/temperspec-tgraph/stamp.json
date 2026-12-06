@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "engine_version": "0.10.0",
+  "engine_version": "0.11.0",
   "workflow_api": 1,
-  "workflow_version": "0.7.0+5c589130f0d7",
-  "docs_digest": "01c2ef19f588bfdf2bcb413a9d3fc0a55731b945f336ff039523aaa27576160d",
-  "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+  "workflow_version": "0.8.0+c25945c51b83",
+  "docs_digest": "81707889b26eceb0a2d0006bb693c228092f5ebfe3ae1934231e21693fd356fc",
+  "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
   "entries_applied": [
     {
       "id": "E0.2.0-1",
@@ -121,6 +121,8 @@
     "outcome-uncovered|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|code|ts-code-aligned|outcome.json",
     "outcome-unverified-blocker|code|ts-code-change|outcome.json",
+    "outcome-unverified-blocker|code|ts-code-entry|outcome.json",
+    "outcome-unverified-blocker|code|ts-code-realpath|outcome.json",
     "outcome-unverified-blocker|code|ts-code-related|outcome.json",
     "outcome-unverified-blocker|code|ts-code-tests|outcome.json",
     "outcome-unverified-blocker|discovery_short|ts-dsh-answers|outcome.json",
@@ -157,10 +159,10 @@
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 35,
+  "outcome_revision": 38,
   "baseline": {
     "error": 0,
-    "warning": 45
+    "warning": 54
   },
-  "stamped_at": "2026-12-03T12:31:36.321Z"
+  "stamped_at": "2026-12-06T09:10:59.082Z"
 }

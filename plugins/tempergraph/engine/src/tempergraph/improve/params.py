@@ -24,6 +24,7 @@ PARAMS = {p.name: p for p in (
     Param(name="pattern_rule.window_days", value=30, source="SIL-B3"),
     Param(name="base_rate.min_threads", value=6, source="FFD-B10, FFD-B12"),
     Param(name="base_rate.max_share", value=0.5, source="FFD-B10, FFD-B12"),
+    Param(name="environment.min_machines", value=2, source="ENC-B2, ENC-B3, ENC-B4"),
     Param(name="mute.days", value=30, source="ISS-B3"),
     Param(name="seen_again.max_per_issue_per_day", value=1, source="ISS-B13"),
     Param(name="outbox.max_age_days", value=30, source="ISS-B18"),
@@ -86,6 +87,7 @@ PARAMS = {p.name: p for p in (
     Param(name="analysis.cap_usd", value=5, source="CAN-B26"),
     Param(name="trial.monthly_cap_usd", value=500, source="PRP-B11, release 1 default"),
     Param(name="trial.after_release_runs", value=10, source="PRP-B9"),
+    Param(name="rate.min_runs", value=10, source="CRV-B7"),
 )}
 
 

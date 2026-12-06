@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-18.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `src/alertdigest/excerpt.py:16` `source_records` puts the deriving records first for four kinds of alert, plus any kind that carries sessions. All remaining kinds get the plain rule \"newest 30 records\": the further kinds this very change marks as broken, and those for a reading sent back, a used-up budget or an approval. If 31 or more records follow the failing one, it drops out of the excerpt for such a kind. Criterion 3 demands the deriving records in the excerpt, and the spec demands them first, per kind. Not one of the affected kinds appears in a test."
+}

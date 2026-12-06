@@ -59,12 +59,16 @@ Severity = Literal["blocker", "warning"]
 
 @dataclass(frozen=True, kw_only=True)
 class ValueKind:
-    """A `value` artifact with optional `choices` and `pattern` (VAL-B5, VAL-B6)."""
+    """A `value` artifact with optional `choices` and `pattern` (VAL-B5, VAL-B6).
+
+    `overflow` is `fail` (a value over `max_chars` is refused) or `keep` (it is stored whole, VAL-B11); any other
+    word is refused at validation."""
 
     choices: tuple[str, ...] | None = None
     pattern: str | None = None
     max_chars: int = 500
     optional: bool = False
+    overflow: str = "fail"
 
 
 ProducesKind = ArtifactKind | ValueKind
@@ -557,6 +561,9 @@ class WorkflowSpec:
     profiles: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
     outcome: OutcomeSpec | None = None
     allow_commands: tuple[str, ...] = ()  # the workflow-wide command allow-list (WFM-B8, WFM-B9, WFM-B10, WFM-B11)
+    # an allow-list prefix to the `summary_pattern` of its command runs (CHK-B12): a line of a killed command's output
+    # that matches it is a reported failure (KIL-B20)
+    command_summary_patterns: Mapping[str, str] = field(default_factory=dict)
     builtin: bool | str = False  # a workflow the engine ships, by its flag, for example `upgrade` (WFM-B7, UWF-B6, UWF-B5, UWF-B7)
     package_root: Path | None = None
     extra: Mapping[str, Any] = field(default_factory=dict)  # fields outside this release
@@ -1019,6 +1026,7 @@ class OutcomeSpec:
     check: CallableRef | None = None
     assumptions: tuple[str, ...] = ()
     revisions: tuple[Mapping[str, Any], ...] = ()
+    check_timeout_s: int | None = None  # the outcome gate's check limit (CLIM-B3); None: the engine's 1800
 
 
 Trust = Literal["deterministic", "calibrated", "uncalibrated", "human", "unverified"]

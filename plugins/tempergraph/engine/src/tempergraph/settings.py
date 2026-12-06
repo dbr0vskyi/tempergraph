@@ -29,6 +29,7 @@ from tempergraph.contracts import (
     UnitSpec,
     WorkflowSpec,
 )
+from tempergraph.model.flow import OUTCOME_UNIT
 from tempergraph.model.validate import Finding
 from tempergraph.security.launch import has_shell_metacharacter
 
@@ -37,7 +38,7 @@ SETTINGS_FILE = "settings.json"
 # Rank order of RST-B22, RST-B23. The `arm:` layer sits below the first four: it is applied where a session request is
 # built, for the keys no operator layer set (SWM-B6).
 LAYERS = ("flag", "profile", "project:overrides", "user:overrides", "workflow:unit", "workflow:default",
-          "project:defaults", "user:defaults", "engine")
+          "project:defaults", "user:defaults", "package", "engine")
 OPERATOR_LAYERS = ("flag", "profile", "project:overrides", "user:overrides", "project:defaults", "user:defaults")
 
 SESSION_KINDS = ("step", "map", "contest")  # unit kinds whose `step` runs model sessions (per item, per slot)
@@ -202,6 +203,10 @@ CATALOG: dict[str, Entry] = {
     "approve": Entry(frozenset({"unit"}), _true),
     "infra_tries": Entry(RUN, _int(0, 10), 3),
     "command_killed_retries": Entry(RUN, _int(0, 10), 2),
+    # the seconds a long command waits for the machine's turn before the gate pauses (TRN-B6)
+    "command_turn_wait_s": Entry(RUN, _int(1, 86_400), 3600),
+    # the share of the seconds a command can be given within which its recorded runs leave it short (TRN-B25, TRN-B26)
+    "command_turn_short_share": Entry(RUN, _float(0, 1), 0.25),
     "infra_backoff_max_s": Entry(RUN, _int(10, 300), 300),
     "attempt_cap": Entry(RUN, _int(1, 100), 15),
     "human_cap": Entry(RUN, _int(1, 100), 100),
@@ -213,7 +218,8 @@ CATALOG: dict[str, Entry] = {
     "loop_model": Entry(RUN, _alias, "medium"),  # the alias of the loop's own sessions (SIL-B11)
     # an operator's hold: lowers the loop's autonomy, read again at each final exit, no default (PRP-B31)
     "loop_autonomy": Entry(RUN, _choice("record", "file", "propose", "trial")),
-    "loop_issue_cap": Entry(RUN, _int(0, 50), 3),  # new loop issues per repository and UTC day (ICAP-B1)
+    # new loop issues per repository and UTC day; no default: no cap is in force while no layer sets it (ICAP-B1)
+    "loop_issue_cap": Entry(RUN, _int(0, 50)),
     "loop_effort": Entry(RUN, _choice("low", "medium", "high", "xhigh", "max"), "max"),  # their effort (SIL-B17)
     "auto_reopen": Entry(RUN, _int(0, 10), 0),
     "workspace": Entry(RUN, _choice("auto", "in_place", "worktree"), "auto"),
@@ -232,6 +238,8 @@ CATALOG: dict[str, Entry] = {
     "attempt_cost_cap_usd": Entry(frozenset({"unit"}), _float(0)),
     "concurrency": Entry(frozenset({"unit"}), _int(1, 5), 3),
     "deadline_s": Entry(frozenset({"unit"}), _int(1)),
+    # the seconds a gate's check may run, the outcome gate's included (CLIM-B1); seconds only, never what is checked
+    "check_timeout_s": Entry(frozenset({"unit"}), _int(1, 14_400), 1800),
     "tools.add": Entry(STEP_SIDE, lambda v: _caps(v, read_only=False)),
     "commands.add": Entry(STEP_SIDE | SCRIPT, lambda v: _prefixes(v)),
     "views.add": Entry(frozenset({"judge"}), lambda v: _caps(v, read_only=True)),
@@ -339,6 +347,9 @@ def parse_key(spec: WorkflowSpec, raw: str) -> Key:
             raise SettingError("setting_not_for_kind", f"{raw}: {unit} is a {spec.units[unit].kind}; a member of a "
                                                        "council or a slot of a contest takes no key of its own, set "
                                                        "the unit's")
+        if (unit == OUTCOME_UNIT and unit not in spec.units and rest == "check_timeout_s"
+                and spec.outcome is not None and spec.outcome.final):
+            return Key("unit", rest, unit=unit)  # CLIM-B3: the compiled outcome gate has this one key
         if m:
             key = Key("script", m.group(3), unit=unit, script=(m.group(1), int(m.group(2))))
         else:
@@ -367,6 +378,9 @@ def parse_key(spec: WorkflowSpec, raw: str) -> Key:
         elif name == "deadline_s":
             if u.kind not in ("ask", "wait"):
                 raise SettingError("setting_not_for_kind", f"{raw}: {key.unit} is a {u.kind}, not a wait or ask unit")
+        elif name == "check_timeout_s":
+            if u.gate.check is None:
+                raise SettingError("setting_not_for_kind", f"{raw}: the gate of {key.unit} declares no check")
         elif name in KIND_ONLY:
             if u.kind not in KIND_ONLY[name]:
                 raise SettingError("setting_not_for_kind", f"{raw}: {key.unit} is a {u.kind}, not a "
@@ -662,6 +676,29 @@ def validate_overrides(spec: WorkflowSpec, options: RunOptions, files: ConfigFil
 # Resolution
 
 
+def package_cap(spec: WorkflowSpec) -> int | None:
+    """ICAP-B16: `improvement.issue_cap` of the package's `tempergraph.json`, a whole number from 0 to 50; any other
+    value, a missing file or a file that cannot be read declares nothing (None)."""
+    root = getattr(spec, "package_root", None)
+    if root is None:
+        return None
+    try:
+        doc = json.loads((Path(root) / "tempergraph.json").read_text(encoding="utf-8"))
+        cap = doc["improvement"]["issue_cap"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    if isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50:
+        return cap
+    return None
+
+
+def _package_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:
+    cap = package_cap(spec)
+    if cap is None:
+        return {"package": {}}
+    return {"package": {"run.loop_issue_cap": {"value": cap, "ref": "improvement.issue_cap"}}}
+
+
 def _workflow_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]:
     """The two workflow layers as concrete keys: what the units and the workflow declare."""
     unit_l: dict[str, dict[str, Any]] = {}
@@ -698,6 +735,8 @@ def _workflow_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]
             put(unit_l, f"{name}.attempt_cost_cap_usd", u.contest.cost_cap_usd, f"units.{name}.contest.cost_cap_usd")
         if u.kind == "script" and u.script is not None and u.script.timeout_s != 600:
             put(unit_l, f"{name}.timeout_s", u.script.timeout_s, f"units.{name}.script.timeout_s")
+        if g.check is not None and g.check_timeout_s != 1800:  # CLIM-B2
+            put(unit_l, f"{name}.check_timeout_s", g.check_timeout_s, f"units.{name}.gate.check_timeout_s")
         j = g.judge
         if j is not None:
             put(unit_l, f"judge:{name}.executor", j.executor, f"units.{name}.gate.judge.executor")
@@ -715,6 +754,8 @@ def _workflow_values(spec: WorkflowSpec) -> dict[str, dict[str, dict[str, Any]]]
             prof = spec.model_profile.get(f"judge:{name}")
             put(dflt, f"judge:{name}.model", prof if isinstance(prof, str) or prof is None else list(prof)[0],
                 f"model_profile.judge:{name}")
+    if spec.outcome is not None and spec.outcome.final and OUTCOME_UNIT not in spec.units:
+        put(unit_l, f"{OUTCOME_UNIT}.check_timeout_s", spec.outcome.check_timeout_s, "outcome.json")  # CLIM-B3
     put(dflt, "run.run_cost_cap_usd", spec.run_cost_cap_usd, "run_cost_cap_usd")
     put(dflt, "run.daily_cap_usd", spec.daily_cap_usd, "daily_cap_usd")
     put(dflt, "run.loop_dry_run", spec.loop_dry_run, "loop_dry_run")  # LFS-B1: `None` declares nothing
@@ -752,6 +793,10 @@ def targets(spec: WorkflowSpec) -> list[tuple[str, str, list[str]]]:
                 if u.kind in ("ask", "wait"):
                     out.append((f"{unit}.deadline_s", name, [f"{unit}.deadline_s"]))
                 continue
+            if name == "check_timeout_s":  # CLIM-B1: every unit whose gate declares a check, whatever its kind
+                if u.gate.check is not None:
+                    out.append((f"{unit}.{name}", name, [f"{unit}.{name}"]))
+                continue
             if u.kind in SESSION_KINDS and e.scopes & STEP_SIDE:
                 out.append((f"{unit}.{name}", name, [f"{unit}.{name}", f"steps.{name}"] if "steps" in e.scopes
                             else [f"{unit}.{name}"]))
@@ -767,6 +812,8 @@ def targets(spec: WorkflowSpec) -> list[tuple[str, str, list[str]]]:
                     for name in ("timeout_s", "commands.add"):
                         k = f"{unit}.{phase}:{i}.{name}"
                         out.append((k, name, [k]))
+    if spec.outcome is not None and spec.outcome.final and OUTCOME_UNIT not in spec.units:  # CLIM-B3
+        out.append((f"{OUTCOME_UNIT}.check_timeout_s", "check_timeout_s", [f"{OUTCOME_UNIT}.check_timeout_s"]))
     for name in spec.settings:
         out.append((f"settings.{name}", "", [f"settings.{name}"]))
     return out
@@ -787,6 +834,7 @@ def resolve(spec: WorkflowSpec, options: RunOptions, files: ConfigFiles | None =
         flags = {k: c["value"] for k, c in (layers.get("flag") or {}).items()}
         layers = dict(snapshot(spec, flags, options.profiles, files)[0])
     layers.update(_workflow_values(spec))
+    layers.update(_package_values(spec))
     text_keys = {f"settings.{n}" for n, d in spec.settings.items() if d.kind == "text"}
     values: dict[str, Any] = {}
     rows: list[SettingRow] = []
@@ -891,6 +939,8 @@ def effective_spec(spec: WorkflowSpec, res: ResolvedSettings) -> WorkflowSpec:
         if u.kind == "script" and u.script is not None:
             u = dataclasses.replace(u, script=dataclasses.replace(u.script, timeout_s=int(
                 v.get(f"{name}.timeout_s") or u.script.timeout_s)))
+        if g.check is not None and f"{name}.check_timeout_s" in v:  # CLIM-B1: the resolved limit is the gate's
+            g = dataclasses.replace(g, check_timeout_s=int(v[f"{name}.check_timeout_s"]))
         if g.judge is not None:
             j: JudgeSpec = g.judge
             jopts = SessionOptions(**{f: v.get(f"judge:{name}.{k}") for k, f in SESSION_OPTIONS.items()
@@ -913,7 +963,10 @@ def effective_spec(spec: WorkflowSpec, res: ResolvedSettings) -> WorkflowSpec:
         wt = dataclasses.replace(wt, base=v.get("run.worktree.base"), cleanup=v.get("run.worktree.cleanup"))
     allowed = tuple(dict.fromkeys(spec.allow_commands + tuple(
         p for k, val in v.items() if k.endswith("commands.add") for p in (val or ()))))
-    return dataclasses.replace(spec, units=units, run_cost_cap_usd=v.get("run.run_cost_cap_usd"),
+    outcome = spec.outcome
+    if outcome is not None and f"{OUTCOME_UNIT}.check_timeout_s" in v:  # CLIM-B3: `outcome_unit` compiles it into the gate
+        outcome = dataclasses.replace(outcome, check_timeout_s=int(v[f"{OUTCOME_UNIT}.check_timeout_s"]))
+    return dataclasses.replace(spec, units=units, outcome=outcome, run_cost_cap_usd=v.get("run.run_cost_cap_usd"),
                                allow_commands=allowed,
                                workspace=v.get("run.workspace") or "auto", worktree=wt)
 

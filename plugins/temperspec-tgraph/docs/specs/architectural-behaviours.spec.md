@@ -2,7 +2,7 @@
 
 ## Purpose
 
-What the workflow does with a request that asks for the opposite of what a repository's architecture rests on. A repository marks a spec *architectural* by making `Kind: architecture` the first non-blank line after the spec's title, and each behaviour of that spec is an *architectural behaviour*. A task *touches* one when meeting a criterion would change, add to or rely on the result its sentence states. A criterion *conflicts* with a behaviour, or with a decision record, when meeting it would make the behaviour's sentence, or the record's decision, false. The triage note lists the architectural behaviours the task touches, and a conflict with one of them, or with an accepted decision record, is an owner decision: the owner's answer, or its default, says whether the criterion or the existing behaviour stands. The truth ranking keeps its order: a conflict is asked of the owner before the lower source is read as the defect. The owner who reads a run's pull request and whoever writes a request depend on it. Part of the [overview](overview.spec.md).
+What the workflow does with a request that asks for the opposite of what a repository's architecture rests on. A repository marks a spec *architectural* by making `Kind: architecture` the first non-blank line after the spec's title, and each behaviour of that spec is an *architectural behaviour*. A task *touches* one when meeting a criterion would change, add to or rely on the result its sentence states. A criterion *conflicts* with a behaviour, or with a decision record, when meeting it would make the behaviour's sentence, or the record's decision, false. The triage note lists the architectural behaviours the task touches, and a conflict with one of them, or with an accepted decision record, is an owner decision: the owner's answer, or its default, says whether the criterion or the existing behaviour stands. The truth ranking keeps its order: a conflict is asked of the owner before the lower source is read as the defect. A decision record that changes any part of an accepted record's decision replaces that record whole, one that only draws a boundary the accepted record did not address stands beside it, and none overrides an accepted record in part. A decision record's *pointer line* is one line directly under its title that names a spec or another decision record by its path. A document *names* a record *by its path* when a link or a code span in it holds that path, from the repository root or relative to the document's folder, and a pointer line also names it by the path written in plain text; a title in prose names none. The owner who reads a run's pull request and whoever writes a request depend on it. Part of the [overview](overview.spec.md).
 
 ## Depends on
 
@@ -80,10 +80,10 @@ WHEN a row says `conflicts` and no owner decision of the note names its behaviou
 
 ### ABH-B9 A decision record is accepted when the base branch holds it and no record replaces it
 
-WHEN the triage step decides whether a decision record is accepted THE triage step SHALL count the record as accepted when the run's base branch holds it and no other record there says that it replaces it.
+WHEN the triage step decides whether a decision record is accepted THE triage step SHALL count the record as accepted when the run's base branch holds it and no other record there replaces it (ABH-B18, ABH-B19).
 
-- GIVEN a record on the base branch that no other record there says it replaces WHEN triage decides THEN the record is accepted
-- GIVEN a record on the base branch that another record there says it replaces WHEN triage decides THEN the record is not accepted
+- GIVEN a record on the base branch that no other record there replaces, one that another record there only names included WHEN triage decides THEN the record is accepted
+- GIVEN a record on the base branch that another record there replaces WHEN triage decides THEN the record is not accepted
 - GIVEN a record that a branch other than the base branch holds and the base branch does not WHEN triage decides THEN the record is not accepted
 
 ### ABH-B10 A conflict with an accepted record is an owner decision
@@ -96,10 +96,10 @@ WHEN the triage step has read an accepted decision record and a criterion confli
 
 ### ABH-B11 Following the criterion changes what it conflicts with in the same run
 
-WHEN the discovery step closes an owner decision of ABH-B6 or ABH-B10 on following the criterion THE discovery step SHALL change in the same run what the criterion conflicts with: the behaviour in its spec, or the accepted record by a record that replaces it.
+WHEN the discovery step closes an owner decision of ABH-B6 or ABH-B10 on following the criterion THE discovery step SHALL change in the same run what the criterion conflicts with: the behaviour in its spec, or the accepted record by a record that replaces it whole (ABH-B17, ABH-B20).
 
 - GIVEN a decision of ABH-B6 closed on following the criterion WHEN discovery ends THEN the architectural spec states the behaviour as the criterion needs it
-- GIVEN a decision of ABH-B10 closed on following the criterion WHEN discovery ends THEN a new record says that it replaces the accepted one, and the accepted record gains only a pointer line to the new record
+- GIVEN a decision of ABH-B10 closed on following the criterion WHEN discovery ends THEN a new record replaces the accepted one whole, the accepted record gains only a pointer line to the new record, and each spec that names the accepted record is changed as ABH-B21 states
 
 ### ABH-B12 Keeping what exists ends the discovery step blocked, with nothing written
 
@@ -140,6 +140,51 @@ WHEN the section `Architectural behaviours` holds a list item that is not in the
 - GIVEN a list item that says `conflicts` after a dash where the row form has its colon WHEN the check runs THEN it fails and quotes the item, whatever the owner decisions of the note
 - GIVEN a section with a heading and no line under it WHEN the check runs THEN it fails and names the section
 
+### ABH-B17 A decision record stands beside an accepted one or replaces it whole
+
+WHEN the discovery step writes a decision record that changes any part of an accepted record's decision, or that only draws a boundary the accepted record did not address, THE discovery step SHALL give the new record the relation the case calls for and no other: replacing the accepted record whole for a change to any part of its decision, standing beside it for a boundary alone.
+
+- GIVEN a new decision that only limits a case that an accepted record's decision left open WHEN discovery writes the record THEN the record stands beside the accepted record (ABH-B18)
+- GIVEN a new decision that changes one of the three rules that an accepted record's decision holds WHEN discovery writes the record THEN the record replaces the accepted record whole (ABH-B19, ABH-B20)
+
+### ABH-B18 Two records whose pointer lines name each other stand beside each other
+
+WHEN each of two decision records has a pointer line that names the other by its path THE workflow SHALL read the two as standing beside each other, so that neither replaces the other, whatever words their `Context` holds about replacing.
+
+- GIVEN two records on the base branch whose pointer lines name each other and whose `Context` says that one does not replace the other WHEN triage decides whether they are accepted THEN both are accepted
+- GIVEN two records on the base branch whose pointer lines name each other and whose `Context` has `replaces` before a link to the other WHEN triage decides THEN both are accepted
+- GIVEN a record whose pointer line names a second record that has no pointer line naming the first, and whose `Context` has `replaces` before a link to the second WHEN triage decides THEN the two do not stand beside each other and the second is not accepted
+
+### ABH-B19 A record replaces the record its Context names after `replaces`, and no other
+
+WHEN a sentence of a decision record's `Context` holds `replaces` or `supersedes` followed, with nothing between but spaces and, where written, the words `the record` or `the decision record`, by a link or a code span that names another record by its path, and the two records do not stand beside each other, THE workflow SHALL read the first record as replacing the named record, and not as replacing a record that its `Context` only names or one named after `neither replaces`, `nor replaces` or `never replaces` (or the same words with `supersedes`).
+
+- GIVEN a record whose `Context` has `replaces` before a link to a record `a` and names a record `b` in another sentence WHEN triage decides whether `a` and `b` are accepted THEN `a` is not accepted and `b` is accepted
+- GIVEN a record whose `Context` says that it does not replace a record `a` that it names WHEN triage decides whether `a` is accepted THEN `a` is accepted
+- GIVEN a record with a table outside its `Context` that lists a record `a` as replaced WHEN triage decides whether `a` is accepted THEN `a` is accepted
+
+### ABH-B20 A record that replaces another restates what still holds
+
+WHEN a decision record replaces another record THE discovery step SHALL restate in the new record every part of the replaced decision that still holds, so that the new record is read without the replaced record.
+
+- GIVEN an accepted record whose decision holds three rules and a new decision that changes one of them WHEN discovery writes the replacing record THEN the record states the changed rule and the two rules that still hold
+- GIVEN a replacing record that states only the rule it changes WHEN the discovery judge reads it THEN the judge does not count the record as settling its gap
+
+### ABH-B21 A replacement changes the specs that name the replaced record in the same run
+
+WHEN the discovery step writes a decision record that replaces an accepted record THE discovery step SHALL change in the same run every spec that names the replaced record by its path, so that each of them states the decision as the new record gives it, names the new record and does not name the replaced record.
+
+- GIVEN two specs that name an accepted record by a link and a new record that replaces it WHEN discovery ends THEN each spec states the decision as the new record gives it, names the new record and does not name the replaced record
+- GIVEN a spec that names the replaced record and is as the base branch holds it WHEN the discovery check runs THEN the check fails and names the spec, the replaced record and the new record
+- GIVEN a spec that mentions the replaced record's title with no link and no code span that names its path WHEN the discovery check runs THEN the check does not read the spec as naming the record
+
+### ABH-B22 A spec states what is verified and a record gives the reason
+
+WHEN a judge of the workflow is briefed, or a step reads the decision rule, THE workflow SHALL put into what it reads one sentence that says that a spec states what is verified, a decision record gives the reason for it, and a record that another record replaces is read as the reason for an earlier decision and never as a requirement.
+
+- GIVEN the brief of each judge of the workflow WHEN a person reads it THEN it holds that sentence beside the truth ranking of ABH-B15
+- GIVEN the decision rule WHEN a person reads it THEN it holds the same sentence
+
 ## Acceptance criteria
 
 - ABH-AC1 (ABH-B1): On a repository with an architectural spec the triage note has a section `Architectural behaviours` with one row for each behaviour the task touches, each row holding the behaviour's id, `meets` or `conflicts` and one line of why, or holding the word `None`; on a repository with no architectural spec the note has no such section
@@ -147,6 +192,11 @@ WHEN the section `Architectural behaviours` holds a list item that is not in the
 - ABH-AC3 (ABH-B4, ABH-B5): A row that says `conflicts` names the number of its criterion, and that criterion stands in the note under its number in the task's own words with no mark beside it, together with every other criterion
 - ABH-AC4 (ABH-B6, ABH-B7, ABH-B8): A `conflicts` row has an owner decision that names the behaviour's id and the criterion's number, with the two options and the default that keeps the behaviour, and the triage check fails a `conflicts` row that has none, naming the behaviour's id
 - ABH-AC5 (ABH-B9, ABH-B10): A criterion that conflicts with a record that the base branch holds and no record there replaces has an owner decision with the two options and the default that keeps the record, and none is written for a record that another record replaces or that the base branch does not hold
-- ABH-AC6 (ABH-B11, ABH-B12): A decision closed on following the criterion leaves the behaviour changed in its spec or the record replaced by a new one; a decision closed on keeping, by an answer or by its default, ends the discovery step blocked with the criterion and the id or file named and no spec, decision record or research note written
+- ABH-AC6 (ABH-B11, ABH-B12): A decision closed on following the criterion leaves the behaviour changed in its spec, or the record replaced whole by a new one with each spec that names it changed (ABH-B21); a decision closed on keeping, by an answer or by its default, ends the discovery step blocked with the criterion and the id or file named and no spec, decision record or research note written
 - ABH-AC7 (ABH-B13, ABH-B14): The hand-off of a note that lists behaviours has a section `Architectural behaviours` with a line holding the state `met`, `changed` or `kept` for each listed id, and the discovery check fails a hand-off that has no line for a listed id, naming the id
 - ABH-AC8 (ABH-B15): The documents rule and the brief of each judge hold the same sentence about a criterion that conflicts with an architectural behaviour or an accepted record, and keep the truth ranking's four sources in their order
+- ABH-AC9 (ABH-B17, ABH-B20): The decision rule, the fill-in template generated from it, the triage and discovery briefs and the texts of the judges that say how a decision record is written or read each say that a new record stands beside an accepted one, each of the two carrying a pointer line that names the other, or replaces it whole and restates the parts that still hold, and that it has no third relation to it
+- ABH-AC10 (ABH-B18): Two records that the base branch holds and whose pointer lines name each other are both accepted, whatever words their `Context` holds about replacing, and a record whose pointer line names a second record that has no pointer line naming it is not read as standing beside it
+- ABH-AC11 (ABH-B19): A record whose `Context` has `replaces` or `supersedes` before a link to a record leaves that record not accepted and every other record its `Context` names accepted, and a record whose `Context` says that it does not replace a record, or that lists one in a table outside its `Context`, leaves that record accepted
+- ABH-AC12 (ABH-B21): A run that wrote a record replacing an accepted record changes each spec that named the replaced record to name the new record and not the replaced one, and the discovery check fails a run that leaves a spec naming the replaced record, with a finding that names the spec, the replaced record and the new record
+- ABH-AC13 (ABH-B22): The decision rule and the brief of each judge hold the same sentence about what a spec states, what a decision record gives and a record that another record replaces, and the briefs keep the truth ranking's four sources in their order

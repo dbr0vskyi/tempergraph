@@ -25,8 +25,8 @@ SPEC_PATH = re.compile(r"\]\(\s*<?([^)\s>]+\.spec\.md)>?\s*\)|`([^`\s]+\.spec\.m
 TRIAGE_HEADINGS = ("Task", "Acceptance criteria", "Intent", "Existing documents", "Uncertainties", "Gaps", "Route")
 HANDOFF_HEADINGS = ("Problem", "Gaps closed", "Changed documents", "Decisions", "Open questions", "Reading list")
 PLAN_HEADINGS = ("0. Hand-off", "1. Requirements", "2. Phases", "3. Verification", "4. Docs to update")
-REPORT_HEADINGS = ("Verification", "Deviations")  # the quick lane adds `## Rows` before them (no plan to mark)
-QUICK_REPORT_HEADINGS = ("Rows", *REPORT_HEADINGS)
+REPORT_HEADINGS = ("Rows", "Verification", "Deviations")
+QUICK_REPORT_HEADINGS = REPORT_HEADINGS
 SETUP_HEADINGS = ("Components", "Commands", "Evidence", "Anomalies", "Not covered")
 # The block the prepare script keeps in the project-context file, between these two lines.
 CONTEXT_START = "<!-- temperspec:start -->"
@@ -1059,6 +1059,23 @@ def parse_report(text: str) -> dict[str, str]:
         got = dict(zip(header, cells, strict=False))
         if got.get("row"):
             out[got["row"]] = got.get("status", "").strip("*` ").lower()
+    return out
+
+
+def report_notes(text: str) -> dict[str, str]:
+    """The code report's row table: row id -> the Note cell as written."""
+    out: dict[str, str] = {}
+    header: list[str] | None = None
+    for line in {k.lower(): v for k, v in sections(text).items()}.get("rows", []):
+        cells = _cells(line)
+        if cells is None:
+            continue
+        if header is None:
+            header = [c.lower() for c in cells]
+            continue
+        got = dict(zip(header, cells, strict=False))
+        if got.get("row"):
+            out[got["row"]] = got.get("note", "").strip()
     return out
 
 

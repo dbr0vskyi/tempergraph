@@ -249,10 +249,11 @@ def attempt_records(unit: str = "review", n: int = 1, item: str | None = None, *
                 evidence="x", **check)]
 
 
-def judged(unit: str = "review", n: int = 1, item: str | None = None, statuses: list[Any] | None = None) -> dict[str, Any]:
+def judged(unit: str = "review", n: int = 1, item: str | None = None, statuses: list[Any] | None = None,
+           **more: Any) -> dict[str, Any]:
     rows = statuses or [{"n": 1, "id": "c1", "status": "MET"}]
     return rec("judgement", 30 + n, unit=unit, item=item, attempt=n, statuses=rows, blockers=[],
-               confidence=0.8, confidence_source="judge", guard="ok")
+               **{"confidence": 0.8, "confidence_source": "judge", "guard": "ok", **more})
 
 
 def test_std_ac7_an_infrastructure_failure_after_a_judged_attempt_gives_attempt_2_with_nothing_else() -> None:  # STD-AC7
@@ -593,6 +594,52 @@ def check_same_facts(model: dict[str, Any]) -> None:
         assert str(leaf) in text, leaf
     for name, n in doc["left_out"].items():
         assert f"{name} {n}" in text.splitlines()[-1]
+
+
+UNVERIFIABLE_ROWS = [{"n": 1, "id": "c1", "status": "MET"}, {"n": 2, "id": "c2", "status": "UNVERIFIABLE"}]
+
+
+def gap_doc(**more: Any) -> dict[str, Any]:
+    recs = [started(), *attempt_records(), judged(statuses=UNVERIFIABLE_ROWS, **more), exited(5, "retry_budget")]
+    return made(status_row(state="stopped"), None, recs)
+
+
+def test_std_ac17_a_flagged_judgement_gives_the_clipped_statement_beside_the_unmet_criterion() -> None:  # STD-AC17, AC 4
+    doc = gap_doc(gap=True, gap_statement=f"{CANARY} out of reach " + "y" * 400)
+    judge_block = doc["attempt"]["judge"]
+    assert judge_block["unmet"] == [{"id": "c2", "status": "UNVERIFIABLE"}]
+    statement = judge_block["gap_statement"]
+    assert len(statement) == 200 and statement.endswith("…") and "CANARY" not in statement
+    check_same_facts(doc)
+    assert f"gap statement: {statement}" in stop_document.to_text(doc)
+
+
+def test_std_ac17_a_flag_with_no_recorded_statement_reads_not_recorded() -> None:  # STD-AC17, AC 4
+    doc = gap_doc(gap=True)
+    assert doc["attempt"]["judge"]["gap_statement"] is None
+    assert "gap statement: not recorded" in stop_document.to_text(doc)
+    check_same_facts(doc)
+
+
+@pytest.mark.parametrize("more", [{"gap": False, "gap_statement": "left over"}, {},
+                                  {"gap": True, "confidence_source": "engine_placeholder", "gap_statement": "x"}])
+def test_std_ac17_no_flag_or_an_unread_judgement_gives_no_statement_key(more: dict[str, Any]) -> None:  # STD-AC17, AC 4
+    doc = gap_doc(**more)
+    assert "gap_statement" not in doc["attempt"]["judge"]
+    assert "gap statement" not in stop_document.to_text(doc)
+
+
+def test_std_ac17_a_real_pause_on_an_unverifiable_blocker_names_the_statement(repo: Path) -> None:  # STD-AC17, AC 4
+    text = verdict_block("UNVERIFIABLE").replace('"gap": false', '"gap": true').replace(
+        '"confidence": 0.8', f'"confidence": 0.8, "summary": "could not open the registry {CANARY}"')
+    assert '"gap": true' in text and "registry" in text
+    ex = standin("claude", steps=[DRAFT, DRAFT], judges=[judge(text), judge(text)])
+    out = go(repo, ex, two_step())
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    doc = doc_of(repo)
+    statement = doc["attempt"]["judge"]["gap_statement"]
+    assert statement.startswith("could not open the registry") and "CANARY" not in statement
+    assert doc["attempt"]["judge"]["unmet"]
 
 
 def test_std_ac9_a_running_thread_has_a_one_line_text_and_a_json_of_four_keys() -> None:  # STD-AC9

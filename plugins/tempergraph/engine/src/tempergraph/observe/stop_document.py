@@ -164,6 +164,17 @@ def _failed_ids(recs: list[dict[str, Any]], unit: str, item: Any, number: Any, c
     return []
 
 
+def _gap_statement(recs: list[dict[str, Any]], unit: str, item: Any, number: Any, child: str | None) -> Any:
+    """STD-B25: the statement of the newest `judgement` record of the attempt (None when it holds none)."""
+    for r in reversed(recs):
+        if r.get("kind") != "judgement" or r.get("unit") != unit or r.get("child") != child:
+            continue
+        if r.get("attempt") not in (number, None) or (item is not None and r.get("item") != item):
+            continue
+        return r.get("gap_statement")
+    return None
+
+
 def _gate_check(scoped: list[dict[str, Any]], unit: str, item: str | None) -> dict[str, Any] | None:
     """STD-B23: the check of the unit's last visit when that visit has no attempt (a gate with no step, whose check
     record names no attempt); the attempt's number and the logs command are not recorded."""
@@ -209,6 +220,8 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
         out["judge"] = {"met": jdg["met"], "total": jdg["total"],
                         "unmet": [{"id": c.get("id") if c.get("id") else c.get("n"), "status": c.get("status")}
                                   for c in jdg.get("criteria") or [] if c.get("status") != "MET"]}
+        if jdg.get("gap") is True and jdg.get("confidence_source") != "engine_placeholder":
+            out["judge"]["gap_statement"] = _text(_gap_statement(recs, unit, att.get("item"), number, child))
     return out
 
 
@@ -255,6 +268,9 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     """The document model from the three sources taken as values."""
     base = {"thread_id": tid, "workflow": spec.name, "state": row.get("state")}
     if row.get("state") == "running":  # STD-B2: no pause, check or judgement fact
+        waits = row.get("turn_wait")  # STD-B24: a running thread that waits for the machine's turn says so
+        if isinstance(waits, Mapping):
+            return {**base, "turn_wait": {k: waits.get(k) for k in ("prefix", "cwd", "since")}}
         return base
     _, found = _segment(recs)
     ended: Mapping[str, Any] = found or {}
@@ -329,6 +345,11 @@ def _shown(v: Any) -> str:
 
 def _lines(model: Mapping[str, Any]) -> list[str]:
     if model.get("state") == "running":
+        w = model.get("turn_wait")
+        if isinstance(w, Mapping):
+            where = f" in {w['cwd']}" if w.get("cwd") else ""
+            return [f"{model['thread_id']} ({model['workflow']}) is running and waits for the machine's turn "
+                    f"for {w.get('prefix')}{where} since {w.get('since')}: no stop document"]
         return [f"{model['thread_id']} ({model['workflow']}) is running: no stop document"]
 
     def listed(title: str, name: str) -> list[str]:
@@ -372,6 +393,8 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
             else:
                 out.append(f"judged: {judge['met']} of {judge['total']} met")
                 out += listed("unmet criteria:", "unmet")
+                if "gap_statement" in judge:
+                    out.append(f"gap statement: {_shown(judge['gap_statement'])}")
     cost = model.get("cost") or {}
     out.append(f"cost: reported {_shown(cost.get('reported'))}, estimated {_shown(cost.get('estimated'))}, "
                f"incomplete {_shown(cost.get('incomplete'))}")

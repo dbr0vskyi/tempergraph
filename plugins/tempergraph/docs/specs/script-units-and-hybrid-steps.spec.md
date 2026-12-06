@@ -9,6 +9,7 @@ Model-free work in a workflow: a script unit runs a declared command or a workfl
 - `audit-rule-catalog.spec.md`: audit rule catalog
 - `budgets-and-failures.spec.md`: budgets, failures and timeouts
 - `check-contract-and-command-runs.spec.md`: the base commit a check reads as `git.base` (CHK-B10, CHK-B19)
+- `command-turns.spec.md`: the machine's turn that a script's long command takes, when a command is long (TRN-B25) and the bound of its wait (TRN-B7)
 - `contracts.spec.md`: shared contracts
 - `gate-and-human.spec.md`: gate and human nodes
 - `local-observability-store.spec.md`: local observability store
@@ -17,6 +18,10 @@ Model-free work in a workflow: a script unit runs a declared command or a workfl
 - `run-events.spec.md`: run events for observers
 - `security.spec.md`: launch rules (SEC-B5)
 - `workspace-and-concurrency.spec.md`: the run's own base a check reads as `git.own_base` (WSP-B23)
+
+## Does not own
+
+- Which of a script's commands take the machine's turn and how long one waits for it: `command-turns.spec.md`
 
 ## Behaviours
 
@@ -100,6 +105,14 @@ WHEN the callable of a script unit raises THE engine SHALL pause the run as an e
 
 - GIVEN a script unit whose callable raises a `TypeError` with a message WHEN the unit runs THEN the run pauses with reason `environmental` and one blocker that names `TypeError` and holds no word of the message
 
+### SCR-B13 A script whose command could not start for a busy machine pauses naming the command
+
+WHEN the wait of a long command ([TRN-B25](command-turns.spec.md)) of a script for the machine's turn is spent ([TRN-B7](command-turns.spec.md)) THE engine SHALL pause the run as an escalation of reason `environmental`, charging no budget (SCR-B2), whose `blockers` hold one entry of criterion `script`, the command's declared prefix as its place and a problem that holds the seconds of `command_turn_wait_s`, and no argument text.
+
+- GIVEN a script unit whose command waits `command_turn_wait_s` of 5 s for another run's long command WHEN the wait is spent THEN no process starts for the command and the run pauses with reason `environmental` and one blocker that names the declared prefix, holds 5 and holds no argument text
+- GIVEN a step whose `before` script's wait is spent WHEN the step runs THEN no session starts and the attempt escalates without charging the retry budget
+- GIVEN a script unit whose command is not long ([TRN-B25](command-turns.spec.md)) and another run's long command holding the machine's turn WHEN the unit runs THEN the command starts without a wait and the run does not pause
+
 ## Acceptance criteria
 
 - SCR-AC1 (SCR-B6, SCR-B5): Every refusal of SCR-B6 has a fixture workflow that fails validation with its own finding code
@@ -110,3 +123,4 @@ WHEN the callable of a script unit raises THE engine SHALL pause the run as an e
 - SCR-AC6 (SCR-B10): In an engine fixture run on a git repository, the callable of a script unit, the callables of a step's `before` and `after` scripts and a gate's check each read the same `git.base`, the commit the run's worktree started from, and in a run in place a callable reads an empty `git.base`
 - SCR-AC7 (SCR-B11): In an engine fixture run on a git repository whose branch merged the head of its base branch before a step's `before` script ran, the callable of that script and the check of the step's gate read the same `git.own_base`, the merged commit, while `git.base` is still the commit the run's worktree started from; in a run that merged nothing a callable reads a `git.own_base` equal to `git.base`, and in a run in place an empty one
 - SCR-AC8 (SCR-B12): An engine fixture run whose script unit's callable raises pauses with reason `environmental` and one blocker of criterion `script` that names the unit and the exception type and holds no text of the exception
+- SCR-AC9 (SCR-B13): An engine fixture run whose script unit's command waits for another run's long command until `command_turn_wait_s` passes starts no process for the command, charges no budget and pauses with reason `environmental` and one blocker of criterion `script` that names the command's declared prefix and the seconds of the bound and holds no argument text; the `before` script of a fixture step in the same case starts no session; and a fixture script unit whose command is not long starts it without a wait and does not pause while another run's long command holds the turn ([TRN-B25](command-turns.spec.md))

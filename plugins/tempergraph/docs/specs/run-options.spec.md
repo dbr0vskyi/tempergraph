@@ -6,6 +6,7 @@ The options that `run`, `resume` and `rerun` take: the generic setting options, 
 
 ## Depends on
 
+- `calibration-case-intake.spec.md`: the draft, add and reach verbs (CCI-B1, CCI-B6, CCI-B10)
 - `caller-provenance.spec.md`: classification (PRV-B13); decider (PRV-B14)
 - `durability-and-resume.spec.md`: status document (DUR-B11)
 - `executor-interface.spec.md`: strict permissions (EXI-B12)
@@ -128,6 +129,13 @@ WHEN `run`, with or without `--check`, or `resume` is given both `--dry-run` and
 - GIVEN `run wf "x" --dry-run --no-dry-run` WHEN it runs THEN it exits 2 and the state root is unchanged
 - GIVEN `resume wf t --no-dry-run --dry-run` WHEN it runs THEN it exits 2 and nothing is written
 
+### ROP-B20 Calibration case verb options
+
+WHEN the calibration case verbs are given THE engine CLI SHALL take these synopses ([CCI-B1, CCI-B6, CCI-B10](calibration-case-intake.spec.md)): `evals draft <thread> <gate> --attempt <n> [--json]`, `evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder> [--json]` and `evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key> [--json]`.
+
+- GIVEN `evals reach wf/g/c --criterion c1` without `--reference` WHEN it runs THEN it exits 2 and nothing is written
+- GIVEN `evals add wf/g/c --draft d` without `--fixture` WHEN it runs THEN it exits 2 and nothing is written
+
 ## Acceptance criteria
 
 - ROP-AC1 (ROP-B1, ROP-B2): For every named option, a run given the option and a run given the `--set` it spells have equal effective-settings records
@@ -143,3 +151,4 @@ WHEN `run`, with or without `--check`, or `resume` is given both `--dry-run` and
 - ROP-AC11 (ROP-B13): Every synopsis in ROP-B13 parses with the built CLI's argument definitions
 - ROP-AC12 (ROP-B14): `resume --help` lists both options; a fixture thread started with `--dry-run` and resumed with `--no-dry-run` files at its final exit; one started with `--no-dry-run` and resumed with `--dry-run` has no issue and no comment on a fake code host and a `would_file` record in its `loop.jsonl`, also after a later resume that gives neither option; and `resume --unset run.loop_dry_run` returns a thread to the declared value
 - ROP-AC13 (ROP-B15): `run --check`, `run` and `resume` given both options each exit 2 before any file is created under the state root
+- ROP-AC18 (ROP-B20): Every synopsis in ROP-B20 parses with the built CLI's argument definitions, and a call that lacks `--attempt`, `--draft`, `--fixture`, `--criterion` or `--reference` exits 2 before any write

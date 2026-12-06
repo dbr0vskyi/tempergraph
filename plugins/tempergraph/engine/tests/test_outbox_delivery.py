@@ -98,7 +98,7 @@ def test_a_queued_create_is_sent_when_the_mute_is_old_or_unread(tmp_path: Path) 
     closed_issue(unread, filing.body(d), "not_planned", 10)
     box = Outbox.at(tmp_path / "unread")
     box.add(create_entry(d))
-    res = filing.file([], unread, box, now=NOW)  # ISS-B17, ICAP-B7: a closed list that cannot be read keeps the create
+    res = filing.file([], unread, box, issue_cap=3, now=NOW)  # ISS-B17, ICAP-B7: a closed list that cannot be read keeps the create
     assert [r["op"] for r in res] == ["capped"] and res[0]["note"] == "count_unreadable" and len(unread.issues) == 1
     assert len(box.entries()) == 1
 
@@ -163,7 +163,7 @@ def test_a_refused_delivery_keeps_the_first_queue_time(tmp_path: Path) -> None: 
     queued = ago(5)
     box.add(create_entry(d, queued))
     box.add({"op": "reopen", "repo": REPO, "number": 3})  # stamped when added
-    res = filing.file([], MemoryCodeHost(down=True), box, now=NOW)  # the create's count cannot be read (ISS-B6)
+    res = filing.file([], MemoryCodeHost(down=True), box, issue_cap=3, now=NOW)  # the create's count cannot be read (ISS-B6)
     assert [r["op"] for r in res] == ["capped"] and res[0]["note"] == "count_unreadable"
     kept = box.take()
     assert [e["queued_at"] for e in kept][0] == queued and kept[1]["queued_at"]
@@ -181,7 +181,8 @@ def test_the_loop_child_writes_a_dropped_entry_as_a_loop_result(tmp_path: Path) 
     assert "body" not in rows[0] and "text" not in rows[0]
 
 
-LINE = "Filed by tempergraph's improvement loop, sent with no confirmation."
+LINE = "Written by tempergraph's improvement loop (unconfirmed)."
+EARLIER = "Filed by tempergraph's improvement loop, sent with no confirmation."  # the line of issues filed before f10
 
 
 def old_entry(d: filing.Decision) -> dict[str, Any]:
@@ -231,7 +232,7 @@ def test_an_old_create_that_becomes_a_comment_begins_with_the_line(tmp_path: Pat
     assert host2.comments[0]["body"].startswith(LINE + "\n")
 
 
-SENT = "Filed by tempergraph's improvement loop, sent after a confirmation."
+SENT = "Written by tempergraph's improvement loop (confirmed)."
 
 
 def _by_hand(tmp_path: Path, entries: list[dict[str, Any]], host: MemoryCodeHost, confirmation: str | None) -> None:
@@ -250,7 +251,7 @@ def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_queued_create(tmp_pat
     _by_hand(tmp_path, [queued], host, "by hand")
     (issue,) = host.issues
     assert issue["body"].startswith(SENT + "\n<!-- tempergraph:") and LINE not in issue["body"]
-    assert issue["body"].count("Filed by tempergraph's") == 1 and "@" not in issue["body"]
+    assert issue["body"].count("Written by tempergraph's") == 1 and "@" not in issue["body"]
 
 
 def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_create_that_becomes_a_comment(tmp_path: Path) -> None:
@@ -262,7 +263,7 @@ def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_create_that_becomes_a
     queued["comment"] = filing.comment_body([d]) + "\ncc @someone"
     _by_hand(tmp_path, [queued], host, "by hand")
     (comment,) = host.comments
-    assert comment["body"].startswith(SENT + "\n") and comment["body"].count("Filed by tempergraph's") == 1
+    assert comment["body"].startswith(SENT + "\n") and comment["body"].count("Written by tempergraph's") == 1
     assert "@" not in comment["body"] and LINE not in comment["body"]
 
 
@@ -272,7 +273,7 @@ def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_bound_comment(tmp_pat
     host, box, then, _ = waiting(tmp_path, [("person", "Duplicate of #1")])
     filing.file([], host, box, now=then, confirmation="by hand")
     texts = [c["body"] for c in host.comments]
-    assert len(texts) == 1 and texts[0].startswith(SENT + "\n") and texts[0].count("Filed by tempergraph's") == 1
+    assert len(texts) == 1 and texts[0].startswith(SENT + "\n") and texts[0].count("Written by tempergraph's") == 1
     assert "@" not in texts[0] and texts[0].split("\n")[1].startswith("This comment comes from tempergraph's")
 
 
@@ -284,7 +285,7 @@ def test_a_by_hand_send_puts_the_confirmed_line_first_on_a_queued_comment(tmp_pa
     _by_hand(tmp_path, [queued_with, queued_bare], host, "by hand")
     bodies = [c["body"] for c in host.comments]
     assert len(bodies) == 2
-    assert all(b.startswith(SENT + "\n") and b.count("Filed by tempergraph's") == 1 for b in bodies)
+    assert all(b.startswith(SENT + "\n") and b.count("Written by tempergraph's") == 1 for b in bodies)
     assert {b.split("\n", 1)[1].replace("@", "") for b in bodies} == {"note me", "bare note"}
 
 
@@ -304,6 +305,24 @@ def test_with_no_confirmation_an_entry_keeps_its_line_and_one_with_none_gets_it(
     host2 = MemoryCodeHost()
     _by_hand(tmp_path / "bare", [bare], host2, None)
     assert host2.issues[0]["body"].startswith(LINE + "\n")
+
+
+def test_an_entry_with_the_earlier_line_is_sent_as_it_is_and_a_send_by_hand_gives_the_confirmed_line(
+        tmp_path: Path) -> None:  # LIT-AC1, AC 2
+    earlier_sent = "Filed by tempergraph's improvement loop, sent after a confirmation."
+    host = MemoryCodeHost()
+    open_issue(host, "x")
+    box = Outbox.at(tmp_path)
+    box.add({"op": "comment", "repo": REPO, "number": 1, "body": EARLIER + "\nkept"})
+    box.add({"op": "comment", "repo": REPO, "number": 1, "body": earlier_sent + "\nkept too"})
+    filing.file([], host, box, now=NOW)  # the loop's own filing: both entries keep the line they hold
+    assert [c["body"] for c in host.comments] == [EARLIER + "\nkept", earlier_sent + "\nkept too"]
+    by_hand = MemoryCodeHost()
+    open_issue(by_hand, "x")
+    _by_hand(tmp_path / "hand", [{"op": "comment", "repo": REPO, "number": 1, "body": EARLIER + "\nnote"},
+                                 {"op": "comment", "repo": REPO, "number": 1, "body": earlier_sent + "\nnote"}],
+             by_hand, "by hand")
+    assert [c["body"] for c in by_hand.comments] == [SENT + "\nnote", SENT + "\nnote"]
 
 
 def test_delivery_changes_nothing_else_of_an_old_entry(tmp_path: Path) -> None:  # LIT-AC1

@@ -204,8 +204,9 @@ def test_grd_ac11_the_calibration_judge_names_no_folder(tmp_path: Path, monkeypa
     assert allowed(argv) == ["Read(./**)"] and flag(argv, "--tools") == "Read,Grep,Glob"
 
 
-def test_grd_ac11_the_proposal_judge_names_no_folder(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # GRD-AC11 (GRD-B12), GRD-AC12, ECC-AC4, task AC 2, AC 6
+def test_grd_ac11_the_proposal_judge_names_one_read_root_and_no_plugin_folder(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # GRD-AC11 (GRD-B12), PJG-AC3, GRD-AC12, task AC 1, AC 4
     from tempergraph.improve import proposals as prp
 
     pkg = minimal_package(repo / "workflows")
@@ -214,9 +215,13 @@ def test_grd_ac11_the_proposal_judge_names_no_folder(repo: Path, tmp_path: Path,
     ex = proposer_ex({"prompts/draft.md": PROMPT})
     prp.propose(state_root_path(repo), load(pkg), CLUSTER, ex)
     (call,) = [c for c in ex.calls if c.kind != "step"]
-    assert call.request.plugin_dir is None and not call.request.read_roots
-    argv = argv_of(call.request, call.views, tmp_path / "prop", monkeypatch, workdir=tmp_path / "propws")
-    assert allowed(argv) == ["Read(./**)"]
+    req = call.request
+    assert req.plugin_dir is None and len(req.read_roots) == 1
+    root, work, state = Path(req.read_roots[0]).resolve(), Path(req.workdir).resolve(), state_root_path(repo).resolve()
+    assert root != state and state not in root.parents and root not in state.parents
+    assert root not in (work, *work.parents) and work not in root.parents
+    argv = argv_of(req, call.views, tmp_path / "prop", monkeypatch, workdir=tmp_path / "propws")
+    assert allowed(argv) == ["Read(./**)", read_rule(root)]
 
 
 def test_grd_ac13_sil_ac5_the_friction_judge_is_launched_with_no_tools(

@@ -1,0 +1,189 @@
+{
+  "schema_version": 1,
+  "version": "0.8.0",
+  "entries": [
+    {
+      "id": "E0.8.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a reading finding is asked for in 2,400 characters and one over that size is kept whole",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "two prompts and the size and `overflow` of two values of the package; it needs an engine that keeps a value declared `keep` whole (0.11.0), and no declaration, setting or stored document of a run changes"
+      },
+      "proof": [
+        "PRL-AC9",
+        "PRL-AC15"
+      ],
+      "note": "The reading sessions of the setup and of the discovery are asked for their finding as one line of at most 2,400 characters (1,500 before), and the steps declare that size with `overflow` `keep`. Of 546 recorded findings of discovery reading sessions on one machine, 541 (99%) fit in 2,400 characters and 329 (60%) fitted in 1,500. A finding over the size is no longer stored cut and fails no attempt: it is stored whole, the judge of the reading and the writing session are given it whole, no session is retried for its size, and the run log holds a `value_overflow` record with the key, the size written, 2,400 and `kept`. No upper size applies to a kept finding. The line `ARTIFACT <key>: <one line>` at the end of the reading prompt states no size (the engine states none for a kept value); the hand-over section of the prompt states the 2,400 characters. An earlier state of this version refused a finding over the size and retried its session; on its first run 4 findings of 6 reading sessions were over (2,469 to 2,807 characters), each retry of one session, told both sizes, wrote 2,687 and then 2,671, and the spent retry budget ended the run (PRL-B9, PRL-B15)."
+    },
+    {
+      "id": "E0.8.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the README says how a filing is announced; ruff leaves the eval fixtures out",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a README section and the package's lint settings; nothing a run reads changes"
+      },
+      "proof": [],
+      "note": "The section \"What a run files\" of the README names the line a final exit prints when the loop files after it, the notice an exit carries when its loop sent a report to another repository, and `tempergraph improve reports`. `ruff check .` on the package passes: the case fixtures under `evals/` are not linted."
+    },
+    {
+      "id": "E0.8.0-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery check leaves an accepted decision record's body alone and fails a run that edits it",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a check of the discovery gate and three criteria of the package; no declaration, setting or stored document of a run changes"
+      },
+      "proof": [
+        "ts-dis-adrbody",
+        "ts-dis-adrpointer",
+        "ts-dis-adrform"
+      ],
+      "note": "A decision record that the run's base commit holds, and that no other record of that commit says in its `Context` it replaces, is accepted (ABH-B9). The discovery check no longer reads such a record for the sections of the decision rule: a run that adds one pointer line directly under its title, a line of text that names a spec or a decision record by a path ending `.spec.md` or `.adr.md`, passes whatever form the record's body has (`ts-dis-adrpointer`). Any other change to it, a rewrite to the current form and its removal or renaming included, fails with a finding that names the record and says its body is not edited (`ts-dis-adrbody`, a blocker). A record the run created, one the base commit does not hold, and one another base record replaces are read for every section as before (`ts-dis-adrform`, `ts-dis-adrlead`). The preview a discovery session runs gives the same findings as the gate. A bare `pytest` in the package folder now collects `tests` only (`pytest.ini`); before, it ended at collection with exit status 2 on the test files of the case fixtures under `evals/`."
+    },
+    {
+      "id": "E0.8.0-4",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the README names the first line a loop issue begins with since engine 0.11.0",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "documentation only: no declaration, setting, check or prompt of the package changes"
+      },
+      "proof": [],
+      "note": "The section \"What a run files\" of the README states the line an issue of the improvement loop now begins with, `Written by tempergraph's improvement loop (unconfirmed).`, where it stated the line of engine 0.10.0."
+    },
+    {
+      "id": "E0.8.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a phase whose row cannot be built as the plan states it sends the run back to the expand or the plan step and spends no retry",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: the phase gate gains back targets, the prompts of the phase and expand steps and the brief of the phase judge change, and a pause at a phase item may now be of kind `budget` with the decisions `back:expand` and `back:plan`; needs an engine that accepts back targets on a sequential map (engine 0.11.0)"
+      },
+      "proof": [
+        "PHC-AC22",
+        "PHC-AC23",
+        "PHC-AC24",
+        "PHC-AC25",
+        "KMK-AC18"
+      ],
+      "note": "The gate of the `phase` step lists the back targets `expand` and `plan` with a loop budget of 1. When a row of a phase cannot be built as the plan states it (its file already holds the change, its clause needs the code of a later phase, or a test already carries its criterion) and no other blocker fails the attempt, the run goes back to the expand step, or to the plan step for a defect in a phase's heading, goal or weight or in the design, with the finding in the judge's or the session's words as the reason of that step's visit, and no retry of the phase is spent (PHC-B20). The phase session is told to leave such a row unmarked and to end with a line that starts `UPSTREAM expand:` or `UPSTREAM plan:`; the phase judge is told which findings belong to the plan and to name `phases` or `plan` in `defect_in`; the expand step is told to change only the row a returned finding names. After the trip the phases run again in order: the commits of the phases already built are kept and a phase with nothing left to do changes nothing, though each starts a session and a judge again. A second such finding after one trip pauses the run once at the phase item with the row, the finding and the decisions `proceed`, `retry`, `back:expand`, `back:plan` and `stop` (PHC-B21). A row defect found beside another blocker still takes a retry of the phase first."
+    },
+    {
+      "id": "E0.8.0-6",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "48 candidate calibration cases for the judge of the independent_review gate",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "evaluation data only: no declaration, setting, check or prompt of the package changes, and a run reads none of the cases"
+      },
+      "proof": [],
+      "note": "The folder `evals/calibration/independent_review` holds 48 more cases, 24 known-bad and 24 known-good, each a neutral rewrite of one real review visit on an invented sample project. Every one is a candidate on the holdout split: it carries no label, and no judge has been scored on it, so the gate's judge stays unscored until a person confirms the labels and scores it. The new cases and the two seed cases that were there declare `reach` for the criterion `ts-rev-blockers`, so the variant with the evidence out of reach can be built from them."
+    },
+    {
+      "id": "E0.8.0-7",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the check of the code gate has 3600 s, not 1800 s",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one limit in the package's declaration; no setting, prompt, criterion or stored document of a run changes, and a check that ended within 1800 s ends as before"
+      },
+      "proof": [],
+      "note": "The gate of the `code` step declares `check_timeout_s` 3600, where it declared 1800. The limit is for the whole check, every verification command of the plan together, and a suite that alone takes more than 1,600 s was ended by the limit while it ran, so the gate failed for a change that broke nothing (#450). This is a stop-gap: a suite that takes more than 3600 s with the other commands is still ended. The limit of the outcome gate's check is unchanged."
+    },
+    {
+      "id": "E0.8.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a decision record stands beside an accepted one or replaces it whole, and a run that replaces one changes the specs that name it",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no declaration or setting changes; a repository's records are read as they are, fewer of them count as replaced, and the rule copy and template installed in a repository are renewed with the setup skill"
+      },
+      "proof": [
+        "ts-dis-adrspecs",
+        "ts-dis-adrpair",
+        "ABH-AC11",
+        "ABH-AC12"
+      ],
+      "note": "The decision rule gives a new record two relations to an accepted one and no third: it stands beside it, each of the two with a pointer line that names the other, or it replaces it whole and restates what still holds (#445). A record now counts as replaced only when another record's `Context` has `replaces` or `supersedes` before a link or a code span to it (the words `the record` may stand between; after `neither`, `nor` or `never` it is no replacement). A record that is only named in a `Context` that holds the word, which counted as replaced before, is accepted: a run that edits its body beyond a pointer line now fails `ts-dis-adrbody`, and a criterion against it is an owner decision at triage. An accepted record takes a pointer line under a pointer line it already holds. New in the discovery check: `ts-dis-adrspecs` (blocker) fails a run that wrote a replacing record while a spec still names the replaced one by path, or a spec that named it no longer names either; `ts-dis-adrpair` (warning, a lead for the judge that fails no gate) names two records of which one names the other with no pointer line each way, only when the run wrote one of the two or a spec it wrote names one; `ts-dis-adrunread` (warning) names a record the check cannot read. The rule also says that a change of decision lands with its spec change, and every judge's brief says that a spec states what is verified and a replaced record is no requirement."
+    },
+    {
+      "id": "E0.8.0-9",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the spec rule lets the overview link a README.md that names every component spec",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the rule only allows one more place for the list of component specs; no declaration, setting, check or prompt changes, and a repository that keeps the list in the overview's Purpose follows the rule as before; the rule copy installed in a repository is renewed with the setup skill"
+      },
+      "proof": [],
+      "note": "The section `The overview spec` of the spec rule says that the overview's Purpose names every component spec by its path, or links the `README.md` of the same folder that names each of them once by its path, when the list would not leave the overview room to grow. A new spec adds its line to the list wherever it is kept."
+    },
+    {
+      "id": "E0.8.0-10",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the check of the outcome gate has 3600 s, not 1800 s",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one limit in the package's outcome file; no setting, prompt, criterion or stored document of a run changes, and a check that ended within 1800 s ends as before"
+      },
+      "proof": [],
+      "note": "`outcome.json` holds `check_timeout_s` 3600, where it held none and the outcome gate's check ran under the engine's default of 1800 s. The engine suite takes about 1840 s alone, and the fixed 1800 s ended the check at 97 percent. The code gate's check has had 3600 s. Operator's decision at landing, open to the owner's correction; `--set outcome.check_timeout_s=<seconds>` still overrides it. The outcome file's revision is 37."
+    },
+    {
+      "id": "E0.8.0-11",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the code gate asks of each acceptance criterion a test through a public entry point or a reason, and flags tests that bypass the real path",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code report gains a Rows table in every lane and the code gate gains two checks and three judge criteria; no setting, declaration of the repository or stored document of a run changes, and a run that writes the report as the code prompt and the task-notes rule now say passes; the rule copy and the code-report template installed in a repository are renewed with the setup skill"
+      },
+      "proof": [],
+      "note": "The code report holds a `## Rows` table in every lane, not only in the quick lane: one row per acceptance criterion whose Note is a code span `path::name` of a test that a test file holds, that carries the criterion's id and is not skipped, or one sentence of why no test through a public entry point exists; a row with neither fails the check `ts-code-named`. The check `ts-code-leads` lists, as a finding that fails nothing, each test the change adds or edits that replaces a function a changed source file defines or writes by hand a file a source file of the repository writes, and the check evidence marks the only proof of each criterion. The code judge reads each lead and each named test against the code that writes what it reads: `ts-code-realpath` (blocker) is unmet for a flagged test that is the only proof of a criterion and sends the step back, `ts-code-flagged` (warning) lists any other flag, and `ts-code-entry` (blocker) is unmet for a criterion with no test through a public entry point and no reason that stands. What the report says of its tests decides no flag. The outcome file's revision is 38."
+    }
+  ]
+}

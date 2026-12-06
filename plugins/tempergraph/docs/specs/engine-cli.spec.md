@@ -8,13 +8,16 @@ The `tempergraph` command line is the engine's public interface for people, skil
 
 - `ask-unit.spec.md`: ask unit
 - `blueprint-and-scaffold.spec.md`: verbs (SCF-B23)
+- `calibration-case-intake.spec.md`: the draft, add and reach verbs (CCI-B1, CCI-B6, CCI-B10)
 - `caller-provenance.spec.md`: caller provenance
 - `cause-analysis.spec.md`: the analyse verb (CAN-B1)
+- `cause-rates-by-version.spec.md`: the `improve rates` verb (CRV-B11)
 - `central-run-stats.spec.md`: machine index (CST-B8); sinks configured (CST-B10); delivery through the outbox (CST-B12); sync to the home folder (CST-B13); aggregate reader (CST-B14); projection (CST-B15); live view (CST-B16)
 - `check-contract-and-command-runs.spec.md`: the check preview (CHK-B17)
 - `complexity-routing.spec.md`: records and report (CXR-B13)
 - `contracts.spec.md`: thread states and decisions (CON-B12); exit codes (CON-B13)
 - `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24); an agent's decision names its reason (CLI-B30)
+- `detached-runs.spec.md`: the detached start of `run` and `resume` (DTR-B1, DTR-B3)
 - `durability-and-resume.spec.md`: durability and resume; wait (DUR-B5); wait for the first of several threads (DUR-B16)
 - `effort-ladder-and-model-escalation.spec.md`: escalation conditions (LAD-B12)
 - `engine-update.spec.md`: engine install and update
@@ -41,6 +44,7 @@ The `tempergraph` command line is the engine's public interface for people, skil
 - `run-outcome.spec.md`: the outcome record (OUT-B18); outcome measures (OUT-B19); revisions (OUT-B20); revision candidates (OUT-B21)
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); the config verb (RST-B31)
 - `run-state-on-a-branch.spec.md`: run state carried on a branch
+- `run-statistics-aggregate.spec.md`: the aggregate verb (RSA-B19); the aggregate's format (RSA-B16)
 - `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
 - `schedule-ticks-and-unattended-fires.spec.md`: scheduled-run ledger (TCK-B23); what a scheduled run adds elsewhere (TCK-B24)
 - `schedules.spec.md`: verbs (SCH-B27)
@@ -117,7 +121,7 @@ WHEN `attention [--all-roots] [--json]` is given THE engine CLI SHALL print ever
 
 ### CLI-B7 Verb words
 
-WHEN the engine CLI is called THE engine CLI SHALL accept exactly the verbs `run`, `resume`, `rerun`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `batch`, `orchestrate`, `schedule`, `stop`, `worktree`, `update`, `install`, `workflows`, `upgrade`, `upgrade-check`, `facts`, `stats`, `store`, `hooks`, `improve`, `label`, `labels`, `evals`, `promote-check`, `carry`, `supervision`, `author`, `blueprint`, `literals`, `scaffold`, `outcome`, `self-check`, `why` and `help`, and exit 2 on any other first word.
+WHEN the engine CLI is called THE engine CLI SHALL accept exactly the verbs `run`, `resume`, `rerun`, `config`, `status`, `events`, `logs`, `wait`, `attention`, `list`, `graph`, `report`, `validate`, `audit`, `executors`, `batch`, `orchestrate`, `schedule`, `stop`, `worktree`, `update`, `install`, `workflows`, `upgrade`, `upgrade-check`, `facts`, `stats`, `aggregate`, `store`, `hooks`, `improve`, `label`, `labels`, `evals`, `promote-check`, `carry`, `supervision`, `author`, `blueprint`, `literals`, `scaffold`, `outcome`, `self-check`, `why` and `help`, and exit 2 on any other first word.
 
 - GIVEN `tempergraph frobnicate` WHEN it runs THEN it exits 2 naming the unknown verb
 
@@ -129,7 +133,7 @@ WHEN a verb this spec marks read-only runs THE engine CLI SHALL leave the state 
 
 ### CLI-B9 Run
 
-WHEN `run <workflow> <request…> [options]` is given THE engine CLI SHALL resolve the request, preflight the run and start it, printing the run's one-line outcome and its resume command on standard error.
+WHEN `run <workflow> <request…> [options]` is given THE engine CLI SHALL resolve the request, preflight the run and start it, printing the run's one-line outcome and its resume command on standard error, or with `--detach` returning and printing as [DTR-B1, DTR-B3](detached-runs.spec.md) say.
 
 - GIVEN a valid request WHEN `run` ends THEN standard error holds one outcome line and the command that resumes the thread
 
@@ -169,16 +173,17 @@ WHEN `list`, `graph <workflow> [--format mermaid|svg|md] [--overlay <thread>]`, 
 
 ### CLI-B14 Verbs owned by other specs
 
-WHEN a verb owned by another spec is given THE engine CLI SHALL take the synopsis that spec states and write and spend only what it states: `config` ([RST-B31](run-settings-and-overrides.spec.md)), `audit` ([AUD](workflow-audit.spec.md)), `batch` ([ADR `batch-is-a-one-node-orchestration`](../adr/batch-is-a-one-node-orchestration.adr.md)), `orchestrate` ([ORC-B24, ORC-B2, ORC-B6, ORC-B10, ORC-B14](orchestration.spec.md)), `schedule` ([SCH-B27](schedules.spec.md), [TCK](schedule-ticks-and-unattended-fires.spec.md)), `stop` ([RCT](run-control.spec.md)), `worktree` ([WTR-B27](worktree-mode.spec.md)), `update` and `install` and `workflows` ([UPD](engine-update.spec.md)), `upgrade` and `upgrade-check` ([WUP](workflow-upgrade.spec.md)), `stats` ([OBS-B15](observability-and-cost.spec.md), [CST-B10, CST-B12, CST-B13, CST-B14, CST-B15, CST-B16](central-run-stats.spec.md)), `store` ([LOS-B14, LOS-B15](local-observability-store.spec.md)), `hooks` ([HOK](lifecycle-hooks.spec.md)), `improve` ([PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22](improvement-proposals.spec.md), [SRV-B23](session-review.spec.md), [CAN-B1](cause-analysis.spec.md)), `label` and `labels` ([FBK](feedback-and-judge-reliability.spec.md)), `evals` ([EVS](eval-suites.spec.md), [JCL-B14, JCL-B18](judge-calibration.spec.md), [LIF-B7 to LIF-B16](lifecycle-and-evals.spec.md)), `promote-check` ([PRO](promotion-check.spec.md)), `carry` ([CAR](run-state-on-a-branch.spec.md)), `supervision` ([SHL-B14, SHL-B15](plugin-shell.spec.md), [SCO-B16](supervision-cost.spec.md)), `author` ([AUT-B11, AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md), [SCF-B23](blueprint-and-scaffold.spec.md)), `blueprint`, `literals` and `scaffold` ([SCF-B23](blueprint-and-scaffold.spec.md)), `outcome` ([OUT-B18, OUT-B19, OUT-B20, OUT-B21](run-outcome.spec.md)), `self-check` ([CHK-B17](check-contract-and-command-runs.spec.md)) and `why` ([STD-B1, STD-B3](stop-document.spec.md)).
+WHEN a verb owned by another spec is given THE engine CLI SHALL take the synopsis that spec states and write and spend only what it states: `config` ([RST-B31](run-settings-and-overrides.spec.md)), `audit` ([AUD](workflow-audit.spec.md)), `batch` ([ADR `batch-is-a-one-node-orchestration`](../adr/batch-is-a-one-node-orchestration.adr.md)), `orchestrate` ([ORC-B24, ORC-B2, ORC-B6, ORC-B10, ORC-B14](orchestration.spec.md)), `schedule` ([SCH-B27](schedules.spec.md), [TCK](schedule-ticks-and-unattended-fires.spec.md)), `stop` ([RCT](run-control.spec.md)), `worktree` ([WTR-B27](worktree-mode.spec.md)), `update` and `install` and `workflows` ([UPD](engine-update.spec.md)), `upgrade` and `upgrade-check` ([WUP](workflow-upgrade.spec.md)), `stats` ([OBS-B15](observability-and-cost.spec.md), [CST-B10, CST-B12, CST-B13, CST-B14, CST-B15, CST-B16](central-run-stats.spec.md)), `aggregate` ([RSA-B19](run-statistics-aggregate.spec.md)), `store` ([LOS-B14, LOS-B15](local-observability-store.spec.md)), `hooks` ([HOK](lifecycle-hooks.spec.md)), `improve` ([PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22](improvement-proposals.spec.md), [SRV-B23](session-review.spec.md), [CAN-B1](cause-analysis.spec.md), [CRV-B11](cause-rates-by-version.spec.md)), `label` and `labels` ([FBK](feedback-and-judge-reliability.spec.md)), `evals` ([EVS](eval-suites.spec.md), [JCL-B14, JCL-B18](judge-calibration.spec.md), [LIF-B7 to LIF-B16](lifecycle-and-evals.spec.md), [CCI-B1 for `evals draft`, CCI-B6 for `evals add`, CCI-B10 for `evals reach`](calibration-case-intake.spec.md)), `promote-check` ([PRO](promotion-check.spec.md)), `carry` ([CAR](run-state-on-a-branch.spec.md)), `supervision` ([SHL-B14, SHL-B15](plugin-shell.spec.md), [SCO-B16](supervision-cost.spec.md)), `author` ([AUT-B11, AUT-B12, AUT-B15, AUT-B19, AUT-B24, AUT-B25](workflow-authoring.spec.md), [SCF-B23](blueprint-and-scaffold.spec.md)), `blueprint`, `literals` and `scaffold` ([SCF-B23](blueprint-and-scaffold.spec.md)), `outcome` ([OUT-B18, OUT-B19, OUT-B20, OUT-B21](run-outcome.spec.md)), `self-check` ([CHK-B17](check-contract-and-command-runs.spec.md)) and `why` ([STD-B1, STD-B3](stop-document.spec.md)).
 
 - GIVEN `upgrade-check <workflow>` WHEN it runs THEN it does what `upgrade <workflow> --check` does
 - GIVEN `supervision hook <event>` with an event's JSON on standard input WHEN it runs THEN it appends to the journal and exits 0 whatever happens
 
 ### CLI-B15 Machine output
 
-WHEN a verb prints machine output THE engine CLI SHALL print JSON carrying `schema_version`.
+WHEN a verb prints machine output THE engine CLI SHALL print JSON carrying `schema_version`, except the aggregate that `aggregate` writes, which carries `format` ([RSA-B16](run-statistics-aggregate.spec.md)).
 
 - GIVEN `status --json` WHEN it runs THEN the document's first key is `schema_version`
+- GIVEN `aggregate` over a fixture of rows WHEN it writes the aggregate THEN the document carries `format` and no `schema_version`
 
 ### CLI-B16 Mutating verbs record their caller
 
@@ -257,7 +262,7 @@ WHEN `improve outbox --help` or `resume --help` is given THE engine CLI SHALL sh
 - CLI-AC18 (CLI-B29): On a fixture state root with the thread `w/t-1`, `status t-1` and `facts t-1` exit 2 naming `w/t-1`, a selector that matches no task id exits 2 with no thread named, and `status w` exits 0
 - CLI-AC6 (CLI-B3): `executors --probe` lists every registered executor's capabilities, version and probe facts with their states, and calls no model
 - CLI-AC7 (CLI-B9, CLI-B10, CLI-B11, CLI-B12, CLI-B13, CLI-B14): Every long option the built CLI accepts is named in the engine's specs
-- CLI-AC8 (CLI-B15): The JSON output of every verb that has `--json` carries `schema_version`
+- CLI-AC8 (CLI-B15): The JSON output of every verb that has `--json` carries `schema_version`, and the aggregate that `aggregate` writes carries `format` and no `schema_version`
 - CLI-AC9 (CLI-B16): A mutating verb's first record carries a caller block, and a read-only verb writes none
 - CLI-AC10 (CLI-B20): After a fixture loop child has ended, `attention` shows the summary of the newest loop child of each workflow with its counts and at most three observations and no note text, carries it as `loop[]` and not as an item in `--json`, and leaves the state root unchanged
 - CLI-AC11 (CLI-B20): After a fixture loop child that recorded no finding and no observation and whose reviews all failed as `usage_limit` has ended, `attention` shows its thread with the failed reviews counted by error class and `--json` carries `review_failed` in its `loop[]` entry, and a fixture summary with no finding, no observation and no failed review shows nothing

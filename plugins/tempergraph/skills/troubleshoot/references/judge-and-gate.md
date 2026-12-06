@@ -14,11 +14,12 @@ Each gated unit runs in order: the step, then the check (no model), then the jud
 - A blocker `PARTIAL` or `UNMET` fails the gate. `MET` without evidence counts as `PARTIAL`.
 - An unmet warning passes, with a note the next step sees.
 - A blocker `UNVERIFIABLE` goes to a person.
+- The judge's `gap` flag decides no verdict: the grades do. A judgement with nothing unmet goes on, one whose only open point is a `PARTIAL` blocker is retried, and the flag is kept in the `judgement` record (`gap`, `gap_statement`) and counted by `report`. An unreadable or discarded judgement also goes to a person.
 - A failed step never proceeds. A proceed straight after a failed step record is a defect to report, not a fact to explain.
 
 ## Retries and trips back
 
-A retry starts the step again with the gate's findings; at a pause with reason `command_killed` it starts no step, it runs the killed commands alone and then the check. A trip back replays every unit from the target, so a wrong attribution costs a whole replay. A revisited step starts with no earlier verdict; its files stay. The retry budget is per unit; when it is spent the unit's `on_budget_spent` policy decides (stop, or ask a person).
+A retry starts the step again with the gate's findings; at a pause with reason `command_killed` or `machine_busy` it starts no step; at the first it runs the killed commands alone and then the check, at the second it runs the commands that did not start (each in its turn) and then the check. A pause with reason `command_killed` was ended by the check's time limit, a setting in seconds from 1 to 14,400 (default 1,800) that every gate with a check has, the outcome gate included: `--set <unit>.check_timeout_s=<seconds>` (for example `--set outcome.check_timeout_s=3600`), or `check_timeout_s` in the gate or in `outcome.json`. Each killed command shows the limit it was given, how long it ran, when the last run of that command finished (none recorded when there is none), how long it waited for the machine, whether another run overlapped it, and whether its output reported a failure; compare the run time with the limit before raising it, since a command that hangs ends at any limit. A pause with reason `answers_undelivered` means the answers file of an ask unit was missing, unreadable or malformed when a step or judge that takes the answers was to start: no session started and nothing was judged; restore the file or answer the ask again, then `retry`. A trip back replays every unit from the target, so a wrong attribution costs a whole replay. A revisited step starts with no earlier verdict; its files stay. The retry budget is per unit; when it is spent the unit's `on_budget_spent` policy decides (stop, or ask a person).
 
 ## A judge that seems wrong
 
