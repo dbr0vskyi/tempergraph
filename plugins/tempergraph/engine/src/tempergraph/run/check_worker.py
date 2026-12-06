@@ -133,6 +133,12 @@ def main() -> int:
             out.flush()
 
         ctx.turn_record = say
+
+        def move(rec: dict[str, Any]) -> None:  # CLRD-B4: one line for each move of the check's limit
+            out.write(json.dumps({"limit_move": rec}, default=str) + "\n")
+            out.flush()
+
+        ctx.limit_record = move
         res, notes = checkmod.run_check(gate, ctx)
         payload = {"result": checkmod.to_json(res), "notes": notes}
     except Exception as exc:  # noqa: BLE001 - the worker itself failed; the engine reads it as environmental
@@ -185,8 +191,13 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
     waited = [0.0, 0.0]  # seconds of the waits that ended, and the instant the open wait began (0: none)
     seq = [0]  # the seq of the open wait's `waiting` record
     begun: list[dict[str, Any]] = []  # the open wait's `waiting` record
+    moved = [0.0]  # CLRD-B4: the seconds the worker's check limit moved by, net of the moves taken back
 
     def keep(line: bytes) -> list[Any]:
+        if line.startswith(b'{"limit_move"'):
+            with contextlib.suppress(ValueError, KeyError, TypeError):
+                moved[0] += float(dict(json.loads(line)["limit_move"])["extra_s"])
+            return []
         if line.startswith(b'{"turn_wait"'):
             try:
                 rec = dict(json.loads(line)["turn_wait"])
@@ -209,11 +220,12 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
         got.append(line)
         return []
 
-    def extra() -> float:  # TRN-B5: a wait is left out of the worker's wall-clock limit, the open one included
-        return waited[0] + (time.monotonic() - waited[1] if waited[1] else 0.0)
+    def extra() -> float:  # TRN-B5: a wait is left out of the worker's wall-clock limit, the open one included;
+        # CLRD-B4: so are the seconds the check's limit moved by, for every run of a worker
+        return waited[0] + (time.monotonic() - waited[1] if waited[1] else 0.0) + moved[0]
 
     try:
-        raw = launch(spec, keep, EventSink()) if on_turn is None else launch(spec, keep, EventSink(), extra_s=extra)
+        raw = launch(spec, keep, EventSink(), extra_s=extra)
     finally:
         if on_turn is not None and waited[1] and begun:  # TRN-B24, TRN-B15: a wait cut short by the worker's end is closed here
             with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)

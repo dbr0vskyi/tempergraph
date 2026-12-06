@@ -134,6 +134,11 @@ class CheckContext:
     _own_dir: Path | None = field(default=None, init=False, repr=False)
     # CLRD-B2: the workflow's `runs/<workflow>` folder, whose threads' stores give a command's recorded duration
     runs_root: Path | None = None
+    # CLRD-B1, CLRD-B4: the gate's limit the seconds are read against (None outside a gate's check), the recorder of
+    # each move of the check's limit (the worker's line of it), and the seconds the check's limit has moved so far
+    gate_limit_s: float | None = None
+    limit_record: Callable[[dict[str, Any]], None] | None = None
+    moved_s: float = 0.0
 
     @property
     def deadline_s(self) -> float:
@@ -144,6 +149,49 @@ class CheckContext:
         if self.runs_root is None:
             return None
         return recorded.recorded_duration(self.runs_root, [scrub(a) for a in cmd.argv], cmd.cwd)
+
+    def _given(self, cmd: ResolvedCommand, base_limit: float, timeout_s: float | None) -> tuple[float, float | None]:
+        """CLRD-B1, CLRD-B3: the seconds a command is given, and the recorded duration they were read from (None when
+        the seconds are `base_limit`). The smaller of 1.25 times the recorded duration and the ceiling times the gate's
+        limit, cut to the command's own limit, counts only when it is above the gate's limit; a preview gives none
+        beyond the gate's limit (LTG-B1), and a script's check has no gate limit."""
+        if self.preview or self.gate_limit_s is None:
+            return base_limit, None
+        rec = self.recorded_s(cmd)
+        if rec is None:
+            return base_limit, None
+        seconds = min(1.25 * rec, self.ceiling * self.gate_limit_s)
+        if timeout_s:
+            seconds = min(seconds, timeout_s)
+        if seconds <= self.gate_limit_s:
+            return base_limit, None
+        return seconds, rec
+
+    def _prepare(self, cmd: ResolvedCommand, timeout_s: float | None) -> tuple[float, float, float | None, float]:
+        """CLRD-B4: the seconds of a command about to start, with the check's limit moved by the seconds beyond what
+        remained (so the minimum start test meets the moved limit). Returns the base limit (heavy and long read it),
+        the seconds given, the recorded duration they were read from, and the seconds moved."""
+        base_left = self.deadline_s
+        base = min(timeout_s, base_left) if timeout_s else base_left
+        seconds, read_from = self._given(cmd, base, timeout_s)
+        moved = max(0.0, seconds - base_left)
+        if moved:
+            self._move(moved)
+        return base, seconds, read_from, moved
+
+    def _move(self, extra: float) -> None:
+        """CLRD-B4: the check's limit moves by `extra` seconds (negative: taken back); the worker is told each move."""
+        self.deadline_at += extra
+        self.moved_s += extra
+        if self.limit_record is not None and extra:
+            self.limit_record({"extra_s": round(extra, 3)})
+
+    def _keep_move(self, r: CommandRun, moved: float) -> CommandRun:
+        """CLRD-B4: a command that did not start (refused, left to the gate, a reuse hit, a spent wait) gives back the
+        seconds it moved the limit by; a command that started keeps them."""
+        if moved and (r.not_started or r.reused or r.left_to_gate or r.turn_spent):
+            self._move(-moved)
+        return r
 
     def read_text(self, path: str | Path, max_bytes: int = 1_000_000) -> str:
         p = (self.workdir / path).resolve()
@@ -173,6 +221,13 @@ class CheckContext:
             return self._added(held)
         if at_base:
             return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
+        base, seconds, read_from, moved = self._prepare(cmd, timeout_s)
+        return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from), moved)
+
+    def _run_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float, pp: list[str],
+                  base: float, seconds: float, read_from: float | None) -> CommandRun:
+        """The command in the workspace, under the seconds `_prepare` gave it (`seconds`, read from `read_from` when
+        that is not None); `base` is the limit heavy and long are read against (CLRD-B9)."""
         left = self.deadline_s
         if left < min_start_s or left <= 0:
             if self.preview:  # LTG-B1: a preview leaves a command it has no time for to the gate
@@ -188,16 +243,18 @@ class CheckContext:
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
-        limit = min(timeout_s, left) if timeout_s else left
+        limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
-            recorded = self._recorded_heavy(cmd, limit)
+            recorded = self._recorded_heavy(cmd, base)
             if recorded is not None:
                 return self._added(self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0]))
         waited = 0.0
         if self.preview:  # TRN-B16
-            token, spent = self._preview_take(cmd, limit, pp, False, timeout_s, left)
+            token, spent = self._preview_take(cmd, base, pp, False, timeout_s, left)
         else:
-            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, False)
+            token, spent, taken, waited = self._take(cmd, base, timeout_s, pp, False)
+            if read_from is None or waited:
+                limit = taken
         if spent is not None:
             return spent
         over = self._other_holds()
@@ -226,6 +283,13 @@ class CheckContext:
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
                      pp: list[str]) -> CommandRun:
         """CHK-B18 to CHK-B20: the command in a clean checkout of `git.base`, reused within one visit."""
+        at, seconds, read_from, moved = self._prepare(cmd, timeout_s)
+        return self._keep_move(self._run_at_base_here(cmd, timeout_s, reuse, min_start_s, pp, at, seconds, read_from),
+                               moved)
+
+    def _run_at_base_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
+                          pp: list[str], at: float, seconds: float, read_from: float | None) -> CommandRun:
+        """The command at the base under the seconds `_prepare` gave it; `at` is the base limit (CLRD-B9)."""
         base = self.git.base if self.git is not None else ""
         left = self.deadline_s
         if self.preview and (left < min_start_s or left <= 0):  # LTG-B1: only for lack of time at the base
@@ -249,12 +313,14 @@ class CheckContext:
             return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
                               extra={"refused": "python path outside the workspace"})
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
-        limit = min(timeout_s, left) if timeout_s else left
+        limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         waited = 0.0
         if self.preview:  # TRN-B16
-            token, spent = self._preview_take(cmd, limit, pp, True, timeout_s, left)
+            token, spent = self._preview_take(cmd, at, pp, True, timeout_s, left)
         else:
-            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, True)
+            token, spent, taken, waited = self._take(cmd, at, timeout_s, pp, True)
+            if read_from is None or waited:
+                limit = taken
         if spent is not None:
             return spent
         over = self._other_holds()
@@ -630,12 +696,14 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
             return None
         if python_path_outside(pp, where):
             return None
+    ctx.gate_limit_s = float(timeout_s)  # CLRD-B1: the seconds are read against the gate's limit, as the check's are
+    seconds, _ = ctx._given(cmd, timeout_s, None)  # a run alone moves no deadline (CLRD-B4)
     token, spent, _, waited = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
     if spent is not None:
         return spent
     over = ctx._other_holds()
     try:
-        r = run_command(cmd, where, out_path, timeout_s, main=ctx.main_checkout, python_path=pp,
+        r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
                         summary_pattern=ctx.summary_patterns.get(cmd.prefix))
         r.waited_s, r.overlapped = waited, over or ctx._other_holds()
     finally:
@@ -754,6 +822,7 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
     if gate.check is None:
         return CheckResult(result="PASS", evidence=""), []
     ctx.deadline_at = time.monotonic() + gate.check_timeout_s
+    ctx.gate_limit_s = float(gate.check_timeout_s)  # CLRD-B1: the limit the commands' seconds are read against
     fn = gate.check.resolve()
     try:
         try:
