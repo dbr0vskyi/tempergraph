@@ -780,6 +780,24 @@ def listed_paths(lines: list[str]) -> list[str]:
     return out
 
 
+DOC_ITEM = re.compile(r"^\s*(?:[-*]|\d+[.)])\s+(.*)$")
+BARE_MD = re.compile(r"^(\S+\.md)\b")
+
+
+def listed_document(line: str) -> str | None:
+    """The document a line of Docs to update lists (PDL-B1, PDL-B2): only a list item whose first thing is a path in a
+    code span, or a file name ending `.md` written without one. Any other line, and the rest of an item, lists nothing."""
+    item = DOC_ITEM.match(line)
+    if not item:
+        return None
+    rest = item.group(1)
+    if (m := re.match(r"`([^`]+)`", rest)):
+        path = m.group(1).strip()
+        return path if "/" in path or path.endswith(".md") else None
+    b = BARE_MD.match(rest)
+    return b.group(1) if b else None
+
+
 @dataclass
 class Row:
     id: str
@@ -865,8 +883,8 @@ def parse_plan(text: str) -> Plan:
             got = dict(zip(header, cells, strict=False))
             plan.proof.append((got.get("criterion", ""), got.get("test", "").strip("` "),
                                got.get("command", "").strip("` ")))
-        elif section.startswith("4."):
-            plan.docs += listed_paths([line])
+        elif section.startswith("4.") and (listed := listed_document(line)):
+            plan.docs.append(listed)
     return plan
 
 
@@ -887,7 +905,8 @@ def link_problems(plan: Plan) -> list[str]:
         named |= set(r.req)
     bad += [f"requirement {q} is named by no task row" for q in plan.requirements if q not in named]
     doc_rows = {r.file for r in plan.rows if r.kind == "docs"}
-    bad += [f"`{d}` is under Docs to update but no `docs` row changes it" for d in plan.docs if d not in doc_rows]
+    bad += [f"`{d}` is under Docs to update with no `docs` row, so the document would be left as it was although "
+            "the change makes it false" for d in plan.docs if d not in doc_rows]
     return list(dict.fromkeys(bad))
 
 
