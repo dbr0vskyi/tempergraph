@@ -23,8 +23,11 @@ segment, so a run takes the sum (spec RSA-B6).
 | counters of a step                    | `budgets[].used` for `budgets[].counter`   | thread so far     |
 | cost                                  | `estimated_cost_usd`, `reported_cost_usd`  | segment alone     |
 | running time (seconds)                | `wall_s`                                   | segment alone     |
+| model sessions of the segment         | `sessions` (absent or null: not known)     | segment alone     |
 
-A null counter, cost or running time is unmeasured, not zero. Any other field of a
+A null counter, cost or running time is unmeasured, not zero, except that a segment
+whose `sessions` is 0 ran no model session and so costs a measured 0 when its costs
+are null (PRR-B8). Any other field of a
 row is not read. A refused row is reported as `line <n>: <field>: <why>`, never
 with the text of the row.
 """
@@ -238,6 +241,11 @@ def _read_row(row: dict[str, Any]) -> tuple[Segment | None, list[str]]:
     estimated = measure("estimated_cost_usd")
     reported = measure("reported_cost_usd")
     wall_s = measure("wall_s")
+    sessions = row.get("sessions")
+    if sessions is not None and not _is_count(sessions):
+        bad.append("sessions: not a whole number")
+    elif sessions == 0 and estimated is None and reported is None:
+        estimated = 0.0  # no model session ran, so nothing was spent (PRR-B8)
 
     if bad or ended is None or started is None:
         return None, bad

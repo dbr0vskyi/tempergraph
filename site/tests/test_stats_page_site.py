@@ -24,6 +24,8 @@ SITE = Path(__file__).resolve().parents[1]
 SITE_URL = "https://tempergraph.dev/"
 CSS = SITE / "assets" / "site.css"
 Make = Callable[..., dict[str, Any]]
+NUM = r"\d+(?:\.\d+)?"
+INLINE = rf"--n:{NUM};--d:{NUM}|--a:{NUM};--b:{NUM};--d:{NUM}"  # lengths only; colours stay in classes
 
 
 def _load_build() -> Any:
@@ -92,7 +94,7 @@ def test_the_styles_set_colours_by_tokens_only(built: tuple[Path, list[str]]) ->
     for prop, value in re.findall(colour_props, block):
         rest = re.sub(r"var\(--[a-z0-9-]+\)", " ", value)
         rest = re.sub(r"-?\d*\.?\d+(?:px|em|rem|%|vw|vh)?", " ", rest)
-        words = set(re.findall(r"[a-zA-Z-]+", rest.lower())) - neutral - {"calc", "clamp", "min", "max"}
+        words = set(re.findall(r"[a-zA-Z-]+", rest.lower())) - neutral - {"calc", "clamp", "min", "max", "color-mix", "in", "srgb"}
         assert not words, f"{prop}: {value}"
     out, _ = built
     main = main_of(out / "stats" / "index.html")
@@ -100,7 +102,7 @@ def test_the_styles_set_colours_by_tokens_only(built: tuple[Path, list[str]]) ->
     styles = re.findall(r'style="([^"]*)"', main)
     assert styles
     for style in styles:
-        assert re.fullmatch(r"--n:\d+;--d:\d+", style), style
+        assert re.fullmatch(INLINE, style), style
 
 
 def test_nothing_is_loaded_from_outside_the_site(built: tuple[Path, list[str]]) -> None:
@@ -122,19 +124,19 @@ def test_nothing_is_loaded_from_outside_the_site(built: tuple[Path, list[str]]) 
 
 
 def test_every_figure_and_table_is_in_the_markup_with_no_script(built: tuple[Path, list[str]]) -> None:
-    # RSP-AC20, AC 4
+    # RSP-AC20
     out, _ = built
     main = main_of(out / "stats" / "index.html")
     assert "<script" not in main.lower()
-    assert " onclick=" not in main and " onload=" not in main and "hidden" not in main
-    assert main.count('class="figure-block"') == 5
-    assert len(re.findall(r"<figure\b", main)) == 6
+    assert " onclick=" not in main and " onload=" not in main and "hidden" not in main and "<form" not in main
     committed = json.loads(site_build.STATS_DATA.read_text(encoding="utf-8"))
-    versions = len(committed["groups"]["engine_versions"])
-    # the six charts' tables, a friction table for each window and each engine version, and the table of versions
-    assert len(re.findall(r"<table\b", main)) == 6 + (2 + versions) + 1
-    assert len(re.findall(r'<h3 id="friction-', main)) == 2 + versions
-    assert "<details" not in main and "<form" not in main
+    versions = committed["groups"]["engine_versions"]
+    big = [v for v, g in versions.items() if g["runs"] >= 10]
+    assert main.count('class="kpi"') == 5
+    assert len(re.findall(r'<table class="heatmap"', main)) == 2 + len(big)
+    assert len(re.findall(r'<h4 id="friction-', main)) == 2 + len(versions)
+    assert main.count('class="stack-bar"') == 4
+    assert main.count('<span class="col"') == len(versions)
 
 
 def test_every_anchor_of_the_page_matches_an_id_and_the_opening_section_links_the_new_views(
@@ -146,9 +148,10 @@ def test_every_anchor_of_the_page_matches_an_id_and_the_opening_section_links_th
     ids = set(re.findall(r'\bid="([^"]+)"', main))
     fragments = re.findall(r'href="#([^"]+)"', main)
     assert fragments and set(fragments) <= ids
-    opening = main.split("</section>", 1)[0]
-    assert 'href="#stats-friction"' in opening and 'href="#stats-versions"' in opening
-    assert {"stats-friction", "stats-versions"} <= ids
+    opening = main.split("<section", 1)[0]
+    wanted = {"stats-friction", "stats-versions", "stats-method", "stats-tables"}
+    assert {f for f in re.findall(r'href="#([^"]+)"', opening)} >= wanted
+    assert wanted <= ids
     assert [p for p in problems if "stats/" in p and "#" in p] == []
 
 
@@ -164,6 +167,7 @@ def test_the_head_text_and_the_listing_line_name_the_new_views(built: tuple[Path
     for said in (description.group(1), og.group(1), line):
         assert "friction by step and kind" in said, said
         assert "engine version" in said, said
+        assert "where an operator steps in" in said, said
 
 
 def test_the_inline_styles_stay_the_bar_lengths_with_the_new_tables(built: tuple[Path, list[str]]) -> None:
@@ -171,9 +175,9 @@ def test_the_inline_styles_stay_the_bar_lengths_with_the_new_tables(built: tuple
     out, _ = built
     main = main_of(out / "stats" / "index.html")
     assert 'id="stats-versions"' in main and 'id="stats-friction"' in main
-    assert 'class="heat-' in main
+    assert 'class="heat-' in main and 'class="hm-' in main
     for style in re.findall(r'style="([^"]*)"', main):
-        assert re.fullmatch(r"--n:\d+;--d:\d+", style), style
+        assert re.fullmatch(INLINE, style), style
 
 
 def test_the_page_is_built_from_the_file_alone_with_no_network(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:

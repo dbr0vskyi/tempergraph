@@ -1,0 +1,18 @@
+{
+  "summary": "`tempergraph aggregate` now counts a segment that ran no model session as costing nothing. Before, every run with such a segment, for example a resume that only paused or stopped, dropped out of the mean and median of cost. This is the one change in this patch release, and nothing needs doing on upgrade.",
+  "highlights": [
+    "The cost mean and median from `aggregate` now include runs with a segment that called no model."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Run statistics",
+      "lines": [
+        {
+          "text": "Count a segment that ran no model session as a measured cost of 0 in `aggregate`; a row of one session or more with null costs stays unmeasured",
+          "id": "E0.11.1-1"
+        }
+      ]
+    }
+  ]
+}

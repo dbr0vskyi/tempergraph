@@ -7,8 +7,8 @@
 - [Home]({site}): what tempergraph is, how a step is checked, measured results, how to start
 - [Build your own workflow]({site}build-a-workflow/): authoring a workflow package, starting from what a good result is
 - [temperspec]({site}temperspec/): a delivery workflow on tempergraph, from a task's acceptance criteria through specs and a plan to tested code and a draft pull request
-- [Run statistics]({site}stats/): how often the project's own runs finished without an operator's stop or answer, for all runs and the last 20, plus friction by step and kind and the five figures for each engine version, with counts, denominators and what is not measured
-- [Blog]({site}blog/): a post for every engine release, generated from the engine's change notes, and articles on measured runs ([RSS feed]({site}blog/rss.xml), every post in full)
+- [Run statistics]({site}stats/): what the engine measures about a workflow, shown on the project's own temperspec runs: how runs end, friction by step and kind, where an operator steps in and why, what to fix first, and the figures by engine version, with counts, denominators and what is not measured
+- [Blog]({site}blog/): a post for every engine release, generated from the engine's change notes, and articles by its creator on measured runs and on why tempergraph exists ([RSS feed]({site}blog/rss.xml), every post in full)
 
 ## Docs
 

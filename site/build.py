@@ -54,6 +54,7 @@ PARTIALS = SITE / "_partials"
 LAYOUTS = SITE / "_layouts"
 POSTS = SITE / "_posts"
 RELEASES = SITE / "blog" / "releases.json"
+WRITTEN = SITE / "blog" / "releases"  # one <version>.json of human-written release content per release
 AUTHORS = SITE / "blog" / "authors.json"
 CHANGELOG = REPO / "plugins" / "tempergraph" / "engine" / "src" / "tempergraph" / "data" / "changelog"
 STATS_DATA = SITE / "data" / "run-stats.json"
@@ -103,6 +104,7 @@ def digest(name: str) -> str:
 KINDS = {  # change-note kind -> heading, in the order a release post shows them
     "added": "New",
     "behaviour": "Behaviour changes",
+    "fixed": "Fixed",
     "tightened": "Tightened",
     "changed": "Changed",
     "executor": "Executors",
@@ -126,9 +128,91 @@ def inline(text: str) -> str:
     return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text, quote=False))
 
 
+def rich(text: str) -> str:
+    """Inline markup of written release content: `code` spans and **bold**."""
+    return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", inline(text))
+
+
 def plain(subject: str) -> str:
     """A change-note subject as a heading: first letter up, `code` kept as code."""
     return inline(subject[:1].upper() + subject[1:])
+
+
+WRITTEN_FROM = (0, 11, 1)  # from this engine release on, every release needs its written content file
+MAX_LINE = 200
+MIN_HIGHLIGHTS = 1
+
+
+def note_links(ids: list[str]) -> str:
+    return ", ".join(f'<a href="#{html.escape(i)}">{html.escape(i)}</a>' for i in ids)
+
+
+def written_problems(version: str, entries: list[dict], w: dict) -> list[str]:
+    """What is wrong with the written content `w` of a release against its change notes."""
+    out, known = [], {e["id"] for e in entries}
+    tag = f"blog: engine {version}"
+    if not str(w.get("summary", "")).strip():
+        out.append(f"{tag}: written content has no summary")
+    if len(w.get("highlights") or []) < MIN_HIGHLIGHTS:
+        out.append(f"{tag}: written content has fewer than {MIN_HIGHLIGHTS} highlights")
+    lines = [(g.get("title", ""), ln) for g in w.get("groups", []) for ln in g.get("lines", [])]
+    for title, ln in lines:
+        if len(ln.get("text", "")) > MAX_LINE:
+            out.append(f"{tag}: line of {ln.get('id')} in {title!r} is over {MAX_LINE} characters")
+        if ln.get("id") not in known:
+            out.append(f"{tag}: line names unknown note id {ln.get('id')!r}")
+    seen = [ln.get("id") for _, ln in lines]
+    for i in sorted(known):
+        if seen.count(i) != 1:
+            out.append(f"{tag}: note {i} appears in {seen.count(i)} group lines, not exactly one")
+    named = set()
+    for item in w.get("upgrade", []):
+        for i in item.get("ids", []):
+            named.add(i)
+            if i not in known:
+                out.append(f"{tag}: upgrade item names unknown note id {i!r}")
+    for e in entries:
+        if (e.get("breaking") or e.get("migrate", {}).get("action", "none") != "none") and e["id"] not in named:
+            out.append(f"{tag}: note {e['id']} needs action or is breaking and no upgrade item names it")
+    return out
+
+
+def written_body(entries: list[dict], w: dict, on_pypi: bool, pypi: str) -> list[str]:
+    """A release post that leads with its written content and folds the full notes."""
+    body = [f"<p>{rich(w['summary'])}</p>"]
+    if w.get("terms"):
+        body.append(f'<p class="note">{rich(w["terms"])}</p>')
+    body.append("<h2>Highlights</h2><ul>" + "".join(f"<li>{rich(h)}</li>" for h in w.get("highlights", [])) + "</ul>")
+    body.append(
+        '<div class="upgrade"><p><strong>Upgrade.</strong> In Claude Code, <code>tempergraph update --check</code> '
+        f"shows these notes first and <code>tempergraph update</code> applies them.{pypi}</p>"
+        + ('<pre><code>python -m pip install -U tempergraph</code></pre>' if on_pypi else "") + "</div>"
+    )
+    if w.get("upgrade"):
+        body.append('<h2>Things to do when you upgrade</h2><ol class="steps">' + "".join(
+            f"<li>{rich(u['text'])} ({note_links(u.get('ids', []))})</li>" for u in w["upgrade"]) + "</ol>")
+    body.append("<h2>All changes</h2>")
+    for g in w.get("groups", []):
+        body.append(f"<h3>{inline(g['title'])}</h3><ul>" + "".join(
+            f'<li>{rich(ln["text"])} (<a href="#{html.escape(ln["id"])}">{html.escape(ln["id"])}</a>)</li>'
+            for ln in g["lines"]) + "</ul>")
+    body.append("<h2>Full notes</h2>")
+    for kind in KINDS:
+        for e in (e for e in entries if e["kind"] == kind):
+            extra = ' <span class="tag prog">breaking</span>' if e.get("breaking") else ""
+            body.append(f'<details class="full-note" id="{html.escape(e["id"])}"><summary><code>{html.escape(e["id"])}</code> '
+                        f"{plain(e['subject'])}{extra}</summary><p>{inline(e['note'])}</p>{for_you(e)}</details>")
+    return body
+
+
+def for_you(e: dict) -> str:
+    mig = e.get("migrate", {})
+    if mig.get("action", "none") == "none":
+        you = "Nothing to do" + (f": {inline(mig['reason'])}" if mig.get("reason") else "") + "."
+    else:
+        reason = f": {inline(mig['reason'])}" if mig.get("reason") else ""
+        you = f"<strong>{html.escape(mig['action'])}</strong>{reason}."
+    return f'<p class="for-you"><span>For you</span> {you}</p>'
 
 
 def release_posts(problems: list[str]) -> list[Post]:
@@ -144,41 +228,45 @@ def release_posts(problems: list[str]) -> list[Post]:
             problems.append(f"blog: engine {version} has change notes and no date in {RELEASES.relative_to(REPO)}")
             continue
         counts = []
-        body = [f"<p>{inline(info['intro'])}</p>"] if info.get("intro") and info.get("summary") else []
         on_pypi = tuple(int(x) for x in version.split(".")) >= PYPI_FROM
         pypi = (f' The engine alone: <a href="https://pypi.org/project/tempergraph/{version}/">tempergraph {version} on '
                 f"PyPI</a>.") if on_pypi else ""
-        body.append(
-            '<div class="upgrade"><p><strong>Upgrade.</strong> In Claude Code, <code>tempergraph update --check</code> '
-            f"shows these notes first and <code>tempergraph update</code> applies them.{pypi}</p>"
-            + ('<pre><code>python -m pip install -U tempergraph</code></pre>' if on_pypi else "") + "</div>"
-        )
-        act = [e for e in entries if e.get("breaking") or e.get("migrate", {}).get("action", "none") != "none"]
-        if act:
-            body.append('<div class="callout"><h2>Before you upgrade</h2><ul>')
-            for e in act:
-                mig = e.get("migrate", {})
-                what = f"<strong>{html.escape(mig.get('action', 'none'))}</strong>: " if mig.get("action", "none") != "none" else ""
-                body.append(f"<li>{plain(e['subject'])}{' (breaking)' if e.get('breaking') else ''}. "
-                            f"{what}{inline(mig.get('reason', ''))}</li>")
-            body.append("</ul></div>")
-        for kind, heading in KINDS.items():
-            group = [e for e in entries if e["kind"] == kind]
-            if not group:
-                continue
-            counts.append(f"{len(group)} {heading.lower() if kind != 'added' else 'new'}")
-            body.append(f"<h2>{heading}</h2>")
-            for e in group:
-                extra = ' <span class="tag prog">breaking</span>' if e.get("breaking") else ""
-                body.append(f"<h3>{plain(e['subject'])}{extra}</h3>")
-                body.append(f"<p>{inline(e['note'])}</p>")
-                mig = e.get("migrate", {})
-                if mig.get("action", "none") == "none":
-                    you = "Nothing to do" + (f": {inline(mig['reason'])}" if mig.get("reason") else "") + "."
-                else:
-                    reason = f": {inline(mig['reason'])}" if mig.get("reason") else ""
-                    you = f"<strong>{html.escape(mig['action'])}</strong>{reason}."
-                body.append(f'<p class="for-you"><span>For you</span> {you}</p>')
+        written = WRITTEN / f"{version}.json"
+        if written.exists():
+            w = json.loads(written.read_text(encoding="utf-8"))
+            problems += written_problems(version, entries, w)
+            body = written_body(entries, w, on_pypi, pypi)
+            counts = [f"{sum(e['kind'] == k for e in entries)} {h.lower()}" for k, h in KINDS.items()
+                      if any(e["kind"] == k for e in entries)]
+        else:
+            if tuple(int(x) for x in version.split(".")) >= WRITTEN_FROM:
+                problems.append(f"blog: engine {version} has no written content in site/blog/releases/{version}.json")
+            body = [f"<p>{inline(info['intro'])}</p>"] if info.get("intro") and info.get("summary") else []
+            body.append(
+                '<div class="upgrade"><p><strong>Upgrade.</strong> In Claude Code, <code>tempergraph update --check</code> '
+                f"shows these notes first and <code>tempergraph update</code> applies them.{pypi}</p>"
+                + ('<pre><code>python -m pip install -U tempergraph</code></pre>' if on_pypi else "") + "</div>"
+            )
+            act = [e for e in entries if e.get("breaking") or e.get("migrate", {}).get("action", "none") != "none"]
+            if act:
+                body.append('<div class="callout"><h2>Before you upgrade</h2><ul>')
+                for e in act:
+                    mig = e.get("migrate", {})
+                    what = f"<strong>{html.escape(mig.get('action', 'none'))}</strong>: " if mig.get("action", "none") != "none" else ""
+                    body.append(f"<li>{plain(e['subject'])}{' (breaking)' if e.get('breaking') else ''}. "
+                                f"{what}{inline(mig.get('reason', ''))}</li>")
+                body.append("</ul></div>")
+            for kind, heading in KINDS.items():
+                group = [e for e in entries if e["kind"] == kind]
+                if not group:
+                    continue
+                counts.append(f"{len(group)} {heading.lower() if kind != 'added' else 'new'}")
+                body.append(f"<h2>{heading}</h2>")
+                for e in group:
+                    extra = ' <span class="tag prog">breaking</span>' if e.get("breaking") else ""
+                    body.append(f"<h3>{plain(e['subject'])}{extra}</h3>")
+                    body.append(f"<p>{inline(e['note'])}</p>")
+                    body.append(for_you(e))
         unknown = sorted({e["kind"] for e in entries} - set(KINDS))
         if unknown:
             problems.append(f"blog: engine {version} has change-note kinds the blog does not show: {unknown}")

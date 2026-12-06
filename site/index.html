@@ -138,6 +138,30 @@
       </div>
     </div>
 
+    <div class="evidence reveal">
+      <h3 class="evidence-head">Prompting and hoping is not a method</h3>
+      <p class="evidence-lede">The same prompt gives different code on different runs, and a model asked to fix its own work without an outside signal often does not. A run you can trust is one that was checked by something other than the model that did the work.</p>
+      <div class="grid g2">
+        <figure class="cite-card">
+          <blockquote>&ldquo;setting the temperature to 0 does not guarantee determinism in code generation&rdquo;</blockquote>
+          <figcaption>Ouyang, Zhang, Harman, Wang, <a href="https://arxiv.org/abs/2308.02828">an empirical study of ChatGPT&rsquo;s non-determinism in code generation</a>, ACM TOSEM, 2024. On 76% of CodeContests tasks, no two requests gave code with equal test output.</figcaption>
+        </figure>
+        <figure class="cite-card">
+          <blockquote>&ldquo;LLMs struggle to self-correct their responses without external feedback&rdquo;</blockquote>
+          <figcaption>Huang et al., <a href="https://arxiv.org/abs/2310.01798">Large Language Models Cannot Self-Correct Reasoning Yet</a>, ICLR 2024. With unit tests, they note, the code executor is the verifier.</figcaption>
+        </figure>
+        <figure class="cite-card">
+          <blockquote>&ldquo;If there&rsquo;s an error, you feed it back into the genie in hopes of a good enough fix.&rdquo;</blockquote>
+          <figcaption>Kent Beck, <a href="https://newsletter.kentbeck.com/p/augmented-coding-beyond-the-vibes">Augmented Coding: Beyond the Vibes</a>, 25 June 2025, describing vibe coding.</figcaption>
+        </figure>
+        <figure class="cite-card">
+          <blockquote>&ldquo;A prompt alone can&rsquo;t guarantee either of those.&rdquo;</blockquote>
+          <figcaption>Anthropic, <a href="https://code.claude.com/docs/en/best-practices">Best practices for Claude Code</a>, about a step that must always happen or an action that must never happen. The same page: when Claude says it is done and it is not, that is &ldquo;usually because it had no way to check its own work.&rdquo;</figcaption>
+        </figure>
+      </div>
+      <p class="evidence-close">tempergraph does not promise that a run is right. It records what checked each step, a rule or an independent judge, and what that check said, so you can see why a result was accepted.</p>
+    </div>
+
     <div class="grid g3" style="margin-top:56px">
       <div class="card reveal">
         <h3>An agent left to run freely</h3>
@@ -177,6 +201,7 @@
       <div class="kicker">How tempergraph solves it</div>
       <h2>Five rules built into the framework, not left to good intentions.</h2>
       <p>tempergraph is an opinionated Python engine on LangGraph. Its opinions are the practices of careful AI engineering, enforced on every workflow it runs.</p>
+      <p class="source">Why constraints and feedback loops: Google&rsquo;s 2025 DORA survey found that AI adoption &ldquo;does continue to have a negative relationship with software delivery stability&rdquo;, and that &ldquo;without robust control systems, like strong automated testing, mature version control practices, and fast feedback loops, an increase in change volume leads to instability.&rdquo; (<a href="https://cloud.google.com/blog/products/ai-machine-learning/announcing-the-2025-dora-report">Harvey and DeBellis, 23 September 2025</a>; a survey, so a correlation, not a controlled test.)</p>
     </div>
     <div class="grid g3 principles">
       <div class="card principle reveal">
@@ -536,6 +561,7 @@
       <div class="kicker">Measured, not promised</div>
       <h2>21 real runs on one Raspberry Pi 5.</h2>
       <p>From 25 to 27 November 2026, the temperspec delivery workflow ran 21 times on this repository's own issues, up to three at once, while one orchestrating agent answered the pauses. Every figure here is computed from the records those runs left, which are public.</p>
+      <p class="source">Why record instead of estimate: in METR&rsquo;s randomised trial of early 2025, experienced open-source developers took 19% longer with AI tools, yet afterwards &ldquo;still believed AI had sped them up by 20%&rdquo; (<a href="https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/">10 July 2025</a>). METR has since marked that figure out of date and thinks today&rsquo;s tools likely speed developers up more, on what it calls very weak evidence (<a href="https://metr.org/blog/2026-02-24-uplift-update/">24 February 2026</a>). The gap between feeling and measurement is the point. These runs are our own: they show what the records hold, not an independent study. The <a href="{root}stats/index.html">run statistics page</a> follows the latest runs.</p>
     </div>
     <div class="stats reveal">
       <div class="stat"><div class="num">21</div><div class="what">runs of the delivery workflow in 33 hours, on a 4-core, 16 GB board</div></div>
@@ -620,7 +646,7 @@ tempergraph attention                        <span class="c"># everything waitin
     <div class="section-head reveal">
       <div class="kicker">The story so far</div>
       <h2>Designed in docs, then built by running it on itself.</h2>
-      <p>In under two weeks tempergraph went from a first spec to its third release, which is being built now. Most of that code was delivered by its own delivery workflow, working through the project's issues.</p>
+      <p>In under two weeks tempergraph went from a first spec to its third release, which is being built now. Most of that code was delivered by its own delivery workflow, working through the project's issues. The idea is older: it took shape in threads written a year before the first spec.</p>
     </div>
     <div class="grid g2">
       <figure class="card founder reveal">
@@ -633,12 +659,15 @@ tempergraph attention                        <span class="c"># everything waitin
         </blockquote>
       </figure>
       <ol class="journey reveal" aria-label="Project timeline">
+        <li><time datetime="2025-11-05">5 Nov 2025</time><span>On Threads: <a href="blog/the-way-we-write-software-is-outdated/index.html">the way we write software is outdated</a>, and prompts and agents become part of the lifecycle.</span></li>
+        <li><time datetime="2026-02-06">6 Feb 2026</time><span>On Threads: the problem is building reliable pipelines that create software, and it takes <a href="blog/constraints-and-feedback-loops/index.html">constraints and closed feedback loops</a>.</span></li>
         <li><time datetime="2026-11-19">19 Nov 2026</time><span>Design starts in documents: an overview spec, component specs and decision records.</span></li>
         <li><time datetime="2026-11-20">20 Nov</time><span>Release 1: trusted workflows on one machine, authoring, full observability and the self-improvement loop.</span></li>
         <li><time datetime="2026-11-21">21 Nov</time><span>Release 2, and temperspec, the delivery workflow, written through the engine's own authoring path.</span></li>
         <li><time datetime="2026-11-22">22 Nov</time><span>Release 3 starts, built by temperspec runs on the project's own issues.</span></li>
         <li><time datetime="2026-11-25">25 to 27 Nov</time><span>21 measured runs on one Raspberry Pi 5: <a href="blog/731-verdicts/index.html">731 verdicts</a>.</span></li>
         <li><time datetime="2026-12-02">2 Dec</time><span>tempergraph.dev, this blog and its <a href="blog/rss.xml">RSS feed</a>.</span></li>
+        <li><time datetime="2026-12-04">4 Dec</time><span>On Threads: <a href="blog/trusting-the-result/index.html">what those two principles turned into</a>.</span></li>
       </ol>
     </div>
     <div class="stats reveal" style="margin-top:40px">

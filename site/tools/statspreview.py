@@ -2,7 +2,8 @@
 """Colours of the site's stylesheet and the preview files of the run statistics page.
 
 `python site/tools/statspreview.py BUILT_SITE_DIR PREVIEW_HTML SVG_DIR` writes the built statistics page with its
-stylesheet inlined, and each chart of the page as a standalone SVG file with its colours resolved to hex (light mode).
+stylesheet inlined, and each SVG chart of the page, if any, as a standalone SVG file with its colours resolved to hex
+(light mode); the page draws its charts in HTML and CSS, so the folder is usually left empty.
 The functions `tokens` and `resolve` are what the tests use to compute contrast from the stylesheet's own values.
 """
 

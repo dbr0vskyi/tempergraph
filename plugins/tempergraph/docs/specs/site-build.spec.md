@@ -56,6 +56,13 @@ WHEN the build finds a problem THE build SHALL print it on its error stream and 
 - GIVEN a site with one problem WHEN it is built THEN the problem is printed on the error stream and the exit status is 1
 - GIVEN a site with no problem WHEN it is built THEN the exit status is 0
 
+### SBD-B8 A release post with written content
+
+WHEN a release has a file `site/blog/releases/<version>.json` THE build SHALL render its post as the written summary, highlights, upgrade steps and one line per note, with each full note folded in a `<details>` the lines link to, and SHALL report as a problem a note in no or in several lines, an id no note has, a breaking note or a note that needs an action that no upgrade step names, no summary, no highlight, or a line over 200 characters; WHEN a release from 0.11.1 on has no such file THE build SHALL report it as a problem; a release before 0.11.1 without the file renders as before.
+
+- GIVEN a written file in which a note has no line WHEN the build runs THEN it reports that note
+- GIVEN a release before 0.11.1 with no written file WHEN the build runs THEN it reports nothing for it and renders it as before
+
 ## Acceptance criteria
 
 - SBD-AC1 (SBD-B1): On a site with a page that still holds `{site}` after the build, the build reports that page and `{site}`
@@ -65,3 +72,4 @@ WHEN the build finds a problem THE build SHALL print it on its error stream and 
 - SBD-AC5 (SBD-B5): On a site with an indexable page whose canonical link names another address, the build reports the canonical link
 - SBD-AC6 (SBD-B6): On a site with an indexable page that `llms.txt` does not link, the build reports the page
 - SBD-AC7 (SBD-B7): On a site with one problem, the build prints it on its error stream and exits with status 1
+- SBD-AC8 (SBD-B8): On a release with a written file in which a note has no line, the build reports that note; on one from 0.11.1 on with no written file, it reports the missing file

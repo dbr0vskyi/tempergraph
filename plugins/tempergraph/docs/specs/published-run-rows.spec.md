@@ -28,7 +28,7 @@ WHEN the aggregator is given a rows file, or a folder that holds the file `accum
 
 ### PRR-B2 The facts a row gives
 
-WHEN the aggregator reads a row THE aggregator SHALL take from it its schema version, machine, thread id, segment number, engine version, workflow version, start time, end time and exit code, and the exit reason when the code is 4; the decision at a pause that started its segment, when one did, with its cause, its step and its caller's kind; the steps its segment reached, with their counters as they stand when it ends; and its cost and its running time.
+WHEN the aggregator reads a row THE aggregator SHALL take from it its schema version, machine, thread id, segment number, engine version, workflow version, start time, end time and exit code, and the exit reason when the code is 4; the decision at a pause that started its segment, when one did, with its cause, its step and its caller's kind; the steps its segment reached, with their counters as they stand when it ends; its cost and its running time; and the number of model sessions its segment ran, when the row gives it.
 
 - GIVEN a row of a segment that a decision at a pause ([HUM-B19](gate-and-human.spec.md)) started WHEN the aggregator reads it THEN it takes the decision, its cause, its step and its caller's kind
 - GIVEN a row of a thread's first segment, which no decision started WHEN the aggregator reads it THEN the row gives no decision and is not refused
@@ -72,10 +72,12 @@ WHEN a row lacks a fact of PRR-B2, the decision that started its segment excepte
 
 ### PRR-B8 A null measure is unmeasured
 
-WHEN a row holds null for a counter, a cost or a running time THE aggregator SHALL read the fact as unmeasured and not as zero, and not refuse the row.
+WHEN a row holds null for a counter, a cost or a running time THE aggregator SHALL read the fact as unmeasured and not as zero, and not refuse the row, except that a row whose segment ran no model session (its number of sessions is 0) and whose costs are both null gives a measured cost of 0, since a segment that called no model spent nothing.
 
 - GIVEN a row whose cost is null WHEN the aggregator reads it THEN the row is read and its cost is unmeasured
 - GIVEN a row whose cost is 0 WHEN the aggregator reads it THEN its cost is a measured zero
+- GIVEN a row whose sessions are 0 and whose costs are null WHEN the aggregator reads it THEN its cost is a measured zero
+- GIVEN a row whose sessions are 3 and whose costs are null WHEN the aggregator reads it THEN its cost is unmeasured
 
 ### PRR-B9 A value outside its type is refused
 
@@ -130,7 +132,7 @@ WHEN a row's start or end time carries no offset THE aggregator SHALL read it as
 - PRR-AC2 (PRR-B2, PRR-B3): A row with an extra field holding a marker value gives the same file as the row without it, and the marker is in no string of the file
 - PRR-AC3 (PRR-B4, PRR-B5): A fixture with a segment published twice counts one segment, and the same fixture with the two copies differing in their end time is refused with the line and the fact named
 - PRR-AC4 (PRR-B6): A row of schema version 2 is refused, naming the row and the schema version
-- PRR-AC5 (PRR-B7, PRR-B8): A row with no end time, a row with a null thread id and a row that ended with exit code 4 and gives no exit reason are each refused, naming the fact; a row that ended with exit code 0 and gives no exit reason is read; and a row with a null cost is read with its cost unmeasured
+- PRR-AC5 (PRR-B7, PRR-B8): A row with no end time, a row with a null thread id and a row that ended with exit code 4 and gives no exit reason are each refused, naming the fact; a row that ended with exit code 0 and gives no exit reason is read; a row with a null cost is read with its cost unmeasured, and a row of no model session with null costs is read with a measured cost of 0
 - PRR-AC6 (PRR-B9): A step name of 81 characters and a step name beginning with a slash are each refused, naming the row and the step, and a version with a plus sign is read
 - PRR-AC7 (PRR-B10, PRR-B11): Two refused rows are both reported on the error stream, a row with no thread id is reported by its line, a blank line above a refused row is counted in its line, the exit code is 2, standard output holds nothing, and a file already at the output path keeps its bytes
 - PRR-AC8 (PRR-B12, PRR-B13): A path that does not exist, a folder without `accumulated/runs.jsonl`, a rows file of blank lines only, a line of text that is not JSON and a line that is a JSON array are each refused with exit code 2 and no file written, and a rows file with a blank line between two rows is read as two rows

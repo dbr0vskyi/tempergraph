@@ -142,6 +142,10 @@ tempergraph report --loop            # what the self-improvement loop did and sp
 tempergraph supervision show         # the cost of supervising runs
 ```
 
+Hand over in steps, and only as far as the records support. Automation research describes a range of levels "from fully manual to fully automatic", and notes that automation "changes human activity and can impose new coordination demands on the human operator" ([Parasuraman, Sheridan and Wickens, 2000](https://pubmed.ncbi.nlm.nih.gov/11760769/)). The aim there is reliance that matches how good the automation is, not as much reliance as possible ([Lee and See, 2004](https://pubmed.ncbi.nlm.nih.gov/15151155/)). Lowering supervision because the measured figures say a workflow needs less of it is tempergraph's own approach, not a research finding: the engine gives you the figures above and the switches (the `dev` and `stable` modes, the loop's autonomy levels `record`, `file`, `propose` and `trial`), and the decision to move stays yours.
+
+Keep a way back in. Handing work over has a known cost: "Automation complacency is found in both naive and expert participants and cannot be overcome with simple practice" ([Parasuraman and Manzey, 2010](https://pubmed.ncbi.nlm.nih.gov/21077562/)). So a run that needs less of you still shows you everything: a gate pauses only on what its rules and judge could not settle, `tempergraph attention` lists every pause oldest first, every check, judgement and pause is in `tempergraph events <thread>`, and you can `tempergraph stop` a run, start one with `--pause-before <step>`, or hold the loop at `record` with the `loop_autonomy` setting.
+
 ## 6. Run the eval suite
 
 Cases live in the package's `evals/`. A regression case must pass; a capability case measures.
