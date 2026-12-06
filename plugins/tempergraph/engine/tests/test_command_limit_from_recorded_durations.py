@@ -370,7 +370,7 @@ def _hang_check(ctx: Any) -> CheckResult:
     return CheckResult(result="PASS", evidence="x")
 
 
-def test_clrd_ac7_a_longer_limit_fails_a_failing_exit_and_a_hang_still_pauses(tmp_path: Path) -> None:  # CLRD-AC7 (CLRD-B8)
+def test_clrd_ac7_a_longer_limit_fails_a_failing_exit_and_a_hang_still_pauses(tmp_path: Path) -> None:  # CLRD-AC7 (CLRD-B8), AC 4
     root = tmp_path / "state" / "runs" / "demo"
     _seed(root, "T-x", 3.6, argv=[*NAP_ARGV, "x"])  # given 4.5 s: 1.125 times the gate's limit of 4 s
     work = _workdir(tmp_path, {"x": "0 1"})  # exits 1 at once

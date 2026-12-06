@@ -44,7 +44,7 @@ def _show(repo: Path, spec: Any) -> tuple[int, Any, str]:
     return cli(repo, None, "config", "show", "demo", catalog=Catalog(specs={"demo": spec}))
 
 
-def test_clrd_ac9_config_show_prints_the_limit_the_longest_recorded_run_and_a_notice(repo: Path) -> None:  # CLRD-AC9 (CLRD-B10)
+def test_clrd_ac9_config_show_prints_the_limit_the_longest_recorded_run_and_a_notice(repo: Path) -> None:  # CLRD-AC9 (CLRD-B10), AC 5
     spec = gate_flow(repo, check=callable_ref(_pass_check), check_timeout_s=100)
     runs_root = state_root_path(repo) / "runs" / "demo"
     _seed(runs_root, "T-old", 90)  # 0.9 of the gate's limit of 100 s: above the share of 0.8
