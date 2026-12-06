@@ -21,7 +21,7 @@ from typing import Any
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run import command_turn
+from tempergraph.run import command_turn, recorded
 from tempergraph.run.commands import (
     CommandRefusal,
     CommandRun,
@@ -112,6 +112,7 @@ class CheckContext:
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
     defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
     short_share: float = 0.25  # TRN-B26: `run.command_turn_short_share`
+    ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`, the most a command's seconds pass its limit, times it
     # TRN-B1: the machine's turn for a long command; no turn when `turn_home` or `turn_lock` is None
     turn_wait_s: float = 3600.0  # TRN-B6: `run.command_turn_wait_s`
     turn_thread: str = ""
@@ -131,10 +132,66 @@ class CheckContext:
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
     _base_workdir: Path | None = field(default=None, init=False, repr=False)
     _own_dir: Path | None = field(default=None, init=False, repr=False)
+    # CLRD-B2: the workflow's `runs/<workflow>` folder, whose threads' stores give a command's recorded duration
+    runs_root: Path | None = None
+    # CLRD-B1, CLRD-B4: the gate's limit the seconds are read against (None outside a gate's check), the recorder of
+    # each move of the check's limit (the worker's line of it), and the seconds the check's limit has moved so far
+    gate_limit_s: float | None = None
+    limit_record: Callable[[dict[str, Any]], None] | None = None
+    moved_s: float = 0.0
 
     @property
     def deadline_s(self) -> float:
         return max(0.0, self.deadline_at - time.monotonic())
+
+    def recorded_s(self, cmd: ResolvedCommand) -> float | None:
+        """CLRD-B2: the recorded duration of the command (its scrubbed argument list and folder); None when none."""
+        if self.runs_root is None:
+            return None
+        return recorded.recorded_duration(self.runs_root, [scrub(a) for a in cmd.argv], cmd.cwd)
+
+    def _given(self, cmd: ResolvedCommand, base_limit: float, timeout_s: float | None) -> tuple[float, float | None]:
+        """CLRD-B1, CLRD-B3: the seconds a command is given, and the recorded duration they were read from (None when
+        the seconds are `base_limit`). The smaller of 1.25 times the recorded duration and the ceiling times the gate's
+        limit, cut to the command's own limit, counts only when it is above the gate's limit; a preview gives none
+        beyond the gate's limit (LTG-B1), and a script's check has no gate limit."""
+        if self.preview or self.gate_limit_s is None:
+            return base_limit, None
+        rec = self.recorded_s(cmd)
+        if rec is None:
+            return base_limit, None
+        seconds = min(1.25 * rec, self.ceiling * self.gate_limit_s)
+        if timeout_s:
+            seconds = min(seconds, timeout_s)
+        if seconds <= self.gate_limit_s:
+            return base_limit, None
+        return seconds, rec
+
+    def _prepare(self, cmd: ResolvedCommand, timeout_s: float | None) -> tuple[float, float, float | None, float]:
+        """CLRD-B4: the seconds of a command about to start, with the check's limit moved by the seconds beyond what
+        remained (so the minimum start test meets the moved limit). Returns the base limit (heavy and long read it),
+        the seconds given, the recorded duration they were read from, and the seconds moved."""
+        base_left = self.deadline_s
+        base = min(timeout_s, base_left) if timeout_s else base_left
+        seconds, read_from = self._given(cmd, base, timeout_s)
+        moved = max(0.0, seconds - base_left)
+        if moved:
+            self._move(moved)
+        return base, seconds, read_from, moved
+
+    def _move(self, extra: float) -> None:
+        """CLRD-B4: the check's limit moves by `extra` seconds (negative: taken back); the worker is told each move."""
+        self.deadline_at += extra
+        self.moved_s += extra
+        if self.limit_record is not None and extra:
+            self.limit_record({"extra_s": round(extra, 3)})
+
+    def _keep_move(self, r: CommandRun, moved: float) -> CommandRun:
+        """CLRD-B4: a command that did not start (refused, left to the gate, a reuse hit, a spent wait) gives back the
+        seconds it moved the limit by; a command that started keeps them."""
+        if moved and (r.not_started or r.reused or r.left_to_gate or r.turn_spent):
+            self._move(-moved)
+        return r
 
     def read_text(self, path: str | Path, max_bytes: int = 1_000_000) -> str:
         p = (self.workdir / path).resolve()
@@ -164,6 +221,13 @@ class CheckContext:
             return self._added(held)
         if at_base:
             return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
+        base, seconds, read_from, moved = self._prepare(cmd, timeout_s)
+        return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from), moved)
+
+    def _run_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float, pp: list[str],
+                  base: float, seconds: float, read_from: float | None) -> CommandRun:
+        """The command in the workspace, under the seconds `_prepare` gave it (`seconds`, read from `read_from` when
+        that is not None); `base` is the limit heavy and long are read against (CLRD-B9)."""
         left = self.deadline_s
         if left < min_start_s or left <= 0:
             if self.preview:  # LTG-B1: a preview leaves a command it has no time for to the gate
@@ -179,16 +243,18 @@ class CheckContext:
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
-        limit = min(timeout_s, left) if timeout_s else left
+        limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         if self.preview and self.reuse_store is not None:  # LTG-B2, LTG-B3
-            recorded = self._recorded_heavy(cmd, limit)
+            recorded = self._recorded_heavy(cmd, base)
             if recorded is not None:
                 return self._added(self._left(cmd, timeout_s, left, pp, False, recorded=recorded[0]))
         waited = 0.0
         if self.preview:  # TRN-B16
-            token, spent = self._preview_take(cmd, limit, pp, False, timeout_s, left)
+            token, spent = self._preview_take(cmd, base, pp, False, timeout_s, left)
         else:
-            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, False)
+            token, spent, taken, waited = self._take(cmd, base, timeout_s, pp, False)
+            if read_from is None or waited:
+                limit = taken
         if spent is not None:
             return spent
         over = self._other_holds()
@@ -198,13 +264,24 @@ class CheckContext:
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
+        self._stamp(r, read_from)
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
-                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta())
+                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta(),
+                             unit=self._unit())
         elif r.finished:  # KIL-B22: every finished command leaves its duration row
             self._row(key, cmd, r, False)
         return r
+
+    def _unit(self) -> str | None:
+        """CLRD-B6: the unit a row holds: the gate's, and None for a command with no gate (a script's)."""
+        return self.unit if self.gate_limit_s is not None else None
+
+    def _stamp(self, r: CommandRun, read_from: float | None) -> None:
+        """CLRD-B6: the gate's limit the run was read against, and the recorded duration its seconds beyond the limit came
+        from (None when they were no more than the limit)."""
+        r.gate_limit_s, r.limit_read_from_s = self.gate_limit_s, read_from
 
     def _row(self, key: str | None, cmd: ResolvedCommand, r: CommandRun, at_base: bool) -> None:
         """KIL-B22, KIL-B23: the row of a finished command. A call that asked for reuse keeps its key, unless the exit
@@ -212,11 +289,19 @@ class CheckContext:
         if self.reuse_store is None:
             return
         reusable = key is not None and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ())
-        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable)
+        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable,
+               unit=self._unit())
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
                      pp: list[str]) -> CommandRun:
         """CHK-B18 to CHK-B20: the command in a clean checkout of `git.base`, reused within one visit."""
+        at, seconds, read_from, moved = self._prepare(cmd, timeout_s)
+        return self._keep_move(self._run_at_base_here(cmd, timeout_s, reuse, min_start_s, pp, at, seconds, read_from),
+                               moved)
+
+    def _run_at_base_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
+                          pp: list[str], at: float, seconds: float, read_from: float | None) -> CommandRun:
+        """The command at the base under the seconds `_prepare` gave it; `at` is the base limit (CLRD-B9)."""
         base = self.git.base if self.git is not None else ""
         left = self.deadline_s
         if self.preview and (left < min_start_s or left <= 0):  # LTG-B1: only for lack of time at the base
@@ -240,12 +325,14 @@ class CheckContext:
             return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
                               extra={"refused": "python path outside the workspace"})
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
-        limit = min(timeout_s, left) if timeout_s else left
+        limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         waited = 0.0
         if self.preview:  # TRN-B16
-            token, spent = self._preview_take(cmd, limit, pp, True, timeout_s, left)
+            token, spent = self._preview_take(cmd, at, pp, True, timeout_s, left)
         else:
-            token, spent, limit, waited = self._take(cmd, limit, timeout_s, pp, True)
+            token, spent, taken, waited = self._take(cmd, at, timeout_s, pp, True)
+            if read_from is None or waited:
+                limit = taken
         if spent is not None:
             return spent
         over = self._other_holds()
@@ -256,6 +343,7 @@ class CheckContext:
         finally:
             self._free(token)
         r.at_base = True
+        self._stamp(r, read_from)
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
         self._added(r)
@@ -263,7 +351,7 @@ class CheckContext:
             if self.reuse_store is not None:
                 store_killed(self.reuse_store,
                              key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True,
-                             meta=self._preview_meta())
+                             meta=self._preview_meta(), unit=self._unit())
         elif r.finished:  # KIL-B22
             self._row(key, cmd, r, True)
         return r
@@ -553,14 +641,15 @@ def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str 
 
 
 def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False,
-           meta: Mapping[str, Any] | None = None) -> None:
+           meta: Mapping[str, Any] | None = None, unit: str | None = None) -> None:
     """Appends one row. The row of a call that asked for no reuse (empty key) or whose exit code is listed is a duration
-    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23)."""
+    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23). `unit` is the gate's unit, None for a
+    command with no gate (CLRD-B6)."""
     if store is None:
         return
     try:
         store.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json()}
+        row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json(), "unit": unit}
         if meta:
             row.update(meta)
         if no_reuse:
@@ -572,9 +661,9 @@ def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
 
 
 def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
-                 meta: Mapping[str, Any] | None = None) -> None:
+                 meta: Mapping[str, Any] | None = None, unit: str | None = None) -> None:
     """KIL-B1: the row of a command killed at its limit, written before the call that ran it returns."""
-    _store(store, key, run, at_base=at_base, meta=meta)
+    _store(store, key, run, at_base=at_base, meta=meta, unit=unit)
 
 
 def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
@@ -591,7 +680,18 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         left_to_gate=bool(doc.get("left_to_gate")),
         recorded_s=float(doc["recorded_s"]) if doc.get("recorded_s") is not None else None,
         turn_spent=bool(doc.get("turn_spent")), waited_s=float(doc.get("waited_s") or 0),
-        overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")))
+        overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")),
+        gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
+        limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None)
+
+
+def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """CLRD-B7: the entries of the commands given more seconds than their gate's limit, in the order they ran, each
+    `{prefix, cwd, at_base, limit_s, gate_limit_s, limit_read_from_s}` with no argument text."""
+    return [{"prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None, "at_base": bool(r.get("at_base")),
+             "limit_s": r.get("limit_s"), "gate_limit_s": r.get("gate_limit_s"),
+             "limit_read_from_s": r.get("limit_read_from_s")}
+            for r in runs if r.get("limit_read_from_s") is not None]
 
 
 def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, timeout_s: float) -> CommandRun | None:
@@ -621,24 +721,27 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
             return None
         if python_path_outside(pp, where):
             return None
+    ctx.gate_limit_s = float(timeout_s)  # CLRD-B1: the seconds are read against the gate's limit, as the check's are
+    seconds, read_from = ctx._given(cmd, timeout_s, None)  # a run alone moves no deadline (CLRD-B4)
     token, spent, _, waited = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
     if spent is not None:
         return spent
     over = ctx._other_holds()
     try:
-        r = run_command(cmd, where, out_path, timeout_s, main=ctx.main_checkout, python_path=pp,
+        r = run_command(cmd, where, out_path, seconds, main=ctx.main_checkout, python_path=pp,
                         summary_pattern=ctx.summary_patterns.get(cmd.prefix))
         r.waited_s, r.overlapped = waited, over or ctx._other_holds()
     finally:
         ctx._free(token)
     if r.exit_code is None and not r.timed_out:
         return None  # it did not start
+    ctx._stamp(r, read_from)
     r.at_base = at_base
     if at_base:
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
     key = base_reuse_key(cmd, ctx.workdir, base, ctx.unit, ctx.visit, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
-    _store(ctx.reuse_store, key, r, at_base=at_base,
+    _store(ctx.reuse_store, key, r, at_base=at_base, unit=ctx._unit(),
            no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
 
@@ -745,6 +848,7 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
     if gate.check is None:
         return CheckResult(result="PASS", evidence=""), []
     ctx.deadline_at = time.monotonic() + gate.check_timeout_s
+    ctx.gate_limit_s = float(gate.check_timeout_s)  # CLRD-B1: the limit the commands' seconds are read against
     fn = gate.check.resolve()
     try:
         try:

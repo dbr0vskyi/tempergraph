@@ -678,7 +678,7 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
                                        _root_or_none(env))
             except SettingsRefused as exc:  # the same refusals `run` gives (CLI-AC2, RST-B9)
                 doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message}
-                                                     for f in exc.findings], warnings=[])
+                                                     for f in exc.findings], warnings=[], command_limits=[])
                 _emit(env, doc)
                 return int(CHECK_EXIT["error"])
             rv = settled.run
@@ -691,7 +691,8 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
                        warnings=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.warnings],
                        authoring_warnings={"counts": counts, "total": sum(counts.values()),
                                            "command": f"tempergraph validate {spec.name}"},
-                       judges=rep.judges, settings_digest=settled.resolved.digest)
+                       judges=rep.judges, settings_digest=settled.resolved.digest,
+                       command_limits=_command_limits(env, settled))  # CLRD-B10
             if rep.refusals:
                 doc["status"] = "error"
             else:  # the refusal `run` gives after validation: a child that needs git
@@ -877,6 +878,16 @@ def _root_or_none(env: Env) -> Path | None:
         return state_root_path(env.cwd)
     except NotInRepository:
         return None
+
+
+def _command_limits(env: Env, settled: Any) -> list[dict[str, Any]]:
+    """CLRD-B10: the reading before a run, from the rows the seconds are read from (`runs/<workflow>` under the state
+    root); an empty list outside a repository. Read-only."""
+    from tempergraph.run import limit_reading
+
+    root = _root_or_none(env)
+    runs_root = root / "runs" / settled.spec.name if root is not None else None
+    return limit_reading.command_limits(runs_root, settled.spec, float(settled.run.get("self_check_defer_share") or 0.8))
 
 
 def _one(env: Env, selector: str) -> tuple[WorkflowSpec, str]:
@@ -1342,6 +1353,7 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
     spec = _spec(env, a.workflow)
     settings = _settings(env, a, mutating=False)
     findings: list[Any] = []
+    command_limits: list[dict[str, Any]] = []  # CLRD-B10: none when the settings were refused
     try:
         if a.thread:
             from tempergraph.durability.checkpoint import thread_values
@@ -1360,6 +1372,7 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
             settled = settle_start(spec, settings, root)
         rows = rst.rows_json(settled.resolved)
         digest = settled.resolved.digest
+        command_limits = _command_limits(env, settled)
     except SettingsRefused as exc:
         findings, rows, digest = exc.findings, [], None
     cap_key = "run.loop_issue_cap"  # ICAP-B18: no row for the key means no cap, said as the word and never a number
@@ -1367,6 +1380,7 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
     if a.key:
         rows = [r for r in rows if fnmatch.fnmatch(r["key"], a.key)]
     _emit(env, {"schema_version": 1, "workflow": spec.name, "settings_digest": digest, "rows": rows,
+                "command_limits": command_limits,
                 **({"loop_issue_cap": "none"} if no_cap else {}),
                 "findings": [{"code": f.code, "message": f.message} for f in findings]})
     return int(ExitCode.USAGE) if findings else 0

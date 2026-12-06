@@ -604,3 +604,29 @@ def test_trn_ac4_command_turn_short_share_is_above_zero_and_at_most_one() -> Non
         assert [f.code for f in findings] == ["setting_value"], findings
     res, findings = go(spec(), {"run.command_turn_short_share": 1})
     assert findings == [] and res.values["run.command_turn_short_share"] == 1
+
+
+def test_clrd_ac3_the_check_timeout_ceiling_defaults_to_two_and_shows_no_row() -> None:  # CLRD-AC3 (CLRD-B3)
+    res, findings = go(spec())
+    assert findings == [] and res.values["run.check_timeout_ceiling"] == 2
+    assert not any(r["key"] == "run.check_timeout_ceiling" for r in rows_json(res))
+
+
+def test_clrd_ac3_the_check_timeout_ceiling_from_a_file_shows_its_layer() -> None:  # CLRD-AC3 (CLRD-B3)
+    files = ConfigFiles(user={"schema_version": 1, "defaults": {"run.check_timeout_ceiling": 1.5}},
+                        user_path=Path("/u/settings.json"))
+    res, findings = go(spec(), files=files)
+    assert findings == [] and res.values["run.check_timeout_ceiling"] == 1.5
+    assert row(res, "run.check_timeout_ceiling")["layer"] == "user:defaults"
+
+
+@pytest.mark.parametrize("bad", [0.5, 5])
+def test_clrd_ac3_the_check_timeout_ceiling_outside_one_to_four_is_refused(bad: float) -> None:  # CLRD-AC3 (CLRD-B3)
+    _, findings = go(spec(), {"run.check_timeout_ceiling": bad})
+    assert [f.code for f in findings] == ["setting_value"], findings
+
+
+@pytest.mark.parametrize("ok", [1, 4])
+def test_clrd_ac3_the_check_timeout_ceiling_bounds_are_accepted(ok: float) -> None:  # CLRD-AC3 (CLRD-B3)
+    res, findings = go(spec(), {"run.check_timeout_ceiling": ok})
+    assert findings == [] and res.values["run.check_timeout_ceiling"] == ok

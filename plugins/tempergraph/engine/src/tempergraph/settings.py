@@ -240,6 +240,8 @@ CATALOG: dict[str, Entry] = {
     "deadline_s": Entry(frozenset({"unit"}), _int(1)),
     # the seconds a gate's check may run, the outcome gate's included (CLIM-B1); seconds only, never what is checked
     "check_timeout_s": Entry(frozenset({"unit"}), _int(1, 14_400), 1800),
+    # the most a command's seconds may pass its gate's limit, as a multiple of it (CLRD-B3); seconds only
+    "check_timeout_ceiling": Entry(RUN, _float(1, 4, open_lo=False), 2),
     "tools.add": Entry(STEP_SIDE, lambda v: _caps(v, read_only=False)),
     "commands.add": Entry(STEP_SIDE | SCRIPT, lambda v: _prefixes(v)),
     "views.add": Entry(frozenset({"judge"}), lambda v: _caps(v, read_only=True)),

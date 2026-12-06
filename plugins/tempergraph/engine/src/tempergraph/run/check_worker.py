@@ -48,6 +48,8 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "reuse_store": str(ctx.reuse_store) if ctx.reuse_store else None,
             "defer_share": ctx.defer_share,
             "short_share": ctx.short_share,
+            "ceiling": ctx.ceiling,  # CLRD-B3
+            "runs_root": str(ctx.runs_root) if ctx.runs_root else None,  # CLRD-B2
             "turn_wait_s": ctx.turn_wait_s,  # TRN-B6: the wait's bound, and where the turn lives (TRN-B1)
             "turn_thread": ctx.turn_thread,
             "turn_lock": str(ctx.turn_lock) if ctx.turn_lock else None,
@@ -83,6 +85,8 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         out_dir=Path(c["out_dir"]) if c.get("out_dir") else None,
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,
         defer_share=float(c.get("defer_share") or 0.8), short_share=float(c.get("short_share") or 0.25),
+        ceiling=float(c.get("ceiling") or 2.0),
+        runs_root=Path(c["runs_root"]) if c.get("runs_root") else None,  # CLRD-B2
         turn_wait_s=float(c.get("turn_wait_s") or 3600.0), turn_thread=str(c.get("turn_thread") or ""),
         turn_lock=Path(c["turn_lock"]) if c.get("turn_lock") else None,
         turn_home=Path(c["turn_home"]) if c.get("turn_home") else None, turn_token=str(c.get("turn_token") or ""),
@@ -129,6 +133,12 @@ def main() -> int:
             out.flush()
 
         ctx.turn_record = say
+
+        def move(rec: dict[str, Any]) -> None:  # CLRD-B4: one line for each move of the check's limit
+            out.write(json.dumps({"limit_move": rec}, default=str) + "\n")
+            out.flush()
+
+        ctx.limit_record = move
         res, notes = checkmod.run_check(gate, ctx)
         payload = {"result": checkmod.to_json(res), "notes": notes}
     except Exception as exc:  # noqa: BLE001 - the worker itself failed; the engine reads it as environmental
@@ -181,8 +191,13 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
     waited = [0.0, 0.0]  # seconds of the waits that ended, and the instant the open wait began (0: none)
     seq = [0]  # the seq of the open wait's `waiting` record
     begun: list[dict[str, Any]] = []  # the open wait's `waiting` record
+    moved = [0.0]  # CLRD-B4: the seconds the worker's check limit moved by, net of the moves taken back
 
     def keep(line: bytes) -> list[Any]:
+        if line.startswith(b'{"limit_move"'):
+            with contextlib.suppress(ValueError, KeyError, TypeError):
+                moved[0] += float(dict(json.loads(line)["limit_move"])["extra_s"])
+            return []
         if line.startswith(b'{"turn_wait"'):
             try:
                 rec = dict(json.loads(line)["turn_wait"])
@@ -205,11 +220,12 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
         got.append(line)
         return []
 
-    def extra() -> float:  # TRN-B5: a wait is left out of the worker's wall-clock limit, the open one included
-        return waited[0] + (time.monotonic() - waited[1] if waited[1] else 0.0)
+    def extra() -> float:  # TRN-B5: a wait is left out of the worker's wall-clock limit, the open one included;
+        # CLRD-B4: so are the seconds the check's limit moved by, for every run of a worker
+        return waited[0] + (time.monotonic() - waited[1] if waited[1] else 0.0) + moved[0]
 
     try:
-        raw = launch(spec, keep, EventSink()) if on_turn is None else launch(spec, keep, EventSink(), extra_s=extra)
+        raw = launch(spec, keep, EventSink(), extra_s=extra)
     finally:
         if on_turn is not None and waited[1] and begun:  # TRN-B24, TRN-B15: a wait cut short by the worker's end is closed here
             with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
