@@ -1,7 +1,7 @@
 ---
 task: q7b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/unread-subjects.spec.md, plugins/temperspec-tgraph/docs/specs/parallel-reading.spec.md, plugins/temperspec-tgraph/docs/specs/pull-request-description.spec.md, plugins/temperspec-tgraph/docs/specs/discovery.spec.md, plugins/temperspec-tgraph/docs/specs/setup.spec.md]
 ---
 

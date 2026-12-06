@@ -1,0 +1,18 @@
+# Code report: q7b
+
+## Verification
+
+- `cd plugins/temperspec-tgraph && python -m pytest tests`: the phases ran only the test files their rows name. Phase 1: `tests/test_parallel_reading.py` ran in full, exit 0. Phase 2: `tests/test_unread_subjects.py` passed (22 tests); `tests/test_parallel_reading.py` had 4 failures on its first full run, all fixed, and the unread-related tests passed on the re-run. Phase 3: each new test passed alone; the full run of `tests/test_temperspec.py` and `tests/test_parallel_reading.py` was stopped at the background time limit, so the rest of `test_parallel_reading.py` was not seen in that run; `test_temperspec.py` failed only `test_the_copy_of_the_rules_installed_beside_the_package_is_the_same` (see Deviations). Phase 4: `tests/test_unread_subjects.py` and `tests/test_conversation.py` gave 113 passed and 1 failed (the stale fixture directory, then still present; the workflow removes it after the session). The one run of the whole command is the gate's, through the check preview.
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_workflow_packages.py`: not run by a phase; run once through the check preview.
+- `ruff check plugins/temperspec-tgraph/workflow plugins/temperspec-tgraph/tests`: ruff was clean in phase 2; run once through the check preview.
+
+## Deviations
+
+- Q1 (open question of the hand-off, planned under its default a): the engine gives no unit the verdict of a map item (research note `how-a-later-unit-reads-how-a-map-item-ended.rsrch.md`), so the package cannot tell a findings line the judge rejected from an accepted one. The clause of PRL-B19 and PRL-AC21 for a subject let through while its session left a findings line is built by no row. It is a stated need for the owner: the engine would have to give a unit which items of a map were let through. The test of row 1.3 proves the clauses a package can drive and says in its comment which clause waits.
+- Row 2.1 (phase 2): the plan says a brief with no unread subject holds no `unread subjects` text. The criteria injected into the brief name `Unread subjects`, so the tests look for the instruction line (`under unread subjects of`) and not for the whole prompt.
+- Row 2.6 (phase 2): the unread line says "led by that id", not "led by G2", because the existing test `second.count("src") == 1` forbids a second mention of the id.
+- `.claude/rules/temperspec/` and `docs/templates/` still hold the old copy of `task-notes.rule.md`, because row 2.11 edited `plugins/temperspec-tgraph/rules/task-notes.rule.md` and the session may not run `install_rules.py`. `test_the_copy_of_the_rules_installed_beside_the_package_is_the_same` in `tests/test_temperspec.py` fails until the regeneration `temperspec-rules-copy` (`python plugins/temperspec-tgraph/skills/setup/install_rules.py --update`) runs; the workflow or a person runs it.
+- Phase 2, step 7: the phase did not search the other specs for behaviours made false. Phase 3 found none false among the specs it touched; phase 4 changed no spec and found none false.
+- Phase 3: the tests of row 3.1 and 3.2 were written before `summary.py`, but the new tests were not run to watch them fail first. A `handoff` option was added to the `Stand` harness and a `_committed` helper (`git show` of the run's branch) in `tests/test_parallel_reading.py`, because the run writes the hand-off on its own branch.
+- Row 4.5 (removal): marked; the workflow removes the file after the session. At the join the directory `evals/checks/list_components` no longer holds a file.
+- Every row of the plan was already marked by the phases; this visit built no row and marked none. It set the plan's `status` to `completed` and wrote this report.
