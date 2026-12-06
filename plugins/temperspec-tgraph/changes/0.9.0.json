@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "version": "0.9.0",
+  "entries": [
+    {
+      "id": "E0.9.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the plan and expand checks read fewer lines of the section, two briefs and one rule file say the form, and two criterion texts change; no setting, declaration or stored document of a run changes, and a plan that lists each document as an item that begins with its path is read as before"
+      },
+      "proof": [
+        "PDL-AC1",
+        "PDL-AC2",
+        "PDL-AC3",
+        "PDL-AC4",
+        "PDL-AC5"
+      ],
+      "note": "The plan check of a simple plan (`ts-plan-links`) and the expand check (`ts-exp-links`) took the first path in a code span from every line of the section Docs to update, so a correct plan that said in a sentence that a file is not updated failed for that file (thread m2: \"None.\" followed by a sentence naming generated files, 2 fires and 1 pause). They now read a list item that begins with a path, in a code span or as a bare `.md` file name, and no other line: a sentence, a paragraph, a table row or an item that begins with other words lists no document, and `None` in any case, with or without a reason or a sentence, lists none. A listed document with no `docs` row still fails, now with a finding that names the path and says the document would be left as it was although the change makes it false, and its fix says to give it a `docs` row or take the item out. The plan rule, the plan brief and the expand brief state this form and the one way to say that no document is updated. A plan that lists a document by a sentence or a table row is no longer asked for a `docs` row for it (PDL-B1 to PDL-B5)."
+    }
+  ]
+}
