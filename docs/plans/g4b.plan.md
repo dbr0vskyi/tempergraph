@@ -1,7 +1,7 @@
 ---
 task: g4b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/command-limit-from-recorded-durations.spec.md, plugins/tempergraph/docs/specs/check-time-limit.spec.md, plugins/tempergraph/docs/specs/killed-commands.spec.md, plugins/tempergraph/docs/specs/commands-left-to-the-gate.spec.md, plugins/tempergraph/docs/specs/command-turns.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md, plugins/tempergraph/docs/specs/run-settings-and-overrides.spec.md]
 ---
 
