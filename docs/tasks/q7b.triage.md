@@ -36,7 +36,7 @@
 
 - U1 terms: which documents are "the run's hand-off and report" that must name each unread subject (the writing step's hand-off, the code report, the summary, the pull request description)? Shapes which behaviours are written and which spec owns the line. Route: code
 - U2 existing behaviour: can a script unit tell that the reading judge rejected the last attempt's finding (verdict of the item) without an engine change? Shapes whether criterion 4 is "withhold" or "mark", and whether an engine need must be stated workflow-neutrally. Route: code
-- U3 goal: criterion 4 offers withholding or marking; the task's proposed design prefers withholding but is not binding. Shapes which behaviour is written. Route: docs (the specs and the proposed design decide; discovery states the choice and why)
+- U3 goal: criterion 4 offers withholding or marking; the task's proposed design prefers withholding but is not binding. Shapes which behaviour is written; the specs and the proposed design decide, and discovery states the choice and why. Route: docs
 - U4 actors: how does the result say "a person's or an agent's answer let it through" (the pause record's caller, or a fixed sentence)? Shapes the wording and data of criterion 2. Route: code
 - U5 limits: what makes a subject "named" and a place or reason "given" for a check two readers measure the same (match by id, by sanitised name, a reason of at least some words)? Shapes the check's behaviour. Route: docs
 - U6 life cycle: after a return to discovery (PRL-B3) or a resume, is the unread list still carried to the writing brief, the check and the result? Shapes PRL-B3 and PRL-B17. Route: code
