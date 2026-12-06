@@ -361,7 +361,8 @@ def test_kil_ac5_the_pause_names_each_killed_command_in_check_order(repo: Path) 
     assert entries[0]["last_finished_s"] is None
     assert entries[1]["last_finished_s"] is not None and entries[1]["last_finished_s"] >= 1.5
     assert "30" not in json.dumps(entries)  # no argument text
-    assert set(entries[0]) == {"prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s"}
+    assert set(entries[0]) == {"prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s", "output_path",
+                               "waited_s", "overlapped", "reported_failure"}
     (rec,) = [r for r in records(repo) if r["kind"] == "pause"]
     assert rec["command_killed"] == entries
 

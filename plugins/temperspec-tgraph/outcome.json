@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 36,
+  "revision": 37,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -25,6 +25,7 @@
     }
   ],
   "check": "tgwf_temperspec.checks:outcome_check",
+  "check_timeout_s": 3600,
   "judge": {
     "model": "medium",
     "stance": "The task's acceptance criteria and the files on the run's branch are the truth; everything a step said is a claim to verify. Judge meaning, not wording. Behind every MET, quote the line you relied on, with its path and line number. Grade a criterion PARTIAL, not MET, when its only evidence is lines a search printed. When you searched and then read the file around the line, quote the line from the file you read. A criterion the gate's check verified is graded from the check's finding: quote that finding from the evidence as the line behind its MET, and never grade it UNVERIFIABLE because you cannot run the check yourself. For each criterion you grade PARTIAL or UNMET, state in its evidence the place of the defect and the fix, in one line. Open with the read tool the file a row or a criterion names before you grade it. Lines a search printed are not a reading of that file. When a grade fails only because you did not open a place you could open, set unread true and give the path and lines to open as its fix."
@@ -2401,6 +2402,12 @@
       "origin": "authored",
       "at": "2026-12-05T12:00:00.000Z",
       "note": "issue 445: a decision record never overrides another in part: a new record stands beside an accepted one with a pointer line in each direction or replaces it whole and restates what still holds, and a record replaces only the record its Context names after `replaces` or `supersedes`; the discovery check fails a run that wrote a replacing record while a spec still names the replaced one (ts-dis-adrspecs) and reports two records that name each other with no pointer line back (ts-dis-adrpair) and a record it cannot read (ts-dis-adrunread) as leads; ts-dis-adrpointer takes a pointer line under a pointer line (specs architectural-behaviours, discovery)"
+    },
+    {
+      "revision": 37,
+      "origin": "authored",
+      "at": "2026-12-05T15:00:00.000Z",
+      "note": "the check of the outcome gate has 3600 s, as the check of the code gate has: the engine suite takes about 1840 s alone and the fixed 1800 s ended it at 97 percent (operator's decision at landing of g4a, open to the owner's correction); no criterion changes"
     }
   ]
 }

@@ -456,8 +456,9 @@ class _Validator:
         for label, n in (("retry_budget", g.retry_budget), ("loop_budget", g.loop_budget)):
             if not isinstance(n, int) or n < 0:
                 self.err("budget-invalid", name, f"`{label}` must be an integer ≥ 0")
-        if not isinstance(g.check_timeout_s, int) or g.check_timeout_s <= 0:
-            self.err("timeout-invalid", name, "`check_timeout_s` must be a positive integer")
+        if (not isinstance(g.check_timeout_s, int) or isinstance(g.check_timeout_s, bool)
+                or not 1 <= g.check_timeout_s <= 14_400):
+            self.err("timeout-invalid", name, "`check_timeout_s` must be a whole number of seconds from 1 to 14400")
         if g.check is not None:
             self._callable(name, g.check, "check")
         self._may_skip(name, g)
@@ -835,6 +836,7 @@ class _Validator:
         self._produces(name, st.produces)
         self._judge(name, u, executor)
         self._template(name, st.prompt)
+        self._answers_key(name, st.prompt, g.judge)
         for sc in st.before + st.after:
             self._script(name, sc, hybrid="before" if sc in st.before else "after")
         if g.approval is False and any(sc.side_effects == "external" for sc in st.after):
@@ -972,6 +974,27 @@ class _Validator:
                     self.warn("template-key-not-on-every-path", unit, f"field {{{f}}} is not produced on every path")
                 continue
             self.err("template-unknown-field", unit, f"field {{{f}}} is neither an engine key, an input nor an earlier artifact")
+
+    def _answers_key(self, unit: str, prompt: object, judge: Any) -> None:
+        """ASK-B18: `answers` in a prompt or a judge reference gives the answers of exactly one earlier ask."""
+        takes = bool(judge is not None and "answers" in judge.references)
+        if not takes:
+            try:
+                takes = "answers" in fields(load_text(self.spec, prompt))  # type: ignore[arg-type]
+            except (TextUnreadable, TemplateError):
+                return  # `_template` reports it
+        if not takes or unit not in self.spec.order:
+            return
+        earlier = [self.spec.units[n] for n in self.spec.order[: self.spec.order.index(unit)]]
+        owners = [u for u in earlier if "answers" in _produced(u)]
+        asked = [u.ask for u in earlier if u.kind == "ask" and u.ask is not None]
+        if len(owners) > 1:
+            self.err("ask-answers-ambiguous", unit, "`answers` is the output of more than one earlier unit; "
+                     "it must give the answers of one ask")
+        elif "answers" in input_names(self.spec) or any(
+                q.name == "answers" for a in asked for q in (a.questions or ())):
+            self.err("ask-answers-ambiguous", unit, "`answers` is also a declared input or a question of an earlier "
+                     "ask, so it does not give one ask's answers")
 
     def _earlier_keys(self, unit: str) -> dict[str, set[str]]:
         """Artifact keys produced before ``unit``: on any path, and on every path from the start."""

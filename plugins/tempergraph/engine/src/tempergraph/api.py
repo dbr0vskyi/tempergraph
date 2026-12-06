@@ -425,4 +425,16 @@ def Workflow(*, order: Iterable[str], units: Mapping[str, UnitSpec], **fields: A
     for key in ("finalizer_outcomes", "allow_commands"):
         if key in fields:
             fields[key] = tuple(fields[key])
+    if "command_summary_patterns" in fields:
+        patterns: dict[str, str] = {}
+        for prefix, pattern in dict(fields["command_summary_patterns"] or {}).items():
+            if not isinstance(prefix, str) or not isinstance(pattern, str):
+                raise ValueError(f"Workflow(command_summary_patterns=...): {prefix!r} and its pattern must be strings")
+            try:
+                re.compile(pattern)
+            except re.error as exc:
+                raise ValueError(f"Workflow(command_summary_patterns=...): the pattern of {prefix!r} does not "
+                                 f"compile: {exc}") from exc
+            patterns[prefix] = pattern
+        fields["command_summary_patterns"] = patterns
     return WorkflowSpec(name="", order=tuple(order), units=dict(units), **fields)

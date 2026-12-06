@@ -9,6 +9,7 @@ Every workflow states what a good outcome of one run is, and everything that gra
 - `blueprint-and-scaffold.spec.md`: blueprint, scaffold and authoring checks
 - `caller-provenance.spec.md`: decider (PRV-B14)
 - `check-contract-and-command-runs.spec.md`: check failures (CHK-B15)
+- `check-time-limit.spec.md`: the outcome gate's check limit (CLIM-B4)
 - `compiler-and-flow.spec.md`: order and routes (CMP-B10)
 - `contracts.spec.md`: workflow fields (CON-B4)
 - `eval-suites.spec.md`: check cases (EVS-B9); judge-graded rates carry the judge's error (EVS-B15)
@@ -74,7 +75,7 @@ WHEN measures span runs graded at different revisions THE engine SHALL report pe
 
 ### OUT-B8 The outcome file
 
-WHEN `read_outcome(package_path) -> OutcomeSpec | list[Finding]` reads `outcome.json`, model-free THE engine SHALL read `schema_version` (`1`); `revision` (an integer of at least 1, growing by one with every change); `statement` (1 to 3 sentences, observable, no request literal); `deliverables` (`{key, kind, where}`: artifact keys of final state and where they land, [CON-B4](contracts.spec.md)); `final` (at least one `OutcomeCriterion`); `intermediate` (unit to `{statement, criteria}`, one per model step and per script unit with a gate); optional `judge` (`{stance, brief_file?, references[], executor?, model?}`); optional `check` (a callable ref `(ctx: CheckContext) -> CheckResult` over final state, [PKG-B20](workflow-package.spec.md)); `assumptions` (what authoring assumed and the person did not settle, [AUT-B22](workflow-authoring.spec.md)); and `revisions` (`OutcomeRevision` list, newest last); and offer `gate_criteria(outcome, unit) -> list[Criterion]`, `check_against(outcome, spec) -> list[Finding]` and `outcome_record(state, outcome) -> OutcomeRecord`.
+WHEN `read_outcome(package_path) -> OutcomeSpec | list[Finding]` reads `outcome.json`, model-free THE engine SHALL read `schema_version` (`1`); `revision` (an integer of at least 1, growing by one with every change); `statement` (1 to 3 sentences, observable, no request literal); `deliverables` (`{key, kind, where}`: artifact keys of final state and where they land, [CON-B4](contracts.spec.md)); `final` (at least one `OutcomeCriterion`); `intermediate` (unit to `{statement, criteria}`, one per model step and per script unit with a gate); optional `judge` (`{stance, brief_file?, references[], executor?, model?}`); optional `check` (a callable ref `(ctx: CheckContext) -> CheckResult` over final state, [PKG-B20](workflow-package.spec.md)); optional `check_timeout_s` (an integer from 1 to 14,400: the time limit of the outcome gate's check, [CLIM-B4](check-time-limit.spec.md)); `assumptions` (what authoring assumed and the person did not settle, [AUT-B22](workflow-authoring.spec.md)); and `revisions` (`OutcomeRevision` list, newest last); and offer `gate_criteria(outcome, unit) -> list[Criterion]`, `check_against(outcome, spec) -> list[Finding]` and `outcome_record(state, outcome) -> OutcomeRecord`.
 
 - GIVEN an `outcome.json` with no final criterion WHEN it is read THEN it is `outcome-missing`
 

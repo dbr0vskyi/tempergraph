@@ -105,7 +105,7 @@ Edit only the behaviours and criteria the task changes, in place, and the `Depen
 
 ## The overview spec
 
-Every repository has one overview spec, `docs/specs/overview.spec.md`, in this same structure. Its Purpose says what the system is and names every component spec by its path. Its behaviours are the ones that belong to the system as a whole and to no single component. A new component spec is added to the overview's Purpose in the change that creates it; that edit is not collateral.
+Every repository has one overview spec, `docs/specs/overview.spec.md`, in this same structure. Its Purpose says what the system is and names every component spec by its path, or links the `README.md` of the same folder that names each of them once by its path, when the list would not leave the overview room to grow. Its behaviours are the ones that belong to the system as a whole and to no single component. A new component spec is added to the overview's Purpose in the change that creates it; that edit is not collateral.
 
 ## Specs in an earlier layout
 

@@ -22,7 +22,7 @@ State on 2026-12-05, night, later: six questions are added, Q40 to Q45 (section 
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q46.
+- Ids are stable: a removed id is not reused. The next free id is Q52.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -122,6 +122,72 @@ Meanwhile: a.
 - c. Keep both `proposed`; requests stop calling them accepted.
 
 Meanwhile: requests keep treating both as accepted; no file is edited.
+
+### Q46. Are the cost decision points and the ceiling right? (D45, 2026-12-05)
+
+The operator's rule on cost (hand-over, "Rules added 2026-12-05, cost"): a decision point of 20 USD for a light request, 40 USD for a standard one, 80 USD for a large one; past it a run continues only while it converges; a hard ceiling of 100 USD at which the operator stops the run. Your words were "I think we should increase cost cup to 80-100 usd as some tasks are really bigger, evaluate if it will help, apply your recommendations based on analysis"; the evaluation is in "Decided 2026-12-05, the cost ceiling (D45)".
+
+- a. Keep the three numbers as written (20 / 40 / 80, ceiling 100).
+- b. Other numbers: give them.
+
+Meanwhile: the rule is in force as written.
+
+### Q47. Are the operator's decisions at the landing of `g4a` right?
+
+Taken by the operator, not asked before: (1) the list that names every spec moved from `overview.spec.md` to `plugins/tempergraph/docs/specs/README.md` and was not compressed in place, which departs from the decision of 2026-12-02 recorded in the request `s1-overview-index` (that request is superseded unless you say otherwise); (2) the wording added to the package's spec rule that allows it; (3) the limit of 3600 s for the outcome gate (`outcome.check_timeout_s`, as for `code.check_timeout_s`).
+
+- a. Confirm all three.
+- b. Undo one or more: name them.
+
+Meanwhile: all three stand.
+
+### Q48. Is the stage pull request #385 prepared for merging now?
+
+Preparing it means: the release date of 0.11.0 set, the queue folder removed from trunk, closing keywords for the issues the landings finish. The merge itself stays yours (the permission system refuses it from an agent). The next merge into `main` creates the tag and the release for engine 0.11.0 and starts the PyPI publish, which waits in the environment `pypi`.
+
+- a. Yes, prepare it now.
+- b. Wait: say until when or for what.
+
+Meanwhile: not prepared; runs go on.
+
+### Q49. Should `l1` (the typed fields of a loop report) go ahead of `g4b` as well? (D46, 2026-12-05)
+
+You called loop reporting one of the most important features. The order written: `l1` (#473) follows the live requests and `g4b` (#450, part 2) in slot 2 and goes ahead of `q8`, `j1b`, `j1c`, `m7` and the leftovers; `l2` to `l5` follow, interleaved with `j1b` and `m7`. `g4b` makes the gate's limit follow what a command is known to take; it shares no file with `l1`, so the two could also run side by side if a slot is free.
+
+- a. Keep the order as written.
+- b. `l1` goes ahead of `g4b`.
+- c. Another order: give it.
+
+Meanwhile: a.
+
+### Q50. Is level 2 of the disclosure levels wanted: a person confirms an excerpt before richer content leaves the machine? (D46, `l5`, #477)
+
+The three levels: the typed body (always, no consent wall, as decided on 2026-12-03); a fuller local report printed by one read-only command on the reporter's machine (level 1); richer content (the local text a maintainer would ask for) that leaves the machine only after a person there has been shown the exact excerpt and has confirmed it (level 2).
+
+- a. Level 2 is wanted: `l5` builds the command and the confirmed excerpt.
+- b. Not wanted: the typed body and the local command are enough; `l5` builds criteria 1, 2 and 5 only and the maintainer asks the reporter for text by hand.
+- c. Later: first read the next 10 reports built by `l1` to `l4`, then ask again.
+
+Meanwhile: c (`l5` is last in the order; it builds the command and the typed default first).
+
+### Q51. Which rule decides when a command waits for the machine's turn? (D47, #437, run `g2`)
+
+The run of `g2` built "every command takes the turn unless its records show it short; a command with no record waits at its first start" (your D40 allowed a first start to wait). The landing review found that a command which leaves no record (the package's `git` and `gh` calls and every script command) then waits at every start, up to 3,600 s behind another run's suite, and a spent wait pauses the run `machine_busy`. The operator decided, under your mandate, not to land the branch as built and to continue it as `g2b`: a command waits only when its records show it long or the repository declares it long (for example a mark on a prefix in `tempergraph.commands.json`, which this repository would put on its test suites); a command with no record and no declaration starts at once; every finished command leaves a duration record.
+
+- a. This (the operator's choice). Trade-off: bookkeeping and quick checks never queue; a long command that nobody declared and the engine has never timed starts beside another run's suite once, and is protected afterwards.
+- b. The review's option (c): land the branch as built. Trade-off: every first start is protected, but a `git status` can wait an hour and pause a run, and the preview cannot read git while another run holds the turn.
+- c. Declare the SHORT commands instead of the long ones (the review's option b). Trade-off: nothing long goes unprotected, but every repository must list its quick commands and a missed one waits up to an hour.
+
+Meanwhile: a (`g2b` is queued at the front of slot 2).
+
+### Q52. What happens after `proceed` past a reading item with no accepted finding? (D48, #391, run `q7`)
+
+After `proceed` past a reading item with no accepted finding, I adjusted the task so the run names the unread subject in its result and a check fails if the writing step does not account for it (D48); a finding the reading gate rejected is withheld or marked, never passed as an ordinary one. The branch of `q7` is not landed as built and is continued as `q7b`.
+
+- a. This (the operator's choice, recommended: keep). Trade-off: a run cannot report success without saying a subject was never read; one more small run (the earlier 18.26 USD counts).
+- b. Land `q7` as built and treat the gap as a follow-up issue. Trade-off: no new run now, but until it is fixed a run can proceed past an unread subject and report success without saying so.
+
+Meanwhile: a (`q7b` is queued).
 
 ### Notes for the owner (no answer needed)
 

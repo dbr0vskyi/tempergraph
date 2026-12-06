@@ -357,3 +357,9 @@ def test_the_decision_record_agrees_with_the_serving_and_the_spec_states_each_ju
     assert d1["subject"] == "ts-spec-sync"
     assert "step that owns the specs" in d1["choice"], d1["choice"]
     assert "ts-plan-spec" in d1["consequence"], d1["consequence"]
+
+
+def test_the_outcome_gate_check_has_the_limit_of_the_code_gate() -> None:
+    # operator's decision at landing of g4a: the check of the outcome gate has 3600 s, as the code gate's check has
+    outcome = json.loads((ROOT / "outcome.json").read_text())
+    assert outcome["check_timeout_s"] == 3600 == SPEC.units["code"].gate.check_timeout_s

@@ -1,0 +1,21 @@
+# Code report: ss1
+
+## Verification
+
+- Phase 1 (`python -m pytest site/tests/test_run_stats.py`): passed, 23 tests (rows 1.1, 1.2).
+- Phase 2 (same file): passed, 40 tests (rows 2.1, 2.2).
+- Phase 3 (same file, with `test_ac5_committed_file_names_its_source_and_its_document` deselected): passed, 48 tests (rows 3.1, 3.2, 3.3). That test needed the committed `site/data/run-stats.json` of row 3.4, which the operator has since written and committed.
+- `python -m pytest site/tests/test_run_stats.py`, `ruff check site/tools/run_stats.py site/tests/test_run_stats.py` and `mypy site/tools/run_stats.py`: run once through the check preview after the last edit. The gate runs them itself.
+
+The field mapping the plan asks for in row 1.1 comes from a sample of `accumulated/runs.jsonl` on `origin/dbr0vskyi/stats` (269 rows, read with read-only git). Every fact of PRR-B2 is there: `machine`, `thread_id`, `segment`, `engine_version`, `workflow_version`, `ended_at`, `exit_code`, `reason`, `answered{caller_kind,cause,decision,unit}`, `budgets[{unit,counter,used}]`, `by_unit`, `estimated_cost_usd`, `reported_cost_usd` and `wall_s`. So the plan's stop condition (a missing fact) did not occur. The table is at the top of `site/tools/run_stats.py` and in `site/tools/run-stats-counting-rules.md`.
+
+## Deviations
+
+- Row 3.4 was carried out by the operator, not by this session, because the session's shell cannot run the script. The operator copied the 269 rows of `accumulated/runs.jsonl` at stats-branch commit `1c2ea043d665818144014d2420ef3f7eba8910b3` to a folder outside the repository and ran `python site/tools/run_stats.py <rows file> --commit 1c2ea043d665818144014d2420ef3f7eba8910b3 --out site/data/run-stats.json` from the repository root. They report exit 0 with no refusal, the same bytes on a second run, and the file committed on this branch (16367fb1). Nothing was written by hand. This session did not regenerate or edit the file; it marked row 3.4 and set the plan to `completed` on the operator's word, and the gate's run of the AC 5 test checks the file.
+- After row 3.4, the first check preview found three things, all fixed in rows' own files: the RSA criterion ids were only in test names (now each RSA-AC test has a comment with its literal id and its task criterion); `mypy` reported 4 errors in `site/tools/run_stats.py` (the budget step and kind came from `dict.get` as `Any | None` and were used as dict keys; they are now `str(...)` values); and `ruff` found the shebang line of the script (file not executable) and `timezone.utc` (now `datetime.UTC`) in the script, and unused `noqa: E402` directives and two `subprocess.run` calls without `check=` in the test file. No behaviour changed.
+- Row 1.1, PRR-AC2: the plan asks that "the same bytes" are shown in phase 1. Phase 1 shows it on the rows read (the segments are equal and the marker is in none of them); the bytes of the written file are shown in phase 3 (`test_prr_ac2_marker_in_an_unread_field_gives_the_same_bytes`), because the file is written by phase 3's code.
+- The script's `main` in phase 1 called `build` and `write_output` before they existed (phase 1 tests ran only the refusal paths); they were added in phases 2 and 3.
+- Facts the plan left to the sample, settled as follows. The step a counter belongs to is `budgets[].unit`; a kind of counter is `budgets[].counter` (its `cause` is not read). Steps reached are the keys of `by_unit` and the units of `budgets`. A row that gives one step and one kind twice takes the larger value. A row without `by_unit` or `budgets` reaches no step (the real rows leave them out when nothing ran). The exit reason is the row's `reason`, read only for exit code 4. The key of each cost and `wall_s` must be present (null is unmeasured).
+- Not done, outside the plan's rows and left to a person as the plan says: the line in `.claude/rules/site.md`, the index row in `plugins/tempergraph/docs/adr/README.md`, a CI job for `site/tests`, and the comparison with the prototype.
+
+Specs read for step 7: none beyond the two specs in the plan. The script is new, outside the engine, and no engine source, test or spec changed, so no spec outside the plan's front matter is made false.

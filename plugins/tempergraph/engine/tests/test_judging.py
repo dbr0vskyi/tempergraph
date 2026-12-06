@@ -134,9 +134,28 @@ def test_ssn_ac6_the_last_fenced_block_is_the_judgement_and_the_verdict_is_the_e
     assert o.verdict is Verdict.RETRY
 
 
-def test_gap_and_unverifiable_escalate() -> None:
-    assert outcome([row(1, "MET"), row(2, "MET")], gap=True).verdict is Verdict.ESCALATE
+def test_jdg_ac17_the_gap_flag_decides_no_verdict_and_unverifiable_escalates() -> None:  # JDG-AC17, AC 1, AC 2, AC 3
+    o = outcome([row(1, "MET"), row(2, "MET")], gap=True)
+    assert o.verdict is Verdict.PROCEED and o.gap is True
+    o = outcome([row(1, "PARTIAL", fix="write it"), row(2, "MET")], gap=True)
+    assert o.verdict is Verdict.RETRY and o.reason == "blockers"
     assert outcome([row(1, "UNVERIFIABLE")]).reason == "unresolved_gap"
+    o = outcome([row(1, "UNVERIFIABLE")], gap=True)
+    assert o.verdict is Verdict.ESCALATE and o.reason == "unresolved_gap" and o.gap is True
+
+
+def test_jdg_ac19_the_answer_format_says_what_the_gap_flag_is_for() -> None:  # JDG-AC19, AC 3
+    from tempergraph.run.judging import reask_prompt, reread_prompt
+
+    j = parse_judgement(block([row(1, "PARTIAL", unread=True), row(2, "MET")], summary="s"), GATE)
+    prompts = [render_judge(JudgeInputs(gate=GATE, stance="", brief="", request="r")),
+               reask_prompt("first answer", GATE),
+               reread_prompt(render_judge(JudgeInputs(gate=GATE, stance="", brief="", request="r")), j, [1], GATE)]
+    for text in prompts:
+        assert "grade it UNVERIFIABLE" in text or "UNVERIFIABLE a criterion" in text
+        assert "say in `summary` what was out of reach" in text
+        assert "`gap` decides no verdict" in text
+        assert '"gap": false' in text
 
 
 def test_defect_in_goes_back_to_the_earliest() -> None:

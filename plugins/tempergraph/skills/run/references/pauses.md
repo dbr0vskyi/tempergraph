@@ -10,17 +10,24 @@ Read the JSON the run printed (`payload`). Show, in this order:
    - a usage-limit pause (reason `usage_limit`): the account's limit ended a session and nothing was spent or
      judged; say the reset instant from `payload.usage_limit_resets_at` (null when none was reported);
    - a command-killed pause (reason `command_killed`): a command of the gate's check passed its time limit and was
-     killed; show each entry of `payload.command_killed` and say that nothing was judged;
+     killed; show each entry of `payload.command_killed` with its `waited_s` (seconds waited), `overlapped`
+     (another run held the turn), `reported_failure` (its output already showed a failure) and `output_path`, and
+     say how they tell the commands apart: too slow now (ran alone, last finished run close to the limit),
+     overlapped (another run's command held the turn) or hung (alone, far past its last run or none, or it
+     reported a failure); say that nothing was judged;
    - a machine-busy pause (reason `machine_busy`): a long command waited for another run's command on the machine
      past `command_turn_wait_s` and was not started; show each entry of `payload.turn_spent` and say that nothing
      was judged;
+   - an answers-undelivered pause (reason `answers_undelivered`): the answers of an ask unit could not be read, no
+     session started and nothing was judged; show the blocker's problem word (`missing`, `unreadable` or
+     `malformed`) and the ask unit it names;
    - a `BLOCKED` line: only a person can provide what the step asks for.
 2. **The blockers**, one line each, with the criterion they fail, as the payload gives them.
 3. **Where the output is**: the workspace path and the artifact keys.
 4. **The decisions** the payload lists in `payload.decisions`, and only those:
    - `proceed`: accept the output and go on;
    - `retry`: run the step again, optionally with `--feedback '…'` from the person; at a `command_killed` pause it runs the killed commands alone
-     and starts no step, at a `machine_busy` pause it runs the listed commands and starts no step, and a `retry` refused with exit 2 means the cap `command_killed_retries` is spent;
+     and starts no step, at a `machine_busy` pause it runs the listed commands and starts no step, and a `retry` refused with exit 2 means the cap `command_killed_retries` is spent; at an `answers_undelivered` pause it reads the answers file again and starts no session when the file is still unreadable;
    - `back:<unit>`: send the run back to an earlier unit;
    - `stop`: end the run.
 

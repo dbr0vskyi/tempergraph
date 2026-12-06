@@ -16,6 +16,7 @@ from tempergraph.store.layout import home_path, run_dir, state_root_path
 
 from .conftest import hash_tree
 from .test_cli import cli
+from .test_judge_reread import block, drive
 from .test_run import DRAFT, REVIEW, go, judge, verdict_block
 
 
@@ -90,6 +91,104 @@ def test_gate_escape_and_timeouts(repo: Path) -> None:  # OBS-B15, OBS-B6
     doc = rep.report(root, None)
     assert [c["escapes"] for c in doc["criteria"] if c["criterion"] == "tests"] == [1]
     assert [t["class"] for t in doc["timeouts"]] == ["hung", "stalled"]
+
+
+def _flag_thread(root: Path, task: str, units: list[tuple[str, dict[str, Any], str, str | None]]) -> None:
+    """One judgement, gate and (maybe) pause per unit: (unit, judgement fields, gate verdict, pause reason)."""
+    recs: list[dict[str, Any]] = []
+    for unit, fields, verdict, pause in units:
+        recs += [{"kind": "judgement", "unit": unit, "statuses": [], **fields},
+                 {"kind": "gate", "unit": unit, "verdict": verdict}]
+        if pause:
+            recs.append({"kind": "pause", "unit": unit, "pause_kind": "escalation", "reason": pause})
+    write_log(root, task, recs)
+
+
+def test_obs_ac6_report_counts_the_judgements_that_set_the_flag(repo: Path) -> None:  # OBS-AC6, AC 5
+    root = state_root_path(repo)
+    flag = {"gap": True, "confidence_source": "judge"}
+    _flag_thread(root, "T-1", [
+        ("a", flag, "ESCALATE", "unresolved_gap"),
+        ("b", flag, "RETRY", None),
+        ("c", flag, "PROCEED", None),
+        ("d", {"gap": False}, "PROCEED", None),
+        ("e", {"gap": True, "confidence_source": "engine_placeholder"}, "ESCALATE", "unresolved_gap"),
+        ("f", flag, "RETRY", "retries"),  # a retry whose budget is spent pauses at the same gate
+    ])
+    _flag_thread(root, "T-2", [("a", {"gap": False}, "PROCEED", None)])
+    doc = rep.report(root, None)["gap_flag"]
+    paused = {"retries": 1, "unresolved_gap": 1}
+    assert doc["period"] == {"judgements": 7, "gap": 4, "paused": paused, "unpaused": 2}
+    assert doc["threads"] == {"demo/T-1": {"judgements": 6, "gap": 4, "paused": paused, "unpaused": 2}}
+    code, text, _ = cli(repo, None, "report", "all", "--json")
+    assert code == 0 and (json.loads(text) if isinstance(text, str) else text)["gap_flag"] == doc
+    code, text, _ = cli(repo, None, "report", "all")
+    assert code == 0 and "gap flag: 7 judgements, 4 set it, pauses retries 1, pauses unresolved_gap 1, none 2" in text
+    assert "demo/T-1: 6 judgements, 4 set it, pauses retries 1, pauses unresolved_gap 1, none 2" in text
+
+
+def test_obs_ac6_a_period_with_no_flag_shows_zero_and_no_thread(repo: Path) -> None:  # OBS-AC6, AC 5
+    root = state_root_path(repo)
+    _flag_thread(root, "T-1", [("a", {"gap": False}, "PROCEED", None)])
+    doc = rep.report(root, None)["gap_flag"]
+    assert doc["period"]["judgements"] == 1 and doc["period"]["gap"] == 0 and doc["threads"] == {}
+
+
+def test_obs_ac6_a_map_unit_pairs_each_pause_with_its_own_item(repo: Path) -> None:  # OBS-AC6, AC 5
+    root = state_root_path(repo)
+    flag = {"gap": True, "confidence_source": "judge"}
+    write_log(root, "T-1", [
+        {"kind": "judgement", "unit": "m", "item": 1, "statuses": [], **flag},
+        {"kind": "judgement", "unit": "m", "item": 2, "statuses": [], "gap": False},
+        {"kind": "gate", "unit": "m", "item": 1, "verdict": "PROCEED"},
+        {"kind": "gate", "unit": "m", "item": 2, "verdict": "ESCALATE"},
+        {"kind": "pause", "unit": "m", "item": 2, "pause_kind": "escalation", "reason": "unresolved_gap"},
+    ])
+    fig = rep.report(root, None)["gap_flag"]["period"]
+    assert fig == {"judgements": 2, "gap": 1, "paused": {}, "unpaused": 1}
+
+
+def test_obs_ac6_a_later_pause_with_no_judgement_of_its_own_is_not_the_flags_pause(repo: Path) -> None:  # OBS-AC6, AC 5
+    root = state_root_path(repo)
+    flag = {"gap": True, "confidence_source": "judge"}
+    write_log(root, "T-1", [
+        # a: the flagged judgement passes; the unit comes back and a check FAIL gate (no judgement) pauses
+        {"kind": "judgement", "unit": "a", "statuses": [], **flag},
+        {"kind": "gate", "unit": "a", "verdict": "PROCEED"},
+        {"kind": "unit_entered", "unit": "a", "visit": 2},
+        {"kind": "check", "unit": "a", "result": "FAIL"},
+        {"kind": "gate", "unit": "a", "verdict": None},
+        {"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check_failed"},
+        # b: the flagged judgement passes; a breakpoint pauses before the unit runs again, with no record between
+        {"kind": "judgement", "unit": "b", "statuses": [], **flag},
+        {"kind": "gate", "unit": "b", "verdict": "PROCEED"},
+        {"kind": "pause", "unit": "b", "pause_kind": "breakpoint", "reason": "breakpoint"},
+        # c: the flagged judgement passes; a step failure pauses at a gate with no judgement
+        {"kind": "judgement", "unit": "c", "statuses": [], **flag},
+        {"kind": "gate", "unit": "c", "verdict": "PROCEED"},
+        {"kind": "gate", "unit": "c", "verdict": None},
+        {"kind": "pause", "unit": "c", "pause_kind": "escalation", "reason": "step_failed"},
+        # d: the flagged judgement is followed by its own pause, which still counts
+        {"kind": "judgement", "unit": "d", "statuses": [], **flag},
+        {"kind": "gate", "unit": "d", "verdict": "ESCALATE"},
+        {"kind": "pause", "unit": "d", "pause_kind": "escalation", "reason": "unresolved_gap"},
+    ])
+    fig = rep.report(root, None)["gap_flag"]["period"]
+    assert fig == {"judgements": 4, "gap": 4, "paused": {"unresolved_gap": 1}, "unpaused": 3}
+
+
+def test_obs_ac6_a_scripted_unverifiable_judge_counts_as_a_flag_pause(repo: Path) -> None:  # OBS-AC6, AC 5
+    answers = [block([("MET", False, ""), ("UNVERIFIABLE", False, "")], gap=True, summary="out of reach")]
+    drive(repo, answers, steps=1)
+    doc = rep.report(state_root_path(repo), None)["gap_flag"]
+    assert doc["period"] == {"judgements": 1, "gap": 1, "paused": {"unresolved_gap": 1}, "unpaused": 0}
+
+
+def test_obs_ac6_a_scripted_met_judge_with_the_flag_counts_as_a_flag_without_pause(repo: Path) -> None:  # OBS-AC6, AC 5
+    answers = [block([("MET", False, ""), ("MET", False, "")], gap=True, summary="out of reach")]
+    drive(repo, answers, steps=2)
+    doc = rep.report(state_root_path(repo), None)["gap_flag"]
+    assert doc["period"]["gap"] == 1 and doc["period"]["paused"] == {} and doc["period"]["unpaused"] == 1
 
 
 def test_time_profile_and_loop_signal(repo: Path) -> None:  # OBS-B5

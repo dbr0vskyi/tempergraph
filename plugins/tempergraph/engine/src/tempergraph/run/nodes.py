@@ -12,6 +12,7 @@ import fnmatch
 import hashlib
 import os
 import posixpath
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -46,9 +47,9 @@ from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
 from tempergraph.render.prompt import AttemptContext, Blocker, render_step
+from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, tool_access
 from tempergraph.run import audit as auditmod
 from tempergraph.run import checks as checkmod
-from tempergraph.run import complexity, mapping, reserve, scriptcache, tool_access
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
@@ -82,6 +83,7 @@ from tempergraph.store.layout import home_path, lock_path, session_dir, session_
 from tempergraph.workspace import WorkspaceRecord, WorkspaceRefused, cut_writers, scan_foreign_worktrees
 
 ATTEMPT_CAP = 15
+_ANSWERS_KEY = re.compile(r"\{answers[}!:]")  # a prompt that names the ask unit's answers (ASK-B3)
 INFRA_TRIES = 3
 BACKOFF_S = (10, 20, 40)
 DEFAULT_TIMEOUT_S = 600
@@ -629,6 +631,12 @@ class EngineNodes:
                                    or spec.default_executor)
         caps = ex.capabilities()
         fields = self._fields(unit, state, attempt, visit, workdir)
+        if _ANSWERS_KEY.search(load_text(spec, st.prompt)) and (held := self._answers_source(state)) is not None:
+            try:  # ASK-B3, ASK-B14: the answers are text in the prompt, or no session starts
+                fields["answers"] = asking.answers_text(*asking.read_answers(held[1]))
+            except asking.Undelivered as exc:
+                return self._answers_undelivered(unit, attempt, visit, held[0], exc.problem, path_units, first,
+                                                 entry_head)
         if item:  # VAL-B8 item keys
             fields.update(item_id=item["id"], item_index=str(item["index"]), item_count=str(item["count"]),
                           item=item["text"])
@@ -1248,6 +1256,30 @@ class EngineNodes:
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: arts or None}, "run": run}
 
+    def _answers_source(self, state: Mapping[str, Any]) -> tuple[str, Path] | None:
+        """The ask unit whose artifact `answers` a session is given, and that file's path (ASK-B3)."""
+        for owner, arts in (state.get("artifacts") or {}).items():
+            held = self.ctx.spec.units.get(owner)
+            if held is not None and held.kind == "ask" and isinstance(arts, dict) and arts.get("answers"):
+                return owner, Path(str(arts["answers"]))
+        return None
+
+    def _answers_undelivered(self, unit: str, attempt: int, visit: int, owner: str, problem: str,
+                             path_units: list[str], first: bool, entry_head: str = "") -> dict[str, Any]:
+        """ASK-B14, ASK-B15: the answers file cannot be read; the attempt ends with no session and escalates."""
+        record: dict[str, Any] = {
+            "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
+            "session_id": None, "error_kind": "answers_undelivered", "infra_spent": False, "check": None,
+            "escalate": "answers_undelivered", "timed_out": False, "answers_problem": problem, "answers_unit": owner,
+            **({"entry_head": entry_head} if entry_head else {})}
+        run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
+        return {"attempts": {unit: record}, "run": run}
+
+    @staticmethod
+    def _answers_blocker(owner: str, problem: str) -> dict[str, str]:
+        return {"criterion": "answers", "place": owner, "problem": f"the answers of {owner} are {problem}",
+                "fix": f"restore the answers file of {owner} or answer it again, then retry"}
+
     def _previous_unit(self, unit: str, path_units: list[str]) -> str | None:
         before = [p for p in path_units if p != unit]
         return before[-1] if before else None
@@ -1593,6 +1625,9 @@ class EngineNodes:
                      "fix": f"decide which change of writer branch {att.get('conflict_branch')} or the run's branch stays"}
                     for p in att.get("conflicts") or []] or [
                     {"criterion": "writer-branches", "problem": str(att.get("merge_error") or "the join failed")}]
+            if att.get("escalate") == "answers_undelivered":  # ASK-B16: one blocker, the ask unit as its place
+                placeholder["blockers"] = [self._answers_blocker(str(att.get("answers_unit")),
+                                                                 str(att.get("answers_problem")))]
             if att.get("script_raised"):  # SCR-B12: the pause names the exception type, and nothing else of it
                 placeholder["blockers"] = [{"criterion": "script", "place": unit,
                                             "problem": f"the unit's callable raised {att['script_raised']}"}]
@@ -1807,6 +1842,9 @@ class EngineNodes:
         verdict = j.get("verdict")
         if j.get("infra_spent"):
             att["infra_spent"], att["infra_cause"] = True, "judge_infra"
+        elif j.get("reason") == "answers_undelivered":  # ASK-B14: no judge session started; the gate pauses on this cause
+            att["escalate"] = "answers_undelivered"
+            att["answers_unit"] = (j.get("blockers") or [{}])[0].get("place")
         elif verdict == str(Verdict.PROCEED):  # the one criterion is MET: the defect is there
             j.update(verdict=str(Verdict.BACK), back_to=target, reason="upstream_confirmed",
                      blockers=[{"criterion": CLAIM_CRITERION_ID, "problem": defect}])
@@ -1879,6 +1917,7 @@ class EngineNodes:
             git=gfacts,
             criteria=tuple({"id": c.id, "mechanical": c.mechanical} for c in u.gate.criteria),
             allow=tuple(self.ctx.spec.allow_commands),
+            summary_patterns=dict(self.ctx.spec.command_summary_patterns),
             alone=[checkmod.command_run_from(r) for r in att.get("alone_runs") or [] if isinstance(r, dict)],
             out_dir=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "checks"
             / (f"{unit}.{att['item']}" if att.get("item") else unit) / (str(att.get("attempt", 1)) + sub),
@@ -2022,6 +2061,13 @@ class EngineNodes:
                 for vs in (state.get(chan) or {}).values():
                     if isinstance(vs, dict) and ref in vs:
                         refs[ref] = str(vs[ref])
+        if "answers" in j.references and (held := self._answers_source(state)) is not None:
+            try:  # ASK-B3, ASK-B14: the judge reads the answers as text; an unreadable file starts no session
+                refs["answers"] = asking.answers_text(*asking.read_answers(held[1]))
+            except asking.Undelivered as exc:
+                return {"verdict": str(Verdict.ESCALATE), "reason": "answers_undelivered", "confidence": 1.0,
+                        "confidence_source": "engine_placeholder",
+                        "blockers": [self._answers_blocker(held[0], exc.problem)]}
         inputs = (state.get("request") or {}).get("inputs") or {}
         for ref in j.references:  # a reference may name a request input (validation allows it)
             if ref not in refs and ref != "request" and ref in inputs:
@@ -2157,6 +2203,8 @@ class EngineNodes:
         if judgement is None and gr.status == "discarded":
             outcome.reason = f"guard:{gr.reason}"
             guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
+        # JDG-B27: the statement of a judge that set the flag, one scrubbed line (judgement None: no key)
+        statement = clip(judgement.summary, 300) if judgement is not None and judgement.gap else ""
         self.ctx.log.write("judgement", unit=unit, item=iid, attempt=attempt, statuses=outcome.statuses, blockers=[
             b["criterion"] for b in outcome.blockers], marks={  # JDG-B25: ids and booleans, no text
                 c: m for c, m in ((str(b["criterion"]), {
@@ -2170,6 +2218,7 @@ class EngineNodes:
             criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
+            **({"gap_statement": statement} if statement else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))

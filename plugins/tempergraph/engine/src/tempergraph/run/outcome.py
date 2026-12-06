@@ -83,6 +83,10 @@ def parse_outcome(data: Any) -> OutcomeSpec | list[Finding]:
                 if s not in final_ids:
                     out.append(Finding(code="outcome-serves-unknown", unit=unit,
                                        message=f"{c.id} serves {s!r}, which is not a final criterion"))
+    limit = data.get("check_timeout_s")
+    if "check_timeout_s" in data and (not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= 14_400):
+        out.append(Finding(code="timeout-invalid", unit="outcome",
+                           message="`check_timeout_s` must be a whole number of seconds from 1 to 14400"))
     if out:
         return out
     check = data.get("check")
@@ -96,7 +100,8 @@ def parse_outcome(data: Any) -> OutcomeSpec | list[Finding]:
                        final=tuple(final), intermediate=inter,
                        judge=dict(data["judge"]) if isinstance(data.get("judge"), Mapping) else None, check=ref,
                        assumptions=tuple(str(a) for a in data.get("assumptions") or ()),
-                       revisions=tuple(dict(r) for r in data.get("revisions") or () if isinstance(r, Mapping)))
+                       revisions=tuple(dict(r) for r in data.get("revisions") or () if isinstance(r, Mapping)),
+                       check_timeout_s=limit if "check_timeout_s" in data else None)
 
 
 def read_outcome(package_path: Path) -> OutcomeSpec | list[Finding]:
@@ -168,7 +173,7 @@ def outcome_unit(spec: WorkflowSpec) -> UnitSpec | None:
                           model=jcfg.get("model") or _strongest_judge_model(spec))
     gate = GateSpec(check=CallableRef(module=__name__, qualname="outcome_check"), judge=judge, criteria=graded,
                     approval=bool(sign_off), back_targets=tuple(flow.outcome_back_targets(spec)), loop_budget=1,
-                    retry_budget=0)
+                    retry_budget=0, check_timeout_s=o.check_timeout_s if o.check_timeout_s is not None else 1800)
     return UnitSpec(kind="step", gate=gate, step=StepSpec(tools=("read",)),
                     extra={"outcome": True, "sign_off": sign_off, "unverified": unverified})
 
