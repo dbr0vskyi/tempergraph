@@ -164,7 +164,7 @@ tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <k
 tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'   # a person
 ```
 
-`evals add` refuses a fixture that still holds a line of the thread's text or workspace, naming each file and line
+`evals add` refuses a fixture that still holds a line of the thread's text, naming each file and line
 number and no text. `evals bar` names the reviewed holdout cases that still lack a reach.
 
 ## 7. Promote a workflow
