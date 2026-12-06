@@ -169,6 +169,21 @@
       },
       "proof": [],
       "note": "`outcome.json` holds `check_timeout_s` 3600, where it held none and the outcome gate's check ran under the engine's default of 1800 s. The engine suite takes about 1840 s alone, and the fixed 1800 s ended the check at 97 percent. The code gate's check has had 3600 s. Operator's decision at landing, open to the owner's correction; `--set outcome.check_timeout_s=<seconds>` still overrides it. The outcome file's revision is 37."
+    },
+    {
+      "id": "E0.8.0-11",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the code gate asks of each acceptance criterion a test through a public entry point or a reason, and flags tests that bypass the real path",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code report gains a Rows table in every lane and the code gate gains two checks and three judge criteria; no setting, declaration of the repository or stored document of a run changes, and a run that writes the report as the code prompt and the task-notes rule now say passes; the rule copy and the code-report template installed in a repository are renewed with the setup skill"
+      },
+      "proof": [],
+      "note": "The code report holds a `## Rows` table in every lane, not only in the quick lane: one row per acceptance criterion whose Note is a code span `path::name` of a test that a test file holds, that carries the criterion's id and is not skipped, or one sentence of why no test through a public entry point exists; a row with neither fails the check `ts-code-named`. The check `ts-code-leads` lists, as a finding that fails nothing, each test the change adds or edits that replaces a function a changed source file defines or writes by hand a file a source file of the repository writes, and the check evidence marks the only proof of each criterion. The code judge reads each lead and each named test against the code that writes what it reads: `ts-code-realpath` (blocker) is unmet for a flagged test that is the only proof of a criterion and sends the step back, `ts-code-flagged` (warning) lists any other flag, and `ts-code-entry` (blocker) is unmet for a criterion with no test through a public entry point and no reason that stands. What the report says of its tests decides no flag. The outcome file's revision is 38."
     }
   ]
 }
