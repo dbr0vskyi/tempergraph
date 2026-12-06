@@ -1756,8 +1756,9 @@ ROW_TABLE = "| " + " | ".join(c.capitalize() for c in fmt.ROW_COLUMNS) + " |"
 
 
 def _links_of(plan: fmt.Plan, criterion: str, place: str) -> list[CheckFinding]:
-    return [_find("fail", criterion, place, b, "name the requirement in each row's Req cell, and either give each listed "
-                  "document a `docs` row or take the item out of the list when the document is not updated") for b in fmt.link_problems(plan)[:10]] or [_ok(criterion, place)]
+    fix = ("name the requirement in each row's Req cell, and either give each listed document a `docs` row or take "
+           "the item out of the list when the document is not updated")
+    return [_find("fail", criterion, place, b, fix) for b in fmt.link_problems(plan)[:10]] or [_ok(criterion, place)]
 
 
 PLANNING_COMMIT = re.compile(r"^\w+(?:\([^)]*\))?!?:\s*(?:plan|expand) for\b")
