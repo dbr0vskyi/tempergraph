@@ -21,7 +21,7 @@ from typing import Any
 
 from tempergraph import git as gitmod
 from tempergraph.contracts import CheckFinding, CheckResult, GateSpec
-from tempergraph.run import command_turn
+from tempergraph.run import command_turn, recorded
 from tempergraph.run.commands import (
     CommandRefusal,
     CommandRun,
@@ -132,10 +132,18 @@ class CheckContext:
     base_checkout: Path | None = field(default=None, init=False)  # the checkout this context made, until `cleanup`
     _base_workdir: Path | None = field(default=None, init=False, repr=False)
     _own_dir: Path | None = field(default=None, init=False, repr=False)
+    # CLRD-B2: the workflow's `runs/<workflow>` folder, whose threads' stores give a command's recorded duration
+    runs_root: Path | None = None
 
     @property
     def deadline_s(self) -> float:
         return max(0.0, self.deadline_at - time.monotonic())
+
+    def recorded_s(self, cmd: ResolvedCommand) -> float | None:
+        """CLRD-B2: the recorded duration of the command (its scrubbed argument list and folder); None when none."""
+        if self.runs_root is None:
+            return None
+        return recorded.recorded_duration(self.runs_root, [scrub(a) for a in cmd.argv], cmd.cwd)
 
     def read_text(self, path: str | Path, max_bytes: int = 1_000_000) -> str:
         p = (self.workdir / path).resolve()
