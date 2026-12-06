@@ -16,13 +16,15 @@ State on 2026-12-05, night: Q39 is answered (D43 in the hand-over, "Decided 2026
 
 State on 2026-12-05, night, later: six questions are added, Q40 to Q45 (section A); none holds a live run. Q40 and Q41 ask the owner to confirm two decisions the operator took at landings (the flood path of `f9`, landed; the narrowed record-pair check of `d3`, on a side branch). Q42 to Q44 are the three decisions of the research on making the orchestration deterministic (`drafts/deterministic-orchestration.md` of the operator's folder). Q45 settles the status of two decision records that requests already treat as accepted. Open: Q33 to Q38 and Q40 to Q45.
 
+State on 2026-12-06: Q51 is answered, option (a) ("Accept it"; D49 in the hand-over, "Decided 2026-12-06, the first start of an undeclared long command"); D47 is confirmed and the landing of `g2b` no longer waits for the owner.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q52.
+- Ids are stable: a removed id is not reused. The next free id is Q54.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -170,16 +172,6 @@ The three levels: the typed body (always, no consent wall, as decided on 2026-12
 
 Meanwhile: c (`l5` is last in the order; it builds the command and the typed default first).
 
-### Q51. Which rule decides when a command waits for the machine's turn? (D47, #437, run `g2`)
-
-The run of `g2` built "every command takes the turn unless its records show it short; a command with no record waits at its first start" (your D40 allowed a first start to wait). The landing review found that a command which leaves no record (the package's `git` and `gh` calls and every script command) then waits at every start, up to 3,600 s behind another run's suite, and a spent wait pauses the run `machine_busy`. The operator decided, under your mandate, not to land the branch as built and to continue it as `g2b`: a command waits only when its records show it long or the repository declares it long (for example a mark on a prefix in `tempergraph.commands.json`, which this repository would put on its test suites); a command with no record and no declaration starts at once; every finished command leaves a duration record.
-
-- a. This (the operator's choice). Trade-off: bookkeeping and quick checks never queue; a long command that nobody declared and the engine has never timed starts beside another run's suite once, and is protected afterwards.
-- b. The review's option (c): land the branch as built. Trade-off: every first start is protected, but a `git status` can wait an hour and pause a run, and the preview cannot read git while another run holds the turn.
-- c. Declare the SHORT commands instead of the long ones (the review's option b). Trade-off: nothing long goes unprotected, but every repository must list its quick commands and a missed one waits up to an hour.
-
-Meanwhile: a (`g2b` is queued at the front of slot 2).
-
 ### Q52. What happens after `proceed` past a reading item with no accepted finding? (D48, #391, run `q7`)
 
 After `proceed` past a reading item with no accepted finding, I adjusted the task so the run names the unread subject in its result and a check fails if the writing step does not account for it (D48); a finding the reading gate rejected is withheld or marked, never passed as an ordinary one. The branch of `q7` is not landed as built and is continued as `q7b`.
@@ -188,6 +180,15 @@ After `proceed` past a reading item with no accepted finding, I adjusted the tas
 - b. Land `q7` as built and treat the gap as a follow-up issue. Trade-off: no new run now, but until it is fixed a run can proceed past an unread subject and report success without saying so.
 
 Meanwhile: a (`q7b` is queued).
+
+### Q53. Is copied project text refused in any form? (D50, #446, run `j1a`)
+
+`evals add` let project text into a package when it sat inside a JSON string, or was changed only in case, spacing or punctuation. I adjusted the task so copied text is refused in those forms and the limits are stated (D50). The branch of `j1a` is not landed as built and is continued as `j1a2`.
+
+- a. This (the operator's choice, recommended: keep). Trade-off: a copied line cannot pass by a changed capital or a bullet; the comparison is still only a net, and the person who reviews the case stays the control; one more run (the earlier 57.59 USD counts, ceiling 100 USD together).
+- b. Land `j1a` with only the JSON fix and accept that the comparison catches verbatim lines only. Trade-off: cheaper and sooner, but a rewriter who adds a bullet or changes a capital passes project text into a package.
+
+Meanwhile: a (`j1a2` is queued).
 
 ### Notes for the owner (no answer needed)
 
