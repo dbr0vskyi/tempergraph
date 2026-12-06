@@ -8,7 +8,7 @@ Findings of the reading sessions, one line for each component folder led by its 
 
 {component_finding}
 
-A component folder named here had a reading session that failed every attempt, and a person let the run go on without its finding: survey it yourself, as if no reading session had run for it, or `none` when every reading session ended with its findings:
+Each line below names a component folder whose reading session left no finding and a person let the run go on: survey it yourself, as if no reading session had run for it. The line says what to write in the setup note about it. `none` means every reading session ended with its findings:
 
 {component_unread}
 

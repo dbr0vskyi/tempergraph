@@ -252,12 +252,16 @@ def _findings(ctx: Any) -> dict[str, str]:
     return out
 
 
-UNREAD_LINE = "{id}: no finding. No attempt of its reading session left one{named}, so read it yourself."
+UNREAD_LINE = ("{id}: no finding. No attempt of its reading session left one{named}, so read it yourself. Then write "
+               "one line led by that id under Unread subjects of {document} that says an answer let the run go on "
+               "without an accepted finding for it and gives the place you read it or the reason it stays unread.")
 
 
-def _unread(ctx: Any, ids: list[str], unit: str, key: str, names: dict[str, str] | None = None) -> str:
+def _unread(ctx: Any, ids: list[str], unit: str, key: str, document: str,
+            names: dict[str, str] | None = None) -> str:
     """One line for each id of `ids`, in order, whose reading session of `unit` left no text under `<key>[<id>]`, or
-    `none`. A key that holds an empty text is a missing finding (PRL-B17). `names` gives an item's own text; a line
+    `none`. A key that holds an empty text is a missing finding (PRL-B17). The line also tells the writing session to
+    account for the subject under `Unread subjects` of `document` (URS-B1). `names` gives an item's own text; a line
     for an item whose text differs from its id also names it, so a reader finds the folder."""
     held: set[str] = set()
     for channel in (getattr(ctx, "values", None) or {}, getattr(ctx, "artifacts", None) or {}):
@@ -271,7 +275,7 @@ def _unread(ctx: Any, ids: list[str], unit: str, key: str, names: dict[str, str]
         own = names.get(item, "")
         return f" (the folder is named `{own}`)" if own and own != item else ""
 
-    lines = [UNREAD_LINE.format(id=item, named=named(item)) for item in ids if item not in held]
+    lines = [UNREAD_LINE.format(id=item, named=named(item), document=document) for item in ids if item not in held]
     return "\n".join(lines) if lines else "none"
 
 
@@ -279,7 +283,8 @@ def unread_gaps(ctx: Any) -> dict[str, str]:
     """The text of the key `gap_unread` of the script unit `owner_questions`, not of a `before` script: a line, led by
     its id, for each gap or open question whose reading session left no finding (a person answered `proceed` at its
     pause), or `none`. The rows are those `gap_items` reads, and fewer than two give `none`, as no reading session ran
-    (PRL-B2, PRL-B17). It writes no file."""
+    (PRL-B2, PRL-B17). Each line also carries the instruction to account for the gap under `Unread subjects` of the
+    hand-off (URS-B1). It writes no file."""
     pointer = ((getattr(ctx, "artifacts", None) or {}).get("triage") or {}).get("triage_note")
     try:
         text = (Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8", errors="replace")
@@ -287,13 +292,14 @@ def unread_gaps(ctx: Any) -> dict[str, str]:
         return {"gap_unread": "none"}
     rows = _gap_rows(text)
     ids = list(rows) if len(rows) >= 2 else []
-    return {"gap_unread": _unread(ctx, ids, "read_gap", "gap_finding")}
+    return {"gap_unread": _unread(ctx, ids, "read_gap", "gap_finding", "the hand-off")}
 
 
 def unread_components(ctx: Any) -> dict[str, str]:
     """The text of the key `component_unread` of the script unit `unread_components`, not of a `before` script: a line,
     led by its id, for each component folder whose reading session left no finding, or `none`; an unreadable list gives
-    `none` (PRL-B17). It writes no file."""
+    `none` (PRL-B17). Each line also carries the instruction to account for the folder under `Unread subjects` of the
+    setup note (URS-B1). It writes no file."""
     pointer = ((getattr(ctx, "artifacts", None) or {}).get("prepare") or {}).get("component_list")
     try:
         listed = json.loads((Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8"))
@@ -301,7 +307,7 @@ def unread_components(ctx: Any) -> dict[str, str]:
         names = {str(entry["id"]): str(entry.get("text", "")) for entry in listed}
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return {"component_unread": "none"}
-    return {"component_unread": _unread(ctx, ids, "read_component", "component_finding", names)}
+    return {"component_unread": _unread(ctx, ids, "read_component", "component_finding", "the setup note", names)}
 
 
 def owner_questions(ctx: Any) -> dict[str, str]:
@@ -314,7 +320,7 @@ def owner_questions(ctx: Any) -> dict[str, str]:
     `Covered by` then gets a question with the choices `right` and `wrong`. At most 20, the decisions first. `never`
     lists none. It says whether the list holds no question by leaving the key `empty` (`yes`) only then, which
     `ask_route` reads. It also gives the key `gap_unread`, the line for each gap with no finding that the brief of
-    `discovery` takes (`unread_gaps`, PRL-B17)."""
+    `discovery` takes (`unread_gaps`, PRL-B17), each line carrying the instruction to account for the gap (URS-B1)."""
     workdir = Path(ctx.workdir)
     pointer = ((ctx.artifacts or {}).get("triage") or {}).get("triage_note")
     try:

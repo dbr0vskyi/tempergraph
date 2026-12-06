@@ -705,7 +705,7 @@ def _links(ctx: Any, criterion: str, docs: list[str] | None = None) -> list[Chec
 
 def setup_check(ctx: Any) -> Any:
     """ts-set-form, ts-set-listed, ts-set-links, ts-set-named, ts-set-literal, ts-set-wording, ts-set-evidence,
-    ts-set-ruleread, ts-set-commit."""
+    ts-set-ruleread, ts-set-unread, ts-set-commit."""
     note, note_path = _read(ctx, "setup_note")
     overview, overview_path = _read(ctx, "overview")
     if note is None or overview is None:
@@ -743,6 +743,7 @@ def setup_check(ctx: Any) -> Any:
     found += _general(ctx, written, "ts-set-named", "ts-set-literal", "ts-set-wording")
     found += _setup_evidence(ctx, note, note_path, written)
     found += _ruleread(ctx, "setup", "ts-set-ruleread")
+    found += _unread_account(ctx, note, note_path, "ts-set-unread", "component_unread", "the setup note")
     found.append(_committed(ctx, "ts-set-commit"))
     return checks.result(found)
 
@@ -1025,7 +1026,7 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
     ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain,
-    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
+    ts-dis-unread, ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
     hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
@@ -1048,6 +1049,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _unread_account(ctx, text, path, "ts-dis-unread", "gap_unread", "the hand-off")
     found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _prompt_says("ts-dis-preview")
@@ -1398,6 +1400,49 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
     return found or [_ok(crit, path)]
+
+
+UNREAD_HEADING = "Unread subjects"
+UNREAD_LEAD = re.compile(r"^\s*([A-Za-z0-9][\w-]*):(?:\s|$)")
+CODE_SPAN = re.compile(r"`([^`\n]+)`")
+BECAUSE = re.compile(r"\bbecause\s+(?:\S+\s+){2}\S+", re.I)
+
+
+def _exists(ctx: Any, span: str) -> bool:
+    """A code span that names an existing file or folder of the repository (a `:<from>-<to>` suffix is dropped)."""
+    name = re.sub(r":\d+(?:-\d+)?$", "", span.strip())
+    rel = posixpath.normpath(name)
+    if not name or rel.startswith(("/", "..")):
+        return False
+    return _read_path(ctx, rel) is not None or (Path(ctx.workdir) / rel).is_dir()
+
+
+def _unread_account(ctx: Any, text: str, path: str, crit: str, key: str, document: str) -> list[CheckFinding]:
+    """ts-dis-unread, ts-set-unread: each subject the run's list `key` names (the id that leads a line; `none`, an
+    absent key or a line with no leading id names none) has a line led by its id under the section `Unread subjects`
+    of `document` that gives the path of an existing file or folder in a code span, or `because` and at least three
+    more words. A run with no unread subject is asked for nothing (URS-B2, URS-B3)."""
+    listed = _value(ctx, key) or ""
+    ids: list[str] = []
+    for line in listed.splitlines():
+        found = UNREAD_LEAD.match(line)
+        if found and found.group(1) not in ids:
+            ids.append(found.group(1))
+    if not ids:
+        return [_find("n_a", crit, path, "the run holds no unread subject")]
+    lines = {k.lower(): v for k, v in fmt.sections(text).items()}.get(UNREAD_HEADING.lower(), [])
+    out: list[CheckFinding] = []
+    for subject in ids:
+        lead = re.compile(rf"^\s*(?:[-*]\s+)?[`*]*{re.escape(subject)}(?![\w-])")
+        mine = next((ln for ln in lines if lead.match(ln)), None)
+        if mine is None:
+            out.append(_find("fail", crit, subject, f"`## {UNREAD_HEADING}` of {document} has no line led by {subject}",
+                             f"add `- {subject}: …` with the place you read it or `because` and the reason"))
+        elif not (any(_exists(ctx, s) for s in CODE_SPAN.findall(mine)) or BECAUSE.search(mine)):
+            out.append(_find("fail", crit, subject, f"the line for {subject} names no existing file or folder in a "
+                             "code span and gives no reason", "name the place you read it in a code span, or write "
+                             "`because` and at least three more words"))
+    return out or [_ok(crit, path)]
 
 
 def _architectural_handoff(ctx: Any, text: str, path: str) -> list[CheckFinding]:

@@ -341,6 +341,17 @@
           ]
         },
         {
+          "id": "ts-set-unread",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Every component folder whose reading session was let through by an answer at its pause has a line led by its id under the setup note's section `Unread subjects` that gives the place the step read it or the reason it stays unread, and the setup check fails a note that leaves one out (URS-B2, URS-B3)",
+          "check_method": "Read the list of unread component folders of the run; find the setup note's section Unread subjects and, for each folder, its line led by the id with the path of an existing file or folder in a code span, or because and at least three more words",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:setup_check"
+          }
+        },
+        {
           "id": "ts-set-ruleread",
           "severity": "blocker",
           "verified_by": "check",
@@ -1125,6 +1136,17 @@
           "verified_by": "check",
           "text": "Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or an assumption with what it costs if wrong",
           "check_method": "Read the uncertainty rows of the triage note that say Blocks or Shapes; find each id under the hand-off's Uncertainties closed with Answered, Owner or Assumed, and If wrong on an assumption",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
+          "id": "ts-dis-unread",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Every subject whose reading session was let through by an answer at its pause has a line led by its id under the hand-off's section `Unread subjects` that gives the place the step read it or the reason it stays unread, and the discovery check fails a hand-off that leaves one out (URS-B2, URS-B3)",
+          "check_method": "Read the list of unread subjects of the run; find the hand-off's section Unread subjects and, for each subject, its line led by the id with the path of an existing file or folder in a code span, or because and at least three more words",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"

@@ -14,7 +14,7 @@ Findings of the reading sessions, one line for each gap row and each open questi
 
 {gap_finding}
 
-A gap or open question named here had a reading session that failed every attempt, and a person let the run go on without its finding: read it yourself, as if no reading session had run for it, or `none` when every reading session ended with its findings:
+Each line below names a gap or open question whose reading session left no finding and a person let the run go on: read it yourself, as if no reading session had run for it. The line says what to write in the hand-off about it. `none` means every reading session ended with its findings:
 
 {gap_unread}
 

@@ -1011,6 +1011,83 @@ def test_a_second_attempt_the_gate_accepts_gives_no_unread_line(tmp_path: Path) 
     assert ex.count("step", "read_gap", "G2") == 2
 
 
+def _asks_account(line: str, subject: str, document: str) -> bool:
+    """The line leads with the id and tells the session to write a line led by it under `Unread subjects` of the
+    document, with the place it read the subject or the reason it stays unread."""
+    said = _said(line)
+    return (line.startswith(f"{subject}: ") and "led by that id" in said and f"under unread subjects of {document}" in said
+            and "place" in said and "reason" in said)
+
+
+def _instructions(prompt: str) -> list[str]:
+    """The lines of a brief that tell the session to write under `Unread subjects` (the criteria the brief lists
+    name the section too, so the whole brief is not searched)."""
+    return [ln for ln in prompt.splitlines() if "under unread subjects of" in _said(ln)]
+
+
+def test_the_discovery_brief_tells_the_session_to_account_for_the_unread_gap(tmp_path: Path) -> None:
+    # AC 3, URS-AC1 (URS-B1)
+    repo, ex, out = _spent(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    done = _answer(repo, ex, "proceed", "read_gap.G2")
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    (prompt,) = ex.prompts("discovery")
+    (line,) = _unread(prompt, "G2")
+    assert _asks_account(line, "G2", "the hand-off")
+    assert _instructions(prompt) == [line]  # one line carries it, the prompt itself holds none
+
+
+def test_the_brief_after_a_plan_gates_return_repeats_the_instruction(tmp_path: Path) -> None:
+    # AC 3, URS-AC1 (URS-B1)
+    ex = Stand(gaps=3, route="discovery", upstream="plan", stop_plan_after=2, no_line={"G2": 3})
+    repo, out = _begin(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    _answer(repo, ex, "proceed", "read_gap.G2")
+    first, second = ex.prompts("discovery")
+    for prompt in (first, second):
+        (line,) = _unread(prompt, "G2")
+        assert _asks_account(line, "G2", "the hand-off")
+
+
+def test_the_setup_brief_tells_the_session_to_account_for_the_unread_folder(tmp_path: Path) -> None:
+    # AC 3, URS-AC1 (URS-B1)
+    repo, ex, out = _spent_component(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    done = _answer(repo, ex, "proceed", "read_component.tests", prepare=needed)
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    (prompt,) = ex.prompts("setup")
+    (line,) = _unread(prompt, "tests")
+    assert _asks_account(line, "tests", "the setup note")
+    assert _instructions(prompt) == [line]
+
+
+def test_a_brief_with_no_unread_subject_holds_no_instruction_about_unread_subjects(tmp_path: Path) -> None:
+    # AC 3, URS-AC1 (URS-B1)
+    gaps = Stand(gaps=3)
+    assert _run(tmp_path / "gaps", gaps).exit_code is ExitCode.FINISHED
+    setup = Stand(gaps=0)
+    assert _run(tmp_path / "setup", setup, prepare=needed, files=REPOSITORY).exit_code is ExitCode.FINISHED
+    none = Stand(gaps=1)  # no reading session ran
+    _run(tmp_path / "none", none)
+    for prompt in (gaps.prompts("discovery")[0], setup.prompts("setup")[0], none.prompts("discovery")[0]):
+        assert _instructions(prompt) == []
+
+
+def test_the_unread_lists_carry_the_instruction_and_none_otherwise(tmp_path: Path) -> None:
+    # AC 3, URS-AC1 (URS-B1)
+    note = _note(["- G1 spec gap: first", "- G2 spec gap: second"])
+    got = routing.unread_gaps(_context(tmp_path / "a", note, None, {"read_gap": {"gap_finding[G1]": "x"}}))
+    (line,) = got["gap_unread"].splitlines()
+    assert _asks_account(line, "G2", "the hand-off")
+    listed = [{"id": "src", "text": "src"}, {"id": "tests", "text": "tests"}]
+    got = routing.unread_components(_context(tmp_path / "b", None, listed, {"read_component": {}}))
+    lines = got["component_unread"].splitlines()
+    assert [ln.split(":")[0] for ln in lines] == ["src", "tests"]
+    assert all(_asks_account(ln, ln.split(":")[0], "the setup note") for ln in lines)
+    full = _context(tmp_path / "c", note, None, {"read_gap": {"gap_finding[G1]": "x", "gap_finding[G2]": "y"}})
+    assert routing.unread_gaps(full) == {"gap_unread": "none"}
+
+
 def _context(tmp_path: Path, note: str | None, listed: list[dict[str, str]] | None, found: dict[str, Any]) -> Any:
     tmp_path.mkdir(parents=True, exist_ok=True)
     artifacts: dict[str, Any] = {}
