@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The page of the project site, served at `stats/`, that shows how much supervision the project's own runs needed. For all runs and for the last 20 runs it shows five figures, each with its count and its denominator, beside a statement of what the figures are and what they leave out. It shows the same five figures for each engine version, and for each of these groups where friction falls by step and kind. It is built from the committed data file of the run statistics aggregate and from nothing else.
+The project site's page at `stats/`: what the engine measures about a workflow, shown on the project's own delivery runs (how runs end, where friction falls, where an operator steps in, what to look at first, how releases compare). It shows five figures with counts and denominators for all runs and the last 20, says what they leave out, holds every drawn number in a table, and is built from the aggregate's committed data file alone.
 
 ## Depends on
 
@@ -18,18 +18,18 @@ The page of the project site, served at `stats/`, that shows how much supervisio
 
 ## Behaviours
 
-### RSP-B1 The disclaimer and the figures come first
+### RSP-B1 The opening comes first
 
-WHEN the page is built THE page SHALL open with one section that holds the disclaimer of RSP-B11 to RSP-B13 and, below it, the five figures of RSP-B3, before every chart and every table.
+WHEN the page is built THE page SHALL open with one section that names the workflow, runs, machines, period and engine versions, shows the figures of RSP-B35 and says in short what RSP-B11 and RSP-B13 say, before every chart and table.
 
-- GIVEN the built page WHEN its parts are read in page order THEN the disclaimer comes first, the five figures next, and no chart or table before them
-- GIVEN the built page WHEN the place of the disclaimer is looked up THEN it stands in the page's main text above the figures and not in a footnote
+- GIVEN the built page WHEN its parts are read in page order THEN the opening comes first, with the headline figures, and no chart or table before it
+- GIVEN the built page WHEN the opening is read THEN it says that the figures are real and demonstrative and that an orchestrating agent answered the pauses
 
-### RSP-B2 Both groups of a figure stand side by side
+### RSP-B2 Both groups of a headline figure stand together
 
-WHEN the page shows a figure THE page SHALL show it for all runs and for the last 20 runs (RSA-B8) side by side, each in the same markup.
+WHEN the page shows a headline figure THE page SHALL show it for all runs and, in the same tile and the same markup, for the last 20 runs (RSA-B8).
 
-- GIVEN a figure WHEN the page is built THEN the part for all runs and the part for the last 20 runs stand next to each other in one block and differ only in the name of the group and in digits
+- GIVEN a headline figure WHEN the page is built THEN its tile holds the figure for all runs and for the last 20 runs, and the tiles differ only in names and digits
 
 ### RSP-B3 The five figures
 
@@ -85,24 +85,24 @@ WHEN the page shows a figure for all runs and for the last 20 runs THE page SHAL
 
 - GIVEN a figure whose number for the last 20 runs is lower than its number for all runs WHEN the page is built THEN both numbers are shown and no difference between them is stated
 
-### RSP-B11 The disclaimer says what the figures are
+### RSP-B11 The page says what the figures are
 
-WHEN the page is built THE page SHALL say in its disclaimer that the figures are real, computed from the published run rows and demonstrative, and that the runs are this project's own development runs.
+WHEN the page is built THE page SHALL say, in its opening and in full in a section on how it counts, that the figures are real, computed from the published run rows and demonstrative, and that the runs are this project's own development runs.
 
-- GIVEN the built page WHEN its disclaimer is read THEN it says the figures are real and demonstrative, that they are computed from the published run rows, and that the runs are the project's own development runs
+- GIVEN the built page WHEN its section on how it counts is read THEN it says the figures are real, demonstrative, computed from the published run rows, and from the project's own development runs
 
-### RSP-B12 The disclaimer states how much data there is
+### RSP-B12 The page states how much data there is
 
-WHEN the page is built THE page SHALL state in its disclaimer the number of machines and of runs of all runs and the number of runs of each engine version and of each workflow version that RSA-B8 groups, each as the data file holds it.
+WHEN the page is built THE page SHALL state in its section on how it counts the machines and runs of all runs and the runs of each engine and workflow version that RSA-B8 groups, as the data file holds them.
 
-- GIVEN a file whose all-runs group holds 40 runs on 2 machines and whose groups for two engine versions hold 12 and 28 runs WHEN the page is built THEN the disclaimer states 40 runs on 2 machines and 12 and 28 runs for those two engine versions
-- GIVEN a file whose groups for three workflow versions hold 18, 12 and 10 runs WHEN the page is built THEN the disclaimer states 18, 12 and 10 runs for those three workflow versions
+- GIVEN all runs of 40 on 2 machines and two engine versions of 12 and 28 runs WHEN built THEN the section states 40 runs on 2 machines and 12 and 28 runs
+- GIVEN a file whose groups for three workflow versions hold 18, 12 and 10 runs WHEN the page is built THEN the section states 18, 12 and 10 runs for those three workflow versions
 
-### RSP-B13 The disclaimer says who answered
+### RSP-B13 The page says who answered
 
-WHEN the page is built THE page SHALL say in its disclaimer that an orchestrating agent, not a person, answered the pauses of these runs, so that human in the loop is measured as operator answers.
+WHEN the page is built THE page SHALL say in its opening and in its section on how it counts that an orchestrating agent, not a person, answered these runs' pauses, so human in the loop is counted as operator answers.
 
-- GIVEN the built page WHEN its disclaimer is read THEN it says that an orchestrating agent, not a person, answered the pauses and that human in the loop is measured as operator answers
+- GIVEN the built page WHEN its opening and its section on how it counts are read THEN each says an orchestrating agent, not a person, answered the pauses and human in the loop is counted as operator answers
 
 ### RSP-B14 What is not measured yet
 
@@ -116,23 +116,24 @@ WHEN the page is built THE page SHALL name the commit that the data file states 
 
 - GIVEN a file that states a source commit and a period WHEN the page is built THEN the page names that commit and that period
 
-### RSP-B16 A table behind every chart
+### RSP-B16 Every number of a chart is in a table
 
-WHEN the page shows a chart THE page SHALL give directly after it a table that holds every number the chart shows.
+WHEN the page shows a chart THE page SHALL hold every number the chart shows in a table: a table view after the chart, or the closing section of tables that the chart's section links.
 
-- GIVEN a chart WHEN the page is built THEN the next element after it is a table whose cells hold every number the chart shows
+- GIVEN a chart WHEN the page is built THEN every number it shows is in a table of the page, and the section of the chart links to that table or holds it directly after the chart
 
 ### RSP-B17 No meaning by colour alone
 
-WHEN the page shows a chart THE page SHALL give each mark of the chart its number or a text label, so that no meaning depends on colour.
+WHEN the page shows a chart THE page SHALL give each mark of the chart its number or a text label, in the mark or in a legend beside it, so no meaning depends on colour.
 
 - GIVEN a chart of bars WHEN the page is built THEN each bar carries its number or a text label
+- GIVEN a bar cut into segments WHEN the page is built THEN its legend names each segment and gives its number
 
 ### RSP-B18 Light and dark through the site's tokens
 
-WHEN the page is built THE page SHALL take every colour it sets from the site's colour tokens, each of which holds a light and a dark value.
+WHEN the page is built THE page SHALL take every colour it sets from the site's colour tokens, each of which holds a light and a dark value, alone or mixed with transparency.
 
-- GIVEN the built page and the styles added for it WHEN every colour they set is read THEN each is a reference to a colour token and none is a literal colour value
+- GIVEN the built page and the styles added for it WHEN every colour they set is read THEN each is a reference to a colour token, or a mix of one with transparency, and none is a literal colour value
 
 ### RSP-B19 No request to another host
 
@@ -142,9 +143,9 @@ WHEN a visitor opens the page THE page SHALL cause no request to another host: i
 
 ### RSP-B20 Figures and tables need no script
 
-WHEN a visitor's browser runs no script THE page SHALL still hold every figure and every table in its markup, none of them added or opened by a script.
+WHEN a visitor's browser runs no script THE page SHALL still hold every figure, chart and table in its markup, none added by a script; a table may sit in a closed disclosure that opens without a script.
 
-- GIVEN the built page WHEN it is read with no script run THEN every figure and every table is in its markup
+- GIVEN the built page WHEN it is read with no script run THEN every figure, chart and table is in its markup
 
 ### RSP-B21 Built from the data file alone
 
@@ -209,12 +210,12 @@ WHEN an engine version has fewer than 10 runs THE page SHALL draw no bar and no 
 - GIVEN a version of 6 runs of which 3 finished without an operator's stop and a version of 24 runs of which 18 did WHEN the page is built THEN the first shows 3 of 6 with no percentage, no interval, no bar and no tint, and the second shows 18 of 24 with its percentage and its interval
 - GIVEN a version of 9 runs and a version of 10 runs WHEN the page is built THEN the 9-run version has no bar and no tint, and the 10-run version's figures follow RSP-B5 and RSP-B6
 
-### RSP-B30 Kinds of friction are named in words
+### RSP-B30 Steps, causes, kinds and decisions are named in words
 
-WHEN the page names a kind of friction THE page SHALL name `retries` as retries, `command_killed` as killed commands, a kind `loops:x` as loops in x, and any other kind as the data file has it.
+WHEN the page names a step, a cause of a pause, a kind of friction or a decision THE page SHALL name it in plain words where it has them, the file's word beside it in charts and tables, and else as the file has it: `retries` as retried, `command_killed` as command killed, a kind `loops:x` as sent back to x, and a decision `back:x` as send back to x.
 
-- GIVEN the kind `command_killed` WHEN the page names it THEN it reads killed commands
-- GIVEN the kind `loops:plan` WHEN the page names it THEN it reads loops in plan
+- GIVEN the kind `command_killed` WHEN the page names it THEN it reads command killed
+- GIVEN the kind `loops:plan` WHEN the page names it THEN it reads sent back to planning
 - GIVEN a kind `k9` that the page has no words for WHEN the page names it THEN it reads `k9`
 
 ### RSP-B31 A legend says what each kind counts
@@ -231,11 +232,11 @@ WHEN the page shows friction by step and kind THE page SHALL give above the tabl
 - GIVEN a file with two engine versions WHEN the page is built THEN the list holds a link for all runs, one for the last 20 runs and one for each version, and the fragment of each link is the id of the heading of that group's table
 - GIVEN a link of the list WHEN the build checks the site THEN it reports no fragment that matches nothing (SBD-B3)
 
-### RSP-B33 The opening section links the tables
+### RSP-B33 The opening links the sections
 
-WHEN the page is built THE page SHALL link from its opening section to the section that holds the friction tables and to the section that holds the table of engine versions, each by an anchor to the heading of that section.
+WHEN the page is built THE page SHALL link from its opening to the headings of the sections on friction, releases, how it counts and the tables.
 
-- GIVEN the built page WHEN the links of its opening section are read THEN one names the id of the heading of the section with the friction tables and one the id of the heading of the section with the table of engine versions
+- GIVEN the built page WHEN the links of its opening section are read THEN they name the ids of the headings of those four sections
 - GIVEN these links WHEN the build checks the site THEN it reports no fragment that matches nothing (SBD-B3)
 
 ### RSP-B34 No version is marked better or worse
@@ -245,30 +246,43 @@ WHEN the page shows the five figures of several engine versions in one table THE
 - GIVEN two data files that differ in which of two versions holds the higher number of every figure WHEN the page is built from each THEN the markup of the table of engine versions differs between the two builds in digits only
 - GIVEN versions whose figures differ WHEN the page is built THEN each row shows its own numbers and the table states no difference between rows
 
-### RSP-B35 A headline row of plain figures
+### RSP-B35 Headline figures in the opening
 
-WHEN the page is built THE page SHALL show, under a heading of its own after the source line and before the five figures, the runs measured of all runs with their machines and period, the runs with no operator answer, the operator answers and the answers per run, and the cost and the running time of a run, each with its denominator, with one sentence that says what the row does not tell. A share, an answers-per-run value and a median shall show only for 10 runs or more, and a cost or a running time shall name the runs measured out of all runs.
+WHEN the page is built THE page SHALL show in its opening one tile each for runs finished without an operator's stop, runs with no operator answer, operator answers per run, median cost and median running time, each with its count or runs measured against the group's runs, for both groups (RSP-B2); shares, per-run values and medians only from 10 runs.
 
-- GIVEN all runs of 40 with 30 of no operator answer and a cost measured on 25 WHEN the page is built THEN the row shows 30 of 40, its percentage, and the median of the 25 measured runs against 40
-- GIVEN all runs of 7 WHEN the page is built THEN the row shows counts and denominators only, with no percentage, no per-run value and no median
+- GIVEN 40 runs, 30 with no operator answer and cost measured on 25 WHEN built THEN tiles show 30 of 40 with its percentage and the median cost with 25 of 40
+- GIVEN all runs of 7 WHEN the page is built THEN the tiles show counts and denominators only, with no percentage, no per-run value and no median
 
-### RSP-B36 What an operator answer was
+### RSP-B36 Where an operator steps in
 
-WHEN the page is built THE page SHALL show for all runs and the last 20 runs two charts with the table of RSP-B16 after each: the runs by the decision of an operator answer and the runs by the step at which it was given, each bar a count of runs against the runs of its group with the answers of that decision or step in the table, and every decision and step that the file holds for either group. A decision of the form `back:<step>` shall read as sent back to that step, and any other decision as the file has it.
+WHEN the page is built THE page SHALL show for all runs, and the last 20 in a disclosure, operator answers by step and by cause as bars, largest first, each with its answers and runs against the group's runs, and for both groups one bar of answers by decision (proceed, retry, send back, stop, other) with answers and, from 10 answers, shares. Every decision and step the file holds stands in the tables of RSP-B16.
 
-- GIVEN a file with the decisions `proceed`, `retry` and `back:plan` WHEN the page is built THEN the decision chart has a bar for each, the last read as sent back to plan, and a group without that decision shows 0
+- GIVEN decisions `proceed`, `retry`, `back:plan` WHEN built THEN the bar holds proceed, retry and send back, and the table `back:plan` as send back to planning, 0 for a group without it
 
-### RSP-B37 The figures by version
+### RSP-B37 Release over release
 
-WHEN the page is built THE page SHALL show for each engine version and for each workflow version, in version order, oldest first, with the numbers of a version compared as numbers, a bar of the runs with no operator answer against the runs of the version and a table that holds, for the version, its runs, its runs with no operator answer, its operator answers, its measured cost and running time and how its runs last ended. A version of fewer than 10 runs shall show counts only, with no bar, percentage, per-run value or median. The markup shall not depend on which version holds the higher number and the section shall state no better, worse, improving or unchanged.
+WHEN the page is built THE page SHALL show each engine version's runs as columns, oldest first (versions compared as numbers), and set side by side, figure by figure on a scale from zero, the first and latest versions of 10 runs or more (none with fewer than two), saying that versions changed together and tasks differ, so the figures show what a version's runs needed, not what it caused. The markup shall not depend on which version is higher, and no better, worse, improving or unchanged is stated.
 
-- GIVEN versions of 6 and 24 runs WHEN the page is built THEN the 6-run version shows counts and the words counts only, and the 24-run version a bar, its percentage, its answers per run and its medians
+- GIVEN versions of 6, 12 and 24 runs WHEN built THEN all three are columns and the 12- and 24-run versions stand side by side
 - GIVEN two files that differ in which version holds the higher number WHEN the page is built from each THEN the section differs in digits only
+
+### RSP-B38 Where to focus
+
+WHEN all runs hold 10 runs or more THE page SHALL show after its opening cards from all runs: the largest friction share among steps of 10 runs or more, the step and the cause with most operator answers, and the share of answers that were a plain proceed, each with its counts and a link to its chart; a card without a figure is left out.
+
+- GIVEN all runs of 40 where 9 of 12 runs at `plan` retried it, the largest share WHEN built THEN the friction card shows 75%, 9 of 12, planning
+- GIVEN all runs of 9 WHEN the page is built THEN no card is shown
+
+### RSP-B39 The page offers the same figures for the visitor's own workflow
+
+WHEN the page is built THE page SHALL say, before its section on how it counts, that any workflow on the engine records the same figures, name the verbs that read them, and link to the getting-started guide and the page on building a workflow.
+
+- GIVEN the built page WHEN the section before the one on how it counts is read THEN it names `tempergraph report` and `tempergraph aggregate` and links both guides
 
 ## Acceptance criteria
 
-- RSP-AC1 (RSP-B1): In the built page the disclaimer comes before the five figures, and the five figures before the first chart or table
-- RSP-AC2 (RSP-B2): In the built page the part of each figure for all runs and its part for the last 20 runs stand in one block and differ only in the name of the group and in digits
+- RSP-AC1 (RSP-B1): The opening, with the headline figures, comes before any chart or table and says the figures are real and demonstrative and that an orchestrating agent answered the pauses
+- RSP-AC2 (RSP-B2): In the built page each headline tile holds the figure for all runs and for the last 20 runs, and the tiles differ only in names and digits
 - RSP-AC3 (RSP-B3): On a fixture, the built page shows for each of the five figures of each group the count and the denominator that the fixture holds
 - RSP-AC4 (RSP-B4): On a fixture whose group holds fewer than 10 runs, the built page shows that group's numbers as counts and denominators only, with no percentage, no interval, no per-run value, no mean and no median
 - RSP-AC5 (RSP-B5): On a fixture whose group holds 10 runs, the built page shows for the two shares the whole-percent rate and the Wilson score interval at 90% confidence that their count and denominator give
@@ -277,16 +291,16 @@ WHEN the page is built THE page SHALL show for each engine version and for each 
 - RSP-AC8 (RSP-B8): On a fixture in which no run of a group has a measured cost, the built page says that cost is not measured and shows no mean and no median of it
 - RSP-AC9 (RSP-B9): Built from one fixture in which the last 20 runs hold the higher number of every figure and one in which they hold the lower, the page differs in digits only for every figure
 - RSP-AC10 (RSP-B10): On a fixture in which the two groups differ, the built page shows no signed difference, no arrow and none of the words better, worse, improving or unchanged between them
-- RSP-AC11 (RSP-B11): The disclaimer of the built page says that the figures are real, computed from the published run rows and demonstrative, and that the runs are the project's own development runs
-- RSP-AC12 (RSP-B12): The disclaimer of the built page states the machines and runs of all runs, and the runs of each engine version and each workflow version, that the fixture holds
-- RSP-AC13 (RSP-B13): The disclaimer of the built page says that an orchestrating agent, not a person, answered the pauses and that human in the loop is measured as operator answers
+- RSP-AC11 (RSP-B11): The section on how the page counts says that the figures are real, computed from the published run rows and demonstrative, and that the runs are the project's own development runs
+- RSP-AC12 (RSP-B12): The section on how the page counts states the machines and runs of all runs, and the runs of each engine version and each workflow version, that the fixture holds
+- RSP-AC13 (RSP-B13): The opening and the section on how the page counts each say that an orchestrating agent, not a person, answered the pauses and that human in the loop is measured as operator answers
 - RSP-AC14 (RSP-B14): The built page lists hand fixes at landing, a person's share of answers and lines changed as not measured yet, each with a reason and with no number
 - RSP-AC15 (RSP-B15): The built page names the source commit and the period of all runs that the fixture states
-- RSP-AC16 (RSP-B16): In the built page the element after each chart is a table that holds every number of the chart
-- RSP-AC17 (RSP-B17): In the built page each bar, segment or point of each chart carries its number or a text label
-- RSP-AC18 (RSP-B18): The built page and the styles added for it set no colour except by a reference to a colour token of the site
+- RSP-AC16 (RSP-B16): In the built page every number of each chart is in a table of the page, after the chart or in the section of tables that the chart's section links
+- RSP-AC17 (RSP-B17): In the built page each bar, segment, column, cell or point of each chart carries its number or a text label, in the mark or in its legend
+- RSP-AC18 (RSP-B18): The built page and the styles added for it set no colour except by a reference to a colour token of the site, alone or mixed with transparency
 - RSP-AC19 (RSP-B19): The built page and the styles added for it hold no address outside the site that a browser would load
-- RSP-AC20 (RSP-B20): In the built page every figure and every table is in its markup, and none is added or opened by a script
+- RSP-AC20 (RSP-B20): In the built page every figure, chart and table is in its markup and none is added by a script
 - RSP-AC21 (RSP-B21): With the network made unreachable and no run store, the build writes the page with the bytes it writes when they are reachable
 - RSP-AC22 (RSP-B22): A build with no data file, with a data file of an unknown format version, or with a data file without a field the page shows, exits with status 1 and prints a message that names the file and the fault
 - RSP-AC23 (RSP-B23): In the built home page the header navigation holds a link to `stats/`, and in the built statistics page the same link is marked as the current page
@@ -296,15 +310,17 @@ WHEN the page is built THE page SHALL show for each engine version and for each 
 - RSP-AC27 (RSP-B27): On a fixture with a step that 9 runs reached in a group of 40 runs, and on a fixture of a group of 9 runs, the built page shows each cell of such a step as counts only, with no percentage, no tint and no bar
 - RSP-AC28 (RSP-B28): On a fixture with the engine versions `1.9.0`, `1.10.0` and `1.2.0`, the built page holds one table whose rows follow in the order `1.2.0`, `1.9.0`, `1.10.0`, each row holding the five figures that RSP-B3 to RSP-B8 give for a group of its runs
 - RSP-AC29 (RSP-B29): On a fixture with an engine version of fewer than 10 runs and one of 10 runs or more, the built page shows the first version's figures as counts against its runs with no percentage, no interval, no bar and no tint, and the second version's with the percentages and intervals of RSP-B5
-- RSP-AC30 (RSP-B30): The built page names the kinds `command_killed` and `loops:plan` of a fixture as killed commands and loops in plan, and a kind of the fixture that it has no words for as the fixture has it
+- RSP-AC30 (RSP-B30): The page names kinds `command_killed` and `loops:plan` as command killed and sent back to planning, a known step in words with the file's word beside it, and an unknown kind as the fixture has it
 - RSP-AC31 (RSP-B31): The built page states beside its friction tables what each kind that RSP-B30 names in words counts, and that a run with events of several kinds counts in the cell of each
 - RSP-AC32 (RSP-B32): In the built page the list above the friction tables holds a link for each group, and the fragment of each link is the id of the heading of that group's table
-- RSP-AC33 (RSP-B33): In the built page the opening section holds a link to the heading of the section with the friction tables and one to the heading of the section with the table of engine versions, and the build reports no fragment that matches nothing
+- RSP-AC33 (RSP-B33): The opening links the headings of friction, releases, how the page counts and the tables, and the build finds no dead fragment
 - RSP-AC34 (RSP-B34): Built from two fixtures that differ in which of two engine versions holds the higher number of every figure, the table of engine versions differs in digits only and states no difference between rows
 - RSP-AC35 (RSP-B22, RSP-B24, RSP-B28): A build on a fixture whose engine version group lacks a figure that the page shows for it, such as the friction of a step or the runs that finished without an operator's stop, exits with status 1 and prints a message that names the file and the missing field
-- RSP-AC36 (RSP-B35): On a fixture of 40 runs with a measured cost on 25, the built headline row shows the runs, share, answers per run and the median cost against 25 of 40 that the fixture holds
-- RSP-AC37 (RSP-B35): On a fixture of 7 runs the built headline row shows counts and denominators with no percentage, no per-run value and no median
-- RSP-AC38 (RSP-B36): On a fixture with the decisions `proceed`, `retry` and `back:plan` and two steps, the built charts and their tables hold each decision and step with the counts and answers of both groups, and `back:plan` reads as sent back to plan
-- RSP-AC39 (RSP-B37): On a fixture with the engine versions `0.10.0`, `0.9.0` and `0.2.0`, the built section holds their rows in that numeric order, a table of workflow versions, a bar for a version of 10 runs or more and counts only for one of fewer
-- RSP-AC40 (RSP-B37): Built from two fixtures that differ in which version holds the higher number, the section differs in digits only and holds none of the words better, worse, improving or unchanged
-- RSP-AC41 (RSP-B7, RSP-B35, RSP-B36): On the committed data file, every count and median of the headline row and every count of the decision and step charts is a number that the file holds
+- RSP-AC36 (RSP-B35): On a fixture of 40 runs with cost measured on 25, the tiles show the fixture's share, answers per run and median cost against 25 of 40
+- RSP-AC37 (RSP-B35): On a fixture of 7 runs the tiles show counts and denominators only
+- RSP-AC38 (RSP-B36): On a fixture with decisions `proceed`, `retry`, `back:plan` and two steps, bars and tables hold each with both groups' answers, `back:plan` read as send back to planning
+- RSP-AC39 (RSP-B37): On versions `0.10.0`, `0.9.0`, `0.2.0` the columns follow numeric order and the first and latest of 10 runs or more stand side by side; with one such version none do
+- RSP-AC40 (RSP-B37): Two fixtures that differ in which version is higher give sections that differ in digits only, with no better, worse, improving or unchanged
+- RSP-AC41 (RSP-B7, RSP-B35, RSP-B36): On the committed data file every count and median of the tiles and answer bars is one the file holds
+- RSP-AC42 (RSP-B38): On 40 runs the four cards show the fixture's counts, the friction card the largest share among steps of 10 runs or more; on 9 runs none show
+- RSP-AC43 (RSP-B39): Before the section on how it counts the page names `tempergraph report` and `tempergraph aggregate` and links both guides

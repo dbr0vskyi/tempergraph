@@ -15,7 +15,7 @@ tempergraph aggregate SOURCE [--out FILE] [--commit HEX]
 
 ## What a row gives
 
-A row is one segment of a thread. Only the facts below are read; every other field of a row is not read and its value reaches no figure and no string of the file (PRR-B3). A null counter, cost or running time is unmeasured, not zero (PRR-B8).
+A row is one segment of a thread. Only the facts below are read; every other field of a row is not read and its value reaches no figure and no string of the file (PRR-B3). A null counter, cost or running time is unmeasured, not zero, except that a segment that ran no model session (`sessions` 0) and gives null costs costs a measured 0: it called no model, so it spent nothing (PRR-B8).
 
 | Fact | Row field | Reads as |
 |---|---|---|
@@ -30,6 +30,7 @@ A row is one segment of a thread. Only the facts below are read; every other fie
 | friction counters of a step | `budgets[].used` of `budgets[].counter` | thread so far |
 | cost | `estimated_cost_usd`, else `reported_cost_usd` | segment alone |
 | running time in seconds | `wall_s` | segment alone |
+| model sessions | `sessions` | segment alone; a segment of 0 sessions with null costs costs a measured 0 |
 
 ## Rules
 

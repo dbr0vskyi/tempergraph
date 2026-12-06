@@ -4,8 +4,10 @@
 and the fault. `render` turns the loaded data into the content of `<main>` for `site/stats/index.html`. Both use the
 standard library only, the network and no run store; the same data always gives the same string.
 
-The page holds the five figures of all runs and of the last 20 runs, the table of the five figures of each engine
-version, and the friction by step and kind of every group, each in a table with its legend and links.
+The page tells a visitor what the engine measures, on the project's own runs: an opening with the headline figures
+of all runs and the last 20 runs, cards of where to focus, how runs end, a heat map of friction by step and kind,
+where an operator steps in and what they decided, the figures release over release, an offer for the visitor's own
+workflow, how the page counts, and every number in tables. Charts are HTML and CSS, coloured by the site's tokens.
 
 Spec: `plugins/tempergraph/docs/specs/run-statistics-page.spec.md` (RSP).
 """
@@ -19,8 +21,6 @@ from pathlib import Path
 from statistics import NormalDist
 from typing import Any
 
-import statscharts
-
 FILE = "data/run-stats.json"
 FORMAT = "tempergraph-run-stats"
 VERSION = 2
@@ -28,13 +28,6 @@ THRESHOLD = 10  # RSP-B4: a group of fewer runs shows counts only
 Z = NormalDist().inv_cdf(0.95)  # RSP-B5: the 90% Wilson score interval
 
 GROUPS = (("all_runs", "All runs"), ("last_20_runs", "Last 20 runs"))
-EXIT_KEYS = (
-    ("finished", "Finished"),
-    ("stopped", "Stopped by an operator"),
-    ("paused", "Paused, waiting for an answer"),
-    ("ended_on_budget_or_failure", "Ended on a spent budget or a failure"),
-    ("other", "Other"),
-)
 
 
 class StatsError(Exception):
@@ -97,7 +90,7 @@ def _check_group(group: Any, path: str, *, window: bool = True) -> None:
         _get(period, f"{path}.period", "start", "str")
         _get(period, f"{path}.period", "end", "str")
     last = _get(group, path, "by_last_exit", "dict")
-    for key, _ in EXIT_KEYS:
+    for key, *_ in EXIT_KEYS:
         _get(last, f"{path}.by_last_exit", key, "int")
     answers = _get(group, path, "answers", "dict")
     causes = _get(answers, f"{path}.answers", "by_cause", "dict")
@@ -206,339 +199,528 @@ def _e(value: Any) -> str:
     return html.escape(str(value))
 
 
-# The five figures (RSP-B2 to RSP-B8) --------------------------------------------------------------------------------
-# Each takes a group and returns the lines of its tile; the markup follows the group's runs and nothing else.
+# Words ---------------------------------------------------------------------------------------------------------------
+# The data file holds the engine's own words for steps, causes, kinds and decisions. The page says them in plain words
+# and keeps the file's word beside them (RSP-B30); a word the page does not know is shown as the file has it.
+
+STEP_ORDER = (  # the order in which the workflow runs its steps; a step it does not list follows, by name
+    "triage", "discovery_short", "read_gap", "ask_owner", "discovery", "plan", "expand", "phase", "code",
+    "regeneration", "independent_review", "outcome",
+)
+STEP_WORDS = {
+    "triage": "Triage", "discovery_short": "Short discovery", "read_gap": "Gap reading", "ask_owner": "Owner questions",
+    "discovery": "Discovery", "plan": "Planning", "expand": "Plan expansion", "phase": "Phased coding", "code": "Coding",
+    "regeneration": "Regeneration", "independent_review": "Independent review", "outcome": "Outcome check",
+}
+CAUSE_WORDS = {
+    "loop_budget": "Loop limit reached",
+    "retry_budget": "Retry limit reached",
+    "blocked": "Step said it was blocked",
+    "unresolved_gap": "Gap the run could not close",
+    "input": "Question for the owner",
+    "environmental": "Problem in the environment",
+    "tool_access": "Tool access refused",
+    "command_killed": "Command killed at its time limit",
+    "no_change": "Step changed nothing",
+    "check_repeat": "Check failed the same way again",
+    "machine_busy": "Machine busy with another run",
+    "unparsed": "Reply could not be read",
+    "outcome_no_serving_unit": "Outcome check had no step to send back to",
+}
+EXIT_KEYS = (
+    ("finished", "Finished", "ch-1"),
+    ("paused", "Paused, waiting for an answer", "ch-2"),
+    ("stopped", "Stopped by an operator", "ch-4"),
+    ("ended_on_budget_or_failure", "Ended on a spent budget or a failure", "ch-3"),
+    ("other", "Other", "ch-5"),
+)
+MIX = (("proceed", "Proceed", "ch-1"), ("retry", "Retry", "ch-2"), ("back", "Send back to an earlier step", "ch-3"),
+       ("stop", "Stop", "ch-4"), ("other", "Other", "ch-5"))
+HEAT_WORDS = ("under 10%", "10 to 24%", "25 to 49%", "50% or more")
 
 
-def _share(part: dict[str, Any], big: bool) -> list[str]:
-    count, den = part["count"], part["denominator"]
-    lines = [f'<p class="num">{count} <small>of {den} runs</small></p>']
-    if big and den > 0:
-        low, high = wilson(count, den)
-        lines.append(f'<p class="what">{_percent(count, den)}% of runs, 90% interval {low}% to {high}%</p>')
-    return lines
+def _rank(order: tuple[str, ...], name: str) -> tuple[int, str]:
+    return (order.index(name), name) if name in order else (len(order), name)
 
 
-def _finished(group: dict[str, Any], big: bool) -> list[str]:
-    return _share(group["finished_without_operator_stop"], big)
+def step_rank(step: str) -> tuple[int, str]:
+    return _rank(STEP_ORDER, step)
 
 
-def _no_answer(group: dict[str, Any], big: bool) -> list[str]:
-    return _share(group["no_operator_answer"], big)
+def kind_rank(kind: str) -> tuple[int, str]:
+    if kind == "retries":
+        return (0, "")
+    if kind == "command_killed":
+        return (1, "")
+    if kind.startswith("loops:"):
+        return (2 + step_rank(kind[6:])[0], kind)
+    return (99, kind)
 
 
-def _per_run(value: float | None, what: str) -> str:
-    if value is None:
-        return f'<p class="what">{what} per run is not measured</p>'
-    return f'<p class="what">{value:.2f} {what} per run</p>'
+def step_word(step: str) -> str:
+    return STEP_WORDS.get(step, step)
 
 
-def _answers(group: dict[str, Any], big: bool) -> list[str]:
-    lines = [f'<p class="num">{group["answers"]["answers_total"]} <small>answers in {group["runs"]} runs</small></p>']
-    if big:
-        lines.append(_per_run(group["answers"]["answers_per_run"], "answers"))
-    return lines
+def cause_word(cause: str) -> str:
+    if cause.startswith("guard:"):
+        return "Independence guard: " + cause[6:].replace(":", " ").replace("_", " ")
+    return CAUSE_WORDS.get(cause, cause)
 
 
 def _kind(kind: str) -> str:
-    """A friction kind of the file in the site's plain wording; a kind the page does not know is shown as the file has it."""
+    """A friction kind in plain words: retries, killed commands, sent back to a step; any other as the file has it."""
     if kind == "retries":
-        return "retries"
+        return "Retried"
     if kind == "command_killed":
-        return "killed commands"
+        return "Command killed"
     if kind.startswith("loops:"):
-        return f"loops in {kind[6:]}"
+        return f"Sent back to {step_word(kind[6:]).lower()}"
     return kind
 
 
-def _friction(group: dict[str, Any], big: bool) -> list[str]:
-    part = group["friction_events_per_run"]
-    lines = [f'<p class="num">{part["events"]} <small>events in {group["runs"]} runs</small></p>']
-    if big:
-        lines.append(_per_run(part["per_run"], "friction events"))
-    kinds = ", ".join(_e(_kind(k)) for k in part["kinds_summed"])
-    lines.append(f'<p class="what">Kinds summed: {kinds or "none"}</p>')
-    return lines
+def _decision(name: str) -> str:
+    """What the operator chose, in plain words; a decision the page has no words for is shown as the file has it."""
+    if name.startswith("back:"):
+        return f"Send back to {step_word(name[5:]).lower()}"
+    return {"proceed": "Proceed", "retry": "Retry", "stop": "Stop"}.get(name, name)
 
 
-def _measured(group: dict[str, Any], big: bool) -> list[str]:
-    lines: list[str] = []
-    for key, what, label, show in (
-        ("cost_usd", "cost", "Cost", _money),
-        ("running_time_s", "running time", "Running time", _duration),
-    ):
-        part = group[key]
-        lines.append(f'<p class="num">{part["measured"]} <small>of {part["denominator"]} runs with a measured {what}</small></p>')
-        if big:
-            if part["mean"] is None or part["median"] is None:
-                lines.append(f'<p class="what">{label} is not measured</p>')
-            else:
-                lines.append(f'<p class="what">{label} per run: mean {show(part["mean"])}, median {show(part["median"])}</p>')
-    return lines
+def _named(word: str, raw: str) -> str:
+    """A plain word with the file's own word beside it, unless they are the same."""
+    if word == raw:
+        return f"<code>{_e(raw)}</code>"
+    return f'{_e(word)} <code class="raw">{_e(raw)}</code>'
 
 
-FIGURES = (
-    ("finished", "Finished without an operator's stop",
-     "Runs whose last segment ended with the work done and no operator's stop.", _finished),
-    ("no-answer", "Runs with no operator answer",
-     "Runs in which no operator answered a pause.", _no_answer),
-    ("answers", "Operator answers",
-     "Answers given at pauses, in total over the runs of the group.", _answers),
-    ("friction", "Friction events",
-     "Retries, loops and killed commands, in total over the runs of the group.", _friction),
-    ("cost-time", "Cost and running time",
-     "Runs whose cost was measured and runs whose running time was measured.", _measured),
-)
+def _w(count: float, den: float) -> str:
+    """The inline style of a bar or a segment: its length as a share of the whole (RSP-B18 keeps colours in classes)."""
+    return f'style="--n:{_num(count)};--d:{_num(max(den, 1))}"'
 
 
-def _tile(label: str, lines: list[str]) -> str:
-    return f'<div class="stat">\n<p class="group">{label}</p>\n' + "\n".join(lines) + "\n</div>"
+def _num(value: float) -> str:
+    return str(int(value)) if float(value).is_integer() else f"{value:.3f}".rstrip("0")
 
 
-def _figure_block(slug: str, title: str, about: str, make: Any, data: dict[str, Any]) -> str:
-    tiles = []
-    for key, label in GROUPS:
-        group = data["groups"][key]
-        tiles.append(_tile(label, make(group, group["runs"] >= THRESHOLD)))
-    return (f'<article class="figure-block" aria-labelledby="fig-{slug}">\n<h3 id="fig-{slug}">{title}</h3>\n'
-            f'<p class="about">{about}</p>\n<div class="pair">\n' + "\n".join(tiles) + "\n</div>\n</article>")
+def _date(stamp: str) -> str:
+    return f'<time datetime="{_e(stamp)}">{_e(stamp[:10])}</time>'
 
 
-# The headline row (RSP-B35) -------------------------------------------------------------------------------------------
-
-
-def _glance(data: dict[str, Any]) -> str:
-    """Five plain figures of all runs, each with its denominator; a rate and a median only from 10 runs."""
-    group = data["groups"]["all_runs"]
-    big = group["runs"] >= THRESHOLD
-    period = group["period"]
-    tiles = [
-        _tile("Runs measured", [
-            f'<p class="num">{group["runs"]} <small>runs</small></p>',
-            f'<p class="what">on {_plural(group["machines"], "machine", "machines")}, '
-            f'{_e(period["start"][:10])} to {_e(period["end"][:10])}</p>']),
-        _tile("Runs with no operator answer", _share(group["no_operator_answer"], big)),
-        _tile("Operator answers per run", _answers(group, big)),
-    ]
-    for key, label, show in (("cost_usd", "Cost of a run", _money), ("running_time_s", "Running time of a run", _duration)):
-        part = group[key]
-        lines = [f'<p class="num">{part["measured"]} <small>of {part["denominator"]} runs measured</small></p>']
-        if big:
-            median = part["median"]
-            lines.append(f'<p class="what">{"not measured" if median is None else f"median {show(median)}"}</p>')
-        tiles.append(_tile(label, lines))
-    return (
-        '<h2 id="stats-glance">At a glance</h2>\n'
-        '<p class="about">Five plain figures for all runs, each with the number of runs it covers. A share, an '
-        "average per run or a median shows from 10 runs; a cost or a running time covers only the runs where it was "
-        "measured. They say what these runs needed, not what a run of your own would need.</p>\n"
-        '<div class="glance">\n' + "\n".join(tiles) + "\n</div>"
-    )
-
-
-# The disclaimer and the first section (RSP-B1, RSP-B11 to RSP-B15) -----------------------------------------------------
-
-
-def _disclaimer(data: dict[str, Any]) -> str:
-    groups = data["groups"]
-    everything = groups["all_runs"]
-    lines = [
-        '<div class="disclaimer">',
-        ("<p><strong>These figures are real and demonstrative.</strong> They are computed from the published run rows of "
-         "this project's own development runs: a small sample from one project, shown to make visible how much "
-         "supervision the runs needed, not a benchmark.</p>"),
-        (f"<p>All runs: {_plural(everything['runs'], 'run', 'runs')} on "
-         f"{_plural(everything['machines'], 'machine', 'machines')}. Runs of each version:</p>"),
-    ]
-    for kind, name in (("engine_versions", "Engine"), ("workflow_versions", "Workflow")):
-        lines.append("<ul>")
-        for version in data["version_order"][kind]:
-            lines.append(f"<li>{name} {_e(version)}: {_plural(groups[kind][version]['runs'], 'run', 'runs')}</li>")
-        lines.append("</ul>")
-    lines.append(
-        "<p>An orchestrating agent, not a person, answered the pauses of these runs, so human in the loop is "
-        "measured as operator answers.</p>"
-    )
-    lines.append("</div>")
-    return "\n".join(lines)
-
-
-def _not_measured() -> str:
-    return (
-        '<h2>Not measured yet</h2>\n<ul class="not-measured">\n'
-        "<li><strong>Hand fixes at landing</strong>: changes a person makes by hand when a run's work is merged "
-        "are not recorded in any run row, so nothing counts them.</li>\n"
-        "<li><strong>A person's share of answers</strong>: an orchestrating agent answered the pauses, so no run row "
-        "holds an answer that a person gave.</li>\n"
-        "<li><strong>Lines changed</strong>: no run row records how many lines of the repository a run changed.</li>\n"
-        "</ul>"
-    )
-
-
-def _source(data: dict[str, Any]) -> str:
-    period = data["groups"]["all_runs"]["period"]
-
-    def when(stamp: str) -> str:
-        return f'<time datetime="{_e(stamp)}">{_e(stamp[:10])}</time>'
-
-    return (f'<p class="source">Built from the run rows at commit <code>{_e(data["source"]["commit"])}</code> of the '
-            f'statistics branch. All runs span {when(period["start"])} to {when(period["end"])}.</p>')
-
-
-# The charts (RSP-B16, RSP-B17) --------------------------------------------------------------------------------------
-
-
-def _bar(label: str, count: int, den: int) -> str:
-    return (f'<li><span class="label">{label}</span> <span class="track" style="--n:{count};--d:{max(den, 1)}"></span> '
-            f'<span class="value">{count} of {den}</span></li>')
-
-
-def _chart(slug: str, title: str, about: str, lists: list[str], table: str) -> str:
-    return (f'<figure class="chart" aria-labelledby="chart-{slug}">\n<figcaption id="chart-{slug}"><strong>{title}</strong> '
-            f"{about}</figcaption>\n" + "\n".join(lists) + "\n</figure>\n" + table)
+def _details(summary: str, body: str, slug: str = "") -> str:
+    ident = f' id="{slug}"' if slug else ""
+    return f'<details class="table-view"{ident}>\n<summary>{summary}</summary>\n{body}\n</details>'
 
 
 def _table(caption: str, heads: list[str], rows: list[tuple[str, list[str]]]) -> str:
     head = "".join(f'<th scope="col">{h}</th>' for h in heads)
     body = "\n".join(f'<tr><th scope="row">{label}</th>' + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
                      for label, cells in rows)
-    return (f"<table>\n<caption>{caption}</caption>\n<thead><tr>{head}</tr></thead>\n<tbody>\n{body}\n</tbody>\n</table>")
+    return (f'<div class="table-scroll"><table>\n<caption>{caption}</caption>\n<thead><tr>{head}</tr></thead>\n'
+            f"<tbody>\n{body}\n</tbody>\n</table></div>")
 
 
-def _exit_chart(data: dict[str, Any]) -> str:
-    lists = []
-    rows: list[tuple[str, list[str]]] = [(label, []) for _, label in EXIT_KEYS]
-    for key, name in GROUPS:
-        group = data["groups"][key]
-        bars = []
-        for i, (field, label) in enumerate(EXIT_KEYS):
-            count = group["by_last_exit"][field]
-            bars.append(_bar(label, count, group["runs"]))
-            rows[i][1].append(f"{count} of {group['runs']}")
-        lists.append(f'<div class="chart-group">\n<p class="group">{name}</p>\n<ul class="stats-bars">\n' + "\n".join(bars)
-                     + "\n</ul>\n</div>")
-    table = _table("Runs by how their last segment ended", ["Last segment ended"] + [n for _, n in GROUPS], rows)
-    return _chart("exit", "Runs by how their last segment ended.",
-                  "Each bar is a count of runs against the runs of its group. "
-                  "\"Finished\" counts every run whose last segment ended with the work done, including a run that had "
-                  "an operator's stop earlier. The headline \"Finished without an operator's stop\" leaves those runs out, "
-                  "so it can be lower.",
-                  lists, table)
+def _section(slug: str, kicker: str, title: str, lede: str, body: str, alt: bool = False) -> str:
+    cls = "stats-page alt" if alt else "stats-page"
+    return (f'<section class="{cls}" aria-labelledby="{slug}">\n<div class="wrap">\n<div class="section-head">\n'
+            f'<div class="kicker">{kicker}</div>\n<h2 id="{slug}">{title}</h2>\n<p>{lede}</p>\n</div>\n{body}\n</div>\n</section>\n')
 
 
-def _answers_chart(data: dict[str, Any], field: str, slug: str, title: str, about: str, head: str, name_of: Any) -> str:
-    """Runs by the cause, decision or step of an operator answer (RSP-B16, RSP-B17, RSP-B35)."""
-    names = sorted({c for key, _ in GROUPS for c in data["groups"][key]["answers"][field]})
-    lists = []
-    cells: dict[str, list[str]] = {c: [] for c in names}
-    for key, group_name in GROUPS:
-        group = data["groups"][key]
-        held = group["answers"][field]
-        bars = []
-        for name in names:
-            entry = held.get(name, {"count": 0, "denominator": group["runs"], "answers": 0})
-            bars.append(_bar(_e(name_of(name)), entry["count"], entry["denominator"]))
-            cells[name] += [f"{entry['count']} of {entry['denominator']}", str(entry["answers"])]
-        lists.append(f'<div class="chart-group">\n<p class="group">{group_name}</p>\n<ul class="stats-bars">\n' + "\n".join(bars)
-                     + "\n</ul>\n</div>")
-    heads = [head]
-    for _, group_name in GROUPS:
-        heads += [f"{group_name}: runs", f"{group_name}: answers"]
-    rows = [(_e(name_of(c)), cells[c]) for c in names]
-    table = _table(f"Runs by the {slug} of an operator answer, with the answers of each {slug}", heads, rows)
-    return _chart(slug, f"Runs by the {slug} of an operator answer.", about, lists, table)
+# The figures of a group (RSP-B3 to RSP-B8) -------------------------------------------------------------------------------
+# Each takes a group and whether it holds 10 runs or more, and gives its numbers as text; the markup follows the
+# group's runs and nothing else (RSP-B9).
 
 
-def _decision(name: str) -> str:
-    """What the operator chose, in the site's words; a decision the page has no words for is shown as the file has it."""
-    if name.startswith("back:"):
-        return f"sent back to {name[5:]}"
-    return name
+def _share_text(part: dict[str, Any], big: bool) -> tuple[str, str]:
+    """(the headline, the line under it) of a share."""
+    count, den = part["count"], part["denominator"]
+    if big and den > 0:
+        low, high = wilson(count, den)
+        return f"{_percent(count, den)}%", f"{count} of {den} runs, 90% interval {low}% to {high}%"
+    return f"{count} of {den}", f"{count} of {den} runs"
 
 
-def _cause_chart(data: dict[str, Any]) -> str:
-    return _answers_chart(data, "by_cause", "cause", "", "Each bar is a count of runs with an answer of that cause against the runs of its group; causes are in name order.",
-                          "Cause", lambda n: n)
+def _per_run_text(value: float | None) -> str:
+    return "not measured" if value is None else f"{value:.2f}"
 
 
-def _decision_chart(data: dict[str, Any]) -> str:
-    return _answers_chart(
-        data, "by_decision", "decision", "",
-        "Each bar is a count of runs with an answer of that decision against the runs of its group. The decision is what the "
-        "operator chose at a pause, such as proceeding, retrying or sending the run back to an earlier step, so the bars "
-        "show how much of the operator's work was a plain retry and how much was a choice about the work. They do not "
-        "show whether the choice was right.", "Decision", _decision)
+def _measure_text(part: dict[str, Any], show: Any, big: bool) -> tuple[str, str]:
+    measured, den = part["measured"], part["denominator"]
+    if not big:
+        return f"{measured} of {den}", f"{measured} of {den} runs measured"
+    if part["median"] is None or part["mean"] is None:
+        return "not measured", f"{measured} of {den} runs measured"
+    covered = f"all {den} runs measured" if measured == den else f"{measured} of {den} runs measured"
+    return show(part["median"]), f"{covered}; mean {show(part['mean'])}"
 
 
-def _step_chart(data: dict[str, Any]) -> str:
-    return _answers_chart(
-        data, "by_step", "step", "",
-        "Each bar is a count of runs with an answer given at that step against the runs of its group. It shows where "
-        "runs paused for an operator, not how the steps compare.", "Step", lambda n: n)
-
-
-# The trend by version (RSP-B36, RSP-B37) -------------------------------------------------------------------------------
-
-
-def _version_bar(version: str, group: dict[str, Any]) -> str:
-    part = group["no_operator_answer"]
-    value = f'{part["count"]} of {part["denominator"]}'
-    label = f'{_e(version)} <small>{_plural(group["runs"], "run", "runs")}</small>'
-    if group["runs"] < THRESHOLD:
-        return (f'<li><span class="label">{label}</span> <span class="note">counts only</span> '
-                f'<span class="value">{value}</span></li>')
-    return _bar(label, part["count"], part["denominator"])
-
-
-def _trend_cells(group: dict[str, Any]) -> list[str]:
+def figures(group: dict[str, Any]) -> list[tuple[str, str, str, str]]:
+    """The five figures of a group as (slug, name, headline, line under it), counts only below 10 runs (RSP-B4)."""
     big = group["runs"] >= THRESHOLD
-    part = group["no_operator_answer"]
-    cells = [str(group["runs"])]
-    share = f'{part["count"]} of {part["denominator"]}'
-    cells.append(f"{share}, {_percent(part['count'], part['denominator'])}%" if big and part["denominator"] else share)
     answers = group["answers"]
-    per = answers["answers_per_run"]
-    cells.append(f"{answers['answers_total']} in {group['runs']} runs" + (f", {per:.2f} per run" if big and per is not None else ""))
-    for key, show in (("cost_usd", _money), ("running_time_s", _duration)):
-        part = group[key]
-        text = f"{part['measured']} of {part['denominator']} measured"
-        if big and part["median"] is not None:
-            text += f", median {show(part['median'])}"
-        cells.append(text)
-    last = group["by_last_exit"]
-    cells.append(", ".join(f"{word} {last[key]}" for key, word in (("finished", "finished"), ("paused", "paused"),
-                                                                 ("stopped", "stopped"), ("ended_on_budget_or_failure", "failed"),
-                                                                 ("other", "other"))))
-    return cells
+    friction = group["friction_events_per_run"]
+    finished = _share_text(group["finished_without_operator_stop"], big)
+    alone = _share_text(group["no_operator_answer"], big)
+    if big:
+        answer = (_per_run_text(answers["answers_per_run"]), f"{answers['answers_total']} answers in {group['runs']} runs")
+        rub = (_per_run_text(friction["per_run"]), f"{friction['events']} events in {group['runs']} runs")
+    else:
+        answer = (f"{answers['answers_total']} in {group['runs']}", f"{answers['answers_total']} answers in {group['runs']} runs")
+        rub = (f"{friction['events']} in {group['runs']}", f"{friction['events']} events in {group['runs']} runs")
+    cost = _measure_text(group["cost_usd"], _money, big)
+    time = _measure_text(group["running_time_s"], _duration, big)
+    return [
+        ("finished", "Finished with no operator stop", *finished),
+        ("alone", "Needed no operator answer", *alone),
+        ("answers", "Operator answers per run" if big else "Operator answers", *answer),
+        ("friction", "Friction events per run" if big else "Friction events", *rub),
+        ("cost", "Cost of a run (median)" if big else "Runs with a measured cost", *cost),
+        ("time", "Running time of a run (median)" if big else "Runs with a measured running time", *time),
+    ]
 
 
-def _trend_block(data: dict[str, Any], kind: str, name: str) -> str:
-    order = sorted(data["groups"][kind], key=_version_key)
-    bars = "\n".join(_version_bar(v, data["groups"][kind][v]) for v in order)
-    rows = [(f"{_e(v)}", _trend_cells(data["groups"][kind][v])) for v in order]
-    heads = [f"{name} version", "Runs", "Runs with no operator answer", "Operator answers", "Cost", "Running time",
-             "Last segment ended"]
-    table = _table(f"The figures of each {name.lower()} version in version order, oldest first", heads, rows)
-    slug = name.lower()
-    return _chart(f"trend-{slug}", f"Runs with no operator answer for each {slug} version.",
-                  "Each bar is a count of runs against the runs of its version, in version order, oldest first. "
-                  "A version of fewer than 10 runs shows its counts and no bar.",
-                  [f'<ul class="stats-bars">\n{bars}\n</ul>'], table)
+# The opening: what the page is and the headline figures (RSP-B1, RSP-B2, RSP-B35) ------------------------------------------
 
 
-def _trend_section(data: dict[str, Any]) -> str:
+def _kpi(name: str, head: str, under: str, other: str) -> str:
+    size = " long" if len(head) > 7 else ""
+    return (f'<div class="kpi">\n<p class="kpi-num{size}">{_e(head)}</p>\n<p class="kpi-name">{_e(name)}</p>\n'
+            f'<p class="kpi-sub">{_e(under)}</p>\n<p class="kpi-sub kpi-other">{other}</p>\n</div>')
+
+
+def _opening(data: dict[str, Any]) -> str:
+    groups = data["groups"]
+    everything, recent = groups["all_runs"], groups["last_20_runs"]
+    period = everything["period"]
+    releases = len(data["version_order"]["engine_versions"])
+    mine, last = figures(everything), figures(recent)
+    tiles = []
+    for (slug, name, head, under), (_, _, rhead, runder) in zip(mine, last):
+        if slug == "friction":
+            continue
+        other = f"{_e(recent_label(recent))}: <strong>{_e(rhead)}</strong>"
+        if slug in ("finished", "alone") and rhead.endswith("%"):
+            other += f" ({_e(runder.split(',')[0])})"
+        tiles.append(_kpi(name, head, under, other))
     return (
-        '<section class="stats-page" aria-labelledby="stats-trend">\n<div class="wrap">\n'
-        '<h2 id="stats-trend">The figures by version</h2>\n'
-        '<p class="about">The same figures for each version, oldest first, so a rise and a fall both show. A version '
-        "of fewer than 10 runs shows counts only. Versions changed together and the tasks of the runs differ, so a row "
-        "tells what the runs of that version needed and not what the version caused.</p>\n"
-        f"{_trend_block(data, 'engine_versions', 'Engine')}\n{_trend_block(data, 'workflow_versions', 'Workflow')}\n"
-        "</div>\n</section>\n"
+        '<div class="hero stats-hero">\n<div class="wrap">\n'
+        '<div class="eyebrow"><span class="pill hot">Run statistics</span>'
+        '<span class="pill">Real runs, not a benchmark</span></div>\n'
+        f'<h1 id="stats-title">What <span class="temper-text">{everything["runs"]} real runs</span> show about a workflow</h1>\n'
+        '<p class="lede">tempergraph records every pause, retry, loop and dollar of every run. These are the records of '
+        "<strong>temperspec</strong>, the delivery workflow that builds tempergraph itself: "
+        f"{_plural(everything['runs'], 'run', 'runs')} on {_plural(everything['machines'], 'machine', 'machines')} "
+        f"from {_date(period['start'])} to {_date(period['end'])}, across "
+        f"{_plural(releases, 'engine release', 'engine releases')}. They show where the workflow holds, where it rubs, "
+        "and what to fix next.</p>\n"
+        f'<div class="kpis">\n' + "\n".join(tiles) + "\n</div>\n"
+        '<p class="hero-note">These figures are real and demonstrative: computed from the published run rows of this '
+        "project's own development runs, a small sample from one project and not a benchmark. An orchestrating agent, "
+        "not a person, answered the pauses of these runs, so human in the loop is measured as operator answers. "
+        'See <a href="#stats-method">how we count</a>, <a href="#stats-friction">where the friction is</a>, '
+        '<a href="#stats-versions">release over release</a> and <a href="#stats-tables">every number in tables</a>.</p>\n'
+        "</div>\n</div>\n"
     )
 
 
-# The five figures for each engine version (RSP-B28, RSP-B29, RSP-B34) -------------------------------------------------
+def recent_label(group: dict[str, Any]) -> str:
+    return f"Last {group['runs']} runs" if group["runs"] < 20 else "Last 20 runs"
+
+
+# Where to focus: what the numbers point at (RSP-B38) ------------------------------------------------------------------------
+
+
+def _insight(kicker: str, head: str, title: str, text: str, link: str) -> str:
+    return (f'<article class="card insight">\n<p class="insight-kicker">{kicker}</p>\n'
+            f'<p class="insight-num">{head}</p>\n<h3>{title}</h3>\n<p>{text}</p>\n'
+            f'<p class="insight-link"><a href="#{link}">See the chart</a></p>\n</article>')
+
+
+def _hot_cell(group: dict[str, Any]) -> tuple[str, str, dict[str, Any]] | None:
+    """The friction cell with the largest share among the steps that 10 runs or more reached, ties to more events."""
+    best: tuple[tuple[int, int, int], str, str, dict[str, Any]] | None = None
+    for step, kinds in group["friction"].items():
+        for kind, cell in kinds.items():
+            den = cell["denominator"]
+            if den < THRESHOLD or cell["runs"] == 0:
+                continue
+            key = (_percent(cell["runs"], den), cell["events"], -step_rank(step)[0])
+            if best is None or key > best[0]:
+                best = (key, step, kind, cell)
+    return None if best is None else (best[1], best[2], best[3])
+
+
+def _kind_noun(kind: str) -> str:
+    if kind == "retries":
+        return "Retries"
+    if kind == "command_killed":
+        return "Killed commands"
+    if kind.startswith("loops:"):
+        return f"Loops back to {step_word(kind[6:]).lower()}"
+    return kind
+
+
+def _kind_phrase(kind: str, step: str) -> str:
+    if kind == "retries":
+        return "retried it at least once"
+    if kind == "command_killed":
+        return "had a command killed there"
+    if kind.startswith("loops:"):
+        return f"were sent back from {_e(step_word(step).lower())} to {_e(step_word(kind[6:]).lower())}"
+    return f"had {_e(kind)} at {_e(step_word(step).lower())}"
+
+
+def _top(entries: dict[str, Any]) -> tuple[str, dict[str, Any]] | None:
+    ranked = sorted(entries.items(), key=lambda item: (-item[1]["answers"], item[0]))
+    return ranked[0] if ranked and ranked[0][1]["answers"] > 0 else None
+
+
+def _focus(data: dict[str, Any]) -> str:
+    group = data["groups"]["all_runs"]
+    if group["runs"] < THRESHOLD:
+        return ""
+    cards = []
+    hot = _hot_cell(group)
+    if hot:
+        step, kind, cell = hot
+        share = _percent(cell["runs"], cell["denominator"])
+        cards.append(_insight(
+            "Biggest friction", f"{share}%", f"{_e(_kind_noun(kind))} in {_e(step_word(step).lower())}",
+            f"{cell['runs']} of the {cell['denominator']} runs that reached {_e(step_word(step).lower())} "
+            f"{_kind_phrase(kind, step)}, {_plural(cell['events'], 'time', 'times')} in all. "
+            "The step where a fix pays back most often.", "stats-friction"))
+    answers = group["answers"]
+    total = answers["answers_total"]
+    top_step = _top(answers["by_step"])
+    if top_step and total:
+        step, entry = top_step
+        cards.append(_insight(
+            "Where operators step in", f"{_percent(entry['answers'], total)}%",
+            f"of operator answers came during {_e(step_word(step).lower())}",
+            f"{entry['answers']} of {total} answers were given during {_e(step_word(step).lower())}, in "
+            f"{entry['count']} of {entry['denominator']} runs. Make this step more self-sufficient and the "
+            "operator has less to do.", "stats-answers"))
+    top_cause = _top(answers["by_cause"])
+    if top_cause:
+        cause, entry = top_cause
+        cards.append(_insight(
+            "Most common reason to pause", str(entry["answers"]), f"pauses: {_e(cause_word(cause).lower())}",
+            f"\"{_e(cause_word(cause))}\" stopped {entry['count']} of {entry['denominator']} runs to ask an "
+            f"operator, {_plural(entry['answers'], 'time', 'times')} in all: the first reason to look at.", "stats-answers"))
+    proceed = answers["by_decision"].get("proceed")
+    if proceed and total:
+        cards.append(_insight(
+            "Pauses a rule could answer", f"{_percent(proceed['answers'], total)}%",
+            "of operator answers were a plain proceed",
+            f"{proceed['answers']} of {total} answers only said go on. A pause that nearly always ends this way is "
+            "a candidate for a rule that answers it, so the run does not stop at all.", "stats-decisions"))
+    if not cards:
+        return ""
+    return _section("stats-focus", "Where to focus", "What these runs point at",
+                    "Each card is read from the numbers further down, for all runs. The figures say where runs "
+                    "needed help; they do not say why. That is what the run logs are for.",
+                    '<div class="grid g2 insights">\n' + "\n".join(cards) + "\n</div>")
+
+
+# Stacked bars (RSP-B16, RSP-B17) ---------------------------------------------------------------------------------------------
+
+
+def _stack(label: str, parts: list[tuple[str, str, int]], total: int) -> str:
+    """One bar cut into segments with a legend that names each segment and gives its number and share."""
+    segs = "".join(
+        f'<span class="seg {cls}" {_w(n, total)} title="{_e(name)}: {n} of {total}"></span>'
+        for name, cls, n in parts if n > 0)
+    keys = "".join(
+        f'<li><span class="sw {cls}"></span>{_e(name)} <strong>{n}</strong>'
+        + (f' <span class="pct">{_percent(n, total)}%</span>' if total >= THRESHOLD else "") + "</li>"
+        for name, cls, n in parts if n > 0)
+    return (f'<div class="stack">\n<p class="stack-label">{label}</p>\n<div class="stack-bar" role="img" '
+            f'aria-label="{_e(label)}: ' + _e(", ".join(f"{name} {n}" for name, _, n in parts if n > 0))
+            + f'">{segs}</div>\n<ul class="stack-keys">{keys}</ul>\n</div>')
+
+
+def _ended(data: dict[str, Any]) -> str:
+    rows: list[tuple[str, list[str]]] = [(name, []) for _, name, _ in EXIT_KEYS]
+    bars = []
+    for key, name in GROUPS:
+        group = data["groups"][key]
+        parts = [(word, cls, group["by_last_exit"][field]) for field, word, cls in EXIT_KEYS]
+        bars.append(_stack(f"{name} <small>{_plural(group['runs'], 'run', 'runs')}</small>", parts, group["runs"]))
+        for i, (_, _, n) in enumerate(parts):
+            rows[i][1].append(f"{n} of {group['runs']}")
+    everything = data["groups"]["all_runs"]
+    last = everything["by_last_exit"]
+    said = (f"{last['finished']} of {everything['runs']} runs ran to the end. {last['stopped']} were stopped by an "
+            f"operator and {last['paused']} are paused, waiting for an answer.")
+    table = _table("Runs by how their last segment ended", ["Last segment ended"] + [n for _, n in GROUPS], rows)
+    note = ("<p class=\"note\">\"Finished\" counts every run whose last segment ended with the work done, also one an "
+            "operator had stopped and restarted earlier; the headline \"Finished with no operator stop\" leaves those "
+            "out, so it can be lower.</p>")
+    body = (f'<figure class="chart" aria-labelledby="chart-exit">\n<figcaption id="chart-exit">{said}</figcaption>\n'
+            + "\n".join(bars) + f"\n{note}\n</figure>\n" + _details("Show the numbers", table, "table-exit"))
+    return _section("stats-ended", "Outcomes", "How runs end",
+                    "Every run ends one of a few ways: it finishes, it waits for an answer, an operator stops it, or it "
+                    "runs out of budget. Each bar is the runs of a group by how their last segment ended.", body)
+
+
+# Friction: the heat map (RSP-B24 to RSP-B27, RSP-B30, RSP-B31) -------------------------------------------------------------
+
+
+def _heat(share: int) -> int:
+    """The step of the tint of a whole percent: under 10, 10 to 24, 25 to 49, 50 to 100."""
+    return 1 if share < 10 else 2 if share < 25 else 3 if share < 50 else 4
+
+
+def _reached(kinds: dict[str, Any]) -> int:
+    return max((cell["denominator"] for cell in kinds.values()), default=0)
+
+
+def heat_map(label: str, group: dict[str, Any], slug: str) -> str:
+    """Steps (rows, in workflow order) by kinds (columns); a cell is its share of the runs that reached the step, tinted
+    in four steps from 10 runs at the step, counts only and hatched below."""
+    friction = group["friction"]
+    steps = sorted(friction, key=step_rank)
+    kinds = sorted({k for s in steps for k in friction[s]}, key=kind_rank)
+    if not steps:
+        return f'<p class="note">{label}: no friction counters.</p>'
+    heads = "".join(f'<th scope="col"><span>{_e(_kind(k))}</span></th>' for k in kinds)
+    rows = []
+    for step in steps:
+        reached = _reached(friction[step])
+        cells = []
+        for kind in kinds:
+            cell = friction[step].get(kind)
+            if cell is None:
+                cells.append('<td class="hm-none"><span class="sr">no counter</span></td>')
+                continue
+            runs, den, events = cell["runs"], cell["denominator"], cell["events"]
+            tip = (f"{step_word(step)}, {_kind(kind).lower()}: {runs} of {den} runs, "
+                   f"{_plural(events, 'event', 'events')}")
+            if den < THRESHOLD:
+                cells.append(f'<td class="hm-low" title="{_e(tip)}">{runs}/{den}</td>')
+            else:
+                share = _percent(runs, den)
+                cells.append(f'<td class="hm-{_heat(share)}" title="{_e(tip)}">{share}%</td>')
+        rows.append(f'<tr><th scope="row">{_e(step_word(step))}<small>{_plural(reached, "run", "runs")}</small></th>'
+                    + "".join(cells) + "</tr>")
+    return (f'<div class="heat"><table class="heatmap" aria-labelledby="{slug}-cap">\n'
+            f'<caption id="{slug}-cap">{label} <small>{_plural(group["runs"], "run", "runs")}</small></caption>\n'
+            f'<thead><tr><th scope="col"><span>Step</span></th>{heads}</tr></thead>\n<tbody>\n' + "\n".join(rows)
+            + "\n</tbody>\n</table></div>")
+
+
+def heat_legend() -> str:
+    items = "".join(f'<li><span class="sw hm-{i + 1}"></span>{word}</li>' for i, word in enumerate(HEAT_WORDS))
+    items += '<li><span class="sw hm-low"></span>fewer than 10 runs reached the step: runs with an event / runs</li>'
+    items += '<li><span class="sw hm-none"></span>no counter</li>'
+    return f'<ul class="hm-legend">{items}</ul>'
+
+
+def _kind_legend(kinds: list[str]) -> str:
+    """What each kind counts, and that a run with events of several kinds counts in the cell of each (RSP-B31)."""
+    items = []
+    loops = [k for k in kinds if k.startswith("loops:")]
+    if "retries" in kinds:
+        items.append('<li><strong>Retried</strong> <code class="raw">retries</code>: the step ran again after a failed '
+                     "check, a failed step, an engine timeout or a stall.</li>")
+    if "command_killed" in kinds:
+        items.append('<li><strong>Command killed</strong> <code class="raw">command_killed</code>: a command was '
+                     "killed at its time limit and run again on its own.</li>")
+    if loops:
+        raw = ", ".join(f'<code class="raw">{_e(k)}</code>' for k in loops)
+        items.append(f"<li><strong>Sent back to a step</strong> {raw}: the run went back from this step to that "
+                     "earlier step, by a route, an upstream claim or an attribution.</li>")
+    return ('<ul class="legend">\n' + "\n".join(items) + "\n<li>A run with events of several kinds counts in the cell "
+            "of each, so the cells of a row do not add up.</li>\n</ul>")
+
+
+def _friction(data: dict[str, Any]) -> str:
+    groups = data["groups"]
+    everything = groups["all_runs"]
+    kinds = sorted({k for s in everything["friction"].values() for k in s}, key=kind_rank)
+    headline = everything["friction_events_per_run"]
+    big = everything["runs"] >= THRESHOLD
+    per = (f"{headline['per_run']:.1f} friction events per run" if big and headline["per_run"] is not None
+           else f"{headline['events']} friction events in {everything['runs']} runs")
+    more = [heat_map("Last 20 runs", groups["last_20_runs"], "heat-last-20")]
+    for version in _engine_versions(data):
+        group = groups["engine_versions"][version]
+        if group["runs"] >= THRESHOLD:
+            more.append(heat_map(f"Engine {_e(version)}", group, f"heat-engine-{_e(version)}"))
+    body = (
+        f"{heat_legend()}\n{heat_map('All runs', everything, 'heat-all')}\n"
+        + _details("The same map for the last 20 runs and for each engine version of 10 runs or more",
+                   '<div class="heat-more">\n' + "\n".join(more) + "\n</div>")
+        + f'\n<h3>What each column counts</h3>\n{_kind_legend(kinds)}\n'
+        + '<p class="note">Every count of every cell, and the maps of the smaller versions, are in '
+          '<a href="#tables-friction">the friction tables</a>.</p>'
+    )
+    lede = (f"A run's friction is every time it had to redo work: a retried step, a killed command, a loop back to an "
+            f"earlier step. These runs had {per}, summed over {_plural(len(headline['kinds_summed']), 'kind', 'kinds')}. "
+            "Each cell is the share of the runs that reached a step and had that kind of event there; the stronger "
+            "the colour, the more often. Steps stand in the order the workflow runs them.")
+    return _section("stats-friction", "Friction", "Where the friction is", lede, body, alt=True)
+
+
+# Where an operator steps in (RSP-B36) -------------------------------------------------------------------------------------
+
+
+def _bars(title: str, items: list[tuple[str, str, int, int, int]], total: int, slug: str) -> str:
+    """Horizontal bars of answers, the largest first: (word, file word, answers, runs, runs of the group)."""
+    top = max((a for _, _, a, _, _ in items), default=1)
+    rows = "".join(
+        f'<li><span class="label">{_named(word, raw)}</span>'
+        f'<span class="track"><span class="fill" {_w(a, top)}></span></span>'
+        f'<span class="value"><strong>{a}</strong> <small>in {runs} of {den} runs</small></span></li>'
+        for word, raw, a, runs, den in items)
+    return (f'<div class="card bars-card" id="{slug}">\n<h3>{title} <small>{total} answers</small></h3>\n'
+            f'<ul class="hbars">{rows}</ul>\n</div>')
+
+
+def _answer_items(group: dict[str, Any], field: str, word_of: Any) -> list[tuple[str, str, int, int, int]]:
+    held = group["answers"][field]
+    ranked = sorted(held.items(), key=lambda item: (-item[1]["answers"], item[0]))
+    return [(word_of(n), n, e["answers"], e["count"], e["denominator"]) for n, e in ranked if e["answers"] > 0]
+
+
+def _mix_parts(group: dict[str, Any]) -> list[tuple[str, str, int]]:
+    held = {key: 0 for key, _, _ in MIX}
+    for name, entry in group["answers"]["by_decision"].items():
+        key = "back" if name.startswith("back:") else name if name in held else "other"
+        held[key] += entry["answers"]
+    return [(word, cls, held[key]) for key, word, cls in MIX]
+
+
+def _answers(data: dict[str, Any]) -> str:
+    group = data["groups"]["all_runs"]
+    total = group["answers"]["answers_total"]
+    cards = (_bars("At which step", _answer_items(group, "by_step", step_word), total, "bars-step")
+             + _bars("For which reason", _answer_items(group, "by_cause", cause_word), total, "bars-cause"))
+    recent = data["groups"]["last_20_runs"]
+    rtotal = recent["answers"]["answers_total"]
+    more = ('<div class="grid g2">\n'
+            + _bars("At which step, last 20 runs", _answer_items(recent, "by_step", step_word), rtotal, "bars-step-20")
+            + _bars("For which reason, last 20 runs", _answer_items(recent, "by_cause", cause_word), rtotal, "bars-cause-20")
+            + "\n</div>")
+    backs = sorted(((n, e) for n, e in group["answers"]["by_decision"].items() if n.startswith("back:")),
+                   key=lambda item: (-item[1]["answers"], item[0]))
+    sent = ", ".join(f"{e['answers']} to {_e(step_word(n[5:]).lower())}" for n, e in backs)
+    mix = [_stack(f"{name} <small>{g['answers']['answers_total']} answers</small>", _mix_parts(g),
+                  g["answers"]["answers_total"]) for key, name in GROUPS for g in [data["groups"][key]]]
+    decisions = ('<h3 id="stats-decisions">What the operator decided</h3>\n'
+                 '<p class="note">At each pause the operator chose to go on, retry the step, send the run back to an '
+                 "earlier step, or stop it. The bars show what the operator chose, not whether the choice was right."
+                 + (f" Sent back: {sent}." if sent else "") + "</p>\n"
+                 '<figure class="chart" aria-labelledby="stats-decisions">\n' + "\n".join(mix) + "\n</figure>")
+    per = group["answers"]["answers_per_run"]
+    lede = (f"A run pauses when it cannot go on by itself, and an operator answers. These runs needed {total} answers"
+            + (f", {per:.1f} per run" if group["runs"] >= THRESHOLD and per is not None else "")
+            + ". The bars show where the answers were given and why the run asked, the largest first.")
+    body = (f'<div class="grid g2">\n{cards}\n</div>\n'
+            + _details("The same bars for the last 20 runs", more)
+            + f"\n{decisions}\n<p class=\"note\">Every count is in <a href=\"#tables-answers\">the answer tables</a>.</p>")
+    return _section("stats-answers", "Human in the loop", "Where an operator steps in", lede, body)
+
+
+# Release over release (RSP-B37) -------------------------------------------------------------------------------------------
 
 
 def _version_key(version: str) -> tuple[tuple[int, int, str], ...]:
@@ -550,39 +732,188 @@ def _engine_versions(data: dict[str, Any]) -> list[str]:
     return sorted(data["groups"]["engine_versions"], key=_version_key)
 
 
-def _versions_table(data: dict[str, Any]) -> str:
-    """One row for each engine version; a cell holds the lines of the figure for the version's own runs."""
-    heads = "".join(f'<th scope="col">{title}</th>' for _, title, _, _ in FIGURES)
-    body = []
-    for version in _engine_versions(data):
-        group = data["groups"]["engine_versions"][version]
-        big = group["runs"] >= THRESHOLD
-        cells = "".join("<td>\n" + "\n".join(make(group, big)) + "\n</td>" for _, _, _, make in FIGURES)
-        body.append(f'<tr><th scope="row">{_e(version)} <small>{_plural(group["runs"], "run", "runs")}</small></th>{cells}</tr>')
-    return ("<table>\n<caption>The five figures for each engine version, oldest version first</caption>\n"
-            f'<thead><tr><th scope="col">Engine version</th>{heads}</tr></thead>\n<tbody>\n' + "\n".join(body)
-            + "\n</tbody>\n</table>")
+def _columns(data: dict[str, Any]) -> str:
+    """Runs of each engine version, oldest first, one column each with its count above and its version under."""
+    versions = _engine_versions(data)
+    groups = data["groups"]["engine_versions"]
+    top = max((groups[v]["runs"] for v in versions), default=1)
+    cols = "".join(
+        f'<li><span class="col-n">{groups[v]["runs"]}</span><span class="col" {_w(groups[v]["runs"], top)}></span>'
+        f'<span class="col-v">{_e(v)}</span></li>' for v in versions)
+    return (f'<figure class="chart" aria-labelledby="chart-releases">\n<figcaption id="chart-releases">Runs counted '
+            f"under each engine version, oldest first: {_plural(len(versions), 'release', 'releases')} over the "
+            "period.</figcaption>\n"
+            f'<ol class="columns" role="img" aria-label="Runs of each engine version">{cols}</ol>\n</figure>')
 
 
-def _versions_section(data: dict[str, Any]) -> str:
-    return (
-        '<section class="stats-page" aria-labelledby="stats-versions">\n<div class="wrap">\n'
-        '<h2 id="stats-versions">The five figures for each engine version</h2>\n'
-        '<p class="about">Each row holds the five figures for the runs counted under that engine version. '
-        "A version of fewer than 10 runs shows counts only, with no rate, no interval and no per-run value. "
-        "The rows stand in version order and no row is ranked against another. Engine versions and workflow versions "
-        "changed together and the tasks of the runs differ, so a row tells what the runs of that version did and not "
-        "what the version caused, and the rows show no trend.</p>\n"
-        f"{_versions_table(data)}\n</div>\n</section>\n"
+METRICS = (
+    ("finished", "Finished with no operator stop"),
+    ("alone", "Needed no operator answer"),
+    ("answers", "Operator answers per run"),
+    ("friction", "Friction events per run"),
+    ("cost", "Median cost of a run"),
+    ("time", "Median running time of a run"),
+)
+
+
+def _metric_value(group: dict[str, Any], slug: str) -> float | None:
+    if slug == "finished":
+        part = group["finished_without_operator_stop"]
+        return part["count"] / part["denominator"] if part["denominator"] else None
+    if slug == "alone":
+        part = group["no_operator_answer"]
+        return part["count"] / part["denominator"] if part["denominator"] else None
+    if slug == "answers":
+        return group["answers"]["answers_per_run"]
+    if slug == "friction":
+        return group["friction_events_per_run"]["per_run"]
+    if slug == "cost":
+        return group["cost_usd"]["median"]
+    return group["running_time_s"]["median"]
+
+
+def _compare(data: dict[str, Any]) -> str:
+    """The first and the latest engine version of 10 runs or more, figure by figure, each on a scale from zero."""
+    groups = data["groups"]["engine_versions"]
+    big = [v for v in _engine_versions(data) if groups[v]["runs"] >= THRESHOLD]
+    if len(big) < 2:
+        return ('<p class="note">Fewer than two engine versions hold 10 runs or more, so no two versions are set side '
+                "by side here; every version's counts are in the tables.</p>")
+    old, new = big[0], big[-1]
+    first = {slug: (head, under) for slug, _, head, under in figures(groups[old])}
+    last = {slug: (head, under) for slug, _, head, under in figures(groups[new])}
+    rows = []
+    for slug, name in METRICS:
+        a, b = _metric_value(groups[old], slug), _metric_value(groups[new], slug)
+        if a is None or b is None:
+            rows.append(f'<li><span class="dl-name">{_e(name)}</span><span class="dl-none">not measured</span></li>')
+            continue
+        top = max(a, b) * 1.15 or 1
+        pa, pb = round(a / top * 1000), round(b / top * 1000)  # per mille of the row's scale, which starts at zero
+        rows.append(
+            f'<li><span class="dl-name">{_e(name)}</span>'
+            f'<span class="dl-track" style="--a:{pa};--b:{pb};--d:1000">'
+            f'<span class="dl-dot old" {_w(pa, 1000)} title="{_e(old)}: {_e(first[slug][1])}"></span>'
+            f'<span class="dl-dot new" {_w(pb, 1000)} title="{_e(new)}: {_e(last[slug][1])}"></span></span>'
+            f'<span class="dl-vals"><span class="old-v">{_e(first[slug][0])}</span> '
+            f'<span class="arrow">to</span> <strong>{_e(last[slug][0])}</strong></span></li>')
+    key = (f'<ul class="dl-key"><li><span class="dl-dot old"></span>Engine {_e(old)} '
+           f'<small>{_plural(groups[old]["runs"], "run", "runs")}</small></li>'
+           f'<li><span class="dl-dot new"></span>Engine {_e(new)} <small>{_plural(groups[new]["runs"], "run", "runs")}'
+           "</small></li></ul>")
+    return (f'<h3>The first and the latest version of 10 runs or more</h3>\n{key}\n<ul class="dumbbells">'
+            + "".join(rows) + "</ul>\n"
+            '<p class="note">Each row has its own scale from zero. Engine and workflow versions changed together and '
+            "the tasks of the runs differ, so this shows what the runs of each version needed, not what a version "
+            "caused. Versions of fewer than 10 runs show counts only, in the tables.</p>")
+
+
+def _versions(data: dict[str, Any]) -> str:
+    body = (f"{_columns(data)}\n{_compare(data)}\n"
+            '<p class="note">Every figure of every engine and workflow version is in '
+            '<a href="#tables-versions">the version tables</a>.</p>')
+    lede = ("Every run is counted under the engine and workflow versions it started on, so each release gets its own "
+            "figures. The engine shipped often in this period; most releases ran only a couple of runs, too few for a "
+            "rate.")
+    return _section("stats-versions", "Release over release", "How the figures moved between releases", lede, body, alt=True)
+
+
+# How we count (RSP-B11 to RSP-B15) -------------------------------------------------------------------------------------------
+
+
+def _method(data: dict[str, Any]) -> str:
+    groups = data["groups"]
+    everything = groups["all_runs"]
+    period = everything["period"]
+    lists = []
+    for kind, name in (("engine_versions", "Engine"), ("workflow_versions", "Workflow")):
+        items = "".join(f"<li>{name} {_e(v)}: {_plural(groups[kind][v]['runs'], 'run', 'runs')}</li>"
+                        for v in sorted(groups[kind], key=_version_key))
+        lists.append(f'<ul class="versions">{items}</ul>')
+    terms = (
+        ("Run", ("one task from start to end, however many times it paused and resumed. A part between two pauses is "
+                "a segment.")),
+        ("Operator answer", ("a decision given at a pause: proceed, retry, send back or stop. Here an orchestrating "
+                            "agent gave them; the engine re-opening a run on its own is not one.")),
+        ("Finished with no operator stop", ("the run's last segment ended with the work done and no operator stopped "
+                                           "it on the way.")),
+        ("Friction event", ("a retry, a killed command or a loop back to an earlier step. Kinds overlap, so this is a "
+                           "measure of friction, not a count of separate incidents.")),
+        ("Cost", ("estimated from the tokens of every model session at API list prices. A segment that called no model "
+                 "costs nothing.")),
+        ("Running time", ("the wall-clock time of the run's segments, checks and test runs included; time spent "
+                         "waiting for an answer between segments is not counted.")),
+        ("90% interval", ("the range the share would likely fall in with more runs like these (Wilson score). A wide "
+                         "range means few runs.")),
+        ("Counts only", "a group of fewer than 10 runs shows its counts, never a rate, a per-run value or a median."),
     )
+    dl = "".join(f"<dt>{t}</dt><dd>{d}</dd>" for t, d in terms)
+    body = (
+        '<div class="grid g2 method">\n<div>\n<h3>What the figures are</h3>\n<div class="disclaimer">\n'
+        "<p><strong>These figures are real and demonstrative.</strong> They are computed from the published run rows "
+        "of this project's own development runs: a small sample from one project, shown to make visible how much "
+        "supervision the runs needed, not a benchmark.</p>\n"
+        f"<p>All runs: {_plural(everything['runs'], 'run', 'runs')} on "
+        f"{_plural(everything['machines'], 'machine', 'machines')}. Runs of each version:</p>\n"
+        + "\n".join(lists) +
+        "\n<p>An orchestrating agent, not a person, answered the pauses of these runs, so human in the loop is "
+        "measured as operator answers.</p>\n</div>\n"
+        '<h3>Not measured yet</h3>\n<ul class="not-measured">\n'
+        "<li><strong>Hand fixes at landing</strong>: changes a person makes by hand when a run's work is merged "
+        "are not recorded in any run row, so nothing counts them.</li>\n"
+        "<li><strong>A person's share of answers</strong>: an orchestrating agent answered the pauses, so no run row "
+        "holds an answer that a person gave.</li>\n"
+        "<li><strong>Lines changed</strong>: no run row records how many lines of the repository a run changed.</li>\n"
+        "</ul>\n"
+        f'<p class="source">Built by <code>tempergraph aggregate</code> from the run rows at commit '
+        f'<code>{_e(data["source"]["commit"])}</code> of the statistics branch. All runs span {_date(period["start"])} '
+        f'to {_date(period["end"])}. The counting rules are in '
+        '<a href="https://github.com/dbr0vskyi/tempergraph/blob/main/site/tools/run-stats-counting-rules.md">'
+        "run-stats-counting-rules.md</a>.</p>\n</div>\n"
+        f'<div>\n<h3>The words on this page</h3>\n<dl class="terms">{dl}</dl>\n</div>\n</div>'
+    )
+    return _section("stats-method", "Method", "How we count",
+                    "Every number on this page comes from one data file that the engine writes from the published run "
+                    "rows, and from nothing else. Here is what the numbers are, and what they leave out.", body)
 
 
-# Friction by step and kind (RSP-B24 to RSP-B27, RSP-B30 to RSP-B32) ---------------------------------------------------
+# Every number in tables (RSP-B16, RSP-B24, RSP-B28, RSP-B32) ---------------------------------------------------------------
 
 
-def _heat(share: int) -> int:
-    """The step of the tint of a whole percent: 0 to 9, 10 to 24, 25 to 49, 50 to 100."""
-    return 1 if share < 10 else 2 if share < 25 else 3 if share < 50 else 4
+def _five_table(data: dict[str, Any]) -> str:
+    cols = [(name, figures(data["groups"][key])) for key, name in GROUPS]
+    rows = []
+    for i, (_, name, _, _) in enumerate(cols[0][1]):
+        rows.append((_e(name), [f"<strong>{_e(f[i][2])}</strong><br><small>{_e(f[i][3])}</small>" for _, f in cols]))
+    return _table("The figures of all runs and of the last 20 runs", ["Figure"] + [n for n, _ in cols], rows)
+
+
+def _versions_table(data: dict[str, Any], kind: str, name: str) -> str:
+    groups = data["groups"][kind]
+    heads = [f"{name} version"] + [n for _, n, _, _ in figures(next(iter(groups.values())))] if groups else [f"{name} version"]
+    rows = []
+    for version in sorted(groups, key=_version_key):
+        group = groups[version]
+        tag = "" if group["runs"] >= THRESHOLD else ", counts only"
+        cells = [f"<strong>{_e(h)}</strong><br><small>{_e(u)}</small>" for _, _, h, u in figures(group)]
+        rows.append((f'{_e(version)} <small>{_plural(group["runs"], "run", "runs")}{tag}</small>', cells))
+    return _table(f"The figures of each {name.lower()} version, oldest first", heads, rows)
+
+
+def _answers_table(data: dict[str, Any], field: str, head: str, word_of: Any) -> str:
+    names = sorted({n for key, _ in GROUPS for n in data["groups"][key]["answers"][field]})
+    heads = [head]
+    for _, gname in GROUPS:
+        heads += [f"{gname}: runs", f"{gname}: answers"]
+    rows = []
+    for n in names:
+        cells = []
+        for key, _ in GROUPS:
+            group = data["groups"][key]
+            entry = group["answers"][field].get(n, {"count": 0, "denominator": group["runs"], "answers": 0})
+            cells += [f"{entry['count']} of {entry['denominator']}", str(entry["answers"])]
+        rows.append((_named(word_of(n), n), cells))
+    return _table(f"Runs and operator answers by {head.lower()}", heads, rows)
 
 
 def _friction_cell(cell: dict[str, Any] | None) -> str:
@@ -599,169 +930,68 @@ def _friction_cell(cell: dict[str, Any] | None) -> str:
 
 def _friction_table(label: str, group: dict[str, Any]) -> str:
     friction = group["friction"]
-    steps = sorted(friction)
+    steps = sorted(friction, key=step_rank)
     caption = f"{label}: {_plural(group['runs'], 'run', 'runs')}"
     if not steps:
-        return (f"<table>\n<caption>{caption}</caption>\n<tbody>\n"
-                "<tr><td>No friction counters in this group</td></tr>\n</tbody>\n</table>")
-    kinds = sorted({kind for step in steps for kind in friction[step]})
+        return (f'<div class="table-scroll"><table>\n<caption>{caption}</caption>\n<tbody>\n'
+                "<tr><td>No friction counters in this group</td></tr>\n</tbody>\n</table></div>")
+    kinds = sorted({kind for step in steps for kind in friction[step]}, key=kind_rank)
     heads = '<th scope="col">Step</th>' + "".join(f'<th scope="col">{_e(_kind(k))}</th>' for k in kinds)
     body = "\n".join(
-        f'<tr><th scope="row">{_e(step)}</th>' + "".join(_friction_cell(friction[step].get(k)) for k in kinds) + "</tr>"
+        f'<tr><th scope="row">{_named(step_word(step), step)}</th>'
+        + "".join(_friction_cell(friction[step].get(k)) for k in kinds) + "</tr>"
         for step in steps
     )
-    return f"<table>\n<caption>{caption}</caption>\n<thead><tr>{heads}</tr></thead>\n<tbody>\n{body}\n</tbody>\n</table>"
+    return (f'<div class="table-scroll"><table>\n<caption>{caption}</caption>\n<thead><tr>{heads}</tr></thead>\n'
+            f"<tbody>\n{body}\n</tbody>\n</table></div>")
 
 
-def _legend(kinds: list[str]) -> str:
-    """What each kind that the page names in words counts (budgets and failures, killed commands)."""
-    items = []
-    for kind in kinds:
-        if kind == "retries":
-            what = "a step ran again after a failed check, a failed step, an engine timeout or a stall"
-        elif kind == "command_killed":
-            what = "a command was killed and a retry ran it again on its own"
-        elif kind.startswith("loops:"):
-            what = f"the run was sent back to {_e(kind[6:])} by a route, an upstream claim or an attribution"
-        else:
-            continue
-        items.append(f"<li><strong>{_e(_kind(kind))}</strong>: {what}.</li>")
-    return '<ul class="legend">\n' + "\n".join(items) + "\n</ul>"
-
-
-def _friction_section(data: dict[str, Any]) -> str:
+def _tables(data: dict[str, Any]) -> str:
     groups = [("all-runs", "All runs", data["groups"]["all_runs"]),
               ("last-20-runs", "Last 20 runs", data["groups"]["last_20_runs"])]
     for version in _engine_versions(data):
         groups.append((f"engine-{_e(version)}", f"Engine {_e(version)}", data["groups"]["engine_versions"][version]))
-    kinds = sorted({k for _, _, g in groups for step in g["friction"].values() for k in step})
-    links = "\n".join(f'<li><a href="#friction-{slug}">{label}</a></li>' for slug, label, _ in groups)
-    tables = "\n".join(
-        f'<h3 id="friction-{slug}">{label}: friction by step and kind</h3>\n{_friction_table(label, g)}'
-        for slug, label, g in groups
-    )
-    return (
-        '<section class="stats-page" aria-labelledby="stats-friction">\n<div class="wrap">\n'
-        '<h2 id="stats-friction">Friction by step and kind</h2>\n'
-        '<p class="about">Each cell shows the runs that had an event of its kind against the runs that reached the '
-        "step, and the events of the cell. A run with events of several kinds counts in the cell of each kind, so the "
-        "cells of a row do not add up and no table has a total. Where 10 runs or more reached a step, a cell also "
-        "shows the share of those runs as a whole percent and a tint in four steps (0 to 9, 10 to 24, 25 to 49 and "
-        "50 to 100 percent); where fewer reached it, a cell shows counts only. A cell with no number has no counter "
-        "for that step and kind.</p>\n"
-        f"{_legend(kinds)}\n"
-        f'<ul class="friction-links">\n{links}\n</ul>\n{tables}\n</div>\n</section>\n'
-    )
-
-
-# The visual section (RSC-B1 to RSC-B6) ---------------------------------------------------------------------------------
-
-
-def _vis(slug: str, title: str, about: str, body: str, table: str) -> str:
-    return (f'<div class="vis" id="vis-{slug}">\n<h3>{title}</h3>\n<p class="about">{about}</p>\n{body}\n'
-            f'<p class="views">Table view: <a href="#{table}">the same figures in a table</a>.</p>\n</div>')
-
-
-def _heat_block(data: dict[str, Any]) -> str:
-    groups = [("All runs", data["groups"]["all_runs"]), ("Last 20 runs", data["groups"]["last_20_runs"])]
-    big = [v for v in data["version_order"]["engine_versions"] if data["groups"]["engine_versions"][v]["runs"] >= THRESHOLD]
-    if big:
-        groups.append((f"Engine {big[-1]}", data["groups"]["engine_versions"][big[-1]]))
-    steps = sorted({s for _, g in groups for s in g["friction"]}, key=statscharts.step_rank)
-    kinds = sorted({k for _, g in groups for st in g["friction"].values() for k in st}, key=statscharts.kind_rank)
-    maps = "\n".join(statscharts.heat_map(label, g, steps, kinds, _kind) for label, g in groups)
-    return _vis("heat", "Where friction falls: steps by kinds",
-                "Each cell is the share of the runs that reached a step and had an event of a kind, in one of five tints of one "
-                "colour, darker for a larger share. A cell of a step that fewer than 10 runs reached is hatched and shows its "
-                "counts, never a tint. Steps stand in the order the workflow runs them. The table view holds every count.",
-                f'{statscharts.heat_legend()}\n<div class="vis-grid wide">\n{maps}\n</div>', "stats-friction")
-
-
-def _ended_block(data: dict[str, Any]) -> str:
-    names = [word for _, word in statscharts.ENDED]
-    svg = statscharts.stacked_chart("ended", "How runs ended", statscharts.ended_rows(data), names)
-    return _vis("ended", "How runs ended",
-                "One bar for each group, its segments the runs by how their last segment ended; the number under a segment is "
-                "its runs, and each kind of ending has its own pattern as well as its own colour. A version of fewer than 10 "
-                "runs has no bar here; its counts stand in the table view.", f'<div class="vis-grid">{svg}</div>', "chart-exit")
-
-
-def _mix_block(data: dict[str, Any]) -> str:
-    names = [word for _, word in statscharts.MIX]
-    svg = statscharts.stacked_chart("mix", "Decision mix of operator answers", statscharts.mix_rows(data), names)
-    return _vis("mix", "Decision mix",
-                "The operator answers by what the operator chose: proceed, retry, send the run back to an earlier step, or stop. "
-                "A bar is the answers of its group, so its segments add up to the answers.", f'<div class="vis-grid">{svg}</div>', "chart-decision")
-
-
-def _answers_bars(data: dict[str, Any]) -> str:
-    charts = []
-    for field, word, slug in (("by_step", "step", "step"), ("by_cause", "cause", "cause")):
-        for key, label in GROUPS:
-            group = data["groups"][key]
-            items = [(name, entry["answers"]) for name, entry in group["answers"][field].items() if entry["answers"] > 0]
-            total = f'{group["answers"]["answers_total"]} answers in {group["runs"]} runs'
-            svg = statscharts.bars_chart(f"{slug}-{key}", f"Operator answers by {word}, {label.lower()}", items, total)
-            charts.append(f'<div class="vis-card"><h4>By {word}, {label.lower()} <small>{total}</small></h4>{svg}</div>')
-    return _vis("answers", "Operator answers by step and by cause",
-                "Each bar is the number of operator answers given at a step or for a cause, the largest first. The file holds "
-                "no count of a step and a cause together, so the two are shown apart.", f'<div class="vis-grid">{"".join(charts)}</div>', "chart-step")
-
-
-CAVEAT = "Versions changed together and the tasks of the runs differ, so this tells what the runs of a version needed and not what the version caused."
-
-
-def _per_version_block(data: dict[str, Any], kind: str, name: str) -> str:
-    versions = list(data["version_order"][kind])
-    groups = data["groups"][kind]
-    slug = name.lower()
-    cards = []
-    for metric in statscharts.METRICS:
-        svg, sentence = statscharts.version_chart(f"v-{slug}-{metric[0]}", slug, versions, groups, metric)
-        cards.append(f'<div class="vis-card"><h4>{metric[1]}</h4>{svg}<p class="sentence">{_e(sentence)}</p></div>')
-    return (f'<h3 id="vis-version-{slug}">{name} versions, metric by metric</h3>\n'
-            f'<div class="vis-grid">{"".join(cards)}</div>')
-
-
-def _versions_visual(data: dict[str, Any]) -> str:
-    return (
-        '<div class="vis" id="vis-versions">\n<h2 id="stats-visual-versions">How each figure changed from version to version</h2>\n'
-        '<p class="about">One small chart for each figure, with the versions oldest first along the same axis in every chart. '
-        "A version of 10 runs or more has a point, and a share has its 90% interval as a whisker; a version of fewer than 10 "
-        "runs has a hollow marker on the baseline with its count of runs and no figure. A line joins two versions that both have a "
-        "point, dashed across a gap. Axes start at zero. " + CAVEAT + "</p>\n"
-        f'{statscharts.version_key()}\n{_per_version_block(data, "engine_versions", "Engine")}\n'
-        f'{_per_version_block(data, "workflow_versions", "Workflow")}\n'
-        '<p class="views">Table view: <a href="#stats-trend">the figures of each version in a table</a>.</p>\n</div>'
-    )
-
-
-def _visual_section(data: dict[str, Any]) -> str:
-    return (
-        '<section class="stats-page" aria-labelledby="stats-visual">\n<div class="wrap">\n'
-        '<h2 id="stats-visual">Charts at a glance</h2>\n'
-        '<p class="about">The same figures as the tables further down, drawn. Every mark is placed from the numbers of the data '
-        "file; a group of fewer than 10 runs shows counts only. These are a small sample from one project.</p>\n"
-        f"{_heat_block(data)}\n{_ended_block(data)}\n{_mix_block(data)}\n{_answers_bars(data)}\n{_versions_visual(data)}\n"
-        "</div>\n</section>\n"
-    )
+    links = "".join(f'<li><a href="#friction-{slug}">{label}</a></li>' for slug, label, _ in groups)
+    friction = "\n".join(f'<h4 id="friction-{slug}">{label}: friction by step and kind</h4>\n{_friction_table(label, g)}'
+                         for slug, label, g in groups)
+    parts = [
+        ("tables-figures", "The six figures, all runs and last 20 runs", _five_table(data)),
+        ("tables-versions", "The figures of each engine version and each workflow version",
+         _versions_table(data, "engine_versions", "Engine") + "\n" + _versions_table(data, "workflow_versions", "Workflow")),
+        ("tables-answers", "Operator answers by step, reason and decision",
+         _answers_table(data, "by_step", "Step", step_word) + "\n" + _answers_table(data, "by_cause", "Cause", cause_word)
+         + "\n" + _answers_table(data, "by_decision", "Decision", _decision)),
+        ("tables-friction", "Friction by step and kind, for every group",
+         ('<p class="note">A cell shows the runs with an event against the runs that reached the step, and the events '
+          f"themselves; from 10 runs at a step it also shows the share. Groups:</p>\n<ul class=\"friction-links\">{links}"
+          f"</ul>\n{friction}")),
+    ]
+    body = "\n".join(f'<h3 id="{slug}">{title}</h3>\n{_details("Show the table", table)}' for slug, title, table in parts)
+    return _section("stats-tables", "Every number", "Every number, in tables",
+                    "The charts above draw from these tables. Each figure has its count and its denominator.", body,
+                    alt=True)
 
 
 def render(data: dict[str, Any]) -> str:
     """The content of `<main>` for the statistics page."""
-    blocks = "\n".join(_figure_block(slug, title, about, make, data) for slug, title, about, make in FIGURES)
+    return (_opening(data) + _focus(data) + _ended(data) + _friction(data) + _answers(data) + _versions(data)
+            + _yours() + _method(data) + _tables(data))
+
+
+def _yours() -> str:
+    """What a visitor gets from the engine for a workflow of their own."""
     return (
-        '<section class="stats-page" aria-labelledby="stats-title">\n<div class="wrap">\n'
-        '<h1 id="stats-title">Run statistics</h1>\n'
-        f"{_disclaimer(data)}\n{_not_measured()}\n{_source(data)}\n"
-        f"{_glance(data)}\n<h2>The five figures</h2>\n{blocks}\n"
-        '<p class="views">Also on this page: <a href="#stats-charts">charts and tables</a>, '
-        '<a href="#stats-trend">the figures by version</a>, <a href="#stats-friction">friction by step and kind</a> and '
-        '<a href="#stats-versions">the five figures for each engine version</a>.</p>\n'
-        "</div>\n</section>\n"
-        f"{_visual_section(data)}"
-        '<section class="stats-page" aria-labelledby="stats-charts">\n<div class="wrap">\n'
-        '<h2 id="stats-charts">Charts and tables</h2>\n'
-        f"{_exit_chart(data)}\n{_cause_chart(data)}\n{_decision_chart(data)}\n{_step_chart(data)}\n</div>\n</section>\n"
-        f"{_trend_section(data)}{_versions_section(data)}{_friction_section(data)}"
+        '<section class="stats-page stats-cta" aria-labelledby="stats-yours">\n<div class="wrap">\n<div class="cta-card">\n'
+        '<div>\n<div class="kicker">Your workflow</div>\n<h2 id="stats-yours">Get these numbers for your own workflow</h2>\n'
+        "<p>Nothing on this page is special to temperspec. Every workflow that runs on tempergraph records the same "
+        "pauses, answers, retries, loops, cost and time, per step and per release. <code>tempergraph report</code> "
+        "reads them on your machine, and <code>tempergraph aggregate</code> turns published run rows into the data "
+        "file behind this page.</p>\n"
+        "<p>Why record it at all: in METR's randomised trial of early 2025, experienced developers took 19% longer "
+        "with AI tools and afterwards still believed they had been 20% faster "
+        '(<a href="https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/">METR, 10 July 2025</a>; '
+        "METR has since marked the slowdown figure out of date). How a run felt is not a measure of it.</p>\n</div>\n"
+        '<div class="ctas">\n<a class="btn btn-primary" href="../docs/getting-started/index.html">Get started</a>\n'
+        '<a class="btn btn-line" href="../build-a-workflow/index.html">Build a workflow</a>\n</div>\n'
+        "</div>\n</div>\n</section>\n"
     )

@@ -54,6 +54,13 @@
     "intro": "The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working. Its issues carry the label machine-filed and begin with a visible line that says the loop filed them, a dry run keeps a draft of each write it would make, and tempergraph why explains a thread's pause or end."
   },
   "0.11.0": {
-    "date": "2026-12-06"
+    "date": "2026-12-06",
+    "title": "detached runs, turns on one machine and a quieter loop",
+    "intro": "A run can be started detached and left to finish, and several runs on one machine take turns for their long commands so they stop killing each other's checks. A judge that only raises a flag no longer pauses a run. The improvement loop no longer caps its new issues per day by default, lists every report it sent upstream with improve reports, and says in each issue what failed. New verbs also build calibration cases from a judged visit and summarise run statistics."
+  },
+  "0.11.1": {
+    "date": "2026-12-06",
+    "title": "cost counted for every run",
+    "intro": "tempergraph aggregate counts a run segment that called no model as costing nothing, instead of leaving the whole run out of the cost figures."
   }
 }

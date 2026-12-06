@@ -1,0 +1,184 @@
+{
+  "summary": "This release is about runs that can be left alone and can share a machine, and about a self-improvement loop whose reports are easier to read. A run can now be started detached and left to finish, several runs on one machine take turns for their long commands, and judges stop pausing runs for no reason. The loop no longer caps its new issues per day, so read the upgrade section first.",
+  "terms": "Terms: a **gate** is the check after a step (a fixed check, then a model **judge**); a **pause** is a stop that waits for a person; a **trip back** sends a run to an earlier step; a **thread** is one run and its history; the **loop** is the self-improvement loop that files issues about runs.",
+  "highlights": [
+    "Start a run and walk away: `run --detach` and `resume --detach` keep the run going after your shell ends, and `logs --kind process` shows what it printed.",
+    "Run several workflows on one machine without their long test suites killing each other: long commands now take turns.",
+    "Stop being paused by a judge that only raised a flag: a judgement with every criterion met now goes on.",
+    "See every report the loop sent upstream with `improve reports`, and read what failed in each issue.",
+    "Rebuild calibration cases from a real judged visit with `evals draft`, `evals add` and `evals reach`, and summarise run statistics with `aggregate`.",
+    "A step's answers from an ask now reach the next step and its judge as text, not as an unreadable path."
+  ],
+  "upgrade": [
+    {
+      "text": "**The loop's new issues have no daily cap by default (was 3).** Everyone who lets the loop file issues. To keep a cap, set `run.loop_issue_cap` (0 to 50) in the `defaults` of a settings file; `3` gives the old behaviour. A run started with `--set run.loop_issue_cap=<n>` now treats it as a cap, so drop the flag for new runs. Before the first filing on this engine run `improve outbox list`: creates an earlier cap held back are sent at once. Code that reads `issue_cap` as a number must accept the word `none`.",
+      "ids": [
+        "E0.11.0-14"
+      ]
+    },
+    {
+      "text": "**A step value longer than its `max_chars` (500 if none is declared) is now refused and retried, where it was stored cut.** Workflow authors. Raise `max_chars` to what the step writes, state the size in the step's prompt, or declare `Value(overflow=\"keep\")` to store it whole.",
+      "ids": [
+        "E0.11.0-5"
+      ]
+    },
+    {
+      "text": "**Two ask units before a step that names `{answers}` are now refused at validation.** Workflow authors. Give the later ask's answers another artifact key, or name them through the question's own name.",
+      "ids": [
+        "E0.11.0-18"
+      ]
+    },
+    {
+      "text": "**A finding's `recovered` field is gone, and a trip back or a spent loop budget now counts as class `fault`.** Anything that reads the findings document: read `repeat_class` and `signals` instead.",
+      "ids": [
+        "E0.11.0-8"
+      ]
+    },
+    {
+      "text": "**A judgement with every criterion met no longer pauses on `unresolved_gap`.** Scripts that waited for that pause: read the flag from `gap` and `gap_statement` of the `judgement` record or from `report`.",
+      "ids": [
+        "E0.11.0-19"
+      ]
+    },
+    {
+      "text": "**The first line of loop issues and comments changed** to \"Written by tempergraph's improvement loop (unconfirmed).\" Filters that match the old first line need the new one.",
+      "ids": [
+        "E0.11.0-10"
+      ]
+    },
+    {
+      "text": "**Readers of pauses and refusals must accept new words:** pause reasons `machine_busy` and `answers_undelivered`, refusals `sub_causes`, `shares`, `candidate_unstated`.",
+      "ids": [
+        "E0.11.0-12",
+        "E0.11.0-16",
+        "E0.11.0-18"
+      ]
+    },
+    {
+      "text": "**Optional:** to make the first start of a long test suite wait for another run's, list its prefix under `long_commands` in `tempergraph.commands.json`.",
+      "ids": [
+        "E0.11.0-20"
+      ]
+    }
+  ],
+  "groups": [
+    {
+      "title": "Running and waiting on runs",
+      "lines": [
+        {
+          "text": "Add `run --detach` and `resume --detach` to start a run in its own session and return once it has started",
+          "id": "E0.11.0-1"
+        },
+        {
+          "text": "Add `logs --kind process` to print what a detached run's process wrote, scrubbed",
+          "id": "E0.11.0-2"
+        },
+        {
+          "text": "Make long commands of runs on one machine take turns, so two runs do not kill each other's check",
+          "id": "E0.11.0-12"
+        },
+        {
+          "text": "Make a command wait for another run only when its repository declares it long or its records show it long",
+          "id": "E0.11.0-20"
+        },
+        {
+          "text": "Let `<unit>.check_timeout_s` set a gate check's time limit for every gate, and show limit and run time when a command is killed",
+          "id": "E0.11.0-17"
+        }
+      ]
+    },
+    {
+      "title": "Gates, judges and pauses",
+      "lines": [
+        {
+          "text": "Refuse a step value over its size and retry, or keep it whole with `Value(overflow=\"keep\")`",
+          "id": "E0.11.0-5"
+        },
+        {
+          "text": "Let the gate of a sequential map send the run back to an earlier step on the map's own loop budget",
+          "id": "E0.11.0-11"
+        },
+        {
+          "text": "Give a step's answers from an ask to the next step and its judge as text, and pause when they cannot be read",
+          "id": "E0.11.0-18"
+        },
+        {
+          "text": "Stop a judgement that grades nothing unmet from pausing the run because the judge set its gap flag; count such flags in `report`",
+          "id": "E0.11.0-19"
+        },
+        {
+          "text": "Fix three faults: a non-string `defect_in` ending the run, a double finding at a spent loop budget, and an unwritable proposal judge folder",
+          "id": "E0.11.0-9"
+        }
+      ]
+    },
+    {
+      "title": "The self-improvement loop and its reports",
+      "lines": [
+        {
+          "text": "Name what failed in a loop issue or comment: failed ids, error classes and sessions with figures",
+          "id": "E0.11.0-3"
+        },
+        {
+          "text": "Add `improve reports`, a notice at every upstream report, and one line at a final exit that files",
+          "id": "E0.11.0-4"
+        },
+        {
+          "text": "Record the owner's decision that the loop reports upstream by default as a decision record; no behaviour changes yet",
+          "id": "E0.11.0-6"
+        },
+        {
+          "text": "Let the proposal judge read the whole patch and its measures, ask again once, and record its reading",
+          "id": "E0.11.0-7"
+        },
+        {
+          "text": "Record a repeat that only made a step polish its work, file an avoidable one, and file an environment cause by the machines that saw it",
+          "id": "E0.11.0-8"
+        },
+        {
+          "text": "Begin every loop issue and comment with \"Written by tempergraph's improvement loop\", marked unconfirmed or confirmed",
+          "id": "E0.11.0-10"
+        },
+        {
+          "text": "Remove the daily cap on new loop issues by default; set one with `run.loop_issue_cap` or a package's `improvement.issue_cap`",
+          "id": "E0.11.0-14"
+        },
+        {
+          "text": "Add `improve rates` to show a cause's rate on each workflow version, also in the backlog and the loop report",
+          "id": "E0.11.0-15"
+        },
+        {
+          "text": "Let cause analysis and the proposer read the blocking judgements as files, name the candidate they took, and record up to three sub-causes with shares",
+          "id": "E0.11.0-16"
+        }
+      ]
+    },
+    {
+      "title": "Evals and calibration",
+      "lines": [
+        {
+          "text": "Add `evals draft`, `evals add` and `evals reach` to build a calibration case from a judged visit without copying run text",
+          "id": "E0.11.0-22"
+        }
+      ]
+    },
+    {
+      "title": "Statistics",
+      "lines": [
+        {
+          "text": "Add `aggregate`, which turns published run rows into the run statistics, the same bytes for the same rows",
+          "id": "E0.11.0-21"
+        }
+      ]
+    },
+    {
+      "title": "Authoring and packages",
+      "lines": [
+        {
+          "text": "Renew a package's diagram at rung 10 of `author verify` instead of failing on a stale one at rung 4",
+          "id": "E0.11.0-13"
+        }
+      ]
+    }
+  ]
+}

@@ -179,9 +179,9 @@
       },
       "cost_usd": {
         "denominator": 92,
-        "mean": 14.896443,
-        "measured": 60,
-        "median": 14.493271
+        "mean": 15.493415,
+        "measured": 92,
+        "median": 15.366987
       },
       "counts_only": false,
       "finished_without_operator_stop": {
@@ -501,9 +501,9 @@
         },
         "cost_usd": {
           "denominator": 7,
-          "mean": 12.619192,
-          "measured": 4,
-          "median": 13.235228
+          "mean": 13.110823,
+          "measured": 7,
+          "median": 15.530044
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -778,9 +778,9 @@
         },
         "cost_usd": {
           "denominator": 34,
-          "mean": 14.699336,
-          "measured": 23,
-          "median": 13.046528
+          "mean": 16.591159,
+          "measured": 34,
+          "median": 14.493271
         },
         "counts_only": false,
         "finished_without_operator_stop": {
@@ -1104,9 +1104,9 @@
         },
         "cost_usd": {
           "denominator": 30,
-          "mean": 16.666948,
-          "measured": 18,
-          "median": 15.564667
+          "mean": 15.42884,
+          "measured": 30,
+          "median": 14.680622
         },
         "counts_only": false,
         "finished_without_operator_stop": {
@@ -1334,9 +1334,9 @@
         },
         "cost_usd": {
           "denominator": 2,
-          "mean": 8.079607,
-          "measured": 1,
-          "median": 8.079607
+          "mean": 13.072185,
+          "measured": 2,
+          "median": 13.072185
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -1470,9 +1470,9 @@
         },
         "cost_usd": {
           "denominator": 5,
-          "mean": 12.29661,
-          "measured": 4,
-          "median": 13.01739
+          "mean": 13.068997,
+          "measured": 5,
+          "median": 15.20393
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -1674,9 +1674,9 @@
         },
         "cost_usd": {
           "denominator": 4,
-          "mean": 11.979133,
-          "measured": 2,
-          "median": 11.979133
+          "mean": 12.662432,
+          "measured": 4,
+          "median": 13.34573
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -2100,9 +2100,9 @@
         },
         "cost_usd": {
           "denominator": 2,
-          "mean": 21.238802,
-          "measured": 1,
-          "median": 21.238802
+          "mean": 18.888148,
+          "measured": 2,
+          "median": 18.888148
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -2276,9 +2276,9 @@
         },
         "cost_usd": {
           "denominator": 2,
-          "mean": 16.685839,
-          "measured": 1,
-          "median": 16.685839
+          "mean": 20.333711,
+          "measured": 2,
+          "median": 20.333711
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -2645,9 +2645,9 @@
       },
       "cost_usd": {
         "denominator": 20,
-        "mean": 14.944022,
-        "measured": 16,
-        "median": 13.810598
+        "mean": 17.024718,
+        "measured": 20,
+        "median": 15.291414
       },
       "counts_only": false,
       "finished_without_operator_stop": {
@@ -2967,9 +2967,9 @@
         },
         "cost_usd": {
           "denominator": 30,
-          "mean": 16.666948,
-          "measured": 18,
-          "median": 15.564667
+          "mean": 15.42884,
+          "measured": 30,
+          "median": 14.680622
         },
         "counts_only": false,
         "finished_without_operator_stop": {
@@ -3207,9 +3207,9 @@
         },
         "cost_usd": {
           "denominator": 6,
-          "mean": 11.6088,
-          "measured": 4,
-          "median": 11.641769
+          "mean": 13.443084,
+          "measured": 6,
+          "median": 15.681235
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -3467,9 +3467,9 @@
         },
         "cost_usd": {
           "denominator": 4,
-          "mean": 11.979133,
-          "measured": 2,
-          "median": 11.979133
+          "mean": 12.662432,
+          "measured": 4,
+          "median": 13.34573
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -3799,9 +3799,9 @@
         },
         "cost_usd": {
           "denominator": 2,
-          "mean": 21.238802,
-          "measured": 1,
-          "median": 21.238802
+          "mean": 18.888148,
+          "measured": 2,
+          "median": 18.888148
         },
         "counts_only": true,
         "finished_without_operator_stop": {
@@ -4015,8 +4015,8 @@
         },
         "cost_usd": {
           "denominator": 13,
-          "mean": 13.337753,
-          "measured": 7,
+          "mean": 15.349637,
+          "measured": 13,
           "median": 16.481058
         },
         "counts_only": false,
@@ -4312,9 +4312,9 @@
         },
         "cost_usd": {
           "denominator": 32,
-          "mean": 14.699336,
-          "measured": 23,
-          "median": 13.046528
+          "mean": 16.349967,
+          "measured": 32,
+          "median": 14.493271
         },
         "counts_only": false,
         "finished_without_operator_stop": {
