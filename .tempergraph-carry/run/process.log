@@ -726,3 +726,349 @@ temperspec/q7b: temperspec/q7b is waiting for a person
   tempergraph resume temperspec q7b --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/q7b --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/q7b",
+  "message": "temperspec/q7b is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "discovery",
+    "item": null,
+    "reason": "check_repeat",
+    "artifacts": [
+      "handoff"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-dis-form",
+        "text": "Every spec the discovery step wrote passes the spec rule's structure check",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-dis-budget",
+        "text": "Every spec the discovery step wrote is within the repository's spec budget: at most 400 lines and at most 30 KB (30,720 bytes)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-dis-over",
+        "text": "A spec over the budget in lines or in bytes fails the discovery check with a finding, carried to the next discovery attempt, that names the spec with its figure over the budget and says to split the spec by capability",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-dis-names",
+        "text": "Every document the discovery step created carries its type suffix in its file name",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-dis-links",
+        "text": "Every id that a document of the discovery step links to resolves to exactly one definition",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-dis-ruleread",
+        "text": "Each rule file the discovery prompt names (spec.rule.md, extraction.rule.md, decision.rule.md, research.rule.md, task-notes.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-dis-commit",
+        "text": "Every file the discovery step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-dis-gaps",
+        "text": "Every gap in the triage note is closed by a document the hand-off names",
+        "severity": "blocker"
+      },
+      {
+        "n": 9,
+        "id": "ts-dis-behaviour",
+        "text": "Every behaviour the discovery step wrote states an observable result with no internal name",
+        "severity": "blocker"
+      },
+      {
+        "n": 10,
+        "id": "ts-dis-named",
+        "text": "No line the discovery step added to a spec outside a workflow package names that package or its workflow",
+        "severity": "blocker"
+      },
+      {
+        "n": 11,
+        "id": "ts-dis-literal",
+        "text": "Every line the discovery step added to a spec in words that tie it to the task is reported to the judge as a lead",
+        "severity": "warning"
+      },
+      {
+        "n": 12,
+        "id": "ts-dis-wording",
+        "text": "A behaviour sentence over 500 characters, a word two readers could measure differently or a placeholder that discovery put into a spec reaches the judge as a lead",
+        "severity": "warning"
+      },
+      {
+        "n": 13,
+        "id": "ts-dis-specname",
+        "text": "A spec created in discovery is named for its capability: no task id, issue number or leading work verb in its file name, no task id or issue number in its title",
+        "severity": "blocker"
+      },
+      {
+        "n": 14,
+        "id": "ts-dis-depends",
+        "text": "A spec that discovery edited and lists under `Depends on` a spec that none of its behaviours or criteria links reaches the judge as a lead",
+        "severity": "warning"
+      },
+      {
+        "n": 15,
+        "id": "ts-dis-adrform",
+        "text": "Every decision record the discovery step created, or changed when the base branch does not hold it as accepted (ABH-B9), has every section of the decision rule, filled: a `Current state` whose every sentence cites a path, a link or an id, constraints that name their source, at least two options each with how it works, a rationale that answers every force by its id, risks with what limits them and how they are noticed, and assumptions with what they cost if wrong",
+        "severity": "blocker"
+      },
+      {
+        "n": 16,
+        "id": "ts-dis-adrbody",
+        "text": "The discovery check fails a change to a decision record that the base branch holds as accepted (ABH-B9) other than the decision rule's pointer line, a rewrite to the form of the decision rule included, with a finding that names the record and says its body is not edited",
+        "severity": "blocker"
+      },
+      {
+        "n": 17,
+        "id": "ts-dis-adrpointer",
+        "text": "The discovery check passes a decision record that the base branch holds as accepted (ABH-B9) when the step changed it only by the decision rule's pointer line, one line that names a spec or a decision record by its path, directly under its title or directly under a pointer line that the record already holds, whatever form its body has",
+        "severity": "blocker"
+      },
+      {
+        "n": 18,
+        "id": "ts-dis-adrlead",
+        "text": "A decision record the discovery step created, or changed when the base branch does not hold it as accepted (ABH-B9), that is over about 10 KB, or whose `Revisit when` names nothing observable, reaches the judge as a lead",
+        "severity": "warning"
+      },
+      {
+        "n": 19,
+        "id": "ts-dis-adrspecs",
+        "text": "The discovery check fails a run that wrote a decision record replacing another record (ABH-B19) when a spec of the workspace names the replaced record by its path in a link or a code span, or when a spec that named it on the base branch does not name the replacing record, with a finding that names the spec, the replaced record and the replacing record (ABH-B21)",
+        "severity": "blocker"
+      },
+      {
+        "n": 20,
+        "id": "ts-dis-adrpair",
+        "text": "Each pair of decision records of the workspace, neither of which another record replaces, in which one names the other by its path in a link, a code span or a pointer line without the two standing beside each other (ABH-B18), reaches the judge as a lead that names both paths and the harm, two records that may disagree, each read without the other, when one of the two is a record that the run added or changed, or one that a spec added or changed in the run names, while a pair among records the run left alone is not reported in that run, and the lead fails no gate, spends no retry and pauses no run",
+        "severity": "warning"
+      },
+      {
+        "n": 21,
+        "id": "ts-dis-adrunread",
+        "text": "A decision record of the workspace that the discovery check cannot read reaches the judge as a lead that names the record as not read, and the check puts that record in no pair (ts-dis-adrpair)",
+        "severity": "warning"
+      },
+      {
+        "n": 22,
+        "id": "ts-dis-general",
+        "text": "Every behaviour written or edited in discovery states a general rule of its capability that reads true to someone who never saw the task and can be read only one way",
+        "severity": "blocker"
+      },
+      {
+        "n": 23,
+        "id": "ts-dis-scope",
+        "text": "No document the discovery step wrote covers a concept outside the task's gaps",
+        "severity": "warning"
+      },
+      {
+        "n": 24,
+        "id": "ts-dis-reading",
+        "text": "The hand-off of a task that goes on to a plan has a reading list with one item for each file the plan will need, naming an existing file, the line ranges or ids that matter and one line on why",
+        "severity": "blocker"
+      },
+      {
+        "n": 25,
+        "id": "ts-dis-uncertain",
+        "text": "Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or an assumption with what it costs if wrong",
+        "severity": "blocker"
+      },
+      {
+        "n": 26,
+        "id": "ts-dis-architectural",
+        "text": "The hand-off of a task whose triage note lists architectural behaviours has a section `Architectural behaviours` with the state of each listed id, and the discovery check fails a hand-off with no line for a listed id (ABH-B13, ABH-B14)",
+        "severity": "blocker"
+      },
+      {
+        "n": 27,
+        "id": "ts-dis-conflict",
+        "text": "Each owner decision about a conflict is closed in the hand-off as the architectural behaviours spec states (ABH-B11, ABH-B12)",
+        "severity": "blocker"
+      },
+      {
+        "n": 28,
+        "id": "ts-dis-narrow",
+        "text": "Every discovery prompt tells the session to search for ids and names, to read the line ranges it needs instead of whole files, and to stop reading once each gap has its answer",
+        "severity": "warning"
+      },
+      {
+        "n": 29,
+        "id": "ts-dis-preview",
+        "text": "The engine's check preview is declared on the discovery step, and the discovery prompt tells the session to call it after its last document and the hand-off are written, and to end when the preview lists no failing finding or says that its limit for the attempt is reached (CHK-B17)",
+        "severity": "warning"
+      },
+      {
+        "n": 30,
+        "id": "ts-dis-previewed",
+        "text": "A preview of the discovery gate's check lists each failing finding with the criterion, place and fix that the gate's check gives for the same files: the hand-off `<task id>.handoff.md` beside the triage note plus the run's changed documents, committed or not (CHK-B17)",
+        "severity": "warning"
+      },
+      {
+        "n": 31,
+        "id": "ts-dis-pending",
+        "text": "A preview of the discovery gate's check lists no failure for what only the end of the session settles: the commit that follows the session, the path of the hand-off that the session has not handed over yet, and a criterion that needs the record of the finished session, so that a workspace which the gate's check passes gets no failing finding from the preview (CHK-B25, SRC-B8)",
+        "severity": "warning"
+      },
+      {
+        "n": 32,
+        "id": "ts-dis-gate",
+        "text": "The discovery gate's check grades each criterion of the gate with the severity and the verifier the package declares for it, whether or not the session called the preview (CHK-B17)",
+        "severity": "warning"
+      },
+      {
+        "n": 33,
+        "id": "ts-dis-mended",
+        "text": "A discovery attempt whose session mended each failing finding its preview listed passes the discovery gate's check, so that no retry session follows the check, and an attempt whose session left a failing finding in place fails the check with that finding",
+        "severity": "warning"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/plans/q7b.plan.md",
+        "problem": "PRL-AC21 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/plans/q7b.plan.md",
+        "problem": "PRL-B19 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.report.md",
+        "problem": "PRL-AC21 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.report.md",
+        "problem": "PRL-B19 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.review.md",
+        "problem": "PRL-AC21 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.review.md",
+        "problem": "PRL-B19 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "plugins/temperspec-tgraph/rules/task-notes.rule.md",
+        "problem": "SES-AC1 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "plugins/temperspec-tgraph/rules/task-notes.rule.md",
+        "problem": "SES-B1 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "plugins/temperspec-tgraph/rules/task-notes.rule.md",
+        "problem": "SES-B2 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--q7b",
+    "resume": "tempergraph resume temperspec q7b --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "repeated": [
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/plans/q7b.plan.md",
+        "message": "PRL-AC21 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/plans/q7b.plan.md",
+        "message": "PRL-B19 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.report.md",
+        "message": "PRL-AC21 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.report.md",
+        "message": "PRL-B19 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.review.md",
+        "message": "PRL-AC21 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "docs/tasks/q7b.review.md",
+        "message": "PRL-B19 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "plugins/temperspec-tgraph/rules/task-notes.rule.md",
+        "message": "SES-AC1 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "plugins/temperspec-tgraph/rules/task-notes.rule.md",
+        "message": "SES-B1 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      },
+      {
+        "criterion": "ts-dis-links",
+        "place": "plugins/temperspec-tgraph/rules/task-notes.rule.md",
+        "message": "SES-B2 is defined by no spec",
+        "fix": "link an id that exists, or define the behaviour"
+      }
+    ]
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/q7b --detail --unit discovery",
+    "tempergraph attention"
+  ]
+}
+temperspec/q7b: temperspec/q7b is waiting for a person
+  tempergraph resume temperspec q7b --decision <proceed|retry|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/q7b --detail --unit discovery
+        tempergraph attention
