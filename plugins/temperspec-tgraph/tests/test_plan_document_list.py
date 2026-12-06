@@ -274,11 +274,11 @@ def _criterion(obj: Any, cid: str) -> dict[str, Any] | None:
 
 
 def _spec_line(path: Path, cid: str) -> str:
-    """The words of a criterion line after its id, without the ids in brackets at its end."""
+    """The words of a criterion line after its id, with the ids in brackets at its end kept."""
     for line in path.read_text(encoding="utf-8").splitlines():
         m = re.match(rf"- \[[ x]\] {cid} (.*)$", line)
         if m:
-            return re.sub(r"\s*\([^()]*\)$", "", m.group(1)).strip()
+            return m.group(1).strip()
     raise AssertionError(f"{cid} is not a criterion line of {path}")
 
 
@@ -288,5 +288,6 @@ def test_pdl_ac3_criterion_records_repeat_the_spec() -> None:
     for cid, spec in (("ts-plan-links", "plan.spec.md"), ("ts-exp-links", "expand.spec.md")):
         record = _criterion(outcome, cid)
         assert record, cid
-        assert record["text"] == _spec_line(ROOT / "docs" / "specs" / spec, cid), cid
+        assert " ".join(record["text"].split()) == " ".join(_spec_line(ROOT / "docs" / "specs" / spec, cid).split()), cid
+        assert "list item" in record["check_method"] and "docs row" in record["check_method"], cid
         assert "list item" in record["check_method"] and "docs row" in record["check_method"], cid

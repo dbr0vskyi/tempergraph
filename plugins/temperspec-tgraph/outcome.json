@@ -1254,7 +1254,7 @@
           "id": "ts-plan-links",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "In a simple plan every task row names a requirement of the plan, every requirement is named by a row, and every document that a list item under Docs to update begins with is the file of a docs row, so that a document the change makes false is not left as it was",
+          "text": "In a simple plan every task row names a requirement of the plan, every requirement is named by a row, and every document that a list item under Docs to update begins with is the file of a docs row, so that a document the change makes false is not left as it was (PDL-B1 to PDL-B3)",
           "check_method": "Match the Req cell of each row against the requirement table, and the list items under Docs to update that begin with a path against the files of the docs rows (a sentence, or a list item that begins with other words, lists no document); N/A for a complex plan, whose rows the expand step writes",
           "source": "created",
           "verifier": {
@@ -1386,7 +1386,7 @@
           "id": "ts-exp-links",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every task row names a requirement of the plan, every requirement is named by a row, and every document that a list item under Docs to update begins with is the file of a docs row, so that a document the change makes false is not left as it was",
+          "text": "Every task row names a requirement of the plan, every requirement is named by a row, and every document that a list item under Docs to update begins with is the file of a docs row, so that a document the change makes false is not left as it was (PDL-B1 to PDL-B3)",
           "check_method": "Match the Req cell of each row against the requirement table, and the list items under Docs to update that begin with a path against the files of the docs rows (a sentence, or a list item that begins with other words, lists no document)",
           "source": "created",
           "verifier": {
