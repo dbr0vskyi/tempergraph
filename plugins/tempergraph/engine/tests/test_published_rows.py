@@ -160,6 +160,19 @@ def test_prr_ac5_null_cost_is_unmeasured_and_zero_is_measured(tmp_path: Path) ->
     assert by_thread["wf/zero"].estimated_cost_usd is not None
 
 
+def test_prr_ac5_segment_of_no_session_with_null_cost_costs_zero(tmp_path: Path) -> None:
+    rows = [
+        make_row(thread="wf/idle", sessions=0, estimated_cost_usd=None, reported_cost_usd=None),
+        make_row(thread="wf/busy", sessions=3, estimated_cost_usd=None, reported_cost_usd=None),
+    ]
+    loaded = load(write_rows(tmp_path / "r.jsonl", rows))
+    assert not loaded.problems
+    by_thread = {seg.thread_id: seg for seg in loaded.segments.values()}
+    assert by_thread["wf/idle"].estimated_cost_usd == 0
+    assert by_thread["wf/busy"].estimated_cost_usd is None
+    assert by_thread["wf/busy"].reported_cost_usd is None
+
+
 # --- PRR-AC6: a value outside its type is refused ---------------------------------------
 
 
