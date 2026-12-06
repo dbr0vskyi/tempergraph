@@ -152,7 +152,7 @@ def test_lrf_ac4_a_report_of_declared_fields_is_filed_and_writes_no_undeclared_r
 @pytest.mark.parametrize("dry_run", [False, True])
 @pytest.mark.parametrize("how", ["removed", "moved"])
 def test_lrf_ac4_an_undeclared_field_builds_no_report(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool, how: str) -> None:  # LRF-AC4, LFS-AC17
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool, how: str) -> None:  # LRF-AC4, LFS-AC17, AC 1
     monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))
     if how == "moved":
         monkeypatch.setitem(report_fields.FIELDS, ("run", "lens"), "enum")  # declared, but under another heading
@@ -325,7 +325,7 @@ def test_lrf_ac6_a_segment_with_no_pause_reads_not_recorded_for_what_answered_it
     assert _issue_six(got[0])[5].count(NR) == 3
 
 
-def test_lrf_ac6_every_cause_that_files_leaves_six_lines_in_issue_and_comment(tmp_path: Path) -> None:  # LRF-AC6
+def test_lrf_ac6_every_cause_that_files_leaves_six_lines_in_issue_and_comment(tmp_path: Path) -> None:  # LRF-AC6, AC 3
     filed_codes: list[str] = []
     cases = [(code, "friction") for code in causes.CAUSES] + [("infra:session_died", "friction"),
                                                               ("outcome_unmet", "outcome"),
@@ -374,7 +374,7 @@ def test_lrf_ac6_more_than_20_verdicts_show_the_latest_20_in_log_order(tmp_path:
     assert ", ".join(verdicts[-20:]) in happened and ", ".join(verdicts[-21:]) not in happened
 
 
-def test_lrf_ac7_a_cause_code_with_no_entry_is_a_fault_of_the_engine_and_is_filed(tmp_path: Path) -> None:  # LRF-AC7
+def test_lrf_ac7_a_cause_code_with_no_entry_is_a_fault_of_the_engine_and_is_filed(tmp_path: Path) -> None:  # LRF-AC7, AC 4
     code = "never_seen_code:abc"
     assert code.split(":")[0] not in causes.CAUSES
     got_class = causes.cause_of(code)
@@ -472,7 +472,7 @@ def _canary_cases() -> list[tuple[str, str, dict[str, Any]]]:
     return cases
 
 
-def test_lrf_ac3_no_canary_of_a_run_reaches_a_title_label_body_or_comment(tmp_path: Path) -> None:  # LRF-AC3
+def test_lrf_ac3_no_canary_of_a_run_reaches_a_title_label_body_or_comment(tmp_path: Path) -> None:  # LRF-AC3, AC 2
     filed = 0
     for n, (code, lens, extra) in enumerate(_canary_cases()):
         c = causes.cause_of(code)
