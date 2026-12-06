@@ -479,6 +479,40 @@
         "TRN-AC4"
       ],
       "note": "With several runs on one machine, a command waits for another run's command only when the repository lists it under `long_commands` in `tempergraph.commands.json` (a prefix matches whole words at the start of the command; an unmarked prefix means what it meant before) or when the thread's records show it killed at its limit or longer than `run.command_turn_short_share` (new setting, default 0.25) of the seconds it can be given. A command with no record and no declaration starts at once, so a run's own git and gh calls and a script's quick commands never queue behind another run's suite; the first start of an undeclared long command is not protected, and its record protects the next start. The first start of a declared long command can wait, at most `run.command_turn_wait_s` (3,600 seconds); every wait is a `turn_wait` record, counts against no limit and no retry, and a wait that reaches the bound pauses the run with reason `machine_busy` (reason `environmental` from a script), where `retry` runs the listed commands in their turn. Every finished command, with reuse asked or not, in a check, a preview, at the base, in a script and in a run alone, now leaves a row in the thread's `command_runs.jsonl` with its duration; a row left by a call that asked for no reuse is never returned as reused. A run alone on the machine starts every command at once under the same limits. A stop request during a wait (#438), a turn whose owner died while its run lives (#439) and the order between waiters (#440) stay as they were."
+    },
+    {
+      "id": "E0.11.0-21",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "aggregate",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new read-only verb that replaces a script kept outside the engine; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [
+        "RSA-AC1",
+        "RSA-AC2",
+        "RSA-AC11",
+        "RSA-AC12",
+        "RSA-AC13",
+        "RSA-AC14",
+        "RSA-AC15",
+        "RSA-AC16",
+        "PRR-AC1",
+        "PRR-AC2",
+        "PRR-AC3",
+        "PRR-AC4",
+        "PRR-AC5",
+        "PRR-AC6",
+        "PRR-AC7",
+        "PRR-AC8",
+        "PRR-AC9",
+        "CLI-AC8"
+      ],
+      "note": "`tempergraph aggregate <source> [--out <file>] [--commit <hex>]` reads published run rows, a rows file or a checkout of the stats branch with its `accumulated/runs.jsonl`, and writes the run statistics aggregate as JSON with a `format` field to the file `--out` names (its folder made) or to standard output. It is deterministic: the same rows in any order give the same bytes, and it reads no run store, network or clock. A row with an unknown schema version or a missing fact, a line that is not a row, an empty or missing source and a commit id that is not hexadecimal are refused with exit 2, each reported by its line and field and never by any text of the row; no file is written and an existing file keeps its bytes."
     }
   ]
 }
