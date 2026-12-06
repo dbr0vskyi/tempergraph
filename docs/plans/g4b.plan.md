@@ -127,7 +127,7 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 6.1 | docs | R8, R10 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In the `command_killed` row (line 82) say that `retry` runs each killed command alone under the seconds the gate's check gives it (the gate's limit, or 1.25 times its recorded duration up to `run.check_timeout_ceiling` times the limit); add one sentence in that row that `run --check` and `config show` print `command_limits`, the limit and the longest recorded duration of each gate's commands, with a notice above `run.self_check_defer_share` of the limit, and change no exit code |
+| 6.1 | docs | R8, R10 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In the `command_killed` row (line 82) say that `retry` runs each killed command alone under the seconds the gate's check gives it (the gate's limit, or 1.25 times its recorded duration up to `run.check_timeout_ceiling` times the limit); add one sentence in that row that `run --check` and `config show` print `command_limits`, the limit and the longest recorded duration of each gate's commands, with a notice above `run.self_check_defer_share` of the limit, and change no exit code | ✓ 2026-12-06 |
 
 ## 3. Verification
 
