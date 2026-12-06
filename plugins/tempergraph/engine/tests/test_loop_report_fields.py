@@ -430,3 +430,72 @@ def test_lrf_ac4_the_child_leaves_one_loop_result_record_and_files_nothing(
     assert [(r["op"], r["field"], r["section"]) for r in rows] == [("undeclared_field", "lens", "summary")]
     assert rows[0]["fingerprint"] and not host.issues and not host.comments
     assert not filing.Outbox.at(root).entries()
+
+
+# ---- phase 6: the canary proof over every cause class (LRF-AC3) ----
+
+CANARIES = ("zebra-canary-91", "k4w7", "zq9", "canary words of a request", "prompt-canary-17", "judge-canary-23",
+            "review-canary-31", "output-canary-47")
+ID_SHAPED = ("k4w7", "zq9")
+
+
+def _canary_records() -> list[dict[str, Any]]:
+    """The records of a model-free run of `two_step`, each carrying run text: prompts, step outputs, judge answers
+    and review remarks."""
+    from .fixtures.workflows import two_step
+
+    spec = two_step()
+    assert spec.name and "tgraph" not in spec.name  # the fixture names no workflow package
+    out: list[dict[str, Any]] = []
+    for r in _records("draft"):
+        r = dict(r)
+        if r["kind"] == "agent_run":
+            r.update(prompt="prompt-canary-17 zebra-canary-91", output="output-canary-47 k4w7")
+        if r["kind"] == "judgement":
+            r.update(answer="judge-canary-23 zq9", reasons=["judge-canary-23"], remark="review-canary-31")
+        if r["kind"] == "check":
+            r.update(message="output-canary-47", item="item-4")
+        out.append(r)
+    return out
+
+
+def _canary_cases() -> list[tuple[str, str, dict[str, Any]]]:
+    cases: list[tuple[str, str, dict[str, Any]]] = []
+    for code in causes.CAUSES:
+        cases.append((code, "friction", {}))
+        if causes.cause_of(code).detail == "id":  # an enum or tool-name detail is a word of the engine's own
+            cases.append((f"{code}:k4w7", "friction", {}))  # a detail shaped like an id that nothing declares
+            cases.append((f"{code}:canary words of a request", "friction", {}))
+    cases += [("infra:session_died", "friction", {}),
+              ("outcome_unmet", "outcome", {}), ("outcome_escape", "outcome", {}),
+              ("never_seen_code:zq9", "friction", {})]
+    return cases
+
+
+def test_lrf_ac3_no_canary_of_a_run_reaches_a_title_label_body_or_comment(tmp_path: Path) -> None:  # LRF-AC3
+    filed = 0
+    for n, (code, lens, extra) in enumerate(_canary_cases()):
+        c = causes.cause_of(code)
+        side = "executor:claude" if c.side == "executor" else c.side
+        f = friction_finding(code, c.klass, side, workflow_version="2.0.1", failed=["c1"],
+                             request=CANARIES[3], note=CANARIES[0], prompt=CANARIES[4], output=CANARIES[7],
+                             answer=CANARIES[5], remark=CANARIES[6], **extra)
+        cand = _candidate(f, lens=lens, records=_canary_records(),
+                          facts={**FACTS, "operator_reason": "not given"})
+        # what the run declares: its workflow, units and criteria, never the canary detail of a cause
+        cand.declared = {"workflow": "demo", "units": ["draft", "review"], "criteria": ["c1", "c-file", "c-review"],
+                         "checks": [], "aliases": []}
+        d = filing.decide(cand, _history(code, f), REPO, now=NOW)
+        if d.action != "file":
+            continue
+        host = MemoryCodeHost(clock=lambda: NOW)
+        box = Outbox.at(tmp_path / str(n))
+        assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["filed"], code
+        assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["commented"], code
+        filed += 1
+        shown = [host.issues[0]["title"], *host.issues[0]["labels"], host.issues[0]["body"],
+                 *(c["body"] for c in host.comments)]
+        for text in shown:
+            for canary in CANARIES:
+                assert canary not in text, (code, canary)
+    assert filed >= 10
