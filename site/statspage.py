@@ -19,6 +19,8 @@ from pathlib import Path
 from statistics import NormalDist
 from typing import Any
 
+import statscharts
+
 FILE = "data/run-stats.json"
 FORMAT = "tempergraph-run-stats"
 VERSION = 2
@@ -652,6 +654,99 @@ def _friction_section(data: dict[str, Any]) -> str:
     )
 
 
+# The visual section (RSC-B1 to RSC-B6) ---------------------------------------------------------------------------------
+
+
+def _vis(slug: str, title: str, about: str, body: str, table: str) -> str:
+    return (f'<div class="vis" id="vis-{slug}">\n<h3>{title}</h3>\n<p class="about">{about}</p>\n{body}\n'
+            f'<p class="views">Table view: <a href="#{table}">the same figures in a table</a>.</p>\n</div>')
+
+
+def _heat_block(data: dict[str, Any]) -> str:
+    groups = [("All runs", data["groups"]["all_runs"]), ("Last 20 runs", data["groups"]["last_20_runs"])]
+    big = [v for v in data["version_order"]["engine_versions"] if data["groups"]["engine_versions"][v]["runs"] >= THRESHOLD]
+    if big:
+        groups.append((f"Engine {big[-1]}", data["groups"]["engine_versions"][big[-1]]))
+    steps = sorted({s for _, g in groups for s in g["friction"]}, key=statscharts.step_rank)
+    kinds = sorted({k for _, g in groups for st in g["friction"].values() for k in st}, key=statscharts.kind_rank)
+    maps = "\n".join(statscharts.heat_map(label, g, steps, kinds, _kind) for label, g in groups)
+    return _vis("heat", "Where friction falls: steps by kinds",
+                "Each cell is the share of the runs that reached a step and had an event of a kind, in one of five tints of one "
+                "colour, darker for a larger share. A cell of a step that fewer than 10 runs reached is hatched and shows its "
+                "counts, never a tint. Steps stand in the order the workflow runs them. The table view holds every count.",
+                f'{statscharts.heat_legend()}\n<div class="vis-grid wide">\n{maps}\n</div>', "stats-friction")
+
+
+def _ended_block(data: dict[str, Any]) -> str:
+    names = [word for _, word in statscharts.ENDED]
+    svg = statscharts.stacked_chart("ended", "How runs ended", statscharts.ended_rows(data), names)
+    return _vis("ended", "How runs ended",
+                "One bar for each group, its segments the runs by how their last segment ended; the number under a segment is "
+                "its runs, and each kind of ending has its own pattern as well as its own colour. A version of fewer than 10 "
+                "runs has no bar here; its counts stand in the table view.", f'<div class="vis-grid">{svg}</div>', "chart-exit")
+
+
+def _mix_block(data: dict[str, Any]) -> str:
+    names = [word for _, word in statscharts.MIX]
+    svg = statscharts.stacked_chart("mix", "Decision mix of operator answers", statscharts.mix_rows(data), names)
+    return _vis("mix", "Decision mix",
+                "The operator answers by what the operator chose: proceed, retry, send the run back to an earlier step, or stop. "
+                "A bar is the answers of its group, so its segments add up to the answers.", f'<div class="vis-grid">{svg}</div>', "chart-decision")
+
+
+def _answers_bars(data: dict[str, Any]) -> str:
+    charts = []
+    for field, word, slug in (("by_step", "step", "step"), ("by_cause", "cause", "cause")):
+        for key, label in GROUPS:
+            group = data["groups"][key]
+            items = [(name, entry["answers"]) for name, entry in group["answers"][field].items() if entry["answers"] > 0]
+            total = f'{group["answers"]["answers_total"]} answers in {group["runs"]} runs'
+            svg = statscharts.bars_chart(f"{slug}-{key}", f"Operator answers by {word}, {label.lower()}", items, total)
+            charts.append(f'<div class="vis-card"><h4>By {word}, {label.lower()} <small>{total}</small></h4>{svg}</div>')
+    return _vis("answers", "Operator answers by step and by cause",
+                "Each bar is the number of operator answers given at a step or for a cause, the largest first. The file holds "
+                "no count of a step and a cause together, so the two are shown apart.", f'<div class="vis-grid">{"".join(charts)}</div>', "chart-step")
+
+
+CAVEAT = "Versions changed together and the tasks of the runs differ, so this tells what the runs of a version needed and not what the version caused."
+
+
+def _per_version_block(data: dict[str, Any], kind: str, name: str) -> str:
+    versions = list(data["version_order"][kind])
+    groups = data["groups"][kind]
+    slug = name.lower()
+    cards = []
+    for metric in statscharts.METRICS:
+        svg, sentence = statscharts.version_chart(f"v-{slug}-{metric[0]}", slug, versions, groups, metric)
+        cards.append(f'<div class="vis-card"><h4>{metric[1]}</h4>{svg}<p class="sentence">{_e(sentence)}</p></div>')
+    return (f'<h3 id="vis-version-{slug}">{name} versions, metric by metric</h3>\n'
+            f'<div class="vis-grid">{"".join(cards)}</div>')
+
+
+def _versions_visual(data: dict[str, Any]) -> str:
+    return (
+        '<div class="vis" id="vis-versions">\n<h2 id="stats-visual-versions">How each figure changed from version to version</h2>\n'
+        '<p class="about">One small chart for each figure, with the versions oldest first along the same axis in every chart. '
+        "A version of 10 runs or more has a point, and a share has its 90% interval as a whisker; a version of fewer than 10 "
+        "runs has a hollow marker on the baseline with its count of runs and no figure. A line joins two versions that both have a "
+        "point, dashed across a gap. Axes start at zero. " + CAVEAT + "</p>\n"
+        f'{statscharts.version_key()}\n{_per_version_block(data, "engine_versions", "Engine")}\n'
+        f'{_per_version_block(data, "workflow_versions", "Workflow")}\n'
+        '<p class="views">Table view: <a href="#stats-trend">the figures of each version in a table</a>.</p>\n</div>'
+    )
+
+
+def _visual_section(data: dict[str, Any]) -> str:
+    return (
+        '<section class="stats-page" aria-labelledby="stats-visual">\n<div class="wrap">\n'
+        '<h2 id="stats-visual">Charts at a glance</h2>\n'
+        '<p class="about">The same figures as the tables further down, drawn. Every mark is placed from the numbers of the data '
+        "file; a group of fewer than 10 runs shows counts only. These are a small sample from one project.</p>\n"
+        f"{_heat_block(data)}\n{_ended_block(data)}\n{_mix_block(data)}\n{_answers_bars(data)}\n{_versions_visual(data)}\n"
+        "</div>\n</section>\n"
+    )
+
+
 def render(data: dict[str, Any]) -> str:
     """The content of `<main>` for the statistics page."""
     blocks = "\n".join(_figure_block(slug, title, about, make, data) for slug, title, about, make in FIGURES)
@@ -664,6 +759,7 @@ def render(data: dict[str, Any]) -> str:
         '<a href="#stats-trend">the figures by version</a>, <a href="#stats-friction">friction by step and kind</a> and '
         '<a href="#stats-versions">the five figures for each engine version</a>.</p>\n'
         "</div>\n</section>\n"
+        f"{_visual_section(data)}"
         '<section class="stats-page" aria-labelledby="stats-charts">\n<div class="wrap">\n'
         '<h2 id="stats-charts">Charts and tables</h2>\n'
         f"{_exit_chart(data)}\n{_cause_chart(data)}\n{_decision_chart(data)}\n{_step_chart(data)}\n</div>\n</section>\n"
