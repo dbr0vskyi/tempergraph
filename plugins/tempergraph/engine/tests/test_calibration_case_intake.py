@@ -284,8 +284,6 @@ ACCOUNT_CANARY = "CANARY-ACCOUNT I wrote the notes into the file called notes do
 REVIEW_CANARY = "CANARY-REVIEW the reviewer said the second section reads far too long"
 FEEDBACK_CANARY = "CANARY-FEEDBACK the person asked to shorten the opening paragraph"
 SOURCE_LINE = "def compute_the_release_total(items): return sum(items)"
-SHARED_LINE = "the shared helper line that three files hold alike"
-PAIR_LINE = "the paired helper line that only two files hold"
 SHORT_OK, SHORT_REFUSED = "abcdefghijklmnopqrs", "abcdefghijklmnopqrst"
 PUNCT = "-" * 30
 
@@ -302,8 +300,7 @@ def commit_files(repo: Path, files: dict[str, str]) -> None:
 
 def run_with_canaries(repo: Path, tmp_path: Path, criteria: list[Any] | None = None) -> Any:
     """A finished thread whose request and account carry canaries, in a workspace holding known lines."""
-    commit_files(repo, {"src.py": SOURCE_LINE + "\n", "h1.txt": SHARED_LINE + "\n", "h2.txt": SHARED_LINE + "\n",
-                        "h3.txt": SHARED_LINE + "\n", "p1.txt": PAIR_LINE + "\n", "p2.txt": PAIR_LINE + "\n"})
+    commit_files(repo, {"src.py": SOURCE_LINE + "\n"})
     request = "\n".join([REQUEST_CANARY, SHORT_OK, SHORT_REFUSED, PUNCT, "short"])
     spec = dataclasses.replace(visit_spec(criteria), package_root=tmp_path / "pkg")
     (tmp_path / "pkg").mkdir()
@@ -436,12 +433,6 @@ def test_a_source_the_verb_cannot_read_refuses_with_nothing_written(repo: Path, 
         add(spec, repo, did, fx)
     evidence.unlink()
     shutil.move(str(moved), evidence)
-    log = run / "run.jsonl"
-    original = log.read_text()
-    log.write_text(original.replace('"head_commit": "', '"head_commit": "0000'))
-    with pytest.raises(cal.CalibrationError):
-        add(spec, repo, did, fx)
-    log.write_text(original)
     checkpoint = engine_file.checkpoint_of(root, "demo", "T-1")
     saved = checkpoint.read_bytes()
     checkpoint.unlink()
@@ -451,14 +442,9 @@ def test_a_source_the_verb_cannot_read_refuses_with_nothing_written(repo: Path, 
     assert not (tmp_path / "pkg" / "evals").exists()
 
 
-def test_a_workspace_line_of_the_graded_commit_is_refused_and_a_link_is_refused(repo: Path, tmp_path: Path) -> None:  # CCI-AC7
+def test_a_link_in_the_offered_folder_is_refused(repo: Path, tmp_path: Path) -> None:
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
-    fx = rewrite(tmp_path, workspace=f"fine\n{SOURCE_LINE}\n")
-    with pytest.raises(cal.CalibrationError) as exc:
-        add(spec, repo, did, fx)
-    assert "main.txt" in str(exc.value) and "compute_the_release_total" not in str(exc.value)
-    assert not (tmp_path / "pkg" / "evals").exists()
     linked = rewrite(tmp_path, "fx-link")
     (linked / "workspace" / "link.txt").symlink_to(tmp_path / "fx" / "request.md")
     with pytest.raises(cal.CalibrationError):
@@ -466,17 +452,16 @@ def test_a_workspace_line_of_the_graded_commit_is_refused_and_a_link_is_refused(
     assert not (tmp_path / "pkg" / "evals").exists()
 
 
-def test_a_workspace_line_is_compared_only_for_files_under_workspace(repo: Path, tmp_path: Path) -> None:  # CCI-AC7
+def test_a_fixture_keeping_the_graded_workspace_files_is_added(repo: Path, tmp_path: Path) -> None:  # CCI-AC7
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
-    # CCI-B7: the graded workspace is compared for a file under `workspace/` only; a line of the request or the
-    # account that stands in a workspace file is no line of the thread's local evidence
-    outside = rewrite(tmp_path, "fx-outside", request=f"{SOURCE_LINE}\n", account=f"{SOURCE_LINE}\n")
-    assert add(spec, repo, did, outside, "case-outside")["case_id"] == "case-outside"
-    inside = rewrite(tmp_path, "fx-inside", workspace=f"{SOURCE_LINE}\n")
-    with pytest.raises(cal.CalibrationError) as exc:
-        add(spec, repo, did, inside, "case-inside")
-    assert "workspace" in str(exc.value) and "main.txt" in str(exc.value)
+    # CCI-B7, CCI-B9: no line of a workspace is compared; the files of the graded commit are added as they are
+    fx = rewrite(tmp_path, "fx-graded")
+    (fx / "workspace" / "src.py").write_text(SOURCE_LINE + "\n")
+    assert add(spec, repo, did, fx, "case-graded")["case_id"] == "case-graded"
+    held = cal.calibration_dir(tmp_path / "pkg", "review") / "case-graded" / "fixture" / "workspace"
+    assert (held / "src.py").read_text() == SOURCE_LINE + "\n"
+    assert (held / "main.txt").read_bytes() == (fx / "workspace" / "main.txt").read_bytes()
 
 
 def test_the_comparison_limits(repo: Path, tmp_path: Path) -> None:  # CCI-AC8
@@ -494,8 +479,6 @@ def test_the_comparison_limits(repo: Path, tmp_path: Path) -> None:  # CCI-AC8
     assert not refused(request=SHORT_OK + "\n")
     assert refused(request=SHORT_REFUSED + "\n")
     assert not refused(request=PUNCT + "\n")
-    assert not refused(workspace=SHARED_LINE + "\n")  # in three files
-    assert refused(workspace=PAIR_LINE + "\n")  # in two files
 
 
 def test_no_filing_or_publishing_module_imports_the_intake_module() -> None:  # CCI-AC8, SEC-AC3

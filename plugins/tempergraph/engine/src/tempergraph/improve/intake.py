@@ -166,8 +166,7 @@ def export_workspace(homes: list[Path], commit: str, dest: Path) -> int:
     raise CalibrationError(f"the repository does not hold commit {commit[:12]}")
 
 
-MIN_LINE = 20  # CCI-B8: a trimmed line shorter than this is never compared
-COMMON = 3  # CCI-B9: a workspace line that stands in this many files or more is common and not compared
+MIN_LINE = 20  # CCI-B9: a trimmed line shorter than this, or with no letter or digit, is never compared
 
 
 def _strings(value: Any, out: list[str]) -> None:
@@ -224,21 +223,6 @@ def _thread_lines(root: Path, spec: WorkflowSpec, task: str) -> set[str]:
     return _lines(texts) | _evidence_lines(run_dir(root, spec.name, task))
 
 
-def _workspace_lines(homes: list[Path], commit: str) -> set[str]:
-    """The lines of the graded commit's files that stand in fewer than COMMON of its files."""
-    import tempfile
-
-    counts: dict[str, int] = {}
-    with tempfile.TemporaryDirectory(prefix="tempergraph-intake-") as tmp:
-        export_workspace(homes, commit, Path(tmp))
-        for p in sorted(Path(tmp).rglob("*")):
-            if p.is_file() and not p.is_symlink():
-                for line in _lines([p.read_text(encoding="utf-8", errors="replace")]):
-                    counts[line] = counts.get(line, 0) + 1
-    # a line counts once for each file, so count files, not occurrences
-    return {line for line, n in counts.items() if n < COMMON}
-
-
 def _offered(fixture: Path) -> list[Path]:
     if fixture.is_symlink() or not fixture.is_dir():
         raise CalibrationError(f"{fixture}: the offered fixture is not a folder")
@@ -253,24 +237,19 @@ def _offered(fixture: Path) -> list[Path]:
 
 def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: Path) -> list[Path]:
     """CCI-B7 to CCI-B9: refuses, naming files and first line numbers and no text, a fixture that holds a line of the
-    thread's local evidence or of the graded workspace. Returns the files of the offered fixture."""
+    thread's local evidence. No line of a workspace is compared. Returns the files of the offered fixture."""
     files = _offered(fixture)
-    thread, gate = str(doc.get("thread") or ""), str(doc.get("gate") or "")
-    task = _thread(spec, thread)
-    rec, homes = _visit(root, task, thread, gate, int(doc.get("attempt") or 0))
+    task = _thread(spec, str(doc.get("thread") or ""))
     local = _thread_lines(root, spec, task)
-    workspace = _workspace_lines(homes, str(rec["head_commit"]))
     hits: list[str] = []
     for p in files:
         try:
             text = p.read_text(encoding="utf-8", errors="replace")
         except OSError:
             raise CalibrationError(f"{p.name}: the offered file cannot be read") from None
-        under_workspace = p.relative_to(fixture).parts[0] == "workspace"  # CCI-B7: the workspace is compared there only
         for n, raw in enumerate(text.splitlines(), 1):
             line = raw.strip()
-            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line) and (
-                    line in local or (under_workspace and line in workspace)):
+            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line) and line in local:
                 hits.append(f"{p.relative_to(fixture)}:{n}")
                 break
     if hits:
