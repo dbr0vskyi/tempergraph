@@ -340,6 +340,7 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
                      stage=_stage(spec, settings)[0], self_check_limit=int(rv.get("self_check_limit") or 3),
                      self_check_defer_share=float(rv.get("self_check_defer_share") or 0.8),
                      command_turn_wait_s=int(rv.get("command_turn_wait_s") or 3600),
+                     command_turn_short_share=float(rv.get("command_turn_short_share") or 0.25),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
                      audit_seed=settings.audit_seed,
                      read_worktreeinclude=bool(rv.get("worktree.read_worktreeinclude", True)))

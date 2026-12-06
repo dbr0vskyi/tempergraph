@@ -47,6 +47,7 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "out_dir": str(ctx.out_dir) if ctx.out_dir else None,
             "reuse_store": str(ctx.reuse_store) if ctx.reuse_store else None,
             "defer_share": ctx.defer_share,
+            "short_share": ctx.short_share,
             "turn_wait_s": ctx.turn_wait_s,  # TRN-B6: the wait's bound, and where the turn lives (TRN-B1)
             "turn_thread": ctx.turn_thread,
             "turn_lock": str(ctx.turn_lock) if ctx.turn_lock else None,
@@ -81,7 +82,7 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         settings=c.get("settings") or {}, criteria=tuple(c.get("criteria") or ()), allow=tuple(c.get("allow") or ()),
         out_dir=Path(c["out_dir"]) if c.get("out_dir") else None,
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,
-        defer_share=float(c.get("defer_share") or 0.8),
+        defer_share=float(c.get("defer_share") or 0.8), short_share=float(c.get("short_share") or 0.25),
         turn_wait_s=float(c.get("turn_wait_s") or 3600.0), turn_thread=str(c.get("turn_thread") or ""),
         turn_lock=Path(c["turn_lock"]) if c.get("turn_lock") else None,
         turn_home=Path(c["turn_home"]) if c.get("turn_home") else None, turn_token=str(c.get("turn_token") or ""),

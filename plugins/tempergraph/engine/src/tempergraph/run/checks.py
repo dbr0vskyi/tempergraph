@@ -26,6 +26,8 @@ from tempergraph.run.commands import (
     CommandRefusal,
     CommandRun,
     ResolvedCommand,
+    declared_long,
+    long_commands,
     python_path_outside,
     resolve_command,
     run_command,
@@ -109,6 +111,7 @@ class CheckContext:
     runs: list[CommandRun] = field(default_factory=list)
     reuse_store: Path | None = None  # the thread's stored command runs (CHK-B12, CHK-B13 Reuse)
     defer_share: float = 0.8  # LTG-B4: `run.self_check_defer_share`
+    short_share: float = 0.25  # TRN-B26: `run.command_turn_short_share`
     # TRN-B1: the machine's turn for a long command; no turn when `turn_home` or `turn_lock` is None
     turn_wait_s: float = 3600.0  # TRN-B6: `run.command_turn_wait_s`
     turn_thread: str = ""
@@ -199,9 +202,17 @@ class CheckContext:
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
                 store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta())
-        elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
-            _store(self.reuse_store, key, r)
+        elif r.finished:  # KIL-B22: every finished command leaves its duration row
+            self._row(key, cmd, r, False)
         return r
+
+    def _row(self, key: str | None, cmd: ResolvedCommand, r: CommandRun, at_base: bool) -> None:
+        """KIL-B22, KIL-B23: the row of a finished command. A call that asked for reuse keeps its key, unless the exit
+        code is listed for its prefix; any other call writes an empty key and `no_reuse`, so no tree is hashed."""
+        if self.reuse_store is None:
+            return
+        reusable = key is not None and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ())
+        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable)
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
                      pp: list[str]) -> CommandRun:
@@ -253,8 +264,8 @@ class CheckContext:
                 store_killed(self.reuse_store,
                              key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True,
                              meta=self._preview_meta())
-        elif key is not None and r.finished and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ()):
-            _store(self.reuse_store, key, r, at_base=True)
+        elif r.finished:  # KIL-B22
+            self._row(key, cmd, r, True)
         return r
 
     def _preview_meta(self) -> dict[str, Any] | None:
@@ -271,7 +282,8 @@ class CheckContext:
                           prefix=cmd.prefix, cwd=cmd.cwd or None, limit_s=limit, recorded_s=recorded)
 
     def _recorded_heavy(self, cmd: ResolvedCommand, limit: float) -> tuple[float] | None:
-        """LTG-B2, LTG-B3: (seconds of the recorded run,) when the visit's kill or the latest record leaves the command."""
+        """LTG-B2, LTG-B3: (seconds of the recorded run,) when the visit's kill or the latest record makes the command
+        heavy for the preview (`defer_share`); "heavy" is the preview's word, "long" is the turn's (`_long`)."""
         rows = store_rows(self.reuse_store)
         argv = tuple(scrub(a) for a in cmd.argv)
         killed = visit_kill(rows, argv, cmd.cwd, self.unit, self.item, self.visit)
@@ -281,11 +293,18 @@ class CheckContext:
         return None if seconds is None else (seconds,)
 
     def _long(self, cmd: ResolvedCommand, limit: float) -> bool:
-        """LTG-B8: whether the command takes the machine's turn; never when the context has no turn (TRN-B2)."""
-        if self.turn_home is None or self.turn_lock is None or self.reuse_store is None:
+        """TRN-B25, TRN-B27: whether the command is long for the machine's turn: the workspace's `long_commands` begin
+        it, or the thread's records show it killed or over `short_share` of `limit`; a command with no record and no
+        declaration is not long, and none is when the context has no turn. ("Heavy" is the preview's own word,
+        `_recorded_heavy`, decided by `defer_share`.)"""
+        if self.turn_home is None or self.turn_lock is None:
             return False
+        if declared_long(long_commands(self.workdir), cmd.argv):
+            return True
         argv = tuple(scrub(a) for a in cmd.argv)
-        return is_long(store_rows(self.reuse_store), argv, cmd.cwd, limit, self.defer_share) is not None
+        rows = store_rows(self.reuse_store)
+        return latest_record(rows, argv, cmd.cwd) is not None and not is_short(rows, argv, cmd.cwd, limit,
+                                                                              self.short_share)
 
     def _note(self, state: str, cmd: ResolvedCommand, at_base: bool, waited: float) -> None:
         if self.turn_record is not None:
@@ -332,7 +351,8 @@ class CheckContext:
 
     def _preview_take(self, cmd: ResolvedCommand, limit: float, pp: list[str], at_base: bool, timeout_s: float | None,
                       left: float) -> tuple[str | None, CommandRun | None]:
-        """TRN-B16: a preview takes the turn only if it is free, else leaves the command to the gate, never waiting."""
+        """TRN-B16: a preview takes the turn for a command that is long for the turn (`_long`, declared or recorded)
+        only if it is free, else leaves it to the gate, never waiting; any other command starts."""
         if not self._long(cmd, limit):
             return None, None
         assert self.turn_home is not None and self.turn_lock is not None
@@ -499,13 +519,26 @@ def latest_record(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: s
 
 def is_long(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | None, limit: float,
             share: float) -> float | None:
-    """LTG-B8: the seconds of the latest record of the command when it is long (killed at its limit, or finished after
-    more than `share` times the seconds it can be given, `limit`), None when it is not long or has no record."""
+    """LTG-B8: the seconds of the latest record of the command when it is heavy for the preview (killed at its limit,
+    or finished after more than `share` times the seconds it can be given, `limit`), None when it is not or has no
+    record. The preview's word is "heavy"; "long" is the turn's (`CheckContext._long`)."""
     last = latest_record(rows, argv, cwd)
     if last is None:
         return None
     seconds = float(last.get("duration_s") or 0)
     return seconds if _is_killed(last) or seconds > share * limit else None
+
+
+def is_short(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | None, limit: float,
+             share: float) -> bool:
+    """TRN-B25: whether the thread's records show the command short: it has at least one run, none was killed, and the
+    longest took at most `share` times the seconds it can be given, `limit`. No record means not short here; that
+    does not make it long for the turn (`CheckContext._long` asks for a record too)."""
+    seen = [row["run"] for row in rows if _same_command(row["run"], argv, cwd)
+            and (_is_killed(row["run"]) or row["run"].get("finished", True))]
+    if not seen or any(_is_killed(r) for r in seen):
+        return False
+    return max(float(r.get("duration_s") or 0) for r in seen) <= share * limit
 
 
 def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str | None, unit: str, item: str | None,
@@ -521,6 +554,8 @@ def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str 
 
 def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False,
            meta: Mapping[str, Any] | None = None) -> None:
+    """Appends one row. The row of a call that asked for no reuse (empty key) or whose exit code is listed is a duration
+    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23)."""
     if store is None:
         return
     try:

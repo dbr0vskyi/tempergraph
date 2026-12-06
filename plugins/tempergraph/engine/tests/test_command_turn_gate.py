@@ -64,10 +64,10 @@ def _held(tmp_path: Path) -> RunLock:
 
 def _busy(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, check: Any, names: dict[str, str],
           cmds: list[str], seed: bool = True, **kw: Any) -> tuple[Any, Any, Any, Path, RunLock]:
-    _commit_naps(repo, names)
+    _commit_naps(repo, names, declared=not seed)  # a seeded row decides; with none, the declaration makes the command long
     if seed:
-        for n in (n for n in names if n != "k"):  # `k` has no record: it is no long command and is killed at its limit
-            _seed(repo, "T-1", n, 5000.0)
+        for n in names:  # `k` is recorded short (0.1 s): it starts while another run holds the turn and is killed at its limit
+            _seed(repo, "T-1", n, 0.1 if n == "k" else 5000.0)
     log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": c, "limit": kw.get("cmd_limit", 20)} for c in cmds]})
     lock = _held(tmp_path)
     spec = _flow(check, limit(20))
@@ -118,6 +118,7 @@ def test_trn_ac6_a_check_with_no_finding_lists_check_fail_before_each_unstarted_
 def test_trn_ac6_a_killed_command_wins_over_a_spent_wait(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # TRN-AC6 (TRN-B9, KIL-B4): a result that also holds a killed command pauses with command_killed
+    # TRN-AC1 (TRN-B25): `k` is recorded short, so it starts while another run holds the turn; the long `r1` waits
     out, _, _, _, lock = _busy(repo, tmp_path, monkeypatch, passing_check, {"k": "hold", "r1": "1"},
                                ["python nap.py k", "python nap.py r1"], cmd_limit=1)
     lock.release()

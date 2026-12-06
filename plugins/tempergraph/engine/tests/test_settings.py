@@ -582,3 +582,25 @@ def test_ltg_ac4_self_check_defer_share_is_above_zero_and_at_most_one() -> None:
         assert [f.code for f in findings] == ["setting_value"], findings
     res, findings = go(spec(), {"run.self_check_defer_share": 1})
     assert findings == [] and res.values["run.self_check_defer_share"] == 1
+
+
+def test_trn_ac4_command_turn_short_share_defaults_to_a_quarter_and_shows_no_row() -> None:  # TRN-AC4 (TRN-B26)
+    res, findings = go(spec())
+    assert findings == [] and res.values["run.command_turn_short_share"] == 0.25
+    assert not any(r["key"] == "run.command_turn_short_share" for r in rows_json(res))
+
+
+def test_trn_ac4_command_turn_short_share_from_a_file_shows_its_layer() -> None:  # TRN-AC4 (TRN-B26)
+    files = ConfigFiles(user={"schema_version": 1, "defaults": {"run.command_turn_short_share": 0.5}},
+                        user_path=Path("/u/settings.json"))
+    res, findings = go(spec(), files=files)
+    assert findings == [] and res.values["run.command_turn_short_share"] == 0.5
+    assert row(res, "run.command_turn_short_share")["layer"] == "user:defaults"
+
+
+def test_trn_ac4_command_turn_short_share_is_above_zero_and_at_most_one() -> None:  # TRN-AC4 (TRN-B26)
+    for bad in (0, 1.5):
+        _, findings = go(spec(), {"run.command_turn_short_share": bad})
+        assert [f.code for f in findings] == ["setting_value"], findings
+    res, findings = go(spec(), {"run.command_turn_short_share": 1})
+    assert findings == [] and res.values["run.command_turn_short_share"] == 1

@@ -319,4 +319,5 @@ def test_an_environmental_fail_at_a_gate_escalates_with_no_judge_and_no_retry(re
     assert "exit 128 at the gate and 128 at the base" in checks[0]["evidence"]
     store = run_dir(state_root_path(repo), "demo", "E-1") / "command_runs.jsonl"  # the run at the base was recorded
     rows = [json.loads(ln) for ln in store.read_text().splitlines()]
-    assert [(r["at_base"], r["run"]["exit_code"], r["run"]["at_base"]) for r in rows] == [(True, 128, True)]
+    # KIL-B22: every finished command leaves a row, the run at the gate and the run at the base
+    assert [(r["at_base"], r["run"]["exit_code"], r["run"]["at_base"]) for r in rows] == [(False, 128, False), (True, 128, True)]

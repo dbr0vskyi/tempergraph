@@ -1,6 +1,7 @@
 """Two runs started together on one machine take turns for their long commands (TRN-B1, TRN-B3, TRN-B4)."""
 from __future__ import annotations
 
+import dataclasses
 import json
 import subprocess
 import threading
@@ -38,8 +39,13 @@ def _second_repo(tmp_path: Path) -> Path:
     return root
 
 
-def _commit_naps(root: Path, naps: dict[str, str]) -> None:
+def _commit_naps(root: Path, naps: dict[str, str], declared: bool = True) -> None:
+    """Commit `nap.py` and its nap files; `declared` also commits the repository's declaration that `python nap.py` is long
+    (TRN-B27), as a command with no record needs to wait for the turn at its first start."""
     (root / "nap.py").write_text(NAP)
+    if declared:
+        (root / "tempergraph.commands.json").write_text(
+            json.dumps({"schema_version": 1, "long_commands": ["python nap.py"]}), encoding="utf-8")
     for name, text in naps.items():
         (root / f"nap-{name}.txt").write_text(text)
     subprocess.run(["git", "add", "-A"], cwd=root, check=True, capture_output=True)
@@ -125,20 +131,64 @@ def test_two_runs_started_together_take_turns_and_neither_is_killed(
     assert not (home_path() / "locks" / "command-turn" / "turn.json").exists()
 
 
-def test_a_run_with_no_record_of_its_command_is_not_made_to_wait(
-        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # TRN-AC1 (TRN-B2), AC 4: a first start has no record and is not protected
-    _commit_naps(repo, {"r1": "1"})
-    log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": 20}]})
-    lock = RunLock(tmp_path / "holder.lock").acquire()  # another run holds the turn for the whole test
+def _holder(tmp_path: Path) -> RunLock:
+    lock = RunLock(tmp_path / "holder.lock").acquire()  # another run holds the turn until the lock is released
     got = command_turn.try_acquire(home_path(), "wf/other", lock.path, "other")
     assert got is not None
+    return lock
+
+
+def test_trn_ac1_a_run_with_no_record_of_its_command_waits_for_the_turn(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # TRN-AC1 (TRN-B2, TRN-B27), TRN-AC14, AC 1: a first start of a declared command has no record and waits
+    _commit_naps(repo, {"r1": "1"})
+    log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": 20}]})
+    lock = _holder(tmp_path)
+    ended = time.monotonic()
+    timer = threading.Timer(4.0, lock.release)  # held past the run's start-up, so the check finds the turn held
+    timer.start()
     ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
     out = start(_flow(limit(8)), "T-1", {"request": "r1"}, repo, registry(ex), NO_SLEEP)
+    timer.join()
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert time.monotonic() - ended >= 1.0
+    assert log.read_text().splitlines() == ["r1 start", "r1 end"]
+    waits = [r["state"] for r in records(repo) if r["kind"] == "turn_wait"]
+    assert waits == ["waiting", "taken"]
+    assert not [r for r in records(repo) if r["kind"] == "check" and r.get("reason")]
+
+
+def test_trn_ac1_a_short_command_starts_while_another_run_holds_the_turn(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # TRN-AC1 (TRN-B2, TRN-B25), AC 5: recorded at 1 s of a limit of about 20 s, the command is short (not declared)
+    _commit_naps(repo, {"r1": "1"}, declared=False)
+    _seed(repo, "T-1", "r1", 0.3)
+    log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": 20}]})
+    lock = _holder(tmp_path)
+    ex =standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = start(_flow(limit(8)), "T-1", {"request": "r1"}, repo, registry(ex), NO_SLEEP)
+    lock.release()
     assert out.exit_code is ExitCode.FINISHED, out.message
     assert log.read_text().splitlines() == ["r1 start", "r1 end"]
     assert not [r for r in records(repo) if r["kind"] == "turn_wait"]
-    lock.release()
+
+
+def test_trn_ac4_the_short_share_setting_reaches_the_run(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # TRN-AC4 (TRN-B26): the same seed as above is long under a share of 0.01 (not declared)
+    _commit_naps(repo, {"r1": "1"}, declared=False)
+    _seed(repo, "T-1", "r1", 0.3)
+    log = _setup(tmp_path, monkeypatch, {}, {"r1": [{"cmd": "python nap.py r1", "limit": 20}]})
+    lock = _holder(tmp_path)
+    timer = threading.Timer(4.0, lock.release)  # held past the run's start-up
+    timer.start()
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    settings = dataclasses.replace(NO_SLEEP, flags={"run.command_turn_short_share": 0.01})
+    out = start(_flow(limit(8)), "T-1", {"request": "r1"}, repo, registry(ex), settings)
+    timer.join()
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert log.read_text().splitlines() == ["r1 start", "r1 end"]
+    assert [r["state"] for r in records(repo) if r["kind"] == "turn_wait"] == ["waiting", "taken"]
 
 
 def test_a_run_whose_runner_was_lost_does_not_keep_another_waiting(

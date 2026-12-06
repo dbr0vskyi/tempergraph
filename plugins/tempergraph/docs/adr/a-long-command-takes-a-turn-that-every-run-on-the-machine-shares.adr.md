@@ -1,5 +1,7 @@
 # A long command takes a turn that every run on the machine shares
 
+Replaced by [`a-command-takes-the-machines-turn-unless-its-records-show-it-short`](a-command-takes-the-machines-turn-unless-its-records-show-it-short.adr.md), which restates this record's decision on the turn and changes which commands take it. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 Runs that share one machine slow each other's long verification commands, and a command slowed past its limit is killed for it: two runs' suites ended each other twice in one day, and a suite that takes 18.5 minutes alone was killed again in its run alone while another run's suite ran ([issue 400](https://github.com/dbr0vskyi/tempergraph/issues/400), [issue 189](https://github.com/dbr0vskyi/tempergraph/issues/189)). A run alone is alone only within its own run (KIL-B9). The owner answered on 2026-12-04 that the engine queues a request so that two runs' gates can share the machine (`batch-queue/tasks/g1-gates-share-the-machine.md`, line 3). This record does not replace [`a-preview-leaves-a-command-that-cannot-finish-to-the-gate`](a-preview-leaves-a-command-that-cannot-finish-to-the-gate.adr.md): it takes that record's call of a heavy command from recorded durations and adds a place where such commands take turns.

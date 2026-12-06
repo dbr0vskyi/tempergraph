@@ -54,7 +54,7 @@ from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
 from tempergraph.run.check_worker import run_in_worker
-from tempergraph.run.commands import CommandRun, ResolvedCommand, run_command
+from tempergraph.run.commands import CommandRun, ResolvedCommand
 from tempergraph.run.commands import expand as expand_commands
 from tempergraph.run.guard import guard, view_set
 from tempergraph.run.judging import (
@@ -151,6 +151,7 @@ class RunContext:
     self_check_limit: int = 3  # CHK-B17
     self_check_defer_share: float = 0.8  # LTG-B4
     command_turn_wait_s: int = 3600  # TRN-B6
+    command_turn_short_share: float = 0.25  # TRN-B26
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -640,10 +641,11 @@ class EngineNodes:
         if item:  # VAL-B8 item keys
             fields.update(item_id=item["id"], item_index=str(item["index"]), item_count=str(item["count"]),
                           item=item["text"])
-        failed, env, hybrid = self._scripts(st.before, unit, attempt, "before", state, workdir)
+        failed, env, hybrid, before_spent = self._scripts(st.before, unit, attempt, "before", state, workdir)
         fields.update(hybrid)  # a `before` script's keys are the session's to read (SCR-B5)
         if failed is not None:
-            return self._script_failed(unit, state, attempt, visit, failed, env, path_units, first, hybrid, entry_head)
+            return self._script_failed(unit, state, attempt, visit, failed, env, path_units, first, hybrid, entry_head,
+                                       before_spent)
         judged = (state.get("judgements") or {}).get(unit) or {}
         fb = (state.get("feedback") or {}).get(unit) or {}
         retry = not first and bool(prev)
@@ -746,9 +748,10 @@ class EngineNodes:
             for ov in parsed.overflows:
                 self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
                                    chars=ov["chars"], max_chars=ov["max_chars"], outcome=ov["outcome"])
-        after_failed, after_env = None, False
+        after_failed, after_env, after_spent = None, False, None
         if res.ok and st.after:
-            after_failed, after_env, after_arts = self._scripts(st.after, unit, attempt, "after", state, workdir)
+            after_failed, after_env, after_arts, after_spent = self._scripts(st.after, unit, attempt, "after", state,
+                                                                             workdir)
             hybrid.update(after_arts)
         escalate: str | None = None
         try:
@@ -810,7 +813,7 @@ class EngineNodes:
             record.update(ok=False, error_kind="branch_changed_the_workspace")
         if after_failed is not None:
             record.update(ok=False, error_kind=f"script_failed:{after_failed}",
-                          escalate="environmental" if after_env else record["escalate"])
+                          escalate="environmental" if after_env else record["escalate"], script_spent=after_spent)
         run: dict[str, Any] = {"cost": self._cost(state, results),
                                "executors": {**((state.get("run") or {}).get("executors") or {}),
                                              ex.name: res.cli_version}}
@@ -1244,14 +1247,14 @@ class EngineNodes:
             {"criterion": "check", "problem": "check FAIL"}]
 
     def _script_failed(self, unit: str, state: Mapping[str, Any], attempt: int, visit: int, name: str, env: bool,
-                       path_units: list[str], first: bool, arts: dict[str, str], entry_head: str = ""
-                       ) -> dict[str, Any]:
+                       path_units: list[str], first: bool, arts: dict[str, str], entry_head: str = "",
+                       spent: str | None = None) -> dict[str, Any]:
         """A failed `before` script fails the attempt with no session (SCR-B7, SCR-B2). An item of a map keeps the
         commit its first attempt started from, for the retry that follows (SRV-B35)."""
         record: dict[str, Any] = {
             "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
             "session_id": None, "error_kind": f"script_failed:{name}", "infra_spent": False, "check": None,
-            "escalate": "environmental" if env else None, "timed_out": False,
+            "escalate": "environmental" if env else None, "timed_out": False, "script_spent": spent,
             **({"entry_head": entry_head} if entry_head else {})}
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: arts or None}, "run": run}
@@ -1328,10 +1331,29 @@ class EngineNodes:
 
     # -- script units (SCR) ------------------------------------------------------------------------
 
+    def _script_context(self, unit: str, attempt: int, state: Mapping[str, Any], workdir: Path, out_dir: Path | None,
+                        timeout_s: float, git: bool = True) -> checkmod.CheckContext:
+        """What a script's callable is given (SCR-B5, RST-B25) and what its command runs through: the record store,
+        the turn fields and the wait writer a check's context has, so a long command takes the turn (TRN-B1)."""
+        ws_state = state.get("workspace") or {}
+        call_base = ws_state.get("base_commit") or ""
+        facts = checkmod.GitFacts(  # SCR-B10, SCR-B11: the own base is read at the call
+            base=call_base,
+            own_base=gitmod.own_base(Path(workdir), call_base, ws_state.get("base_branch") or "")
+            if git and call_base else "")
+        return checkmod.CheckContext(
+            unit=unit, workdir=workdir, request=state.get("request") or {}, attempt=attempt,
+            main_checkout=self.ctx.main_checkout, artifacts=state.get("artifacts") or {},
+            values=state.get("values") or {}, settings=dict(self.ctx.settings), git=facts, out_dir=out_dir,
+            deadline_at=time.monotonic() + timeout_s,
+            turn_record=self._turn_recorder(unit, {"attempt": attempt, "item": None}), **self._turn_fields())
+
     def _run_script(self, sc: ScriptSpec, unit: str, attempt: int, phase: str, state: Mapping[str, Any],
-                    workdir: Path) -> tuple[bool, bool, dict[str, str], str]:
-        """One script through the command runner or its callable (SCR-B5); returns ok, environmental, artifacts and
-        the type name of the exception its callable raised ("" when none, SCR-B12)."""
+                    workdir: Path, ctx: checkmod.CheckContext | None = None
+                    ) -> tuple[bool, bool, dict[str, str], str, str | None]:
+        """One script through the command runner or its callable (SCR-B5); returns ok, environmental, artifacts, the
+        type name of the exception its callable raised ("" when none, SCR-B12) and the declared prefix of a command
+        whose wait for the machine's turn was spent (None when none, SCR-B13)."""
         t0 = time.monotonic()
         artifacts: dict[str, str] = {}
         raised = ""
@@ -1350,35 +1372,38 @@ class EngineNodes:
                                    command_prefix=sc.run[0] if sc.run else None,
                                    duration_s=round(time.monotonic() - t0, 3), environmental=False, cached=True,
                                    cache="hit")
-                return True, False, {k: str(v) for k, v in hit.artifacts.items()}, ""
+                return True, False, {k: str(v) for k, v in hit.artifacts.items()}, "", None
+        if ctx is None:  # a caller with one context for a whole phase passes it; else this script's own
+            ctx = self._script_context(unit, attempt, state, workdir, None, sc.timeout_s)
+        spent: str | None = None
+        # a script's seconds begin when it does and a wait moves them; a command's own limit is `timeout_s` exactly
+        ctx.deadline_at = time.monotonic() + sc.timeout_s + (1 if sc.run else 0)
+        first_run = len(ctx.runs)
         if sc.run:
             tag = unit if phase == "unit" else f"{unit}.{phase}.{name}"
-            out = self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "scripts" / tag / f"{attempt}.out"
+            ctx.out_dir = self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "scripts" / tag \
+                / str(attempt)
             cmd = ResolvedCommand(argv=sc.run, prefix=sc.run[0])
-            r = run_command(cmd, workdir, out, sc.timeout_s, main=self.ctx.main_checkout)
-            if r.timed_out:  # KIL-B1: a script's command killed at its limit leaves its row
-                checkmod.store_killed(folder.parent / "command_runs.jsonl", checkmod.reuse_key(cmd, workdir), r)
-            exit_code = r.exit_code
-            ok = r.finished and r.exit_code == 0
-            env = r.exit_code in sc.environmental_exit_codes or "error" in r.extra
-            artifacts = parse_output(Path(out).read_text(encoding="utf-8", errors="replace") if Path(out).exists()
-                                     else "", sc.produces).artifacts
+            r = ctx.run(cmd, timeout_s=sc.timeout_s)  # TRN-B1: a long command takes the turn; a kill leaves its row
+            if r.turn_spent:  # SCR-B13: the wait was spent; nothing was started
+                ok, env, spent = False, True, r.prefix or sc.run[0]
+            else:
+                exit_code = r.exit_code
+                ok = r.finished and r.exit_code == 0
+                env = r.exit_code in sc.environmental_exit_codes or "error" in r.extra
+                out = r.output_path
+                artifacts = parse_output(Path(out).read_text(encoding="utf-8", errors="replace")
+                                         if out and Path(out).exists() else "", sc.produces).artifacts
         elif sc.call is not None:
             try:
-                ws_state = state.get("workspace") or {}
-                call_base = ws_state.get("base_commit") or ""
-                got = sc.call.resolve()(checkmod.CheckContext(
-                    unit=unit, workdir=workdir, request=state.get("request") or {},
-                    artifacts=state.get("artifacts") or {}, values=state.get("values") or {},
-                    settings=dict(self.ctx.settings),  # SCR-B5, RST-B25: what a check is given
-                    git=checkmod.GitFacts(  # SCR-B10, SCR-B11: the own base is read at the call
-                        base=call_base,
-                        own_base=gitmod.own_base(Path(workdir), call_base, ws_state.get("base_branch") or "")
-                        if call_base else "")))
+                got = sc.call.resolve()(ctx)
                 artifacts = {str(k): str(v) for k, v in (got or {}).items()} if isinstance(got, dict) else {}
             except Exception as exc:  # noqa: BLE001
                 ok, env, raised = False, True, type(exc).__name__
                 self.ctx.log.write("engine_error", unit=unit, error=raised)
+            held = next((r for r in ctx.runs[first_run:] if r.turn_spent), None)
+            if held is not None:  # SCR-B13: a command the callable asked for did not start for its spent wait
+                ok, env, spent = False, True, held.prefix or ""
         if cache_key is not None and ok and not env and all(k in artifacts for k in sc.produces):
             try:  # only a run that finished and succeeded is recorded
                 scriptcache.store(folder, cache_key, scriptcache.Result(
@@ -1392,7 +1417,7 @@ class EngineNodes:
         self.ctx.log.write("script", unit=unit, name=name, phase=phase, exit_code=exit_code,
                            command_prefix=sc.run[0] if sc.run else None, duration_s=round(time.monotonic() - t0, 3),
                            environmental=env, cached=False, **extra)
-        return ok, env, artifacts, raised
+        return ok, env, artifacts, raised, spent
 
     def _script_key(self, sc: ScriptSpec, unit: str, state: Mapping[str, Any], workdir: Path) -> str:
         """SCR-B9: the digest of the argv or callable reference, the workflow's content digest, the arguments and
@@ -1412,24 +1437,37 @@ class EngineNodes:
                                inputs=inputs)
 
     def _scripts(self, scripts: tuple[ScriptSpec, ...], unit: str, attempt: int, phase: str,
-                 state: Mapping[str, Any], workdir: Path) -> tuple[str | None, bool, dict[str, str]]:
-        """Hybrid `before` or `after` scripts in declaration order; the first failure ends the phase."""
+                 state: Mapping[str, Any], workdir: Path
+                 ) -> tuple[str | None, bool, dict[str, str], str | None]:
+        """Hybrid `before` or `after` scripts in declaration order; the first failure ends the phase. The scripts
+        share one context, so a spent wait leaves the later long commands not started (TRN-B8). The fourth element
+        is the prefix of a command whose wait was spent (SCR-B13)."""
         arts: dict[str, str] = {}
-        for sc in scripts:
-            ok, env, got, _ = self._run_script(sc, unit, attempt, phase, state, workdir)
-            arts.update(got)
-            if not ok:
-                return sc.name or (sc.run[0] if sc.run else phase), env, arts
-        return None, False, arts
+        ctx = self._script_context(unit, attempt, state, workdir, None, 0, git=any(s.call for s in scripts))
+        try:
+            for sc in scripts:
+                ok, env, got, _, spent = self._run_script(sc, unit, attempt, phase, state, workdir, ctx)
+                arts.update(got)
+                if not ok:
+                    return sc.name or (sc.run[0] if sc.run else phase), env, arts, spent
+        finally:
+            ctx.cleanup()
+        return None, False, arts, None
 
     def _script_unit(self, unit: str, state: RunState) -> dict[str, Any]:
         sc = self.ctx.spec.units[unit].script
         assert sc is not None
         prev = (state.get("attempts") or {}).get(unit) or {}
         attempt = int(prev.get("attempt", 0)) + 1
-        ok, env, artifacts, raised = self._run_script(sc, unit, attempt, "unit", state, self._workdir(state, unit))
+        workdir = self._workdir(state, unit)
+        ctx = self._script_context(unit, attempt, state, workdir, None, sc.timeout_s, git=sc.call is not None)
+        try:
+            ok, env, artifacts, raised, spent = self._run_script(sc, unit, attempt, "unit", state, workdir, ctx)
+        finally:
+            ctx.cleanup()
         record = {"attempt": attempt, "visit": 1, "ok": ok, "text": "", "escalate": "environmental" if env else None,
-                  "infra_spent": False, "check": None, "script": True, "script_raised": raised or None}
+                  "infra_spent": False, "check": None, "script": True, "script_raised": raised or None,
+                  "script_spent": spent}
         path_units = list(((state.get("run") or {}).get("path") or {}).get("units") or [])
         run = {"path": {"units": path_units + [unit]}} if unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: artifacts or None}, "run": run}
@@ -1631,6 +1669,10 @@ class EngineNodes:
             if att.get("script_raised"):  # SCR-B12: the pause names the exception type, and nothing else of it
                 placeholder["blockers"] = [{"criterion": "script", "place": unit,
                                             "problem": f"the unit's callable raised {att['script_raised']}"}]
+            if att.get("script_spent") is not None:  # SCR-B13: the command's prefix, never its arguments; no budget
+                placeholder["blockers"] = [{
+                    "criterion": "script", "place": str(att["script_spent"]) or None,
+                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}]
             if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
                                                       and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
@@ -1756,15 +1798,7 @@ class EngineNodes:
         g = self.ctx.spec.units[unit].gate
         ctx = self._check_context(unit, state, att, self._workdir(state, unit), sub="-alone")
         assert ctx.out_dir is not None
-        waiting: list[int] = []
-
-        def record(rec: dict[str, Any]) -> None:
-            write = self._turn_writer(unit, att)
-            if rec.get("state") == "waiting":
-                waiting[:] = [write(rec)]
-            else:
-                write({**rec, "waiting_seq": waiting[0] if waiting else None})
-        ctx.turn_record = record  # TRN-B15: a run alone writes its own wait records
+        ctx.turn_record = self._turn_recorder(unit, att)  # TRN-B15: a run alone writes its own wait records
         kept = [dict(r) for r in att.get("alone_runs") or []]
         ran: list[CommandRun] = []
         skipped: list[str] = []
@@ -1923,11 +1957,30 @@ class EngineNodes:
             / (f"{unit}.{att['item']}" if att.get("item") else unit) / (str(att.get("attempt", 1)) + sub),
             settings={**self._check_settings(u), **({"path_units": list(
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
-            reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl",
-            defer_share=self.ctx.self_check_defer_share,
-            turn_wait_s=float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
-            turn_thread=f"{self.ctx.spec.name}/{self.ctx.task_id}",
-            turn_lock=lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id), turn_home=home_path())
+            **self._turn_fields())
+
+    def _turn_fields(self) -> dict[str, Any]:
+        """The record store and the turn fields a check's and a script's context share (TRN-B1, TRN-B6, TRN-B26)."""
+        return {
+            "reuse_store": self._command_store(),
+            "defer_share": self.ctx.self_check_defer_share,
+            "short_share": self.ctx.command_turn_short_share,  # TRN-B26
+            "turn_wait_s": float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
+            "turn_thread": f"{self.ctx.spec.name}/{self.ctx.task_id}",
+            "turn_lock": lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id),
+            "turn_home": home_path()}
+
+    def _turn_recorder(self, unit: str, att: Mapping[str, Any]) -> Callable[[dict[str, Any]], None]:
+        """TRN-B15: the wait writer of a run alone and of a script; an end is paired with its start by `waiting_seq`."""
+        waiting: list[int] = []
+
+        def record(rec: dict[str, Any]) -> None:
+            write = self._turn_writer(unit, att)
+            if rec.get("state") == "waiting":
+                waiting[:] = [write(rec)]
+            else:
+                write({**rec, "waiting_seq": waiting[0] if waiting else None})
+        return record
 
     def _command_store(self) -> Path:
         return self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl"

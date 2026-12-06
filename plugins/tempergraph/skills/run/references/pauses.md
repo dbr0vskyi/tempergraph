@@ -18,6 +18,9 @@ Read the JSON the run printed (`payload`). Show, in this order:
    - a machine-busy pause (reason `machine_busy`): a long command waited for another run's command on the machine
      past `command_turn_wait_s` and was not started; show each entry of `payload.turn_spent` and say that nothing
      was judged;
+   - an environmental pause of a script (reason `environmental`, one blocker of criterion `script`): a script's
+     long command waited for the machine's turn past `command_turn_wait_s`; the blocker's place is the command's
+     prefix and its problem the seconds waited; say that the command did not start and nothing was judged;
    - an answers-undelivered pause (reason `answers_undelivered`): the answers of an ask unit could not be read, no
      session started and nothing was judged; show the blocker's problem word (`missing`, `unreadable` or
      `malformed`) and the ask unit it names;

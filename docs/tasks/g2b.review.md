@@ -1,0 +1,9 @@
+# Review: g2b
+
+## Findings
+
+1. `plugins/tempergraph/engine/tests/test_command_turn_runs.py:148` not blocking: the holder's release time moved from 1 s to 4 s (also at line 183). Criterion 3 allows only the declaration added or a seeded row removed in the turn tests, and no note says why the hold time changed. The assertions are not weakened, but the edit is outside what the criterion names.
+2. `plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md:58` not blocking: CHK-B11 still describes `tempergraph.commands.json` as holding `{"commands": [...]}` alone. TRN-B27 depends on CHK-B11 for the file, but the `long_commands` key is defined only in TRN-B27, so a reader of the file's owner spec does not learn of the key.
+3. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:306` not blocking: every finished command now leaves a row (KIL-B22), and `_long` re-parses the whole row file through `store_rows` at every command start, and re-reads `tempergraph.commands.json` through `long_commands` (line 302). The cost of a start grows with the thread's history, and a check that calls twenty quick commands pays it twenty times.
+4. `plugins/tempergraph/docs/adr/a-command-takes-the-machines-turn-only-when-known-or-declared-long.adr.md:11` not blocking: the `Current state` lines name `checks.py` line ranges (for example 284-290, 172, 203-204) that are the positions before this change. They no longer point at the code they describe.
+5. `plugins/tempergraph/engine/tests/test_command_turn_declared.py:163` not blocking: the test asserts the exact order of the log (`r1 start`, `s start`, `s end`, `r1 end`, `s start`, `s end`), so it holds only if the first `s` (6 s) ends before the holder's command (11 s) does. That leaves about 5 s for the second run's start-up, which a loaded machine can use up.

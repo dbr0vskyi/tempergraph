@@ -109,6 +109,23 @@ def test_a_spent_wait_ends_with_a_spent_record_and_starts_nothing(
     held[0].release()
 
 
+def test_trn_ac4_the_short_share_crosses_the_worker(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
+    # TRN-AC4 (TRN-B26): the share the context holds decides in the worker whether the command takes the turn
+    ctx, home, held = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 0.3, wait_s=1, holder=True)
+    assert held is not None
+    ctx.short_share = 0.25  # 0.3 s of the check's seconds: short, starts with no wait
+    seen = Seen()
+    res, _ = run_in_worker(_gate(limit(3)), ctx, on_turn=seen)
+    assert res.result == "PASS" and seen.records == []
+    ctx.short_share = 0.01  # the same record is long: the worker waits and the wait is spent
+    seen = Seen()
+    res, _ = run_in_worker(_gate(limit(3)), ctx, on_turn=seen)
+    assert [r["state"] for r in seen.records] == ["waiting", "spent"]
+    assert res.runs[0]["turn_spent"] is True
+    held[0].release()
+
+
 def test_a_command_that_finds_the_turn_free_gives_no_record(
         base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # noqa: F811
     # TRN-AC11 (TRN-B15), AC 4
