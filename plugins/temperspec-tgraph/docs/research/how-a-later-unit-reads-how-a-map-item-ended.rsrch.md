@@ -22,6 +22,7 @@ Whether a script unit or a check of a workflow package can tell, for an item of 
 | The caller and the decider of an answer | docs | `plugins/tempergraph/docs/specs/caller-provenance.spec.md` (PRV-B1, PRV-B2, PRV-B4) |
 | What an observer reads of a pause | docs | `plugins/tempergraph/docs/specs/run-detail-document.spec.md` (RDD-B22) |
 | How a need the engine does not meet is stated | docs | `plugins/tempergraph/docs/specs/engine-workflow-boundary.spec.md` (EWB-B6, EWB-B7) |
+| What a fallback does when a gate's budget is spent | docs | `plugins/tempergraph/docs/specs/flow-extensions.spec.md` (FLX-B4, FLX-B9) |
 
 ## Key findings
 
@@ -53,6 +54,10 @@ PRV-B1, PRV-B2 and PRV-B4 record the caller and the decider of each deciding cal
 
 The engine appends a run's records to `runs/<workflow>/<task id>/run.jsonl` under the state root, which is `<main checkout>/.tempergraph/` found from git's common directory (`plugins/tempergraph/engine/src/tempergraph/store/layout.py` lines 37-59; `plugins/tempergraph/engine/src/tempergraph/run/log.py` lines 116-125). The callable of a script is given neither the state root nor the main checkout (`nodes.py` lines 1338-1346). A package could reach the records only by finding the main checkout itself, outside the workspace the run gives it, and by reading the run log directly.
 
+### F8 A fallback takes the place of the pause and marks the unit and the run, and no answer is given `supported`
+
+[FLX-B9](../../../tempergraph/docs/specs/flow-extensions.spec.md) says that a gate with `on_budget_spent: fallback` goes to its fallback "instead of stopping or asking", keeps the failed unit's artifacts marked `failed` and carries `degraded: true`, and FLX-B4 in the same spec says that the run finishes degraded. No person answers at a fallback, so there is no answer to tell from an acceptance, and the pause that [PRL-B16](../specs/parallel-reading.spec.md) states is not held.
+
 ## Conclusions
 
 1. With the engine as it is, no script unit and no check of a package can tell that an answer let an item through, that its last attempt was therefore not accepted, or who answered (F1, F3, F5).
@@ -60,9 +65,10 @@ The engine appends a run's records to `runs/<workflow>/<task id>/run.jsonl` unde
 3. The need, stated for any workflow: a unit that follows a map reads which items of the map were let through by an answer at their pauses, and for each the caller and the decider that the engine recorded for the answer. A second workflow with a map and a pause meets the same need (EWB-B6), and nothing in it names one workflow's items (EWB-B7).
 4. Until the engine meets it, a package can neither withhold nor mark a line a gate did not accept when the session left one, and a sentence it writes about an answer can say only that an answer let the subject through, with no answerer named.
 5. No unit is told where the run's own records are (F7), so a package that took the need from them would read outside its workspace and depend on a file the engine does not hand to a unit; no conclusion above rests on that route.
+6. A fallback on the gate of a map is no route to the need while the pause of PRL-B16 stays: it takes the place of the pause with a degraded run and records no answer (F8).
 
 ## Open questions
 
 - Whether the engine gives it as a field of the context of scripts and checks, or as a key that a later brief takes. A person decides, in an engine task of its own.
 - Whether a package may read the run log itself to learn how an item ended, and whether that log holds the verdict of an item's last attempt and the answer that let it through: the records of an item's check were read (`nodes.py` lines 1637-1642), those of its judge and of an answer were not. [EWB-B6](../../../tempergraph/docs/specs/engine-workflow-boundary.spec.md) says a need the engine does not meet becomes a mechanism the engine adds, so this note does not take that route; a person decides.
-- Whether `on_budget_spent: fallback` on the gate of a map ([FLX-B9](../../../tempergraph/docs/specs/flow-extensions.spec.md)) keeps a failed item's artifacts marked failed for a later unit: the sources were not read for maps, and it would replace the pause that [PRL-B16](../specs/parallel-reading.spec.md) keeps.
+- Whether a fallback on the gate of a map marks each failed item's artifacts `failed`, and not only the unit's: the code of maps was read for an answer `proceed` and not for a fallback. The answer would change no conclusion above, because a fallback takes the place of the pause (F8).
