@@ -481,7 +481,23 @@ def _log_rows(ctx: Mapping[str, Any]) -> list[str]:
     return [*head, "```text", *lines, "```"]
 
 
-def _summary(ds: Sequence[Decision], regression_of: int | None) -> list[str]:
+QUESTIONS = (("what_happened", "What happened"), ("where", "Where"), ("requirement", "Against which requirement"),
+              ("conditions", "Under which conditions"), ("cost", "What it cost"), ("answered", "What answered it"))
+
+
+ANSWER_FIELDS = ("what_happened_label", "class", "verdict", "where_label", "item", "attempt", "visit",
+                 "requirement_label", "criterion", "conditions_label", "engine_version", "workflow_version", "executor",
+                 "executor_cli", "model", "cost_label", "run_cost_usd", "unit_cost_usd", "answered_label", "decision",
+                 "operator_reason", "feedback_given", "not_recorded")  # the fields of the six lines (LRF-B1)
+
+
+def _six_lines(ctx: Mapping[str, Any]) -> list[str]:
+    """LRF-B10: the six questions, each on a line of its own in order, answered from the context's typed facts."""
+    got = ctx.get("answers") or {}
+    return [f"**{label}**: {got.get(key) or 'not recorded'}" for key, label in QUESTIONS]
+
+
+def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str, Any] | None = None) -> list[str]:
     d = ds[0]
     f = d.candidate.finding
     names = _ds_names(ds)
@@ -504,7 +520,7 @@ def _summary(ds: Sequence[Decision], regression_of: int | None) -> list[str]:
     if regression_of is not None:
         summary.append(f"Possible regression of #{int(regression_of)}: that issue was closed as completed and this "
                        "cause came back. A person decides.")
-    return summary
+    return [*summary, *_six_lines(ctx if ctx is not None else _context(ds))]
 
 
 _FACT_LABEL = {"failed": "failed", "errors": "error classes", "sessions": "sessions"}
@@ -625,7 +641,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     ctx = _context(ds)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     hidden = [_marker_line(fps[0]), _cause_line(cause_key(f)), *(_marker_line(fp) for fp in fps[1:])]
-    rows = [first_line(), *hidden, "", "## Summary", *_summary(ds, regression_of), "",
+    rows = [first_line(), *hidden, "", "## Summary", *_summary(ds, regression_of, ctx), "",
             *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
             "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
@@ -647,7 +663,8 @@ def comment_body(ds: Sequence[Decision]) -> str:
     units = ", ".join(f"`{u}`" for u in _units(ds, names))
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
     rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
-            f"**Seen again**: `{_cause_shown(f.get('cause'), names)}`" + (f" at {units}" if units else "") + ".", "", "## Environment", *_env_rows(ctx, f), "",
+            f"**Seen again**: `{_cause_shown(f.get('cause'), names)}`" + (f" at {units}" if units else "") + ".",
+            *_six_lines(ctx), "", "## Environment", *_env_rows(ctx, f), "",
             "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
             *_figures(ds)]
@@ -684,9 +701,9 @@ def fields_of(ds: Sequence[Decision], comment: bool = False, regression_of: int 
             summary += ["parent", "child"]
         summary += ["regression_of"] if regression_of is not None else []
         summary += ["related_issue"] if related else []
-        fields["summary"] = summary
+        fields["summary"] = [*summary, *ANSWER_FIELDS]
     else:
-        fields["comment"] = ["first_line", "marker", *cause, *(["unit"] if units else [])]
+        fields["comment"] = ["first_line", "marker", *cause, *(["unit"] if units else []), *ANSWER_FIELDS]
     env = _env_values(ctx, f)
     fields["environment"] = [k for k, _ in ENV_NAMES if env.get(k) not in (None, "", [])]
     run = ctx.get("run") or {}

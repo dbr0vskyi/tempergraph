@@ -186,6 +186,233 @@ def test_lrf_ac4_two_undeclared_fields_name_the_first_in_report_order(
     assert (rec["field"], rec["section"]) == ("side", "summary")
 
 
+# ---- phase 5: six questions in every body and comment (LRF-B10 to LRF-B19, LRF-AC6, LRF-AC7) ----
+
+from tempergraph import constants  # noqa: E402
+from tempergraph.improve import causes  # noqa: E402
+from tempergraph.improve.filing import Candidate, Decision, Outbox  # noqa: E402
+
+from .test_filing import declared_names  # noqa: E402
+
+QUESTIONS = ("What happened", "Where", "Against which requirement", "Under which conditions", "What it cost",
+             "What answered it")
+NR = "not recorded"
+
+
+def _records(unit: str = "draft") -> list[dict[str, Any]]:
+    """A segment of one unit: three gates, a check naming an item, sessions with executor, CLI, model and cost."""
+    base = {"unit": unit}
+    return [
+        {"kind": "run_started", "ts": "2026-11-24T10:00:00+00:00", "engine_version": "1.4.0",
+         "workflow_version": "2.0.1"},
+        {"kind": "attempt_start", **base, "attempt": 3, "visit": 1, "alias": "fast"},
+        {"kind": "session_opened", **base, "model": "model-one", "session_key": f"{unit}.1"},
+        {"kind": "agent_run", **base, "executor": "claude", "cli_version": "3.2.0", "session_key": f"{unit}.1",
+         "usage": {"reported_cost_usd": 0.4}},
+        {"kind": "check", **base, "item": "item-4", "attempt": 3, "visit": 1, "result": "FAIL", "failed": ["c1"]},
+        {"kind": "judgement", **base, "attempt": 3, "visit": 1, "blockers": ["c1"],
+         "statuses": [{"id": "c1", "status": "UNMET"}]},
+        {"kind": "gate", **base, "verdict": "RETRY"}, {"kind": "gate", **base, "verdict": "RETRY"},
+        {"kind": "gate", **base, "verdict": "ESCALATE"},
+        {"kind": "run_exit", "exit_code": 3, "cost_so_far": 1.25, "ts": "2026-11-24T10:30:00+00:00"},
+    ]
+
+
+FACTS = {"reason": "escalate", "decision": "retry", "operator_reason": "judge_error", "feedback": "given"}
+
+
+def _finding_for(code: str, **kw: Any) -> dict[str, Any]:
+    c = causes.cause_of(code)
+    side = "executor:claude" if c.side == "executor" else c.side
+    return friction_finding(code, c.klass, side, **{"workflow_version": "2.0.1", **kw})
+
+
+def friction_finding(code: str, klass: str, side: str, **kw: Any) -> dict[str, Any]:
+    from .test_filing import finding
+
+    return finding(cause=code, **{"class": klass}, side=side, **kw)
+
+
+def _candidate(f: dict[str, Any], *, lens: str = "friction", records: list[dict[str, Any]] | None = None,
+               facts: dict[str, str] | None = None) -> Candidate:
+    return Candidate(finding=f, lens=lens, confidence=0.9, attributed=True, calibrated=True, request_digest="r1",
+                     records=_records() if records is None else records, facts=FACTS if facts is None else facts,
+                     declared=declared_names(f), threads_final=10)
+
+
+def _six(lines: list[str]) -> list[str]:
+    assert len(lines) == 6, lines
+    for q, line in zip(QUESTIONS, lines, strict=True):
+        assert line.startswith(f"**{q}**: "), (q, line)
+        answer = line.split(": ", 1)[1].strip()
+        assert answer and answer not in ("0", "[]", "{}", "none"), line
+    return lines
+
+
+def _issue_six(body: str) -> list[str]:
+    summary = body.split("## Summary\n", 1)[1].split("\n## ", 1)[0].rstrip("\n").splitlines()
+    return _six(summary[-6:])
+
+
+def _comment_six(body: str) -> list[str]:
+    lines = body.splitlines()
+    at = next(i for i, ln in enumerate(lines) if ln.startswith("**Seen again**"))
+    assert lines[at + 7 : at + 9] == ["", "## Environment"], lines[at:at + 10]
+    return _six(lines[at + 1 : at + 7])
+
+
+def _history(code: str, f: dict[str, Any]) -> list[dict[str, Any]]:
+    return [{**f, "thread": f"demo/T-{n}", "request_digest": f"r{n}", "machine": f"m{n}"} for n in (2, 3, 4)]
+
+
+def _file_twice(tmp_path: Path, cand: Candidate, hist: list[dict[str, Any]]) -> tuple[str, str] | None:
+    """The issue body and the "seen again" comment of a candidate that files, or None when it does not file."""
+    d = filing.decide(cand, hist, REPO, now=NOW)
+    if d.action != "file":
+        return None
+    host = MemoryCodeHost(clock=lambda: NOW)
+    box = Outbox.at(tmp_path)
+    assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["filed"]
+    assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["commented"]
+    return host.issues[0]["body"], host.comments[0]["body"]
+
+
+def test_lrf_ac6_the_answers_come_from_the_fixtures_records(tmp_path: Path) -> None:  # LRF-AC6
+    f = _finding_for("judge_blocked:c1", failed=[])
+    got = _file_twice(tmp_path, _candidate(f), [])
+    assert got is not None
+    issue, comment = _issue_six(got[0]), _comment_six(got[1])
+    assert issue == comment
+    happened, where, req, cond, cost, answered = issue
+    assert "judge_blocked:c1" in happened and "fault" in happened and "RETRY, RETRY, ESCALATE" in happened
+    assert "`draft`" in where and "item-4" in where and "attempt 3" in where and "visit 1" in where
+    assert "`c1`" in req
+    for word in ("1.4.0", "2.0.1", "claude", "3.2.0", "model-one"):
+        assert word in cond
+    assert "1.25" in cost and "0.4" in cost
+    assert "retry" in answered and "judge_error" in answered and "feedback given" in answered
+
+
+def test_lrf_ac6_a_missing_fact_reads_not_recorded_never_zero(tmp_path: Path) -> None:  # LRF-AC6
+    f = _finding_for("judge_blocked:c1", failed=[], workflow_version="")
+    bare =[{"kind": "run_started", "ts": "2026-11-24T10:00:00+00:00"}]
+    got = _file_twice(tmp_path, _candidate(f, records=bare, facts={}), [])
+    assert got is not None
+    happened, where, req, cond, cost, answered = _issue_six(got[0])
+    assert "judge_blocked:c1" in happened and f"verdicts {NR}" in happened
+    assert NR in where and "item-4" not in where
+    assert "`c1`" in req
+    assert cond.count(NR) == 5  # engine, workflow, executor with CLI, model
+    assert cost.count(NR) == 2
+    assert answered.count(NR) == 3  # the decision, the reason and the feedback
+    assert _comment_six(got[1]) == _issue_six(got[0])
+
+
+def test_lrf_ac6_a_decision_without_an_operator_reason_says_not_given(tmp_path: Path) -> None:  # LRF-AC6
+    f = _finding_for("judge_blocked:c1", failed=[])
+    facts = {**FACTS, "operator_reason": "not given", "feedback": "not given"}
+    got = _file_twice(tmp_path, _candidate(f, facts=facts), [])
+    assert got is not None
+    answered = _issue_six(got[0])[5]
+    assert "retry" in answered and "not given" in answered and "feedback not given" in answered
+
+
+def test_lrf_ac6_a_segment_with_no_pause_reads_not_recorded_for_what_answered_it(tmp_path: Path) -> None:  # LRF-AC6
+    f = _finding_for("judge_blocked:c1", failed=[])
+    unanswered = {"decision": NR, "operator_reason": "not given", "feedback": NR, "reason": NR}
+    got = _file_twice(tmp_path, _candidate(f, facts=unanswered), [])
+    assert got is not None
+    assert _issue_six(got[0])[5].count(NR) == 3
+
+
+def test_lrf_ac6_every_cause_that_files_leaves_six_lines_in_issue_and_comment(tmp_path: Path) -> None:  # LRF-AC6
+    filed_codes: list[str] = []
+    cases = [(code, "friction") for code in causes.CAUSES] + [("infra:session_died", "friction"),
+                                                              ("outcome_unmet", "outcome"),
+                                                              ("outcome_escape", "outcome")]
+    for code, lens in cases:
+        f = _finding_for(code, failed=["c1"])
+        cand = _candidate(f, lens=lens)
+        got = _file_twice(tmp_path / code.replace(":", "_"), cand, _history(code, f))
+        if got is None:
+            continue
+        filed_codes.append(code)
+        assert _issue_six(got[0])[0].startswith(f"**What happened**: cause `{filing._cause_shown(code, _names(f))}`"), code
+        assert _comment_six(got[1]), code
+        for text in got:
+            assert "**Seen again**" in text or "## Summary" in text
+    for need in ("judge_blocked", "check_fail", "retry_burst", "engine_error", "outcome_unmet", "outcome_escape",
+                 "infra:session_died"):
+        assert need in filed_codes, need
+    assert len(filed_codes) >= 10
+
+
+def _names(f: dict[str, Any]) -> frozenset[str]:
+    from tempergraph.improve import issue_context
+
+    return issue_context.names_of([], declared_names(f), findings=[f])
+
+
+def test_lrf_ac6_a_cause_of_the_runs_exit_reads_not_recorded_for_verdicts_item_attempt_and_visit(
+        tmp_path: Path) -> None:  # LRF-AC6
+    f = _finding_for("retries_spent", unit="", failed=[])
+    got = _file_twice(tmp_path, _candidate(f, lens="outcome"), _history("retries_spent", f))
+    assert got is not None
+    happened, where, *_ = _issue_six(got[0])
+    assert "retries_spent" in happened and f"verdicts {NR}" in happened
+    assert where.split(": ", 1)[1] == NR
+    assert _comment_six(got[1])[:2] == [happened, where]
+
+
+def test_lrf_ac6_more_than_20_verdicts_show_the_latest_20_in_log_order(tmp_path: Path) -> None:  # LRF-AC6
+    verdicts = [("RETRY" if n % 2 else "BACK") for n in range(25)]
+    records = [*_records()[:6], *({"kind": "gate", "unit": "draft", "verdict": v} for v in verdicts)]
+    f = _finding_for("judge_blocked:c1", failed=[])
+    got = _file_twice(tmp_path, _candidate(f, records=records), [])
+    assert got is not None
+    happened = _issue_six(got[0])[0]
+    assert ", ".join(verdicts[-20:]) in happened and ", ".join(verdicts[-21:]) not in happened
+
+
+def test_lrf_ac7_a_cause_code_with_no_entry_is_a_fault_of_the_engine_and_is_filed(tmp_path: Path) -> None:  # LRF-AC7
+    code = "never_seen_code:abc"
+    assert code.split(":")[0] not in causes.CAUSES
+    got_class = causes.cause_of(code)
+    assert (got_class.klass, got_class.side) == ("fault", "engine")
+    f = _finding_for(code, failed=["c1"])
+    cand = _candidate(f, facts={})
+    d = filing.decide(cand, [], REPO)
+    assert d.action == "file" and d.repo == filing.ENGINE_REPOSITORY
+    got = _file_twice(tmp_path, cand, [])
+    assert got is not None
+    happened, where, req, cond, cost, answered = _issue_six(got[0])
+    assert "never_seen_code:redacted" in happened and "fault" in happened and "abc" not in got[0]
+    assert "RETRY, RETRY, ESCALATE" in happened and "item-4" in where and "model-one" in cond and "1.25" in cost
+    assert answered.count(NR) == 3
+    assert _comment_six(got[1]) == _issue_six(got[0])
+
+
+def test_lrf_ac7_a_unit_no_record_names_still_builds_a_report_of_not_recorded() -> None:  # LRF-AC7
+    f = friction_finding("never_seen_code", "fault", "engine", unit="ghost", failed=[], workflow_version="")
+    cand = _candidate(f, records=[], facts={})
+    d = Decision(action="file", reason="fault", candidate=cand, repo=filing.ENGINE_REPOSITORY)
+    for text, six in ((filing.body(d), _issue_six), (filing.comment_body([d]), _comment_six)):
+        happened, where, req, cond, cost, answered = six(text)
+        assert happened.startswith("**What happened**: cause `never_seen_code`") and f"verdicts {NR}" in happened
+        for line in (where, req, cost, answered):
+            assert NR in line
+        assert cost.count(NR) == 2 and answered.count(NR) == 3
+        assert cond.count(NR) == 5
+
+
+def test_lrf_ac6_the_engine_version_is_the_runs_never_the_loops(tmp_path: Path) -> None:  # LRF-AC6
+    f = _finding_for("judge_blocked:c1", failed=[], workflow_version="")
+    got = _file_twice(tmp_path, _candidate(f, records=[{"kind": "run_started", "ts": "2026-11-24T10:00:00"}]), [])
+    assert got is not None
+    cond = _issue_six(got[0])[3]
+    assert constants.ENGINE_VERSION not in cond
+
+
 def test_lrf_ac4_the_child_leaves_one_loop_result_record_and_files_nothing(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC4
     monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))

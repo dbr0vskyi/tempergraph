@@ -422,6 +422,101 @@ def _facts_line(facts: Mapping[str, str]) -> str | None:
     return " ".join(parts) or None
 
 
+NOT_RECORDED = "not recorded"  # LRF-B17: the words for a part the report's records cannot answer
+VERDICTS_SHOWN = 20  # LRF-B11: the most gate verdicts of one unit an answer shows
+
+
+def _quoted(items: Sequence[Any]) -> str:
+    return ", ".join(f"`{x}`" for x in items)
+
+
+def _latest(seg: Sequence[Mapping[str, Any]], unit: str, key: str, kind: str, names: frozenset[str]) -> str:
+    """LRF-B12: the latest value of `key` that the unit's records in the segment hold and `kind` admits."""
+    for r in reversed(seg):
+        if _unit_of(r) == unit and key in r:
+            got = report_fields.admit(kind, r[key], names)
+            if got is not None:
+                return str(got)
+    return NOT_RECORDED
+
+
+def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], units: Sequence[str], *,
+            segment_started: str | None = None, facts: Mapping[str, str] | None = None,
+            declared: Any = None) -> dict[str, str]:
+    """LRF-B10 to LRF-B17: the six answers (`what_happened`, `where`, `requirement`, `conditions`, `cost`, `answered`),
+    each written from typed facts of the report's records or as `not recorded`. They read the same `environment` and
+    `run_facts` that `## Environment` and `## Run` show, so the lines and the sections cannot differ."""
+    from tempergraph.improve import causes, filing
+
+    first = findings[0]
+    seg = segment(records, segment_started)
+    names = names_of(records, declared, findings=findings, units=units)
+    env = environment(records, units, segment_started=segment_started, declared=declared)
+    run = run_facts(records, first, units, segment_started=segment_started, facts=None, declared=declared)
+    started: Mapping[str, Any] = next((r for r in seg if r.get("kind") == "run_started"), {})
+    nr = NOT_RECORDED
+
+    code = str(first.get("cause") or "")
+    klass = report_fields.admit("enum", first.get("class")) or causes.cause_of(code).klass
+    per_unit: list[tuple[str, list[str]]] = []
+    for u in units:
+        words = [str(v) for r in seg if r.get("kind") == "gate" and _unit_of(r) == u
+                 and (v := report_fields.admit("enum", r.get("verdict"))) is not None]
+        if words:
+            per_unit.append((u, words[-VERDICTS_SHOWN:]))
+    if not per_unit:
+        verdicts = nr
+    elif len(units) == 1:
+        verdicts = ", ".join(per_unit[0][1])
+    else:
+        verdicts = "; ".join(f"`{u}` " + ", ".join(w) for u, w in per_unit)
+    happened = f"cause `{filing._cause_shown(code, names)}` (class `{klass}`); verdicts {verdicts}"
+
+    def place(u: str) -> str:
+        item = _latest(seg, u, "item", "id", names)
+        return (f"`{u}` item {nr if item == nr else f'`{item}`'}, attempt {_latest(seg, u, 'attempt', 'number', names)}, "
+                f"visit {_latest(seg, u, 'visit', 'number', names)}")
+
+    where = "; ".join(place(u) for u in units) or nr
+
+    base, _, detail = code.partition(":")
+    ids: list[str] = []
+    for f in findings:
+        ids += _ids(f.get("failed"), names)
+    if base == "judge_blocked" and report_fields.admit("id", detail, names) is not None:
+        ids.append(detail)
+    requirement = _quoted(list(dict.fromkeys(ids))) or nr
+
+    def one(v: Any) -> str:
+        return f"`{v}`" if v not in (None, "", [], {}) else nr
+
+    own = report_fields.admit("version", first.get("workflow_version"))
+    executor_cli = [*(env.get("executor_cli") or [])]
+    if (extra := report_fields.admit("version", first.get("executor_version"))) is not None:
+        executor_cli = sorted({*executor_cli, str(extra)})
+    conditions = "; ".join([
+        f"engine {one(report_fields.admit('version', started.get('engine_version')))}",
+        f"workflow {one(own or env.get('workflow_version'))}",
+        f"executor {_quoted(env['executors']) if env.get('executors') else nr}",
+        f"CLI {_quoted(executor_cli) if executor_cli else nr}",
+        f"model {_quoted(env['models']) if env.get('models') else nr}"])
+
+    cost = f"run {one(run.get('run_cost_usd'))} USD; units {one(run.get('unit_cost_usd'))} USD".replace(
+        f"{nr} USD", nr)
+
+    got = facts or {}
+    decision = _fact_value(got.get("decision")) if got.get("decision") not in (None, "", nr) else None
+    if decision is None:
+        answered = f"decision {nr}; reason {nr}; feedback {nr}"
+    else:
+        reason = _fact_value(got.get("operator_reason")) if got.get("operator_reason") not in (None, "", nr) else None
+        feedback = got.get("feedback")
+        answered = (f"decision `{decision}`; reason " + (f"`{reason}`" if reason and reason != "not_given" else "not given")
+                    + "; feedback " + ("given" if feedback == "given" else "not given" if feedback == "not given" else nr))
+    return {"what_happened": happened, "where": where, "requirement": requirement, "conditions": conditions,
+            "cost": cost, "answered": answered}
+
+
 def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], *, mode: str | None = None,
           judge_executor: str | None = None, segment_started: str | None = None,
           facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
@@ -435,4 +530,6 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
     return {"environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
                                        facts=facts, declared=declared),
             "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
-            "log": lines, "log_left_out": left}
+            "log": lines, "log_left_out": left,
+            "answers": answers(records, findings, units, segment_started=segment_started, facts=facts,
+                               declared=declared)}
