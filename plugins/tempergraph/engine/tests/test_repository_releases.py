@@ -290,6 +290,81 @@ def test_the_body_is_made_from_the_notes_at_the_tagged_commit(repo: Path, remote
     assert "- **TIP** tip subject: tip note" in tip
 
 
+# -- VRL-AC14 to VRL-AC16: a body from the written release content ------------------------------------------------
+
+
+def written(upgrade: list[dict[str, Any]], *, ids: tuple[str, ...] = ("e1", "e2")) -> dict[str, Any]:
+    return {"summary": "A **summary**.", "terms": "Terms: a *gate* is a check.", "highlights": ["One `thing`."],
+            "upgrade": upgrade, "groups": [{"title": "First", "lines": [{"text": f"Line of {i}", "id": i}
+                                                                       for i in ids[:1]]},
+                                           {"title": "Second", "lines": [{"text": f"Line of {i}", "id": i}
+                                                                         for i in ids[1:]]}]}
+
+
+def engine_release(repo: Path, host: Host, content: dict[str, Any] | str | None, **env: str) -> tuple[str, str]:
+    plugin(repo, "tempergraph", "0.10.0", engine=True, entries=[entry("e1", "added"), entry("e2", "changed")])
+    if content is not None:
+        put(repo, "site/blog/releases/0.10.0.json", content)
+    head = commit(repo)
+    tag_on_remote(repo, "tempergraph--v0.10.0", head)
+    code, out = run_release(repo, head, host, **env)
+    assert code == 0, out
+    return host.releases()["tempergraph--v0.10.0"]["body"], out
+
+
+def test_a_written_content_file_makes_the_body_in_the_fixed_order(repo: Path, remote: Path, host: Host) -> None:
+    # VRL-AC14, AC 1
+    text, _ = engine_release(repo, host, written([{"text": "Do **this**.", "ids": ["e1", "e2"]},
+                                                 {"text": "Then that.", "ids": ["e2"]}]),
+                             GITHUB_REPOSITORY="o/r")
+    notes = notes_rel("tempergraph", "0.10.0", True)
+    order = ["Commit `", "A **summary**.", "Terms: a *gate* is a check.", "## Highlights", "- One `thing`.",
+             "## Things to do when you upgrade", "1. Do **this**. (e1, e2)", "2. Then that. (e2)", "## All changes",
+             "### First", "- Line of e1 (e1)", "### Second", "- Line of e2 (e2)",
+             f"Full notes: https://github.com/o/r/blob/tempergraph--v0.10.0/{notes}"]
+    at = [text.index(part) for part in order]
+    assert at == sorted(at) and text.endswith(f"{notes}\n")
+    assert text.splitlines()[0].endswith(f"Change notes from `{notes}`.")
+    changes = text[text.index("## All changes"):]
+    assert changes.count("(e1)") == 1 and changes.count("(e2)") == 1 and "### Added" not in text
+
+
+def test_an_empty_upgrade_list_gives_the_nothing_to_do_line(repo: Path, remote: Path, host: Host) -> None:
+    # VRL-AC14, AC 1
+    text, _ = engine_release(repo, host, written([]), GITHUB_REPOSITORY="o/r")
+    assert "Nothing to do when you upgrade." in text and "## Things to do" not in text
+
+
+def test_without_a_content_file_the_body_is_the_dense_form(repo: Path, remote: Path, host: Host) -> None:
+    # VRL-AC15, AC 1
+    text, out = engine_release(repo, host, None, GITHUB_REPOSITORY="o/r")
+    notes = notes_rel("tempergraph", "0.10.0", True)
+    assert text == (f"Commit `{text[8:16]}`. Change notes from `{notes}`.\n\n### Added\n\n- **e1** s: n\n\n"
+                    "### Changed\n\n- **e2** s: n\n") and "warning" not in out
+
+
+@pytest.mark.parametrize("content", [{"summary": "", "highlights": ["x"], "groups": []}, "not json",
+                                     written([], ids=("e1", "e1"))])
+def test_an_inconsistent_content_file_gives_the_dense_form_and_a_warning(
+        repo: Path, remote: Path, host: Host, content: dict[str, Any] | str) -> None:
+    # VRL-AC15, AC 1
+    text, out = engine_release(repo, host, content)
+    assert text.startswith("Commit `") and "### Added" in text and "## Highlights" not in text
+    assert out.count("warning: ") == 1 and "site/blog/releases/0.10.0.json" in out
+
+
+def test_a_package_release_keeps_the_dense_form_though_a_content_file_exists(
+        repo: Path, remote: Path, host: Host) -> None:
+    # VRL-AC16, AC 1
+    plugin(repo, "a", "1.0.0", entries=[entry("e1", "added"), entry("e2", "changed")])
+    put(repo, "site/blog/releases/1.0.0.json", written([]))
+    head = commit(repo)
+    tag_on_remote(repo, "a--v1.0.0", head)
+    code, out = run_release(repo, head, host)
+    assert code == 0, out
+    assert "### Added" in host.releases()["a--v1.0.0"]["body"] and "## Highlights" not in host.releases()["a--v1.0.0"]["body"]
+
+
 # -- VRL-AC8: the Latest mark --------------------------------------------------------------------------------------
 
 

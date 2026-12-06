@@ -117,6 +117,14 @@ WHEN the tag job has failed a tag THE tag job SHALL end as failed.
 - GIVEN three version tags of which one fails WHEN the job ends THEN it has ended as failed
 - GIVEN every version tag has its release WHEN the job ends THEN it has ended as passed
 
+### VRL-B15 A release body from written release content
+
+WHEN the tag job creates the release of an engine version whose tagged commit holds the written content `site/blog/releases/<version>.json` that names each note id in exactly one line, names no unknown id and has a summary THE tag job SHALL make the body of the first line of VRL-B3, the summary, the terms line when present, `## Highlights` as bullets, `## Things to do when you upgrade` as a numbered list whose items end with their ids in parentheses (the line `Nothing to do when you upgrade.` instead when there is none), `## All changes` with one `###` group per topic and one bullet per line ending with its id in parentheses, and the line `Full notes: ` and the link to the change notes file at the tag in `GITHUB_REPOSITORY`; otherwise, and for every other plugin, THE tag job SHALL make the body of VRL-B4 and VRL-B5, and for a content file that fails these rules also write one warning line to the error output naming the reason, and SHALL NOT fail the tag.
+
+- GIVEN content with two upgrade items and two lines WHEN the release is created THEN the sections come in the order above, each id is once under `## All changes` and the last line is the link
+- GIVEN content with `upgrade` empty WHEN the release is created THEN the body has the line `Nothing to do when you upgrade.` and no upgrade section
+- GIVEN no content file, or a content file that names an id twice WHEN the release is created THEN the body is that of VRL-B4 and VRL-B5, and in the second case a warning line is written and the release is created
+
 ## Acceptance criteria
 
 - VRL-AC1 (VRL-B1): In a scratch repository with a stand-in for the code host, a version tag that the run created and a version tag from an earlier run that has no release each get a release, and a version tag on a commit outside the head's history gets none
@@ -132,3 +140,6 @@ WHEN the tag job has failed a tag THE tag job SHALL end as failed.
 - VRL-AC11 (VRL-B11, VRL-B12): A refusal by the stand-in for the code host fails the tag with a line that names the tag and the refusal, and the tag has no release afterwards
 - VRL-AC12 (VRL-B13): With one plugin whose raised version has no notes and two whose versions have, the two have their tags and their releases, and with the code host refusing the release of one of two tags, the other has its release
 - VRL-AC13 (VRL-B14): A run in which a tag failed ends as failed, and a run in which no tag failed ends as passed
+- VRL-AC14 (VRL-B15): The body of an engine release with consistent written content has the sections in the order of VRL-B15, each note id once under `## All changes`, the numbered upgrade list, the link, and with `upgrade` empty the line `Nothing to do when you upgrade.`
+- VRL-AC15 (VRL-B15): With no content file, or with one that is not valid JSON, has no summary or names an id twice, the body is the dense form, and the invalid file adds one warning line and does not fail the tag
+- VRL-AC16 (VRL-B15): The release of another plugin has the dense form though a content file of its version exists
