@@ -20,10 +20,10 @@ from typing import IO, Any
 
 from tempergraph import executor_compat
 from tempergraph.catalog import Catalog, PackageNotLoaded, from_registry, resolve_request
+from tempergraph.cli import aggregate_cli, observe_cli, schedule_cli
 from tempergraph.cli import audit as audit_cli
 from tempergraph.cli import author as author_cli
 from tempergraph.cli import install as install_cli
-from tempergraph.cli import observe_cli, schedule_cli
 from tempergraph.cli import upgrade as upgrade_cli
 from tempergraph.cli import workflows as workflows_cli
 from tempergraph.constants import SCHEMA, ExitCode
@@ -32,7 +32,7 @@ from tempergraph.executors.registry import Registry, default_registry
 from tempergraph.store.layout import ROOT_VAR
 
 # Every verb word of CLI-B7, CLI-B8, CLI-B14, reserved so it is never read as a workflow or a request (CLI-B2, AC-3).
-VERBS = ("attention", "audit", "author", "batch", "blueprint", "carry", "config", "evals", "events", "executors", "facts",
+VERBS = ("aggregate", "attention", "audit", "author", "batch", "blueprint", "carry", "config", "evals", "events", "executors", "facts",
          "graph", "hooks", "improve", "install", "label", "labels", "list", "literals", "logs", "orchestrate",
          "outcome", "promote-check", "report", "rerun", "resume", "run", "scaffold", "schedule", "self-check",
          "stats", "status", "stop", "store", "supervision", "update", "upgrade", "upgrade-check", "validate", "wait",
@@ -58,7 +58,7 @@ HELP_GROUPS = (
                       "report", "config")),
     ("Inspect and improve workflows", ("list", "graph", "validate", "audit", "outcome", "executors", "self-check",
                                        "improve", "label", "labels", "evals", "promote-check", "supervision", "stats",
-                                       "store")),
+                                       "aggregate", "store")),
     ("Author and upgrade workflows", ("author", "blueprint", "scaffold", "literals", "upgrade", "upgrade-check",
                                       "hooks")),
     ("Install, register and place runs", ("install", "update", "workflows", "worktree", "carry", "schedule", "help")),
@@ -253,6 +253,7 @@ def _parser() -> _Parser:
     wr.add_argument("--json", action="store_true", help="print the list as JSON")
     _caller_options(wr)
     observe_cli.add_parsers(sub)
+    aggregate_cli.add_parsers(sub)
     ca = sub.add_parser("carry", help="a run's state on its own git branch, to move it between machines: push, pull, status, drop")
     ca.add_argument("action", choices=("push", "pull", "status", "drop"),
                     help="push the thread's state to its branch, pull it, show its status or drop the "
@@ -1406,7 +1407,7 @@ def cmd_outcome(env: Env, a: argparse.Namespace) -> int:
 
 
 COMMANDS: dict[str, Callable[[Env, argparse.Namespace], int]] = {
-    "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "list": cmd_list, "validate": cmd_validate,
+    "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "aggregate": aggregate_cli.cmd_aggregate, "list": cmd_list, "validate": cmd_validate,
     "executors": cmd_executors, "events": cmd_events, "facts": cmd_facts, "why": cmd_why,"self-check": cmd_self_check, "hooks": cmd_hooks, "graph": cmd_graph, "wait": cmd_wait,
     "stop": cmd_stop, "carry": cmd_carry, "worktree": cmd_worktree, "config": cmd_config, "rerun": cmd_rerun, "outcome": cmd_outcome,
     "help": cmd_help,
@@ -1459,7 +1460,8 @@ def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, r
             raise UsageError("a verb is needed; `tempergraph --help` lists them")
         if a.verb not in COMMANDS:
             raise UsageError(f"{a.verb}: not in this release")
-        light = a.verb == "help" or (a.verb == "supervision" and getattr(a, "action", None) in ("hook", "log", "close"))
+        light = (a.verb in ("help", "aggregate")
+                 or (a.verb == "supervision" and getattr(a, "action", None) in ("hook", "log", "close")))
         env = Env(catalog=catalog if catalog is not None else Catalog() if light else from_registry(),
                   registry=registry if registry is not None else default_registry(),
                   cwd=(cwd or Path.cwd()).resolve(), out=out, err=err, run_settings=run_settings,

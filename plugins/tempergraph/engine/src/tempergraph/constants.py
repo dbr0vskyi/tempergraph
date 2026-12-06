@@ -58,7 +58,7 @@ SCHEMA = {
 # Verb words are reserved and refused as run input (CLI-B2, CLI-AC3).
 RESERVED_VERBS = frozenset(
     {
-        "run", "resume", "rerun", "config", "status", "events", "logs", "wait", "attention", "list",
+        "run", "resume", "rerun", "config", "status", "events", "logs", "wait", "attention", "list", "aggregate",
         "graph", "report", "validate", "audit", "executors", "batch", "orchestrate", "schedule", "stop",
         "worktree", "update", "install", "workflows", "upgrade", "upgrade-check", "facts", "stats",
         "store", "hooks", "improve", "label", "labels", "evals", "supervision", "author", "blueprint",
