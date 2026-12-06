@@ -1,0 +1,133 @@
+"""The fields of the loop's reports (spec loop-report-fields, LRF-B1 to LRF-B8).
+
+One closed list of types, what each type admits, and the table of every field by section. No type admits the free
+text of a run (a request, a prompt, a step output, a judge's answer, a review remark), so no such field is declared.
+This module imports nothing from `filing`.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from typing import Any
+
+TYPES = ("id", "enum", "number", "flag", "time", "version", "digest", "model name", "tool name", "engine text",
+         "package text")
+
+_WORD = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")
+_VERSION = re.compile(r"^[0-9][A-Za-z0-9.+\-_]{0,63}$")
+_DIGEST = re.compile(r"^[0-9A-Fa-f\-]{1,64}$")
+_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(Z|\+00:00)?$")
+_TEXT_TOKEN = re.compile(r"[A-Za-z0-9_.:+\-/]+")
+
+
+def _id(value: Any, names: frozenset[str]) -> bool:
+    """LRF-B3: a declared or recorded name in at most 64 characters; one `/` joins a thread or sub-workflow unit."""
+    if not isinstance(value, str) or value not in names:
+        return False
+    parts = value.split("/")
+    return len(parts) <= 2 and all(_WORD.match(p) for p in parts)
+
+
+def _number(value: Any) -> bool:
+    if isinstance(value, bool):
+        return False
+    if isinstance(value, int | float):
+        return math.isfinite(value)
+    return False
+
+
+def _fixed_words(value: Any, names: frozenset[str]) -> bool:
+    """LRF-B7: fixed words with no value of the run inside; `names` holds the run's values."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 500 or "@" in value:
+        return False
+    if len(value.split()) > 12:  # a fixed phrase, not a sentence of a run
+        return False
+    return not any(tok in names for tok in _TEXT_TOKEN.findall(value))
+
+
+def admit(kind: str, value: Any, names: frozenset[str] = frozenset()) -> Any | None:
+    """The value as written when `kind` admits it, else None. `names` is what the run declares or records for an
+    `id`, and the values of the run that fixed text must not hold."""
+    if kind == "id":
+        return value if _id(value, names) else None
+    if kind in ("enum", "model name", "tool name"):
+        return value if isinstance(value, str) and _WORD.match(value) else None
+    if kind == "number":
+        return value if _number(value) else None
+    if kind == "flag":
+        return value if isinstance(value, bool) or value in ("true", "false") else None
+    if kind == "time":
+        return value if isinstance(value, str) and _TIME.match(value) else None
+    if kind == "version":
+        return value if isinstance(value, str) and _VERSION.match(value) else None
+    if kind == "digest":
+        return value if isinstance(value, str) and _DIGEST.match(value) else None
+    if kind in ("engine text", "package text"):
+        return value if _fixed_words(value, names) else None
+    return None
+
+
+_ANSWERS = {
+    "what_happened_label": "engine text", "cause_code": "enum", "cause_detail": "id", "class": "enum",
+    "verdict": "enum", "where_label": "engine text", "unit": "id", "item": "id", "attempt": "number",
+    "visit": "number", "requirement_label": "engine text", "criterion": "id", "conditions_label": "engine text",
+    "engine_version": "version", "workflow_version": "version", "executor": "enum", "executor_cli": "version",
+    "model": "model name", "cost_label": "engine text", "run_cost_usd": "number", "unit_cost_usd": "number",
+    "answered_label": "engine text", "decision": "enum", "operator_reason": "enum", "feedback_given": "flag",
+    "not_recorded": "engine text",
+}
+
+
+def _table() -> dict[tuple[str, str], str]:
+    t: dict[tuple[str, str], str] = {}
+
+    def add(section: str, fields: Mapping[str, str]) -> None:
+        for name, kind in fields.items():
+            t[(section, name)] = kind
+
+    add("title", {"workflow": "id", "cause_code": "enum", "cause_detail": "id", "prefix": "engine text"})
+    add("labels", {"engine_label": "engine text", "declared_label": "package text", "side": "enum"})
+    add("summary", {"first_line": "engine text", "hidden_fingerprint": "digest", "hidden_cause_key": "id",
+                    "cause_code": "enum", "cause_detail": "id", "class": "enum", "side": "enum", "lens": "enum",
+                    "workflow": "id", "unit": "id", "review_category": "enum", "parent": "id", "child": "id",
+                    "regression_of": "number", "related_issue": "number", "text": "engine text", **_ANSWERS})
+    add("environment", {"engine_version": "version", "loop_engine_version": "version", "workflow_version": "version",
+                        "parent_version": "version", "executors": "enum", "executor_cli": "version",
+                        "models": "model name", "aliases": "id", "efforts": "enum", "judge_executor": "enum",
+                        "improvement_mode": "enum", "python": "version", "os": "enum", "arch": "enum"})
+    add("run", {"thread": "id", "started": "time", "exit_code": "number", "exit_reason": "enum", "facts": "enum",
+                "run_cost_usd": "number", "unit_cost_usd": "number", "attempts": "number",
+                "request_digest": "digest", "rerun_of": "id", "machine": "id", "no_run_record": "engine text"})
+    add("steps", {"thread": "id", "workflow": "id", "unit": "id", "session": "id", "text": "engine text"})
+    add("run log", {"left_out": "number", "record_kind": "enum", "unit": "id", "item": "id", "attempt": "number",
+                    "visit": "number", "criterion": "id", "status": "enum", "verdict": "enum", "session": "id",
+                    "tool": "tool name", "model": "model name", "cost_usd": "number", "text": "engine text"})
+    add("evidence", {"unit": "id", "count": "number", "fingerprint": "digest", "repeat_class": "enum",
+                     "signal": "enum", "signal_count": "number", "failed": "id", "error_class": "enum",
+                     "session": "id", "changed_read": "number", "changed_total": "number", "prior_overlap": "number",
+                     "pattern": "enum", "pattern_count": "number"})
+    add("what was answered", {"unit": "id", "decision": "enum", "reason": "enum", "criterion": "id",
+                              "count": "number", "items": "number", "wait_s_median": "number", "from_unit": "id",
+                              "runs": "number", "text": "engine text"})
+    add("fingerprint", {"fingerprint": "digest", "cause_key": "id"})
+    add("remedy", {"remedy": "engine text", "closing": "engine text"})
+    add("comment", {"first_line": "engine text", "marker": "digest", "cause_code": "enum", "cause_detail": "id",
+                    "unit": "id", **_ANSWERS})
+    return t
+
+
+FIELDS: dict[tuple[str, str], str] = _table()
+
+
+def first_undeclared(report: Mapping[str, Iterable[str]] | Sequence[tuple[str, Iterable[str]]]) \
+        -> tuple[str, str] | None:
+    """LRF-B8: the first `(field, section)` of a report, in report order, that FIELDS does not declare in that
+    section; None when every field is declared."""
+    items = report.items() if isinstance(report, Mapping) else report
+    for section, names in items:
+        for name in names:
+            if (section, name) not in FIELDS:
+                return name, section
+    return None
