@@ -453,6 +453,7 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
     names = names_of(records, declared, findings=findings, units=units)
     env = environment(records, units, segment_started=segment_started, declared=declared)
     run = run_facts(records, first, units, segment_started=segment_started, facts=None, declared=declared)
+    units = [u for u in units if report_fields.admit("id", u, names) is not None]  # LRF-B17: a unit the `id` type refuses is not shown
     started: Mapping[str, Any] = next((r for r in seg if r.get("kind") == "run_started"), {})
     nr = NOT_RECORDED
 
