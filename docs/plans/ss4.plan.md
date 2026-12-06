@@ -1,7 +1,7 @@
 ---
 task: ss4
 complexity: complex
-status: in-progress
+status: planned
 specs: [plugins/tempergraph/docs/specs/run-statistics-aggregate.spec.md, plugins/tempergraph/docs/specs/published-run-rows.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md, plugins/tempergraph/docs/specs/cli-help.spec.md, plugins/tempergraph/docs/specs/supervision-metrics.spec.md, plugins/tempergraph/docs/specs/contracts.spec.md, plugins/tempergraph/docs/specs/engine-workflow-boundary.spec.md, plugins/tempergraph/docs/specs/version-metadata.spec.md]
 ---
 
@@ -53,7 +53,7 @@ Weight: medium
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 1.1 | test | R1, R3 | `plugins/tempergraph/engine/tests/fixtures/published_rows.py` | PRR-AC1 | New fixture module of rows, ported from the helpers of `site/tests/test_run_stats.py` (`MISSING`, `make_row`, `write_rows`) with the same field names and values: `make_row(machine, thread, segment, **over)` builds one valid row, `write_rows(path, rows, raw=None)` writes a rows file, `fixture_rows()` gives the five-run, two-machine rows of the `ss1` fixture unchanged, and `COMMIT` is the commit id `b495dba042938a142deec1c6db6bacb31091d2fa`. No existing test pins it (new file). | |
+| 1.1 | chore | R1, R3 | `plugins/tempergraph/engine/tests/fixtures/published_rows.py` | | New fixture module (it holds no test; the tests of rows 1.2, 2.2, 2.3 and 3.1 that import it carry the criteria) of rows, ported from the helpers of `site/tests/test_run_stats.py` (`MISSING`, `make_row`, `write_rows`) with the same field names and values: `make_row(machine, thread, segment, **over)` builds one valid row, `write_rows(path, rows, raw=None)` writes a rows file, `fixture_rows()` gives the five-run, two-machine rows of the `ss1` fixture unchanged, and `COMMIT` is the commit id `b495dba042938a142deec1c6db6bacb31091d2fa`. No existing test pins it (new file). | |
 | 1.2 | test | R1, R3 | `plugins/tempergraph/engine/tests/test_published_rows.py` | PRR-AC1, PRR-AC2, PRR-AC3, PRR-AC4, PRR-AC5, PRR-AC6, PRR-AC7, AC 3 | Port the PRR tests of `site/tests/test_run_stats.py` (its Phase 1 block, lines 73 to 310) to `tempergraph.observe.published_rows.load`, each keeping its id in its name or in a comment (`test_prr_ac1_…` to `test_prr_ac7_…`), and add `AC 3` to the names of the refusal tests: a rows file and a checkout give the same segments; a field outside the facts is not read; a segment published twice counts one and copies with a different end time are refused; an unknown schema version, a missing fact, a value outside its type, a line that is not JSON or not an object, an empty source, a missing source and a checkout with no `accumulated/runs.jsonl` each give a problem or a refusal reported by `line <n>` and the field, with no text of the row (`SECRET` marker test), never by machine or thread name. The tests call `load(path)` and read `.problems`, `.segments` and `.rows_read`. | ✓ 2026-12-06 |
 | 1.3 | code | R1, R3 | `plugins/tempergraph/engine/src/tempergraph/observe/published_rows.py` | | New module ported from the reading half of `site/tools/run_stats.py` (lines 40 to 345): `SCHEMA_VERSIONS`, `ROWS_FILE`, `SourceError`, `Answer`, `Segment`, `Loaded`, `_read_row` (the facts of PRR-B2 in the field names of the script's table), `load(source: Path) -> Loaded`; a refused row is reported as `line <n>: <field>: <why>` and nothing of the row's text; duplicate copies keep the smaller `ended_at` text; it reads no engine store, clock or network and names no workflow. | ✓ 2026-12-06 |
 
