@@ -245,6 +245,26 @@ WHEN the page shows the five figures of several engine versions in one table THE
 - GIVEN two data files that differ in which of two versions holds the higher number of every figure WHEN the page is built from each THEN the markup of the table of engine versions differs between the two builds in digits only
 - GIVEN versions whose figures differ WHEN the page is built THEN each row shows its own numbers and the table states no difference between rows
 
+### RSP-B35 A headline row of plain figures
+
+WHEN the page is built THE page SHALL show, under a heading of its own after the source line and before the five figures, the runs measured of all runs with their machines and period, the runs with no operator answer, the operator answers and the answers per run, and the cost and the running time of a run, each with its denominator, with one sentence that says what the row does not tell. A share, an answers-per-run value and a median shall show only for 10 runs or more, and a cost or a running time shall name the runs measured out of all runs.
+
+- GIVEN all runs of 40 with 30 of no operator answer and a cost measured on 25 WHEN the page is built THEN the row shows 30 of 40, its percentage, and the median of the 25 measured runs against 40
+- GIVEN all runs of 7 WHEN the page is built THEN the row shows counts and denominators only, with no percentage, no per-run value and no median
+
+### RSP-B36 What an operator answer was
+
+WHEN the page is built THE page SHALL show for all runs and the last 20 runs two charts with the table of RSP-B16 after each: the runs by the decision of an operator answer and the runs by the step at which it was given, each bar a count of runs against the runs of its group with the answers of that decision or step in the table, and every decision and step that the file holds for either group. A decision of the form `back:<step>` shall read as sent back to that step, and any other decision as the file has it.
+
+- GIVEN a file with the decisions `proceed`, `retry` and `back:plan` WHEN the page is built THEN the decision chart has a bar for each, the last read as sent back to plan, and a group without that decision shows 0
+
+### RSP-B37 The figures by version
+
+WHEN the page is built THE page SHALL show for each engine version and for each workflow version, in version order, oldest first, with the numbers of a version compared as numbers, a bar of the runs with no operator answer against the runs of the version and a table that holds, for the version, its runs, its runs with no operator answer, its operator answers, its measured cost and running time and how its runs last ended. A version of fewer than 10 runs shall show counts only, with no bar, percentage, per-run value or median. The markup shall not depend on which version holds the higher number and the section shall state no better, worse, improving or unchanged.
+
+- GIVEN versions of 6 and 24 runs WHEN the page is built THEN the 6-run version shows counts and the words counts only, and the 24-run version a bar, its percentage, its answers per run and its medians
+- GIVEN two files that differ in which version holds the higher number WHEN the page is built from each THEN the section differs in digits only
+
 ## Acceptance criteria
 
 - RSP-AC1 (RSP-B1): In the built page the disclaimer comes before the five figures, and the five figures before the first chart or table
@@ -282,3 +302,9 @@ WHEN the page shows the five figures of several engine versions in one table THE
 - RSP-AC33 (RSP-B33): In the built page the opening section holds a link to the heading of the section with the friction tables and one to the heading of the section with the table of engine versions, and the build reports no fragment that matches nothing
 - RSP-AC34 (RSP-B34): Built from two fixtures that differ in which of two engine versions holds the higher number of every figure, the table of engine versions differs in digits only and states no difference between rows
 - RSP-AC35 (RSP-B22, RSP-B24, RSP-B28): A build on a fixture whose engine version group lacks a figure that the page shows for it, such as the friction of a step or the runs that finished without an operator's stop, exits with status 1 and prints a message that names the file and the missing field
+- RSP-AC36 (RSP-B35): On a fixture of 40 runs with a measured cost on 25, the built headline row shows the runs, share, answers per run and the median cost against 25 of 40 that the fixture holds
+- RSP-AC37 (RSP-B35): On a fixture of 7 runs the built headline row shows counts and denominators with no percentage, no per-run value and no median
+- RSP-AC38 (RSP-B36): On a fixture with the decisions `proceed`, `retry` and `back:plan` and two steps, the built charts and their tables hold each decision and step with the counts and answers of both groups, and `back:plan` reads as sent back to plan
+- RSP-AC39 (RSP-B37): On a fixture with the engine versions `0.10.0`, `0.9.0` and `0.2.0`, the built section holds their rows in that numeric order, a table of workflow versions, a bar for a version of 10 runs or more and counts only for one of fewer
+- RSP-AC40 (RSP-B37): Built from two fixtures that differ in which version holds the higher number, the section differs in digits only and holds none of the words better, worse, improving or unchanged
+- RSP-AC41 (RSP-B7, RSP-B35, RSP-B36): On the committed data file, every count and median of the headline row and every count of the decision and step charts is a number that the file holds

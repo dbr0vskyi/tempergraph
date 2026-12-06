@@ -103,6 +103,10 @@ def _check_group(group: Any, path: str, *, window: bool = True) -> None:
         for key in ("count", "denominator", "answers"):
             _get(entry, f"{path}.answers.by_cause.{cause}", key, "int")
     _get(answers, f"{path}.answers", "answers_total", "int")
+    for field in ("by_decision", "by_step"):
+        for name, entry in _get(answers, f"{path}.answers", field, "dict").items():
+            for key in ("count", "denominator", "answers"):
+                _get(entry, f"{path}.answers.{field}.{name}", key, "int")
     for name in ("finished_without_operator_stop", "no_operator_answer"):
         part = _get(group, path, name, "dict")
         _get(part, f"{path}.{name}", "count", "int")
@@ -147,6 +151,8 @@ def check(data: Any) -> None:
                 raise _lack(f"version_order.{kind}.{version_name}")
     for version_name in order["engine_versions"]:
         _check_group(groups["engine_versions"][version_name], f"groups.engine_versions.{version_name}", window=False)
+    for version_name in order["workflow_versions"]:
+        _check_group(groups["workflow_versions"][version_name], f"groups.workflow_versions.{version_name}", window=False)
 
 
 def load(path: Path) -> dict[str, Any]:
@@ -296,6 +302,38 @@ def _figure_block(slug: str, title: str, about: str, make: Any, data: dict[str, 
             f'<p class="about">{about}</p>\n<div class="pair">\n' + "\n".join(tiles) + "\n</div>\n</article>")
 
 
+# The headline row (RSP-B35) -------------------------------------------------------------------------------------------
+
+
+def _glance(data: dict[str, Any]) -> str:
+    """Five plain figures of all runs, each with its denominator; a rate and a median only from 10 runs."""
+    group = data["groups"]["all_runs"]
+    big = group["runs"] >= THRESHOLD
+    period = group["period"]
+    tiles = [
+        _tile("Runs measured", [
+            f'<p class="num">{group["runs"]} <small>runs</small></p>',
+            f'<p class="what">on {_plural(group["machines"], "machine", "machines")}, '
+            f'{_e(period["start"][:10])} to {_e(period["end"][:10])}</p>']),
+        _tile("Runs with no operator answer", _share(group["no_operator_answer"], big)),
+        _tile("Operator answers per run", _answers(group, big)),
+    ]
+    for key, label, show in (("cost_usd", "Cost of a run", _money), ("running_time_s", "Running time of a run", _duration)):
+        part = group[key]
+        lines = [f'<p class="num">{part["measured"]} <small>of {part["denominator"]} runs measured</small></p>']
+        if big:
+            median = part["median"]
+            lines.append(f'<p class="what">{"not measured" if median is None else f"median {show(median)}"}</p>')
+        tiles.append(_tile(label, lines))
+    return (
+        '<h2 id="stats-glance">At a glance</h2>\n'
+        '<p class="about">Five plain figures for all runs, each with the number of runs it covers. A share, an '
+        "average per run or a median shows from 10 runs; a cost or a running time covers only the runs where it was "
+        "measured. They say what these runs needed, not what a run of your own would need.</p>\n"
+        '<div class="glance">\n' + "\n".join(tiles) + "\n</div>"
+    )
+
+
 # The disclaimer and the first section (RSP-B1, RSP-B11 to RSP-B15) -----------------------------------------------------
 
 
@@ -386,28 +424,116 @@ def _exit_chart(data: dict[str, Any]) -> str:
                   lists, table)
 
 
-def _cause_chart(data: dict[str, Any]) -> str:
-    causes = sorted({c for key, _ in GROUPS for c in data["groups"][key]["answers"]["by_cause"]})
+def _answers_chart(data: dict[str, Any], field: str, slug: str, title: str, about: str, head: str, name_of: Any) -> str:
+    """Runs by the cause, decision or step of an operator answer (RSP-B16, RSP-B17, RSP-B35)."""
+    names = sorted({c for key, _ in GROUPS for c in data["groups"][key]["answers"][field]})
     lists = []
-    cells: dict[str, list[str]] = {c: [] for c in causes}
-    for key, name in GROUPS:
+    cells: dict[str, list[str]] = {c: [] for c in names}
+    for key, group_name in GROUPS:
         group = data["groups"][key]
-        held = group["answers"]["by_cause"]
+        held = group["answers"][field]
         bars = []
-        for cause in causes:
-            entry = held.get(cause, {"count": 0, "denominator": group["runs"], "answers": 0})
-            bars.append(_bar(_e(cause), entry["count"], entry["denominator"]))
-            cells[cause] += [f"{entry['count']} of {entry['denominator']}", str(entry["answers"])]
-        lists.append(f'<div class="chart-group">\n<p class="group">{name}</p>\n<ul class="stats-bars">\n' + "\n".join(bars)
+        for name in names:
+            entry = held.get(name, {"count": 0, "denominator": group["runs"], "answers": 0})
+            bars.append(_bar(_e(name_of(name)), entry["count"], entry["denominator"]))
+            cells[name] += [f"{entry['count']} of {entry['denominator']}", str(entry["answers"])]
+        lists.append(f'<div class="chart-group">\n<p class="group">{group_name}</p>\n<ul class="stats-bars">\n' + "\n".join(bars)
                      + "\n</ul>\n</div>")
-    heads = ["Cause"]
-    for _, name in GROUPS:
-        heads += [f"{name}: runs", f"{name}: answers"]
-    rows = [(_e(c), cells[c]) for c in causes]
-    table = _table("Runs by the cause of an operator answer, with the answers of each cause", heads, rows)
-    return _chart("cause", "Runs by the cause of an operator answer.",
-                  "Each bar is a count of runs with an answer of that cause against the runs of its group; causes are in name order.",
-                  lists, table)
+    heads = [head]
+    for _, group_name in GROUPS:
+        heads += [f"{group_name}: runs", f"{group_name}: answers"]
+    rows = [(_e(name_of(c)), cells[c]) for c in names]
+    table = _table(f"Runs by the {slug} of an operator answer, with the answers of each {slug}", heads, rows)
+    return _chart(slug, f"Runs by the {slug} of an operator answer.", about, lists, table)
+
+
+def _decision(name: str) -> str:
+    """What the operator chose, in the site's words; a decision the page has no words for is shown as the file has it."""
+    if name.startswith("back:"):
+        return f"sent back to {name[5:]}"
+    return name
+
+
+def _cause_chart(data: dict[str, Any]) -> str:
+    return _answers_chart(data, "by_cause", "cause", "", "Each bar is a count of runs with an answer of that cause against the runs of its group; causes are in name order.",
+                          "Cause", lambda n: n)
+
+
+def _decision_chart(data: dict[str, Any]) -> str:
+    return _answers_chart(
+        data, "by_decision", "decision", "",
+        "Each bar is a count of runs with an answer of that decision against the runs of its group. The decision is what the "
+        "operator chose at a pause, such as proceeding, retrying or sending the run back to an earlier step, so the bars "
+        "show how much of the operator's work was a plain retry and how much was a choice about the work. They do not "
+        "show whether the choice was right.", "Decision", _decision)
+
+
+def _step_chart(data: dict[str, Any]) -> str:
+    return _answers_chart(
+        data, "by_step", "step", "",
+        "Each bar is a count of runs with an answer given at that step against the runs of its group. It shows where "
+        "runs paused for an operator, not how the steps compare.", "Step", lambda n: n)
+
+
+# The trend by version (RSP-B36, RSP-B37) -------------------------------------------------------------------------------
+
+
+def _version_bar(version: str, group: dict[str, Any]) -> str:
+    part = group["no_operator_answer"]
+    value = f'{part["count"]} of {part["denominator"]}'
+    label = f'{_e(version)} <small>{_plural(group["runs"], "run", "runs")}</small>'
+    if group["runs"] < THRESHOLD:
+        return (f'<li><span class="label">{label}</span> <span class="note">counts only</span> '
+                f'<span class="value">{value}</span></li>')
+    return _bar(label, part["count"], part["denominator"])
+
+
+def _trend_cells(group: dict[str, Any]) -> list[str]:
+    big = group["runs"] >= THRESHOLD
+    part = group["no_operator_answer"]
+    cells = [str(group["runs"])]
+    share = f'{part["count"]} of {part["denominator"]}'
+    cells.append(f"{share}, {_percent(part['count'], part['denominator'])}%" if big and part["denominator"] else share)
+    answers = group["answers"]
+    per = answers["answers_per_run"]
+    cells.append(f"{answers['answers_total']} in {group['runs']} runs" + (f", {per:.2f} per run" if big and per is not None else ""))
+    for key, show in (("cost_usd", _money), ("running_time_s", _duration)):
+        part = group[key]
+        text = f"{part['measured']} of {part['denominator']} measured"
+        if big and part["median"] is not None:
+            text += f", median {show(part['median'])}"
+        cells.append(text)
+    last = group["by_last_exit"]
+    cells.append(", ".join(f"{word} {last[key]}" for key, word in (("finished", "finished"), ("paused", "paused"),
+                                                                 ("stopped", "stopped"), ("ended_on_budget_or_failure", "failed"),
+                                                                 ("other", "other"))))
+    return cells
+
+
+def _trend_block(data: dict[str, Any], kind: str, name: str) -> str:
+    order = sorted(data["groups"][kind], key=_version_key)
+    bars = "\n".join(_version_bar(v, data["groups"][kind][v]) for v in order)
+    rows = [(f"{_e(v)}", _trend_cells(data["groups"][kind][v])) for v in order]
+    heads = [f"{name} version", "Runs", "Runs with no operator answer", "Operator answers", "Cost", "Running time",
+             "Last segment ended"]
+    table = _table(f"The figures of each {name.lower()} version in version order, oldest first", heads, rows)
+    slug = name.lower()
+    return _chart(f"trend-{slug}", f"Runs with no operator answer for each {slug} version.",
+                  "Each bar is a count of runs against the runs of its version, in version order, oldest first. "
+                  "A version of fewer than 10 runs shows its counts and no bar.",
+                  [f'<ul class="stats-bars">\n{bars}\n</ul>'], table)
+
+
+def _trend_section(data: dict[str, Any]) -> str:
+    return (
+        '<section class="stats-page" aria-labelledby="stats-trend">\n<div class="wrap">\n'
+        '<h2 id="stats-trend">The figures by version</h2>\n'
+        '<p class="about">The same figures for each version, oldest first, so a rise and a fall both show. A version '
+        "of fewer than 10 runs shows counts only. Versions changed together and the tasks of the runs differ, so a row "
+        "tells what the runs of that version needed and not what the version caused.</p>\n"
+        f"{_trend_block(data, 'engine_versions', 'Engine')}\n{_trend_block(data, 'workflow_versions', 'Workflow')}\n"
+        "</div>\n</section>\n"
+    )
 
 
 # The five figures for each engine version (RSP-B28, RSP-B29, RSP-B34) -------------------------------------------------
@@ -533,12 +659,13 @@ def render(data: dict[str, Any]) -> str:
         '<section class="stats-page" aria-labelledby="stats-title">\n<div class="wrap">\n'
         '<h1 id="stats-title">Run statistics</h1>\n'
         f"{_disclaimer(data)}\n{_not_measured()}\n{_source(data)}\n"
-        f"<h2>The five figures</h2>\n{blocks}\n"
-        '<p class="views">Also on this page: <a href="#stats-friction">friction by step and kind</a> and '
+        f"{_glance(data)}\n<h2>The five figures</h2>\n{blocks}\n"
+        '<p class="views">Also on this page: <a href="#stats-charts">charts and tables</a>, '
+        '<a href="#stats-trend">the figures by version</a>, <a href="#stats-friction">friction by step and kind</a> and '
         '<a href="#stats-versions">the five figures for each engine version</a>.</p>\n'
         "</div>\n</section>\n"
         '<section class="stats-page" aria-labelledby="stats-charts">\n<div class="wrap">\n'
         '<h2 id="stats-charts">Charts and tables</h2>\n'
-        f"{_exit_chart(data)}\n{_cause_chart(data)}\n</div>\n</section>\n"
-        f"{_versions_section(data)}{_friction_section(data)}"
+        f"{_exit_chart(data)}\n{_cause_chart(data)}\n{_decision_chart(data)}\n{_step_chart(data)}\n</div>\n</section>\n"
+        f"{_trend_section(data)}{_versions_section(data)}{_friction_section(data)}"
     )

@@ -128,11 +128,11 @@ def test_every_figure_and_table_is_in_the_markup_with_no_script(built: tuple[Pat
     assert "<script" not in main.lower()
     assert " onclick=" not in main and " onload=" not in main and "hidden" not in main
     assert main.count('class="figure-block"') == 5
-    assert len(re.findall(r"<figure\b", main)) == 2
+    assert len(re.findall(r"<figure\b", main)) == 6
     committed = json.loads(site_build.STATS_DATA.read_text(encoding="utf-8"))
     versions = len(committed["groups"]["engine_versions"])
-    # the two charts' tables, a friction table for each window and each engine version, and the table of versions
-    assert len(re.findall(r"<table\b", main)) == 2 + (2 + versions) + 1
+    # the six charts' tables, a friction table for each window and each engine version, and the table of versions
+    assert len(re.findall(r"<table\b", main)) == 6 + (2 + versions) + 1
     assert len(re.findall(r'<h3 id="friction-', main)) == 2 + versions
     assert "<details" not in main and "<form" not in main
 
