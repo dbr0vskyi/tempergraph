@@ -112,3 +112,94 @@ def test_lrf_ac4_a_declared_field_under_another_heading_is_undeclared_there() ->
     assert ("environment", "thread") not in report_fields.FIELDS
     report = {"summary": ["unit"], "environment": ["engine_version", "thread"]}
     assert report_fields.first_undeclared(report) == ("thread", "environment")
+
+
+# ---- phase 3: an undeclared field builds no report (LRF-B8, LRF-AC4, LFS-B17) ----
+
+from datetime import UTC, datetime  # noqa: E402
+from pathlib import Path  # noqa: E402
+from typing import Any  # noqa: E402
+
+from tempergraph.improve import child, filing  # noqa: E402
+from tempergraph.improve.codehost import MemoryCodeHost  # noqa: E402
+
+from .test_filing import NOW, friction  # noqa: E402
+from .test_loop_child import friction_ticket, judge_says, loop_rows  # noqa: E402
+
+REPO = "team/notes"
+
+
+def _undeclared(results: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [r for r in results if r.get("op") == "undeclared_field"]
+
+
+def _run(tmp_path: Path, host: MemoryCodeHost, *, dry_run: bool) -> list[dict[str, Any]]:
+    d = filing.decide(friction(), [], REPO)
+    drafts = filing.Drafts(tmp_path / "run", "stem") if dry_run else None
+    return filing.file([d], host, filing.Outbox.at(tmp_path / "s"), dry_run=dry_run, now=NOW, drafts=drafts,
+                       home=tmp_path / "home")
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_lrf_ac4_a_report_of_declared_fields_is_filed_and_writes_no_undeclared_record(
+        tmp_path: Path, dry_run: bool) -> None:  # LRF-AC4
+    host = MemoryCodeHost(clock=lambda: NOW)
+    results = _run(tmp_path, host, dry_run=dry_run)
+    assert not _undeclared(results)
+    assert [r["op"] for r in results] == ["would_file" if dry_run else "filed"]
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+@pytest.mark.parametrize("how", ["removed", "moved"])
+def test_lrf_ac4_an_undeclared_field_builds_no_report(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool, how: str) -> None:  # LRF-AC4, LFS-AC17
+    monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))
+    if how == "moved":
+        monkeypatch.setitem(report_fields.FIELDS, ("run", "lens"), "enum")  # declared, but under another heading
+    host = MemoryCodeHost(clock=lambda: NOW)
+    results = _run(tmp_path, host, dry_run=dry_run)
+    (rec,) = _undeclared(results)
+    assert [r["op"] for r in results] == ["undeclared_field"]
+    assert rec["field"] == "lens" and rec["section"] == "summary" and rec["fingerprint"]
+    assert set(rec) == {"op", "field", "section", "fingerprint"}  # no text of the report
+    assert not host.issues and not host.comments
+    assert not filing.Outbox.at(tmp_path / "s").entries()
+    assert not list((tmp_path / "run").rglob("*.json"))  # no draft
+
+
+def test_lrf_ac4_a_comment_with_an_undeclared_field_builds_no_comment(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC4
+    host = MemoryCodeHost(clock=lambda: NOW)
+    first = _run(tmp_path, host, dry_run=False)
+    assert [r["op"] for r in first] == ["filed"]
+    monkeypatch.delitem(report_fields.FIELDS, ("comment", "marker"))
+    again = _run(tmp_path, host, dry_run=False)
+    assert [r["op"] for r in again] == ["undeclared_field"] and again[0]["section"] == "comment"
+    assert len(host.issues) == 1 and not host.comments
+
+
+def test_lrf_ac4_two_undeclared_fields_name_the_first_in_report_order(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC4
+    monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))
+    monkeypatch.delitem(report_fields.FIELDS, ("summary", "side"))
+    (rec,) = _undeclared(_run(tmp_path, MemoryCodeHost(clock=lambda: NOW), dry_run=False))
+    assert (rec["field"], rec["section"]) == ("side", "summary")
+
+
+def test_lrf_ac4_the_child_leaves_one_loop_result_record_and_files_nothing(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC4
+    monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))
+    monkeypatch.setattr(child, "filing_clock", lambda: datetime(2026, 6, 15, 12, 0, tzinfo=UTC))
+    from tempergraph.executors.standins import standin
+
+    from .test_run import registry
+
+    root = tmp_path / ".tempergraph"
+    host = MemoryCodeHost()
+    reg = registry(standin("claude", judges=[judge_says(0.9) for _ in range(4)]))
+    out = child.process(friction_ticket(root, 1), reg, host)
+    assert [r["op"] for r in out["results"]] == ["undeclared_field"]
+    rows = [r for r in loop_rows(root, "F-1") if r["kind"] == "loop_result"]
+    assert [(r["op"], r["field"], r["section"]) for r in rows] == [("undeclared_field", "lens", "summary")]
+    assert rows[0]["fingerprint"] and not host.issues and not host.comments
+    assert not filing.Outbox.at(root).entries()

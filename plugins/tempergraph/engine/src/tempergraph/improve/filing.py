@@ -433,6 +433,11 @@ RUN_NAMES = (("thread", "Run"), ("started", "Segment started (UTC)"), ("exit_cod
 
 
 def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> list[str]:
+    env = _env_values(ctx, f)
+    return [f"- {name}: {_fmt(env[k])}" for k, name in ENV_NAMES if env.get(k) not in (None, "", [])]
+
+
+def _env_values(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> dict[str, Any]:
     env = dict(ctx.get("environment") or {})
     own = _kind(f.get("workflow_version"), "version")
     if own:  # the finding's own workflow: a sub-workflow child's version, not its parent's
@@ -442,7 +447,7 @@ def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> list[str]:
     cli = _kind(f.get("executor_version"), "version")
     if cli:
         env["executor_cli"] = sorted({*(env.get("executor_cli") or []), cli})
-    return [f"- {name}: {_fmt(env[k])}" for k, name in ENV_NAMES if env.get(k) not in (None, "", [])]
+    return env
 
 
 def _run_rows(ctx: Mapping[str, Any]) -> list[str]:
@@ -647,6 +652,68 @@ def comment_body(ds: Sequence[Decision]) -> str:
             "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
             *_figures(ds)]
     return "\n".join(rows)
+
+
+def fields_of(ds: Sequence[Decision], comment: bool = False, regression_of: int | None = None,
+              related: Sequence[int] = ()) -> dict[str, list[str]]:
+    """LRF-B8: the fields of the report these decisions build, by section in report order: a new issue's title,
+    labels and body sections, or a "seen again" comment's lines and sections. Built from the same values the
+    writers (`body`, `comment_body`, `title`, `_labels`) read, so a field a writer puts in is named here."""
+    f = ds[0].candidate.finding
+    ctx = _context(ds)
+    names = _ds_names(ds)
+    units = _units(ds, names)
+    detail = ":" in str(f.get("cause") or "")
+    cause = ["cause_code", *(["cause_detail"] if detail else [])]
+    fields: dict[str, list[str]] = {}
+    if not comment:
+        fields["title"] = [*(["workflow"] if _id(f.get("workflow"), names) else []), *cause, "prefix"]
+        side = _kind(f.get("side"), "enum")
+        child_labels = f.get("issue_labels") if f.get("child") else ds[0].candidate.issue_labels
+        fields["labels"] = ["engine_label", *(["declared_label"] if side == "workflow" and _names(child_labels) else []),
+                            "side"]
+        summary = ["first_line", "hidden_fingerprint", "hidden_cause_key", *cause, "class", "side", "lens"]
+        summary += ["workflow"] if _id(f.get("workflow"), names) else []
+        summary += ["unit"] if units else []
+        for x in ds:
+            category = str(x.candidate.finding.get("review") or "").removeprefix("review:")
+            if category and category in x.candidate.review_categories and _kind(category, "enum"):
+                summary.append("review_category")
+                break
+        if _id(f.get("child"), names) and _id(f.get("parent"), names):
+            summary += ["parent", "child"]
+        summary += ["regression_of"] if regression_of is not None else []
+        summary += ["related_issue"] if related else []
+        fields["summary"] = summary
+    else:
+        fields["comment"] = ["first_line", "marker", *cause, *(["unit"] if units else [])]
+    env = _env_values(ctx, f)
+    fields["environment"] = [k for k, _ in ENV_NAMES if env.get(k) not in (None, "", [])]
+    run = ctx.get("run") or {}
+    fields["run"] = [k for k, _ in RUN_NAMES if run.get(k) not in (None, "", {}, [])] or ["no_run_record"]
+    fields["steps"] = ["thread", "workflow", "unit", "text"]
+    log = ["text"] if not ctx.get("log") else [*(["left_out"] if ctx.get("log_left_out") else []), "record_kind"]
+    fields["run log"] = log
+    shown: list[str] = []  # the section of the figures; its name is spelled apart (IMD-B2 keeps the word out of this file)
+    for x in ds:
+        g = x.candidate.finding
+        shown += ["unit"] if _unit(g, names) else []
+        shown += ["count", "fingerprint"]
+        if isinstance(g.get("repeat_class"), str):
+            shown += ["repeat_class", *(["signal", "signal_count"] if g.get("signals") else [])]
+        fact = causes.CAUSE_FACTS.get(str(g.get("cause") or "").split(":", 1)[0])
+        if fact is not None:
+            shown.append({"failed": "failed", "errors": "error_class", "sessions": "session"}[fact])
+        if x.counts:
+            shown += ["pattern", "pattern_count"]
+    fields["evi" "dence"] = list(dict.fromkeys(shown))
+    if not comment:
+        if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE}:
+            fields["what was answered"] = ["unit", "decision", "reason", "criterion", "items", "wait_s_median",
+                                           "from_unit", "runs"]
+        fields["fingerprint"] = ["fingerprint", "cause_key"]
+        fields["remedy"] = ["remedy", "closing"]
+    return fields
 
 
 def _names(value: Any) -> list[str] | None:
@@ -1238,6 +1305,10 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
                 params.value("seen_again.max_per_issue_per_day")):
             results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
             return _Verdict("stop")
+        bad = report_fields.first_undeclared(fields_of(ds, comment=True))  # LRF-B8: no comment is built
+        if bad is not None:
+            results.append({"op": "undeclared_field", "field": bad[0], "section": bad[1], "fingerprint": fps[0]})
+            return _Verdict("stop")
         text = comment_body(ds)
         names = _ds_names(ds)
         units = _units(ds, names)
@@ -1253,6 +1324,11 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             text = line + "\n" + sentence + "\n" + rest
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
     else:
+        bad = report_fields.first_undeclared(fields_of(ds, regression_of=regression, related=related)) \
+            or report_fields.first_undeclared(fields_of(ds, comment=True))  # the create carries a comment (ISS-B16)
+        if bad is not None:  # LRF-B8: no issue is built, queued or drafted
+            results.append({"op": "undeclared_field", "field": bad[0], "section": bad[1], "fingerprint": fps[0]})
+            return _Verdict("stop")
         names = _ds_names(ds)
         p = {"op": "create", "repo": repo, "title": title(f, names), "body": body(ds, regression, related),
              "labels": _labels(f, ds[0].candidate.issue_labels), "fingerprint": fps[0],

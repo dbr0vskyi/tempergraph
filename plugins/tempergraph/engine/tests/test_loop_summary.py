@@ -474,3 +474,29 @@ def test_the_items_of_paused_threads_are_unchanged_beside_a_summary(repo: Path) 
     assert [e["thread"] for e in doc["loop"]] == ["demo/A-5"]
     text = cli(repo, None, "attention")[1]
     assert text.index("tempergraph resume demo A-5") < text.index("tempergraph improve review show demo/A-5")
+
+
+def test_lrf_ac8_a_summary_counts_the_reports_withheld_for_an_undeclared_field(tmp_path: Path) -> None:  # LRF-AC8
+    results = [{"op": "undeclared_field", "field": "x", "section": "summary", "fingerprint": "ab"},
+               {"op": "undeclared_field", "field": "y", "section": "run", "fingerprint": "cd"},
+               {"op": "muted", "fingerprint": "ef"}]
+    s = loop_summary.build(tmp_path, "demo", "U-1", results, withheld=3)
+    assert s["undeclared_field"] == 2 and s["withheld"] == 3
+    assert "undeclared_field" not in loop_summary.build(tmp_path, "demo", "U-1", [{"op": "muted"}], withheld=1)
+    assert "undeclared_field" not in loop_summary.build(tmp_path, "demo", "U-1", [])
+
+
+def test_lrf_ac8_the_child_writes_the_undeclared_count_and_the_withheld_total(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC8
+    from tempergraph.improve import report_fields
+
+    from .test_cause_bindings_run import run_one
+    from .test_cause_bindings_run import seed as seed_cause
+
+    monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))
+    host = MemoryCodeHost()
+    seed_cause(host, [], closed_days_ago=1, reason="not_planned", cause="slow_step")  # muted
+    results, root = run_one(tmp_path, monkeypatch, host, causes=("slow_step", "wasted_step", "retry_burst"))
+    assert sorted(r["op"] for r in results) == ["muted", "undeclared_field", "undeclared_field"]
+    (s,) = summaries(root, "F-1")
+    assert s["undeclared_field"] == 2 and s["withheld"] == 3

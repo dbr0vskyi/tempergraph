@@ -139,3 +139,28 @@ def test_a_dry_run_reads_muted_from_the_recorded_reason_and_not_from_a_missing_d
     bare = [{k: v for k, v in r.items() if k != "muted"} for r in dry]  # a `would_file` with no draft and no reason
     reports.record_filing(tmp_path / "bare", [d, other], bare, [], NOW, held=False, dry_run=True)
     assert {r["reason"] for r in withheld(tmp_path / "bare")} == {"dry_run"}
+
+
+def test_an_undeclared_field_report_is_withheld_once_in_a_filing_and_a_dry_run(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC17
+    from tempergraph.improve import report_fields
+
+    assert reports.REASONS[-1] == "undeclared_field"
+    monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))
+    a = decision(unit="a", fingerprint="aaaa000000000001")
+    b = decision(unit="b", fingerprint="aaaa000000000002")  # one cause, two units: one report
+    host = MemoryCodeHost(clock=lambda: NOW)
+    results = filing.file([a, b], host, Outbox.at(tmp_path / "f"), now=NOW, home=tmp_path / "home")
+    assert [r["op"] for r in results] == ["undeclared_field"]
+    reports.record_filing(tmp_path / "f", [a, b], results, [], NOW, held=False, dry_run=False)
+    rows = withheld(tmp_path / "f")
+    assert [(r["reason"], r["kind"], r["repo"], r["cause"]) for r in rows] == \
+        [("undeclared_field", "new issue", REPO, "retry_burst")]
+    assert [r["state"] for r in reports.ledger_rows(tmp_path / "f")] == ["withheld"]
+
+    drafts = filing.Drafts(tmp_path / "run", "stem")
+    dry = filing.file([a, b], host, Outbox.at(tmp_path / "d"), dry_run=True, now=NOW, drafts=drafts)
+    assert [r["op"] for r in dry] == ["undeclared_field"]
+    reports.record_filing(tmp_path / "d", [a, b], dry, [], NOW, held=False, dry_run=True)
+    assert [r["reason"] for r in withheld(tmp_path / "d")] == ["undeclared_field"]
+    assert not any(r["reason"] == "dry_run" for r in reports.ledger_rows(tmp_path / "d"))
