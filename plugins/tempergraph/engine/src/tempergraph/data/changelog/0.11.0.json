@@ -455,6 +455,30 @@
         "PJG-AC9"
       ],
       "note": "The judge's `gap` flag decides no verdict: the grades alone do. A judgement that grades every criterion MET or not applicable now goes on, with or without the flag, and no pause follows; one whose only open point is a blocker graded PARTIAL is retried within the gate's retry budget as it is without the flag, and a retry whose budget is spent pauses with the reason `retry_budget` as before. A blocker graded UNVERIFIABLE, a judgement the engine could not read, one that timed out and one the independence guard discarded still ask a person with the reasons they had. The answer format now tells the judge to grade UNVERIFIABLE a criterion whose grade rests on something its tools cannot reach and to say in `summary` what was out of reach when it sets `gap`. A judgement that sets the flag with a `summary` keeps one scrubbed line of it, at most 300 characters, as `gap_statement` in its `judgement` record, and the stop document of a pause shows it beside the unmet criteria (`not recorded` for a record written by an earlier engine). `report` shows, for the period and for each thread with a judgement that set the flag, the judgements, those that set it, those followed by a pause at their gate counted by the pause's reason, and those followed by none; a flag followed by an approval or budget pause is counted under that reason. A re-read that marks its `gap` and fails no criterion now goes on, and so does a proposal whose second judgement does; a judge that sets `gap` while grading every criterion MET still pays for the one re-read when it marks the gap unread. A pause answered `proceed` for the reasons `unresolved_gap`, `unparsed` or `guard:<reason>` is read as `answer_overrode:gap` from the reason alone."
+    },
+    {
+      "id": "E0.11.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a command takes the machine's turn only when its repository declares it long or the thread's records show it long; every finished command leaves a duration record",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a repository that wants the first start of its test suites to wait for another run's suite lists their prefixes under `long_commands` in `tempergraph.commands.json`; a run with the machine to itself behaves as before"
+      },
+      "proof": [
+        "TRN-AC1",
+        "TRN-AC13",
+        "TRN-AC14",
+        "KIL-AC15",
+        "SCR-AC9",
+        "LTG-AC8",
+        "TRN-AC10",
+        "TRN-AC4"
+      ],
+      "note": "With several runs on one machine, a command waits for another run's command only when the repository lists it under `long_commands` in `tempergraph.commands.json` (a prefix matches whole words at the start of the command; an unmarked prefix means what it meant before) or when the thread's records show it killed at its limit or longer than `run.command_turn_short_share` (new setting, default 0.25) of the seconds it can be given. A command with no record and no declaration starts at once, so a run's own git and gh calls and a script's quick commands never queue behind another run's suite; the first start of an undeclared long command is not protected, and its record protects the next start. The first start of a declared long command can wait, at most `run.command_turn_wait_s` (3,600 seconds); every wait is a `turn_wait` record, counts against no limit and no retry, and a wait that reaches the bound pauses the run with reason `machine_busy` (reason `environmental` from a script), where `retry` runs the listed commands in their turn. Every finished command, with reuse asked or not, in a check, a preview, at the base, in a script and in a run alone, now leaves a row in the thread's `command_runs.jsonl` with its duration; a row left by a call that asked for no reuse is never returned as reused. A run alone on the machine starts every command at once under the same limits. A stop request during a wait (#438), a turn whose owner died while its run lives (#439) and the order between waiters (#440) stay as they were."
     }
   ]
 }
