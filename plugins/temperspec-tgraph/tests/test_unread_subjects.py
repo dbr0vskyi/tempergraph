@@ -195,3 +195,47 @@ def test_the_outcome_file_holds_the_criterion_with_the_text_of_its_spec_row(step
     row = next(ln for ln in (ROOT / "docs" / "specs" / spec).read_text(encoding="utf-8").splitlines()
                if ln.startswith(f"- [ ] {criterion} "))
     assert crit["text"] == re.sub(r"^- \[ \] \S+ ", "", row).strip()
+
+
+# -- the documents say what the reading pause is and what proceed costs -----------------------------------------------
+
+
+def _words(path: str) -> str:
+    return " ".join((ROOT / path).read_text(encoding="utf-8").lower().split())
+
+
+def test_the_readme_names_the_reading_pause_the_answers_and_the_cost_of_proceed() -> None:
+    # AC 5 (PRL-B16, PRL-B17, PRL-B18, URS-B1)
+    text = _words("README.md")
+    assert "one pause" in text and "owner's one pause" in text
+    assert "reading session" in text and "retry budget" in text
+    for answer in ("`proceed`", "`retry`", "`stop`"):
+        assert answer in text
+    assert "fresh budget" in text and "no writing session" in text
+    assert "named unread" in text and "end of the run" in text
+    assert "unread subjects" in text
+
+
+def test_the_answer_skill_names_the_reading_pause_the_answers_and_the_cost_of_proceed() -> None:
+    # AC 5 (PRL-B16, PRL-B17, PRL-B18, URS-B1)
+    text = _words("skills/answer/SKILL.md")
+    assert "reading item" in text and "reading pause" in text
+    for answer in ("`proceed`", "`retry`", "`stop`"):
+        assert answer in text
+    assert "unread subjects" in text and "fresh budget" in text and "no writing session" in text
+    assert "after triage and before discovery" not in text
+    if "pauses once" in text:
+        assert "owner" in text.split("pauses once")[0][-200:] + text.split("pauses once")[1][:200]
+
+
+def test_the_task_skill_words_the_values_as_the_owner_pause() -> None:
+    # AC 5 (PRL-B16, PRL-B18)
+    text = _words("skills/task/SKILL.md")
+    assert "owner pause" in text and "reading session" in text
+    assert "`proceed`" in text and "`retry`" in text and "`stop`" in text
+    assert "`never`: no pause" not in text
+
+
+def test_the_stale_fixture_and_the_removed_unit_are_gone() -> None:  # AC 5 (PRL-B16, PRL-B17, PRL-B18, URS-B1)
+    assert "list_components" not in (ROOT / "outcome.json").read_text(encoding="utf-8")
+    assert not (EVALS / "list_components").exists()

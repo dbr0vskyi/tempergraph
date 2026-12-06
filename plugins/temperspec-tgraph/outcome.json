@@ -2308,7 +2308,7 @@
       "revision": 17,
       "origin": "authored",
       "at": "2026-11-24T12:00:00.000Z",
-      "note": "issue 75: the full discovery step starts one read-only reading session for each gap of two or more, three at a time, before its one writing session (read_gap with ts-rdg-answers and ts-rdg-cited, spec parallel-reading); the setup survey does the same for each component folder (list_components, read_component with ts-rdc-answers and ts-rdc-cited)"
+      "note": "issue 75: the full discovery step starts one read-only reading session for each gap of two or more, three at a time, before its one writing session (read_gap with ts-rdg-answers and ts-rdg-cited, spec parallel-reading); the setup survey does the same with one read-only reading session for each component folder, listed by prepare (read_component with ts-rdc-answers and ts-rdc-cited)"
     },
     {
       "revision": 18,

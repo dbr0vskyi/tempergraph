@@ -1,11 +1,11 @@
 ---
 name: answer
-description: Walk the user through the questions a paused temperspec run asks its owner, then resume the run with their answers. Use when a temperspec run exits paused after triage, or the user asks what a temperspec run is waiting for.
+description: Walk the user through the questions a paused temperspec run asks its owner, or the pause of a reading item that spent its retry budget, then resume the run with their answers. Use when a temperspec run exits paused, or the user asks what a temperspec run is waiting for.
 ---
 
 # Answer a temperspec run's owner questions
 
-A run on `blocking` or `always` pauses once, after triage and before discovery, with at most 20 questions. Each owner decision is a choice with two to four options and a default; on `always` there is also one `right` or `wrong` question for the run's reading of each gap. Every answer is the user's. You explain and record; you never choose.
+A run on `blocking` or `always` has the owner's pause once, after the reading sessions of discovery and before its writing session, with at most 20 questions. Each owner decision is a choice with two to four options and a default; on `always` there is also one `right` or `wrong` question for the run's reading of each gap. Every answer is the user's. You explain and record; you never choose.
 
 ## Steps
 
@@ -15,6 +15,14 @@ A run on `blocking` or `always` pauses once, after triage and before discovery, 
 4. A question the user does not want to answer stays open. Say what happens to it: at the deadline (86,400 seconds unless the run was started with another) the run takes its default and lists it in the pull request under `Assumptions to confirm`.
 5. Resume with the answers given, as the engine's `run` skill says for a pause, with `--relayed`: one `--decision answer:<name>=<value>` for each answer, where the name is the gap's id in lower case (`g2`) and the value is the option's letter, or `right` or `wrong`. Add `--reason request` (the answers close what the request left open; the engine refuses answers it cannot tie to a turn of the user when they carry no `--reason`). Example: `tempergraph resume temperspec <thread> --decision answer:g1=b --decision answer:g2=a --reason request --relayed`. Answers that leave a question open leave the pause open for it.
 6. Report what the run did next. The pull request lists each answered decision under `Decided` with the words of the option chosen.
+
+## The pause of a reading item
+
+A reading session of discovery or setup that spends its retry budget pauses the run at its item, whatever the conversation value (also on `never`). This is the reading pause, apart from the owner's pause.
+
+1. `tempergraph status <thread>` names the item (a gap or a component folder) and shows its last findings. Show the user the subject and those findings.
+2. The user has three answers, and each is theirs: `proceed` (the run goes on; the subject stays unread and is named under `Unread subjects` in the hand-off or setup note and in the pull request to the end of the run), `retry` (that item runs again alone with a fresh budget) and `stop` (the run ends with no writing session). Say what `proceed` costs before they choose. You relay the choice and never pick.
+3. Resume with `tempergraph resume temperspec <thread> --decision <word> --reason request --relayed` for the unit named in the pause, where the word is `proceed`, `retry` or `stop`.
 
 ## Limits
 

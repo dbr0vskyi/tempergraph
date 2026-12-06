@@ -14,9 +14,11 @@ A temperspec run is measured against the task's acceptance criteria and nothing 
 3. Say which criteria are the user's and which you inferred, and drop each inferred one the user does not confirm. Never add a criterion to make the task look complete.
 4. Ask whether the run delivers code or documents only. For documents only, the task says `docs only`.
 5. Ask how much the run may ask them, and name what each value does:
-   - `blocking` (the default): one pause after triage with the questions only the owner can answer.
-   - `never`: no pause; the run takes the default of each question and lists it in the pull request under `Assumptions to confirm`. For overnight or pipeline runs.
-   - `always`: the same pause, and it also asks whether the run read each gap right.
+   - `blocking` (the default): one owner pause after the reading sessions, with the questions only the owner can answer.
+   - `never`: no owner pause; the run takes the default of each question and lists it in the pull request under `Assumptions to confirm`. For overnight or pipeline runs.
+   - `always`: the same owner pause, and it also asks whether the run read each gap right.
+
+   On every value, a reading session that spends its retry budget still pauses the run for a person, who answers `proceed` (the subject stays named unread), `retry` or `stop`.
 6. Write the task to a file the user names, or keep it as text: a title line, one paragraph of context, then `Acceptance criteria:` with the numbered list.
 7. Start it with the engine's `run` skill: `tempergraph run temperspec <the task text or the file's path>`, with `--set settings.conversation=<value>` when the value is not `blocking`. That skill checks before it spends, waits, and reports the exit.
 
@@ -24,4 +26,4 @@ A temperspec run is measured against the task's acceptance criteria and nothing 
 
 - The criteria are the user's decision. Offer wording; never settle what the system should do.
 - Do not name a lane. Triage picks the quick lane by itself for a small fix that changes no spec, and a run never moves to a lighter lane.
-- When the run pauses with questions, use the `answer` skill.
+- When the run pauses, with the owner's questions or at a reading item, use the `answer` skill.
