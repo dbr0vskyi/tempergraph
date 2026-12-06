@@ -116,6 +116,7 @@ def test_pdl_ac1_a_second_path_inside_a_listed_item_is_never_read(tmp_path: Path
 QUIET = [
     ("a None item with a sentence", "- None. The generated file `out/report.md` is not updated."),
     ("a lower-case none with a reason", "- none: nothing else changes"),
+    ("a section of only a None item", "- None"),
     ("NONE with a reference after a dash", "- NONE - see `docs/guide.md`"),
     ("a paragraph", "The file `docs/guide.md` is not updated."),
     ("a table row", "| File | Reason |\n|---|---|\n| `docs/guide.md` | not updated |"),
