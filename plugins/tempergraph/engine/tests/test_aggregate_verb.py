@@ -263,6 +263,37 @@ def test_ac3_missing_source_is_refused(tmp_path: Path) -> None:
     assert not out.exists()
 
 
+# PRR-AC5 (and AC 3): a row with no end time, a null thread id or exit code 4 with no reason is refused
+# and the fact is named; exit code 0 with no reason is read; a null cost is read as unmeasured
+@pytest.mark.parametrize(
+    ("over", "fact"),
+    [
+        ({"ended_at": MISSING}, "ended_at"),
+        ({"thread_id": None}, "thread_id"),
+        ({"exit_code": 4, "reason": MISSING}, "reason"),
+    ],
+)
+def test_prr_ac5_ac3_refused_row_names_its_fact(tmp_path: Path, over: dict[str, Any], fact: str) -> None:
+    src = write_rows(tmp_path / "r.jsonl", [make_row(**over)])
+    out = tmp_path / "out.json"
+    code, stdout, stderr = aggregate(str(src), "--out", str(out))
+    assert code == 2
+    assert stdout == ""
+    assert "line 1" in stderr and fact in stderr
+    assert not out.exists()
+
+
+def test_prr_ac5_exit_0_without_reason_and_null_cost_are_read(tmp_path: Path) -> None:
+    src = write_rows(
+        tmp_path / "r.jsonl",
+        [make_row(exit_code=0, reason=MISSING, estimated_cost_usd=None, reported_cost_usd=None)],
+    )
+    out = tmp_path / "out.json"
+    code, _, stderr = aggregate(str(src), "--out", str(out))
+    assert code == 0, stderr
+    assert json.loads(out.read_text())["groups"]["all_runs"]["runs"] == 1
+
+
 # AC 5 (and CLI-AC3, CLI-AC17): `aggregate` is a verb, a reserved word, in exactly one help group,
 # and its help names the source, --out and --commit
 def test_ac5_cli_ac3_cli_ac17_aggregate_is_registered_and_grouped() -> None:
