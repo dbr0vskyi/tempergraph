@@ -1,4 +1,6 @@
-"""A calibration case from a judged visit: the draft of what a gate's judge was given (CCI-B1 to CCI-B5).
+"""A calibration case from a judged visit: the draft of what a gate's judge was given (CCI-B1 to CCI-B5), the
+rewritten case that enters a package (CCI-B6, CCI-B21, CCI-B22) and the comparison that refuses copied text
+(CCI-B7 to CCI-B9, CCI-B14 to CCI-B20).
 
 A draft is rebuilt from local evidence (the run log, the thread's checkpoint history and the commit the judge graded)
 and written only under the state root. It makes no model call and writes nothing in a package. No module of the
@@ -7,9 +9,13 @@ filing or publishing path imports this module (SEC-AC3): it reads the text of a 
 
 from __future__ import annotations
 
+import bisect
+import contextlib
 import hashlib
 import json
+import re
 import shutil
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +27,7 @@ from tempergraph.model.prompt_lint import TICKED
 from tempergraph.store.layout import run_dir
 
 SYMLINK, SUBMODULE = "120000", "160000"
+DRAFT_ID = re.compile(r"d-[0-9a-f]{10}")
 
 
 def drafts_dir(root: Path, gate: str) -> Path:
@@ -197,7 +204,71 @@ def export_workspace(homes: list[Path], commit: str, dest: Path) -> int:
     raise CalibrationError(f"the repository does not hold commit {commit[:12]}")
 
 
-MIN_LINE = 20  # CCI-B9: a trimmed line shorter than this, or with no letter or digit, is never compared
+MIN_PLAIN = 20  # CCI-B9: a line whose plain form is shorter than this is never compared
+MIN_WORDS = 6  # CCI-B16, CCI-B18: a line is looked for inside longer text, and in a name, from this many words
+REFUSED_NAME = "[refused name]"  # CCI-B8: the place of a refused name in a printed path
+_BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85  ]")  # the breaks of `str.splitlines`
+_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
+_NOT_COMPARED = ("The comparison is a net for copied text and no proof that a rewrite is neutral: lines under"
+                 f" {MIN_PLAIN} characters of plain form (an email address or a token among them) and records outside"
+                 " the checkpoint history, `evidence/` and `answers/` of the thread are not compared, and the person"
+                 " who reviews the case remains the control.")
+
+
+def plain(text: str) -> str:
+    """CCI-B15: NFKC, letters case folded, each run of characters that are neither letters nor digits one space, no
+    space at either end. The thread's text and the offered text are both read through this one function."""
+    return " ".join(re.findall(r"[^\W_]+", unicodedata.normalize("NFKC", text).casefold()))
+
+
+class _Compared:
+    """The plain forms of the thread's lines: those of `MIN_PLAIN` characters, and for a line of `MIN_WORDS` words or
+    more its words, indexed by their first `MIN_WORDS`, so that a file is scanned once and not once for each line."""
+
+    def __init__(self) -> None:
+        self.whole: set[str] = set()
+        self.index: dict[tuple[str, ...], set[tuple[str, ...]]] = {}
+
+    def add(self, text: str) -> None:
+        for raw in text.splitlines():
+            form = plain(raw)
+            if len(form) < MIN_PLAIN:
+                continue
+            self.whole.add(form)
+            words = tuple(form.split())
+            if len(words) >= MIN_WORDS:
+                self.index.setdefault(words[:MIN_WORDS], set()).add(words)
+
+    def first_line(self, rows: list[tuple[str, int]]) -> int | None:
+        """The least line number of `rows` (a text and the file line it stands on) where a line of the thread
+        stands whole (CCI-B15) or, from `MIN_WORDS` words, inside longer text or across breaks (CCI-B16)."""
+        best: int | None = None
+        words: list[str] = []
+        where: list[int] = []
+        for raw, n in rows:
+            form = plain(raw)
+            if len(form) >= MIN_PLAIN and form in self.whole:
+                best = n if best is None else min(best, n)
+            found = form.split()
+            words.extend(found)
+            where.extend([n] * len(found))
+        at = self.in_words(words)
+        if at is not None and (best is None or where[at] < best):
+            best = where[at]
+        return best
+
+    def in_words(self, words: list[str]) -> int | None:
+        """The first position in `words` where a line of the thread of `MIN_WORDS` words or more begins."""
+        if not self.index:
+            return None
+        for i in range(len(words) - MIN_WORDS + 1):
+            for line in self.index.get(tuple(words[i:i + MIN_WORDS]), ()):
+                if tuple(words[i:i + len(line)]) == line:
+                    return i
+        return None
+
+    def in_name(self, name: str) -> bool:
+        return self.in_words(plain(name).split()) is not None
 
 
 def _strings(value: Any, out: list[str]) -> None:
@@ -212,21 +283,11 @@ def _strings(value: Any, out: list[str]) -> None:
             _strings(v, out)
 
 
-def _lines(texts: list[str]) -> set[str]:
-    found: set[str] = set()
-    for text in texts:
-        for raw in text.splitlines():
-            line = raw.strip()
-            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line):
-                found.add(line)
-    return found
-
-
-def _evidence_lines(run: Path) -> set[str]:
-    """Every line of every text file of the thread's local evidence; a file read as JSON also gives its strings."""
+def _evidence_lines(run: Path) -> list[str]:
+    """Every text file of the thread's local evidence; a file read as JSON also gives its strings."""
     folder = run / "evidence"
     if not folder.exists():
-        return set()
+        return []
     if not folder.is_dir():
         raise CalibrationError("the thread's evidence cannot be read")
     texts: list[str] = []
@@ -244,10 +305,10 @@ def _evidence_lines(run: Path) -> set[str]:
                     _strings(json.loads(part), texts)
                 except ValueError:
                     continue
-    return _lines(texts)
+    return texts
 
 
-def _answers_lines(run: Path) -> set[str]:
+def _answers_lines(run: Path) -> list[str]:
     """CCI-B7: every line of what a person answered to an `ask` unit, kept in `answers/<unit>.json` of the run folder
     (the checkpoint holds only the path): the file's text, its strings, and each answer as the judge was given it
     (`name: value`, ASK-B3)."""
@@ -255,7 +316,7 @@ def _answers_lines(run: Path) -> set[str]:
 
     folder = run / "answers"
     if not folder.exists():
-        return set()
+        return []
     if not folder.is_dir():
         raise CalibrationError("the thread's answers cannot be read")
     texts: list[str] = []
@@ -275,49 +336,111 @@ def _answers_lines(run: Path) -> set[str]:
         given = doc.get("answers") if isinstance(doc, dict) else None
         if isinstance(given, dict):
             texts.append(asking.answers_text(given))
-    return _lines(texts)
+    return texts
 
 
-def _thread_lines(root: Path, spec: WorkflowSpec, task: str) -> set[str]:
+def _thread_lines(root: Path, spec: WorkflowSpec, task: str) -> _Compared:
+    """CCI-B19: the values of each checkpoint of the thread's history and the files of `evidence/` and `answers/`."""
     texts: list[str] = []
     for snap in snapshots(root, spec, task):
         _strings(dict(snap.values or {}), texts)
     run = run_dir(root, spec.name, task)
-    return _lines(texts) | _evidence_lines(run) | _answers_lines(run)
+    compared = _Compared()
+    for text in (*texts, *_evidence_lines(run), *_answers_lines(run)):
+        compared.add(text)
+    return compared
 
 
-def _offered(fixture: Path) -> list[Path]:
+def _offered(fixture: Path) -> tuple[list[Path], list[Path]]:
+    """The files and the folders of the offered fixture, each sorted; a link is refused."""
     if fixture.is_symlink() or not fixture.is_dir():
         raise CalibrationError(f"{fixture}: the offered fixture is not a folder")
     files: list[Path] = []
+    folders: list[Path] = []
     for p in sorted(fixture.rglob("*")):
         if p.is_symlink():
             raise CalibrationError(f"{p.relative_to(fixture)}: a link in the offered fixture is refused")
         if p.is_file():
             files.append(p)
-    return files
+        elif p.is_dir():
+            folders.append(p)
+    return files, folders
+
+
+def _parses(text: str) -> bool:
+    try:
+        json.loads(text)
+    except (ValueError, RecursionError):
+        return False
+    return True
+
+
+def _json_rows(text: str, suffix: str) -> list[tuple[str, int]]:
+    """CCI-B14: the strings of a JSON or JSON-lines file, member names and values at any depth in document order,
+    each string starting a line; every line of a string stands on the file line the string begins on. A file (or a line
+    of a JSON-lines file) that does not parse adds nothing: its text is compared as the text it is."""
+    found: list[tuple[str, int]] = []
+    if suffix == ".jsonl":
+        for n, raw in enumerate(text.splitlines(), 1):
+            if raw.strip() and _parses(raw):
+                found.extend((json.loads(m.group()), n) for m in _STRING.finditer(raw))
+    elif _parses(text):
+        starts = [m.end() for m in _BREAK.finditer(text)]
+        found.extend((json.loads(m.group()), bisect.bisect_right(starts, m.start()) + 1)
+                     for m in _STRING.finditer(text))
+    return [(line, n) for string, n in found for line in string.splitlines()]
 
 
 def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: Path) -> list[Path]:
-    """CCI-B7 to CCI-B9: refuses, naming files and first line numbers and no text, a fixture that holds a line of the
-    thread's local evidence. No line of a workspace is compared. Returns the files of the offered fixture."""
-    files = _offered(fixture)
+    """CCI-B7 to CCI-B9 and CCI-B14 to CCI-B20: refuses a fixture that holds a line of the thread's local evidence (in
+    the text of a file, in a string of a `.json` or `.jsonl` file or in a name), or a file that is not UTF-8 text.
+    The files under `workspace/` are compared like any file; the commit the judge graded is no source of compared
+    lines. The message names files and first line numbers, or folders, and never text. Returns the offered files."""
+    files, folders = _offered(fixture)
     task = _thread(spec, str(doc.get("thread") or ""))
     local = _thread_lines(root, spec, task)
-    hits: list[str] = []
+    named: dict[str, bool] = {}
+
+    def refused_name(name: str) -> bool:
+        if name not in named:
+            named[name] = local.in_name(name)
+        return named[name]
+
+    def shown(rel: Path) -> str:
+        return "/".join(REFUSED_NAME if refused_name(part) else part for part in rel.parts) or "."
+
+    held: list[str] = []
+    not_text: list[str] = []
+    in_folders: list[str] = []
+    for p in sorted(files + folders):
+        if refused_name(p.name) and shown(p.parent.relative_to(fixture)) not in in_folders:
+            in_folders.append(shown(p.parent.relative_to(fixture)))
     for p in files:
+        rel = p.relative_to(fixture)
         try:
-            text = p.read_text(encoding="utf-8", errors="replace")
+            data = p.read_bytes()
         except OSError:
-            raise CalibrationError(f"{p.name}: the offered file cannot be read") from None
-        for n, raw in enumerate(text.splitlines(), 1):
-            line = raw.strip()
-            if len(line) >= MIN_LINE and any(ch.isalnum() for ch in line) and line in local:
-                hits.append(f"{p.relative_to(fixture)}:{n}")
-                break
-    if hits:
-        raise CalibrationError("the fixture holds a line of the thread's text; rewrite it in your own words ("
-                               + ", ".join(hits) + ")")
+            raise CalibrationError(f"{shown(rel)}: the offered file cannot be read. {_NOT_COMPARED}") from None
+        try:
+            if b"\0" in data:
+                raise ValueError("NUL byte")
+            text = data.decode("utf-8-sig")
+        except ValueError:
+            not_text.append(shown(rel))
+            continue
+        rows = [(raw, n) for n, raw in enumerate(text.splitlines(), 1)]
+        hits = [local.first_line(rows)]
+        if p.suffix.lower() in (".json", ".jsonl"):
+            hits.append(local.first_line(_json_rows(text, p.suffix.lower())))
+        found = [n for n in hits if n is not None]
+        if found:
+            held.append(f"{shown(rel)}:{min(found)}")
+    if held or not_text or in_folders:
+        groups = [f"{what} ({', '.join(places)})" for what, places in (
+            ("files that hold a line of the thread's text", held), ("files that are not UTF-8 text", not_text),
+            ("folders that hold a name of the thread's text", in_folders)) if places]
+        raise CalibrationError("the fixture is refused; rewrite it in your own words: " + "; ".join(groups) + ". "
+                               + _NOT_COMPARED)
     return files
 
 
@@ -326,11 +449,13 @@ def add(root: Path, spec: WorkflowSpec, gate: str, case_id: str, draft_ref: str,
     pkg = spec.package_root
     if pkg is None:
         raise CalibrationError("the workflow has no package folder")
+    if not DRAFT_ID.fullmatch(draft_ref):  # CCI-B21: before any path is built from the value
+        raise CalibrationError(f"{draft_ref!r} is no draft id (`d-` and ten lower-case hexadecimal digits)")
     calibration.gate_spec(spec, gate)
     try:
         doc = json.loads((drafts_dir(root, gate) / draft_ref / "case.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        raise CalibrationError(f"no draft {draft_ref} of {gate} (build one with `evals draft`)") from None
+        raise CalibrationError(f"gate {gate} holds no such draft: {draft_ref} (build one with `evals draft`)") from None
     dest = calibration.calibration_dir(pkg, gate) / case_id
     if dest.exists():
         raise CalibrationError(f"the package already holds case {gate}/{case_id}")
@@ -340,7 +465,9 @@ def add(root: Path, spec: WorkflowSpec, gate: str, case_id: str, draft_ref: str,
     except (OSError, ValueError):
         refs = {}
     held = refs if isinstance(refs, dict) else {}
-    reach = {str(c): str(k) for c, k in dict(doc.get("reach") or {}).items() if k in held}
+    drafted_reach = {str(c): str(k) for c, k in dict(doc.get("reach") or {}).items()}
+    reach = {c: k for c, k in drafted_reach.items() if k in held}
+    left_out = {c: k for c, k in drafted_reach.items() if k not in held}  # CCI-B22
     work = dest.with_name(f".{case_id}.building")
     shutil.rmtree(work, ignore_errors=True)
     try:
@@ -359,7 +486,7 @@ def add(root: Path, spec: WorkflowSpec, gate: str, case_id: str, draft_ref: str,
         shutil.rmtree(work, ignore_errors=True)
         raise
     return {"case_id": case_id, "gate": gate, "path": str(dest), "draft_id": draft_ref, "files": len(files),
-            "reach": reach}
+            "reach": reach, "reach_left_out": left_out}
 
 
 def draft(root: Path, spec: WorkflowSpec, thread: str, gate: str, attempt: int) -> dict[str, Any]:
@@ -371,6 +498,7 @@ def draft(root: Path, spec: WorkflowSpec, thread: str, gate: str, attempt: int) 
     did = draft_id(thread, gate, attempt)
     final = drafts_dir(root, gate) / did
     work = drafts_dir(root, gate) / f".{did}.building"
+    made = [p for p in (drafts_dir(root, gate), root / "evals" / "drafts", root / "evals") if not p.exists()]
     shutil.rmtree(work, ignore_errors=True)
     try:
         fx = work / "fixture"
@@ -393,6 +521,9 @@ def draft(root: Path, spec: WorkflowSpec, thread: str, gate: str, attempt: int) 
         work.rename(final)
     except BaseException:
         shutil.rmtree(work, ignore_errors=True)
+        for folder in made:  # CCI-B23: deepest first; a folder another process has begun to fill stays
+            with contextlib.suppress(OSError):
+                folder.rmdir()
         raise
     return {"draft_id": did, "path": str(final), "gate": gate, "thread": thread, "attempt": attempt,
             "head_commit": rec["head_commit"], "dirty": rec.get("dirty"), "workspace_files": files,

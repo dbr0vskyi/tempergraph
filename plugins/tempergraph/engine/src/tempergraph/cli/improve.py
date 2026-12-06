@@ -358,7 +358,9 @@ def _case_verbs(env: Any, a: argparse.Namespace) -> int:
             spec = _spec(env, parts[0])
             if a.action == "add":
                 doc = intake.add(_root(env), spec, parts[1], parts[2], a.draft, Path(a.fixture))
-                text = f"case {parts[1]}/{parts[2]} added as a candidate holdout case: {doc['path']}\n"
+                left = ", ".join(f"{c} ({k})" for c, k in sorted(doc["reach_left_out"].items()))  # CCI-B22
+                text = (f"case {parts[1]}/{parts[2]} added as a candidate holdout case: {doc['path']}"
+                        f"{f'; reach left out: {left}' if left else ''}\n")
             else:
                 case = cal.set_reach(spec, parts[1], parts[2], a.criterion, a.reference)
                 doc = {"case": case.case_id, "gate": case.gate, "criterion": a.criterion, "reference": a.reference}

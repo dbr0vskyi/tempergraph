@@ -47,8 +47,13 @@ workflow: read the catalog with `tempergraph list`.
    one for each trip back (a later gate sent the run back). A candidate holds ids only; it is no label and not
    in the package. To make it a case: `tempergraph evals draft <thread> <gate> --attempt <n>` rebuilds what the
    judge was given; the person or you rewrite the fixture in their own words (no line of the thread's text may
-   stay); `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` adds it only as
-   a rewrite, as a candidate; then a person labels it with `evals label`. Never write the label yourself.
+   stay in any form: another letter case, spacing, a list marker, punctuation, a broken line, or a string of a
+   JSON file); `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` adds it only
+   as a rewrite, as a candidate; then a person labels it with `evals label`. Never write the label yourself.
+   A refusal names a file and a line, or a folder, and never the text; `evals add` also names a reach it left
+   out. The comparison is a net for copied text and no proof that a rewrite is neutral: it compares no line
+   under 20 characters of plain form (an email address or a token among them) and no record outside the
+   checkpoint history, `evidence/` and `answers/`, so the person who reviews the case remains the control.
 6. **Drift.** `tempergraph evals replay <workflow> --cap <usd>` reruns the judges on the kept cases and shows
    where today's statuses differ from the recorded score. A change means the judge moved: re-score it.
 

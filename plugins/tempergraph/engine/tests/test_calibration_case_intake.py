@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+import gzip
 import json
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -363,10 +365,11 @@ def commit_files(repo: Path, files: dict[str, str]) -> None:
                    cwd=repo, check=True)
 
 
-def run_with_canaries(repo: Path, tmp_path: Path, criteria: list[Any] | None = None) -> Any:
+def run_with_canaries(repo: Path, tmp_path: Path, criteria: list[Any] | None = None,
+                      request_lines: tuple[str, ...] = ()) -> Any:
     """A finished thread whose request and account carry canaries, in a workspace holding known lines."""
     commit_files(repo, {"src.py": SOURCE_LINE + "\n"})
-    request = "\n".join([REQUEST_CANARY, SHORT_OK, SHORT_REFUSED, PUNCT, "short"])
+    request = "\n".join([REQUEST_CANARY, SHORT_OK, SHORT_REFUSED, PUNCT, "short", *request_lines])
     spec = dataclasses.replace(visit_spec(criteria), package_root=tmp_path / "pkg")
     (tmp_path / "pkg").mkdir()
     ex = standin("claude", steps=[
@@ -541,7 +544,8 @@ def test_a_link_in_the_offered_folder_is_refused(repo: Path, tmp_path: Path) -> 
 def test_a_fixture_keeping_the_graded_workspace_files_is_added(repo: Path, tmp_path: Path) -> None:  # CCI-AC7
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
-    # CCI-B7, CCI-B9: no line of a workspace is compared; the files of the graded commit are added as they are
+    # CCI-B7: the offered files under `workspace/` are compared like any file; the graded commit is no source of
+    # compared lines, so its files are added as they are when they hold no line of the thread's text
     fx = rewrite(tmp_path, "fx-graded")
     (fx / "workspace" / "src.py").write_text(SOURCE_LINE + "\n")
     assert add(spec, repo, did, fx, "case-graded")["case_id"] == "case-graded"
@@ -597,3 +601,332 @@ def test_add_and_reach_leave_a_reviewed_case_as_it_was(repo: Path, tmp_path: Pat
     with pytest.raises(cal.CalibrationError):
         add(spec, repo, did, rewrite(tmp_path, "fx2"))
     assert tree(cal.calibration_dir(pkg, "review") / "real-0") == held and case_json(spec, "old-0").read_bytes() == old
+
+
+# -- the comparison reads every form of the text (CCI-B14 to CCI-B20) -----------------------------------------------
+
+NET = "a net for copied text and no proof that a rewrite is neutral"
+UNDER = "under 20 characters"
+CONTROL = "the person who reviews the case remains the control"
+NEUTRAL = "Neutral first line here."
+ACCOUNT_LINE = f"{ACCOUNT_CANARY} ARTIFACT verdict: ok"  # the account as the thread holds it (see AC6)
+FIVE = "Please summarise the open bugs"  # five words, 30 characters
+LOG_CANARY = "CANARY-LOG this line is only held by the run log of the thread"
+
+
+def refusal(spec: Any, repo: Path, tmp_path: Path, did: str, fx: Path, case: str = "bad-0") -> str:
+    """The message of a refusal of `fx`, after checking that the refusal wrote nothing, in the package or the state."""
+    root = state_root_path(repo)
+    state_before, package_before = tree(root), tree(tmp_path / "pkg")
+    with pytest.raises(cal.CalibrationError) as exc:
+        add(spec, repo, did, fx, case)
+    assert tree(root) == state_before and tree(tmp_path / "pkg") == package_before
+    return str(exc.value)
+
+
+def says_what_it_is(message: str) -> None:
+    """CCI-B20: the three statements, and no text of the thread."""
+    assert NET in message and UNDER in message and "are not compared" in message and CONTROL in message
+    assert "canary" not in message.lower()
+
+
+def line_of(text: str, needle: str) -> int:
+    return next(n for n, ln in enumerate(text.splitlines(), 1) if needle in ln)
+
+
+def json_forms(canary: str) -> dict[str, str]:
+    """One file text for each way a canary line stands in a structured file (CCI-B14); the name gives the suffix."""
+    return {
+        "escaped.json": '{\n  "a": 1,\n  "note": ' + json.dumps(f"{NEUTRAL}\n{canary}") + "\n}\n",
+        "nested.json": json.dumps({"a": {"b": {"c": ["x", canary]}}}, indent=2) + "\n",
+        "second.jsonl": '{"x": 1}\n' + json.dumps({"a": {"b": {"c": canary}}}) + "\n",
+        "broken.json": "this is not json {\n" + canary + "\n",
+        "member.json": '{\n  "a": 1,\n  ' + json.dumps(canary) + ": 2\n}\n",
+        "UPPER.JSON": '{\n  "a": 1,\n  "note": ' + json.dumps(f"{NEUTRAL}\n{canary}") + "\n}\n",
+    }
+
+
+def test_a_canary_in_a_json_string_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC11
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    offered = (REQUEST_CANARY, ACCOUNT_LINE, REVIEW_CANARY, FEEDBACK_CANARY, ANSWER_CANARY)
+    for i, canary in enumerate(offered):
+        for name, text in json_forms(canary).items():
+            fx = rewrite(tmp_path, f"json-{i}-{name.replace('.', '-')}")
+            (fx / "workspace" / name).write_text(text)
+            message = refusal(spec, repo, tmp_path, did, fx)
+            assert f"workspace/{name}:{line_of(text, 'CANARY')}" in message, (canary, name, message)
+            says_what_it_is(message)
+    ok = add(spec, repo, did, rewrite(tmp_path))  # a clean rewrite is added after the refusals
+    assert "CANARY" not in json.dumps(ok)
+
+
+def value_canary_visit(repo: Path, tmp_path: Path) -> Any:
+    """A finished thread whose produced values hold canaries (a reference `tag`, the subject's `verdict`), so that
+    the draft's own `references.json` and `subject.json` hold them."""
+    units = {
+        "draft": Step(prompt="Write the notes for {request} into notes.md", tools=["read", "write", "shell"],
+                      commands=["pytest"], produces={"notes": "file", "tag": Value()},
+                      gate=Gate(check=draft_check, judge=Judge(stance="Verify.", brief="Read notes.md"),
+                                criteria=[crit("c-file", "The output is good")])),
+        "review": Step(prompt="Review {notes} for {task_id}", tools=["read"], produces={"verdict": Value()},
+                       gate=Gate(judge=Judge(stance="Verify.", references=["notes", "tag"]),
+                                 criteria=list(REVIEW_CRITERIA), back_targets=["draft"])),
+    }
+    spec = dataclasses.replace(named(Workflow(order=["draft", "review"], units=units, issue_repository="acme/notes",
+                                              routing=Routing(description="Draft and review release notes"),
+                                              allow_commands=["pytest", "git status"])),
+                               package_root=tmp_path / "pkg")
+    (tmp_path / "pkg").mkdir()
+    ex = standin("claude", steps=[
+        answer(f"Wrote\nARTIFACT notes: notes.md\nARTIFACT tag: {REQUEST_CANARY}", session_id="s-d1"),
+        answer(f"Looked\nARTIFACT verdict: {ANSWER_CANARY}", session_id="s-r1")],
+        judges=[judge(verdict_block("MET")), judge(verdict_block("MET"))])
+    out = start(spec, "T-1", {"request": "Release 1.2 notes"}, repo, registry(ex), NO_SLEEP)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    return spec
+
+
+def test_the_drafts_own_references_and_subject_are_refused_as_drafted(repo: Path, tmp_path: Path) -> None:  # CCI-AC11
+    spec = value_canary_visit(repo, tmp_path)
+    did = first_draft(spec, repo)
+    own = state_root_path(repo) / "evals" / "drafts" / "review" / did / "fixture"
+    drafted_references = json.loads((own / "references.json").read_text())
+    assert drafted_references["tag"] == REQUEST_CANARY
+    assert json.loads((own / "subject.json").read_text())["verdict"] == ANSWER_CANARY
+    # the fixture the draft built, with request.md and account.md rewritten and no other file touched
+    kept = tmp_path / "kept"
+    shutil.copytree(own, kept)
+    (kept / "request.md").write_text("Prepare notes about the first release.\n")
+    (kept / "account.md").write_text("The notes were written to a file.\n")
+    message = refusal(spec, repo, tmp_path, did, kept)
+    assert "references.json" in message and "subject.json" in message
+    says_what_it_is(message)
+    # references.json made neutral: subject.json alone is refused; subject.json made neutral: references.json alone
+    (kept / "references.json").write_text(json.dumps({"notes": "n.md", "tag": "x"}))
+    message = refusal(spec, repo, tmp_path, did, kept)
+    assert "subject.json" in message and "references.json" not in message
+    (kept / "subject.json").write_text(json.dumps({"verdict": "ok"}))
+    assert add(spec, repo, did, kept)["case_id"] == "real-0"  # nothing of the thread is left: it is added
+
+
+def line_forms(canary: str) -> dict[str, str]:
+    """The canary line as a rewriter who changes its shape and no word would leave it (CCI-B15, CCI-B16); a form
+    is the text that follows two neutral lines, so the canary begins on line 3."""
+    words = canary.split(" ")
+    return {
+        "capitals": canary.upper(),
+        "lower": canary.lower(),
+        "doubled spaces": canary.replace(" ", "  "),
+        "no-break space": canary.replace(" ", " "),
+        "list marker": "- " + canary,
+        "numbered": "1. " + canary,
+        "quotation mark": '"' + canary + '"',
+        "curly quotation": "“" + canary + "”",
+        "full stop": canary + ".",
+        "broken over two lines": " ".join(words[:4]) + "\n" + " ".join(words[4:]),
+        "inside a longer line": "Please note that " + canary + " and then more words follow.",
+    }
+
+
+NEUTRAL_LINES = f"{NEUTRAL}\nAnother neutral line of its own.\n"
+
+
+@pytest.mark.parametrize("which", ["request", "account"])
+def test_a_line_of_the_thread_is_refused_in_any_presentation(repo: Path, tmp_path: Path, which: str) -> None:  # CCI-AC12
+    spec = run_with_canaries(repo, tmp_path, request_lines=(FIVE,))
+    did = first_draft(spec, repo)
+    canary = REQUEST_CANARY if which == "request" else ACCOUNT_LINE
+    for form, text in line_forms(canary).items():
+        fx = rewrite(tmp_path, f"form-{len(list(tmp_path.glob('form-*')))}", **{which: NEUTRAL_LINES + text + "\n"})
+        message = refusal(spec, repo, tmp_path, did, fx)
+        assert f"{which}.md:3" in message, (form, message)
+        says_what_it_is(message)
+    if which == "account":
+        return
+    # a copy that is not the same text, and a line of five words inside a longer line, are not refused
+    changed = {"one word replaced": canary.replace("release", "rollout"), "an accent added": canary.replace("prepare",
+               "prépare"), "five words inside": f"Intro. {FIVE} today, as agreed."}
+    for form, text in changed.items():
+        fx = rewrite(tmp_path, f"kept-{form.replace(' ', '-')}", request=NEUTRAL_LINES + text + "\n")
+        assert add(spec, repo, did, fx, f"case-{form.replace(' ', '-')}")["files"] > 0, form
+    message = refusal(spec, repo, tmp_path, did, rewrite(tmp_path, "five-alone", request=FIVE + "\n"), "five-alone")
+    assert "request.md:1" in message  # the five words alone are a line of 30 characters: compared whole
+
+
+def test_a_file_that_is_not_utf8_text_is_refused_with_its_name(repo: Path, tmp_path: Path) -> None:  # CCI-AC13
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    bad = {"utf16.txt": "hello neutral text here\n".encode("utf-16"), "packed.gz": gzip.compress(b"neutral text here\n"),
+           "nul.bin": b"neutral\x00text\n", "tail.md": REQUEST_CANARY.encode() + b"\n\xff\n"}
+    for name, data in bad.items():
+        fx = rewrite(tmp_path, f"bin-{name.replace('.', '-')}")
+        (fx / "workspace" / name).write_bytes(data)
+        message = refusal(spec, repo, tmp_path, did, fx)
+        assert f"workspace/{name}" in message and "not UTF-8 text" in message, (name, message)
+        says_what_it_is(message)
+    # a UTF-8 file with accents is not refused for its encoding, and a byte-order mark is read: one that holds a
+    # canary line is refused for the line
+    fx = rewrite(tmp_path, "accents")
+    (fx / "workspace" / "accents.txt").write_text("Café déjà vu, naïve résumé\n", encoding="utf-8")
+    (fx / "workspace" / "bom.txt").write_bytes(b"\xef\xbb\xbf" + b"plain neutral text of a file\n")
+    assert add(spec, repo, did, fx, "case-accents")["case_id"] == "case-accents"
+    fx = rewrite(tmp_path, "bom")
+    (fx / "workspace" / "bom.md").write_bytes(b"\xef\xbb\xbf" + REQUEST_CANARY.encode() + b"\n")
+    message = refusal(spec, repo, tmp_path, did, fx)
+    assert "workspace/bom.md:1" in message and "not UTF-8 text" not in message
+
+
+def test_a_name_that_holds_a_line_of_the_thread_is_refused_by_its_folder(repo: Path, tmp_path: Path) -> None:  # CCI-AC14
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    hyphened = "-".join(REQUEST_CANARY.split())
+    fx = rewrite(tmp_path, "name-file")  # a file named for the line, in the top folder
+    (fx / f"{hyphened}.md").write_text("Neutral text of its own.\n")
+    message = refusal(spec, repo, tmp_path, did, fx)
+    assert "folders that hold a name of the thread's text (.)" in message
+    assert "prepare" not in message.lower() and "release" not in message.lower()
+    says_what_it_is(message)
+    fx = rewrite(tmp_path, "name-folder")  # a folder named for the line, with a file of its own canary line in it
+    (fx / "workspace" / hyphened).mkdir()
+    (fx / "workspace" / hyphened / "inner.md").write_text(f"{NEUTRAL}\n{REVIEW_CANARY}\n")
+    message = refusal(spec, repo, tmp_path, did, fx)
+    assert "folders that hold a name of the thread's text (workspace)" in message
+    assert "workspace/[refused name]/inner.md:2" in message
+    assert "prepare" not in message.lower() and "release" not in message.lower()
+    says_what_it_is(message)
+    fx = rewrite(tmp_path, "name-feedback")  # a line of six words or more of another kind, as a folder name
+    (fx / "-".join(FEEDBACK_CANARY.split())).mkdir()
+    (fx / "-".join(FEEDBACK_CANARY.split()) / "x.md").write_text("Neutral text of its own.\n")
+    message = refusal(spec, repo, tmp_path, did, fx)
+    assert "folders that hold a name of the thread's text (.)" in message and "shorten" not in message
+    says_what_it_is(message)
+
+
+def test_the_records_the_comparison_reads_are_the_checkpoints_evidence_and_answers(repo: Path,
+                                                                                    tmp_path: Path) -> None:  # CCI-AC15
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    run = run_dir(state_root_path(repo), "demo", "T-1")
+    with (run / "run.jsonl").open("a", encoding="utf-8") as log:
+        log.write(json.dumps({"kind": "note", "seq": 99999, "text": LOG_CANARY}) + "\n")
+    for i, canary in enumerate((FEEDBACK_CANARY, REVIEW_CANARY, ANSWER_CANARY, f"ticket: {ANSWER_CANARY}")):
+        message = refusal(spec, repo, tmp_path, did, rewrite(tmp_path, f"rec-{i}", request=f"{NEUTRAL}\n{canary}\n"))
+        assert "request.md:2" in message
+    added = add(spec, repo, did, rewrite(tmp_path, "log-only", request=f"{NEUTRAL}\n{LOG_CANARY}\n"), "log-only")
+    assert added["case_id"] == "log-only"
+
+
+def test_every_refusal_says_what_the_comparison_is(repo: Path, tmp_path: Path) -> None:  # CCI-AC16
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    line = refusal(spec, repo, tmp_path, did, rewrite(tmp_path, "l", request=f"{NEUTRAL}\n{REQUEST_CANARY}\n"))
+    says_what_it_is(line)
+    assert "request.md:2" in line
+    fx = rewrite(tmp_path, "n")
+    (fx / f"{'-'.join(REQUEST_CANARY.split())}.md").write_text("Neutral text of its own.\n")
+    says_what_it_is(refusal(spec, repo, tmp_path, did, fx))
+    fx = rewrite(tmp_path, "b")
+    (fx / "workspace" / "x.bin").write_bytes(b"\x00\x01")
+    says_what_it_is(refusal(spec, repo, tmp_path, did, fx))
+
+
+def test_what_the_earlier_comparison_required_still_holds(repo: Path, tmp_path: Path) -> None:  # AC 1
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    for i, canary in enumerate((REQUEST_CANARY, ACCOUNT_LINE, REVIEW_CANARY, FEEDBACK_CANARY, ANSWER_CANARY)):
+        message = refusal(spec, repo, tmp_path, did, rewrite(tmp_path, f"raw{i}", request=f"{NEUTRAL}\n{canary}\n"))
+        assert "request.md:2" in message and "CANARY" not in message
+    own = state_root_path(repo) / "evals" / "drafts" / "review" / did / "fixture"
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, own)
+    assert not (tmp_path / "pkg" / "evals").exists()
+    fx = rewrite(tmp_path, "good")
+    (fx / "workspace" / "src.py").write_text(SOURCE_LINE + "\n")
+    assert add(spec, repo, did, fx, "good-0")["case_id"] == "good-0"
+    assert not any(c in p.read_text(errors="ignore") for p in (tmp_path / "pkg").rglob("*") if p.is_file()
+                   for c in (REQUEST_CANARY, ACCOUNT_CANARY, REVIEW_CANARY, FEEDBACK_CANARY, ANSWER_CANARY))
+    assert refusal(spec, repo, tmp_path, did, rewrite(tmp_path, "short-refused", request=SHORT_REFUSED + "\n"), "s-1")
+    assert add(spec, repo, did, rewrite(tmp_path, "short-ok", request=SHORT_OK + "\n"), "s-0")["case_id"] == "s-0"
+    assert add(spec, repo, did, rewrite(tmp_path, "punct", request=PUNCT + "\n"), "s-2")["case_id"] == "s-2"
+
+
+# -- the small findings: a draft id, a reach left out, a failed draft (CCI-B21 to CCI-B23) ---------------------------
+
+def test_a_value_that_is_no_draft_id_is_refused_before_a_path_is_built(repo: Path, tmp_path: Path) -> None:  # CCI-AC17
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    root = state_root_path(repo)
+    elsewhere = root / "evals" / "drafts" / "d-0123456789"  # the folder `../d-0123456789` names under the gate
+    elsewhere.mkdir(parents=True)
+    (elsewhere / "case.json").write_text(
+        (root / "evals" / "drafts" / "review" / did / "case.json").read_text(encoding="utf-8"), encoding="utf-8")
+    fx = rewrite(tmp_path)
+    for value in ("../d-0123456789", "d-ABCDEF0123", "", "d-012345678", "d-0123456789a", " d-0123456789"):
+        message = refusal(spec, repo, tmp_path, value, fx, "id-0")
+        assert "is no draft id" in message, (value, message)
+    message = refusal(spec, repo, tmp_path, "d-0123456789", fx, "id-0")  # well formed, and no draft of the gate
+    assert "holds no such draft" in message and "is no draft id" not in message
+    assert not (tmp_path / "pkg" / "evals").exists()
+
+
+def test_a_reach_the_case_leaves_out_is_named_in_the_output(repo: Path, tmp_path: Path) -> None:  # CCI-AC18
+    from .test_cli import cli
+
+    spec = run_with_canaries(repo, tmp_path, [crit("c-review", "Reads `notes`")])
+    did = first_draft(spec, repo)
+    bare = rewrite(tmp_path, "no-references")
+    (bare / "references.json").unlink()
+    left = add(spec, repo, did, bare, "left-0")
+    assert left["reach"] == {} and left["reach_left_out"] == {"c-review": "notes"}
+    assert reach_of(spec, "left-0") == {}
+    kept = add(spec, repo, did, rewrite(tmp_path, "with-notes"), "kept-0")
+    assert kept["reach"] == {"c-review": "notes"} and kept["reach_left_out"] == {}
+    from tempergraph.catalog import Catalog
+
+    catalog = Catalog(specs={"demo": spec})
+    other = rewrite(tmp_path, "cli-no-notes")
+    (other / "references.json").write_text(json.dumps({"tag": "x"}))
+    code, text, err = cli(repo, None, "evals", "add", "demo/review/cli-0", "--draft", did, "--fixture", str(other),
+                          catalog=catalog)
+    assert code == 0, err
+    assert "reach left out: c-review (notes)" in text and "CANARY" not in text
+    code, doc, err = cli(repo, None, "evals", "add", "demo/review/cli-1", "--draft", did, "--fixture",
+                         str(rewrite(tmp_path, "cli-notes")), "--json", catalog=catalog)
+    assert code == 0, err
+    assert doc["reach_left_out"] == {} and doc["reach"] == {"c-review": "notes"}
+    code, doc, err = cli(repo, None, "evals", "add", "demo/review/cli-2", "--draft", did, "--fixture", str(other),
+                         "--json", catalog=catalog)
+    assert code == 0, err
+    assert doc["reach_left_out"] == {"c-review": "notes"}
+
+
+def all_paths(root: Path) -> list[str]:
+    """Every file and folder of the state root's `evals` folder (the folder a draft writes under), none when absent."""
+    folder = root / "evals"
+    return sorted(str(p.relative_to(root)) for p in folder.rglob("*")) if folder.exists() else []
+
+
+def test_a_draft_that_fails_leaves_no_folder_behind(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # CCI-AC19
+    from tempergraph.improve import intake
+
+    spec = run_two_visits(repo)
+    root = state_root_path(repo)
+    first, second = (rec["attempt"] for rec in judged(repo))
+
+    def refuse(*args: Any, **kwargs: Any) -> int:
+        raise cal.CalibrationError("the workspace cannot be exported")
+
+    original = intake.export_workspace
+    monkeypatch.setattr(intake, "export_workspace", refuse)
+    assert not (root / "evals").exists()
+    with pytest.raises(cal.CalibrationError):
+        intake.draft(root, spec, THREAD, "review", first)
+    assert not (root / "evals").exists()  # neither the drafts folder of the gate nor the folders above it are left
+    monkeypatch.setattr(intake, "export_workspace", original)
+    _, folder = drafted(spec, repo, first)
+    bytes_held, paths_held = tree(folder), all_paths(root)
+    monkeypatch.setattr(intake, "export_workspace", refuse)
+    with pytest.raises(cal.CalibrationError):
+        intake.draft(root, spec, THREAD, "review", second)
+    assert tree(folder) == bytes_held and all_paths(root) == paths_held
