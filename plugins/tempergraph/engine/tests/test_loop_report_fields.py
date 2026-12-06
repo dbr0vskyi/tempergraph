@@ -8,11 +8,13 @@ import pytest
 
 from tempergraph.improve import report_fields
 
+# Criteria carried by this file: LRF-AC1 (the tests named test_lrf_ac1_*), LRF-AC2 (test_lrf_ac2_*),
+# LRF-AC4 (test_lrf_ac4_*).
 SECTIONS = ("title", "labels", "summary", "environment", "run", "steps", "run log", "evidence",
             "what was answered", "fingerprint", "remedy", "comment")
 
 
-def test_lrf_ac1_the_types_are_the_closed_list_of_eleven() -> None:
+def test_lrf_ac1_the_types_are_the_closed_list_of_eleven() -> None:  # LRF-AC1
     assert report_fields.TYPES == ("id", "enum", "number", "flag", "time", "version", "digest", "model name",
                                    "tool name", "engine text", "package text")
 
@@ -90,11 +92,11 @@ def test_lrf_ac2_a_value_its_type_does_not_admit_is_refused(kind: str, value: ob
     assert report_fields.admit(kind, value, frozenset(names)) is None
 
 
-def test_lrf_ac2_an_unknown_type_admits_nothing() -> None:
+def test_lrf_ac2_an_unknown_type_admits_nothing() -> None:  # LRF-AC2
     assert report_fields.admit("free text", "hello") is None
 
 
-def test_lrf_ac4_a_report_of_declared_fields_has_no_undeclared_field() -> None:
+def test_lrf_ac4_a_report_of_declared_fields_has_no_undeclared_field() -> None:  # LRF-AC4
     report = {"summary": ["first_line", "cause_code", "unit"], "environment": ["engine_version"],
               "run": ["thread", "run_cost_usd"], "remedy": ["remedy"]}
     assert report_fields.first_undeclared(report) is None
