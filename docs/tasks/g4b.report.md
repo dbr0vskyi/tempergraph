@@ -1,5 +1,17 @@
 # Code report: g4b
 
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | `plugins/tempergraph/engine/tests/test_command_limit_from_recorded_durations.py::test_clrd_ac1_a_command_recorded_near_or_over_the_limit_is_given_one_and_a_quarter_of_it` |
+| AC 2 | done | `plugins/tempergraph/engine/tests/test_command_limit_from_recorded_durations.py::test_clrd_ac2_a_series_of_growing_runs_is_never_ended_at_a_limit_nobody_raised` |
+| AC 3 | done | `plugins/tempergraph/engine/tests/test_command_limit_from_recorded_durations.py::test_clrd_ac3_a_hanging_command_is_ended_at_the_ceiling_times_the_limit` |
+| AC 4 | done | `plugins/tempergraph/engine/tests/test_command_limit_from_recorded_durations.py::test_clrd_ac7_a_longer_limit_fails_a_failing_exit_and_a_hang_still_pauses` |
+| AC 5 | done | `plugins/tempergraph/engine/tests/test_command_limit_reading.py::test_clrd_ac9_config_show_prints_the_limit_the_longest_recorded_run_and_a_notice` |
+
+The Note of AC 4 names the test that runs a gate's check and shows that a longer limit does not loosen the failing exit. The row and check-record numbers of the same criterion are carried by `test_clrd_ac6_*` in the same file (see Verification).
+
 ## Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest tests/test_command_limit_from_recorded_durations.py tests/test_command_limit_reading.py tests/test_command_killed.py tests/test_command_turn_worker.py tests/test_checks.py tests/test_settings.py tests/test_commands_left_to_the_gate.py tests/test_command_turn_checks.py tests/test_source_rules.py tests/test_check_time_limit.py tests/test_long_command_rule.py tests/test_killed_command_facts.py tests/test_base_head.py tests/test_own_base.py tests/test_finished_command_rows.py`: the phases' own runs showed: phase 1, a subset of `test_command_limit_from_recorded_durations.py` (8 passed, the criterion-3 and context tests); phase 2, the whole of `test_command_limit_from_recorded_durations.py` (31 passed); phase 3, the same file with `-n 0` (31 passed); phase 4, the same file (31 passed, including the five clrd_ac6 tests); phase 5, `test_command_limit_reading.py` and `test_command_limit_from_recorded_durations.py` (40 passed). The other files in this command were not run by any phase; the final preview run is the evidence for them.
