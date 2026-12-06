@@ -188,6 +188,47 @@ def test_cli_ac8_ac5_stdout_text_equals_the_out_file_bytes(tmp_path: Path) -> No
     assert doc["groups"]["all_runs"]["runs"] == 5
 
 
+def store_snapshot(root: Path) -> dict[str, tuple[bytes, int]]:
+    """Every path under the store with its bytes and modification time (folders: no bytes)."""
+    snapshot: dict[str, tuple[bytes, int]] = {}
+    for path in sorted(root.rglob("*")):
+        data = path.read_bytes() if path.is_file() else b""
+        snapshot[str(path.relative_to(root))] = (data, path.stat().st_mtime_ns)
+    return snapshot
+
+
+# RSA-AC14 (and AC 1): --out in a new folder writes the file and nothing to standard output; no --out
+# writes the same JSON text to standard output; no file of a fixture run store changes
+def test_rsa_ac14_ac1_file_or_standard_output_and_the_run_store_is_left_unchanged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = tmp_path / "home"
+    (store / "runs" / "wf" / "t1").mkdir(parents=True)
+    (store / "runs" / "wf" / "t1" / "record.json").write_text('{"exit": 0}\n', encoding="utf-8")
+    (store / "state" / "ledger").mkdir(parents=True)
+    (store / "state" / "ledger" / "events.jsonl").write_text('{"event": "start"}\n', encoding="utf-8")
+    (store / "empty-folder").mkdir()
+    before = store_snapshot(store)
+    assert len(before) >= 6
+    monkeypatch.setenv("TEMPERGRAPH_HOME", str(store))
+    monkeypatch.setenv("HOME", str(store))
+    src = write_rows(tmp_path / "rows.jsonl", fixture_rows())
+    out = tmp_path / "new" / "folder" / "stats.json"
+
+    code, stdout, stderr = aggregate(str(src), "--out", str(out), "--commit", COMMIT)
+    assert code == 0, stderr
+    assert stdout == ""
+    assert out.is_file()
+    code, text, stderr = aggregate(str(src), "--commit", COMMIT)
+    assert code == 0, stderr
+    assert text == out.read_text(encoding="utf-8")
+    assert json.loads(text)["groups"]["all_runs"]["runs"] == 5
+    assert store_snapshot(store) == before
+    # a refusal leaves the store unchanged as well
+    assert aggregate(str(tmp_path / "nowhere.jsonl"))[0] == 2
+    assert store_snapshot(store) == before
+
+
 def test_cli_ac8_ac5_relative_paths_resolve_against_the_working_folder(tmp_path: Path) -> None:
     write_rows(tmp_path / "rows.jsonl", [make_row()])
     code, _, stderr = aggregate("rows.jsonl", "--out", "made/out.json", cwd=tmp_path)

@@ -8,6 +8,7 @@ tests also name `AC 3` of the task ss4.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -59,6 +60,27 @@ def test_prr_ac2_extra_field_is_not_read(tmp_path: Path) -> None:
     assert not b.problems
     assert a.segments == b.segments
     assert marker not in repr(b.segments)
+
+
+# --- PRR-AC9: a time with no offset is UTC ----------------------------------------------
+
+
+def test_prr_ac9_time_with_no_offset_is_read_as_utc(tmp_path: Path) -> None:
+    rows = [
+        make_row(thread="wf/naive", started_at="2026-01-10T09:00:00", ended_at="2026-01-10T09:30:00"),
+        make_row(thread="wf/zulu", started_at="2026-01-10T09:00:00Z", ended_at="2026-01-10T09:30:00Z"),
+        make_row(thread="wf/plus", started_at="2026-01-10T09:00:00+01:00", ended_at="2026-01-10T09:30:00+01:00"),
+    ]
+    loaded = load(write_rows(tmp_path / "r.jsonl", rows))
+    assert not loaded.problems, loaded.problems
+    by_thread = {key[1]: seg for key, seg in loaded.segments.items()}
+    naive, zulu, plus = by_thread["wf/naive"], by_thread["wf/zulu"], by_thread["wf/plus"]
+    assert naive.started == datetime(2026, 1, 10, 9, 0, tzinfo=UTC)
+    assert naive.ended == datetime(2026, 1, 10, 9, 30, tzinfo=UTC)
+    assert naive.started == zulu.started
+    # the same clock time with the offset +01:00 is an hour earlier than the time with no offset
+    assert plus.started < naive.started
+    assert naive.started - plus.started == timedelta(hours=1)
 
 
 # --- PRR-AC3: a segment published twice counts one; differing copies are refused --------

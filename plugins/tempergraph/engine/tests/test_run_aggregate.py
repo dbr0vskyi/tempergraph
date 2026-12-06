@@ -8,12 +8,18 @@ and keep their criterion ids in their names or comments. Fixtures are built by
 
 from __future__ import annotations
 
+import io
 import json
+import time
 from pathlib import Path
 from typing import Any
 
+import pytest
+
+from tempergraph.cli.main import main
 from tempergraph.observe.published_rows import load
 from tempergraph.observe.run_aggregate import build, render
+from tempergraph.observe.supervision_report import aggregate as supervision_aggregate
 
 from .fixtures.published_rows import COMMIT, answer, at, counter, fixture_rows, make_row, write_rows
 
@@ -285,8 +291,8 @@ def test_rsa_ac10_ac2_group_with_nothing_measured_has_null_mean_and_median(tmp_p
     assert group["running_time_s"] == {"mean": None, "median": None, "measured": 0, "denominator": 1}
 
 
-# RSA-AC13 (and AC 2): the friction cell and the headline figure are not shares
-def test_friction_cell_and_headline_figure_shape(tmp_path: Path) -> None:
+# RSA-AC9 (and AC 2): the friction cell and the headline figure are not shares
+def test_rsa_ac9_ac2_friction_cell_and_headline_figure_shape(tmp_path: Path) -> None:
     rows = [
         make_row(thread="wf/x", budgets=[counter("a", "retries", 3), counter("a", "loops:code", 1)]),
         make_row(thread="wf/y", by_unit={"a": {}}),
@@ -308,8 +314,8 @@ def test_friction_cell_and_headline_figure_shape(tmp_path: Path) -> None:
     assert sum(cells) == group["friction_events_per_run"]["events"]
 
 
-# RSA-AC14 (and AC 2): the last 20 runs are chosen by the first start, ties by thread id
-def test_window_is_chosen_by_first_start_with_a_tie_by_thread_id(tmp_path: Path) -> None:
+# RSA-AC5 (and AC 2): the last 20 runs are chosen by the first start, ties by thread id
+def test_rsa_ac5_ac2_window_is_chosen_by_first_start_with_a_tie_by_thread_id(tmp_path: Path) -> None:
     # 19 runs start and end on days 5 to 23; two start together on day 2; one starts first
     # and ends last, so a window by end time would hold other runs
     rows = [make_row("m1", f"wf/r{n:02d}", 0, started_at=day(n), ended_at=day(n)) for n in range(5, 24)]
@@ -329,8 +335,8 @@ def test_window_is_chosen_by_first_start_with_a_tie_by_thread_id(tmp_path: Path)
     assert again["groups"]["last_20_runs"] == window
 
 
-# RSA-AC15 (and AC 2): counts_only below 10 runs, the threshold named
-def test_counts_only_below_the_threshold(tmp_path: Path) -> None:
+# AC 2 (the field is a format word that RSA-AC16 holds to the expected file): counts_only below 10 runs
+def test_ac2_counts_only_below_the_threshold(tmp_path: Path) -> None:
     for runs in (9, 10, 11):
         doc = build_doc(tmp_path / str(runs), window_rows(runs))
         counts_only = runs < 10
@@ -340,8 +346,8 @@ def test_counts_only_below_the_threshold(tmp_path: Path) -> None:
         assert doc["groups"]["last_20_runs"]["counts_only"] is counts_only
 
 
-# RSA-AC15 (and AC 2): versions are listed in version order, numbers before text
-def test_versions_are_listed_in_version_order(tmp_path: Path) -> None:
+# AC 2 (the field is a format word that RSA-AC16 holds to the expected file): versions in version order
+def test_ac2_versions_are_listed_in_version_order(tmp_path: Path) -> None:
     rows = [
         make_row(thread=f"wf/{v}", engine_version=v, workflow_version=v)
         for v in ("0.10.0", "0.9.0", "0.2.0", "0.11.0", "0.9.0+abc")
@@ -352,8 +358,8 @@ def test_versions_are_listed_in_version_order(tmp_path: Path) -> None:
     assert sorted(doc["groups"]["engine_versions"]) == sorted(wanted)
 
 
-# RSA-AC15 (and AC 2): every run is counted under the last exit of its published rows
-def test_runs_are_counted_by_last_exit(tmp_path: Path) -> None:
+# AC 2 (the field is a format word that RSA-AC16 holds to the expected file): runs by last exit
+def test_ac2_runs_are_counted_by_last_exit(tmp_path: Path) -> None:
     rows = [
         make_row(thread="wf/done"),
         make_row(thread="wf/paused", exit_code=3, reason="input"),
@@ -369,27 +375,143 @@ def test_runs_are_counted_by_last_exit(tmp_path: Path) -> None:
     assert sum(group["by_last_exit"].values()) == group["runs"]
 
 
-# AC 1 and AC 2 (ss4): rows of two workflows give both aggregates, with no workflow name in the output
-def test_ac1_ac2_rows_of_two_workflows_give_both_aggregates(tmp_path: Path) -> None:
-    rows = [
-        make_row("m1", "alpha/t1", 0, engine_version="a-e1", workflow_version="1.0.0", exit_code=0),
-        make_row("m1", "alpha/t2", 0, engine_version="a-e1", workflow_version="1.0.0", exit_code=3,
-                 answered=answer("ask", "proceed", "review")),
-        make_row("m2", "beta/t1", 0, engine_version="b-e2", workflow_version="2.4.1", exit_code=4,
-                 reason="person"),
-        make_row("m2", "beta/t1", 1, engine_version="b-e2", workflow_version="2.4.1", ended_at=at(11),
-                 budgets=[counter("check", "retries", 2)]),
+def two_workflow_rows() -> list[dict[str, Any]]:
+    """Two workflows that share no step, kind of counter, cause or decision."""
+    alpha = {"engine_version": "a-e1", "workflow_version": "1.0.0"}
+    beta = {"engine_version": "b-e2", "workflow_version": "2.4.1"}
+    return [
+        make_row("m1", "alpha/t1", 0, exit_code=3, budgets=[counter("plan", "retries", 2)], **alpha),
+        make_row("m1", "alpha/t1", 1, ended_at=at(11), answered=answer("ask", "proceed", "plan"), **alpha),
+        make_row("m2", "beta/t1", 0, exit_code=3, budgets=[counter("check", "loops", 1)], **beta),
+        make_row("m2", "beta/t1", 1, ended_at=at(11), answered=answer("gate", "abort", "ship"), **beta),
     ]
-    doc = build_doc(tmp_path, rows)
+
+
+# RSA-AC13 (and AC 1, AC 2): rows of two workflows give each name its own cells and no other name
+def test_rsa_ac13_ac1_ac2_rows_of_two_workflows_give_both_aggregates(tmp_path: Path) -> None:
+    doc = build_doc(tmp_path, two_workflow_rows())
     groups = doc["groups"]
-    assert groups["all_runs"]["runs"] == 3
+    assert groups["all_runs"]["runs"] == 2
     assert sorted(groups["workflow_versions"]) == ["1.0.0", "2.4.1"]
     assert sorted(groups["engine_versions"]) == ["a-e1", "b-e2"]
-    assert groups["workflow_versions"]["1.0.0"]["runs"] == 2
-    assert groups["workflow_versions"]["2.4.1"]["runs"] == 1
-    assert groups["workflow_versions"]["2.4.1"]["friction"]["check"]["retries"]["events"] == 2
+    # every name of the rows has a cell of its own, counted by RSA-B12 and RSA-B13
+    everything = groups["all_runs"]
+    assert everything["answers"]["by_cause"] == {
+        "ask": {"count": 1, "denominator": 2, "answers": 1},
+        "gate": {"count": 1, "denominator": 2, "answers": 1},
+    }
+    assert sorted(everything["answers"]["by_decision"]) == ["abort", "proceed"]
+    assert sorted(everything["answers"]["by_step"]) == ["plan", "ship"]
+    assert everything["friction"] == {
+        "check": {"loops": {"runs": 1, "denominator": 1, "events": 1}},
+        "plan": {"retries": {"runs": 1, "denominator": 1, "events": 2}},
+    }
+    # each workflow's own group holds its own names only
+    alpha, beta = groups["workflow_versions"]["1.0.0"], groups["workflow_versions"]["2.4.1"]
+    assert list(alpha["answers"]["by_cause"]) == ["ask"] and list(beta["answers"]["by_cause"]) == ["gate"]
+    assert list(alpha["friction"]) == ["plan"] and list(beta["friction"]) == ["check"]
+    assert list(beta["friction"]["check"]) == ["loops"]
+    # no name that the rows do not give, and no workflow name
+    given = {"ask", "gate", "proceed", "abort", "plan", "ship", "check", "retries", "loops"}
+    names = {k for g in (everything, alpha, beta) for t in ("by_cause", "by_decision", "by_step")
+             for k in g["answers"][t]}
+    names |= {s for g in (everything, alpha, beta) for s, kinds in g["friction"].items() for s in (s, *kinds)}
+    assert names == given
+    assert everything["friction_events_per_run"]["kinds_summed"] == ["loops", "retries"]
     text = repr(doc)
     assert "alpha" not in text and "beta" not in text
+
+
+# RSA-AC14 (and AC 1, AC 2): the verb writes the aggregate the build gives, to the file in a folder it
+# makes and, with no --out, to standard output; the file and the text are those of `render`
+def test_rsa_ac14_ac1_ac2_verb_writes_the_aggregate_to_a_file_or_to_standard_output(tmp_path: Path) -> None:
+    rows = write_rows(tmp_path / "rows.jsonl", fixture_rows())
+    expected = render(build(load(rows), COMMIT))
+    out_file = tmp_path / "made" / "stats.json"
+    out, err = io.StringIO(), io.StringIO()
+    assert main(["aggregate", str(rows), "--out", str(out_file), "--commit", COMMIT], out=out, err=err) == 0
+    assert out.getvalue() == "" and err.getvalue() == ""
+    assert out_file.read_bytes() == expected
+    out = io.StringIO()
+    assert main(["aggregate", str(rows), "--commit", COMMIT], out=out, err=io.StringIO()) == 0
+    assert out.getvalue().encode("utf-8") == expected
+
+
+# RSA-AC15 (and AC 2): the figures of every group are those of RSA-B10 to RSA-B14, none a supervision figure
+def test_rsa_ac15_ac2_no_group_holds_a_figure_of_the_supervision_report(tmp_path: Path) -> None:
+    doc = build_doc(tmp_path, fixture_rows())
+    groups = doc["groups"]
+    every_group = [groups["all_runs"], groups["last_20_runs"],
+                   *groups["engine_versions"].values(), *groups["workflow_versions"].values()]
+    structure = {"machines", "runs", "segments", "period", "counts_only"}
+    figures = {
+        "finished_without_operator_stop",  # RSA-B10
+        "no_operator_answer",  # RSA-B11
+        "by_last_exit",
+        "answers",  # RSA-B12
+        "friction", "friction_events_per_run",  # RSA-B13
+        "cost_usd", "running_time_s",  # RSA-B14
+    }
+    supervision = set(supervision_aggregate([])) - {"runs"}  # the figures of `report --supervision`
+    assert {"unattended_rate", "undesigned_per_run", "agent_own_rescue_share", "relay_quality",
+            "person_wait_s", "supervision_cost_per_run"} <= supervision
+    for group in every_group:
+        assert set(group) == structure | figures
+        assert not supervision & set(group)
+    # no key anywhere in the file is a supervision figure
+    keys: set[str] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                keys.add(key)
+                walk(value)
+
+    walk(doc)
+    assert not supervision & keys
+    # RSA-B10 holds its count and its denominator and no unattended rate
+    assert figure(groups["all_runs"]["finished_without_operator_stop"]) == (3, 5)
+
+
+# PRR-AC9 (and AC 2): a start time with no offset orders as UTC against one that carries an offset
+def test_prr_ac9_ac2_start_with_no_offset_orders_as_utc_against_one_with_an_offset(tmp_path: Path) -> None:
+    rows = [
+        make_row("m1", "wf/naive", 0, started_at="2026-01-10T09:00:00", ended_at="2026-01-10T09:30:00"),
+        make_row("m1", "wf/offset", 0, started_at="2026-01-10T09:00:00+01:00",
+                 ended_at="2026-01-10T09:45:00+01:00"),
+        *[make_row("m1", f"wf/r{n:02d}", 0, started_at=day(n), ended_at=day(n)) for n in range(11, 30)],
+    ]
+    doc = build_doc(tmp_path, rows)
+    assert doc["groups"]["all_runs"]["runs"] == 21
+    # 09:00 with no offset is 09:00Z, later than 09:00+01:00 (08:00Z): the offset run falls out of the window
+    assert doc["groups"]["last_20_runs"]["period"]["start"] == "2026-01-10T09:30:00"
+    # the same rows in the other order give the same window
+    again = build_doc(tmp_path / "again", list(reversed(rows)))
+    assert again["groups"]["last_20_runs"] == doc["groups"]["last_20_runs"]
+
+
+# PRR-AC9 (and AC 2): the time zone of the machine changes no byte of the aggregate
+def test_prr_ac9_ac2_time_zone_of_the_machine_changes_no_byte(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = [
+        make_row("m1", "wf/a", 0, started_at="2026-03-29T01:30:00", ended_at="2026-03-29T02:30:00"),
+        make_row("m1", "wf/b", 0, started_at="2026-03-29T01:45:00+00:00", ended_at="2026-03-29T03:30:00"),
+        make_row("m1", "wf/c", 0, started_at="2026-03-28T23:00:00", ended_at="2026-03-29T00:10:00"),
+    ]
+    rendered = []
+    try:
+        for zone in ("Pacific/Auckland", "America/Los_Angeles"):
+            monkeypatch.setenv("TZ", zone)
+            time.tzset()
+            rendered.append(render(build(load(write_rows(tmp_path / f"{len(rendered)}.jsonl", rows)), COMMIT)))
+    finally:
+        monkeypatch.undo()
+        time.tzset()
+    assert rendered[0] == rendered[1]
+    assert json.loads(rendered[0])["groups"]["all_runs"]["period"] == {
+        "start": "2026-03-29T00:10:00", "end": "2026-03-29T03:30:00",
+    }
 
 
 # RSA-AC16 (and AC 1, AC 2): the fixture rows give the expected aggregate the script gave for them
