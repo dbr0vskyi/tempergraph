@@ -513,6 +513,49 @@
         "CLI-AC8"
       ],
       "note": "`tempergraph aggregate <source> [--out <file>] [--commit <hex>]` reads published run rows, a rows file or a checkout of the stats branch with its `accumulated/runs.jsonl`, and writes the run statistics aggregate as JSON with a `format` field to the file `--out` names (its folder made) or to standard output. It is deterministic: the same rows in any order give the same bytes, and it reads no run store, network or clock. A row with an unknown schema version or a missing fact, a line that is not a row, an empty or missing source and a commit id that is not hexadecimal are refused with exit 2, each reported by its line and field and never by any text of the row; no file is written and an existing file keeps its bytes."
+    },
+    {
+      "id": "E0.11.0-22",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "calibration cases from a judged visit: evals draft, add and reach",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "three new `evals` verbs, a new kind of `evals harvest` candidate and two new fields on the `judgement` record and on a case; a case or a record written by an earlier engine is still read, and no setting or declaration of a workflow changes"
+      },
+      "proof": [
+        "CCI-AC1",
+        "CCI-AC2",
+        "CCI-AC3",
+        "CCI-AC4",
+        "CCI-AC5",
+        "CCI-AC6",
+        "CCI-AC7",
+        "CCI-AC8",
+        "CCI-AC9",
+        "CCI-AC10",
+        "CCI-AC11",
+        "CCI-AC12",
+        "CCI-AC13",
+        "CCI-AC14",
+        "CCI-AC15",
+        "CCI-AC16",
+        "CCI-AC17",
+        "CCI-AC18",
+        "CCI-AC19",
+        "JCL-AC10",
+        "JCL-AC11",
+        "JCL-AC12",
+        "JCL-AC13",
+        "LIF-AC16",
+        "LIF-AC17",
+        "EVT-AC15",
+        "ROP-AC18"
+      ],
+      "note": "`tempergraph evals draft <thread> <gate> --attempt <n>` rebuilds, under the state root and with no model call, what the gate's judge was given at one judged attempt: the workspace at the commit the judge graded (the `judgement` record now holds `head_commit` and `dirty`), the subject, the references, the recorded check result and the criteria digest, with the origin as ids only. `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` writes a rewritten fixture into the package as a `harvested` `candidate` `holdout` case with no label, and exits 2 with nothing written while a file or a name of the fixture holds text of the thread (the request, a step's account, a person's answer or feedback, a review), in a line, in a string of a `.json` or `.jsonl` file, in another letter case or spacing, behind a list marker, broken over lines or inside a longer line of six words or more, or while a file is not UTF-8 text; the refusal names files, places and folders and prints none of the text. The comparison is a net for copied text and no proof that a rewrite is neutral: lines under 20 characters of plain form (an email address or a token among them) and records outside the checkpoint history, `evidence/` and `answers/` are not compared, and the person who reviews the case remains the control. `tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key>` records the reference a judged blocker depends on, so the `out_of_reach` variant can be built; it makes no label stale. `evals harvest` also lists a trip back (a later gate sent the run back past a gate that had proceeded) as a candidate that holds ids only and suggests a status only for criteria that the record names. `evals bar` lists, also for a gate with no score, the reviewed holdout cases that carry no reach, and says that a gate whose judge declares no reference stays below the bar. None of these verbs writes a label, a score or a reviewer, or moves a case to `tune`; the bar and its rules are unchanged."
     }
   ]
 }
