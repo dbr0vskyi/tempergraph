@@ -19,4 +19,4 @@ Part of the [overview](overview.spec.md). A repository with two or more componen
 - [ ] ts-set-commit Every file the setup step changed is committed
 - [ ] ts-set-true Every behaviour the setup step wrote describes what the code does now
 - [ ] ts-set-cover Every top-level part of the code base belongs to a component with a spec or is listed as not covered
-- [ ] ts-set-unread Every component folder whose reading session was let through by an answer at its pause has a line led by its id under the setup note's section `Unread subjects` that gives the place the step read it or the reason it stays unread, and the setup check fails a note that leaves one out (URS-B2, URS-B3)
+- [ ] ts-set-unread Every component folder whose reading session left no findings line and was let through by an answer at its pause has a line led by its id under the setup note's section `Unread subjects` that gives the place the step read it or the reason it stays unread, and the setup check fails a note that leaves one out (URS-B2, URS-B3)
