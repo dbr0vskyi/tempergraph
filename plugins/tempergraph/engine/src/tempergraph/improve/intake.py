@@ -247,11 +247,43 @@ def _evidence_lines(run: Path) -> set[str]:
     return _lines(texts)
 
 
+def _answers_lines(run: Path) -> set[str]:
+    """CCI-B7: every line of what a person answered to an `ask` unit, kept in `answers/<unit>.json` of the run folder
+    (the checkpoint holds only the path): the file's text, its strings, and each answer as the judge was given it
+    (`name: value`, ASK-B3)."""
+    from tempergraph.run import asking
+
+    folder = run / "answers"
+    if not folder.exists():
+        return set()
+    if not folder.is_dir():
+        raise CalibrationError("the thread's answers cannot be read")
+    texts: list[str] = []
+    for p in sorted(folder.rglob("*")):
+        if not p.is_file():
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            raise CalibrationError("the thread's answers cannot be read") from None
+        texts.append(text)
+        try:
+            doc = json.loads(text)
+        except ValueError:
+            continue
+        _strings(doc, texts)
+        given = doc.get("answers") if isinstance(doc, dict) else None
+        if isinstance(given, dict):
+            texts.append(asking.answers_text(given))
+    return _lines(texts)
+
+
 def _thread_lines(root: Path, spec: WorkflowSpec, task: str) -> set[str]:
     texts: list[str] = []
     for snap in snapshots(root, spec, task):
         _strings(dict(snap.values or {}), texts)
-    return _lines(texts) | _evidence_lines(run_dir(root, spec.name, task))
+    run = run_dir(root, spec.name, task)
+    return _lines(texts) | _evidence_lines(run) | _answers_lines(run)
 
 
 def _offered(fixture: Path) -> list[Path]:

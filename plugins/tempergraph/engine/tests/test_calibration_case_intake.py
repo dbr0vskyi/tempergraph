@@ -347,6 +347,7 @@ REQUEST_CANARY = "CANARY-REQUEST please prepare the release notes for version on
 ACCOUNT_CANARY = "CANARY-ACCOUNT I wrote the notes into the file called notes dot md"
 REVIEW_CANARY = "CANARY-REVIEW the reviewer said the second section reads far too long"
 FEEDBACK_CANARY = "CANARY-FEEDBACK the person asked to shorten the opening paragraph"
+ANSWER_CANARY = "CANARY-ANSWER the person said the notes are for the internal audience only"
 SOURCE_LINE = "def compute_the_release_total(items): return sum(items)"
 SHORT_OK, SHORT_REFUSED = "abcdefghijklmnopqrs", "abcdefghijklmnopqrst"
 PUNCT = "-" * 30
@@ -378,7 +379,20 @@ def run_with_canaries(repo: Path, tmp_path: Path, criteria: list[Any] | None = N
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "pull_request.jsonl").write_text(json.dumps({"review": REVIEW_CANARY}) + "\n")
     plant_feedback(spec, repo)
+    plant_answers(repo)
     return spec
+
+
+def plant_answers(repo: Path) -> None:
+    """A person's answer to an `ask` unit is kept in the run folder's `answers/<unit>.json` (`asking.answers_path`);
+    the checkpoint holds only that path, so the canary is in no snapshot and in no evidence file."""
+    from tempergraph.run import asking
+
+    run = run_dir(state_root_path(repo), "demo", "T-1")
+    asking.store(asking.answers_path(run, "details"), "details", {"ticket": ANSWER_CANARY}, done=True)
+    assert ANSWER_CANARY in (run / "answers" / "details.json").read_text()
+    assert ANSWER_CANARY not in "".join(p.read_text(errors="ignore") for p in (run / "evidence").rglob("*")
+                                        if p.is_file())
 
 
 def plant_feedback(spec: Any, repo: Path) -> None:
@@ -465,8 +479,9 @@ def test_a_line_of_the_threads_text_is_refused_by_file_and_line_only(repo: Path,
     did = first_draft(spec, repo)
     root = state_root_path(repo)
     state_before = tree(root)
-    canaries = (REQUEST_CANARY, ACCOUNT_CANARY, REVIEW_CANARY, FEEDBACK_CANARY)
-    offered = (REQUEST_CANARY, f"{ACCOUNT_CANARY} ARTIFACT verdict: ok", REVIEW_CANARY, FEEDBACK_CANARY)
+    canaries = (REQUEST_CANARY, ACCOUNT_CANARY, REVIEW_CANARY, FEEDBACK_CANARY, ANSWER_CANARY)
+    offered = (REQUEST_CANARY, f"{ACCOUNT_CANARY} ARTIFACT verdict: ok", REVIEW_CANARY, FEEDBACK_CANARY,
+               ANSWER_CANARY, f"ticket: {ANSWER_CANARY}")  # an answer, as typed and as the judge was given it (ASK-B3)
     for i, canary in enumerate(offered):
         fx = rewrite(tmp_path, f"bad{i}", request=f"Neutral first line here.\n{canary}\n")
         with pytest.raises(cal.CalibrationError) as exc:
@@ -497,7 +512,14 @@ def test_a_source_the_verb_cannot_read_refuses_with_nothing_written(repo: Path, 
         add(spec, repo, did, fx)
     evidence.unlink()
     shutil.move(str(moved), evidence)
-    checkpoint = engine_file.checkpoint_of(root, "demo", "T-1")
+    answers = run / "answers"
+    shutil.move(str(answers), tmp_path / "answers.moved")
+    answers.write_text("not a folder")  # answers that cannot be read
+    with pytest.raises(cal.CalibrationError):
+        add(spec, repo, did, fx)
+    answers.unlink()
+    shutil.move(str(tmp_path / "answers.moved"), answers)
+    checkpoint =engine_file.checkpoint_of(root, "demo", "T-1")
     saved = checkpoint.read_bytes()
     checkpoint.unlink()
     with pytest.raises(cal.CalibrationError):
