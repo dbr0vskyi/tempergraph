@@ -890,7 +890,8 @@ def parse_plan(text: str) -> Plan:
 
 def link_problems(plan: Plan) -> list[str]:
     """Rows against requirements and docs: every row names a requirement of the plan in its `Req` cell, every
-    requirement is named by a row, and every document under Docs to update is the file of a `docs` row."""
+    requirement is named by a row, and every document that a list item under Docs to update begins with is the file of
+    a `docs` row."""
     bad: list[str] = []
     named: set[str] = set()
     for r in plan.rows:
