@@ -541,6 +541,17 @@ def test_a_link_in_the_offered_folder_is_refused(repo: Path, tmp_path: Path) -> 
     assert not (tmp_path / "pkg" / "evals").exists()
 
 
+def test_a_link_named_for_a_line_of_the_thread_is_refused_without_the_text(repo: Path, tmp_path: Path) -> None:  # CCI-AC14
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    hyphened = "-".join(REQUEST_CANARY.split())
+    linked = rewrite(tmp_path, "fx-named-link")
+    (linked / "workspace" / hyphened).symlink_to(tmp_path / "fx" / "request.md")
+    message = refusal(spec, repo, tmp_path, did, linked)
+    assert "a link in the offered fixture is refused" in message and "workspace/[refused name]" in message
+    assert "prepare" not in message.lower() and "release" not in message.lower()
+
+
 def test_a_fixture_keeping_the_graded_workspace_files_is_added(repo: Path, tmp_path: Path) -> None:  # CCI-AC7
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)

@@ -351,20 +351,21 @@ def _thread_lines(root: Path, spec: WorkflowSpec, task: str) -> _Compared:
     return compared
 
 
-def _offered(fixture: Path) -> tuple[list[Path], list[Path]]:
-    """The files and the folders of the offered fixture, each sorted; a link is refused."""
+def _offered(fixture: Path) -> tuple[list[Path], list[Path], list[Path]]:
+    """The files, the folders and the links of the offered fixture, each sorted; the caller refuses a link."""
     if fixture.is_symlink() or not fixture.is_dir():
         raise CalibrationError(f"{fixture}: the offered fixture is not a folder")
     files: list[Path] = []
     folders: list[Path] = []
+    links: list[Path] = []
     for p in sorted(fixture.rglob("*")):
         if p.is_symlink():
-            raise CalibrationError(f"{p.relative_to(fixture)}: a link in the offered fixture is refused")
-        if p.is_file():
+            links.append(p)
+        elif p.is_file():
             files.append(p)
         elif p.is_dir():
             folders.append(p)
-    return files, folders
+    return files, folders, links
 
 
 def _parses(text: str) -> bool:
@@ -396,7 +397,7 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
     the text of a file, in a string of a `.json` or `.jsonl` file or in a name), or a file that is not UTF-8 text.
     The files under `workspace/` are compared like any file; the commit the judge graded is no source of compared
     lines. The message names files and first line numbers, or folders, and never text. Returns the offered files."""
-    files, folders = _offered(fixture)
+    files, folders, links = _offered(fixture)
     task = _thread(spec, str(doc.get("thread") or ""))
     local = _thread_lines(root, spec, task)
     named: dict[str, bool] = {}
@@ -409,6 +410,8 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
     def shown(rel: Path) -> str:
         return "/".join(REFUSED_NAME if refused_name(part) else part for part in rel.parts) or "."
 
+    if links:
+        raise CalibrationError(f"{shown(links[0].relative_to(fixture))}: a link in the offered fixture is refused")
     held: list[str] = []
     not_text: list[str] = []
     in_folders: list[str] = []
