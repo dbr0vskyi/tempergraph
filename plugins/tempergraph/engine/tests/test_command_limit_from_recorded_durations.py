@@ -519,3 +519,80 @@ def test_clrd_ac6_a_map_joined_check_holds_longer_limits(repo: Path) -> None:  #
     (entry,) = rec["longer_limits"]
     assert entry["prefix"] == "sleep" and entry["limit_read_from_s"] == pytest.approx(2000)
     assert entry["limit_s"] > entry["gate_limit_s"] and "0.1" not in json.dumps(entry)
+
+
+# ---- Phase 5: the reading before a run (CLRD-B10; the longest recorded duration of each unit) ----
+
+_NO_UNIT = object()  # a row written before the `unit` field
+
+
+def _seed_unit(runs_root: Path, thread: str, duration: float | None, *, unit: Any = "gate", finished: bool = True,
+               outcome: str = "finished", waited: float | None = None, overlapped: bool | None = None) -> None:
+    """One row of `<runs_root>/<thread>/command_runs.jsonl` as `checks._store` writes it, with the gate's `unit`."""
+    run: dict[str, Any] = {"argv": ARGV, "cwd": None, "finished": finished, "outcome": outcome,
+                           "duration_s": duration, "at_base": False}
+    if waited is not None:
+        run["waited_s"] = waited
+    if overlapped is not None:
+        run["overlapped"] = overlapped
+    row: dict[str, Any] = {"key": "k", "at_base": False, "run": run}
+    if unit is not _NO_UNIT:
+        row["unit"] = unit
+    folder = runs_root / thread
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "command_runs.jsonl", "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row) + "\n")
+
+
+def test_clrd_ac9_the_longest_qualifying_run_is_read_for_each_unit(tmp_path: Path) -> None:  # CLRD-AC9 (CLRD-B10)
+    root = tmp_path / "runs" / "demo"
+    _seed_unit(root, "T-1", 40)
+    _seed_unit(root, "T-2", 90)
+    _seed_unit(root, "T-2", 30, unit="other")
+    assert recorded.recorded_by_unit(root) == {"gate": 90.0, "other": 30.0}
+
+
+def test_clrd_ac9_killed_waited_overlapped_unitless_and_null_unit_rows_count_for_nothing(tmp_path: Path) -> None:  # CLRD-AC9 (CLRD-B10)
+    root = tmp_path / "runs" / "demo"
+    _seed_unit(root, "T-1", 500, finished=False, outcome="killed")
+    _seed_unit(root, "T-1", 400, waited=5.0)
+    _seed_unit(root, "T-1", 300, overlapped=True)
+    _seed_unit(root, "T-1", 200, unit=_NO_UNIT)  # written before this change
+    _seed_unit(root, "T-1", 150, unit=None)  # a script's command has no gate
+    _seed_unit(root, "T-1", 35, unit="solo", waited=0.0, overlapped=False)  # neither fact is a no: it counts
+    assert recorded.recorded_by_unit(root) == {"solo": 35.0}
+
+
+def test_clrd_ac9_an_unchanged_file_is_not_parsed_again_by_the_unit_reader(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # CLRD-AC9 (CLRD-B10)
+    root = tmp_path / "runs" / "demo"
+    _seed_unit(root, "T-1", 30)
+    parses: list[Path] = []
+    real: Callable[[Path], list[tuple[str | None, dict[str, Any]]]] = recorded._read_unit_rows
+
+    def counting(path: Path) -> list[tuple[str | None, dict[str, Any]]]:
+        parses.append(path)
+        return real(path)
+
+    monkeypatch.setattr(recorded, "_read_unit_rows", counting)
+    assert recorded.recorded_by_unit(root) == {"gate": 30.0}
+    assert recorded.recorded_by_unit(root) == {"gate": 30.0}
+    assert len(parses) == 1  # the second read found the same size and modification time
+    _seed_unit(root, "T-1", 45)  # an appended row changes the file: it is read at the next read
+    assert recorded.recorded_by_unit(root) == {"gate": 45.0}
+    assert len(parses) == 2
+
+
+def test_clrd_ac9_a_cut_row_an_unreadable_file_a_removed_thread_and_no_root_give_nothing(tmp_path: Path) -> None:  # CLRD-AC9 (CLRD-B10)
+    root = tmp_path / "runs" / "demo"
+    _seed_unit(root, "T-1", 25)
+    with open(root / "T-1" / "command_runs.jsonl", "a", encoding="utf-8") as fh:
+        fh.write('{"key": "k", "unit": "gate", "run": {"argv": ["make"')  # a half-written last line
+    assert recorded.recorded_by_unit(root) == {"gate": 25.0}
+    _seed_unit(root, "T-2", 10)
+    (root / "T-2" / "command_runs.jsonl").unlink()
+    (root / "T-2" / "command_runs.jsonl").mkdir()  # an unreadable file: a folder in its place
+    assert recorded.recorded_by_unit(root) == {"gate": 25.0}
+    shutil.rmtree(root / "T-2")  # a thread folder removed between two reads
+    assert recorded.recorded_by_unit(root) == {"gate": 25.0}
+    assert recorded.recorded_by_unit(None) == {}
+    assert recorded.recorded_by_unit(tmp_path / "runs" / "missing") == {}
