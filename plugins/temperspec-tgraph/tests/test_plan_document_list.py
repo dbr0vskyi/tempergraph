@@ -5,6 +5,7 @@ scratch repository."""
 from __future__ import annotations
 
 import importlib
+import json
 import re
 import subprocess
 import time
@@ -213,3 +214,79 @@ def test_ac4_no_fixture_names_a_path_of_this_repository() -> None:
             text = f.read_text(encoding="utf-8")
             for banned in ("plugins/", "docs/plans/", "tempergraph"):
                 assert banned not in text, (f, banned)
+
+
+# -- PDL-B4 and PDL-B5: the briefs say what lists a document and the one empty form -------------------------------
+
+BRIEFS = {
+    "plan rule": ROOT / "rules" / "plan.rule.md",
+    "plan prompt": ROOT / "prompts" / "plan.md",
+    "expand prompt": ROOT / "prompts" / "expand.md",
+}
+
+
+def _brief(path: Path) -> str:
+    """The text of a brief, one line; the plan rule's text is its Docs to update section only."""
+    text = path.read_text(encoding="utf-8")
+    if path.name == "plan.rule.md":
+        text = text.split("## Docs to update", 1)[1].split("## Status and marks", 1)[0]
+    return " ".join(text.split())
+
+
+def test_pdl_ac4_the_briefs_say_which_items_list_a_document() -> None:
+    # PDL-AC4, PDL-B4
+    for name, path in BRIEFS.items():
+        text = _brief(path)
+        assert re.search(r"list item that begins with (a|the) document's path", text), name
+        assert re.search(r"lists it\b", text), name
+        assert re.search(r"sentence.*lists no document", text), name
+
+
+def test_pdl_ac5_the_briefs_name_the_one_empty_form_and_the_rule_example_passes() -> None:
+    # PDL-AC5, PDL-B5
+    for name, path in BRIEFS.items():
+        text = _brief(path)
+        assert re.search(r"the one way to say that no document is updated is a list item that begins with `None`",
+                         text), name
+    rule = (ROOT / "rules" / "plan.rule.md").read_text(encoding="utf-8")
+    example = re.search(r"```markdown\n(.*?)\n```", rule, re.S)
+    assert example, "the plan rule holds no example"
+    assert not fmt.link_problems(fmt.parse_plan(example.group(1))), fmt.link_problems(fmt.parse_plan(example.group(1)))
+
+
+# -- PDL-B3: the criterion records of the two gates repeat the spec's words ----------------------------------------
+
+def _criterion(obj: Any, cid: str) -> dict[str, Any] | None:
+    """The criterion record with id `cid` anywhere in the outcome record."""
+    if isinstance(obj, dict):
+        if obj.get("id") == cid:
+            return obj
+        children: list[Any] = list(obj.values())
+    elif isinstance(obj, list):
+        children = obj
+    else:
+        return None
+    for child in children:
+        hit = _criterion(child, cid)
+        if hit:
+            return hit
+    return None
+
+
+def _spec_line(path: Path, cid: str) -> str:
+    """The words of a criterion line after its id, without the ids in brackets at its end."""
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(rf"- \[[ x]\] {cid} (.*)$", line)
+        if m:
+            return re.sub(r"\s*\([^()]*\)$", "", m.group(1)).strip()
+    raise AssertionError(f"{cid} is not a criterion line of {path}")
+
+
+def test_pdl_ac3_criterion_records_repeat_the_spec() -> None:
+    # PDL-AC3, PDL-B3
+    outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    for cid, spec in (("ts-plan-links", "plan.spec.md"), ("ts-exp-links", "expand.spec.md")):
+        record = _criterion(outcome, cid)
+        assert record, cid
+        assert record["text"] == _spec_line(ROOT / "docs" / "specs" / spec, cid), cid
+        assert "list item" in record["check_method"] and "docs row" in record["check_method"], cid

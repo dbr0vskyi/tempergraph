@@ -116,6 +116,8 @@ A phase is heavy when it is much heavier than the others. Mark it `Weight: heavy
 
 Every document the change will make false, with the reason, or `None`. Each document listed here is the file of a `docs` row.
 
+Write each listed document as a list item that begins with the document's path, in a code span or as a bare `.md` file name, and give the reason after it: `` - `docs/guide.md`: the install steps change ``. Only a list item that begins with a document's path lists it: a sentence, a paragraph, a table row or an item that begins with other words lists no document, and the one way to say that no document is updated is a list item that begins with `None`, as in the example above. A `None` item may be followed by a sentence that names other files; those files are not listed.
+
 ## Status and marks
 
 - The plan and expand steps leave the status `planned`. A new plan's rows start with their `Completed` cells empty. On a trip back, keep the Completed mark of each row you leave exactly as it was, and empty the Completed cell of each row you change or add (a row whose kind, requirement, file, proof or change you edit, and every new row).
