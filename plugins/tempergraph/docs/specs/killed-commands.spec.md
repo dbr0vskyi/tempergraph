@@ -189,7 +189,7 @@ WHEN the detail is built for a thread paused with reason `command_killed` THE en
 
 ### KIL-B22 A command that finished leaves a row whether or not its call asked for reuse
 
-WHEN a command finishes ([CHK-B12](check-contract-and-command-runs.spec.md)) in a gate's check, in the check preview, at the base, as a script's command or in a run alone THE engine SHALL append one row of the command's reuse key, `at_base` and run to the thread's `command_runs.jsonl` before the call that ran it returns, whether or not the call asked for reuse.
+WHEN a command finishes ([CHK-B12](check-contract-and-command-runs.spec.md)) in a gate's check, in the check preview, at the base, as a script's command or in a run alone THE engine SHALL append one row of the command's reuse key (empty when the call asked for none), `at_base` and run to the thread's `command_runs.jsonl` before the call that ran it returns, whether or not the call asked for reuse.
 
 - GIVEN a command that runs for 1 s under a limit of 100 s and is asked for in a gate's check with `reuse=False` WHEN the call returns THEN `command_runs.jsonl` holds one row of it whose run has `outcome` `finished` and a `duration_s` of at least 1
 - GIVEN a script unit's command, the same command at the base and the same command in a preview, each finishing, WHEN the calls return THEN each has left one row, the one at the base with `at_base` true
