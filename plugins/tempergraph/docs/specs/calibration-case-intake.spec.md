@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How a case from a real run becomes a calibration case with no hand copying and with no text of the project in a workflow package. A person names one judged attempt of a thread, and the engine builds a **draft** of what the gate's judge was given at that attempt: a folder in the shape of a case folder ([JCL-B9](judge-calibration.spec.md)) under the state root. The person, or an agent they ask, writes the case again in words of their own and offers it to one verb, which adds it to the package only while no line of the thread's own text stands in it. A case also declares the reference each judged blocker depends on, which its `out_of_reach` variant needs. A draft holds real text, so it is local evidence ([SEC-B9](security.spec.md)) and lies under the state root only. The **local evidence of a thread** is its request and inputs, the account and the produced values and artifacts of each step attempt, each answer and feedback text a person gave it and each review read for it ([FBK-B15](feedback-and-judge-reliability.spec.md)). A line **stands in** a text when it equals a line of that text once both are trimmed of white space at both ends. No verb here calls a model, writes a label or a score, or moves a case to `tune`. People who calibrate a judge depend on it.
+How a case from a real run becomes a calibration case with no hand copying and with none of the thread's own text in a workflow package. A person names one judged attempt of a thread, and the engine builds a **draft** of what the gate's judge was given at that attempt: a folder in the shape of a case folder ([JCL-B9](judge-calibration.spec.md)) under the state root. The person, or an agent they ask, writes the case again in words of their own and offers it to one verb, which adds it to the package only while no line of the thread's own text stands in it. A case also declares the reference each judged blocker depends on, which its `out_of_reach` variant needs. A draft holds real text, so it is local evidence ([SEC-B9](security.spec.md)) and lies under the state root only. The **local evidence of a thread** is its request and inputs, the account and the produced values and artifacts of each step attempt, each answer and feedback text a person gave it and each review read for it ([FBK-B15](feedback-and-judge-reliability.spec.md)). A line **stands in** a text when it equals a line of that text once both are trimmed of white space at both ends. No verb here calls a model, writes a label or a score, or moves a case to `tune`. People who calibrate a judge depend on it.
 
 ## Depends on
 
@@ -69,11 +69,11 @@ WHEN `evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder> [--j
 
 ### CCI-B7 A fixture that holds a line of the thread's text is refused
 
-WHEN `evals add` is offered a fixture file with a line that stands in the thread's local evidence, or, in a file under `workspace/`, in a file of the thread's workspace at the commit the judge graded, THE engine SHALL exit 2 and write nothing, in the package or under the state root.
+WHEN `evals add` is offered a fixture file with a line that stands in the thread's local evidence THE engine SHALL exit 2 and write nothing, in the package or under the state root.
 
 - GIVEN a fixture whose `account.md` holds a line of a step's account WHEN it is added THEN the verb exits 2 and writes nothing
 - GIVEN a fixture whose `request.md` holds a line of a review read for the thread ([FBK-B15](feedback-and-judge-reliability.spec.md)) WHEN it is added THEN the verb exits 2 and writes nothing
-- GIVEN a fixture whose `workspace/` file holds a line of a file of the thread's workspace WHEN it is added THEN the verb exits 2 and writes nothing
+- GIVEN a fixture whose `workspace/` files are the files of the commit the judge graded and whose files hold no line of the thread's local evidence WHEN it is added THEN the case is added with those files
 
 ### CCI-B8 A refusal names places and never text
 
@@ -84,11 +84,10 @@ WHEN `evals add` refuses a fixture THE engine SHALL name each file that holds a 
 
 ### CCI-B9 Lines that identify nothing are not compared
 
-WHEN `evals add` compares lines THE engine SHALL compare a line only when, trimmed of white space at both ends, it holds at least 20 characters and at least one letter or digit, and, for a line of a workspace file, only when it stands in fewer than three files of the thread's workspace.
+WHEN `evals add` compares lines THE engine SHALL compare a line only when, trimmed of white space at both ends, it holds at least 20 characters and at least one letter or digit.
 
 - GIVEN two fixture lines that each stand in the request, one of 19 characters and one of 20 WHEN lines are compared THEN only the line of 20 characters is refused
-- GIVEN a fixture line of 30 characters of punctuation that stands in a file of the thread's workspace WHEN lines are compared THEN it is not refused
-- GIVEN two `workspace/` lines, one that stands in three files of the thread's workspace and one that stands in two WHEN lines are compared THEN only the second is refused
+- GIVEN a fixture line of 30 characters of punctuation that stands in the request WHEN lines are compared THEN it is not refused
 
 ### CCI-B10 A case declares the reference a blocker depends on
 
@@ -126,7 +125,7 @@ WHEN `evals add` or `evals reach` ends THE engine SHALL have left the state, spl
 - CCI-AC4 (CCI-B5): A blocker whose text backticks one reference key gives a reach entry in the draft, and a blocker whose text backticks none or two gives none
 - CCI-AC5 (CCI-B6): A rewrite with no line of the thread's text is added as a `harvested`, `candidate` and `holdout` case with no label, the draft's origin ids and the draft's reach for each key its references hold, and the draft's own fixture offered unchanged is refused with the package unchanged
 - CCI-AC6 (CCI-B7, CCI-B8): A fixture thread whose request, account and feedback each carry a canary refuses a fixture that holds each canary line with exit 2, names the file and the line number and prints no line, and after a clean rewrite is added the canary is in no file of the package and in no output of the verb, before and after
-- CCI-AC7 (CCI-B7): A fixture file under `workspace/` that holds a line of a file of the thread's workspace is refused with exit 2 and nothing is written
-- CCI-AC8 (CCI-B9): A request line of 19 characters is accepted and the same line of 20 characters is refused, a line of punctuation only is accepted, and a workspace line that stands in three files is accepted where one that stands in two files is refused
+- CCI-AC7 (CCI-B7): A fixture whose `workspace/` files are the files of the commit the judge graded, and whose files hold no line of the thread's local evidence, is added as a case that holds those files
+- CCI-AC8 (CCI-B9): A request line of 19 characters is accepted and the same line of 20 characters is refused, and a line of punctuation only is accepted
 - CCI-AC9 (CCI-B10, CCI-B11): A reach declared for a judged blocker and a key of the case's references makes the `out_of_reach` variant of the case build ([JCL-B19](judge-calibration.spec.md)) with the same digest on two builds, and an id that is no judged blocker and a key that the references lack are each refused with exit 2 and the case unchanged
 - CCI-AC10 (CCI-B12, CCI-B13): A fixture gate with one reviewed case and one new case, after `evals add` and `evals reach`, holds the reviewed case's state, split, labels and reviewers byte-equal to what they were, no stale label, no `tune` case and no new score, and `evals add` naming a case id that the package holds exits 2 and leaves that case as it was

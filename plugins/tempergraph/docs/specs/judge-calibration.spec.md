@@ -147,16 +147,18 @@ WHEN the bar runs for a gate whose latest score holds no `out_of_reach` finding 
 
 ### JCL-B21 The cases still needed name the cases without a reach
 
-WHEN the rule `variant out_of_reach scored` fails for a gate whose judge declares a reference THE engine SHALL list under the cases still needed each reviewed holdout case that carries no reach naming a judged blocker and a key of its own references.
+WHEN `evals bar` runs for a gate whose judge declares a reference and that is `unscored` or whose latest score holds no `out_of_reach` finding THE engine SHALL list under the cases still needed each reviewed holdout case that carries no reach naming a judged blocker and a key of its own references.
 
-- GIVEN two reviewed holdout cases and a reach on one WHEN `evals bar` runs THEN the cases still needed name the other
-- GIVEN a case whose reach names a key that its references lack WHEN `evals bar` runs THEN the case is named
+- GIVEN an `unscored` gate with two reviewed holdout cases and a reach on one WHEN `evals bar` runs THEN the cases still needed name the other
+- GIVEN a case whose reach names a key that its references lack WHEN `evals bar` runs for a gate whose latest score holds no `out_of_reach` finding THEN the case is named
+- GIVEN a gate whose latest score holds an `out_of_reach` finding WHEN `evals bar` runs THEN no case is named for lacking a reach
 
 ### JCL-B22 A gate that declares no reference is told so
 
-WHEN the rule `variant out_of_reach scored` fails for a gate whose judge declares no reference THE engine SHALL say under the cases still needed that the gate declares no reference for the variant to remove.
+WHEN `evals bar` runs for a gate whose judge declares no reference and that is `unscored` or whose latest score holds no `out_of_reach` finding THE engine SHALL say under the cases still needed that the gate declares no reference for the variant to remove.
 
 - GIVEN a scored gate whose judge declares no reference WHEN `evals bar` runs THEN the cases still needed say that the gate declares none
+- GIVEN an `unscored` gate whose judge declares no reference WHEN `evals bar` runs THEN the cases still needed say that the gate declares none
 
 ## Acceptance criteria
 
@@ -171,6 +173,8 @@ WHEN the rule `variant out_of_reach scored` fails for a gate whose judge declare
 - JCL-AC9 (JCL-B5, JCL-B6, JCL-B9, JCL-B10, JCL-B12): Fixtures cover a persuasion flip, an out-of-reach `MET`, an invalid case, each finding class and a stale label
 - JCL-AC10 (JCL-B19): The `out_of_reach` variant of a fixture case with a reach is built without the reference the reach names and with the same digest on two builds, and none is built for a case with no reach or with a reach that names a key its references lack
 - JCL-AC11 (JCL-B20, JCL-B21, JCL-B22): A fixture gate none of whose reviewed holdout cases carries a reach is `below_bar` with the failing rule `variant out_of_reach scored` and `evals bar` names its cases without a reach, a fixture gate whose judge declares no reference is `below_bar` and `evals bar` says that it declares none, and once a reach is declared and the gate is scored again the rule is not listed
+- JCL-AC12 (JCL-B21): `evals bar` for a fixture gate with reviewed holdout cases and no score names each case that carries no reach naming a judged blocker and a key of its own references and no other case, and names none of them once a reach is declared for a labelled blocker of a holdout case and the gate is scored again with the default variants
+- JCL-AC13 (JCL-B22): `evals bar` for a fixture gate with no score whose judge declares no reference says that the gate declares none
 
 ## Open questions
 
