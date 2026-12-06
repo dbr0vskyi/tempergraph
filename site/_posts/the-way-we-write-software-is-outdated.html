@@ -1,0 +1,32 @@
+<!--
+title: The way we write software is outdated
+date: 2025-11-05
+tags: engineering, ai, vibe-coding
+summary: Vibe-coding won't replace the way we build software, but AI has already changed it. Prompts and agents are becoming part of the lifecycle, and engineering skill matters more than ever.
+author: yevhenii
+-->
+<p>The way you're writing software is outdated, and so are you. No, vibe-coding won't replace it. But saying "AI is a waste of time" is just cutting yourself off from learning how to use it right. This is why you need to adapt, and what adapting the right way looks like.</p>
+<p class="note">First posted on Threads, <a href="https://www.threads.com/@dbr0vskyi.lives/post/DQsDBd_grd2">5 November 2025</a>.</p>
+
+<h2>The workflow already changed</h2>
+<p>The way we write software has already changed. Remember the good old days? Not punch cards, assembler, or BASIC. Ten years ago: just text editors, manual configs, and endless searches for best practices. IDEs and CLIs helped, but the workflow stayed the same. Each tool made a step faster. None of them changed what the steps were.</p>
+<p>Now it's different. We're automating once time-consuming tasks: exploring codebases, generating implementation plans, writing complex E2E tests, creating documentation, and more. The goal might eventually be to replace us, by an AGI that could replace others too. But for now, it's about freeing us for high-level, challenging work.</p>
+
+<h2>Prompts and agents are artifacts</h2>
+<p>Prompts and agents are becoming part of our SDLC and core artifacts. Before starting a project, you'll plan which system prompts, roles, and AI tools to use. It's the new infrastructure. You'll document architecture and business logic for spec-driven development, to be used as context. This is the new normal.</p>
+<p>A system prompt or an architecture note an agent reads shapes every change that comes after it, so it gets planned and kept current like code.</p>
+
+<h2>Delegation, not vibe-coding</h2>
+<p>AI-assisted engineering isn't vibe-coding. Vibe-coding is "Do it for me, I don't care (know) how." AI-assisted engineering is careful delegation, like mentoring a junior: explain the task, provide context, and verify the outcome.</p>
+<p>Take a small task: adding retries to a client that calls a payment service. Vibe-coded, the request is "add retries", and the diff goes in because the tests are green. Delegated, the request says which errors are safe to retry and which are not, points the agent at the existing client and its tests, and the engineer reads the change until they can explain why a retried call cannot charge a customer twice. Same tool, same model. The difference is the engineer.</p>
+<p>When I work on tasks where I lack skills, I slow down. Why? Because I need to understand the AI's solution and challenge it. No understanding = no commits. This is why engineering skills are more critical than ever.</p>
+<p>Imagine a junior developer without supervision. That's what happens when you rely on AI without the skills to guide it. The future isn't about replacing (all) engineers. It's about making them better at delegation and problem-solving.</p>
+
+<h2>Managers got there first</h2>
+<p>I've noticed something interesting: managers adopt AI and vibe-coding faster than developers. Why? They know how to delegate and understand the cost of not automating routine tasks. Developers need to catch up, or risk being left behind.</p>
+<p>The skill that matters here is delegation itself: deciding what to hand off, saying what done looks like, and checking what comes back. That is the gap to close.</p>
+
+<h2>Adapt or resist</h2>
+<p>This is the last wake-up call for anyone who missed the previous ones. The future is here, whether you like it or not. It won't solve all your problems, but it will change them. The question is: will you adapt or resist?</p>
+<p>I believe tough times are ahead for the job market, but I'm inspired by what's happening. The problems we'll solve will be different, and more interesting.</p>
+<p>One of those problems is bigger than writing code with an agent: building the pipeline that writes it, reliably. That is the next post, <a href="{root}blog/constraints-and-feedback-loops/index.html">Constraints and closed feedback loops</a>.</p>
