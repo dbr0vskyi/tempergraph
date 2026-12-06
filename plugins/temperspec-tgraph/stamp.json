@@ -2,8 +2,8 @@
   "schema_version": 1,
   "engine_version": "0.11.0",
   "workflow_api": 1,
-  "workflow_version": "0.8.0+d58321fc0f17",
-  "docs_digest": "3498c5e78e73bf7fb3ce00bc6e07f83de9747cd6752038df3c0efb79c05383fe",
+  "workflow_version": "0.8.0+a9929912b8e6",
+  "docs_digest": "11597ca0ff873e205954c4c3b092c8594b5d0f196dfa76ca0030ea9e1e790a65",
   "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
   "entries_applied": [
     {
@@ -121,6 +121,8 @@
     "outcome-uncovered|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|code|ts-code-aligned|outcome.json",
     "outcome-unverified-blocker|code|ts-code-change|outcome.json",
+    "outcome-unverified-blocker|code|ts-code-entry|outcome.json",
+    "outcome-unverified-blocker|code|ts-code-realpath|outcome.json",
     "outcome-unverified-blocker|code|ts-code-related|outcome.json",
     "outcome-unverified-blocker|code|ts-code-tests|outcome.json",
     "outcome-unverified-blocker|discovery_short|ts-dsh-answers|outcome.json",
@@ -157,10 +159,10 @@
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 35,
+  "outcome_revision": 36,
   "baseline": {
     "error": 0,
-    "warning": 49
+    "warning": 53
   },
-  "stamped_at": "2026-12-05T06:56:55.599Z"
+  "stamped_at": "2026-12-06T03:12:58.574Z"
 }
