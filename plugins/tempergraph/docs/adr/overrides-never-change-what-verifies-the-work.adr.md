@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | proposed |
+| Status | accepted |
 | Date | 2026-11-20 |
 | Authors | Claude (design session for the owner) |
 | Supersedes | — |
