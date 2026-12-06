@@ -2,7 +2,7 @@
 
 ## Task
 
-`batch-queue/tasks/j1a-case-from-a-judged-visit.md` (issue #446, slice 1 of `j1`): build a calibration case from a judged visit of a finished thread with no hand copying, let text of the project enter a package only as a neutral rewrite, and let a case declare what each judged blocker reaches so the required `out_of_reach` variant can be built. Engine work, generic, proven with engine fixture workflows.
+`batch-queue/tasks/j1a-case-from-a-judged-visit.md` (issue #446, slice 1 of `j1`): build a calibration case from a judged visit of a finished thread with no hand copying, let text of the project enter a package only as a neutral rewrite, and let a case declare what each judged blocker reaches so the required `out_of_reach` variant can be built. Engine work, generic, proven with engine fixture workflows. This run came back to triage: the outcome found criterion 4 achieved only in part (see U8 and G8).
 
 ## Acceptance criteria
 
@@ -14,25 +14,26 @@
 
 ## Intent
 
-- Goal: a person calibrating a gate's judge gets real cases from real runs through verbs, not by assembling fixtures by hand, without project text entering a workflow package, and every gate can reach the `out_of_reach` variant the bar requires.
-- In scope: a verb that rebuilds a judge's input for one visit under the state root; trip backs as harvest candidates; one verb that adds a rewritten case to a package with a verbatim-text refusal; a verb that declares a blocker's reference (reach); specs, evals skill and tests for these; engine-generic, fixture workflows only.
+- Goal: a person calibrating a gate's judge gets real cases from real runs through verbs, not by assembling fixtures by hand, without project text entering a workflow package, and every gate can reach the `out_of_reach` variant the bar requires, with `evals bar` saying which cases still lack a declaration.
+- In scope: a verb that rebuilds a judge's input for one visit under the state root; trip backs as harvest candidates; one verb that adds a rewritten case to a package with a verbatim-text refusal; a verb that declares a blocker's reference (reach); `evals bar` naming the cases that lack a reach; specs, evals skill and tests for these; engine-generic, fixture workflows only.
 - Out of scope: proposed labels and bulk confirmation (`j1b`, #447); defects no criterion covers (`j1c`, #448); writing the rewrite with a model; workflow cases from merged changes (#182); labelling example workflows (#34); the bar's numbers; any case, label or score of a workflow package; version numbers, stamps and change-note ids (assigned at merge).
 - Assumptions:
-  - A1: the commit a judge graded is recoverable from the run log (session start commit and unit commit). If wrong: criterion 1 cannot build for some visits and the verb must say so; a run-log field may have to be added, widening the change.
+  - A1: the commit a judge graded is recoverable from the run log (session start commit and unit commit). If wrong: criterion 1 cannot build for some visits and the verb must say so (CCI-B4 does); a run-log field may have to be added, widening the change.
   - A2: the line comparison of criterion 3 is a floor against verbatim copies after trimming, with a minimum line length, not a proof of neutrality. If wrong: the refusal rule is stated differently and the spec text changes.
-  - A3: the `reach` declaration lives in `case.json` outside the fixture digest, as the task's proposed design says. If wrong: declaring it would make a case stale, contradicting criterion 4.
+  - A3: the `reach` declaration lives in `case.json` outside the fixture digest. If wrong: declaring it would make a case stale, contradicting criterion 4.
   - A4: the task's "Proposed design" is not binding; verb names are discovery's to choose. If wrong: a name the task fixes is changed late, and specs, skill text and tests are renamed.
-  - A5: the decision record `judge-robustness-by-metamorphic-variants` (header status `proposed`) is read as standing; no criterion contradicts it. If wrong: a conflict decision would be needed.
+  - A5: the decision record `judge-robustness-by-metamorphic-variants` is read as standing; no criterion contradicts it. If wrong: a conflict decision would be needed.
+  - A6: "without one `evals bar` names the cases that lack it" holds whenever a gate has reviewed holdout cases, scored or not, because the criterion states no condition. If wrong: the weaker reading (only once the rule `variant out_of_reach scored` fails, JCL-B21 today) is enough and G8 closes with no change.
 
 ## Existing documents
 
-- `plugins/tempergraph/docs/specs/judge-calibration.spec.md`: JCL-B9 lists a case's fields (no `reach`, no origin); JCL-B11/B4 and JCL-AC4 the holdout and tune rule; JCL-B12 stale; JCL-B13 variants including `out_of_reach`; JCL-B16 requires `out_of_reach`; JCL-B18 `evals bar` and `evals label`
-- `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md`: LIF-B14 harvest from label disagreements (no request text, state root only), LIF-B17 escapes, LIF-AC5, LIF-AC12; says nothing of trip backs, visit rebuilds or adding a rewritten case
-- `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md`: FBK-B9, B11, B15 label kinds, figures count person or fact labels only, review text local
-- `plugins/tempergraph/docs/specs/security.spec.md`: SEC-B9 request, feedback and step output stay in local evidence
-- `plugins/tempergraph/docs/specs/eval-suites.spec.md`, `engine-cli.spec.md` (CLI-B14, verbs owned by other specs), `engine-workflow-boundary.spec.md`
+- `plugins/tempergraph/docs/specs/calibration-case-intake.spec.md`: CCI-B1 to CCI-B13 and CCI-AC1 to CCI-AC10 state the draft, the refusals, the rewrite check, the reach verb and the byte-equal reviewed case (criteria 1, 3, 4 and 5)
+- `plugins/tempergraph/docs/specs/judge-calibration.spec.md`: JCL-B9 fields, JCL-B11/B4 holdout and tune, JCL-B12 stale, JCL-B13 variants, JCL-B16 requires `out_of_reach`, JCL-B18 `evals bar`, JCL-B19 the variant from a reach, JCL-B20 the rule `variant out_of_reach scored`, JCL-B21 the cases still needed name cases without a reach (only once that rule fails), JCL-B22 a gate that declares no reference, JCL-AC10 and JCL-AC11
+- `plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md`: LIF-B14 label-disagreement harvest, LIF-B17 escapes, LIF-B23 a trip back is a harvest candidate, LIF-AC17
+- `plugins/tempergraph/docs/specs/run-options.spec.md`: ROP-B20 the verbs' options, ROP-AC18
+- `plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md` (FBK-B9, B11, B15) and `security.spec.md` (SEC-B9): constraints that stay
 - `plugins/tempergraph/docs/adr/judge-robustness-by-metamorphic-variants.adr.md`, `judges-accepted-on-labelled-error-rates`, `calibration-cases-split-tune-and-holdout`, `the-engine-names-no-workflow`
-- Code read: `improve/calibration.py` (`Case.reach` line 174, `variant` line 348, bar rule text line 776) builds `out_of_reach` only from `reach`; `improve/harvest.py` (`harvest`, `_escape_candidates`)
+- Code read: `improve/calibration.py` `needed` (line 1021) adds the cases that lack a reach only under `any(f.startswith("variant out_of_reach scored") for f in st.failing)` (line 1026); that rule exists only after a score. The code report records this as an open finding.
 
 No spec is marked `Kind: architecture`, so there is no `Architectural behaviours` section.
 
@@ -42,19 +43,21 @@ No spec is marked `Kind: architecture`, so there is no `Architectural behaviours
 - U2 existing behaviour: a gate none of whose judged blockers depends on a reference can never build `out_of_reach`, yet JCL-B16 requires the variant. Shapes whether the bar changes or such a gate is exempt; lowering the bar needs the owner. Route: owner
 - U3 data: where the fixture built from a visit lies (part of the harvest candidate or beside it) and what it holds beyond what LIF-B14 lists. Shapes LIF-B14 wording and criterion 1. Route: docs
 - U4 existing behaviour: are the graded commit, session start commit and unit commit recorded in the run log for every judged visit, and what does the verb do where they are not? Shapes criterion 1's failure behaviour. Route: code
-- U5 existing behaviour: how a trip back is read from gate records (PROCEED of unit A, later BACK whose target is A or before), and what the "kind" of the later gate's record is. Shapes the candidate's fields. Route: code
+- U5 existing behaviour: how a trip back is read from gate records (PROCEED of unit A, later BACK whose target is A or before; the gate record carries a null attempt), and what the "kind" of the later gate's record is. Shapes the candidate's fields. Route: code
 - U6 limits: the minimum line length and trim rule of the verbatim comparison; criterion 3 gives none, so two readers would measure "a line of the request" differently. Shapes the refusal rule the spec must state with a number. Route: docs
 - U7 names: the names of the verbs (visit rebuild, add case, reach declaration) and their options. Detail of the CLI surface. Route: plan
+- U8 existing behaviour: criterion 4 says that "without one `evals bar` names the cases that lack it under the cases still needed", with no condition on a score. Two readers measure it differently: JCL-B21 and `needed` list the cases only once a score exists and the rule `variant out_of_reach scored` fails, so a gate with reviewed cases and no score gets "write reviewed cases and run `evals score`" and no list. Shapes JCL-B21's condition and the code of `needed`. Route: docs
 
 ## Gaps
 
-- G1 spec gap: rebuilding the input of a judge at one judged visit under the state root. Owner: `lifecycle-and-evals.spec.md` (harvest and evals verbs). Searched `docs/specs/` for "visit", "rebuild", "draft", "graded": nothing for this verb. Findable
-- G2 spec update: a trip back as a harvest candidate with suggested statuses only for named criteria. Owner: `lifecycle-and-evals.spec.md`; LIF-B14 covers only label disagreements. Findable
-- G3 spec gap: adding a rewritten case to a package through one verb with a refusal on verbatim project text, and the `harvested` provenance with ids-only origin. Owner: `judge-calibration.spec.md` (case set); searched "rewrite", "neutral", "verbatim", "canary" in specs: only score-record canary JCL-AC6. Findable
-- G4 spec update: the `reach` field and its declaration verb; JCL-B9's field list names no `reach` or origin. Owner: `judge-calibration.spec.md`. Findable
-- G5 existing behaviour: `evals bar` already fails "variant out_of_reach scored" for a case without `reach` (`improve/calibration.py` lines 365-373, 776), stated in no spec. Owner: `judge-calibration.spec.md`. Findable
-- G6 spec update: the new verbs never set `tune`, change a reviewer or write a score, and a reach declaration makes no label stale. Owner: `judge-calibration.spec.md`; JCL-B11 and JCL-B12 cover the rules for other paths only. Findable
-- G7 spec update: the verbs in the CLI surface. Owner: `engine-cli.spec.md` (CLI-B14 points to the owning specs) and `lifecycle-and-evals.spec.md`. Findable
+- G1 spec gap: rebuilding the input of a judge at one judged visit under the state root. Owner: `calibration-case-intake.spec.md`. Covered by CCI-B1 and CCI-AC1
+- G2 spec update: a trip back as a harvest candidate with suggested statuses only for named criteria. Owner: `lifecycle-and-evals.spec.md`. Covered by LIF-B23 and LIF-AC17
+- G3 spec gap: adding a rewritten case to a package through one verb with a refusal on verbatim project text and a `harvested` provenance with ids-only origin. Owner: `calibration-case-intake.spec.md`. Covered by CCI-B6 and CCI-AC5
+- G4 spec update: the `reach` field and its declaration verb. Owner: `calibration-case-intake.spec.md`. Covered by CCI-B10 and CCI-AC9
+- G5 existing behaviour: the `out_of_reach` variant built only from `reach`, and the failing rule `variant out_of_reach scored` for a case without one. Owner: `judge-calibration.spec.md`. Covered by JCL-B20 and JCL-AC11
+- G6 spec update: the new verbs never set `tune`, change a reviewer or write a score, and a reach declaration makes no label stale. Owner: `calibration-case-intake.spec.md`. Covered by CCI-B13 and CCI-AC10
+- G7 spec update: the verbs in the CLI surface. Owner: `run-options.spec.md`. Covered by ROP-B20 and ROP-AC18
+- G8 spec update: `evals bar` names the cases that lack a reach before any score. Owner: `judge-calibration.spec.md`; JCL-B21 states the listing only for a gate where the rule `variant out_of_reach scored` already fails, which needs a score, so it states criterion 4 only in part; searched `docs/specs/` for "lack a reach", "without a reach", "cases still needed": JCL-B21, JCL-B22, JCL-AC11 only. Findable
 
 ## Owner decisions
 
