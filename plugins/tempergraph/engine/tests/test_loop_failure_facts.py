@@ -269,7 +269,7 @@ def test_lff_ac11_the_failing_record_is_kept_when_60_others_follow(tmp_path: Pat
     assert "attempt=61" in lines[-1]  # the latest others fill the rest, in order
     for text in _reports(rec, tmp_path=tmp_path):
         assert "failed=c-first" in text and "22" in text and "records left out" in text
-        assert "earlier" not in text  # the records left out are not all earlier ones (row 3.8 writes the line)
+        assert "22 records left out, earliest first." in text  # the note names the end of the cut (LFF-B13)
 
 
 def test_lff_ac11_50_failed_checks_leave_the_latest_40() -> None:  # LFF-AC11, ISS-AC10, AC 3
@@ -286,11 +286,38 @@ def test_lff_ac11_a_cause_no_record_made_keeps_the_last_40(tmp_path: Path) -> No
     assert len(lines) == 40 and left == 20 and "attempt=59" in lines[-1]
     assert not any("c-old" in ln for ln in lines)
     for text in _reports(rec, cause="retry_burst", tmp_path=tmp_path):
-        assert "20" in text and "records left out" in text and "earlier" not in text
+        assert "20 records left out, earliest first." in text
 
 
 def _others(first: int, n: int = 60) -> list[dict[str, Any]]:
     return [_rec(k, "attempt_start", attempt=k) for k in range(first, first + n)]
+
+
+def test_lff_ac13_the_blocking_judgement_line_stays_after_200_records_and_the_cut_is_said(
+        tmp_path: Path) -> None:  # LFF-AC13, ISS-AC10, AC 5
+    before = [_rec(k, "attempt_start", attempt=k) for k in range(1, 201)]
+    blocking = _rec(201, "judgement", blockers=["c1"], attempt=7, item="i3", visit=2,
+                    statuses=[{"n": 1, "id": "c1", "status": "UNMET"}])
+    gate = _rec(202, "gate", reason="needs_owner")
+    rec = [_START, *before, blocking, gate, *_others(203)]
+    lines, left = _lines(rec, cause="judge_blocked:c1")
+    assert len(lines) == 40 and left == 223  # 263 matching records, 40 kept
+    (jl,) = [ln for ln in lines if " judgement " in f" {ln} "]
+    for part in ("statuses=c1:UNMET", "attempt=7", "item=i3", "visit=2", "blockers=c1"):
+        assert part in jl, part
+    for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
+        assert "attempt=7" in text and "item=i3" in text and "visit=2" in text and "c1:UNMET" in text
+        assert "223 records left out, earliest first." in text
+        assert len([ln for ln in text.splitlines() if ln.startswith("2026-11-25T04:")]) == 40
+
+
+def test_lff_ac13_the_latest_blocking_judgement_stays_among_more_than_40() -> None:  # LFF-AC13, ISS-AC10, AC 5
+    rec = [_START] + [_rec(n, "judgement", blockers=["c1"], attempt=n,
+                           statuses=[{"n": 1, "id": "c1", "status": "UNMET"}]) for n in range(1, 51)]
+    rec += _others(51)
+    lines, left = _lines(rec, cause="judge_blocked:c1")
+    assert len(lines) == 40 and left == 71
+    assert any("attempt=50" in ln and " judgement " in f" {ln} " for ln in lines)
 
 
 def test_lff_ac11_the_blocking_judgement_and_its_gate_are_kept_when_60_others_follow(
@@ -501,7 +528,7 @@ def test_ac5_every_lff_criterion_is_carried_by_a_test_here() -> None:  # AC 5
 
     spec = Path(__file__).resolve().parents[2] / "docs" / "specs" / "loop-failure-facts.spec.md"
     ids = set(re.findall(r"^- (LFF-AC\d+) ", spec.read_text(encoding="utf-8"), re.M))
-    assert len(ids) == 12
+    assert len(ids) == 13
     mine = Path(__file__).read_text(encoding="utf-8")
     for i in sorted(ids):
         assert i in mine, i

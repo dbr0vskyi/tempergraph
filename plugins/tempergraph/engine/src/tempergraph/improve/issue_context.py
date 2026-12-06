@@ -267,8 +267,9 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
               findings: Sequence[Mapping[str, Any]] = (), declared: Any = None) -> tuple[list[str], int]:
     """ISS-B10, LFF-B11: the segment's records of the finding's units and its start and exit, one line each, at
     most `LOG_LINES`; returns the lines and how many matching records were left out. Past the limit the records the
-    findings' causes were made from stay first (the latest when they alone exceed it), the latest others fill the
-    rest, and with no such record the last `LOG_LINES` stay. `facts` is accepted for the same call shape as
+    findings' causes were made from stay first (the latest when they alone exceed it, with the latest blocking
+    judgement's line always among them), the latest others fill the rest, and with no such record the last
+    `LOG_LINES` stay; the cut is earliest first. `facts` is accepted for the same call shape as
     `run_facts`; the log lines never show it."""
     want = set(units)
     seg = segment(records, segment_started)
@@ -277,6 +278,7 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
     for f in findings:
         made |= _made_from(f, seg)
     rows: list[tuple[bool, str]] = []
+    blocking: int | None = None
     for n, r in enumerate(seg):
         kind = str(r.get("kind") or "")
         if kind not in RUN_KINDS and _unit_of(r) not in want:
@@ -309,11 +311,18 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
                 parts.append(f"cost_usd={cost}")
             if isinstance(r.get("changed_paths"), list):
                 parts.append(f"changed_paths={len(r['changed_paths'])}")
+        if kind == "judgement" and any(
+                str(f.get("cause") or "").startswith("judge_blocked:")
+                and str(f["cause"]).partition(":")[2] in [str(x) for x in r.get("blockers") or ()]
+                and _unit_of(f) == _unit_of(r) for f in findings):
+            blocking = len(rows)
         rows.append((n in made, " ".join(p for p in parts if p)))
     left = max(0, len(rows) - LOG_LINES)
     if not left:
         return [t for _, t in rows], 0
     first = [i for i, (m, _) in enumerate(rows) if m][-LOG_LINES:]
+    if blocking is not None and blocking not in first:  # the blocking judgement's line stays (LFF-B13)
+        first = [*first[-(LOG_LINES - 1):], blocking]
     keep = set(first)
     for i in range(len(rows) - 1, -1, -1):  # the latest others fill what the cause's records leave
         if len(keep) >= LOG_LINES:

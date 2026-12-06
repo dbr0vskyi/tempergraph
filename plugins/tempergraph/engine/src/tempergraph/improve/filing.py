@@ -477,7 +477,7 @@ def _log_rows(ctx: Mapping[str, Any]) -> list[str]:
     lines = list(ctx.get("log") or [])
     if not lines:
         return ["No run-log records of these units were found when the loop ran."]
-    head = [f"{ctx['log_left_out']} records left out."] if ctx.get("log_left_out") else []
+    head = [f"{ctx['log_left_out']} records left out, earliest first."] if ctx.get("log_left_out") else []
     return [*head, "```text", *lines, "```"]
 
 
