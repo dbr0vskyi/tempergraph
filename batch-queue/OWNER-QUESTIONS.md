@@ -180,6 +180,15 @@ The run of `g2` built "every command takes the turn unless its records show it s
 
 Meanwhile: a (`g2b` is queued at the front of slot 2).
 
+### Q52. What happens after `proceed` past a reading item with no accepted finding? (D48, #391, run `q7`)
+
+After `proceed` past a reading item with no accepted finding, I adjusted the task so the run names the unread subject in its result and a check fails if the writing step does not account for it (D48); a finding the reading gate rejected is withheld or marked, never passed as an ordinary one. The branch of `q7` is not landed as built and is continued as `q7b`.
+
+- a. This (the operator's choice, recommended: keep). Trade-off: a run cannot report success without saying a subject was never read; one more small run (the earlier 18.26 USD counts).
+- b. Land `q7` as built and treat the gap as a follow-up issue. Trade-off: no new run now, but until it is fixed a run can proceed past an unread subject and report success without saying so.
+
+Meanwhile: a (`q7b` is queued).
+
 ### Notes for the owner (no answer needed)
 
 - A new decision record was added by the run of `m2` (#392) and is on `dbr0vskyi/trunk`, to read: `plugins/tempergraph/docs/adr/a-sequential-map-may-send-the-run-back-from-an-item.adr.md` (88 lines; it lifts the refusal of MAP-B11 for maps whose items run one after another, the operator's decision in the table "Taken in standalone mode" of `HANDOVER.md`).
