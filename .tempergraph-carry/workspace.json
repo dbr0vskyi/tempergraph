@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "land/g2b",
-  "base_commit": null,
+  "branch": "tg/temperspec/q7b",
+  "base_commit": "fba761b31730c51e9ada5f9254ee64e76385a57b",
   "root_kind": "sibling"
 }
