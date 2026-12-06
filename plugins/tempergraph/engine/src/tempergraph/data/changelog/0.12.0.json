@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.0",
+  "entries": [
+    {
+      "id": "E0.12.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "aggregate",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new read-only verb that replaces a script kept outside the engine; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [
+        "RSA-AC1",
+        "RSA-AC2",
+        "RSA-AC11",
+        "RSA-AC12",
+        "RSA-AC16",
+        "PRR-AC1",
+        "PRR-AC2",
+        "PRR-AC3",
+        "PRR-AC4",
+        "PRR-AC5",
+        "PRR-AC6",
+        "PRR-AC7",
+        "CLI-AC8"
+      ],
+      "note": "`tempergraph aggregate <source> [--out <file>] [--commit <hex>]` reads published run rows, a rows file or a checkout of the stats branch with its `accumulated/runs.jsonl`, and writes the run statistics aggregate as JSON with a `format` field to the file `--out` names (its folder made) or to standard output. It is deterministic: the same rows in any order give the same bytes, and it reads no run store, network or clock. A row with an unknown schema version or a missing fact, a line that is not a row, an empty or missing source and a commit id that is not hexadecimal are refused with exit 2, each reported by its line and field and never by any text of the row; no file is written and an existing file keeps its bytes. The number of this verb and the id of this entry are working ones the merge may renumber."
+    }
+  ]
+}
