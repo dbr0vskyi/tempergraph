@@ -1,7 +1,6 @@
 """Tests of the verb `aggregate` (spec RSA-B2, RSA-B19, RSA-B20; PRR-B1 to PRR-B14; CLI-B7, CLI-B14, CLI-B15).
 
-The file-level tests are ported from `site/tests/test_run_stats.py` (its file block) to the verb, called
-as `main(["aggregate", ...])`. Each keeps its criterion id in its name or comment; the tests of the task
+The file-level tests call the verb as `main(["aggregate", ...])`. Each keeps its criterion id in its name or comment; the tests of the task
 carry `AC <n>` of ss4.
 """
 

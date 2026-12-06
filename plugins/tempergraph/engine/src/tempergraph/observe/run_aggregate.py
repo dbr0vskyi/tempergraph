@@ -3,8 +3,8 @@
 `build` takes the segments that `published_rows.load` read and gives the aggregate as a
 dict; `render` gives its bytes. Steps, kinds of counter, causes, decisions and versions
 come from the rows only. A run is one machine and thread id, counted under the versions
-of its first segment (RSA-B4, RSA-B5). The figures are the ones the `ss1` script gave
-(RSA-AC16), and no figure of `report --supervision` is computed here (RSA-B20).
+of its first segment (RSA-B4, RSA-B5). The figures are those of the expected
+aggregate kept with the fixture (RSA-AC16), and no figure of `report --supervision` is computed here (RSA-B20).
 """
 
 from __future__ import annotations

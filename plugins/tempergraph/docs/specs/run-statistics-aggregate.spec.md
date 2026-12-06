@@ -79,9 +79,12 @@ WHEN the aggregator builds the window of the last 20 runs THE aggregator SHALL t
 
 ### RSA-B8 The groups of the aggregate
 
-WHEN the aggregator writes the aggregate THE aggregator SHALL write a group for all runs, a group for the last 20 runs, and a group for each engine version and each workflow version that a run's first segment ran on, each stating its number of machines, runs and segments and its period, and the figures of RSA-B10 to RSA-B14.
+WHEN the aggregator writes the aggregate THE aggregator SHALL write a group for all runs, a group for the last 20 runs, and a group for each engine version and each workflow version that a run's first segment ran on, each stating its number of machines, runs and segments and its period, and the figures of RSA-B10 to RSA-B14. Each group also states `counts_only`, true when the group holds fewer runs than `min_runs_for_rate`, a number the file states at its top level (10); `by_last_exit`, its runs counted by the exit code of the last row of each run as `finished` (0), `paused` (3), `stopped` (4), `ended_on_budget_or_failure` (5) and `other`, whole numbers that add up to the group's runs; and the file states `version_order`, the engine versions and the workflow versions that occur, in version order with numbers compared as numbers. These are counts and lists of the rows, not figures of RSA-B10 to RSA-B14, and none is a share.
 
 - GIVEN rows of two machines that hold three runs and five segments WHEN the aggregator runs THEN the group of all runs states 2 machines, 3 runs and 5 segments
+- GIVEN a group of 9 runs and a group of 12 runs WHEN the aggregator runs THEN `counts_only` is true for the first and false for the second
+- GIVEN runs whose last rows ended with exit codes 0, 0, 4 and 7 WHEN the aggregator runs THEN `by_last_exit` holds 2 finished, 1 stopped, 1 other and the others 0
+- GIVEN versions `0.9.0` and `0.10.0` WHEN the aggregator runs THEN `version_order` lists `0.9.0` before `0.10.0`
 - GIVEN runs whose first segments ran on two engine versions WHEN the aggregator runs THEN the aggregate has a group for each of the two and no other group of an engine version
 
 ### RSA-B9 Every figure has its count and its denominator

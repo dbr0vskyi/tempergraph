@@ -1,8 +1,7 @@
 """Tests of the run statistics aggregate (spec RSA-B1 to RSA-B20).
 
-The counting tests are ported from `site/tests/test_run_stats.py` (its counting block)
-and keep their criterion ids in their names or comments. Fixtures are built by
-`fixtures/published_rows.py`; each test that is ported to the engine also carries
+The counting tests keep their criterion ids in their names or comments. Fixtures are built by
+`fixtures/published_rows.py`; each counting test also carries
 `AC 2` of the task ss4.
 """
 
@@ -514,7 +513,7 @@ def test_prr_ac9_ac2_time_zone_of_the_machine_changes_no_byte(
     }
 
 
-# RSA-AC16 (and AC 1, AC 2): the fixture rows give the expected aggregate the script gave for them
+# RSA-AC16 (and AC 1, AC 2): the fixture rows give the expected aggregate kept with them
 def test_rsa_ac16_ac1_ac2_fixture_aggregate_equals_the_expected_file(tmp_path: Path) -> None:
     loaded = load(write_rows(tmp_path / "rows.jsonl", fixture_rows()))
     assert not loaded.problems, loaded.problems
