@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0f1116">
+<meta name="google-site-verification" content="UY0lBXV5cht6aEJZNAkzBvAVTggxC2Ui3lRhqSxA6wo">
+<link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../assets/social-preview.png">
+<link rel="alternate" type="application/rss+xml" title="tempergraph blog" href="https://tempergraph.dev/blog/rss.xml">
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/site.js"></script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="tempergraph">
+<meta property="og:image" content="https://tempergraph.dev/assets/social-preview.png">
+<meta property="og:image:alt" content="The tempergraph logo, a hammer and anvil on a tile striped in steel's temper colours">
+<meta name="twitter:card" content="summary_large_image">
+<title>tempergraph 0.10.0: Loop issues that name a failing thing · tempergraph blog</title>
+<meta name="description" content="The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working. Its issues carry the label machine-filed and begin with a visible line that says the loop filed them, a dry run keeps a draft of each write it would make, and tempergraph why explains a thread&#x27;s pause or end.">
+<link rel="canonical" href="https://tempergraph.dev/blog/release-0-10-0/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="tempergraph 0.10.0: Loop issues that name a failing thing">
+<meta property="og:description" content="The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working. Its issues carry the label machine-filed and begin with a visible line that says the loop filed them, a dry run keeps a draft of each write it would make, and tempergraph why explains a thread&#x27;s pause or end.">
+<meta property="og:url" content="https://tempergraph.dev/blog/release-0-10-0/">
+<meta property="article:published_time" content="2026-12-03">
+<meta name="tg-section" content="blog">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "tempergraph 0.10.0: Loop issues that name a failing thing", "datePublished": "2026-12-03", "url": "https://tempergraph.dev/blog/release-0-10-0/", "image": "https://tempergraph.dev/assets/social-preview.png", "author": {"@type": "Organization", "name": "tempergraph", "url": "https://tempergraph.dev/"}, "publisher": {"@type": "Organization", "name": "tempergraph", "url": "https://tempergraph.dev/"}}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap nav">
+    <a class="brand" href="../../index.html" aria-label="tempergraph home">
+      <img src="../../assets/logo.svg" alt="" width="30" height="30">
+      <span>tempergraph</span>
+    </a>
+    <nav class="nav-links" id="site-nav" aria-label="Site">
+      <a href="../../build-a-workflow/index.html" data-key="build">Build a workflow</a>
+      <a href="../../temperspec/index.html" data-key="temperspec">temperspec</a>
+      <a href="../../stats/index.html" data-key="stats">Statistics</a>
+      <a href="../../docs/index.html" data-key="docs">Docs</a>
+      <a href="../../blog/index.html" data-key="blog" aria-current="page">Blog</a>
+      <a class="gh" href="https://github.com/dbr0vskyi/tempergraph" aria-label="tempergraph on GitHub">
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="cta" href="../../docs/getting-started/index.html">Get started</a>
+    </nav>
+    <button class="menu-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="m-open" d="M4 7h16M4 12h16M4 17h16"/><path class="m-close" d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+    <button class="theme-toggle" type="button" aria-label="Switch theme">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+    </button>
+  </div>
+</header>
+<main id="main">
+<div class="hero page-hero">
+  <div class="wrap narrow">
+    <p class="crumbs"><a href="../../blog/index.html">Blog</a> · Release</p>
+    <h1>tempergraph 0.10.0: Loop issues that name a failing thing</h1>
+    <p class="lede">The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working. Its issues carry the label machine-filed and begin with a visible line that says the loop filed them, a dry run keeps a draft of each write it would make, and tempergraph why explains a thread&#x27;s pause or end.</p>
+    <div class="post-head">
+      <div class="byline"><img class="avatar bot" src="../../assets/logo.svg" alt="" width="40" height="40"><div><span class="by-name"><strong>tempergraph release notes</strong> <span class="tag auto">automated</span></span><span class="by-role">Generated from the engine&#x27;s change notes when a release ships</span></div></div>
+      <p class="post-meta"><time datetime="2026-12-03">3 December 2026</time> · 7 min read</p>
+    </div>
+  </div>
+</div>
+<section>
+  <article class="wrap narrow prose">
+
+<div class="upgrade"><p><strong>Upgrade.</strong> In Claude Code, <code>tempergraph update --check</code> shows these notes first and <code>tempergraph update</code> applies them. The engine alone: <a href="https://pypi.org/project/tempergraph/0.10.0/">tempergraph 0.10.0 on PyPI</a>.</p><pre><code>python -m pip install -U tempergraph</code></pre></div>
+<h2 id="new">New</h2>
+<h3>Why</h3>
+<p><code>why &lt;thread&gt; [--json]</code> prints the stop document of a thread that is not running: its state, exit code and reason, the unit and item it stopped at, a waiting pause's kind, reason, decision words, blockers, refused tool access and open questions, the check and judgement of the unit's newest attempt with the failed criterion ids, the cost and the resume command. The text form has at most 4,000 characters and counts what it leaves out; the JSON form has <code>schema_version</code> 1 (schema <code>stop</code>). The verb writes nothing and starts no process, also for a thread whose runner was lost, for which it names <code>status &lt;thread&gt;</code> as the verb that records it (STD-B1 to STD-B23).</p>
+<p class="for-you"><span>For you</span> Nothing to do.</p>
+<h3>A check preview leaves a command that cannot finish to the gate, and the run setting run.self_check_defer_share</h3>
+<p>A check preview does not start a command it killed earlier in the visit or whose latest record was killed or finished over run.self_check_defer_share (default 0.8) of the seconds it can give; it prints the command as not finished and run by the gate, and the gate starts it. The self_check record holds the counts run, reused, killed and left_to_gate under commands (LTG-B1 to LTG-B7).</p>
+<p class="for-you"><span>For you</span> Nothing to do: a new setting with a default and a new field of the record; no declaration or document changes.</p>
+<h2 id="changed">Changed</h2>
+<h3>A judge launch on claude reads only its working folder and the folders its request names</h3>
+<p>A judge launch on <code>claude</code> sends path-held read rules instead of bare <code>Read</code>, <code>Grep</code> and <code>Glob</code>: its working folder, the gate's workflow package folder and the dependencies found beside it, and the request's read roots. A folder that is the state root, holds it or lies above the working folder is never sent. A path outside them is refused and recorded as one <code>denied</code> event, and the judgement stands. A web view granted to a judge stays allowed by name. The friction judge is launched with no tools (GRD-B10 to GRD-B15).</p>
+<p class="for-you"><span>For you</span> Nothing to do: the launch's allow rules change; no declaration or document of a workflow changes.</p>
+<h3>A dry run of the improvement loop decides each cause as a filing does and keeps a draft of each write</h3>
+<p>With <code>run.loop_dry_run</code> the loop now decides each cause by the reads and rules of a filing: the open loop issue, a mute, the open target of a closed duplicate, a pre-bind and the day's bound of comments. A cause that an open issue holds leaves <code>would_comment</code> records with the issue's number in place of <code>would_file</code>, a comment over the day's bound leaves <code>comment_capped</code>, and an unreadable binding leaves <code>binding_unreadable</code>. Each would-be write has one draft in the thread's run folder, <code>loop/drafts/&lt;ticket&gt;-&lt;k&gt;.json</code> (mode 0600), that holds what a filing sends, byte for byte: <code>op</code>, <code>repo</code>, <code>title</code>, <code>labels</code> and <code>body</code> for an issue, <code>op</code>, <code>repo</code>, <code>number</code> and <code>body</code> for a comment. Each record names its draft in <code>draft</code>, or holds <code>draft_failed</code> <code>true</code> when it could not be written. A dry run writes nothing to a code host, keeps no binding and leaves the outbox as it is (LFS-B8 to LFS-B14).</p>
+<p class="for-you"><span>For you</span> Nothing to do: records and files of the loop's dry run; a reader of <code>would_file</code> records sees <code>would_comment</code> for a cause that an open issue holds, and no setting, verb or declaration changes.</p>
+<h3>The improvement loop no longer comments on an issue it did not open because of a word match</h3>
+<p>An open issue the loop did not open that names a cause only by a whole token of its cause code or criterion id is no longer pre-bound. The loop opens its own issue for the cause (a dry run leaves <code>would_file</code> records) and lists that issue under <code>## Possibly related</code> as <code>#&lt;n&gt;</code>, with no word of its text, and writes nothing on it. A pre-bind now needs the line <code>tempergraph:bind=&lt;workflow&gt;/&lt;cause code&gt;</code> in the issue; <code>prebound</code> and <code>would_bind</code> records hold only the rule <code>line</code>. A comment on the loop's own open issue and on the open target of a duplicate close are unchanged (PBD-B4, PBD-B5, PBD-B7, PBD-B9).</p>
+<p class="for-you"><span>For you</span> Nothing to do: records of the loop; a <code>prebound</code> or <code>would_bind</code> record now always holds the rule <code>line</code>, and no setting, verb or declaration changes.</p>
+<h3>The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working</h3>
+<p>A friction finding now files, as an issue or as a "seen again" comment, only when it names a unit and a failing thing: a criterion id (<code>judge_blocked:&lt;criterion id&gt;</code>), a refusal class, a tool name, a capability, or the ids it holds in <code>failed</code> or <code>criteria</code>. One that does not is recorded <code>no_failing_thing</code>. <code>check_fail:&lt;unit&gt;</code>, <code>retries_spent</code> and the findings of an answered pause hold <code>failed</code>, the criterion ids that the run's check records, last judgement or answered facts name, at most 20, ids only. A cause that records the system working has class <code>designed</code> and is recorded <code>designed</code>: a trip back, a judge block that its gate answered by sending the run back or by pausing for its spent loop budget, a spent loop budget, and a <code>proceed</code> over a failure the check marked environmental. A finding recorded with a reason writes no issue, no comment, no outbox entry and, in a dry run, no <code>would_file</code>, <code>would_comment</code> or <code>would_bind</code> record and no draft; it stays in the thread's findings and the local backlog. The <code>loop_summary</code> record counts the findings held back by reason in <code>held_back</code> (FFD-B17 to FFD-B20, FRC-B19, FRC-B20, SIL-B54).</p>
+<p class="for-you"><span>For you</span> Nothing to do: decisions and records of the loop; findings of <code>trip_back</code>, <code>loop_budget_spent</code> and <code>answer_overrode:environment</code> now have class <code>designed</code>, some findings hold <code>failed</code>, a <code>loop_summary</code> holds <code>held_back</code>, and no setting, verb or declaration changes.</p>
+<h3>The artifact review runs for a run that delivered commits by a pushed branch or by commits on its branch, not only by a recorded pull request</h3>
+<p>The artifact review took the end of a run's branch only from the commit of a recorded pull request, so a run that delivered by pushing its branch, or by commits on its branch alone, was skipped with the reason <code>no_commit</code>. The end is now the commit the run recorded and, when it recorded none, the commit the branch of the run's workspace record names when the review starts, read from the repository's own refs with no fetch. A commit counts as known only when it is named and the repository can read it. A <code>no_commit</code> record names the unknown commits in <code>unknown</code> (<code>base</code>, <code>end</code>), and <code>improve review show</code> prints them. A branch with no commit beyond its base is <code>no_change</code>. The read of a pull request's later reviews still needs a recorded pull request (ALN-B1, ALN-B2, ALN-B20, ALN-B30 to ALN-B32).</p>
+<p class="for-you"><span>For you</span> Nothing to do: records of the loop; an <code>artifact_review_skipped</code> record with the reason <code>no_commit</code> now holds <code>unknown</code>, and a run that was skipped <code>no_commit</code> before may now start one reviewer session within the review caps; no setting, verb or declaration changes.</p>
+<h3>An issue or a comment of the improvement loop holds no <code>@</code>, begins with a visible line that says the loop filed it and whether anyone confirmed the send, and a new issue carries the label <code>machine-filed</code></h3>
+<p>Every new issue and every comment the loop writes (on its own issue, on a pre-bound issue, on the target of a closed duplicate, a measurement comment and a trial's result comment) begins with <code>Filed by tempergraph's improvement loop, sent with no confirmation.</code>, or <code>... sent after a confirmation.</code> when it is sent by <code>improve outbox send</code>; a comment that starts with the hidden agent marker keeps the marker first and takes the line second. A confirmation is written only into the text that is sent: an entry kept for the daily cap or put back after a refusal keeps its text. No title, body or comment holds <code>@</code>: a value that holds one is left out, and a cause detail that holds one or is not an id is shown as <code>redacted</code> in the title, the summary and the comments, while the fingerprint and the cause key stay those of the cause as it is. A new issue carries <code>machine-filed</code> beside <code>tempergraph-loop</code>. An outbox entry queued before this change gets the line, the label and the checks when it is delivered. The loop still reads its own issues and comments by their hidden lines (LIT-B1 to LIT-B5, ISS-B1, ISS-B2, ISS-B10).</p>
+<p class="for-you"><span>For you</span> Nothing to do: text and labels of the loop's issues and comments; create the label <code>machine-filed</code> in a repository the loop files to if labels are managed there; issues and comments already on the code host are not rewritten, and no setting, verb or declaration changes.</p>
+<p class="note">Written by the site build from the engine's change notes, the same notes the engine reads itself. Source: <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/engine/src/tempergraph/data/changelog/0.10.0.json">0.10.0.json</a>.</p>
+  </article>
+  <div class="wrap narrow">
+    <p class="post-tags"><span class="tag">release</span></p>
+    <nav class="post-nav" aria-label="More posts"><a href="../../blog/release-0-11-1/index.html"><span>Newer</span>tempergraph 0.11.1: Cost counted for every run</a><a href="../../blog/731-verdicts/index.html"><span>Older</span>731 verdicts: what the gates settled in 21 real runs</a></nav>
+    <p class="source">Follow new releases and articles with the <a href="../../blog/rss.xml">RSS feed</a>, or watch releases on <a href="https://github.com/dbr0vskyi/tempergraph">GitHub</a>. <a href="../../blog/index.html">All posts</a>.</p>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <a class="brand" href="../../index.html" style="color:var(--hero-ink)">
+          <img src="../../assets/logo.svg" alt="" width="30" height="30"><span>tempergraph</span>
+        </a>
+        <p style="margin-top:12px;max-width:26em">Tempered rails for AI workflows. An open-source engine on LangGraph, delivered as a Claude Code plugin.</p>
+      </div>
+      <div>
+        <h4>Project</h4>
+        <ul>
+          <li><a href="../../index.html">tempergraph</a></li>
+          <li><a href="../../build-a-workflow/index.html">Build your own workflow</a></li>
+          <li><a href="../../temperspec/index.html">temperspec</a></li>
+          <li><a href="../../blog/index.html">Blog</a> · <a href="../../blog/rss.xml">RSS</a></li>
+          <li><a href="https://github.com/dbr0vskyi/tempergraph">Source on GitHub</a></li>
+          <li><a href="https://pypi.org/project/tempergraph/">Engine on PyPI</a></li>
+          <li><a href="https://github.com/dbr0vskyi/tempergraph/issues">Issues</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Docs</h4>
+        <ul>
+          <li><a href="../../docs/getting-started/index.html">Getting started</a></li>
+          <li><a href="../../docs/running-workflows/index.html">Running workflows</a></li>
+          <li><a href="../../docs/authoring-workflows/index.html">Authoring workflows</a></li>
+          <li><a href="../../docs/improving-workflows/index.html">Improving workflows</a></li>
+          <li><a href="../../docs/cli/index.html">CLI reference</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>Community</h4>
+        <ul>
+          <li><a href="https://github.com/dbr0vskyi/tempergraph/blob/main/CONTRIBUTING.md">Contributing</a></li>
+          <li><a href="https://github.com/dbr0vskyi/tempergraph/blob/main/CODE_OF_CONDUCT.md">Code of conduct</a></li>
+          <li><a href="https://github.com/dbr0vskyi/tempergraph/blob/main/SECURITY.md">Security</a></li>
+          <li><a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/README.md">Design docs</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="fine">
+      <span>Apache License 2.0 · Pre-release: expect breaking changes between releases.</span>
+      <span>No cookies, no trackers, no third-party requests.</span>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
