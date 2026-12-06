@@ -394,3 +394,128 @@ def test_clrd_ac1_a_run_alone_is_given_what_the_gate_gives_it(tmp_path: Path) ->
     killed_m = {"argv": [*NAP_ARGV, "m"], "cwd": None, "at_base": False, "python_path": []}
     r = checkmod.run_alone(ctx, killed_m, tmp_path / "out" / "m.out", 4.0)  # no record: the gate's limit
     assert r is not None and r.timed_out and r.limit_s == pytest.approx(4.0)
+
+
+# ---- Phase 4: the numbers in the row and the `check` record (CLRD-B6, CLRD-B7) ----
+
+import math  # noqa: E402
+import sys  # noqa: E402
+
+from tempergraph.constants import ExitCode  # noqa: E402
+from tempergraph.executors.standins import standin  # noqa: E402
+from tempergraph.store.layout import state_root_path  # noqa: E402
+
+from .test_command_killed import gate_flow  # noqa: E402
+from .test_gate_back import A_DONE  # noqa: E402
+from .test_run import go, judge, records  # noqa: E402
+
+
+def _rows(store: Path) -> list[dict[str, Any]]:
+    return [json.loads(ln) for ln in store.read_text().splitlines() if ln.strip()]
+
+
+def _gate_limit(floor_s: int) -> int:
+    """A gate limit a check's worker has room for: `floor_s` on a quiet machine, more on a loaded one (the room of the
+    time tests of `test_command_killed.py`: 20 times the start of one interpreter, timed here)."""
+    t0 = time.perf_counter()
+    subprocess.run([sys.executable, "-c", "pass"], check=True, capture_output=True)
+    return floor_s + math.ceil(20 * (time.perf_counter() - t0))
+
+
+def test_clrd_ac6_the_row_of_a_command_holds_the_unit_and_both_numbers(tmp_path: Path) -> None:  # CLRD-AC6 (CLRD-B6)
+    root = tmp_path / "state" / "runs" / "demo"
+    work = _workdir(tmp_path, {"a": "0", "c": "0"})
+    _seed(root, "T-a", 3.6, argv=[*NAP_ARGV, "a"])  # recorded at 0.9 of the gate's 4 s: given 4.5 s
+    _seed(root, "T-c", 2.8, argv=[*NAP_ARGV, "c"])  # recorded at 0.7: given what remains, no more than the limit
+    store = root / "T-g" / "command_runs.jsonl"
+    _ctx(work, root, 4, reuse_store=store).run("python nap.py a")
+    (row,) = _rows(store)
+    assert row["unit"] == "gate"
+    assert row["run"]["gate_limit_s"] == 4 and row["run"]["limit_s"] == pytest.approx(4.5)
+    assert row["run"]["limit_read_from_s"] == pytest.approx(3.6)
+    _ctx(work, root, 4, reuse_store=store).run("python nap.py c")
+    row = _rows(store)[-1]
+    assert row["unit"] == "gate" and row["run"]["gate_limit_s"] == 4
+    assert row["run"]["limit_read_from_s"] is None
+    _ctx(work, root, 4, preview=True, reuse_store=store).run("python nap.py c")  # a preview ran it: its gate
+    assert _rows(store)[-1]["unit"] == "gate"
+    _ctx(work, root, None, reuse_store=store).run("python nap.py c")  # a script's command: no gate
+    row = _rows(store)[-1]
+    assert row["unit"] is None and row["run"]["gate_limit_s"] is None and row["run"]["limit_read_from_s"] is None
+
+
+def _two_naps(ctx: Any) -> CheckResult:
+    a = ctx.run("sleep 0.1")
+    b = ctx.run("sleep 0.2")
+    return CheckResult(result="PASS" if a.finished and b.finished else "FAIL", evidence="naps")
+
+
+def _joined_naps(ctx: Any) -> CheckResult:
+    """The map's joined check (no item) runs one command that the recorded duration gives more than the gate's limit."""
+    if ctx.item is not None:
+        return CheckResult(result="PASS", evidence="item")
+    r = ctx.run("sleep 0.1")
+    return CheckResult(result="PASS" if r.finished else "FAIL", evidence="joined")
+
+
+def test_clrd_ac6_a_check_gives_longer_limits_in_order_with_no_argument_text(repo: Path) -> None:  # CLRD-AC6 (CLRD-B7)
+    # through `start`: two commands of a gate's check, each recorded at 0.9 of the gate's limit, so given 1.125 times it
+    limit = _gate_limit(4)
+    spec_root = state_root_path(repo) / "runs" / "demo"
+    _seed(spec_root, "T-old", 0.9 * limit, argv=["sleep", "0.1"])
+    _seed(spec_root, "T-old", 0.9 * limit, argv=["sleep", "0.2"])
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, gate_flow(repo, check=callable_ref(_two_naps), check_timeout_s=limit))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (rec,) = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
+    entries = rec["longer_limits"]
+    assert [e["prefix"] for e in entries] == ["sleep", "sleep"], entries
+    assert all(e["gate_limit_s"] == limit and e["limit_read_from_s"] == pytest.approx(0.9 * limit) for e in entries)
+    assert all(e["limit_s"] == pytest.approx(1.125 * limit) for e in entries), entries
+    assert set(entries[0]) == {"prefix", "cwd", "at_base", "limit_s", "gate_limit_s", "limit_read_from_s"}
+    assert "0.1" not in json.dumps(entries) and "0.2" not in json.dumps(entries)  # no argument text
+
+
+def _hang_naps(ctx: Any) -> CheckResult:
+    ctx.run("sleep 30")  # given 4.5 s from its record of 3.6 s: killed at them
+    return CheckResult(result="PASS", evidence="hang")
+
+
+def test_clrd_ac6_a_command_killed_at_its_given_seconds_pauses_with_its_entry(repo: Path) -> None:  # CLRD-AC6 (CLRD-B7)
+    limit = _gate_limit(4)
+    _seed(state_root_path(repo) / "runs" / "demo", "T-old", 0.9 * limit, argv=["sleep", "30"])
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, gate_flow(repo, check=callable_ref(_hang_naps), check_timeout_s=limit))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    (rec,) = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
+    assert rec["reason"] == "command_killed"
+    (entry,) = rec["longer_limits"]
+    assert entry["prefix"] == "sleep" and entry["limit_read_from_s"] == pytest.approx(0.9 * limit)
+    assert entry["limit_s"] == pytest.approx(1.125 * limit) and "30" not in json.dumps(entry)
+
+
+def test_clrd_ac6_a_check_whose_commands_got_what_remained_has_no_longer_limits(repo: Path) -> None:  # CLRD-AC6 (CLRD-B7)
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, gate_flow(repo, check=callable_ref(_two_naps), check_timeout_s=_gate_limit(4)))
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    (rec,) = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
+    assert "longer_limits" not in rec
+
+
+def test_clrd_ac6_a_map_joined_check_holds_longer_limits(repo: Path) -> None:  # CLRD-AC6 (CLRD-B7)
+    import dataclasses
+
+    from .test_map_concurrent import concurrent
+    from .test_map_concurrent import go as go_map
+    from .test_map_concurrent_writers import TWO, Writes, recs_of
+
+    spec = concurrent(tools=("read", "write"), check=callable_ref(_joined_naps))
+    spec = dataclasses.replace(spec, allow_commands=("sleep",))
+    seed_root = state_root_path(repo) / "runs" / spec.name
+    _seed(seed_root, "T-old", 2000, argv=["sleep", "0.1"])  # the joined check's gate limit is the default (1800 s)
+    ex = Writes(TWO, {"p1": {"one.txt": "1\n"}, "p2": {"two.txt": "2\n"}})
+    go_map(repo, spec, ex)
+    (rec,) = [r for r in recs_of(repo, "check") if r["unit"] == "phase" and r["item"] is None]
+    (entry,) = rec["longer_limits"]
+    assert entry["prefix"] == "sleep" and entry["limit_read_from_s"] == pytest.approx(2000)
+    assert entry["limit_s"] > entry["gate_limit_s"] and "0.1" not in json.dumps(entry)

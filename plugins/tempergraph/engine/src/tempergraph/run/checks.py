@@ -264,13 +264,24 @@ class CheckContext:
             r.waited_s, r.overlapped = waited, over or self._other_holds()
         finally:
             self._free(token)
+        self._stamp(r, read_from)
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
-                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta())
+                store_killed(self.reuse_store, key or reuse_key(cmd, self.workdir, pp), r, meta=self._preview_meta(),
+                             unit=self._unit())
         elif r.finished:  # KIL-B22: every finished command leaves its duration row
             self._row(key, cmd, r, False)
         return r
+
+    def _unit(self) -> str | None:
+        """CLRD-B6: the unit a row holds: the gate's, and None for a command with no gate (a script's)."""
+        return self.unit if self.gate_limit_s is not None else None
+
+    def _stamp(self, r: CommandRun, read_from: float | None) -> None:
+        """CLRD-B6: the gate's limit the run was read against, and the recorded duration its seconds beyond the limit came
+        from (None when they were no more than the limit)."""
+        r.gate_limit_s, r.limit_read_from_s = self.gate_limit_s, read_from
 
     def _row(self, key: str | None, cmd: ResolvedCommand, r: CommandRun, at_base: bool) -> None:
         """KIL-B22, KIL-B23: the row of a finished command. A call that asked for reuse keeps its key, unless the exit
@@ -278,7 +289,8 @@ class CheckContext:
         if self.reuse_store is None:
             return
         reusable = key is not None and r.exit_code not in self.no_reuse_exit_codes.get(cmd.prefix, ())
-        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable)
+        _store(self.reuse_store, key if reusable and key is not None else "", r, at_base=at_base, no_reuse=not reusable,
+               unit=self._unit())
 
     def _run_at_base(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float,
                      pp: list[str]) -> CommandRun:
@@ -331,6 +343,7 @@ class CheckContext:
         finally:
             self._free(token)
         r.at_base = True
+        self._stamp(r, read_from)
         for path in {str(self.workdir), str(self.workdir.resolve())}:  # a command at the base can print either folder
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
         self._added(r)
@@ -338,7 +351,7 @@ class CheckContext:
             if self.reuse_store is not None:
                 store_killed(self.reuse_store,
                              key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True,
-                             meta=self._preview_meta())
+                             meta=self._preview_meta(), unit=self._unit())
         elif r.finished:  # KIL-B22
             self._row(key, cmd, r, True)
         return r
@@ -628,14 +641,15 @@ def visit_kill(rows: Sequence[Mapping[str, Any]], argv: Sequence[str], cwd: str 
 
 
 def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False, no_reuse: bool = False,
-           meta: Mapping[str, Any] | None = None) -> None:
+           meta: Mapping[str, Any] | None = None, unit: str | None = None) -> None:
     """Appends one row. The row of a call that asked for no reuse (empty key) or whose exit code is listed is a duration
-    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23)."""
+    record: `no_reuse` is set and `_stored` never returns it (KIL-B22, KIL-B23). `unit` is the gate's unit, None for a
+    command with no gate (CLRD-B6)."""
     if store is None:
         return
     try:
         store.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json()}
+        row: dict[str, Any] = {"key": key, "at_base": at_base, "run": run.to_json(), "unit": unit}
         if meta:
             row.update(meta)
         if no_reuse:
@@ -647,9 +661,9 @@ def _store(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
 
 
 def store_killed(store: Path | None, key: str, run: CommandRun, at_base: bool = False,
-                 meta: Mapping[str, Any] | None = None) -> None:
+                 meta: Mapping[str, Any] | None = None, unit: str | None = None) -> None:
     """KIL-B1: the row of a command killed at its limit, written before the call that ran it returns."""
-    _store(store, key, run, at_base=at_base, meta=meta)
+    _store(store, key, run, at_base=at_base, meta=meta, unit=unit)
 
 
 def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
@@ -666,7 +680,18 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         left_to_gate=bool(doc.get("left_to_gate")),
         recorded_s=float(doc["recorded_s"]) if doc.get("recorded_s") is not None else None,
         turn_spent=bool(doc.get("turn_spent")), waited_s=float(doc.get("waited_s") or 0),
-        overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")))
+        overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")),
+        gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
+        limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None)
+
+
+def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
+    """CLRD-B7: the entries of the commands given more seconds than their gate's limit, in the order they ran, each
+    `{prefix, cwd, at_base, limit_s, gate_limit_s, limit_read_from_s}` with no argument text."""
+    return [{"prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None, "at_base": bool(r.get("at_base")),
+             "limit_s": r.get("limit_s"), "gate_limit_s": r.get("gate_limit_s"),
+             "limit_read_from_s": r.get("limit_read_from_s")}
+            for r in runs if r.get("limit_read_from_s") is not None]
 
 
 def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, timeout_s: float) -> CommandRun | None:
@@ -697,7 +722,7 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         if python_path_outside(pp, where):
             return None
     ctx.gate_limit_s = float(timeout_s)  # CLRD-B1: the seconds are read against the gate's limit, as the check's are
-    seconds, _ = ctx._given(cmd, timeout_s, None)  # a run alone moves no deadline (CLRD-B4)
+    seconds, read_from = ctx._given(cmd, timeout_s, None)  # a run alone moves no deadline (CLRD-B4)
     token, spent, _, waited = ctx._take(cmd, timeout_s, timeout_s, pp, at_base)  # a run alone keeps its own limit
     if spent is not None:
         return spent
@@ -710,12 +735,13 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
         ctx._free(token)
     if r.exit_code is None and not r.timed_out:
         return None  # it did not start
+    ctx._stamp(r, read_from)
     r.at_base = at_base
     if at_base:
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
     key = base_reuse_key(cmd, ctx.workdir, base, ctx.unit, ctx.visit, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
-    _store(ctx.reuse_store, key, r, at_base=at_base,
+    _store(ctx.reuse_store, key, r, at_base=at_base, unit=ctx._unit(),
            no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
 

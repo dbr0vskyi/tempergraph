@@ -1225,12 +1225,14 @@ class EngineNodes:
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9
             cres.runs, self.ctx.command_turn_wait_s)
+        longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
         self.ctx.log.write("check", unit=unit, item=None, attempt=None,
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),
+                           **({"longer_limits": longer} if longer else {}))
         if cres.facts:
             writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
         if killed:
@@ -1712,12 +1714,14 @@ class EngineNodes:
         killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9: a kill wins (KIL-B4)
             cres.runs, self.ctx.command_turn_wait_s)
+        longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
-                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))  # KIL-B5, TRN-B12
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
+                           **({"longer_limits": longer} if longer else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"
             att["command_killed"] = killed
