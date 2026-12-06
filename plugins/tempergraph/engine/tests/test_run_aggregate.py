@@ -8,13 +8,16 @@ and keep their criterion ids in their names or comments. Fixtures are built by
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
 from tempergraph.observe.published_rows import load
-from tempergraph.observe.run_aggregate import build
+from tempergraph.observe.run_aggregate import build, render
 
-from .fixtures.published_rows import answer, at, counter, fixture_rows, make_row, write_rows
+from .fixtures.published_rows import COMMIT, answer, at, counter, fixture_rows, make_row, write_rows
+
+EXPECTED_FILE = Path(__file__).parent / "fixtures" / "published_rows_expected.json"
 
 
 def build_doc(tmp_path: Path, rows: list[dict[str, Any]], commit: str | None = None) -> dict[str, Any]:
@@ -387,3 +390,24 @@ def test_ac1_ac2_rows_of_two_workflows_give_both_aggregates(tmp_path: Path) -> N
     assert groups["workflow_versions"]["2.4.1"]["friction"]["check"]["retries"]["events"] == 2
     text = repr(doc)
     assert "alpha" not in text and "beta" not in text
+
+
+# RSA-AC16 (and AC 1, AC 2): the fixture rows give the expected aggregate the script gave for them
+def test_rsa_ac16_ac1_ac2_fixture_aggregate_equals_the_expected_file(tmp_path: Path) -> None:
+    loaded = load(write_rows(tmp_path / "rows.jsonl", fixture_rows()))
+    assert not loaded.problems, loaded.problems
+    doc = build(loaded, COMMIT)
+    expected_bytes = EXPECTED_FILE.read_bytes()
+    assert render(doc) == expected_bytes
+    expected: dict[str, Any] = json.loads(expected_bytes)
+    assert sorted(doc) == sorted(expected)
+    assert doc["format"] == expected["format"]
+    # group by group: every group, every version group, every count, denominator, period and figure
+    assert sorted(doc["groups"]) == sorted(expected["groups"])
+    for name, group in expected["groups"].items():
+        if name in ("engine_versions", "workflow_versions"):
+            assert sorted(doc["groups"][name]) == sorted(group), name
+            for version, sub in group.items():
+                assert doc["groups"][name][version] == sub, f"{name} {version}"
+        else:
+            assert doc["groups"][name] == group, name
