@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.1",
+  "entries": [
+    {
+      "id": "E0.11.1-1",
+      "audience": "operator",
+      "kind": "fixed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "aggregate counts a segment that ran no model session as costing nothing",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the aggregate is rebuilt from the published rows; no setting, declaration or document of a workflow changes"},
+      "proof": ["PRR-AC5"],
+      "note": "`tempergraph aggregate` read a published row whose `sessions` is 0 and whose costs are null as an unmeasured cost, so every run with such a segment (a resume that only paused or stopped) dropped out of the mean and median of cost. Such a segment called no model and spent nothing, so it now counts as a measured 0; a row of one session or more with null costs stays unmeasured (PRR-B2, PRR-B8)."
+    }
+  ]
+}
