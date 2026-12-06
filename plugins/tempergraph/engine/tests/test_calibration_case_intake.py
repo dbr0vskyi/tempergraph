@@ -277,6 +277,70 @@ def test_a_reach_is_drafted_for_a_blocker_that_names_one_held_reference(repo: Pa
     assert none["reach"] == {} and json.loads((none_folder / "fixture" / "references.json").read_text()) == {}
 
 
+def given_of(spec: Any, state: dict[str, Any]) -> dict[str, Any]:
+    from tempergraph.improve import intake
+
+    return intake._given(spec, "review", state)
+
+
+def kind_of(spec: Any, **unit: Any) -> Any:
+    """The visit spec with the `review` unit changed (its kind, contest) and the other units added or replaced."""
+    others = {k: v for k, v in unit.items() if k != "review"}
+    review = dataclasses.replace(spec.units["review"], **unit.get("review", {}))
+    return dataclasses.replace(spec, units={**spec.units, "review": review, **others})
+
+
+def judged_state(**over: Any) -> dict[str, Any]:
+    state: dict[str, Any] = {
+        "request": {"inputs": {"request": "Release notes"}}, "attempts": {"review": {"attempt": 1, "text": "acct"}},
+        "artifacts": {"draft": {"notes": "n.md"}, "review": {"verdict": "ok"}}, "values": {"draft": {"tag": "x"}}}
+    return {**state, **over}
+
+
+def test_a_council_gate_is_rebuilt_as_the_judge_node_gave_it(tmp_path: Path) -> None:  # CCI-AC1
+    spec = kind_of(visit_spec(), review={"kind": "council"})  # `_given` reads the unit's kind only
+    state = judged_state(values={"draft": {"tag": "x"}, "review": {"decision": "Pick A", "positions": "A: x", "k": "v"}})
+    given = given_of(spec, state)
+    assert given["subject"] == {"decision": "Pick A"}  # the judge grades `decision` alone (CNL-B4)
+    assert given["references"] == {"notes": "n.md", "tag": "x", "positions": "A: x"}
+    plain = given_of(visit_spec(), state)
+    assert plain["subject"] == {"verdict": "ok", "decision": "Pick A", "positions": "A: x", "k": "v"}
+
+
+def test_a_contest_slot_is_rebuilt_with_its_own_keys_only(tmp_path: Path) -> None:  # CCI-AC1
+    from tempergraph.contracts import ContestSpec
+
+    spec = kind_of(visit_spec(), review={"contest": ContestSpec()})
+    arts = {"draft": {"notes": "n.md"}, "review": {"verdict[s1]": "one", "verdict[s2]": "two"}}
+    vals = {"draft": {"tag": "x"}, "review": {"mark[s1]": "m1", "mark[s2]": "m2"}}
+    slot = judged_state(artifacts=arts, values=vals, attempts={"review": {"attempt": 1, "text": "a", "item": "s1"}})
+    assert given_of(spec, slot)["subject"] == {"verdict": "one", "mark": "m1"}  # CTS-B3: no other slot's key
+    whole = judged_state(artifacts=arts, values=vals, attempts={"review": {"attempt": 1, "text": "a"}})
+    assert given_of(spec, whole)["subject"] == {"verdict[s1]": "one", "verdict[s2]": "two", "mark[s1]": "m1",
+                                                "mark[s2]": "m2"}
+
+
+def test_the_answers_a_gate_lists_among_its_references_are_read(tmp_path: Path) -> None:  # CCI-AC1
+    from tempergraph.run import asking
+
+    judge_spec = dataclasses.replace(visit_spec().units["review"].gate.judge, references=["notes", "answers"])
+    review = visit_spec().units["review"]
+    spec = kind_of(visit_spec(), review={"gate": dataclasses.replace(review.gate, judge=judge_spec)},
+                   details=dataclasses.replace(visit_spec().units["draft"], kind="ask"))
+    path = tmp_path / "answers.json"
+    asking.store(path, "details", {"ticket": "T-9", "scope": ["a", "b"]}, done=True, defaulted=["scope"])
+    held = judged_state(artifacts={"draft": {"notes": "n.md"}, "review": {"verdict": "ok"},
+                                   "details": {"answers": str(path)}})
+    given = given_of(spec, held)
+    assert given["references"]["answers"] == "ticket: T-9\nscope: a, b\nNames that took their default: scope"
+    assert set(given["references"]) == {"notes", "answers"}
+    path.write_text("not json")  # the judge ran on a file it could read: one it cannot read now is no rebuild
+    with pytest.raises(cal.CalibrationError):
+        given_of(spec, held)
+    none = judged_state()  # no ask unit holds answers: the reference is left out, as the judge node leaves it
+    assert "answers" not in given_of(spec, none)["references"]
+
+
 # -- a rewritten case enters a package (CCI-B6 to CCI-B9, CCI-B13) --------------------------------------------------
 
 REQUEST_CANARY = "CANARY-REQUEST please prepare the release notes for version one point two"

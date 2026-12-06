@@ -101,24 +101,55 @@ def _snapshot(history: list[Any], gate: str, attempt: int) -> dict[str, Any]:
     raise CalibrationError(f"no checkpoint of the judge of {gate} at attempt {attempt}")
 
 
+def _answers(spec: WorkflowSpec, state: dict[str, Any]) -> str | None:
+    """The text of the answers the judge node gave a gate that lists `answers` among its references (`nodes.py`,
+    `_answers_source`): the first ask unit whose artifacts hold `answers`. An answers file the judge could read and this
+    rebuild cannot is no rebuild of what the judge was given, so it refuses."""
+    from tempergraph.run import asking
+
+    for owner, arts in (state.get("artifacts") or {}).items():
+        held = spec.units.get(owner)
+        if held is not None and held.kind == "ask" and isinstance(arts, dict) and arts.get("answers"):
+            try:
+                return asking.answers_text(*asking.read_answers(Path(str(arts["answers"]))))
+            except asking.Undelivered as exc:
+                raise CalibrationError(f"the answers of {owner} are {exc.problem}: what the judge was given cannot be"
+                                       " rebuilt") from None
+    return None
+
+
 def _given(spec: WorkflowSpec, gate: str, state: dict[str, Any]) -> dict[str, Any]:
-    """The request, account, subject, references and check result the judge node built the prompt from."""
+    """The request, account, subject, references and check result the judge node built the prompt from: the rules of
+    `nodes.py` `_judge_session`, in its order (a contest slot's own keys, the references, the answers, a council's
+    `decision` and `positions`)."""
+    from tempergraph.compiler.state import own_keys
+    from tempergraph.run.judging import council_inputs
+
     g, _, _ = calibration.gate_spec(spec, gate)
     assert g.judge is not None
+    unit = spec.units[gate]
     att = (state.get("attempts") or {}).get(gate) or {}
     arts = (state.get("artifacts") or {}).get(gate) or {}
     vals = (state.get("values") or {}).get(gate) or {}
+    if unit.contest is not None and att.get("item"):  # CTS-B3: one candidate's keys, no other slot's
+        arts, vals = own_keys(arts, str(att["item"])), own_keys(vals, str(att["item"]))
     refs: dict[str, str] = {}
     for ref in g.judge.references:
         for chan in ("artifacts", "values"):
             for vs in (state.get(chan) or {}).values():
                 if isinstance(vs, dict) and ref in vs:
                     refs[str(ref)] = str(vs[ref])
+    if "answers" in g.judge.references and (text := _answers(spec, state)) is not None:  # ASK-B3
+        refs["answers"] = text
     inputs = (state.get("request") or {}).get("inputs") or {}
     for ref in g.judge.references:
         if ref not in refs and ref != "request" and ref in inputs:
             refs[str(ref)] = str(inputs[ref])
     subject = {**{str(k): str(v) for k, v in arts.items()}, **{str(k): str(v) for k, v in vals.items()}}
+    if unit.kind == "council":  # CNL-B4: the judge grades `decision`, with `positions` among its references
+        subject, more = council_inputs(vals)
+        for k, v in more.items():
+            refs.setdefault(k, v)
     return {"request": str(inputs.get("request", "")), "account": str(att.get("text") or ""), "references": refs,
             "subject": subject, "check": att.get("check")}
 
