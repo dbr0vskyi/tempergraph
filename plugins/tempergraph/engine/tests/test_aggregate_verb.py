@@ -335,6 +335,46 @@ def test_prr_ac5_exit_0_without_reason_and_null_cost_are_read(tmp_path: Path) ->
     assert json.loads(out.read_text())["groups"]["all_runs"]["runs"] == 1
 
 
+# PRR-AC8 (and AC 3): a path that does not exist, a folder without accumulated/runs.jsonl, a rows file of
+# blank lines only, a line that is not JSON and a JSON array are each refused with exit 2, nothing on
+# standard output, a line number for the two line cases, and no file (nor its folder) written
+@pytest.mark.parametrize("case", ["missing_path", "folder_without_rows", "blank_lines_only", "not_json", "json_array"])
+def test_prr_ac8_ac3_refused_source_exits_2_and_writes_nothing(tmp_path: Path, case: str) -> None:
+    out = tmp_path / "deep" / "stats.json"
+    if case == "missing_path":
+        source = tmp_path / "nowhere.jsonl"
+    elif case == "folder_without_rows":
+        source = tmp_path / "checkout"
+        source.mkdir()
+    elif case == "blank_lines_only":
+        source = tmp_path / "blank.jsonl"
+        source.write_text("\n  \n\n", encoding="utf-8")
+    elif case == "not_json":
+        source = tmp_path / "text.jsonl"
+        source.write_text("this line is not json\n", encoding="utf-8")
+    else:
+        source = tmp_path / "array.jsonl"
+        source.write_text("[1, 2]\n", encoding="utf-8")
+    code, stdout, stderr = aggregate(str(source), "--out", str(out))
+    assert code == 2
+    assert stdout == ""
+    assert "refused" in stderr
+    if case in ("not_json", "json_array"):
+        assert "line 1" in stderr
+    assert not out.exists()
+    assert not out.parent.exists()
+
+
+# PRR-AC8 (and AC 3): a blank line between two valid rows is skipped: exit 0 and two runs
+def test_prr_ac8_ac3_blank_line_between_two_rows_is_not_a_problem(tmp_path: Path) -> None:
+    rows = [make_row(), make_row(thread="wf/t2")]
+    src = write_rows(tmp_path / "r.jsonl", rows, raw=[json.dumps(rows[0]), "", json.dumps(rows[1])])
+    out = tmp_path / "stats.json"
+    code, _, stderr = aggregate(str(src), "--out", str(out))
+    assert code == 0, stderr
+    assert json.loads(out.read_text())["groups"]["all_runs"]["runs"] == 2
+
+
 # AC 5 (and CLI-AC3, CLI-AC17): `aggregate` is a verb, a reserved word, in exactly one help group,
 # and its help names the source, --out and --commit
 def test_ac5_cli_ac3_cli_ac17_aggregate_is_registered_and_grouped() -> None:
