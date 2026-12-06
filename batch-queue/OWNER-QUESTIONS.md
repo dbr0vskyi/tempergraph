@@ -16,6 +16,8 @@ State on 2026-12-05, night: Q39 is answered (D43 in the hand-over, "Decided 2026
 
 State on 2026-12-05, night, later: six questions are added, Q40 to Q45 (section A); none holds a live run. Q40 and Q41 ask the owner to confirm two decisions the operator took at landings (the flood path of `f9`, landed; the narrowed record-pair check of `d3`, on a side branch). Q42 to Q44 are the three decisions of the research on making the orchestration deterministic (`drafts/deterministic-orchestration.md` of the operator's folder). Q45 settles the status of two decision records that requests already treat as accepted. Open: Q33 to Q38 and Q40 to Q45.
 
+State on 2026-12-06: Q51 is answered, option (a) ("Accept it"; D49 in the hand-over, "Decided 2026-12-06, the first start of an undeclared long command"); D47 is confirmed and the landing of `g2b` no longer waits for the owner.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
@@ -169,16 +171,6 @@ The three levels: the typed body (always, no consent wall, as decided on 2026-12
 - c. Later: first read the next 10 reports built by `l1` to `l4`, then ask again.
 
 Meanwhile: c (`l5` is last in the order; it builds the command and the typed default first).
-
-### Q51. Which rule decides when a command waits for the machine's turn? (D47, #437, run `g2`)
-
-The run of `g2` built "every command takes the turn unless its records show it short; a command with no record waits at its first start" (your D40 allowed a first start to wait). The landing review found that a command which leaves no record (the package's `git` and `gh` calls and every script command) then waits at every start, up to 3,600 s behind another run's suite, and a spent wait pauses the run `machine_busy`. The operator decided, under your mandate, not to land the branch as built and to continue it as `g2b`: a command waits only when its records show it long or the repository declares it long (for example a mark on a prefix in `tempergraph.commands.json`, which this repository would put on its test suites); a command with no record and no declaration starts at once; every finished command leaves a duration record.
-
-- a. This (the operator's choice). Trade-off: bookkeeping and quick checks never queue; a long command that nobody declared and the engine has never timed starts beside another run's suite once, and is protected afterwards.
-- b. The review's option (c): land the branch as built. Trade-off: every first start is protected, but a `git status` can wait an hour and pause a run, and the preview cannot read git while another run holds the turn.
-- c. Declare the SHORT commands instead of the long ones (the review's option b). Trade-off: nothing long goes unprotected, but every repository must list its quick commands and a missed one waits up to an hour.
-
-Meanwhile: a (`g2b` is queued at the front of slot 2).
 
 ### Q52. What happens after `proceed` past a reading item with no accepted finding? (D48, #391, run `q7`)
 
