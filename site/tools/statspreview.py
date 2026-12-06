@@ -72,7 +72,6 @@ def main(argv: list[str]) -> int:
     page = (site / "stats" / "index.html").read_text(encoding="utf-8")
     css = CSS.read_text(encoding="utf-8")
     page = re.sub(r'<link[^>]*rel="stylesheet"[^>]*>', lambda m: "<style>" + css + "</style>", page)
-    page = re.sub(r"<script\b.*?</script>", "", page, flags=re.DOTALL)
     preview.write_text(page, encoding="utf-8")
     folder.mkdir(parents=True, exist_ok=True)
     held = tokens(css, "light")
