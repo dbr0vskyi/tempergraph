@@ -806,6 +806,45 @@ def test_stop_ends_the_run_with_no_writing_session(tmp_path: Path) -> None:
     assert [ex.count("step", "read_gap", g) for g in ("G1", "G2", "G3")] == [1, 3, 1]
 
 
+def _spent_component(tmp_path: Path, spent: int = 3) -> tuple[Path, Stand, Any]:
+    ex = Stand(gaps=0, no_line={"tests": spent})
+    repo, out = _begin(tmp_path, ex, prepare=needed, files=REPOSITORY)
+    return repo, ex, out
+
+
+def test_retry_runs_the_spent_component_session_alone_with_a_fresh_budget(tmp_path: Path) -> None:
+    # AC 1, PRL-AC18 (PRL-B16)
+    repo, ex, out = _spent_component(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    steps, judges = ex.count("step", "read_component"), ex.count("judge", "read_component")
+    done = _answer(repo, ex, "retry", "read_component.tests", prepare=needed)
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    assert ex.count("step", "read_component") == steps + 1 and ex.count("judge", "read_component") == judges + 1
+    assert [ex.count("step", "read_component", c) for c in ("src", "tests")] == [1, 4]
+    assert ex.count("step", "setup") == 1
+
+
+def test_a_component_retry_that_fails_again_pauses_a_second_time(tmp_path: Path) -> None:
+    # AC 1, PRL-AC18 (PRL-B16)
+    repo, ex, out = _spent_component(tmp_path, spent=6)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    again = _answer(repo, ex, "retry", "read_component.tests", prepare=needed)
+    assert again is not None and again.exit_code is ExitCode.PAUSED, getattr(again, "message", None)
+    assert again.payload["kind"] == "budget" and again.payload["item"] == "tests"
+    assert ex.count("step", "read_component", "tests") == 6 and ex.count("step", "setup") == 0
+    assert ex.count("step", "read_component", "src") == 1
+
+
+def test_stop_at_a_component_pause_ends_the_run_with_no_setup_session(tmp_path: Path) -> None:
+    # AC 1, PRL-AC18 (PRL-B16)
+    repo, ex, out = _spent_component(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    done = _answer(repo, ex, "stop", "read_component.tests", prepare=needed)
+    assert done is not None and done.exit_code is ExitCode.STOPPED, getattr(done, "message", None)
+    assert ex.count("step", "setup") == 0
+    assert [ex.count("step", "read_component", c) for c in ("src", "tests")] == [1, 3]
+
+
 def test_proceed_starts_the_writing_session_after_the_other_readings_and_not_before(tmp_path: Path) -> None:
     # AC 2, AC 3, PRL-AC19 (PRL-B10)
     repo, ex, out = _spent(tmp_path)
@@ -921,6 +960,55 @@ def test_a_return_to_discovery_repeats_the_line_and_starts_no_reading_session(tm
     first, second = ex.prompts("discovery")
     assert _unread(first, "G2") == _unread(second, "G2") and len(_unread(second, "G2")) == 1
     assert ex.count("step", "read_gap") == 5  # three sessions of G2 and one of each other gap, and no more
+
+
+def test_the_unread_line_names_the_folder_when_its_id_differs_from_its_name(tmp_path: Path) -> None:
+    # AC 4, PRL-AC19 (PRL-B17)
+    listed = [{"id": "my-dir", "text": "my.dir"}, {"id": "src", "text": "src"}]
+    ctx = _context(tmp_path / "a", None, listed, {"read_component": {}})
+    lines = routing.unread_components(ctx)["component_unread"].splitlines()
+    assert [ln.split(":")[0] for ln in lines] == ["my-dir", "src"]
+    first, second = _said(lines[0]), _said(lines[1])
+    assert "no finding" in first and "my.dir" in first and "yourself" in first
+    assert "no finding" in second and "yourself" in second and second.count("src") == 1
+    note = _note(["- G1 spec gap: first", "- G2 spec gap: second"])
+    gap = routing.unread_gaps(_context(tmp_path / "b", note, None, {"read_gap": {"gap_finding[G1]": "x"}}))
+    (line,) = gap["gap_unread"].splitlines()
+    assert line.startswith("G2:") and "no attempt" in _said(line) and "no finding" in _said(line)
+
+
+def test_a_return_from_the_code_gate_repeats_the_line_and_starts_no_reading_session(tmp_path: Path) -> None:
+    # AC 4, PRL-AC19 (PRL-B3, PRL-B17)
+    ex = Stand(gaps=3, route="discovery", upstream="code", no_line={"G2": 3})
+    repo, out = _begin(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    _answer(repo, ex, "proceed", "read_gap.G2")
+    assert ex.count("step", "discovery") == 2
+    first, second = ex.prompts("discovery")
+    assert _unread(first, "G2") == _unread(second, "G2") and len(_unread(second, "G2")) == 1
+    assert ex.count("step", "read_gap") == 5
+
+
+def test_the_setup_brief_has_the_line_for_the_folder_with_no_finding_only(tmp_path: Path) -> None:
+    # AC 4, PRL-AC19 (PRL-B17)
+    repo, ex, out = _spent_component(tmp_path)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    done = _answer(repo, ex, "proceed", "read_component.tests", prepare=needed)
+    assert done is not None and done.exit_code is ExitCode.FINISHED
+    (prompt,) = ex.prompts("setup")
+    assert len(_unread(prompt, "tests")) == 1 and not _unread(prompt, "src")
+
+
+def test_a_second_attempt_the_gate_accepts_gives_no_unread_line(tmp_path: Path) -> None:
+    # AC 4, PRL-AC21 (PRL-B19). The clause for a subject let through whose session left a findings line that the judge
+    # rejected on every attempt waits for the engine giving a unit the verdict of an item (research note
+    # how-a-later-unit-reads-how-a-map-item-ended.rsrch.md, open question Q1 of the hand-off); no row builds it.
+    ex = Stand(gaps=3, unmet={"G2": 1})
+    repo, out = _begin(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    (prompt,) = ex.prompts("discovery")
+    assert "G2: finding of G2" in prompt.splitlines() and not _unread(prompt, "G2")
+    assert ex.count("step", "read_gap", "G2") == 2
 
 
 def _context(tmp_path: Path, note: str | None, listed: list[dict[str, str]] | None, found: dict[str, Any]) -> Any:

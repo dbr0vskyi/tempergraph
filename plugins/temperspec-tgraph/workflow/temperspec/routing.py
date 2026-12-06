@@ -252,19 +252,26 @@ def _findings(ctx: Any) -> dict[str, str]:
     return out
 
 
-UNREAD_LINE = "{id}: no finding. No attempt of its reading session left one, so read it yourself."
+UNREAD_LINE = "{id}: no finding. No attempt of its reading session left one{named}, so read it yourself."
 
 
-def _unread(ctx: Any, ids: list[str], unit: str, key: str) -> str:
+def _unread(ctx: Any, ids: list[str], unit: str, key: str, names: dict[str, str] | None = None) -> str:
     """One line for each id of `ids`, in order, whose reading session of `unit` left no text under `<key>[<id>]`, or
-    `none`. A key that holds an empty text is a missing finding (PRL-B17)."""
+    `none`. A key that holds an empty text is a missing finding (PRL-B17). `names` gives an item's own text; a line
+    for an item whose text differs from its id also names it, so a reader finds the folder."""
     held: set[str] = set()
     for channel in (getattr(ctx, "values", None) or {}, getattr(ctx, "artifacts", None) or {}):
         for name, value in ((channel.get(unit) or {}) if isinstance(channel, dict) else {}).items():
             found = re.fullmatch(rf"{re.escape(key)}\[(.+)\]", str(name))
             if found and str(value).strip():
                 held.add(found.group(1))
-    lines = [UNREAD_LINE.format(id=item) for item in ids if item not in held]
+    names = names or {}
+
+    def named(item: str) -> str:
+        own = names.get(item, "")
+        return f" (the folder is named `{own}`)" if own and own != item else ""
+
+    lines = [UNREAD_LINE.format(id=item, named=named(item)) for item in ids if item not in held]
     return "\n".join(lines) if lines else "none"
 
 
@@ -291,9 +298,10 @@ def unread_components(ctx: Any) -> dict[str, str]:
     try:
         listed = json.loads((Path(ctx.workdir) / str(pointer)).read_text(encoding="utf-8"))
         ids = [str(entry["id"]) for entry in listed]
-    except (OSError, ValueError, TypeError, KeyError):
+        names = {str(entry["id"]): str(entry.get("text", "")) for entry in listed}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return {"component_unread": "none"}
-    return {"component_unread": _unread(ctx, ids, "read_component", "component_finding")}
+    return {"component_unread": _unread(ctx, ids, "read_component", "component_finding", names)}
 
 
 def owner_questions(ctx: Any) -> dict[str, str]:
