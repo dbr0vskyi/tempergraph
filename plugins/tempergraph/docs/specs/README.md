@@ -130,3 +130,4 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [site-build.spec.md](site-build.spec.md) SBD: the checks of the site build.
 - [run-statistics-page.spec.md](run-statistics-page.spec.md) RSP: the run statistics page.
 - [calibration-case-intake.spec.md](calibration-case-intake.spec.md) CCI: cases from real runs.
+- [calibration-case-comparison.spec.md](calibration-case-comparison.spec.md) CCI: the comparison that keeps the thread's own text out of a case.
