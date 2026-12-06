@@ -1,7 +1,7 @@
 ---
 task: j1a
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/calibration-case-intake.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/lifecycle-and-evals.spec.md, plugins/tempergraph/docs/specs/run-events.spec.md, plugins/tempergraph/docs/specs/run-options.spec.md, plugins/tempergraph/docs/specs/feedback-and-judge-reliability.spec.md]
 ---
 
