@@ -1,14 +1,14 @@
 # Run statistics: the counting rules
 
-`run_stats.py` rebuilds `site/data/run-stats.json` from the rows published on the stats branch and from nothing else. The rule set is named `thread-first-segment-v2`; the file names it in `rule_set` and names this document in `rules_document`. The behaviours behind each rule are the specs `plugins/tempergraph/docs/specs/published-run-rows.spec.md` (PRR) and `plugins/tempergraph/docs/specs/run-statistics-aggregate.spec.md` (RSA).
+`tempergraph aggregate` rebuilds `site/data/run-stats.json` from the rows published on the stats branch and from nothing else. The rule set is named `thread-first-segment-v2`; the file names it in `rule_set` and names this document in `rules_document`. The behaviours behind each rule are the specs `plugins/tempergraph/docs/specs/published-run-rows.spec.md` (PRR) and `plugins/tempergraph/docs/specs/run-statistics-aggregate.spec.md` (RSA).
 
 ## The command
 
 ```
-python site/tools/run_stats.py SOURCE [--out PATH] [--commit HEX]
+tempergraph aggregate SOURCE [--out FILE] [--commit HEX]
 ```
 
-- `SOURCE` is a rows file (one JSON row to a line) or a checkout of the stats branch, whose `accumulated/runs.jsonl` is read. `--out` defaults to `site/data/run-stats.json`. `--commit` is the stats-branch commit id the rows were taken from: the command runs no git, so the caller says it; it must be hexadecimal (RSA-B17, RSA-B18).
+- `SOURCE` is a rows file (one JSON row to a line) or a checkout of the stats branch, whose `accumulated/runs.jsonl` is read. Without `--out` the aggregate goes to standard output; the pipeline passes `--out site/data/run-stats.json`. `--commit` is the stats-branch commit id the rows were taken from: the command runs no git, so the caller says it; it must be hexadecimal (RSA-B17, RSA-B18).
 - The command reads the rows and nothing else: no run store, no network, no clock. The file holds no time of the build; every time in it is the end time of a row (RSA-B1 to RSA-B3). The same rows, in any order, give the same bytes.
 - A row it cannot read is refused, never guessed: an unknown schema version, a missing or null needed fact, copies of one segment that differ, a value outside its type (a text of more than 80 characters, a text beginning with a slash, a character other than letters, digits, space and `<>_.:+=/-`, a count that is not a whole number, a number that is not a number, a time that is not ISO 8601). Each refused row is reported on the error stream by its line number and the field at fault, and never by any text of the row (no thread id, no machine, no value), the exit code is 2, and no file is written; a file already at the output path keeps its bytes (PRR-B5 to PRR-B11). An empty source, a source that does not exist and a checkout with no `accumulated/runs.jsonl` are refused the same way.
 - A time with no offset is read as UTC and compared as an instant.
@@ -54,7 +54,7 @@ Hand fixes, lines changed and a person's share of answers are not in the rows, s
 ## The pipeline
 
 1. The operator publishes the stats branch.
-2. The operator regenerates the file with this command from the rows of that branch, giving its commit id with `--commit`, and commits it with the landing. The file is never edited by hand.
+2. The operator regenerates the file with `tempergraph aggregate <rows> --out site/data/run-stats.json --commit <hex>` from the rows of that branch, giving its commit id with `--commit`, and commits it with the landing. The file is never edited by hand.
 3. The stage merge deploys the site.
 4. The site build reads only the committed file.
 

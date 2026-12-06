@@ -360,7 +360,7 @@ Why it was asked: the owner wants the site to show that improvement is real, or 
 | D44, decision 3. Thread ids (such as `g1`, `i325`) are shown on the public page; they are already public on the stats branch | #460, #461; the aggregate itself carries none |
 | D44, decision 4. Figures that are not improving are shown as prominently as the others | #460; `ss2` criterion 3 |
 
-Pipeline order (owner, same day): publish the stats branch first (`publish-stats.sh`, the operator's after-landing step), then regenerate the aggregate file from the published rows (`ss1`; later the verb of `ss4`) and commit it with the landing; the site build reads only that committed file; the stage merge to `main` is what deploys the page (`.github/workflows/pages.yml`, paths under `site/`).
+Pipeline order (owner, same day): publish the stats branch first (`publish-stats.sh`, the operator's after-landing step), then regenerate the aggregate file from the published rows (`tempergraph aggregate <rows> --out site/data/run-stats.json --commit <hex>`) and commit it with the landing; the site build reads only that committed file; the stage merge to `main` is what deploys the page (`.github/workflows/pages.yml`, paths under `site/`).
 
 Requests (the design's `s1` to `s4` are named `ss1` to `ss4` because the id `s1` belongs to the landed `s1-overview-index`): `ss1-aggregate-from-published-rows` (#459), `ss2-site-run-statistics-page` (#460), `ss3-site-friction-and-versions` (#461), `ss4-engine-verb-exports-run-aggregate` (#462, ENGINE, generic; related #246). Not measured yet, listed by the page with their reasons: hand fixes at landing (a hand ledger, from 2026-12-01 only), a person's share of answers (every recorded answer is an orchestrating agent's), lines changed (needs the diffs of each run's branch).
 
@@ -704,7 +704,7 @@ Each script is deleted from the tools folder when the request that closes its en
 2. Compare what the loop recorded with what went wrong (pauses, retries, merge-time fixes, cost by unit) and report "saw vs missed".
 3. Land with the review fixes (never a hand merge without the review, #315, #322).
 4. Add the landing's fixes to the ledger (`HAND-CHANGES.md`: one row per fix, one for the day's versions, notes and stamps).
-5. Publish the stats branch (`publish-stats.sh`); then, once `ss1` has landed, regenerate the aggregate file and commit it with the landing (D44; until `ss4` lands the script of `ss1`, afterwards its verb).
+5. Publish the stats branch (`publish-stats.sh`); then regenerate the aggregate file with `tempergraph aggregate <rows> --out site/data/run-stats.json --commit <hex>` and commit it with the landing (D44).
 6. `release.sh`.
 7. Reinstall the tools: `plugins/tempergraph/bin/tempergraph update --json`, then `workflows register`.
 8. Prune the worktree.
