@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.package.loader import load_package
-from tempergraph.run.checks import CheckContext, git_facts, run_check
+from tempergraph.run.checks import CheckContext, GitFacts, git_facts, run_check
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
@@ -153,3 +153,62 @@ def test_pdl_ac3_the_finding_names_the_path_and_the_harm_and_its_fix_says_what_t
         for f in hits:
             assert "would be left as it was although the change makes it false" in f.message, f.message
             assert "a `docs` row" in f.fix and "take the item out of the list" in f.fix, f.fix
+
+
+# -- AC 4: the fixtures of both gates hold the cases, with both line endings --------------------------------------
+
+FIXTURE_DIR = ROOT / "evals" / "checks"
+FILE = {"plan": "plan.md", "expand": "phases.md"}  # the artifact file of each unit's fixture
+ARTIFACT = {"plan": {"plan": "plan.md"}, "expand": {"phases": "phases.md"}}
+# (unit, verdict, folder, criterion a must-fail names, path its finding names, other path it must not name)
+FIXTURES = [
+    ("plan", "must-pass", "3-none-with-sentence", None, None, None),
+    ("plan", "must-fail", "listed-item-with-reason", "ts-plan-links", "docs/guide.md", "docs/other.md"),
+    ("plan", "must-fail", "listed-item-beside-none", "ts-plan-links", "docs/guide.md", "out/report.md"),
+    ("expand", "must-pass", "2-none-with-sentence", None, None, None),
+    ("expand", "must-fail", "listed-item-with-reason", "ts-exp-links", "docs/guide.md", "docs/other.md"),
+    ("expand", "must-fail", "listed-item-beside-none", "ts-exp-links", "README.md", "out/report.md"),
+]
+
+
+def _fixture_run(unit: str, which: str, folder: str, crlf: bool, tmp: Path) -> tuple[Any, list[Any]]:
+    """The gate of `unit` run on one fixture folder, its files copied with LF or CRLF line endings."""
+    src = FIXTURE_DIR / unit / which / folder
+    work = tmp / f"fx-{unit}-{which}-{folder}-{int(crlf)}"
+    work.mkdir(parents=True)
+    for f in sorted(p for p in src.iterdir() if p.is_file()):
+        data = f.read_bytes()
+        if crlf:
+            data = data.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        (work / f.name).write_bytes(data)
+    ctx = CheckContext(unit=unit, workdir=work, request={}, git=GitFacts(), changed_paths=(),
+                       artifacts={unit: {**ARTIFACT[unit], "triage_note": "triage_note.md"}},
+                       allow=SPEC.allow_commands, out_dir=work / ".out")
+    res, _ = run_check(SPEC.units[unit].gate, ctx)
+    return res, list(res.findings)
+
+
+def test_ac4_the_fixtures_of_both_gates_hold_the_cases_with_both_line_endings(tmp_path: Path) -> None:
+    # AC 4, PDL-AC1, PDL-AC2
+    for unit, which, folder, criterion, path, other in FIXTURES:
+        src = FIXTURE_DIR / unit / which / folder
+        assert (src / FILE[unit]).is_file() and (src / "triage_note.md").is_file(), src
+        for crlf in (False, True):
+            res, findings = _fixture_run(unit, which, folder, crlf, tmp_path)
+            tag = (unit, which, folder, crlf)
+            if which == "must-pass":
+                assert res.result == "PASS", (tag, res.evidence, [f.message for f in findings])
+                continue
+            assert res.result == "FAIL", tag
+            hits = [f for f in findings if f.status == "fail" and f.criterion == criterion]
+            assert any(f"`{path}`" in f.message for f in hits), (tag, [f.message for f in hits])
+            assert not [f for f in findings if f.status == "fail" and f"`{other}`" in f.message], tag
+
+
+def test_ac4_no_fixture_names_a_path_of_this_repository() -> None:
+    # AC 4
+    for unit, which, folder, *_ in FIXTURES:
+        for f in (FIXTURE_DIR / unit / which / folder).iterdir():
+            text = f.read_text(encoding="utf-8")
+            for banned in ("plugins/", "docs/plans/", "tempergraph"):
+                assert banned not in text, (f, banned)
