@@ -295,20 +295,33 @@ def _others(first: int, n: int = 60) -> list[dict[str, Any]]:
 
 def test_lff_ac13_the_blocking_judgement_line_stays_after_200_records_and_the_cut_is_said(
         tmp_path: Path) -> None:  # LFF-AC13, ISS-AC10, AC 5
+    # the engine writes no `visit` on a judgement record: the visit is that of the unit's latest `unit_entered`
+    entered = _rec(0, "unit_entered", visit=2)
     before = [_rec(k, "attempt_start", attempt=k) for k in range(1, 201)]
-    blocking = _rec(201, "judgement", blockers=["c1"], attempt=7, item="i3", visit=2,
+    blocking = _rec(201, "judgement", blockers=["c1"], attempt=7, item="i3",
                     statuses=[{"n": 1, "id": "c1", "status": "UNMET"}])
+    assert "visit" not in blocking
     gate = _rec(202, "gate", reason="needs_owner")
-    rec = [_START, *before, blocking, gate, *_others(203)]
+    rec = [_START, entered, *before, blocking, gate, *_others(203)]
     lines, left = _lines(rec, cause="judge_blocked:c1")
-    assert len(lines) == 40 and left == 223  # 263 matching records, 40 kept
+    assert len(lines) == 40 and left == 224  # 264 matching records, 40 kept
     (jl,) = [ln for ln in lines if " judgement " in f" {ln} "]
     for part in ("statuses=c1:UNMET", "attempt=7", "item=i3", "visit=2", "blockers=c1"):
         assert part in jl, part
     for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
         assert "attempt=7" in text and "item=i3" in text and "visit=2" in text and "c1:UNMET" in text
-        assert "223 records left out, earliest first." in text
+        assert "224 records left out, earliest first." in text
         assert len([ln for ln in text.splitlines() if ln.startswith("2026-11-25T04:")]) == 40
+
+
+def test_lff_ac10_a_judgement_line_shows_the_visit_of_the_latest_unit_entered_before_it() -> None:  # LFF-AC10, AC 2
+    judged = [{"n": 1, "id": "c1", "status": "UNMET"}]
+    rec = [_START, _rec(1, "unit_entered", visit=1), _rec(2, "judgement", attempt=1, statuses=judged),
+           _rec(3, "unit_entered", visit=3), _rec(4, "judgement", attempt=2, item="i1", statuses=judged)]
+    lines, _ = _lines(rec, cause="judge_blocked:c1")
+    first, second = [ln for ln in lines if " judgement " in f" {ln} "]
+    assert "visit=1" in first and "visit=3" not in first
+    assert "visit=3" in second and "attempt=2" in second and "item=i1" in second
 
 
 def test_lff_ac13_the_latest_blocking_judgement_stays_among_more_than_40() -> None:  # LFF-AC13, ISS-AC10, AC 5

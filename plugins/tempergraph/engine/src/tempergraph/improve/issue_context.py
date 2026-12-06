@@ -279,12 +279,18 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
         made |= _made_from(f, seg)
     rows: list[tuple[bool, str]] = []
     blocking: int | None = None
+    in_visit: dict[str, Any] = {}  # the visit of each unit's latest `unit_entered`
     for n, r in enumerate(seg):
         kind = str(r.get("kind") or "")
         if kind not in RUN_KINDS and _unit_of(r) not in want:
             continue
         if report_fields.admit("enum", kind) is None:
             continue
+        if kind == "unit_entered" and "visit" in r:
+            in_visit[_unit_of(r)] = r["visit"]
+        elif kind == "judgement" and "visit" not in r and _unit_of(r) in in_visit:
+            # the engine writes no `visit` on a judgement: it is the visit its unit was in (LFF-B10)
+            r = {**r, "visit": in_visit[_unit_of(r)]}
         parts = [report_fields.admit("time", str(r.get("ts") or "")[:19]) or "", kind]
         if r.get("unit") and kind not in RUN_KINDS:
             parts.append(f"unit={_unit_of(r)}" if report_fields.admit("id", _unit_of(r), names) else "")
