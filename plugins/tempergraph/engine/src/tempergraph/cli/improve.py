@@ -34,7 +34,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pc.add_argument("--relayed", action="store_true",
                     help="the decision is a person's, carried by an agent; checked against the person's last turn")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
-    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, labels")
+    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
+                                     "reach, label")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -75,6 +76,22 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     hv.add_argument("workflow", help="the workflow")
     hv.add_argument("gate", help="the gate whose judge misses are harvested")
     hv.add_argument("--json", action="store_true", help="print the candidates as JSON")
+    dr = esub.add_parser("draft", help="rebuild what a gate's judge was given at one judged attempt, as a draft "
+                                       "under the state root (no model call)")
+    dr.add_argument("thread", help="the thread, <workflow>/<task id> or its alias")
+    dr.add_argument("gate", help="the gate whose judged attempt is drafted")
+    dr.add_argument("--attempt", required=True, type=int, help="the attempt number of the judged visit")
+    dr.add_argument("--json", action="store_true", help="print the draft as JSON")
+    ad = esub.add_parser("add", help="add a rewritten draft fixture to the package as a candidate holdout case")
+    ad.add_argument("case", metavar="WORKFLOW/GATE/CASE", help="the new case, as <workflow>/<gate>/<case>")
+    ad.add_argument("--draft", required=True, help="the draft id, as `evals draft` prints it")
+    ad.add_argument("--fixture", required=True, metavar="FOLDER", help="the rewritten fixture folder")
+    ad.add_argument("--json", action="store_true", help="print the added case as JSON")
+    rc = esub.add_parser("reach", help="record the reference a judged blocker depends on, for one case")
+    rc.add_argument("case", metavar="WORKFLOW/GATE/CASE", help="the calibration case")
+    rc.add_argument("--criterion", required=True, help="the judged blocker's criterion id")
+    rc.add_argument("--reference", required=True, help="the key of one of the case's references")
+    rc.add_argument("--json", action="store_true", help="print the recorded reach as JSON")
     rpl = esub.add_parser("replay", help="rerun the judges on kept cases and compare with the recorded score")
     rpl.add_argument("workflow", help="the workflow")
     rpl.add_argument("--executor", help="the executor of the judge sessions")
@@ -235,7 +252,9 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
                 out: dict[str, Any] = {"schema_version": 1, "workflow": spec.name, "gate": a.gate, "candidates": rows}
                 text = "".join(f"{'new' if r['new'] else 'kept'} {r['case_id']}: {r['path']}\n" for r in rows) or \
                     f"{a.gate}: no recorded judge miss to harvest\n"
-                text += "Review each candidate, copy it into the package's evals/calibration and label it with " \
+                text += "A candidate is no label and not in the package. Rebuild what the judge was given with " \
+                        "`tempergraph evals draft <thread> <gate> --attempt <n>`, rewrite it in your own words, " \
+                        "add it with `tempergraph evals add`, then a person labels it with " \
                         "`tempergraph evals label`.\n" if rows else ""
             else:
                 name = a.executor or env.registry.judge_executor(spec.default_executor, None, None)
@@ -257,7 +276,7 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         for spec in specs:
             rows = []
             for st in cal.states(spec, root, every_level=True):
-                rows.append({**st.to_json(), "needed": cal.needed(st)})
+                rows.append({**st.to_json(), "needed": cal.needed(st, spec)})
             doc["workflows"].append({"workflow": spec.name, "gates": rows})
         if a.json:
             _emit(env, doc)
@@ -313,7 +332,46 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
                           f"${rec['usage']['cost_usd']:.2f}" + (" (partial: cap reached)" if rec["partial"] else "")
                           + "\n")
         return 0
-    raise _usage("evals needs score, bar or label")
+    if a.action in ("draft", "add", "reach"):
+        return _case_verbs(env, a)
+    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay or label")
+
+
+def _case_verbs(env: Any, a: argparse.Namespace) -> int:
+    """`evals draft|add|reach` (ROP-B20): ids, paths and counts are printed, never text."""
+    from pathlib import Path
+
+    from tempergraph.cli.main import _emit, _one, _root, _spec
+    from tempergraph.improve import calibration as cal
+    from tempergraph.improve import intake
+
+    try:
+        if a.action == "draft":
+            spec, thread = _one(env, str(a.thread))  # a thread id or its alias, as every thread verb takes it
+            doc = intake.draft(_root(env), spec, thread, a.gate, a.attempt)
+            text = (f"draft {doc['draft_id']}: {doc['path']}; commit {doc['head_commit']}"
+                    f"{' (dirty)' if doc.get('dirty') else ''}, {doc['workspace_files']} workspace files\n")
+        else:
+            parts = a.case.split("/")
+            if len(parts) != 3:
+                raise _usage(f"evals {a.action}: the case is WORKFLOW/GATE/CASE")
+            spec = _spec(env, parts[0])
+            if a.action == "add":
+                doc = intake.add(_root(env), spec, parts[1], parts[2], a.draft, Path(a.fixture))
+                left = ", ".join(f"{c} ({k})" for c, k in sorted(doc["reach_left_out"].items()))  # CCI-B22
+                text = (f"case {parts[1]}/{parts[2]} added as a candidate holdout case: {doc['path']}"
+                        f"{f'; reach left out: {left}' if left else ''}\n")
+            else:
+                case = cal.set_reach(spec, parts[1], parts[2], a.criterion, a.reference)
+                doc = {"case": case.case_id, "gate": case.gate, "criterion": a.criterion, "reference": a.reference}
+                text = f"reach of {a.criterion} on {a.case} is {a.reference}\n"
+    except cal.CalibrationError as exc:
+        raise _usage(str(exc)) from exc
+    if a.json:
+        _emit(env, doc)
+    else:
+        env.out.write(text)
+    return 0
 
 
 def _live(spec: Any) -> Any:

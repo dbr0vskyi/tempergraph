@@ -149,6 +149,56 @@ def test_usage_refusals_exit_2(repo: Path, argv: list[str]) -> None:
     assert code == ExitCode.USAGE and err  # CLI-AC3, CLI-B17, CLI-B18, CLI-B19
 
 
+def test_calibration_case_verbs_synopses_and_refusals(
+        repo: Path, capsys: pytest.CaptureFixture[str]) -> None:  # ROP-AC18 (ROP-B20)
+    capsys.readouterr()
+    cli(repo, None, "evals", "--help")
+    helped = capsys.readouterr().out
+    assert all(verb in helped for verb in ("draft", "add", "reach"))
+    for verb in ("draft", "add", "reach"):
+        capsys.readouterr()
+        cli(repo, None, "evals", verb, "--help")
+        assert "--json" in capsys.readouterr().out, verb
+    before = hash_tree(repo)
+    for argv in (["evals", "draft", "demo/T-1", "review"],
+                 ["evals", "add", "demo/review/c", "--draft", "d"],
+                 ["evals", "add", "demo/review/c", "--fixture", "f"],
+                 ["evals", "reach", "demo/review/c", "--criterion", "c1"],
+                 ["evals", "reach", "demo/review/c", "--reference", "k"]):
+        code, _, err = cli(repo, None, *argv)
+        assert code == ExitCode.USAGE and err, argv
+    # a refusal of a well-formed call is a usage error too, and writes nothing
+    for argv in (["evals", "draft", "demo/T-9", "review", "--attempt", "1"],
+                 ["evals", "add", "demo/review/c", "--draft", "d-none", "--fixture", str(repo / "nofixture")],
+                 ["evals", "reach", "demo/review/c", "--criterion", "c1", "--reference", "k"]):
+        code, _, err = cli(repo, None, *argv)
+        assert code == ExitCode.USAGE, (argv, err)
+    assert hash_tree(repo) == before
+
+
+def test_evals_draft_takes_a_thread_by_its_alias(repo: Path) -> None:  # ROP-AC18 (ROP-B20), AC 1
+    from tempergraph.durability import alias as aliases
+    from tempergraph.store.layout import state_root_path
+
+    from .test_calibration_case_intake import judged, run_two_visits
+
+    spec = run_two_visits(repo)
+    root = state_root_path(repo)
+    aliases.claim(root, "nick", "demo/T-1", lambda t: False)
+    cat = Catalog(specs={"demo": spec})
+    attempt = str(judged(repo)[0]["attempt"])
+    code, by_alias, err = cli(repo, None, "evals", "draft", "nick", "review", "--attempt", attempt, "--json",
+                              catalog=cat)
+    assert code == 0, err
+    code, by_thread, err = cli(repo, None, "evals", "draft", "demo/T-1", "review", "--attempt", attempt, "--json",
+                               catalog=cat)
+    assert code == 0 and by_thread == by_alias, err  # the same draft, written once
+    before = hash_tree(root)
+    code, _, err = cli(repo, None, "evals", "draft", "nobody", "review", "--attempt", attempt, catalog=cat)
+    assert code == ExitCode.USAGE and "names no thread" in err
+    assert hash_tree(root) == before
+
+
 def test_read_only_verbs_leave_the_root_unchanged(repo: Path) -> None:
     cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-3")
     before = hash_tree(repo / ".tempergraph")

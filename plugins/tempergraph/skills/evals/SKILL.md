@@ -36,13 +36,24 @@ workflow: read the catalog with `tempergraph list`.
    and `--level <name>` for each risk level `evals bar` lists. A judge needs reviewed cases first; when
    `evals bar` asks for more known-bad or known-good cases, help the person write them and label them with
    `tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'`.
+   `tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key>` declares the
+   reference a judged blocker depends on; `evals bar` names the cases that still lack one.
 4. **Steps and whole runs.** `tempergraph evals run <workflow> --kind step --cap <usd>` and
    `--kind workflow`. Add `--role regression` to run only what must keep passing. Report `pass^k` (every
    trial of a case passed) beside the plain pass rate: a step that passes once in three is not working.
 5. **Misses.** When a run showed a judge was wrong, `tempergraph evals harvest <workflow> <gate>` writes a
    local case candidate for each recorded disagreement. For the `outcome` gate it also writes one for each
-   escape (a `met` run a person sent back), holding the pull request's identity and counts and no text. A candidate holds no request text and is not in the
-   package: the person reviews it, copies it into the package's calibration cases and labels it.
+   escape (a `met` run a person sent back), holding the pull request's identity and counts and no text, and
+   one for each trip back (a later gate sent the run back). A candidate holds ids only; it is no label and not
+   in the package. To make it a case: `tempergraph evals draft <thread> <gate> --attempt <n>` rebuilds what the
+   judge was given; the person or you rewrite the fixture in their own words (no line of the thread's text may
+   stay in any form: another letter case, spacing, a list marker, punctuation, a broken line, or a string of a
+   JSON file); `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` adds it only
+   as a rewrite, as a candidate; then a person labels it with `evals label`. Never write the label yourself.
+   A refusal names a file and a line, or a folder, and never the text; `evals add` also names a reach it left
+   out. The comparison is a net for copied text and no proof that a rewrite is neutral: it compares no line
+   under 20 characters of plain form (an email address or a token among them) and no record outside the
+   checkpoint history, `evidence/` and `answers/`, so the person who reviews the case remains the control.
 6. **Drift.** `tempergraph evals replay <workflow> --cap <usd>` reruns the judges on the kept cases and shows
    where today's statuses differ from the recorded score. A change means the judge moved: re-score it.
 

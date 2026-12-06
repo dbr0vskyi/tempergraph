@@ -150,9 +150,28 @@ Cases live in the package's `evals/`. A regression case must pass; a capability 
 tempergraph evals run <workflow> --kind check        # no model
 tempergraph evals run <workflow> --kind judge --cap 2
 tempergraph evals report <workflow>
-tempergraph evals harvest <workflow> <gate>          # turn labelled judgements into cases
+tempergraph evals harvest <workflow> <gate>          # candidates: label disagreements, trip backs, escapes (ids only, no text)
 tempergraph evals harvest <workflow> outcome         # also a candidate for each escape (no text)
 ```
+
+A candidate is no label and not in the package. The path from a judged visit to a case:
+
+```sh
+tempergraph evals draft <thread> <gate> --attempt <n>                  # rebuild what the judge was given (no model call)
+# rewrite the draft's fixture in your own words; no line of the thread's text may stay in any form
+tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>   # a candidate holdout case
+tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key> # the reference a judged blocker depends on
+tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'   # a person
+```
+
+`evals add` refuses a fixture that still holds a line of the thread's text, also in another presentation
+(letter case, spacing, punctuation, a list marker, a broken line) or inside a string of a JSON file, a file that
+is not UTF-8 text and a name that holds such a line. It names each file and line, or the folder of a refused
+name, and never the text. The comparison is a net for copied text and no proof that a rewrite is neutral: it
+compares no line under 20 characters of plain form (an email address or a token among them) and no record
+outside the thread's checkpoint history, `evidence/` and `answers/`, so the person who reviews the case remains
+the control. `evals add` names a reach it left out, and `evals bar` names the reviewed holdout cases that still
+lack a reach.
 
 ## 7. Promote a workflow
 

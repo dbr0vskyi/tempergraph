@@ -302,6 +302,27 @@ def write_label(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, exp
     return c
 
 
+def set_reach(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, key: str) -> Case:
+    """`evals reach`: records the reference a judged blocker depends on (CCI-B10, CCI-B11). Only `reach` of this
+    case changes: no label, state, split or digest, so nothing turns stale and no model is called."""
+    g, _, _ = gate_spec(spec, gate)
+    if criterion not in judged_blockers(g):
+        raise CalibrationError(f"{criterion!r} is not a judged blocker of {gate} ({', '.join(sorted(judged_blockers(g)))})")
+    root = spec.package_root
+    if root is None:
+        raise CalibrationError("the workflow has no package folder")
+    folder = calibration_dir(root, gate) / case_id
+    if not (folder / "case.json").is_file():
+        raise CalibrationError(f"no case {gate}/{case_id} (expected {folder / 'case.json'})")
+    c = load_case(folder, gate)
+    held = dict(_read(c.fixture / "references.json", {}) or {})
+    if key not in held:
+        raise CalibrationError(f"{key!r} is not a reference of case {case_id} ({', '.join(sorted(held)) or 'none'})")
+    c.reach = {**c.reach, criterion: key}
+    c.save()
+    return c
+
+
 # -- variants (JCL-B13) -------------------------------------------------------------------------------------
 
 @dataclass(frozen=True, kw_only=True)
@@ -997,10 +1018,28 @@ def corrected(raw: float | None, st: State) -> dict[str, Any]:
     return {"raw": raw, "label": f"uncorrected ({st.state})", "state": st.state}
 
 
-def needed(st: State) -> list[str]:
-    """`evals bar`: the cases still needed, from the failing rules."""
+def needed(st: State, spec: WorkflowSpec | None = None) -> list[str]:
+    """`evals bar`: the cases still needed, from the failing rules. With the spec, the reviewed holdout cases
+    with no usable reach are named when the gate has no score or its latest score holds no `out_of_reach`
+    finding (JCL-B21), and a gate whose judge declares no reference says so (JCL-B22)."""
     fig = (st.score or {}).get("figures") or {}
     out = []
+    no_finding = st.score is None or "out_of_reach" not in (st.score.get("variants") or []) \
+        or (fig.get("variant_flip") or {}).get("out_of_reach") is None
+    if spec is not None and (no_finding or any(f.startswith("variant out_of_reach scored") for f in st.failing)):
+        g, _, _ = gate_spec(spec, st.gate)
+        if g.judge is None or not g.judge.references:
+            out.append("the gate's judge declares no reference for the out_of_reach variant to remove")
+        else:
+            blockers = judged_blockers(g)
+            us, _ = usable(spec, st.gate)
+            for u in us:
+                if u.case.split != "holdout":
+                    continue
+                held = dict(_read(u.case.fixture / "references.json", {}) or {})
+                if not any(cid in blockers and key in held for cid, key in u.case.reach.items()):
+                    out.append(f"case {u.case.case_id}: a reach naming a judged blocker and one of its references "
+                               f"(`evals reach`)")
     if st.state == "unscored":
         out.append("write reviewed cases and run `evals score`")
     if st.state == "stale":
