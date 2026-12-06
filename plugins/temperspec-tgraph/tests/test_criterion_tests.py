@@ -231,6 +231,30 @@ def test_crt_ac6_a_file_a_test_writes_by_hand_and_a_source_writes_is_a_lead(tmp_
     assert [f.status for f in _leads(res)] == ["pass"] and res.result == "PASS"
 
 
+def test_crt_ac6_a_source_file_the_change_leaves_alone_still_makes_a_lead(tmp_path: Path) -> None:  # CRT-AC6, AC 2
+    by_hand = _two('    (tmp_path / "log.jsonl").write_text("1\\n2\\n")\n    assert total(tmp_path) == 2\n',
+                   head="from tool.config import total\n").replace("def test_prints_one_line()",
+                                                                  "def test_prints_one_line(tmp_path)")
+    work = tmp_path / "w"
+    _copy(CASES / "3-quick", work)
+    (work / "src/tool").mkdir(parents=True, exist_ok=True)
+    (work / "src/tool/config.py").write_text(SRC_LOG, encoding="utf-8")
+    (work / TEST).write_text(by_hand, encoding="utf-8")
+    only_test = (TEST, "docs/tasks/T.triage.md")  # the writing source file is not among the changed paths
+    leads = checks._leads(_context("code", work, {}, {}, only_test))
+    assert [(lead.test, lead.kind, lead.what) for lead in leads] == [("test_prints_one_line", "file", "log.jsonl")]
+    # the same test calling the function that writes the file, and a file no source file writes, give none
+    (work / TEST).write_text(by_hand.replace("    assert total(tmp_path) == 2", "    append(tmp_path, 'x')\n    assert True"
+                                             ).replace("import total", "import append, total"), encoding="utf-8")
+    assert checks._leads(_context("code", work, {}, {}, only_test)) == []
+    (work / TEST).write_text(by_hand.replace("log.jsonl", "notes.txt"), encoding="utf-8")
+    assert checks._leads(_context("code", work, {}, {}, only_test)) == []
+    # a replaced function is a lead only when a source file of the change defines it (CRT-B5)
+    (work / TEST).write_text(_two('    with patch("tool.config.total"):\n        assert True\n',
+                                  head="from unittest.mock import patch\n"), encoding="utf-8")
+    assert checks._leads(_context("code", work, {}, {}, only_test)) == []
+
+
 def test_crt_ac9_leads_do_not_read_the_report_and_are_bounded(tmp_path: Path) -> None:  # CRT-AC9, AC 3
     patched = _two('    with patch("tool.config.parse"):\n        assert True\n', head="from unittest.mock import patch\n")
     chatty = _report([("AC 1", "done", f"`{TEST}::test_prints_one_line` enters through the command `tool run`"),

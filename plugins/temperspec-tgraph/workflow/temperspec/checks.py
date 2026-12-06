@@ -2025,9 +2025,9 @@ def _writers(text: str) -> set[str]:
 
 def _leads(ctx: Any) -> list[Lead]:
     """Each test that a changed test file adds or edits and that replaces a function a changed source file defines,
-    or writes by hand a file a changed source file writes while calling none of that source file's writers. It reads
-    the test files and the code alone, never the code report. No lead for another language, a file over 1,000,000
-    bytes or a change of over 500 paths."""
+    or writes by hand a file a source file of the repository writes (changed or not) while calling none of that
+    source file's writers. It reads the test files and the code alone, never the code report. No lead for another
+    language, a file over 1,000,000 bytes or a change of over 500 paths."""
     paths = list(ctx.git.changed_paths) if ctx.git is not None else []
     if len(paths) > LEAD_PATHS:
         return []
@@ -2046,13 +2046,23 @@ def _leads(ctx: Any) -> list[Lead]:
                and (t := _text(p)) is not None}
     defined: dict[str, str] = {}
     written: dict[str, tuple[str, set[str]]] = {}  # file name -> (source file, its writing functions)
+
+    def _note_writes(p: str, t: str) -> None:
+        if WRITE_CALL.search(t):
+            for lit in FILE_LITERAL.findall(t):
+                written.setdefault(Path(lit).name, (p, _writers(t)))
+
     for p, t in sources.items():
         for name in DEFINED.findall(t):
             defined.setdefault(name, p)
         defined.setdefault(Path(p).stem, p)
-        if WRITE_CALL.search(t):
-            for lit in FILE_LITERAL.findall(t):
-                written.setdefault(Path(lit).name, (p, _writers(t)))
+        _note_writes(p, t)
+    if any(_is_test(tp) and tp.endswith(LEAD_SUFFIXES) for tp in paths):
+        # a file a source file of the repository writes counts, whether or not the change touches that source file
+        for p in _walk(ctx):
+            if (p not in sources and p.endswith(LEAD_SUFFIXES) and not _is_test(p) and not p.startswith(IGNORED_BY_LANE)
+                    and (t := _text(p)) is not None):
+                _note_writes(p, t)
     found: list[Lead] = []
     for tp in paths:
         text = _text(tp) if _is_test(tp) else None
