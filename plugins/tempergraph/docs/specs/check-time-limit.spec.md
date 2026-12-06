@@ -7,6 +7,7 @@ The seconds that a gate's check may take as a whole are a limit that a workflow 
 ## Depends on
 
 - `check-contract-and-command-runs.spec.md`: a command's limit and the end of its process tree (CHK-B12); the check preview (CHK-B17)
+- `command-limit-from-recorded-durations.spec.md`: the seconds a command is given beyond the limit (CLRD-B1)
 - `commands-left-to-the-gate.spec.md`: what the check preview prints for a command it killed (LTG-B5)
 - `contracts.spec.md`: the gate's fields (CON-B7)
 - `killed-commands.spec.md`: a killed command pauses the gate (KIL-B4); `retry` runs it alone (KIL-B9)
@@ -19,6 +20,7 @@ The seconds that a gate's check may take as a whole are a limit that a workflow 
 - How a command is limited and ended, and the check worker's end at the limit plus 30 seconds: `check-contract-and-command-runs.spec.md`
 - The pause for a command killed at its limit, its facts and `retry`: `killed-commands.spec.md`
 - The seconds a command waits for the machine's turn, which count against no limit: `command-turns.spec.md`
+- The seconds a command is given beyond the limit, read from its recorded durations, and the ceiling of them: `command-limit-from-recorded-durations.spec.md`
 - A session's or a script's `timeout_s`, the order of the layers, the config verb and the refusals before spend: `run-settings-and-overrides.spec.md`
 
 ## Behaviours
@@ -72,7 +74,7 @@ WHEN a step session writes files, a settings file among them, THE engine SHALL r
 
 ### CLIM-B7 A check, its preview and a run alone run under the limit in force
 
-WHEN a gate's check, the check preview of its step ([CHK-B17](check-contract-and-command-runs.spec.md)) or the run alone of a command killed in it ([KIL-B9](killed-commands.spec.md)) runs THE engine SHALL bound it by the value that the gate's key resolves to in the start or resume of the thread that runs it.
+WHEN a gate's check, the check preview of its step ([CHK-B17](check-contract-and-command-runs.spec.md)) or the run alone of a command killed in it ([KIL-B9](killed-commands.spec.md)) runs THE engine SHALL bound it by the value that the gate's key resolves to in the start or resume of the thread that runs it, a command of the check or of the run alone being given more seconds only as [CLRD-B1](command-limit-from-recorded-durations.spec.md) says.
 
 - GIVEN a gate whose limit is 2 s by `--set` and a check that runs a command that sleeps for 30 s WHEN the gate's check runs THEN the command and its process tree are ended at 2 s and the gate pauses with reason `command_killed` and `limit_s` 2 ([CHK-B12](check-contract-and-command-runs.spec.md))
 - GIVEN that limit WHEN the step's preview runs the same check THEN it prints the command as not finished with 2 s given ([LTG-B5](commands-left-to-the-gate.spec.md))

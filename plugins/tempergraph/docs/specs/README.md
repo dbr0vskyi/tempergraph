@@ -125,6 +125,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
 - [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: a cause's rate on each workflow version: the verb that prints it and the current version's rate in the backlog and the loop report.
 - [check-time-limit.spec.md](check-time-limit.spec.md) CLIM: a gate check's limit.
+- [command-limit-from-recorded-durations.spec.md](command-limit-from-recorded-durations.spec.md) CLRD: the seconds a gate's check gives a command beyond the gate's limit, read from its recorded durations, and the reading before a run of how close a gate's commands are to the limit.
 - [published-run-rows.spec.md](published-run-rows.spec.md) PRR: facts read from a published row, and what is refused.
 - [run-statistics-aggregate.spec.md](run-statistics-aggregate.spec.md) RSA: run statistics figures and counting rules.
 - [site-build.spec.md](site-build.spec.md) SBD: the checks of the site build.

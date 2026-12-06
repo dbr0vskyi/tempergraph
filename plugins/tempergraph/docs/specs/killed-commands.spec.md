@@ -9,6 +9,7 @@ A command that a gate's check runs can pass its time limit and be killed at it. 
 - `budgets-and-failures.spec.md`: the visit a counter belongs to (BUD-B3); counters (BUD-B8); a check FAIL marked environmental escalates at once (BUD-B11)
 - `check-contract-and-command-runs.spec.md`: command runs and their limit (CHK-B12); reuse of runs by key (CHK-B13, CHK-B20); what a check returns (CHK-B14); the check worker's limit (CHK-B16); the check preview (CHK-B17); a run at the base (CHK-B18)
 - `check-time-limit.spec.md`: the limit a run alone runs under (CLIM-B7)
+- `command-limit-from-recorded-durations.spec.md`: the seconds a run alone is given beyond that limit (CLRD-B1)
 - `commands-left-to-the-gate.spec.md`: what the check preview prints for a command it killed at its limit (LTG-B5)
 - `gate-and-human.spec.md`: the payload of a pause (HUM-B2); decisions (HUM-B12); refused decisions (HUM-B13); the blockers of an environmental escalation (HUM-B21)
 - `run-detail-document.spec.md`: the pause block and its lines (RDD-B22, RDD-B24)
@@ -90,7 +91,7 @@ WHEN the detail is built for a thread paused with reason `command_killed` THE en
 
 ### KIL-B9 `retry` runs each killed command alone
 
-WHEN `retry` is answered at a pause with reason `command_killed` THE engine SHALL start no step session and run each command that the pause's `command_killed` names by itself (its run alone), one after another in the order of the entries, in the place it was killed (the workspace or a checkout of the base commit) under the gate's check limit in force and with no other command of the check running, and append the row of each run whatever its exit code.
+WHEN `retry` is answered at a pause with reason `command_killed` THE engine SHALL start no step session and run each command that the pause's `command_killed` names by itself (its run alone), one after another in the order of the entries, in the place it was killed (the workspace or a checkout of the base commit) under the gate's check limit in force, given more only as CLRD-B1 says, and with no other command of the check running, and append the row of each run whatever its exit code.
 
 - GIVEN a check with two commands killed at their limits WHEN `retry` is answered THEN no step session starts and the second command starts only after the first has ended
 - GIVEN a command killed at a limit of 100 s that its check set with `timeout_s`, under a gate whose limit in force ([CLIM-B7](check-time-limit.spec.md)) is 1800, WHEN `retry` runs it alone THEN its row holds `limit_s` 1800
