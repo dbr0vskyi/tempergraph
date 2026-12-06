@@ -1,6 +1,6 @@
 # A long command takes a turn that every run on the machine shares
 
-Replaced by [`a-command-takes-the-machines-turn-unless-its-records-show-it-short`](a-command-takes-the-machines-turn-unless-its-records-show-it-short.adr.md), which restates this record's decision on the turn and changes which commands take it. This record stays as it was accepted and holds the options and the reasons.
+Replaced by [`a-command-takes-the-machines-turn-only-when-known-or-declared-long`](a-command-takes-the-machines-turn-only-when-known-or-declared-long.adr.md), which restates this record's decision on the turn and changes which commands take it. This record stays as it was accepted and holds the options and the reasons.
 
 ## Context
 

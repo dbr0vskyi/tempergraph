@@ -2,17 +2,17 @@
 
 ## Context
 
-Runs that share one machine slow each other's long verification commands, and a command slowed past its limit is killed for it (issue 400). A run's own git and gh calls and a script's commands queued behind another run's suite, because a command with no record counted as long and only a call that asked for reuse left a row (issue 437). Whether a first start that nothing shows long may start at once was answered yes by the operator, an agent acting under the owner's mandate (D47); the owner, asked as Q51, may overrule it.
+Runs that share one machine slow each other's long verification commands, and a command slowed past its limit is killed for it (issue 400). A run's own git and gh calls and a script's commands queued behind another run's suite, because a command with no record counted as long and only a call that asked for reuse left a row (issue 437). Whether a first start that nothing shows long may start at once was answered yes by the operator, an agent, at the run's pause (D47); the owner accepted that price on 2026-12-06 (D49).
 
-This record replaces [`a-command-takes-the-machines-turn-unless-its-records-show-it-short`](a-command-takes-the-machines-turn-unless-its-records-show-it-short.adr.md) whole. It changes which commands take the turn and which finished commands leave a row, and restates the rest of that decision and of the one it restated.
+This record replaces [`a-long-command-takes-a-turn-that-every-run-on-the-machine-shares`](a-long-command-takes-a-turn-that-every-run-on-the-machine-shares.adr.md) whole. It changes which commands take the turn and which finished commands leave a row, and restates the rest of that decision.
 
 ## Current state
 
-- A command is short only when its thread's `command_runs.jsonl` holds a run of it, none killed and the longest at most `command_turn_short_share` (0.25) of its seconds, so a command with no record takes the turn (`plugins/tempergraph/engine/src/tempergraph/run/checks.py` lines 284-290 and 513-521; TRN-B25).
-- A finished run leaves a row only when its call asked for reuse, and a script's command asks for none, so a workflow's git and gh calls leave none (`checks.py` lines 172 and 203-204, `nodes.py` line 1387 in the same folder; KIL-B1, CHK-B13).
-- The repository's `tempergraph.commands.json` declares prefixes under `commands`, and the engine reads that key alone (`commands.py` lines 41-51 in the same folder; CHK-B11).
-- A preview takes the turn when it is free, otherwise leaves a long command to the gate, and leaves a heavy command whichever run holds the turn (`checks.py` lines 181-187, 274-282 and 335-345; TRN-B16, LTG-B8).
-- The turn is one lock file in the home folder; a wait for it is bounded by `run.command_turn_wait_s` (3,600 seconds), counts against no limit and pauses the gate with reason `machine_busy` when spent, and an unwritable home folder starts the command without a wait (`command_turn.py` lines 94-138 in the same folder; TRN-B5 to TRN-B9, TRN-B17).
+- Before this change a command was short only when its thread's `command_runs.jsonl` held a run of it, none killed and the longest at most `command_turn_short_share` (0.25) of its seconds, so a command with no record took the turn (`CheckContext._long` and `is_short` in `run/checks.py`; TRN-B25).
+- A finished run left a row only when its call asked for reuse, and a script's command asks for none, so a workflow's git and gh calls left none (`CheckContext.run` in `run/checks.py`, `_run_script` in `run/nodes.py`; KIL-B1, CHK-B13).
+- The repository's `tempergraph.commands.json` declares prefixes under `commands`, and the engine read that key alone (`repository_commands` in `run/commands.py`; CHK-B11).
+- A preview takes the turn when it is free, otherwise leaves a long command to the gate, and leaves a heavy command whichever run holds the turn (`_preview_take` in `run/checks.py`; TRN-B16, LTG-B8).
+- The turn is one lock file in the home folder; a wait for it is bounded by `run.command_turn_wait_s` (3,600 seconds), counts against no limit and pauses the gate with reason `machine_busy` when spent, and an unwritable home folder starts the command without a wait (`run/command_turn.py`; TRN-B5 to TRN-B9, TRN-B17).
 
 ## Forces
 
@@ -25,6 +25,7 @@ This record replaces [`a-command-takes-the-machines-turn-unless-its-records-show
 - C7 (constraint): A row kept for a command's duration is never reused by a call that asked for none. Source: CHK-B13
 - F1: Two runs' commands that a slow-down can push past their limits never run together.
 - F2: Few new moving parts.
+- F7: Runs in different repositories on one machine are covered.
 - F3: A command that is not long is not held up behind one that is.
 - F4: A command with no declaration and no record is protected at its first start.
 - F5: A quick run, such as a failure at once, does not leave a long command's next run unprotected.
@@ -52,6 +53,16 @@ For: F1, F4. Against: breaks C6, and F3.
 How it works: only a command whose prefix the repository lists takes the turn, and the records play no part.
 For: F2, F3. Against: F1, F5 and F6 for a command nobody listed.
 
+### E. Only a command the records call heavy takes the turn (the replaced decision)
+
+How it works: a command takes the turn when its latest run was killed or took more than `self_check_defer_share` of its seconds; a command with no record never waits.
+For: F2, F3, F7. Against: F1 for a command at 0.5 to 0.8 of its limit; lowering the share breaks C5, since previews then leave more.
+
+### F. Other means
+
+How it works: the records of other threads are read as well; or each repository lists shorter commands (TST-B21); or one turn sits under each state root; or a process queues requests over a socket.
+Against: F2 for the first two; F1 and F3 for the third; the last breaks C1.
+
 ## Decision
 
 We will take option A. A gate's check, a run alone and a script start a long command only while their run holds the machine's turn: one turn for every run on the same home folder, held by one run at a time, shared by its commands, freed when the last ends or the holder's run lock is gone. A command is long when the repository's `tempergraph.commands.json` lists a prefix of it under `long_commands` or when its thread's records hold a run of it killed at its limit or longer than `command_turn_short_share` (0.25) of its seconds; any other command starts at once. Every finished command leaves a row, and no call reuses a row whose own call asked for none. A preview takes the turn only when it is free, otherwise leaves a long command to the gate without a wait, and `self_check_defer_share` alone decides what it calls heavy. A wait counts against no limit; one that passes `command_turn_wait_s` (3,600 seconds) pauses the gate with reason `machine_busy`, a script's with reason `environmental`; a turn that cannot be taken starts the command without a wait. The behaviours are TRN-B1 to TRN-B27, KIL-B22, KIL-B23, SCR-B13 and LTG-B8.
@@ -67,6 +78,7 @@ We will take option A. A gate's check, a run alone and a script start a long com
 - C7 is met by KIL-B23.
 - F1 is met for a declared or recorded command, and 0.25 leaves room for a fourfold slow-down; it is given up for the first start of an undeclared long command.
 - F2 is met: rows, lock and settings exist, plus one key of a file the engine reads.
+- F7 is met: the home folder is shared by every state root.
 - F3 is met for every command that is not long.
 - F4 is given up for a command with no declaration and no record: the declaration and the row of its first run protect the start after.
 - F5 is met: the longest recorded run decides.
@@ -79,7 +91,7 @@ We will take option A. A gate's check, a run alone and a script start a long com
 
 ## Risks
 
-- The first start of a command that nothing shows long is not protected, so a suite run first beside another run's suite may be slowed past its limit and killed once; the operator, an agent, accepted this price under the owner's mandate (D47), and the owner may overrule it. Limited by: the declaration of the repository's suites, and the row of the first run. Noticed by: a `command_killed` pause whose entry has `overlapped` true and a `last_finished_s` of null.
+- The first start of a command that nothing shows long is not protected, so a suite run first beside another run's suite may be slowed past its limit and killed once; the operator, an agent, answered so at the run's pause (D47) and the owner accepted the price on 2026-12-06 (D49). Limited by: the declaration of the repository's suites, and the row of the first run. Noticed by: a `command_killed` pause whose entry has `overlapped` true and a `last_finished_s` of null.
 - A command not long in its records is slowed past its limit. Limited by: the share of 0.25, and a kill makes the command long. Noticed by: a `command_killed` pause whose `last_finished_s` is within the share.
 - A declaration that lists too short a prefix makes commands long that are not. Limited by: a prefix matches whole words, and the file is read in review. Noticed by: `turn_wait` records of commands that end in seconds.
 - A holder's runner is lost while its command goes on, or a waiter keeps losing the turn. Limited by: the command's own limit, TRN-B4 and the bound. Noticed by: `turn_wait` records of state `spent`, and a `command_killed` pause after a `taken` one.
@@ -90,7 +102,7 @@ We will take option A. A gate's check, a run alone and a script start a long com
 - A2: A default of 3,600 seconds covers two long commands ahead of a run before a person is asked, with the check's limit at its default of 1,800 seconds. Check: the `waited_s` of records of state `taken`. If wrong: runs pause for a person that would have got a turn, or a stuck turn goes unnoticed for an hour.
 - A3: Other runs slow a command at most fourfold. Check: compare the `duration_s` of rows marked `overlapped` with those that are not. If wrong: the share is lowered.
 - A4: The home folder's file system supports the locks that the run lock needs (WSP-B9). Check: run `plugins/tempergraph/engine/tests/test_wait_lock_release.py` there. If wrong: TRN-B17 applies and that machine has no protection.
-- A5: The owner accepts the unprotected first start of an undeclared long command, which only the operator has answered, and a repository's owner lists its long commands. Check: the owner's answer to Q51, and the `command_killed` pauses of commands the file does not list. If wrong: a command with no record must wait, by a new record, or each unlisted suite is unprotected at its first start.
+- A5: A repository's owner lists its long commands, since the owner accepted the unprotected first start of an undeclared long command (D49). Check: the `command_killed` pauses of commands the file does not list. If wrong: a command with no record must wait, by a new record, or each unlisted suite is unprotected at its first start.
 
 ## Revisit when
 
