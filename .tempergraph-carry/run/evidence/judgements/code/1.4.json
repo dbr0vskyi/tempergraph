@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 1,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: URS-B1 is implemented in routing.py:255-257 (`UNREAD_LINE` ... \"write one line led by that id under Unread subjects of {document}\"). URS-B2 and URS-B3 are in checks.py:1420-1445 (`_unread_account`, which returns n_a for no ids and fails a missing line, a missing path or a missing reason). PRD-B11 is in summary.py:232-233 (`### Unread subjects`, not cut). The clause of PRL-B19 (parallel-r…",
+      "fix": "The owner decides on the engine giving a unit the verdict of a map item (Q1); no code change is possible in the package.",
+      "status": "PARTIAL",
+      "place": "parallel-reading.spec.md PRL-B19 first and second scenarios",
+      "marks": {
+        "no_change": true
+      },
+      "clipped": true
+    }
+  ]
+}
