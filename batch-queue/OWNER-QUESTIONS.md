@@ -24,7 +24,7 @@ State on 2026-12-06: Q51 is answered, option (a) ("Accept it"; D49 in the hand-o
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q52.
+- Ids are stable: a removed id is not reused. The next free id is Q54.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -180,6 +180,15 @@ After `proceed` past a reading item with no accepted finding, I adjusted the tas
 - b. Land `q7` as built and treat the gap as a follow-up issue. Trade-off: no new run now, but until it is fixed a run can proceed past an unread subject and report success without saying so.
 
 Meanwhile: a (`q7b` is queued).
+
+### Q53. Is copied project text refused in any form? (D50, #446, run `j1a`)
+
+`evals add` let project text into a package when it sat inside a JSON string, or was changed only in case, spacing or punctuation. I adjusted the task so copied text is refused in those forms and the limits are stated (D50). The branch of `j1a` is not landed as built and is continued as `j1a2`.
+
+- a. This (the operator's choice, recommended: keep). Trade-off: a copied line cannot pass by a changed capital or a bullet; the comparison is still only a net, and the person who reviews the case stays the control; one more run (the earlier 57.59 USD counts, ceiling 100 USD together).
+- b. Land `j1a` with only the JSON fix and accept that the comparison catches verbatim lines only. Trade-off: cheaper and sooner, but a rewriter who adds a bullet or changes a capital passes project text into a package.
+
+Meanwhile: a (`j1a2` is queued).
 
 ### Notes for the owner (no answer needed)
 
