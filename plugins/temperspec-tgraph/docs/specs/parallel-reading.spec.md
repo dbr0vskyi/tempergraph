@@ -18,6 +18,8 @@ The discovery and setup steps read before they write. When a step has two or mor
 - What a pause carries and how a person answers it: `../../../tempergraph/docs/specs/gate-and-human.spec.md`
 - The owner's questions and the pause that holds them: `owner-questions.spec.md`
 - The values of the conversation setting and what each lets a run ask: `conversation.spec.md`
+- What the writing step's output and its check owe for an unread subject: `unread-subjects.spec.md`
+- How the pull request description lists an unread subject: `pull-request-description.spec.md`
 
 ## Behaviours
 
@@ -142,9 +144,9 @@ WHEN a reading session has spent its retry budget THE workflow SHALL pause the r
 
 ### PRL-B17 The writing session is told which subject has no finding
 
-WHEN the writing session of a step starts and a person has answered `proceed` at the pause of a reading session none of whose attempts left a findings line THE workflow SHALL brief it with a line for that subject, led as the lines of PRL-B11 are, that says the subject has no finding and that the session reads it itself.
+WHEN the writing session of a step starts and an answer `proceed` was given at the pause of a reading session THE workflow SHALL brief it with a line for that subject, an unread subject, led as the lines of PRL-B11 are, that says the subject has no finding and that the session reads it itself.
 
-- GIVEN reading sessions of gaps G1, G2 and G3 where no attempt of the session of G2 left a findings line and a person answered `proceed` at its pause WHEN the writing session starts THEN its brief lists the findings of G1 and G3 and holds a line led by G2 that says G2 has no finding and that the session reads it itself
+- GIVEN reading sessions of gaps G1, G2 and G3 where no attempt of the session of G2 left a findings line and a person answered `proceed` at its pause WHEN the writing session starts, or starts again after a plan gate sends the run back to discovery, THEN its brief lists the findings of G1 and G3 and holds a line led by G2 that says G2 has no finding and that the session reads it itself
 - GIVEN reading sessions of the folders `src` and `tests` where no attempt of the session of `tests` left a findings line and a person answered `proceed` at its pause WHEN the writing session of the setup step starts THEN its brief lists the finding of `src` and holds a line led by `tests` that says `tests` has no finding and that the session reads it itself
 - GIVEN reading sessions that have all ended with findings WHEN the writing session starts THEN its brief holds no line that says a subject has no finding
 
@@ -154,6 +156,14 @@ WHEN a run whose conversation value is `blocking` or `always` has a reading sess
 
 - GIVEN `blocking`, a triage note with two owner decisions and a reading session that spends its retry budget WHEN a person answers `proceed` and the other reading sessions have ended THEN the run pauses a second time, once, with both owner decisions in that pause
 - GIVEN `blocking`, a triage note with no owner decision and a reading session that spends its retry budget WHEN a person answers `proceed` and the other reading sessions have ended THEN the run goes on to the writing session with no second pause
+
+### PRL-B19 A findings line the gate did not accept is marked in the brief
+
+WHEN an answer `proceed` is given at the pause of a reading session that left a findings line THE workflow SHALL say, in the line that PRL-B17 gives that subject, that the gate did not accept the findings line listed for it.
+
+- GIVEN reading sessions of gaps G1, G2 and G3 where the judge accepts no attempt of the session of G2, which left a findings line, and an answer `proceed` was given at its pause WHEN the writing session starts THEN its brief lists the findings lines of G1, G2 and G3 and holds a line led by G2 that says G2 has no finding, that the gate did not accept the line listed for it and that the session reads it itself
+- GIVEN the same run and a code gate that sends the run back to discovery WHEN the writing session starts again THEN its brief again holds the line led by G2 with the same words
+- GIVEN a reading session whose first attempt the judge does not accept and whose second it accepts WHEN the writing session starts THEN its brief lists the finding of the second attempt and holds no line that says the gate did not accept it
 
 ## Acceptance criteria
 
@@ -174,9 +184,10 @@ WHEN a run whose conversation value is `blocking` or `always` has a reading sess
 - PRL-AC15 (PRL-B15): For the reading finding of each step, the size declared on the step equals the number of characters its brief states and the step declares that a finding over it is kept whole; in a stand-in run a finding of exactly that many characters and one of one character more are each kept whole with one reading session; and one of 3,000 characters passes with one reading session, is whole in the brief of the writing session, and leaves one `value_overflow` record with its key, 3,000, 2,400 and `kept`
 - PRL-AC16 (PRL-B16): In a stand-in run of the full discovery step on three gaps in which the reading session of the second gap ends with no findings line in every attempt, the run pauses when that session's retries are spent, the pause names the second gap, lists the findings that failed its last attempt and offers `proceed`, `retry` and `stop` ([HUM-B2, HUM-B22](../../../tempergraph/docs/specs/gate-and-human.spec.md)), and the other two sessions keep their findings and start no new session; a session that passes on its second attempt leaves no pause
 - PRL-AC17 (PRL-B16): The same pause holds in a stand-in run on `never`, where the run stays paused until a person answers, and in a stand-in run of the setup step in which the reading session of one of two component folders ends with no findings line in every attempt
-- PRL-AC18 (PRL-B16): In the run of PRL-AC16, an answer `retry` starts a new attempt of the second session alone, with a fresh retry budget and no session of the other two, and an answer `stop` ends the run with no writing session ([MAP-B6](../../../tempergraph/docs/specs/map-unit.spec.md), [HUM-B12](../../../tempergraph/docs/specs/gate-and-human.spec.md))
-- PRL-AC19 (PRL-B10, PRL-B17): In the run of PRL-AC16, the writing session does not start before an answer `proceed` and starts after it and after the other two sessions have ended, and its brief lists the findings of the other two gaps and holds a line led by the second gap that says it has no finding and that the session reads it itself; the same holds for a folder in a run of the setup step, and the brief of a run whose reading sessions all ended with findings holds no such line
+- PRL-AC18 (PRL-B16): In the run of PRL-AC16 and in the setup run of PRL-AC17, an answer `retry` starts a new attempt of the paused session alone, with a fresh retry budget and no session of another subject, and an answer `stop` ends the run with no writing session ([MAP-B6](../../../tempergraph/docs/specs/map-unit.spec.md), [HUM-B12](../../../tempergraph/docs/specs/gate-and-human.spec.md))
+- PRL-AC19 (PRL-B10, PRL-B17): In the run of PRL-AC16, the writing session does not start before an answer `proceed` and starts after it and after the other two sessions have ended, and its brief lists the findings of the other two gaps and holds a line led by the second gap that says it has no finding and that the session reads it itself, also in the brief that a plan gate's return to discovery starts; the same holds for a folder in a run of the setup step, and the brief of a run whose reading sessions all ended with findings holds no such line
 - PRL-AC20 (PRL-B18): In a stand-in run on `blocking` whose triage note lists two owner decisions and in which a reading session spends its retry budget, the answer `proceed` is followed by a second pause that holds both owner decisions, and in a run whose note lists no owner decision by no second pause
+- PRL-AC21 (PRL-B19): In a stand-in run of the full discovery step on three gaps in which the judge accepts no attempt of the second gap, and in one of the setup step in which it accepts none of one of two component folders, an answer `proceed` is followed by a writing session whose brief lists the findings lines of every subject and holds, for the paused subject, a line that says it has no finding, that the gate did not accept the line listed for it and that the session reads it itself, also in the brief that a code gate's return to discovery starts; a subject whose second attempt the judge accepts keeps its finding in the brief and gets no such line
 
 ## Open questions
 

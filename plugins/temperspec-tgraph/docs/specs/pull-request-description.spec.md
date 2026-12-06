@@ -8,6 +8,8 @@ What the draft pull request's description holds and how it reaches the pull requ
 
 - `delivery-level.spec.md`: the level at which the last stage opens a pull request (DLV-B2)
 - `side-by-side-runs.spec.md`: the existing gaps the outcome check reports (SBS-B7)
+- `parallel-reading.spec.md`: what makes a subject unread (PRL-B17)
+- `unread-subjects.spec.md`: the section a writing step gives each unread subject (URS-B1)
 
 ## Does not own
 
@@ -91,6 +93,14 @@ WHEN the last result of the outcome check reported a criterion as an existing ga
 - GIVEN a criterion that an earlier result and the last result both reported as an existing gap WHEN the description is written THEN its id is on the line once
 - GIVEN a last result that reported no existing gap WHEN the description is written THEN the description has no such line
 
+### PRD-B11 The unread subjects are listed
+
+WHEN the run holds an unread subject ([PRL-B17](parallel-reading.spec.md)) THE last stage SHALL list each one under `Unread subjects`, one line each, that gives its id, says that an answer let the run go on without an accepted finding for it and repeats the line the writing step gave it under `Unread subjects` ([URS-B1](unread-subjects.spec.md)).
+
+- GIVEN an unread gap whose hand-off line gives a place and an unread component folder whose setup-note line gives a reason WHEN the description is written THEN `Unread subjects` lists the gap and the folder, each with its id, the statement and its line
+- GIVEN an unread subject for which neither the hand-off nor the setup note holds a line WHEN the description is written THEN `Unread subjects` lists the subject with its id and the statement and nothing more
+- GIVEN a run with no unread subject WHEN the description is written THEN the description has no `Unread subjects` heading
+
 ## Acceptance criteria
 
 - PRD-AC1 (PRD-B1): The description built from a triage note with one criterion lists it under `Acceptance criteria of the task`, and from a note whose section holds 15 lines lists the first 14
@@ -103,3 +113,4 @@ WHEN the last result of the outcome check reported a criterion as an existing ga
 - PRD-AC8 (PRD-B8): For a run at level `pull_request` and a branch whose pull request is open, the last stage opens no second pull request and replaces the description of the open one, and its result says that the description was not updated when the replacement is refused; at level `push` it replaces no description
 - PRD-AC9 (PRD-B9): The description built from a findings document with findings 1, blocking, and 2 and 3, not blocking, lists findings 2 and 3 with their files, lines and texts after `Read these` and not finding 1, and has no such heading for a document that says `None` and for a run with no document
 - PRD-AC10 (PRD-B10): The description built from a run whose last outcome check reported existing gaps for more than one criterion has one line that starts `Existing gaps:` and names the id of each of them, each once also when an earlier result reported one of them, and the description of a run whose last result reported none has no such line
+- PRD-AC11 (PRD-B11): The description built from a run with an unread gap and an unread component folder lists both under `Unread subjects`, each with its id, the statement that an answer let the run go on without an accepted finding for it and the line the hand-off or the setup note gives it; a subject whose line is missing is listed with its id and the statement only, and the description of a run with no unread subject has no such heading
