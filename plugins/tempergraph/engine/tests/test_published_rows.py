@@ -259,3 +259,47 @@ def test_prr_ac7_ac3_checkout_without_rows_file_is_refused(tmp_path: Path) -> No
 def test_prr_ac7_ac3_missing_source_is_refused(tmp_path: Path) -> None:
     with pytest.raises(SourceError):
         load(tmp_path / "nowhere.jsonl")
+
+
+# --- PRR-AC8 and AC 3: sources and lines the reader refuses or reads as blank -----------
+
+
+def test_prr_ac8_ac3_path_that_does_not_exist_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(SourceError):
+        load(tmp_path / "does-not-exist")
+
+
+def test_prr_ac8_ac3_folder_without_runs_file_is_refused(tmp_path: Path) -> None:
+    folder = tmp_path / "folder"
+    folder.mkdir()
+    (folder / "other.jsonl").write_text(json.dumps(make_row()) + "\n", encoding="utf-8")
+    with pytest.raises(SourceError, match="runs.jsonl"):
+        load(folder)
+
+
+def test_prr_ac8_ac3_rows_file_of_blank_lines_only_is_refused(tmp_path: Path) -> None:
+    blank = tmp_path / "blank.jsonl"
+    blank.write_text("\n  \n\n", encoding="utf-8")
+    with pytest.raises(SourceError, match="no rows"):
+        load(blank)
+
+
+def test_prr_ac8_ac3_line_of_text_that_is_not_json_is_reported_by_line(tmp_path: Path) -> None:
+    raw = [json.dumps(make_row()), "not json at all"]
+    loaded = load(write_rows(tmp_path / "r.jsonl", [], raw=raw))
+    assert loaded.problems == ["line 2: not a JSON row"]
+    assert "not json" not in "\n".join(loaded.problems)
+
+
+def test_prr_ac8_ac3_json_array_line_is_reported_by_line(tmp_path: Path) -> None:
+    raw = [json.dumps(make_row()), "[1, 2]"]
+    loaded = load(write_rows(tmp_path / "r.jsonl", [], raw=raw))
+    assert loaded.problems == ["line 2: not a JSON object"]
+
+
+def test_prr_ac8_ac3_blank_line_between_two_rows_is_read_as_two_rows(tmp_path: Path) -> None:
+    raw = [json.dumps(make_row(thread="wf/a")), "", json.dumps(make_row(thread="wf/b"))]
+    loaded = load(write_rows(tmp_path / "r.jsonl", [], raw=raw))
+    assert not loaded.problems
+    assert loaded.rows_read == 2
+    assert len(loaded.segments) == 2
