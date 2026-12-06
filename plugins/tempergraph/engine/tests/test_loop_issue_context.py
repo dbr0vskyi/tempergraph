@@ -13,11 +13,11 @@ from tempergraph.improve import filing, issue_context
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 
-from .test_filing import CANARY, finding
+from .test_filing import CANARY, declared_names, finding
 from .test_loop_issues import NOW, REPO, ago, section
 
 RECORDS: list[dict[str, Any]] = [
-    {"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00", "engine_version": "0.3.0", "workflow_version": "v1",
+    {"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00", "engine_version": "0.3.0", "workflow_version": "1.0",
      "unit": "", "label": CANARY},
     {"kind": "task", "ts": "2026-11-25T04:00:01+00:00", "unit": "", "request": f"Write the notes {CANARY}"},
     {"kind": "attempt_start", "ts": "2026-11-25T04:00:02+00:00", "unit": "plan", "attempt": 1, "alias": "opus",
@@ -39,8 +39,9 @@ RECORDS: list[dict[str, Any]] = [
 
 
 def cand(unit: str, fp: str, cause: str = "judge_unread_pass", **kw: Any) -> Candidate:
-    return Candidate(finding=finding(unit=unit, fingerprint=fp, cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                     attributed=True, records=RECORDS, mode="dev", judge_executor="claude")
+    f = finding(unit=unit, fingerprint=fp, cause=cause, thread="demo/T-9", **kw)
+    return Candidate(finding=f, confidence=0.9, attributed=True, records=RECORDS, mode="dev", judge_executor="claude",
+                     declared=declared_names(f))
 
 
 def file_all(host: MemoryCodeHost, tmp_path: Path, *cs: Candidate) -> list[dict[str, Any]]:
@@ -107,7 +108,7 @@ def test_the_body_carries_environment_run_steps_and_log(tmp_path: Path) -> None:
     file_all(host, tmp_path, cand("plan", "a" * 16, executor_version="2.1.330"))
     text = host.issues[0]["body"]
     env = section(text, "## Environment")
-    for want in ("0.3.0", ENGINE_VERSION, "v1", "claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
+    for want in ("0.3.0", ENGINE_VERSION, "1.0", "claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
         assert want in env, want
     run = section(text, "## Run")
     for want in ("demo/T-9", "Exit code: `0`", "finished", "1.25", "plan` 1", "0.42", "m1"):
@@ -279,3 +280,59 @@ def test_the_first_line_of_an_issue_and_a_comment_holds_none_of_the_runs_free_te
     for text in (host.issues[0]["body"], host.comments[0]["body"]):
         assert text.splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
         assert CANARY not in text.splitlines()[0] and CANARY not in section(text, "## Run log")
+
+
+def _check_records(failed: list[str], *, kind: str = "check") -> list[dict[str, Any]]:
+    return [{"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00"},
+            {"kind": kind, "ts": "2026-11-25T04:00:05+00:00", "unit": "draft", "attempt": 1, "result": "FAIL",
+             "failed": failed}]
+
+
+def _one_issue(tmp_path: Path, f: dict[str, Any], records: list[dict[str, Any]], declared: Any) -> str:
+    host = MemoryCodeHost()
+    c = Candidate(finding=f, confidence=0.9, attributed=True, records=records, declared=declared)
+    filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
+    return str(host.issues[0]["body"])
+
+
+def test_a_declared_criterion_a_check_names_as_failed_is_written(tmp_path: Path) -> None:  # LRF-AC2
+    f = finding(cause="check_fail:draft", unit="draft", failed=["cites-sources"], thread="demo/T-9")
+    text = _one_issue(tmp_path, f, _check_records(["cites-sources"]), {"criteria": ["cites-sources"]})
+    assert "`cites-sources`" in section(text, "## Evidence")
+    assert "failed=cites-sources" in section(text, "## Run log")
+
+
+def test_a_word_no_declaration_or_record_names_is_in_no_field(tmp_path: Path) -> None:  # LRF-AC2
+    # the id-shaped canary stands in the finding and in a record that is not a check: no field holds it
+    f = finding(cause="check_fail:draft", unit="draft", failed=["k4w7"], thread="demo/T-9")
+    text = _one_issue(tmp_path, f, _check_records(["k4w7"], kind="agent_run"), {"workflow": "demo"})
+    assert "k4w7" not in text.replace("check_fail:redacted", "")
+    assert "failed not recorded" in section(text, "## Evidence")
+    # a ticket with no declared names reads `not recorded` for an id and raises nothing
+    bare = _one_issue(tmp_path / "b", f, _check_records(["k4w7"], kind="agent_run"), None)
+    assert "k4w7" not in bare and "failed not recorded" in section(bare, "## Evidence")
+
+
+def test_a_unit_of_64_characters_is_written_and_one_of_65_is_left_out() -> None:  # LRF-AC2
+    ok, long = "u" * 64, "u" * 65
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "agent_run", "unit": ok, "ok": True},
+           {"kind": "agent_run", "unit": long, "ok": True}]
+    lines, _ = issue_context.log_lines(rec, [ok, long])
+    assert any(f"unit={ok} " in ln + " " for ln in lines)
+    assert long not in "\n".join(lines)
+
+
+def test_an_enum_is_written_and_a_two_word_reason_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC2
+    monkeypatch.setattr(issue_context.platform, "machine", lambda: "x86_64")
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "agent_run", "unit": "plan", "reason": "RETRY"},
+           {"kind": "agent_run", "unit": "plan", "reason": "two words"}]
+    lines, _ = issue_context.log_lines(rec, ["plan"])
+    assert any("reason=RETRY" in ln for ln in lines) and not any("two words" in ln or "two_words" in ln for ln in lines)
+    assert issue_context.environment(rec, ["plan"])["arch"] == "x86_64"
+
+
+def test_the_names_a_ticket_declares_admit_an_id_the_records_do_not_name() -> None:  # LRF-AC2
+    rec = [{"kind": "run_started", "ts": "t"},
+           {"kind": "judgement", "unit": "plan", "blockers": ["declared-one"], "statuses": {"declared-one": "UNMET"}}]
+    lines, _ = issue_context.log_lines(rec, ["plan"], declared={"criteria": ["declared-one"]})
+    assert any("statuses=declared-one:UNMET" in ln for ln in lines)

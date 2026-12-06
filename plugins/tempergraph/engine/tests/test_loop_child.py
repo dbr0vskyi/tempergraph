@@ -565,6 +565,42 @@ def test_sil_ac17_a_persons_review_waits_for_nothing(
     assert not any(r.get("retry") for r in rows)
 
 
+def test_a_ticket_carries_the_runs_declared_names_and_the_candidate_reads_them(  # LRF-AC2
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from .fixtures.workflows import two_step
+
+    spec = two_step(model_profile={"fast": "haiku"})
+    summary = {"lenses": {"friction": True}, "fault_fingerprints": ["abc"], "outcome_fingerprints": [],
+               "fingerprints": ["abc"]}
+    for n, review in enumerate(("off", "auto")):  # the names stand on every ticket, a review `off` included
+        quiet = dataclasses.replace(spec, session_review=review)  # type: ignore[arg-type]
+        p = child.hand_off(tmp_path, quiet, f"T-{n}", f"demo/T-{n}", summary, dry_run=False, judge_executor="claude",
+                           home=tmp_path / "home")
+        assert p is not None
+        declared = json.loads(p.read_text())["declared"]
+        assert declared["workflow"] == spec.name and set(declared["units"]) == {"draft", "review"}
+        assert {"c-file", "c-review"} <= set(declared["criteria"]) and "draft_check" in declared["checks"]
+        assert {"fast", "haiku"} <= set(declared["aliases"])
+    root = tmp_path / ".tempergraph"
+    seen: list[Any] = []
+    real = filing.decide
+
+    def spy(c: Any, *a: Any, **k: Any) -> Any:
+        seen.append(c.declared)
+        return real(c, *a, **k)
+
+    monkeypatch.setattr(filing, "decide", spy)
+    t = {**friction_ticket(root, 1), "declared": {"workflow": "demo", "units": ["draft"], "criteria": ["c-fixture"]}}
+    child.process(t, registry(standin("claude", judges=[judge_says(0.9)])), MemoryCodeHost())
+    assert seen == [t["declared"]]  # the Candidate of a loop child carries the ticket's names
+    # a ticket with no `declared` (an earlier engine) reads `not recorded` for an id value and raises nothing
+    from tempergraph.improve import issue_context
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "judgement", "unit": "draft", "blockers": ["c-file"],
+                                                 "statuses": {"c-file": "UNMET"}}]
+    lines, _ = issue_context.log_lines(rec, ["draft"], declared=None)
+    assert lines and filing.Candidate(finding={"unit": "draft"}, declared=None).declared is None
+
+
 def test_hand_off_carries_calibration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from tempergraph.improve import calibration
 

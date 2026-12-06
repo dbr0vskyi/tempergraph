@@ -133,6 +133,11 @@ def _rec(n: int, kind: str, **kw: Any) -> dict[str, Any]:
     return {"kind": kind, "ts": f"2026-11-25T04:{n // 60:02d}:{n % 60:02d}+00:00", "unit": "plan", **kw}
 
 
+def _declared(*ids: str) -> dict[str, Any]:
+    """LRF-AC2: the names the fixtures' ticket declares: the workflow, the unit `plan` and the ids they assert."""
+    return {"workflow": "demo", "units": ["plan"], "criteria": list(ids), "checks": [], "aliases": []}
+
+
 def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_path: Path | None = None,
              **kw: Any) -> tuple[str, str]:
     """The run-log section of an issue and of a "seen again" comment for one finding over `records`."""
@@ -147,7 +152,7 @@ def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_
     assert tmp_path is not None
     for _ in range(2):
         c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                      attributed=True, records=records)
+                      attributed=True, records=records, declared=_declared("c1", "c-a", "c-b", "c-ok"))
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     return section(host.issues[0]["body"], "## Run log"), section(host.comments[0]["body"], "## Run log")
 
@@ -392,7 +397,9 @@ def _evidence(tmp_path: Path, records: list[dict[str, Any]] | None = None, **kw:
     host = MemoryCodeHost()
     base: dict[str, Any] = {"unit": "plan", "thread": "demo/T-9"}
     for _ in range(2):
-        c = Candidate(finding=finding(**{**base, **kw}), confidence=0.9, attributed=True, records=records or [])
+        c = Candidate(finding=finding(**{**base, **kw}), confidence=0.9, attributed=True, records=records or [],
+                      declared=_declared("a", "b", "c", "d", "c-1", "ValueError", "workspace_refused", "draft.1.judge",
+                                         "draft.2.retry", "draft.1.step"))
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     return host.issues[0]["body"].split("## Evidence\n", 1)[1].split("\n## ", 1)[0], \
         host.comments[0]["body"].split("## Evidence\n", 1)[1].split("\n## ", 1)[0]
@@ -458,7 +465,7 @@ def test_lff_ac8_a_canary_in_any_new_field_reaches_no_issue_or_comment(tmp_path:
                       ("judge_unread_pass", {"sessions": [{"session": bad}, {"session": at}, {"session": "s.1"}]})):
         for _ in range(2):
             c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                          attributed=True, records=records)
+                          attributed=True, records=records, declared=_declared("plan", "ok_class", "s.1", "c1"))
             filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     texts = [i["body"] for i in host.issues] + [c["body"] for c in host.comments]
     assert texts

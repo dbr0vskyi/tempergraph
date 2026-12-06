@@ -19,14 +19,25 @@ CANARY = "zebra-canary-91"
 
 
 def finding(**kw: Any) -> dict[str, Any]:
-    base = {"thread": "demo/T-1", "workflow": "demo", "workflow_version": "v1", "machine": "m1", "unit": "draft",
+    base = {"thread": "demo/T-1", "workflow": "demo", "workflow_version": "1.0", "machine": "m1", "unit": "draft",
             "cause": "retry_burst", "class": "fault", "side": "workflow", "count": 3, "fingerprint": "ab12cd34ef56ab78",
             "remedy": "Three or more retries", "failed": ["c-fixture"], "at": "2026-11-20T10:00:00+00:00"}
     return {**base, **kw}
 
 
+def declared_names(f: dict[str, Any]) -> dict[str, Any]:  # LRF-AC2
+    """The names a run declares for a fixture finding: its workflow, unit, failed ids and criteria (the failed ids
+    and the cause's detail), as the ticket's `declared` holds them."""
+    detail = str(f.get("cause") or "").partition(":")[2]
+    names = {"workflow": f.get("workflow"), "units": [f.get("unit")],
+             "criteria": [*(f.get("failed") or ()), *(f.get("criteria") or ()), detail],
+             "checks": [], "aliases": []}
+    return {k: ([x for x in v if x] if isinstance(v, list) else v) for k, v in names.items() if v}
+
+
 def friction(**kw: Any) -> Candidate:
-    return Candidate(finding=finding(**kw), confidence=0.9, attributed=True)
+    f = finding(**kw)
+    return Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f))
 
 
 def test_filing_rules() -> None:  # SIL-B11, SIL-B12 to SIL-B16, B7
