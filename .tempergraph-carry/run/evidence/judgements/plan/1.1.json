@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "plan",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "upstream-claim",
+      "evidence": "UNMET: The engine limit is real (nodes.py:1338-1346; research note F1-F3, F6, conclusion 2; PRL-B19 at parallel-reading.spec.md:162 needs a rejected-line mark). But docs/tasks/q7b.handoff.md:55 lists it as open question Q1: 'The question does not block planning, because a plan exists under each option ... Until answered: a'. Line 68 leaves the PRL-AC21 proof to the plan's proof table ('proven or …",
+      "fix": "Plan under default (a): build criteria 1, 2, 3 and 5, and report criterion 4 and PRL-AC21 as a stated-need deviation for the owner.",
+      "status": "UNMET",
+      "place": "docs/tasks/q7b.handoff.md Q1 (line 55) and Left to the plan (line 68)",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

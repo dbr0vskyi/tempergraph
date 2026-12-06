@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "U6",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Code claims check out: routing.py:265 `if found and str(value).strip():`; routing.py:282 `ids = list(rows) if len(rows) >= 2 else []`; routing.py:358 `**unread_gaps(ctx)`; __init__.py:257 `gap_unread: Value(max_chars=6000, overflow=\"keep\")`; __init__.py:265 `route_targets=[\"plan\", \"finalizer\"]`; test_parallel_reading.py:914-923 return test; :1044 reads include gap_unread. But the finding…",
+      "fix": "Correct the claim about the prompts (discovery.md and setup.md use the keys). Trace the engine's carry-over across a return or resume, or state it as not answered. Search checks.py and summary.build before saying nothing downstream consumes the list.",
+      "status": "PARTIAL",
+      "place": "docs/tasks/q7b.triage.md U6 row vs the gap_finding[U6] findings",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

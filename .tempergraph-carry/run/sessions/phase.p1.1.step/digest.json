@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.1.step",
+  "kind": "step",
+  "unit": "phase",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 32,
+  "peak_context": 68279,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": 60155,
+  "files_reread": 2,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 7,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.084
+    },
+    "Grep": {
+      "capability": "search",
+      "calls": 2,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.12
+    },
+    "Bash": {
+      "capability": "shell",
+      "calls": 5,
+      "failures": 2,
+      "refused": 2,
+      "duration_s": 911.059
+    },
+    "Edit": {
+      "capability": "edit",
+      "calls": 10,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 1.075
+    }
+  },
+  "declared_unused": [
+    "list",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [
+    {
+      "tool": "Read",
+      "target": "56cbd1dd525efa31",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 6,
+      "last_turn": 9
+    },
+    {
+      "tool": "Edit",
+      "target": "c3916a14422deb04",
+      "error_class": null,
+      "count": 3,
+      "first_turn": 19,
+      "last_turn": 21
+    },
+    {
+      "tool": "Edit",
+      "target": "3b7c75d4a6e02123",
+      "error_class": null,
+      "count": 5,
+      "first_turn": 27,
+      "last_turn": 31
+    }
+  ],
+  "idle_spans": [
+    {
+      "first_turn": 21,
+      "last_turn": 27,
+      "minutes": 13.4,
+      "tokens": 100
+    }
+  ],
+  "shell_for_files": 1,
+  "cd_before_git": 0,
+  "outside_workspace": 1,
+  "end": {
+    "state": "ok"
+  },
+  "_commands": [
+    "8470e5d07f635693",
+    "b4e905d6dc473581",
+    "d435cf3d7f8a22d2",
+    "e7d7c9fb549d7fff",
+    "f62043b6cc4b5953"
+  ],
+  "_wrote": [
+    "1a2201e6ba0f6de9",
+    "1d14326a76539bea",
+    "29eb3aff73a561f4"
+  ]
+}
