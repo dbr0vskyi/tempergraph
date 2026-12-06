@@ -402,6 +402,7 @@ import math  # noqa: E402
 import sys  # noqa: E402
 
 from tempergraph.constants import ExitCode  # noqa: E402
+from tempergraph.contracts import CheckFinding  # noqa: E402
 from tempergraph.executors.standins import standin  # noqa: E402
 from tempergraph.store.layout import state_root_path  # noqa: E402
 
@@ -541,6 +542,56 @@ def test_clrd_ac2_through_start_a_series_of_growing_runs_is_never_ended_at_a_lim
         seconds *= 1.1
     assert all(g and g[0] > limit for g in given), given  # each was given more than the gate's limit, from the rows before
     assert given[2][0] > given[1][0]  # and the third run, 1.089 times the limit, was given more than the second
+
+
+def _over_naps(ctx: Any) -> CheckResult:
+    """Two commands, one recorded at 0.9 of the gate's limit and one over it, each running longer than that limit."""
+    runs = [ctx.run("python nap.py g"), ctx.run("python nap.py o")]
+    ok = all(r.finished and not r.timed_out and r.exit_code == 0 for r in runs)
+    return CheckResult(result="PASS" if ok else "FAIL", evidence="over")
+
+
+def _fail_nap(ctx: Any) -> CheckResult:
+    r = ctx.run("python nap.py f")  # `nap-f.txt` holds `0 1`: it exits 1 at once
+    if r.finished and r.exit_code:
+        return CheckResult(result="FAIL", evidence=f"exit {r.exit_code}",
+                           findings=[CheckFinding(status="fail", criterion="c-b", message=f"exit {r.exit_code}")])
+    return CheckResult(result="PASS", evidence="exit 0")
+
+
+def test_clrd_ac1_through_start_a_command_recorded_near_or_over_the_limit_finishes_and_the_gate_decides(repo: Path) -> None:  # CLRD-AC1 (CLRD-B1), AC 1
+    limit = _gate_limit(4)
+    _commit_naps(repo, {"g": f"{1.05 * limit:.3f}", "o": f"{1.15 * limit:.3f}"})  # both run longer than the gate's limit
+    root = state_root_path(repo) / "runs" / "demo"
+    _seed(root, "T-old", 0.9 * limit, argv=[*NAP_ARGV, "g"])  # recorded at 0.9 of the limit, and over it
+    _seed(root, "T-old", 1.1 * limit, argv=[*NAP_ARGV, "o"])
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, _with_python(gate_flow(repo, check=callable_ref(_over_naps), check_timeout_s=limit)))
+    assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)  # neither was ended; the gate passed on the real result
+    (rec,) = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"]
+    assert rec["result"] == "PASS" and rec.get("reason") is None
+    given = [(e["limit_s"], e["limit_read_from_s"]) for e in rec["longer_limits"]]  # 1.25 times each record, in order
+    assert given == [(pytest.approx(1.25 * 0.9 * limit), pytest.approx(0.9 * limit)),
+                     (pytest.approx(1.25 * 1.1 * limit), pytest.approx(1.1 * limit))], given
+
+
+def test_clrd_ac4_through_start_a_failing_command_still_fails_the_gate_and_both_numbers_are_held(repo: Path) -> None:  # CLRD-AC4 (CLRD-B8), AC 4
+    limit = _gate_limit(4)
+    _commit_naps(repo, {"f": "0 1"})
+    root = state_root_path(repo) / "runs" / "demo"
+    _seed(root, "T-old", 0.9 * limit, argv=[*NAP_ARGV, "f"])  # given 1.125 times the gate's limit
+    ex = standin("claude", steps=[A_DONE] * 8, judges=[judge()] * 8)
+    out = go(repo, ex, _with_python(gate_flow(repo, check=callable_ref(_fail_nap), check_timeout_s=limit, retry_budget=1)))
+    assert (out.payload or {}).get("reason") != "command_killed", out.message
+    first = [r for r in records(repo) if r["kind"] == "check" and r["unit"] == "b"][0]
+    assert first["result"] == "FAIL" and first["environmental"] is False and first.get("reason") is None  # the longer limit loosens nothing
+    (entry,) = first["longer_limits"]  # the check's record holds both numbers and what the longer was read from
+    assert entry["gate_limit_s"] == limit and entry["limit_s"] == pytest.approx(1.125 * limit)
+    assert entry["limit_read_from_s"] == pytest.approx(0.9 * limit)
+    mine = [r for r in _rows(root / "T-1" / "command_runs.jsonl") if r["run"]["argv"] == [*NAP_ARGV, "f"]]
+    assert mine and mine[0]["run"]["exit_code"] == 1  # the command's row: the real result, with both numbers
+    assert mine[0]["run"]["gate_limit_s"] == limit and mine[0]["run"]["limit_s"] == pytest.approx(1.125 * limit)
+    assert mine[0]["run"]["limit_read_from_s"] == pytest.approx(0.9 * limit)
 
 
 def test_clrd_ac6_a_check_whose_commands_got_what_remained_has_no_longer_limits(repo: Path) -> None:  # CLRD-AC6 (CLRD-B7)
