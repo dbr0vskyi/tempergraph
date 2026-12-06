@@ -20,13 +20,15 @@ State on 2026-12-06: Q51 is answered, option (a) ("Accept it"; D49 in the hand-o
 
 State on 2026-12-06, later: the owner accepted the recommendation for every open question, Q33 to Q53 (D51 in the hand-over, "Decided 2026-12-06, the open questions (D51)"), and asked to prepare the pull request and finish current work (weekly usage limit). No question is open. Wind-down: no new run starts.
 
+State on 2026-12-06, end of the day: one question is open, Q54 (section A); it holds the start of `l1b` only in the sense that the recommended answer starts it. The owner's earlier answers stand.
+
 - How to answer a later item: reply with ids and choices, e.g. `Q32 a`.
   Options are lettered; a word from the option works too.
 - An answered item moves to the decisions table of `HANDOVER.md`
   and is removed here.
 - The orchestrator never answers an item itself.
   Until an answer, the line "Meanwhile" is in force.
-- Ids are stable: a removed id is not reused. The next free id is Q54.
+- Ids are stable: a removed id is not reused. The next free id is Q55.
 - Two requests are drafts with open questions of their own, written in
   their files and not asked here until they are next in the order:
   `tasks/e2-engine-provided-delegation.md` and
@@ -34,7 +36,15 @@ State on 2026-12-06, later: the owner accepted the recommendation for every open
 
 ## A. Open questions
 
-No question is open.
+### Q54. Is `l1` landed as built, or continued as `l1b`? (D53, #473, run `l1`)
+
+`l1` is not landed: a single word from a run could be published through fields checked only for shape. Continued as `l1b` with closed sets (D53). The same weakness is in the released engine 0.11.0.
+
+- a. Recommended: `l1b` first in slot 2, and until it lands no change to filing. Trade-off: one more run (the earlier 30.2 USD counts, this run has 25 USD); reports keep going out in the released form meanwhile.
+- b. Also switch the loop's filing to review-before-send by default until `l1b` lands (reverses a 2026-12-02 decision for a time). Trade-off: no single-word value leaves unseen; every report waits for a person.
+- c. Land `l1` as built and fix after. Trade-off: sooner, but a branch with the known gap becomes the engine on trunk.
+
+Meanwhile: a (`l1b` is queued at the front of slot 2).
 
 ### Notes for the owner (no answer needed)
 
