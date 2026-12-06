@@ -2,12 +2,13 @@
 
 ## Purpose
 
-The figures on how much supervision runs need, counted from published rows ([PRR](published-run-rows.spec.md)) alone and written as one data file, the aggregate, that anyone can rebuild from the same rows: how many runs finished without an operator's stop, how many had no operator answer, how many answers a run took and of what cause, decision and step, where friction fell, and what a run cost and took, each figure with its count and its denominator. A run is one thread, counted once under the versions of its first segment ([ADR `a-run-is-a-thread-counted-under-the-versions-of-its-first-segment`](../adr/a-run-is-a-thread-counted-under-the-versions-of-its-first-segment.adr.md)). An operator is whoever answers a run's pauses, a person or an agent; the engine answering on its own account is not one. The aggregate's format has words of its own: the names of its fields and the fixed names the aggregator writes. The published format says, for each figure of a row, whether the row gives it for the thread so far or for its segment alone.
+The figures on how much supervision runs need, counted from published rows ([PRR](published-run-rows.spec.md)) alone and written as one data file, the aggregate, that anyone can rebuild from the same rows: how many runs finished without an operator's stop, how many had no operator answer, how many answers a run took and of what cause, decision and step, where friction fell, and what a run cost and took, each figure with its count and its denominator. The aggregator is the engine's verb `aggregate`: whoever publishes rows of the published format builds the aggregate of their runs with it, whatever workflow the runs belong to. A run is one thread, counted once under the versions of its first segment ([ADR `a-run-is-a-thread-counted-under-the-versions-of-its-first-segment`](../adr/a-run-is-a-thread-counted-under-the-versions-of-its-first-segment.adr.md)). An operator is whoever answers a run's pauses, a person or an agent; the engine answering on its own account is not one. The aggregate's format has words of its own: the names of its fields and the fixed names the aggregator writes. The published format says, for each figure of a row, whether the row gives it for the thread so far or for its segment alone.
 
 ## Depends on
 
-- `published-run-rows.spec.md`: the facts of a row, its segment and what is refused (PRR-B2, PRR-B4, PRR-B11)
+- `published-run-rows.spec.md`: where the rows come from, the facts of a row, its segment and what is refused (PRR-B1, PRR-B2, PRR-B4, PRR-B11)
 - `contracts.spec.md`: exit codes (CON-B13)
+- `supervision-metrics.spec.md`: the figures of the supervision report (SUP-B12)
 - `runs-without-a-final-exit.spec.md`: a stop at a pause (SIL-B27)
 - `run-control.spec.md`: a stop by request (RCT-B7)
 - `caller-provenance.spec.md`: caller kinds (PRV-B11)
@@ -18,6 +19,8 @@ The figures on how much supervision runs need, counted from published rows ([PRR
 - The unattended rate, undesigned touches and the other supervision aggregates over the engine's own ledger: `supervision-metrics.spec.md`
 - The rate of a cause per workflow version over the engine's own run records, counted per segment: `cause-rates-by-version.spec.md`
 - How the engine's `stats` verb totals the rows of sinks: `central-run-stats.spec.md`
+- The list of the engine's verb words: `engine-cli.spec.md`
+- What `--help` prints for the verb and its place in the grouped list: `cli-help.spec.md`
 
 ## Behaviours
 
@@ -152,10 +155,26 @@ WHEN the aggregator writes the aggregate THE aggregator SHALL state the number o
 
 ### RSA-B18 A commit id that is not hexadecimal is refused
 
-WHEN the commit id the aggregator is told holds a character other than a hexadecimal digit THE aggregator SHALL refuse the build.
+WHEN the commit id the aggregator is told is empty or holds a character other than a hexadecimal digit THE aggregator SHALL refuse the build.
 
 - GIVEN the commit id `main` WHEN the aggregator runs THEN it refuses and writes no file ([PRR-B11](published-run-rows.spec.md))
+- GIVEN an empty commit id WHEN the aggregator runs THEN it refuses and writes no file
 - GIVEN a commit id of hexadecimal digits only WHEN the aggregator runs THEN the file states it
+
+### RSA-B19 The verb writes the aggregate to a file or to standard output
+
+WHEN `aggregate <source> [--out <file>] [--commit <hex>]` builds the aggregate from a rows file or a folder ([PRR-B1](published-run-rows.spec.md)) THE aggregator SHALL write the aggregate as JSON, and nothing else, to the file `--out` names, or to standard output when it names none, and exit 0.
+
+- GIVEN rows and `--out` naming a file in a folder that does not exist WHEN `aggregate` runs THEN the folder is made, the file holds the aggregate and standard output holds nothing
+- GIVEN the same rows and no `--out` WHEN `aggregate` runs THEN standard output holds the same JSON text the file held
+- GIVEN a run store WHEN `aggregate` runs THEN no file of the run store changes
+
+### RSA-B20 The aggregate holds no figure of the supervision report
+
+WHEN the aggregator writes the figures of a group THE aggregator SHALL write none of the figures that `report --supervision` computes ([SUP-B12](supervision-metrics.spec.md)), so that no figure has two values.
+
+- GIVEN rows of runs that finished without an operator's stop WHEN `aggregate` runs THEN the file holds the count and denominator of RSA-B10 and no unattended rate
+- GIVEN a built file WHEN its figures are listed THEN none is the undesigned touches of a run, the agent's own rescue share, the relay quality, a person's wait or the supervision cost of a run
 
 ## Acceptance criteria
 
@@ -163,11 +182,15 @@ WHEN the commit id the aggregator is told holds a character other than a hexadec
 - RSA-AC2 (RSA-B2): With the run store's location and the network made unreachable, and with the clock set to another day, the build writes the bytes it writes without them
 - RSA-AC3 (RSA-B4, RSA-B5): On a fixture with one thread id on two machines and a run whose segments ran on two engine versions, the aggregate counts two runs for the shared id and counts the run of two versions in the group of its first segment's versions only
 - RSA-AC4 (RSA-B6): On a fixture whose run has rows that give a step's counter as 1 and then 3 and the running time of their segments as 10 and 20 seconds, the run's counter is 3 and its running time 30 seconds
-- RSA-AC5 (RSA-B7): On a fixture of 25 runs the window of the last 20 runs holds the 20 whose first segments ended latest, and on a fixture of 12 runs it holds all 12
+- RSA-AC5 (RSA-B7): On a fixture of 25 runs the window of the last 20 runs holds the 20 whose first segments started latest, and on a fixture of 12 runs it holds all 12
 - RSA-AC6 (RSA-B8, RSA-B9): The groups of all runs, of the last 20 runs and of each version of a first segment state machines, runs, segments and period, and each figure holds its count and its denominator
 - RSA-AC7 (RSA-B10, RSA-B11): On a fixture with a run that finished after pauses, a run stopped by request and resumed to exit code 0, a run that ended with exit code 5 and a run resumed by a caller of kind `engine`, the two figures count the runs that the scenarios of RSA-B10 and RSA-B11 name
 - RSA-AC8 (RSA-B12): On a fixture of answers of two causes, a cell of a cause, decision or step holds runs against the group's runs and its answers apart, and no count exceeds its denominator
 - RSA-AC9 (RSA-B13): On a fixture of three runs of which two reached step `a`, the cells of `a` have the denominator 2, and a counter given as 1 and then 2 adds 2
 - RSA-AC10 (RSA-B14): On a fixture with a measured run, a run with a null cost and a run with a reported cost only, the mean and the median of cost are over the runs measured and the figure states how many
 - RSA-AC11 (RSA-B15): A test that walks every string of a built file, whose rows hold a marker in an unread field, a machine and a thread, finds each string to be a word of the aggregate's format, the commit id or a value the rows hold, and finds neither name nor marker
-- RSA-AC12 (RSA-B16, RSA-B17, RSA-B18): A built file holds `format`, its rule set's name, the rows read, the segments counted and the commit id given, and a commit id that is not hexadecimal is refused with no file written
+- RSA-AC12 (RSA-B16, RSA-B17, RSA-B18): A built file holds `format`, its rule set's name, the rows read, the segments counted and the commit id given, and a commit id that is empty or not hexadecimal is refused with no file written
+- RSA-AC13 (RSA-B12, RSA-B13, RSA-B15): On a fixture of rows from two workflows that give different steps, kinds of counter, causes and decisions, the file holds each of those names with cells of its own, counted as RSA-B12 and RSA-B13 give, and holds no name that the rows do not give
+- RSA-AC14 (RSA-B19): `aggregate` on a fixture of rows writes the file `--out` names in a folder it makes and nothing to standard output, writes the same JSON text to standard output when `--out` is absent, and leaves the files of a fixture run store unchanged
+- RSA-AC15 (RSA-B20): The figures of every group of a built file are those of RSA-B10 to RSA-B14, and none of them is a figure that `report --supervision` computes
+- RSA-AC16 (RSA-B1, RSA-B3, RSA-B4, RSA-B5, RSA-B6, RSA-B7, RSA-B8, RSA-B9, RSA-B10, RSA-B11, RSA-B12, RSA-B13, RSA-B14, RSA-B16, RSA-B17): A build over a fixture of rows gives, for every count, denominator, period, version and figure of every group, what the expected aggregate kept with the fixture holds

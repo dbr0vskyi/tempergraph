@@ -8,6 +8,7 @@ What the run statistics aggregate takes from the rows an operator publishes for 
 
 - `run-events.spec.md`: how segments are numbered (EVT-B9)
 - `gate-and-human.spec.md`: a decision at a pause (HUM-B19)
+- `contracts.spec.md`: the exit code of a refusal (CON-B13)
 - Outside: the rows file and the program that publishes it, whose allow-list decides which fields a row holds
 
 ## Does not own
@@ -17,12 +18,13 @@ What the run statistics aggregate takes from the rows an operator publishes for 
 
 ## Behaviours
 
-### PRR-B1 Rows come from a file or a checkout
+### PRR-B1 Rows come from a file or a folder
 
-WHEN the aggregator is given a rows file, or a checkout of the branch the rows are published on, THE aggregator SHALL read the rows of that file, or of the checkout's file `accumulated/runs.jsonl`, one row to a line.
+WHEN the aggregator is given a rows file, or a folder that holds the file `accumulated/runs.jsonl`, such as a checkout of the branch the rows are published on, THE aggregator SHALL read every row of that file, one row to a line, whatever machine published it.
 
 - GIVEN a rows file of three lines WHEN the aggregator is given it THEN it reads three rows
-- GIVEN a checkout whose `accumulated/runs.jsonl` holds three lines WHEN the aggregator is given the checkout THEN it reads the same three rows
+- GIVEN a folder whose `accumulated/runs.jsonl` holds three lines WHEN the aggregator is given the folder THEN it reads the same three rows
+- GIVEN a rows file whose rows name two machines WHEN the aggregator is given it THEN it reads the rows of both
 
 ### PRR-B2 The facts a row gives
 
@@ -85,24 +87,51 @@ WHEN a fact of a row is outside the type the published format gives it THE aggre
 
 ### PRR-B10 A refused row is reported
 
-WHEN the aggregator refuses a build because of rows THE aggregator SHALL report each such row by its line in the file and the field at fault, and no text of the row.
+WHEN the aggregator refuses a build because of rows THE aggregator SHALL report on the error stream each such row by its line in the file and the field at fault, and no text of the row.
 
-- GIVEN two rows that each lack a fact WHEN the aggregator is given them THEN it reports both, each by its segment and its fact
+- GIVEN two rows that each lack a fact WHEN the aggregator is given them THEN it reports both, each by its line and its fact
 - GIVEN a row with no thread id WHEN the aggregator is given it THEN it reports the row by its line
+- GIVEN a blank line above a refused row WHEN the aggregator is given the file THEN it reports the row by its line counted from the top of the file, the blank line included
 
 ### PRR-B11 A refusal writes nothing
 
-WHEN the aggregator refuses a build THE aggregator SHALL exit with a code other than 0, write no file and leave a file already at its output path as it was.
+WHEN the aggregator refuses a build THE aggregator SHALL exit with code 2 ([CON-B13](contracts.spec.md)) and give no aggregate: it writes no file, prints none on standard output and leaves a file already at its output path as it was.
 
-- GIVEN a file at the output path and a rows file with a refused row WHEN the aggregator runs THEN it exits with a code other than 0 and the file holds the bytes it held
+- GIVEN a file at the output path and a rows file with a refused row WHEN the aggregator runs THEN it exits with code 2 and the file holds the bytes it held
 - GIVEN no file at the output path and a refused build WHEN the aggregator ends THEN no file exists there
+- GIVEN a refused build and no output path WHEN the aggregator ends THEN standard output holds nothing
+
+### PRR-B12 A source that gives no row is refused
+
+WHEN the source the aggregator is given does not exist, is a folder without `accumulated/runs.jsonl`, cannot be read as text or holds no row THE aggregator SHALL refuse the build and name the file it looked for.
+
+- GIVEN a path that does not exist WHEN the aggregator is given it THEN it refuses and names the path
+- GIVEN a folder without `accumulated/runs.jsonl` WHEN the aggregator is given the folder THEN it refuses and names that file in the folder
+- GIVEN a rows file of blank lines only WHEN the aggregator is given it THEN it refuses and says the file holds no row
+
+### PRR-B13 A line that is not a row is refused
+
+WHEN a line of the rows file is not blank and is not one JSON object THE aggregator SHALL refuse the build and report the line as PRR-B10 says.
+
+- GIVEN a line of text that is not JSON WHEN the aggregator is given the file THEN it refuses and reports the line
+- GIVEN a line that is a JSON array WHEN the aggregator is given the file THEN it refuses and reports the line
+- GIVEN a blank line between two rows WHEN the aggregator is given the file THEN it reads the two rows and counts the blank line as no row
+
+### PRR-B14 A time with no offset is UTC
+
+WHEN a row's start or end time carries no offset THE aggregator SHALL read it as UTC, so that the time zone of the machine changes no figure and no time in the file.
+
+- GIVEN a start time with no offset and another that carries the offset `+01:00` for the same clock time WHEN the aggregator orders the runs THEN the one with no offset is the later
+- GIVEN rows whose times carry no offset WHEN the aggregator runs under two time zones THEN the two files hold the same bytes
 
 ## Acceptance criteria
 
-- PRR-AC1 (PRR-B1): A fixture rows file and a fixture checkout whose `accumulated/runs.jsonl` holds the same lines give the aggregator the same rows
+- PRR-AC1 (PRR-B1): A fixture rows file and a fixture folder whose `accumulated/runs.jsonl` holds the same lines give the aggregator the same rows, and a fixture whose rows name two machines is read whole
 - PRR-AC2 (PRR-B2, PRR-B3): A row with an extra field holding a marker value gives the same file as the row without it, and the marker is in no string of the file
 - PRR-AC3 (PRR-B4, PRR-B5): A fixture with a segment published twice counts one segment, and the same fixture with the two copies differing in their end time is refused with the line and the fact named
 - PRR-AC4 (PRR-B6): A row of schema version 2 is refused, naming the row and the schema version
 - PRR-AC5 (PRR-B7, PRR-B8): A row with no end time, a row with a null thread id and a row that ended with exit code 4 and gives no exit reason are each refused, naming the fact; a row that ended with exit code 0 and gives no exit reason is read; and a row with a null cost is read with its cost unmeasured
 - PRR-AC6 (PRR-B9): A step name of 81 characters and a step name beginning with a slash are each refused, naming the row and the step, and a version with a plus sign is read
-- PRR-AC7 (PRR-B10, PRR-B11): Two refused rows are both reported, a row with no thread id is reported by its line, the exit code is not 0, and a file already at the output path keeps its bytes
+- PRR-AC7 (PRR-B10, PRR-B11): Two refused rows are both reported on the error stream, a row with no thread id is reported by its line, a blank line above a refused row is counted in its line, the exit code is 2, standard output holds nothing, and a file already at the output path keeps its bytes
+- PRR-AC8 (PRR-B12, PRR-B13): A path that does not exist, a folder without `accumulated/runs.jsonl`, a rows file of blank lines only, a line of text that is not JSON and a line that is a JSON array are each refused with exit code 2 and no file written, and a rows file with a blank line between two rows is read as two rows
+- PRR-AC9 (PRR-B14): Rows whose times carry no offset give the same bytes under two time zones, and a start time with no offset orders as UTC against one that carries an offset
