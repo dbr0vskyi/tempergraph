@@ -646,7 +646,7 @@ def json_forms(canary: str) -> dict[str, str]:
     }
 
 
-def test_a_canary_in_a_json_string_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC11
+def test_a_canary_in_a_json_string_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # AC 2, CCI-AC11
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
     offered = (REQUEST_CANARY, ACCOUNT_LINE, REVIEW_CANARY, FEEDBACK_CANARY, ANSWER_CANARY)
@@ -733,7 +733,7 @@ NEUTRAL_LINES = f"{NEUTRAL}\nAnother neutral line of its own.\n"
 
 
 @pytest.mark.parametrize("which", ["request", "account"])
-def test_a_line_of_the_thread_is_refused_in_any_presentation(repo: Path, tmp_path: Path, which: str) -> None:  # CCI-AC12
+def test_a_line_of_the_thread_is_refused_in_any_presentation(repo: Path, tmp_path: Path, which: str) -> None:  # AC 3, CCI-AC12
     spec = run_with_canaries(repo, tmp_path, request_lines=(FIVE,))
     did = first_draft(spec, repo)
     canary = REQUEST_CANARY if which == "request" else ACCOUNT_LINE
@@ -754,7 +754,7 @@ def test_a_line_of_the_thread_is_refused_in_any_presentation(repo: Path, tmp_pat
     assert "request.md:1" in message  # the five words alone are a line of 30 characters: compared whole
 
 
-def test_a_file_that_is_not_utf8_text_is_refused_with_its_name(repo: Path, tmp_path: Path) -> None:  # CCI-AC13
+def test_a_file_that_is_not_utf8_text_is_refused_with_its_name(repo: Path, tmp_path: Path) -> None:  # AC 4, CCI-AC13
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
     bad = {"utf16.txt": "hello neutral text here\n".encode("utf-16"), "packed.gz": gzip.compress(b"neutral text here\n"),
@@ -870,7 +870,7 @@ def test_a_value_that_is_no_draft_id_is_refused_before_a_path_is_built(repo: Pat
     assert not (tmp_path / "pkg" / "evals").exists()
 
 
-def test_a_reach_the_case_leaves_out_is_named_in_the_output(repo: Path, tmp_path: Path) -> None:  # CCI-AC18
+def test_a_reach_the_case_leaves_out_is_named_in_the_output(repo: Path, tmp_path: Path) -> None:  # AC 5, CCI-AC18
     from .test_cli import cli
 
     spec = run_with_canaries(repo, tmp_path, [crit("c-review", "Reads `notes`")])
