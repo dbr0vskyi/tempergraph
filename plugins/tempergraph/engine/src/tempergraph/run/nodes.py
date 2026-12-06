@@ -152,6 +152,7 @@ class RunContext:
     self_check_defer_share: float = 0.8  # LTG-B4
     command_turn_wait_s: int = 3600  # TRN-B6
     command_turn_short_share: float = 0.25  # TRN-B26
+    check_timeout_ceiling: float = 2.0  # CLRD-B3: `run.check_timeout_ceiling`
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -1965,6 +1966,7 @@ class EngineNodes:
             "reuse_store": self._command_store(),
             "defer_share": self.ctx.self_check_defer_share,
             "short_share": self.ctx.command_turn_short_share,  # TRN-B26
+            "ceiling": self.ctx.check_timeout_ceiling,  # CLRD-B3
             "turn_wait_s": float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
             "turn_thread": f"{self.ctx.spec.name}/{self.ctx.task_id}",
             "turn_lock": lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id),

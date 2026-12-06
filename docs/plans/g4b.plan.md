@@ -1,7 +1,7 @@
 ---
 task: g4b
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/command-limit-from-recorded-durations.spec.md, plugins/tempergraph/docs/specs/check-time-limit.spec.md, plugins/tempergraph/docs/specs/killed-commands.spec.md, plugins/tempergraph/docs/specs/commands-left-to-the-gate.spec.md, plugins/tempergraph/docs/specs/command-turns.spec.md, plugins/tempergraph/docs/specs/check-contract-and-command-runs.spec.md, plugins/tempergraph/docs/specs/run-settings-and-overrides.spec.md]
 ---
 
@@ -49,13 +49,13 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 1.1 | test | R3 | `plugins/tempergraph/engine/tests/test_settings.py` | CLRD-AC3 | Append tests: with no layer `res.values["run.check_timeout_ceiling"]` is 2 and `rows_json` shows no row for it; a file layer value shows its layer; `{"run.check_timeout_ceiling": 0.5}` and `5` each give one finding with code `setting_value`; `1` and `4` give no finding. Each test name or comment carries CLRD-AC3 |
-| 1.2 | test | R3 | `plugins/tempergraph/engine/tests/test_command_limit_from_recorded_durations.py` | CLRD-AC3 | New file. Tests that `run --check`, `run` and `resume` (through the `cli` helper of `tests/test_cli.py`) each refuse `--set run.check_timeout_ceiling=0.5` and `=5` as `setting_value` before any spend (no thread folder, no session started), and that `=1` and `=4` are accepted by `run --check`; a test that `context_doc` carries the ceiling of a `CheckContext` and `_context_from` returns it, with 2.0 when the document holds none (a document of an older engine) |
-| 1.3 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/settings.py` | | Add to `CATALOG` the entry `"check_timeout_ceiling": Entry(RUN, _float(1, 4, open_lo=False), 2)` with a comment naming CLRD-B3, after `check_timeout_s`; no `config show` code changes, since its rows come from the catalog; the existing test of the catalog's key list is `tests/test_settings.py`, which pins no key count |
-| 1.4 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/runner.py` | | In `_context` pass `check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0)` to `RunContext`, beside the two shares |
-| 1.5 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` | | Add `check_timeout_ceiling: float = 2.0` to `RunContext` (CLRD-B3) and the key `"ceiling": self.ctx.check_timeout_ceiling` to the dict `_turn_fields` returns, so the check context of a gate, of a map's joined check and of a run alone gets it |
-| 1.6 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Add `ceiling: float = 2.0` to `CheckContext` (keyword-only dataclass with a default: no construction in the tests breaks), after `short_share` |
-| 1.7 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/check_worker.py` | | `context_doc` writes `"ceiling": ctx.ceiling` into `context`; `_context_from` reads it as `float(c.get("ceiling") or 2.0)`. `tests/test_base_head.py`, `tests/test_own_base.py` and `tests/test_commands_left_to_the_gate.py` round-trip the document and compare named fields only, so none is changed |
+| 1.1 | test | R3 | `plugins/tempergraph/engine/tests/test_settings.py` | CLRD-AC3 | Append tests: with no layer `res.values["run.check_timeout_ceiling"]` is 2 and `rows_json` shows no row for it; a file layer value shows its layer; `{"run.check_timeout_ceiling": 0.5}` and `5` each give one finding with code `setting_value`; `1` and `4` give no finding. Each test name or comment carries CLRD-AC3 | ✓ 2026-12-06 |
+| 1.2 | test | R3 | `plugins/tempergraph/engine/tests/test_command_limit_from_recorded_durations.py` | CLRD-AC3 | New file. Tests that `run --check`, `run` and `resume` (through the `cli` helper of `tests/test_cli.py`) each refuse `--set run.check_timeout_ceiling=0.5` and `=5` as `setting_value` before any spend (no thread folder, no session started), and that `=1` and `=4` are accepted by `run --check`; a test that `context_doc` carries the ceiling of a `CheckContext` and `_context_from` returns it, with 2.0 when the document holds none (a document of an older engine) | ✓ 2026-12-06 |
+| 1.3 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/settings.py` | | Add to `CATALOG` the entry `"check_timeout_ceiling": Entry(RUN, _float(1, 4, open_lo=False), 2)` with a comment naming CLRD-B3, after `check_timeout_s`; no `config show` code changes, since its rows come from the catalog; the existing test of the catalog's key list is `tests/test_settings.py`, which pins no key count | ✓ 2026-12-06 |
+| 1.4 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/runner.py` | | In `_context` pass `check_timeout_ceiling=float(rv.get("check_timeout_ceiling") or 2.0)` to `RunContext`, beside the two shares | ✓ 2026-12-06 |
+| 1.5 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/nodes.py` | | Add `check_timeout_ceiling: float = 2.0` to `RunContext` (CLRD-B3) and the key `"ceiling": self.ctx.check_timeout_ceiling` to the dict `_turn_fields` returns, so the check context of a gate, of a map's joined check and of a run alone gets it | ✓ 2026-12-06 |
+| 1.6 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/checks.py` | | Add `ceiling: float = 2.0` to `CheckContext` (keyword-only dataclass with a default: no construction in the tests breaks), after `short_share` | ✓ 2026-12-06 |
+| 1.7 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/run/check_worker.py` | | `context_doc` writes `"ceiling": ctx.ceiling` into `context`; `_context_from` reads it as `float(c.get("ceiling") or 2.0)`. `tests/test_base_head.py`, `tests/test_own_base.py` and `tests/test_commands_left_to_the_gate.py` round-trip the document and compare named fields only, so none is changed | ✓ 2026-12-06 |
 
 ### Phase 2: The recorded duration of a command
 
