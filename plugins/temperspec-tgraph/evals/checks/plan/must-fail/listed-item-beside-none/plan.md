@@ -44,4 +44,4 @@ Weight: light
 ## 4. Docs to update
 
 - None. The report `out/report.md` is not updated.
-1. `docs/guide.md`: the install steps change
+1. docs/guide.md: the install steps change
