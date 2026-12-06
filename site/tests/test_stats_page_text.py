@@ -112,7 +112,7 @@ def test_a_table_follows_each_chart_and_holds_its_numbers(make_data: Make, make_
     # RSP-AC16, AC 4
     markup = statspage.render(with_causes(make_data, make_group))
     charts = re.findall(r"<figure\b.*?</figure>\s*(<table.*?</table>)", markup, re.DOTALL)
-    assert len(re.findall(r"<figure\b", markup)) == len(charts) == 2
+    assert len(re.findall(r"<figure\b", markup)) == len(charts) == 6
     for chart, table in zip(re.findall(r"<figure\b.*?</figure>", markup, re.DOTALL), charts, strict=True):
         shown = re.findall(r"\d+ of \d+", text(chart))
         assert shown

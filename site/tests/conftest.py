@@ -39,6 +39,8 @@ def _group(
     machines: int = 1,
     period: dict[str, str] | None = None,
     friction: dict[str, dict[str, tuple[int, int, int]]] | None = None,
+    by_decision: dict[str, tuple[int, int]] | None = None,
+    by_step: dict[str, tuple[int, int]] | None = None,
 ) -> dict[str, Any]:
     """A group in the shape the aggregate writes: `by_cause` maps a cause to (runs, answers).
 
@@ -60,8 +62,15 @@ def _group(
         by_last_exit["finished"] = finished
         by_last_exit["stopped"] = runs - finished
     causes = {c: {"answers": a, "count": n, "denominator": runs} for c, (n, a) in (by_cause or {}).items()}
+    by_decision = {"proceed": (1, 1), "back:code": (1, 1)} if by_decision is None else by_decision
+    by_step = {"code": (1, 1)} if by_step is None else by_step
+
+    def counted(held: dict[str, tuple[int, int]]) -> dict[str, Any]:
+        return {n: {"answers": a, "count": c, "denominator": runs} for n, (c, a) in held.items()}
+
     return {
-        "answers": {"answers_per_run": answers_per_run, "answers_total": answers_total, "by_cause": causes},
+        "answers": {"answers_per_run": answers_per_run, "answers_total": answers_total, "by_cause": causes,
+                    "by_decision": counted(by_decision), "by_step": counted(by_step)},
         "by_last_exit": by_last_exit,
         "cost_usd": {"denominator": runs, "mean": cost[1], "measured": cost[0], "median": cost[2]},
         "counts_only": runs < 10,
