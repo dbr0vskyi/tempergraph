@@ -160,6 +160,39 @@ def _existing_gaps(ctx: Any) -> list[str]:
     return sorted(ids)
 
 
+UNREAD_HEADING = "Unread subjects"
+UNREAD_LEAD = re.compile(r"^\s*([A-Za-z0-9][\w-]*):(?:\s|$)")
+UNREAD_STATEMENT = "an answer let the run go on without an accepted finding for it."
+
+
+def _unread_ids(ctx: Any, key: str) -> list[str]:
+    """The ids that lead the lines of the run's list `key` (`none`, an absent key or a line with no id gives none)."""
+    listed = ""
+    for vals in (ctx.values or {}).values():
+        if isinstance(vals, dict) and key in vals:
+            listed = str(vals[key])
+            break
+    ids: list[str] = []
+    for line in listed.splitlines():
+        found = UNREAD_LEAD.match(line)
+        if found and found.group(1) not in ids:
+            ids.append(found.group(1))
+    return ids
+
+
+def _unread(ctx: Any, handoff: str, setup: str) -> list[str]:
+    """PRD-B11: one line for each unread subject: its id, the statement, and the line the writing step gave it under
+    `Unread subjects` of its hand-off (gaps) or setup note (folders). Never cut."""
+    out: list[str] = []
+    for key, text in (("gap_unread", handoff), ("component_unread", setup)):
+        lines = _section(text, UNREAD_HEADING)
+        for subject in _unread_ids(ctx, key):
+            lead = re.compile(rf"^\s*(?:[-*]\s+)?[`*]*{re.escape(subject)}(?![\w-])[`*]*:?\s*")
+            own = next((lead.sub("", ln, count=1).strip() for ln in lines if lead.match(ln)), "")
+            out.append(f"- {subject}: {UNREAD_STATEMENT}" + (f" {own}" if own else ""))
+    return out
+
+
 def build(ctx: Any) -> str:
     """The description, as Markdown."""
     note_text, note_path = _text(ctx, "triage_note")
@@ -196,6 +229,8 @@ def build(ctx: Any) -> str:
                          ("Deviations from the plan", _section(report, "Deviations"))):
         if lines:
             out += ["", f"### {title}", ""] + lines[:MAX_LINES]
+    if unread := _unread(ctx, handoff, _text(ctx, "setup_note")[0]):
+        out += ["", f"### {UNREAD_HEADING}", ""] + unread
     out += ["", "### The change", "", f"- {len(code)} code and test files, {len(specs)} specs, "
             f"{len(records)} decision records."]
     out += [ln for ln in _section(report, "Verification")[:6]]

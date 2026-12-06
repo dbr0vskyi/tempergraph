@@ -964,6 +964,41 @@ def test_the_description_lists_the_existing_gaps_of_the_last_outcome_result(tmp_
         assert not any(ln.startswith("Existing gaps") for ln in described(facts))
 
 
+def test_the_description_lists_each_unread_subject_with_its_line(tmp_path: Path) -> None:
+    # PRD-AC11 (AC 2)
+    (tmp_path / "note.md").write_text("## Acceptance criteria\n\n1. One\n")
+    (tmp_path / "handoff.md").write_text("## Open questions\n\n- Which way?\n\n## Unread subjects\n\n"
+                                         "- G2: read it in `src/a.py`, lines 3-9\n- G20: because other words follow here\n")
+    (tmp_path / "setup.md").write_text("## Unread subjects\n\n- tests: because nobody could open the folder\n")
+    old = "G2: no finding. No attempt of its reading session left one, so read it yourself."
+    values = {"owner_questions": {"gap_unread": f"{old}\nG3: no finding. Read it yourself."},
+              "prepare": {"component_unread": "tests: no finding. Read it yourself."}}
+
+    def described(vals: dict[str, Any], note: bool = True) -> str:
+        ctx = _Summary(tmp_path, {}, {"git diff --name-only": "src/a.py\n"})
+        ctx.values = {"triage": {"route": "discovery"}, **vals}
+        if note:
+            ctx.artifacts["setup"] = {"setup_note": "setup.md"}
+        return summary.build(ctx)
+
+    body = described(values)
+    assert body.count("### Unread subjects") == 1
+    assert body.index("### Open questions") < body.index("### Unread subjects") < body.index("### The change")
+    lines = {ln.split(":")[0]: ln for ln in body.split("### Unread subjects")[1].split("### The change")[0].splitlines()
+             if ln.startswith("- ")}
+    assert set(lines) == {"- G2", "- G3", "- tests"}
+    for line in lines.values():
+        assert "an answer let the run go on without an accepted finding for it" in line
+    assert "read it in `src/a.py`, lines 3-9" in lines["- G2"] and "because nobody could open" in lines["- tests"]
+    assert lines["- G3"].rstrip(".").endswith("for it")  # no line of the hand-off: the id and the statement only
+    ids = ", ".join(f"S{n}" for n in range(1, 21))
+    many = "\n".join(f"S{n}: no finding. Read it yourself." for n in range(1, 21))
+    section = described({"owner_questions": {"gap_unread": many}}).split("### Unread subjects")[1]
+    assert len([ln for ln in section.split("### The change")[0].splitlines() if ln.startswith("- S")]) == len(ids.split(", "))
+    for vals in ({"owner_questions": {"gap_unread": "none"}}, {}):
+        assert "unread subjects" not in described(vals).lower()
+
+
 # -- the plan's marks: checked first at the code gate, then verified against what changed -------------------
 
 DONE = ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done"

@@ -217,7 +217,8 @@ class Stand:
     def __init__(self, *, gaps: int = 3, route: str = "discovery-only", covered: str = "no",
                  hold: dict[str, float] | None = None, no_line: dict[str, int] | None = None,
                  unmet: dict[str, int] | None = None, upstream: str | None = None, stop_plan_after: int = 99,
-                 size: dict[str, list[int]] | None = None, owners: int = 0) -> None:
+                 size: dict[str, list[int]] | None = None, owners: int = 0, handoff: str = "") -> None:
+        self.handoff = handoff  # what the discovery session writes into the hand-off after its heading
         self.inner = standin("claude")
         self.name = self.inner.name
         self.gaps, self.route, self.covered = gaps, route, covered
@@ -294,7 +295,7 @@ class Stand:
             if unit == "discovery":
                 (work / "docs" / "tasks").mkdir(parents=True, exist_ok=True)
                 path = f"docs/tasks/{TASK}.handoff.md"
-                (work / path).write_text(f"# Hand-off: {TASK}\n")
+                (work / path).write_text(f"# Hand-off: {TASK}\n{self.handoff}")
                 return answer(f"Closed the gaps.\nARTIFACT handoff: {path}", session_id="s-discovery")
             if unit == "plan":
                 n = self.count("step", "plan")
@@ -1156,6 +1157,62 @@ def test_owner_questions_gives_the_gap_line_on_each_of_its_paths(tmp_path: Path)
     unreadable.settings = {"conversation": "blocking"}
     got = routing.owner_questions(unreadable)
     assert got["gap_unread"] == "none" and got["empty"] == "yes" and "question_list" in got
+
+
+def _result_context(repo: Path, found: dict[str, Any]) -> Any:
+    """A last-stage context made of a finished run's repository and the values its units gave."""
+    return SimpleNamespace(
+        workdir=repo, task_id=TASK, values=found, facts={}, settings={}, base="", git=SimpleNamespace(base="", changed_paths=()),
+        artifacts={"triage": {"triage_note": f"docs/tasks/{TASK}.triage.md"},
+                   "discovery": {"handoff": f"docs/tasks/{TASK}.handoff.md"}},
+        run=lambda cmd: SimpleNamespace(not_started=True, exit_code=1, output_path="", tail=""))
+
+
+def _committed(repo: Path, path: str) -> str:
+    """A file as the run's branch holds it (the run works on its own branch, `tg/temperspec/<task>`)."""
+    return subprocess.run(["git", "show", f"tg/temperspec/{TASK}:{path}"], cwd=repo, check=True, capture_output=True,
+                          text=True).stdout
+
+
+def test_a_finished_run_names_its_unread_subject_in_the_hand_off_and_the_description(tmp_path: Path) -> None:
+    # AC 2, PRD-AC11 (PRD-B11, URS-B1)
+    summary = importlib.import_module("tgwf_temperspec.summary")
+    note = "## Unread subjects\n\n- G2: because the session never found the code it needs here\n"
+    ex = Stand(gaps=3, no_line={"G2": 3}, handoff=f"\n{note}")
+    repo, out = _begin(tmp_path / "a", ex)
+    assert out is not None and out.exit_code is ExitCode.PAUSED
+    done = _answer(repo, ex, "proceed", "read_gap.G2")
+    assert done is not None and done.exit_code is ExitCode.FINISHED, getattr(done, "message", None)
+    handoff = _committed(repo, f"docs/tasks/{TASK}.handoff.md")
+    assert "## Unread subjects" in handoff and "- G2: because the session never found" in handoff
+    triage = _committed(repo, f"docs/tasks/{TASK}.triage.md")
+    found = {"read_gap": {"gap_finding[G1]": "x", "gap_finding[G3]": "x"}}
+    work = tmp_path / "shown"
+    (work / "docs" / "tasks").mkdir(parents=True)
+    (work / "docs" / "tasks" / f"{TASK}.handoff.md").write_text(handoff, encoding="utf-8")
+    ctx = _result_context(work, found)
+    unread = routing.unread_gaps(_context(tmp_path / "b", triage, None, found))
+    assert unread["gap_unread"].startswith("G2:")
+    ctx.values = {"owner_questions": unread, **found}
+    body = summary.build(ctx)
+    assert body.count("### Unread subjects") == 1 and "G2" in body.split("### Unread subjects")[1]
+    line = next(ln for ln in body.splitlines() if ln.startswith("- G2:"))
+    assert "without an accepted finding" in line and "because the session never found the code" in line
+
+
+def test_a_finished_run_with_no_unread_subject_has_no_such_section_anywhere(tmp_path: Path) -> None:
+    # AC 2, PRD-AC11 (PRD-B11, URS-B1)
+    summary = importlib.import_module("tgwf_temperspec.summary")
+    ex = Stand(gaps=3)
+    repo, out = _begin(tmp_path / "a", ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    handoff = _committed(repo, f"docs/tasks/{TASK}.handoff.md")
+    assert "unread subjects" not in _said(handoff)
+    work = tmp_path / "shown"
+    (work / "docs" / "tasks").mkdir(parents=True)
+    (work / "docs" / "tasks" / f"{TASK}.handoff.md").write_text(handoff, encoding="utf-8")
+    ctx = _result_context(work, {"owner_questions": {"gap_unread": "none"}})
+    assert "unread subjects" not in _said(summary.build(ctx))
 
 
 # -- the records agree with the units -----------------------------------------------------------------------------
