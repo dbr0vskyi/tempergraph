@@ -307,7 +307,7 @@ def load(source: Path) -> Loaded:
         rows_read += 1
         try:
             row = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):  # a line nested too deep is not a row either
             problems.append(f"line {number}: not a JSON row")
             continue
         if not isinstance(row, dict):

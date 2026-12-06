@@ -115,7 +115,7 @@ def test_rsa_ac4_ac2_counter_a_later_row_does_not_give_keeps_its_value(tmp_path:
     assert group["friction"]["a"]["retries"] == {"runs": 1, "denominator": 1, "events": 2}
 
 
-# RSA-AC5 (and AC 2): the last-20 window is ordered by the end of each run's first segment
+# RSA-AC5 (and AC 2): the last-20 window is ordered by the start of each run's first segment
 def test_rsa_ac5_ac2_window_of_25_runs_holds_the_20_latest(tmp_path: Path) -> None:
     group = build_doc(tmp_path, window_rows(25))["groups"]["last_20_runs"]
     assert group["runs"] == 20
@@ -131,7 +131,7 @@ def test_rsa_ac5_ac2_window_of_12_runs_holds_all_12(tmp_path: Path) -> None:
 
 # RSA-AC5 (and AC 2): a run keeps the place of its first segment
 def test_rsa_ac5_ac2_a_run_keeps_the_place_of_its_first_segment(tmp_path: Path) -> None:
-    rows = window_rows(23)[1:]  # runs ended on days 2 to 23, 22 runs
+    rows = window_rows(23)[1:]  # runs started on days 2 to 23, 22 runs
     rows += [
         make_row("m1", "wf/late", 0, started_at=day(1), ended_at=day(1), exit_code=3),
         make_row("m1", "wf/late", 1, started_at=day(28), ended_at=day(28)),

@@ -338,7 +338,9 @@ def test_prr_ac5_exit_0_without_reason_and_null_cost_are_read(tmp_path: Path) ->
 # PRR-AC8 (and AC 3): a path that does not exist, a folder without accumulated/runs.jsonl, a rows file of
 # blank lines only, a line that is not JSON and a JSON array are each refused with exit 2, nothing on
 # standard output, a line number for the two line cases, and no file (nor its folder) written
-@pytest.mark.parametrize("case", ["missing_path", "folder_without_rows", "blank_lines_only", "not_json", "json_array"])
+@pytest.mark.parametrize(
+    "case", ["missing_path", "folder_without_rows", "blank_lines_only", "not_json", "json_array", "deeply_nested"]
+)
 def test_prr_ac8_ac3_refused_source_exits_2_and_writes_nothing(tmp_path: Path, case: str) -> None:
     out = tmp_path / "deep" / "stats.json"
     if case == "missing_path":
@@ -352,6 +354,9 @@ def test_prr_ac8_ac3_refused_source_exits_2_and_writes_nothing(tmp_path: Path, c
     elif case == "not_json":
         source = tmp_path / "text.jsonl"
         source.write_text("this line is not json\n", encoding="utf-8")
+    elif case == "deeply_nested":
+        source = tmp_path / "nested.jsonl"
+        source.write_text("[" * 100_000 + "\n", encoding="utf-8")
     else:
         source = tmp_path / "array.jsonl"
         source.write_text("[1, 2]\n", encoding="utf-8")
@@ -359,7 +364,7 @@ def test_prr_ac8_ac3_refused_source_exits_2_and_writes_nothing(tmp_path: Path, c
     assert code == 2
     assert stdout == ""
     assert "refused" in stderr
-    if case in ("not_json", "json_array"):
+    if case in ("not_json", "json_array", "deeply_nested"):
         assert "line 1" in stderr
     assert not out.exists()
     assert not out.parent.exists()

@@ -297,6 +297,15 @@ def test_prr_ac8_ac3_json_array_line_is_reported_by_line(tmp_path: Path) -> None
     assert loaded.problems == ["line 2: not a JSON object"]
 
 
+def test_prr_ac8_ac3_deeply_nested_line_is_reported_by_line(tmp_path: Path) -> None:
+    # thousands of `[` make the JSON parser recurse too deep; the line is a refused row, not a crash
+    raw = [json.dumps(make_row()), "[" * 100_000]
+    loaded = load(write_rows(tmp_path / "r.jsonl", [], raw=raw))
+    assert loaded.problems == ["line 2: not a JSON row"]
+    assert loaded.rows_read == 2
+    assert len(loaded.segments) == 1
+
+
 def test_prr_ac8_ac3_blank_line_between_two_rows_is_read_as_two_rows(tmp_path: Path) -> None:
     raw = [json.dumps(make_row(thread="wf/a")), "", json.dumps(make_row(thread="wf/b"))]
     loaded = load(write_rows(tmp_path / "r.jsonl", [], raw=raw))
