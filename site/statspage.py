@@ -986,7 +986,11 @@ def _yours() -> str:
         "<p>Nothing on this page is special to temperspec. Every workflow that runs on tempergraph records the same "
         "pauses, answers, retries, loops, cost and time, per step and per release. <code>tempergraph report</code> "
         "reads them on your machine, and <code>tempergraph aggregate</code> turns published run rows into the data "
-        "file behind this page.</p>\n</div>\n"
+        "file behind this page.</p>\n"
+        "<p>Why record it at all: in METR's randomised trial of early 2025, experienced developers took 19% longer "
+        "with AI tools and afterwards still believed they had been 20% faster "
+        '(<a href="https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/">METR, 10 July 2025</a>; '
+        "METR has since marked the slowdown figure out of date). How a run felt is not a measure of it.</p>\n</div>\n"
         '<div class="ctas">\n<a class="btn btn-primary" href="../docs/getting-started/index.html">Get started</a>\n'
         '<a class="btn btn-line" href="../build-a-workflow/index.html">Build a workflow</a>\n</div>\n'
         "</div>\n</div>\n</section>\n"
