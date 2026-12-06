@@ -238,4 +238,6 @@ def test_the_task_skill_words_the_values_as_the_owner_pause() -> None:
 
 def test_the_stale_fixture_and_the_removed_unit_are_gone() -> None:  # AC 5 (PRL-B16, PRL-B17, PRL-B18, URS-B1)
     assert "list_components" not in (ROOT / "outcome.json").read_text(encoding="utf-8")
-    assert not (EVALS / "list_components").exists()
+    # the removal deletes the fixture file; an empty folder left behind is not part of the repository
+    folder = EVALS / "list_components"
+    assert not folder.exists() or not any(p.is_file() for p in folder.rglob("*"))
