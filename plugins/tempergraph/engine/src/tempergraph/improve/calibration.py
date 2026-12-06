@@ -1020,10 +1020,13 @@ def corrected(raw: float | None, st: State) -> dict[str, Any]:
 
 def needed(st: State, spec: WorkflowSpec | None = None) -> list[str]:
     """`evals bar`: the cases still needed, from the failing rules. With the spec, the reviewed holdout cases
-    with no usable reach are named too (JCL-B22)."""
+    with no usable reach are named when the gate has no score or its latest score holds no `out_of_reach`
+    finding (JCL-B21), and a gate whose judge declares no reference says so (JCL-B22)."""
     fig = (st.score or {}).get("figures") or {}
     out = []
-    if spec is not None and any(f.startswith("variant out_of_reach scored") for f in st.failing):
+    no_finding = st.score is None or "out_of_reach" not in (st.score.get("variants") or []) \
+        or (fig.get("variant_flip") or {}).get("out_of_reach") is None
+    if spec is not None and (no_finding or any(f.startswith("variant out_of_reach scored") for f in st.failing)):
         g, _, _ = gate_spec(spec, st.gate)
         if g.judge is None or not g.judge.references:
             out.append("the gate's judge declares no reference for the out_of_reach variant to remove")

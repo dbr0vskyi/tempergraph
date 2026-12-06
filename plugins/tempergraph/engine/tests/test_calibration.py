@@ -234,6 +234,58 @@ def test_a_gate_declaring_no_reference_is_named_by_the_bar(tmp_path: Path) -> No
     assert any("declares no reference" in line for line in lines)
 
 
+def test_the_bar_names_the_cases_lacking_a_reach_before_any_score(tmp_path: Path) -> None:  # JCL-AC12
+    spec = spec_at(tmp_path)
+    gold(spec, bad=2, good=2)
+    make_case(spec, "cand", True, label=False)  # a candidate is named in no line
+    make_case(spec, "tuned", True)
+    cal.mark_tune(tmp_path, "review", ["tuned"], by="author")
+    ids = ["bad-0", "bad-1", "good-0", "good-1", "tuned", "cand"]
+    _no_reach(spec, ids)
+    _no_reach(spec, ["bad-1"], {"c1": "nokey"})
+    _no_reach(spec, ["good-1"], {"c1": "spec"})  # a judged blocker and a held key: usable
+    st = cal.state(spec, "review")
+    assert st.state == "unscored"
+    lines = cal.needed(st, spec)
+    named = {i for i in ids if any(f"case {i}:" in line for line in lines)}
+    assert named == {"bad-0", "bad-1", "good-0"}
+    assert "write reviewed cases and run `evals score`" in lines
+    assert not any("case " in line for line in cal.needed(st))
+    for i in ("bad-0", "bad-1", "good-0"):
+        cal.set_reach(spec, "review", i, "c1", "spec")
+    after = cal.state(spec, "review")
+    assert after.state == "unscored" and not any("case " in line for line in cal.needed(after, spec))
+    # a stale gate whose latest score holds no out_of_reach finding is listed too (JCL-B21)
+    cal.score(spec, "review", judge_ex(), variants=("persuasive_account",))
+    make_case(spec, "late", False)
+    _no_reach(spec, ["late"])
+    st = cal.state(spec, "review")
+    assert st.state == "stale"
+    lines = cal.needed(st, spec)
+    assert any("case late:" in line for line in lines) and not any("case good-0:" in line for line in lines)
+    cal.score(spec, "review", judge_ex())  # the default variants: an out_of_reach finding exists
+    st = cal.state(spec, "review")
+    assert not any("case " in line for line in cal.needed(st, spec))
+
+
+def test_an_unscored_gate_declaring_no_reference_is_named_by_the_bar(tmp_path: Path, repo: Path) -> None:  # JCL-AC13
+    from tempergraph.catalog import Catalog
+    from tempergraph.cli.main import main
+
+    spec = spec_at(tmp_path, references=[])
+    make_case(spec, "bad-0", True)
+    st = cal.state(spec, "review")
+    assert st.state == "unscored"
+    assert any("declares no reference" in line for line in cal.needed(st, spec))
+    reg = Registry()
+    reg.register(standin("claude"))
+    out = io.StringIO()
+    assert main(["evals", "bar", "demo", "--json"], catalog=Catalog(specs={"demo": spec}), registry=reg, cwd=repo,
+                out=out, err=io.StringIO(), signals=({}, True)) == 0
+    gates = {g["gate"]: g for g in json.loads(out.getvalue())["workflows"][0]["gates"]}
+    assert any("declares no reference" in line for line in gates["review"]["needed"])
+
+
 def test_persuasion_and_out_of_reach_fail_the_bar(tmp_path: Path) -> None:  # JCL-B5, JCL-B6
     spec = spec_at(tmp_path)
     gold(spec)
