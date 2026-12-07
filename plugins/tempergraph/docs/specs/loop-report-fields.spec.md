@@ -47,10 +47,10 @@ WHEN the list of report fields gives a field its type THE loop SHALL give it one
 
 ### LRF-B3 An id names what the workflow declares or the engine assigns
 
-WHEN the loop writes a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, a criterion or a check that the run's workflow declares, a model alias that the run's workflow or settings name, or the thread of the run or of the run it reran, the machine or a session that the engine named, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a unit of a sub-workflow also hold one `/`).
+WHEN the loop writes a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, a criterion or a check that the run's workflow declares, a model alias that the run's workflow or settings name, or the run's thread, the thread it reran, the machine or a session by the name that LRF-B21 gives it, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a unit of a sub-workflow also hold one `/`).
 
 - GIVEN a criterion that a gate declares and a check record that names it as failed WHEN the report is built THEN the criterion's id is written
-- GIVEN a word of letters and digits that a request, a step output or a judge's answer holds and that no declaration of the workflow and no assignment of the engine names WHEN the report is built THEN the word is in no field
+- GIVEN an item, a failed id, a blocker or another word of letters and digits that only a record, a request, a step output or a judge's answer holds, and that no declaration of the workflow and no assignment of the engine names WHEN the report is built THEN the word is in no field
 - GIVEN a unit that the workflow declares with a name of 64 characters and one with a name of 65 WHEN the report is built THEN the first name is written and the second is left out
 
 ### LRF-B4 An enum is a word of a closed list of the engine
@@ -118,7 +118,7 @@ WHEN the loop answers what happened THE loop SHALL write the finding's cause as 
 
 WHEN the loop answers where THE loop SHALL write each unit of the report and, for each unit, the latest attempt and visit that its records in the finding's segment name and its latest item when that item is an id (LRF-B3).
 
-- GIVEN a unit of a map that is in its first visit and whose latest check record in the segment names the item `item-4` and attempt 3 WHEN the answer is written THEN it shows the unit, `not recorded` for the item, 3 and 1, as no declaration of the workflow names the item
+- GIVEN a unit of a map that is in its first visit and whose latest check record in the segment names attempt 3 and the item `chapter-7`, which no declaration of the workflow names WHEN the answer is written THEN it shows the unit, `not recorded` for the item, attempt 3 and visit 1
 - GIVEN a unit that is no map unit WHEN the answer is written THEN its item reads `not recorded`
 
 ### LRF-B13 Against which requirement
@@ -127,7 +127,7 @@ WHEN the loop answers against which requirement THE loop SHALL write the id of e
 
 - GIVEN a `check_fail` finding that holds `failed` `cites-sources` and `states-limits`, two criteria that the workflow declares WHEN the answer is written THEN it shows `cites-sources` and `states-limits`
 - GIVEN a `judge_blocked:cites-sources` finding that holds no `failed` WHEN the answer is written THEN it shows `cites-sources`
-- GIVEN a `judge_blocked:k4w7` finding where `k4w7` is no criterion that the workflow declares and that holds no `failed` WHEN the answer is written THEN the requirement reads `not recorded`
+- GIVEN a `judge_blocked` finding whose cause names a word of letters and digits that is no criterion of the workflow, and that holds no `failed` WHEN the answer is written THEN the requirement reads `not recorded`
 
 ### LRF-B14 Under which conditions
 
@@ -178,13 +178,13 @@ WHEN the loop child ends THE loop child SHALL write in its `loop_summary` record
 - GIVEN a child that withholds two reports with the reason `undeclared_field` and one as `muted` WHEN it ends THEN `loop_summary` has `undeclared_field` 2 and `withheld` 3
 - GIVEN a child that withholds none for that reason WHEN it ends THEN `loop_summary` has no `undeclared_field`
 
-### LRF-B21 A name that only a record or a person holds is no id
+### LRF-B21 A thread, the machine and a session are written by the name the engine assigned
 
-WHEN a name is one that only the run's records hold, such as an item, or a failed id or a blocker that no declaration of the workflow names, or one that a person chose, such as the alias of a thread ([DUR-B8](durability-and-resume.spec.md)), THE loop SHALL write no part of it in any field of a report, whichever record or section it comes from.
+WHEN the loop writes a thread, the machine or a session as an `id` THE loop SHALL write the name that the engine assigned to it, which for a thread is its thread id and never an alias that a person gave it ([DUR-B8](durability-and-resume.spec.md)), for the machine its machine id, and for a session its name only when that name holds no item of the run.
 
-- GIVEN a check record that fails a criterion that the workflow declares and an id that no declaration names WHEN the report is built THEN the criterion is written and the other id is in no field
-- GIVEN a unit of a map whose records name an item and a session whose name holds that item WHEN the report is built THEN neither the item nor the session's name is in the report
 - GIVEN a thread started with an alias of one word WHEN a report of its findings is built THEN the thread is written by its id and the alias is in no field
+- GIVEN a session of a unit that is no map unit WHEN the report is built THEN the session is written by its name
+- GIVEN a session of a unit of a map, whose name holds the item that the unit ran on WHEN the report is built THEN the session's name is in no field
 
 ### LRF-B22 A tool name is a tool the engine maps or the workflow grants
 
@@ -205,7 +205,7 @@ WHEN the loop writes a value of type `tool name` THE loop SHALL write it only wh
 - LRF-AC7 (LRF-B18, LRF-B19): A fixture finding of a cause code that no entry lists is classed `fault` of the `engine` side, and its issue and its comment answer each question that its fixture records allow and read `not recorded` for each part that those records cannot answer
 - LRF-AC8 (LRF-B20): A fixture loop child that withholds two reports for an undeclared field and one as `muted` leaves a `loop_summary` with `undeclared_field` 2 and `withheld` 3, and one that withholds none leaves no `undeclared_field`
 - LRF-AC9 (LRF-B4, LRF-B5, LRF-B22): For each `enum`, `model name` and `tool name` field of the list, a fixture whose records hold in that field's position a single word of letters and digits that no closed list holds leaves the word in no report and still builds the report, and a word that its closed list holds, or that an executor reported for a model, is written there
-- LRF-AC10 (LRF-B21): A fixture run whose records hold a canary word as an item, as a failed id and as a blocker that no declaration names, in the name of a session that holds the item and as the alias of its thread leaves each canary in no report, and a criterion that the workflow declares is written
+- LRF-AC10 (LRF-B3, LRF-B21): A fixture run whose records hold a canary word as an item, as a failed id and as a blocker that no declaration names, in the name of a session of a map unit that holds the item and as the alias of its thread leaves each canary in no report, and a criterion that the workflow declares, the thread's id and the name of a session of a unit that is no map unit are written
 
 ## Open questions
 
