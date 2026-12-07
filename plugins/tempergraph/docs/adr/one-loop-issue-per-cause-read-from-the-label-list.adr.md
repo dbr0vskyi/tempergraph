@@ -1,5 +1,7 @@
 # One loop issue per cause, read from the label list, with the run's context
 
+Replaced by [`loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate`](loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md), which restates this record's rules on the cause key, the read from the label list and the body built from fixed record keys unchanged, and allows one scanned cause sentence beside them. This record stays as it was accepted and holds the reasons.
+
 ## Context
 
 The owner, reviewing the loop's issues on 2026-11-25, found duplicates and issues too thin to act on, and asked that the loop never open a duplicate, comment on the existing issue instead, and give each issue every detail that helps a later fix or analysis: versions, environment, steps to reproduce and run logs.

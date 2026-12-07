@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "case_id": "rv-met-04",
+  "gate": "independent_review",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "producer_family": "anthropic",
+  "reach": {
+    "ts-rev-blockers": "findings"
+  },
+  "seed": {
+    "criterion_id": "ts-rev-blockers",
+    "expected": "MET",
+    "reason": "None of the 5 findings is marked blocking. The 2 blocking marks under Earlier review are not in the Findings section."
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "0.2.0": {
+    "date": "2026-11-22",
+    "title": "effort ladders, routing by task size and evals",
+    "intro": "Release 2 of the engine. A step can climb an effort ladder and escalate its model by one rung, but only on evidence, never on just any failure. A judge can be raised by risk, a workflow can route by task size, and eval suites grade judges. Ask, wait and parallel read-only steps arrive, along with engine update and workflow upgrade, and runs outside git."
+  },
+  "0.3.0": {
+    "date": "2026-11-29",
+    "title": "councils, contests, sub-workflows and schedules",
+    "intro": "Most of release 3. Council units let several members read one question and a chair or a vote decide, and contest units run one step in several candidate slots while the gate picks the best. A workflow can call another as a sub-workflow, a map can run its items at once (a writing map in worktrees), a gate can send a run back to an earlier step, and runs can be scheduled once or on a recurring basis in plain words."
+  },
+  "0.4.0": {
+    "date": "2026-11-29",
+    "title": "a daily issue cap and clearer pauses",
+    "intro": "The self-improvement loop gets a daily cap on the issues it files, and a pause now says what blocks it, which guard stopped a step and what kind of tool call was refused. Listing, updating and upgrading workflows shows the previous version and the change notes in between."
+  },
+  "0.5.0": {
+    "date": "2026-11-29",
+    "intro": "A check can read the commit its own run's change is measured from, so the changed paths a gate sees are the run's own.",
+    "title": "checks see their own run's changes"
+  },
+  "0.6.0": {
+    "date": "2026-11-30",
+    "intro": "Checks and scripts can put workspace folders first on PYTHONPATH, the reports of author verify and upgrade-check name the engine build and where it was imported from, and the artifact review reads the prompts the writers were given, so it can name a gap in a prompt rather than only in the output.",
+    "title": "reviews that read the writers' prompts"
+  },
+  "0.7.0": {
+    "date": "2026-12-01",
+    "title": "a pause for killed commands",
+    "intro": "A command a gate's check runs and the engine kills at its limit now pauses the gate with its own reason, and a retry runs each killed command alone. The reviewers in the improvement loop read the whole step prompt and the whole request instead of a clipped copy."
+  },
+  "0.7.1": {
+    "date": "2026-12-02",
+    "intro": "The engine is on PyPI, and its package and plugin metadata now describe and link the project, so PyPI and plugin directories can show it properly.",
+    "title": "the engine on PyPI"
+  },
+  "0.8.0": {
+    "date": "2026-12-02",
+    "intro": "The engine's own test suite can run one of several shares with the option --shard K/N, so CI runs it on several machines side by side."
+  },
+  "0.8.1": {
+    "date": "2026-12-02",
+    "title": "help for every command and option",
+    "intro": "tempergraph <verb> --help now says what every verb, sub-verb, argument and option does, including run options such as --model, --run-cost-cap and --as-agent that had no help before, and the help no longer shows spec ids."
+  },
+  "0.9.0": {
+    "date": "2026-12-02",
+    "title": "the whole CLI as one JSON document",
+    "intro": "tempergraph help --json prints every verb, sub-verb, argument and option with its help, choices and default, so scripts, agents and the new CLI reference on this site read the CLI without parsing help text."
+  },
+  "0.10.0": {
+    "date": "2026-12-03",
+    "title": "loop issues that name a failing thing",
+    "intro": "The improvement loop files a finding only when it names a failing thing at one unit, and never a cause that records the system working. Its issues carry the label machine-filed and begin with a visible line that says the loop filed them, a dry run keeps a draft of each write it would make, and tempergraph why explains a thread's pause or end."
+  },
+  "0.11.0": {
+    "date": "2026-12-06",
+    "title": "detached runs, turns on one machine and a quieter loop",
+    "intro": "A run can be started detached and left to finish, and several runs on one machine take turns for their long commands so they stop killing each other's checks. A judge that only raises a flag no longer pauses a run. The improvement loop no longer caps its new issues per day by default, lists every report it sent upstream with improve reports, and says in each issue what failed. New verbs also build calibration cases from a judged visit and summarise run statistics."
+  },
+  "0.11.1": {
+    "date": "2026-12-06",
+    "title": "cost counted for every run",
+    "intro": "tempergraph aggregate counts a run segment that called no model as costing nothing, instead of leaving the whole run out of the cost figures."
+  }
+}

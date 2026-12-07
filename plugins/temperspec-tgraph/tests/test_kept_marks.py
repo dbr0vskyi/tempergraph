@@ -253,6 +253,15 @@ def test_the_planning_briefings_keep_the_mark_of_a_row_left_as_it_was() -> None:
         assert "every completed cell empty" not in text, parts
 
 
+def test_the_expand_briefing_changes_only_the_row_its_visit_names() -> None:
+    # AC 2, KMK-AC18 (KMK-B10)
+    text = _text("prompts", "expand.md").lower()
+    for phrase in ("when the reason of your visit names a row, change only that row",
+                   "leave every other row with its mark as it was",
+                   "empty the completed cell of the row you change"):
+        assert phrase in text, phrase
+
+
 def test_the_code_briefings_build_only_the_rows_without_a_mark() -> None:
     # AC 3, KMK-AC13, KMK-AC14
     for parts in (("prompts", "code.md"), ("rules", "plan.rule.md")):

@@ -21,67 +21,86 @@ from tempergraph.store.layout import now_iso
 def add_parsers(sub: Any) -> None:
     bp = sub.add_parser("blueprint", help="check, draw or compare a workflow blueprint (no model)")
     bsub = bp.add_subparsers(dest="action")
-    for action in ("check", "draw"):
-        p = bsub.add_parser(action)
-        p.add_argument("file")
-        p.add_argument("--outcome", default=None)
+    for action, text in (("check", "check a blueprint file with the workflow model's rules"),
+                         ("draw", "draw a blueprint file as a diagram")):
+        p = bsub.add_parser(action, help=text)
+        p.add_argument("file", help="the blueprint JSON file")
+        p.add_argument("--outcome", default=None, help="the outcome JSON file to check or draw with it")
         if action == "draw":
-            p.add_argument("--format", choices=("md", "svg", "mermaid"), default="md")
-    p = bsub.add_parser("compare")
-    p.add_argument("workflow")
+            p.add_argument("--format", choices=("md", "svg", "mermaid"), default="md",
+                           help="the diagram format: md (the default), svg or mermaid")
+    p = bsub.add_parser("compare", help="compare a package with its blueprint; exit 2 on a difference")
+    p.add_argument("workflow", help="the registered workflow or package folder to compare with its blueprint")
     sc = sub.add_parser("scaffold", help="write a workflow package from an approved authoring session (no model)")
     sc.add_argument("session", help="a session id under <state root>/authoring/, or its folder")
-    sc.add_argument("--out", required=True)
-    sc.add_argument("--update", action="store_true")
-    sc.add_argument("--update-docs", action="store_true")
-    au = sub.add_parser("author", help="check an authored workflow (`author verify`); the other author verbs "
-                        "come with the authoring skill (plan T9)")
+    sc.add_argument("--out", required=True, help="the folder to write the package to")
+    sc.add_argument("--update", action="store_true",
+                    help="regenerate the generated files of an existing package; files a person edited are "
+                         "kept and listed")
+    sc.add_argument("--update-docs", action="store_true",
+                    help="regenerate only docs/, outcome.json and blueprint.json")
+    au = sub.add_parser("author", help="author a workflow from what a good result is: sessions, "
+                        "approvals, verify, trial and grade")
     asub = au.add_subparsers(dest="action")
-    st = asub.add_parser("start")
-    st.add_argument("name")
-    st.add_argument("paths", nargs="*")
-    st.add_argument("--from", dest="from_", action="append", choices=("solution", "sources", "chat"), default=None)
-    st.add_argument("--revise", action="store_true", help="revise an existing workflow's outcome (AUT-B25)")
-    it = asub.add_parser("intake")
-    it.add_argument("id")
-    it.add_argument("paths", nargs="+")
-    it.add_argument("--kind", default=None)
-    it.add_argument("--artifact", default=None)
-    it.add_argument("--unit", default=None)
+    st = asub.add_parser("start",
+                         help="open an authoring session for a new workflow, or a revise session for an "
+                              "existing one")
+    st.add_argument("name", help="the new workflow's name, or the workflow to revise")
+    st.add_argument("paths", nargs="*",
+                    help="source files to read in: a script, prompts, templates or examples")
+    st.add_argument("--from", dest="from_", action="append", choices=("solution", "sources", "chat"), default=None,
+                    help="how the session starts: from an existing solution, from sources, or from a chat; "
+                         "repeatable for a mixed session")
+    st.add_argument("--revise", action="store_true", help="revise an existing workflow's outcome")
+    it = asub.add_parser("intake", help="add sources to a session and run the model-free inventory")
+    it.add_argument("id", help="the authoring session id")
+    it.add_argument("paths", nargs="+", help="the source files to add")
+    it.add_argument("--kind", default=None,
+                    help="the source's kind, such as solution, reference, example_good, example_bad or "
+                         "other")
+    it.add_argument("--artifact", default=None, help="the artifact an example is for")
+    it.add_argument("--unit", default=None, help="the unit an example is for")
     it.add_argument("--outside", action="store_true", help="a path outside the workspace the person named")
-    for verb in ("check", "show", "drop"):
-        x = asub.add_parser(verb)
-        x.add_argument("id")
+    for verb, text in (("check", "check a session's drafts: outcome, blueprint, coverage and criteria; read-only"),
+                       ("show", "a session's phase, sources, drafts, open decisions and approvals; read-only"),
+                       ("drop", "remove a session's folder")):
+        x = asub.add_parser(verb, help=text)
+        x.add_argument("id", help="the authoring session id")
         if verb == "show":
-            x.add_argument("--json", action="store_true")
-    asub.add_parser("list")
-    ap = asub.add_parser("approve")
-    ap.add_argument("id")
-    ap.add_argument("phase", type=int)
-    v = asub.add_parser("verify")
-    v.add_argument("workflow")
-    v.add_argument("--judge-seeds", action="store_true")
-    v.add_argument("--trial", action="store_true")
-    v.add_argument("--case", default=None)
-    v.add_argument("--cap", type=float, default=5.0)
-    v.add_argument("--json", action="store_true")
+            x.add_argument("--json", action="store_true", help="print the session as JSON")
+    asub.add_parser("list", help="every open authoring session")
+    ap = asub.add_parser("approve", help="record a person's approval of one phase of a session")
+    ap.add_argument("id", help="the authoring session id")
+    ap.add_argument("phase", type=int, help="the phase number, 1 to 7")
+    v = asub.add_parser("verify",
+                        help="run the checks an authored workflow must pass before anyone relies on it")
+    v.add_argument("workflow", help="the workflow, registered or as a package folder")
+    v.add_argument("--judge-seeds", action="store_true",
+                   help="also grade each judge's seed cases with the real judge (spends)")
+    v.add_argument("--trial", action="store_true",
+                   help="also run one case end to end as a trial (spends; needs --case)")
+    v.add_argument("--case", default=None, help="the eval case the trial runs")
+    v.add_argument("--cap", type=float, default=5.0,
+                   help="the most --judge-seeds and --trial may spend together, in USD (default 5)")
+    v.add_argument("--json", action="store_true", help="print the rungs as JSON")
     from tempergraph.cli.main import _caller_options
 
     _caller_options(v)
     tr = asub.add_parser("trial", help="the first trial's report: each criterion's status and the person's grade")
-    tr.add_argument("workflow")
-    tr.add_argument("--json", action="store_true")
+    tr.add_argument("workflow", help="the workflow whose first trial to report")
+    tr.add_argument("--json", action="store_true", help="print the report as JSON")
     gr = asub.add_parser("grade", help="the person's grade on one criterion of the trial's output")
-    gr.add_argument("workflow")
+    gr.add_argument("workflow", help="the workflow whose trial output is graded")
     gr.add_argument("--unit", default="outcome", help="the criterion's unit; `outcome` for a final criterion")
-    gr.add_argument("--criterion", required=True)
-    gr.add_argument("--status", required=True, choices=("MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"))
-    gr.add_argument("--reason", required=True)
-    gr.add_argument("--reviewer", default=None)
-    gr.add_argument("--json", action="store_true")
+    gr.add_argument("--criterion", required=True, help="the criterion id")
+    gr.add_argument("--status", required=True, choices=("MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"),
+                    help="the person's grade")
+    gr.add_argument("--reason", required=True, help="why, in a sentence")
+    gr.add_argument("--reviewer", default=None, help="the reviewer's handle (default the caller)")
+    gr.add_argument("--json", action="store_true", help="print the recorded grade as JSON")
     _caller_options(gr)
     lit = sub.add_parser("literals", help="scan a workflow for case literals (no model)")
-    lit.add_argument("workflow")
+    lit.add_argument("workflow", help="the workflow to scan")
     lit.add_argument("--cases", action="store_true", help="also match runs of six words from case requests")
 
 
@@ -243,7 +262,9 @@ def cmd_author(env: Any, a: argparse.Namespace) -> int:
     rep = verify(root, caps, target=env.cwd, probe=_probe(env), judge_seeds=a.judge_seeds, trial=a.trial,
                  case=a.case, cap=a.cap, executor_for=executor_for, registry=env.registry, caller=caller)
     if a.json:
-        _emit(env, rep.to_json())
+        from tempergraph.engine_identity import identity
+
+        _emit(env, {**rep.to_json(), **identity(env.cwd)})
     else:
         for r in rep.rungs:
             env.out.write(f"{r.n:>2} {r.name:<16} {r.state:<8} {r.note}\n")

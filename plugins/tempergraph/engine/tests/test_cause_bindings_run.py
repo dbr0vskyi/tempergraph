@@ -12,7 +12,7 @@ import pytest
 
 from tempergraph.executors.standins import standin
 from tempergraph.improve import bindings, child, filing
-from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost
+from tempergraph.improve.codehost import LOOP_LABEL, MemoryCodeHost, NotFound
 
 from .test_loop_child import friction_ticket, judge_says, loop_rows
 from .test_run import registry
@@ -71,6 +71,7 @@ def seed(host: MemoryCodeHost, comments: list[tuple[str, str]], closed_days_ago:
     for k in range(people if not host.issues else 0):
         host.create(REPO, f"person's issue {k}", "body", ["bug"])
     host.create(REPO, f"[loop] demo: {cause}", f"{filing._cause_line(key_of(cause))}\nbody", [LOOP_LABEL])
+    host.issues[-1]["created_at"] = iso(40)  # opened long before the exits: it is no part of the day's count (ICAP-B4)
     n = len(host.issues)
     for i, (kind, text) in enumerate(comments):
         host.add_comment(REPO, n, text, kind, iso(40 - i))
@@ -173,11 +174,13 @@ def test_a_read_that_fails_once_is_retried(tmp_path: Path, monkeypatch: pytest.M
     assert [r["op"] for r in results] == ["commented"] and [c["number"] for c in host.comments] == [1]
 
 
-def test_a_failed_closed_read_still_opens_an_issue(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # BND-AC4
+def test_a_failed_closed_read_keeps_the_create(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # BND-AC4, ISS-AC6
     host = MemoryCodeHost(fail_closed=2)
     seed(host, [("person", "duplicate of #1")], closed_days_ago=10)
+    issues = len(host.issues)
     results, _ = run_one(tmp_path, monkeypatch, host)
-    assert [r["op"] for r in results] == ["filed"] and results[0]["note"] == "closed_search_failed"
+    assert [r["op"] for r in results] == ["list_unreadable"] and results[0]["list"] == "closed"  # no cap: ICAP-AC21
+    assert len(host.issues) == issues
 
 
 class NoBindingReads(MemoryCodeHost):
@@ -188,14 +191,21 @@ class NoBindingReads(MemoryCodeHost):
         raise AssertionError("the target was read")
 
 
-def test_a_dry_run_and_the_hold_at_record_read_nothing(  # BND-AC4
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_the_hold_at_record_reads_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # BND-AC4
     host = NoBindingReads()
     seed(host, [("person", "duplicate of #1")], closed_days_ago=31)
-    for sub, extra in (("dry", {"dry_run": True}), ("record", {"autonomy": "record"})):
-        results, _ = run_one(tmp_path / sub, monkeypatch, host, ticket=extra)
-        assert [r["op"] for r in results] in (["would_file"], ["recorded"])
-    assert not host.comments
+    results, _ = run_one(tmp_path, monkeypatch, host, ticket={"autonomy": "record"})
+    assert [r["op"] for r in results] == ["recorded"] and not host.comments
+
+
+def test_a_dry_run_decides_by_the_binding_and_keeps_none(  # LFS-AC14, LFS-AC10, BND-AC1
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1")], closed_days_ago=31)
+    results, root = run_one(tmp_path, monkeypatch, host, ticket={"dry_run": True})
+    assert [r["op"] for r in results] == ["would_comment"] and results[0]["number"] == 1  # the target, as a filing
+    assert not host.comments and len(host.issues) == 2 and not rows_of(root, 1, "bound")
+    assert not list(root.rglob(bindings.FILE))  # a dry run learns nothing for a later filing
 
 
 def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
@@ -205,12 +215,26 @@ def test_the_comment_on_a_target_begins_with_the_sentence(  # BND-AC5
     results, _ = run_one(tmp_path, monkeypatch, host, 1, causes=("slow_step",))
     assert [r["op"] for r in results] == ["commented"]
     (c,) = host.comments
-    first, rest = c["body"].split("\n", 1)
+    line, after = c["body"].split("\n", 1)
+    assert line == "Written by tempergraph's improvement loop (unconfirmed)."  # LIT-B1
+    first, rest = after.split("\n", 1)
     assert first == bindings.opening_sentence("demo", "slow_step", ["draft"], src)
     assert "improvement loop" in first and "`slow_step`" in first and "`demo`" in first and f"#{src}" in first
     assert "reopening" in first
     assert "**Seen again**" in rest and "## Environment" in rest and "## Evidence" in rest
     assert "duplicate of #" not in c["body"].lower() and CANARY not in c["body"]
+
+
+@pytest.mark.parametrize("line", [
+    "Written by tempergraph's improvement loop (unconfirmed).",
+    "Written by tempergraph's improvement loop (confirmed).",
+    "Filed by tempergraph's improvement loop, sent with no confirmation.",
+    "Filed by tempergraph's improvement loop, sent after a confirmation.",
+])
+def test_a_comment_with_the_visible_line_and_a_hidden_line_is_not_a_persons(line: str) -> None:  # BND-AC13, AC 2
+    text = f"{line}\n<!-- tempergraph:fp=ab12cd34ef56ab78 -->\n\n**Seen again**"
+    assert bindings.is_loop_comment(text)
+    assert not bindings.is_loop_comment(line)  # the visible line alone proves nothing: the hidden lines decide
 
 
 def test_two_causes_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
@@ -228,7 +252,7 @@ def test_two_causes_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
     assert [r["op"] for r in third] == ["commented"] and [c["number"] for c in host.comments] == [1, 1]
 
 
-def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6
+def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_the_day(  # BND-AC6, FFD-AC17
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from tempergraph.improve import record
 
@@ -243,7 +267,7 @@ def test_two_causes_of_two_workflows_bound_to_one_target_share_the_comment_of_th
     fp = record.fingerprint("workflow", "other", "slow_step", "draft")
     row = {"kind": "finding", "thread": "other/F-2", "workflow": "other", "unit": "draft", "cause": "slow_step",
            "class": "fault", "side": "workflow", "count": 1, "remedy": "r", "fingerprint": fp,
-           "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": "r2", "machine": "m"}
+           "failed": ["c-fixture"], "at": datetime.now(UTC).isoformat(timespec="seconds"), "request_digest": "r2", "machine": "m"}
     path = record.findings_path(root, "other", "F-2")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"schema_version": 1, "thread": "other/F-2", "findings": [row]}))
@@ -410,3 +434,112 @@ def test_the_replay_of_five_causes_over_five_exits_on_two_utc_days(  # BND-AC12,
         assert len(sent) == len(set(sent)), exits
     assert {c["number"] for c in host.comments} <= {1, 2, before + 1}
     assert "muted" in outcomes[3] and "muted" in outcomes[4]
+
+
+class Gone(MemoryCodeHost):
+    """A host that answers HTTP 410 for the closed issue's comments or for the target."""
+
+    gone: str = "comments"
+
+    def issue_comments(self, repo: str, number: int) -> list[dict[str, Any]]:
+        if self.gone == "comments":
+            raise NotFound("HTTP 410 Gone")
+        return super().issue_comments(repo, number)
+
+    def issue(self, repo: str, number: int) -> dict[str, Any]:
+        if self.gone == "target" and number == 1:
+            raise NotFound("HTTP 410 Gone")
+        return super().issue(repo, number)
+
+
+@pytest.mark.parametrize("gone", ["comments", "target"])
+def test_a_410_for_the_source_comments_or_the_target_binds_nothing(  # BND-AC3
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gone: str) -> None:
+    for ago, op in ((10, "muted"), (31, "filed")):
+        host = Gone()
+        host.gone = gone
+        seed(host, [("person", "duplicate of #1")], closed_days_ago=ago)
+        results, root = run_one(tmp_path / f"{gone}{ago}", monkeypatch, host)
+        assert [r["op"] for r in results] == [op] and not host.comments, (gone, ago)
+        assert not rows_of(root, 1, "bound") and not rows_of(root, 1, "binding_unreadable")
+
+
+MARKED = [
+    "<!-- tg-agent: improvement-loop -->\nduplicate of #1",
+    "\n  \n  <!-- tg-agent: x -->\nduplicate of #1",
+    "duplicate of #1\n<!-- tempergraph:fp=abc123 -->",
+    "duplicate of #1\ntempergraph:fp=abc123",
+    "duplicate of #1\n  tempergraph:cause=demo/slow_step",
+    "duplicate of #1\n<!-- tempergraph:cause=demo/slow_step -->",
+]
+
+
+@pytest.mark.parametrize("text", MARKED)
+def test_a_marked_or_loop_comment_of_a_person_binds_nothing(  # BND-AC13
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", text)], closed_days_ago=10)
+    results, root = run_one(tmp_path, monkeypatch, host)
+    assert [r["op"] for r in results] == ["muted"] and not host.comments and not rows_of(root, 1, "bound")
+
+
+def test_a_newer_marked_comment_leaves_an_older_plain_one_binding(  # BND-AC13
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1"), ("person", "<!-- tg-agent: x -->\nduplicate of #2")], people=2)
+    results, _ = run_one(tmp_path, monkeypatch, host)
+    assert [r["op"] for r in results] == ["commented"] and results[0]["number"] == 1
+
+
+def test_a_plain_comment_that_mentions_the_words_in_prose_still_binds(  # BND-AC13
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost()
+    seed(host, [("person", "duplicate of #1; the marker tg-agent: and tempergraph:fp= are only words here")])
+    results, _ = run_one(tmp_path, monkeypatch, host)
+    assert [r["op"] for r in results] == ["commented"] and results[0]["number"] == 1
+
+
+def test_three_failed_utc_days_give_a_binding_up_and_an_answered_read_resets(  # BND-AC4, BND-AC14
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for ago, op in ((10, "muted"), (31, "filed")):
+        sub = tmp_path / f"{ago}"
+        host = MemoryCodeHost(fail_comments=1000)
+        seed(host, [("person", f"duplicate of #1 {CANARY}")], closed_days_ago=ago + 10)
+        host.close(REPO, 2, "duplicate", iso(ago))
+        day = DAY
+        root = sub / ".tempergraph"
+        out1, _ = run_one(sub, monkeypatch, host, 1, root=root, day=day)
+        out2, _ = run_one(sub, monkeypatch, host, 2, root=root, day=day + timedelta(days=1))
+        assert [r["op"] for r in out1 + out2] == ["binding_unreadable"] * 2 and len(host.issues) == 2
+        # a day with no filing between neither adds nor resets: the next filing is on day 5
+        out3, _ = run_one(sub, monkeypatch, host, 3, root=root, day=day + timedelta(days=4))
+        assert [r["op"] for r in out3] == [op] and out3[0]["note"] == "binding_given_up"
+        stored = json.loads((root / "filing-bindings.json").read_text(encoding="utf-8"))
+        assert CANARY not in json.dumps(stored)
+        days = stored[REPO][key_of()]["failed_days"]
+        assert days == [(day + timedelta(days=k)).date().isoformat() for k in (0, 1, 4)]
+        if op == "filed":  # the new open loop issue now takes every later comment
+            continue
+        # a read the host answers after the give-up binds again, and resets the days
+        host.fail_comments = 0
+        host.close(REPO, 2, "duplicate", iso(ago))
+        out4, _ = run_one(sub, monkeypatch, host, 4, root=root, day=day + timedelta(days=5))
+        assert [r["op"] for r in out4] == ["commented"] and out4[0]["number"] == 1
+        stored = json.loads((root / "filing-bindings.json").read_text(encoding="utf-8"))
+        assert "failed_days" not in stored[REPO][key_of()]
+
+
+def test_an_answered_read_restarts_the_count_at_day_one(  # BND-AC4
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    host = MemoryCodeHost(fail_comments=1000)
+    seed(host, [("person", "see the other one")], closed_days_ago=10)
+    root = tmp_path / ".tempergraph"
+    for k in (0, 1):
+        out, _ = run_one(tmp_path, monkeypatch, host, k + 1, root=root, day=DAY + timedelta(days=k))
+        assert [r["op"] for r in out] == ["binding_unreadable"]
+    host.fail_comments = 0  # answered: no target named; the days reset
+    out, _ = run_one(tmp_path, monkeypatch, host, 3, root=root, day=DAY + timedelta(days=2))
+    assert [r["op"] for r in out] == ["muted"] and "note" not in out[0]
+    host.fail_comments = 1000
+    out, _ = run_one(tmp_path, monkeypatch, host, 4, root=root, day=DAY + timedelta(days=3))
+    assert [r["op"] for r in out] == ["binding_unreadable"]  # day 1 again, not day 3

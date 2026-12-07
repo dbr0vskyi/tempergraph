@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,14 @@ from tempergraph.store.layout import home_path, state_root_path
 
 from .fixtures.workflows import two_step
 from .test_loop_child import earlier_judged, friction_ticket, judge_says
-from .test_pause_findings_at_final_exit import finding_of, finish, gap_only, held, paused_on_gap
+from .test_pause_findings_at_final_exit import (
+    finding_of,
+    finish,
+    gap_only,
+    held,
+    name_a_failing_thing,
+    paused_on_gap,
+)
 from .test_run import NO_SLEEP, REVIEW, judge, registry
 from .test_stop_at_pause import stop, tickets
 
@@ -67,10 +75,14 @@ def held_then_lifted(repo: Path, task: str, monkeypatch: pytest.MonkeyPatch, how
     """A thread stopped at its gap pause under a hold (`how` is `record` or `dry_run`), drained, re-opened with
     `proceed` and finished without it, then drained again; returns the fingerprint, the judge's prompts and the host."""
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
-    ex = paused_on_gap(repo, task, monkeypatch)  # the dry run is a setting of the run, so the first segment is redone
+    declared = dataclasses.replace(two_step(), loop_dry_run=True)  # SIL-AC57: a dry run the declaration makes
+    ex = paused_on_gap(repo, task, monkeypatch, spec=declared if how == "declared" else None)
     if how == "record":
         monkeypatch.setenv("TEMPERGRAPH_AUTONOMY", "record")
         assert stop(repo, task, ex).exit_code is ExitCode.STOPPED
+    elif how == "declared":
+        assert resume(declared, task, repo, registry(ex), decision="stop", settings=NO_SLEEP).exit_code \
+            is ExitCode.STOPPED
     else:
         assert resume(two_step(), task, repo, registry(ex), decision="stop",
                       settings=__import__("dataclasses").replace(NO_SLEEP, dry_run=True)).exit_code is ExitCode.STOPPED
@@ -87,7 +99,7 @@ def held_then_lifted(repo: Path, task: str, monkeypatch: pytest.MonkeyPatch, how
     return fp, seen, drain(ask)
 
 
-@pytest.mark.parametrize("how", ["record", "dry_run"])
+@pytest.mark.parametrize("how", ["record", "dry_run", "declared"])
 def test_a_finding_a_held_child_only_recorded_is_handed_again_and_judged_once(
         repo: Path, monkeypatch: pytest.MonkeyPatch, how: str) -> None:  # SIL-AC57, AC 3
     fp, seen, host = held_then_lifted(repo, f"H-{how}", monkeypatch, how)
@@ -164,10 +176,11 @@ def test_two_exits_before_the_first_child_starts_hand_the_finding_once(
 
 
 def test_a_recorded_answer_is_used_without_a_second_judgement(
-        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC59, AC 3
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # SIL-AC59, AC 3, FFD-AC17
     monkeypatch.delenv("TEMPERGRAPH_AUTONOMY", raising=False)
     ex = paused_on_gap(repo, "H-rec", monkeypatch)
     finish(repo, "H-rec", ex)
+    name_a_failing_thing(repo, "H-rec", "gap_escalation")
     fp = finding_of(repo, "H-rec", "gap_escalation")["fingerprint"]
     log = child.loop_log(state_root_path(repo), "demo", "H-rec")
     log.parent.mkdir(parents=True, exist_ok=True)

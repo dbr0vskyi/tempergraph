@@ -54,6 +54,7 @@ Source and a one-line summary.
 
 - **Acceptance criteria** are numbered and copied from the task. None is added, none is dropped, none is reworded so that its meaning shifts. A task that states no acceptance criterion ends blocked.
 - **Intent** says what the task is for and where it stops, in the note's own words: `Goal` (the result the person who asked wants, not the change), `In scope`, `Out of scope` (what a reader might expect and the task does not ask for), and `Assumptions`: the single word `None`, or one row `A<n>: <what the note takes as true>. If wrong: <what it costs>` for each thing the task does not say and the note takes as true. The acceptance criteria stay as the task wrote them; a criterion two readers could measure differently gets an uncertainty row, never a rewrite.
+- **Architectural behaviours** is an optional section after `Existing documents`, written only when the repository holds a marked spec (a spec whose first non-blank line after its title is `Kind: architecture`). It is one row `- <id>: meets|conflicts[ criterion <n>[, <n>]]. <why>` for each behaviour of a marked spec that the task touches, or the single word `None`. A `conflicts` row names each criterion by its number, and the criterion stays as the task states it, never reworded, dropped or marked. A `conflicts` row is also an owner decision: a gap row of kind `decision needed`, sorted `Owner decision`, that names the id and the criterion, with its entry under `Owner decisions` whose options are to follow the criterion and change the behaviour in the same run, or to keep the behaviour and stop for a changed request; the default is the option that keeps and stops. A conflict with an accepted record (`decision.rule.md` says what makes one accepted) is the same decision and names the record's file. The triage check fails a note with no such section on a repository with a marked spec, a section that holds neither a row nor `None`, a list item of the section that is not in the row form, a row whose id no marked spec defines, and a `conflicts` row with no owner decision that names its id and each criterion number it names.
 - **Uncertainties** holds one row for each question the task leaves open about its own intent, or the single word `None`. A row is `U<n> <category>: <question>. <Impact> <what rests on it>. Route: <route>`.
   - The categories are scanned one by one, so that a kind of question is not forgotten: `goal`, `scope`, `actors` (who or what starts the behaviour), `data` (what is stored, and its state), `names` (a name others depend on: a command, a file, a field), `side effects`, `failures` (errors and edge cases), `limits` (sizes, times, counts), `life cycle` (the first use and the empty state, and what happens when the thing is changed, switched off, removed or upgraded), `dependencies`, `existing behaviour` (what the system does today where the task touches it), `terms` (a word the task uses that the documents do not define).
   - The impact says how much rests on the answer: `Blocks` (no spec can be written without it), `Shapes` (the answer changes which behaviours are written), `Detail` (the plan can settle it).
@@ -69,12 +70,13 @@ A small fix goes from triage straight to code, with no discovery and no plan. A 
 
 | Condition | Limit |
 |---|---|
-| Gaps | `None` |
+| Gaps | `None`, or rows that are each of kind `spec update` or `existing behaviour`, sorted `Findable`, and name an existing spec |
 | Uncertainties | no row that says `Blocks` or `Shapes` |
 | Deliver | `code` |
-| Behaviours and acceptance criteria of specs that must change | none. A bug where the code disagrees with a spec qualifies: the spec is already right |
+| Specs that must change | at most 2 spec files, 2 behaviour ids and 3 criterion ids added or reworded, no id removed; the `Specs:` line of the Change section names the owner spec of each gap row. A bug where the code disagrees with a spec qualifies with no spec edit: the spec is already right |
 | Acceptance criteria of the task | at most 3 |
 | Code files to change, beside their tests | at most 2 |
+| Files removed or moved | none: a task whose change removes or moves a file takes the route `plan` |
 
 A quick note ends with a Change section, which is the plan of the code step:
 
@@ -89,11 +91,14 @@ A quick note ends with a Change section, which is the plan of the code step:
 - Files: `src/auth/session.py`
 - Tests: `tests/test_session.py`
 - Verify: `pytest tests/test_session.py`
+- Specs: `docs/specs/session.spec.md` (SES-B1, SES-AC1)
 ```
 
 - `Files` names the code files, `Tests` the test files, `Verify` the commands that run those tests, each in a code span. A command follows the plan rule's Verification section.
-- The code gate measures the change afterwards. A spec or decision record changed, a code file changed that `Files` does not name, more than 2 code files, or more than 200 changed lines sends the run back to triage, which then routes it to `plan`. A run that came back to triage never takes `quick` again.
-- Each acceptance criterion is one row of the code report, with the id `AC <n>`, and is carried by a test in one of the `Tests` files.
+- `Specs` names each spec file to edit as a path in a code span with the behaviour and criterion ids to add or reword in parentheses (an id to remove is written `remove <id>` and the quick lane refuses it); it is `None` when no spec changes. It names the owner spec of every gap row.
+- A path of the repository's declared bookkeeping list (`bookkeeping` in `tempergraph.regenerations.json`) under `Files` is not counted as a code file; its changed lines still count toward the line limit.
+- The code gate measures the change afterwards. A decision record changed, a spec file added or removed, a spec edited that `Specs` does not name, more than 2 spec files, 2 behaviour ids, 3 criterion ids or 30 changed spec lines, an id removed, a code file changed that `Files` does not name, more than 2 code files, or more than 200 changed lines sends the run back to triage, which then routes it to `plan`; the message names the number measured and the limit. Spec lines do not count toward the 200. A run that came back to triage never takes `quick` again.
+- Each acceptance criterion is one row of the code report, with the id `AC <n>`, and is carried by a test in one of the `Tests` files; the Note of the row follows the code report's rule (a test through a public entry point, or one sentence of reason, in every lane).
 - Triage writes this note and nothing else.
 
 ### Owner decisions (the conversation setting)
@@ -120,6 +125,7 @@ A run's note sorts its gaps and lists its owner decisions under every value of t
 
 - An entry is `- G<n>: <question>` (or `- U<n>: <question>` for an uncertainty row) with three items under it: `Options:` (two to four options, each labelled `a)`, `b)`, … and separated by `;`), `Default:` (the label of one of the options) and `If wrong:` (what it costs if the default is wrong). The default is the option that changes the least of what exists and is cheapest to undo.
 - The triage check fails a note that leaves a gap row unsorted, has no `Owner decisions` section, has an owner-decision row with no entry or an entry for a row that does not go to the owner, or has an entry with no question, fewer than two or more than four options, no default, a default that is not one of its options, or no cost.
+- A decision also comes from a conflict: each `conflicts` row of the `Architectural behaviours` section, and each accepted record that a criterion contradicts, is one gap row sorted `Owner decision` with its entry, and under `blocking` and `always` one question of the pause.
 - Triage still ends blocked on a task that states no acceptance criterion: nothing in it can take a default.
 
 ## Hand-off (`<task>.handoff.md`)
@@ -175,15 +181,22 @@ Two or three sentences.
 - **Reach** lists the code outside the files the task names that calls, reads or is called by what the task changes, each as an existing file in a code span with its lines and one line on how it is tied, as a reading session or discovery read it. It is a list of leads for the plan, not a claim that each file changes. Write the section only when there is one.
 - After a short discovery visit (every gap row of the triage note says `Covered by`), **Gaps closed** names, for every gap row, the cited behaviour id and how it answers the gap, or the id and `Not covered:` with what it leaves out; **Changed documents** is `- None`, and the reading list holds at most 10 items. A `Not covered` line sends the run to the full discovery.
 - **Changed documents** lists every document discovery created or edited, with its path in a code span, or `None`.
+- **Architectural behaviours** is optional: the section `Architectural behaviours` sits after `Decisions` and is written when the triage note lists a behaviour. It has one line `- <id>: met|changed|kept. <why>` for each listed id: `met` when the row said `meets` and the behaviour is as the base branch holds it, `changed` when the step changed it, `kept` when the decision kept it. The discovery check fails a hand-off with no line for a listed id. A step that closes a conflict on keeping writes its hand-off first and ends blocked, naming the criterion and the id or the record's file; it writes no spec, record or research note.
 - **Inferred behaviours** lists each behaviour discovery wrote that neither the task's criteria nor the owner's answers ask for, with where it came from: `read` or `tested` in the code (path and lines), a research note, or a neighbouring spec (its id). Write the section only when there is one. The spec states the rule; its source stays here, so the judge and the owner see which rules were inferred.
 - An `existing behaviour` gap is closed by extracting that capability's rules from the code, as `extraction.rule.md` says, into the spec that owns it, before the task's change is written; each extracted behaviour is an inferred behaviour.
-- **Open questions** lists what only a person can decide, with the options. An open question that blocks planning ends the step blocked. Under the conversation setting `never` no step ends blocked on one: each open question carries the default the step took, written `Until answered: <option>`, and the pull request lists it with that default. Under `blocking` and `always` a step ends blocked on a question that blocks planning and the triage note does not list; an owner decision the triage note lists is closed on its answer or its default and is never an open question.
+- **Open questions** lists what only a person can decide, with the options. An open question that blocks planning ends the step blocked. Under the conversation setting `never` no step ends blocked on one, except for a default that stops (the default of a conflict decision, which keeps what exists and ends the run blocked): each open question carries the default the step took, written `Until answered: <option>`, and the pull request lists it with that default. Under `blocking` and `always` a step ends blocked on a question that blocks planning and the triage note does not list; an owner decision the triage note lists is closed on its answer or its default and is never an open question.
 - **Reading list** has one item for each file the plan will need: an existing file in a code span, the line ranges or ids that matter in brackets, a colon and one line on why. A hand-off with none is a finding, except in a run that ends after discovery. The plan starts from this list and opens another file only for what the list does not answer.
 
 ## Code report (`<task>.report.md`)
 
 ```markdown
 # Code report: TASK-12
+
+## Rows
+
+| Row | Status | Note |
+|---|---|---|
+| AC 1 | done | `tests/test_session.py::test_idle_session_refused` |
 
 ## Verification
 
@@ -195,7 +208,7 @@ Two or three sentences.
 ```
 
 - A row's progress is marked in the plan, not here (`plan.rule.md`, Status and marks).
-- **Rows** comes first, and only in the quick lane, where there is no plan to mark: one line per acceptance criterion, with the id `AC <n>`.
+- **Rows** comes first, in every lane: one line per acceptance criterion, with the id `AC <n>`. Its Note is either a code span `path::name` of a test that starts at a public entry point (what a user or a caller runs, not a function handed an input the system derives itself), or one sentence of why no such test exists, with no such span. The gate reads the named test in the test files and the code it calls; what the Note says of how the test enters decides nothing.
 
   ```markdown
   ## Rows
@@ -205,7 +218,7 @@ Two or three sentences.
   | AC 1 | done | `tests/test_session.py::test_idle_session_refused` |
   ```
 
-  `Status` is `done` only when the change exists in the file the note's Change section names; otherwise `open`, with the reason.
+  `Status` is `done` only when the change exists in the file the note's Change section names (in the quick lane, where there is no plan to mark; in another lane the plan's marks say it); otherwise `open`, with the reason.
 - **Verification** reports each command of the plan as the step saw it. These are claims: the gate runs the commands itself.
 - **Deviations** lists every place where the code differs from the plan, with the reason, or `None`, and every row left unmarked with the reason. The code step edits the plan only to mark rows and set its status.
 

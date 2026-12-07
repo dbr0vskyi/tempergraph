@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-39.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `src/refusallog/access.py:6` `classify_refusal` puts a failed call into class `workspace_path` (path class `local`) as soon as its target is some text that is not the outside marker. Two exceptions exist: the search capability and list targets with wildcards. Web fetches, web searches, remote tools and helper calls have targets as well (an address, a query, a prompt, a summary), and all of them come out as paths within the workspace. The person is then advised to grant a folder for a call that had nothing to do with folders, the exact outcome criterion 2 is meant to prevent. The tests are limited to file tools."
+}

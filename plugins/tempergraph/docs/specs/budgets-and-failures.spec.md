@@ -14,6 +14,10 @@ Every way a run can repeat has a counter with a default, and the cause of a fail
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); snapshot and resume (RST-B26); tool grants (RST-B28)
 - `session-contract.spec.md`: a spent usage allowance (SSN-B11)
 
+## Does not own
+
+- The class of a check result that holds a command killed at its limit, and the counter and cap of the runs alone that a person's `retry` starts at its pause: `killed-commands.spec.md`
+
 ## Behaviours
 
 ### BUD-B1 Cause picks the counter

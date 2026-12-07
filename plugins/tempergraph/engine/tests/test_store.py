@@ -175,3 +175,18 @@ def test_sco_ac7_store_prune_removes_journals_past_90_days(repo: Path) -> None: 
     code, doc, _ = cli(repo, None, "store", "prune", "--json")
     assert code == 0 and str(old) in doc["journals_removed"]
     assert not old.exists() and not old.with_suffix(".offsets.json").exists() and new.exists()
+
+
+def test_los_ac7_logs_prints_the_process_log_and_prune_keeps_it(repo: Path) -> None:  # LOS-AC7 (LOS-B14, LOS-B21)
+    folder = finished_run(repo)
+    code, _, err = cli(repo, None, "logs", "demo/T-1", "--kind", "process")
+    assert code == 2 and "no process log" in err
+    (folder / "process.log").write_text("demo/T-1: finished\n  next: tempergraph wait demo/T-1\n")
+    code, text, _ = cli(repo, None, "logs", "demo/T-1", "--kind", "process")
+    assert code == 0 and "demo/T-1: finished" in str(text)
+    code, doc, _ = cli(repo, None, "logs", "demo/T-1", "--json")
+    assert {f["path"]: f["kind"] for f in doc["files"]}["process.log"] == "record"
+    plant_logs(folder)
+    age(folder, 400)
+    code, doc, _ = cli(repo, None, "store", "prune", "--older-than", "0", "--json")
+    assert code == 0 and (folder / "process.log").exists()

@@ -7,6 +7,7 @@ How much a run may ask the owner. The workflow has a conversation setting with t
 ## Depends on
 
 - `owner-questions.spec.md`: no question, no pause (OWQ-B2)
+- `architectural-behaviours.spec.md`: an owner decision whose default stops the run for a changed request (ABH-B12)
 
 ## Behaviours
 
@@ -50,7 +51,7 @@ WHEN the triage check reads the triage note of a run whose conversation value is
 
 ### CONV-B5 A step goes on with the default
 
-WHEN a step of a run whose conversation value is `never` meets an owner decision THE workflow SHALL have the step go on with the decision's default instead of ending blocked.
+WHEN a step of a run whose conversation value is `never` meets an owner decision THE workflow SHALL have the step go on with the decision's default instead of ending blocked, unless the default stops the run for a changed request ([ABH-B12](architectural-behaviours.spec.md)).
 
 - GIVEN `never` and an owner decision of the triage note whose default is exit code 2 WHEN discovery closes its gap THEN the spec it writes states the behaviour of exit code 2 and holds no open question for the decision, and discovery does not end blocked
 - GIVEN `never` and a question only the owner can answer that the triage note does not list WHEN discovery meets it THEN it goes on with the option that changes the least of what exists and records the question, the options and that option in the hand-off's open questions as the default in force (`Until answered: <option>`)
@@ -92,7 +93,7 @@ WHEN the last stage writes the pull request description of a run whose pause the
 - CONV-AC3 (CONV-B4): With `never`, `blocking` or `always`, the triage check fails `ts-tri-owner`, naming the gap or the section, for a gap row that is not sorted, a missing `Owner decisions` section, a gap row that says owner decision with no entry, and an entry for a gap row that says findable
 - CONV-AC4 (CONV-B4): With `never`, `blocking` or `always`, the triage check fails `ts-tri-owner`, naming the gap and the missing part, for an entry with no question, with one option or five, with no default, with a default that is not one of its options, or with no cost
 - CONV-AC5 (CONV-B4): The triage check passes under `never` and under `blocking` a note with two complete entries and a note whose `Owner decisions` says `None`, and passes the notes of the triage judge's met seeds, and a note with neither a sort nor an `Owner decisions` section, when no conversation value is given to the check
-- CONV-AC6 (CONV-B5): The discovery prompt names the run's conversation value and tells the session, only when it is `never`, to close each owner decision of the triage note on its default with no open question left in the spec, to take the option that changes the least for a question the note does not list and record it in the hand-off's open questions as `Until answered`, and never to end blocked on an owner decision; for `blocking` and `always` it tells the session to end blocked on a question that only a person can answer, that blocks planning and that the triage note does not list
+- CONV-AC6 (CONV-B5): The discovery prompt names the run's conversation value and tells the session, only when it is `never`, to close each owner decision of the triage note on its default with no open question left in the spec, to take the option that changes the least for a question the note does not list and record it in the hand-off's open questions as `Until answered`, and never to end blocked on an owner decision except to stop for a changed request as ABH-B12 states; for `blocking` and `always` it tells the session to end blocked on a question that only a person can answer, that blocks planning and that the triage note does not list
 - CONV-AC7 (CONV-B6): Under `never` a triage note with owner decisions goes on to discovery with no unit that asks a person a question, no gate of the workflow requires a sign-off, and the brief of each step judge after triage says that an open question the hand-off lists changes no grade
 - CONV-AC8 (CONV-B7): The description built from a triage note with two owner decisions and no pause lists both under `Assumptions to confirm` with question, default and cost; built from a note with 16 owner decisions it lists 16; built from a note whose `Owner decisions` says `None` it says the run took no default; built from a note with no such section it has no such heading; built from a note with three owner decisions of which the first was answered it lists the other two and not the first; an open question of the hand-off that carries a default is listed with it among the open questions
 - CONV-AC9 (CONV-B8): The description built from two answered owner decisions lists both under `Decided` with question and the words of the chosen option, before `Assumptions to confirm`, which says the run took no default; built from one answered and two defaulted decisions it lists the first under `Decided` and the other two under `Assumptions to confirm`; built from a run that did not pause, or with an answers file that cannot be read, it has no `Decided` heading and lists every owner decision under `Assumptions to confirm`

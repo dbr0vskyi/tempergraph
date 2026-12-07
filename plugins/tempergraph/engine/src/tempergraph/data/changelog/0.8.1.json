@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.8.1",
+  "entries": [
+    {
+      "id": "E0.8.1-1",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "every command and option of the CLI has a help text, and no help text names a spec id",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "help text only; no option, exit code or output of a verb changes"},
+      "proof": ["CLI-AC22"],
+      "note": "`tempergraph <verb> --help` now says what every verb, sub-verb, argument and option does, including the run options such as `--model`, `--run-cost-cap` and `--as-agent` that had none, and the help no longer carries spec ids such as `(CLI-B6)` (CLI-B31)."
+    }
+  ]
+}

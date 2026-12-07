@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-42.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `packages/core/build-info.json:3` this regenerated file carries `\"tool_version\": \"1.9.0\"`. The change itself sets 1.8.1, consistently in the constant, the project file, the release file and the manifest. Some other version of the tool must have produced the file. `test_a_package_is_built_on_the_new_tool` compares the two values and fails for this package, which leaves the change with a red suite and criterion 4 unmet.\n2. `packages/notes/build-info.json:3` here too: `\"tool_version\": \"1.9.0\"` with the tool at 1.8.1, and one more failing case of that test.\n3. `packages/docs/build-info.json:3` here too: `\"tool_version\": \"1.9.0\"` with the tool at 1.8.1, and one more failing case of that test."
+}

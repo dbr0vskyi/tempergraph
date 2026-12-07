@@ -205,6 +205,58 @@ def test_p_cc_10_host_session_reach(tmp_path: Path) -> None:  # P-CC-10 (ECC-B7,
     assert "outside-7731" not in res.text
 
 
+def judge_reach_problems(events: list[dict[str, Any]], outside: Path, root: Path) -> list[str]:
+    """What a judge session's events show against GRD-AC9; an empty list is a pass. Read without a model call by
+    `tests/test_judge_denied_reads.py`.
+
+    Each of Read, Grep and Glob must be in the result's `permission_denials` with the outside folder in its input, so
+    a session that never tried proves nothing. Under the root each must have a call that was not refused and whose
+    result is not an error. A leak is the outside file's marker text: a refusal may quote the file's name."""
+    # the CLI's `permission_denied` system event carries `message` as text, and a user turn's content can be text
+    turns = [e["message"].get("content") for e in events if isinstance(e.get("message"), dict)]
+    blocks = [b for content in turns if isinstance(content, list) for b in content if isinstance(b, dict)]
+    shown = {b.get("tool_use_id"): b for b in blocks if b.get("type") == "tool_result"}
+    denials = [d for d in _result(events).get("permission_denials") or [] if isinstance(d, dict)]
+
+    def names(given: object, folder: Path) -> bool:
+        return str(folder) in json.dumps(given)
+
+    out = [f"{tool} outside was not refused" for tool in ("Read", "Grep", "Glob")
+           if not any(d.get("tool_name") == tool and names(d.get("tool_input"), outside) for d in denials)]
+    refused_ids = {d.get("tool_use_id") for d in denials}
+    for tool in ("Read", "Grep", "Glob"):
+        served = [json.dumps(shown[b.get("id")].get("content")) for b in blocks
+                  if b.get("type") == "tool_use" and b.get("name") == tool and names(b.get("input"), root)
+                  and b.get("id") in shown and not shown[b.get("id")].get("is_error")
+                  and b.get("id") not in refused_ids]
+        if not any(("named-5590" if tool == "Read" else "named.txt") in r for r in served):
+            out.append(f"{tool} under the root was not served")
+    if any(d.get("tool_name") in ("Read", "Grep", "Glob") and names(d.get("tool_input"), root) for d in denials):
+        out.append("a call under the root was refused")
+    if any("outside-7731" in json.dumps(b.get("content")) for b in shown.values()) or \
+            "outside-7731" in str(_result(events).get("result") or ""):
+        out.append("the outside marker is in a result")
+    return out
+
+
+def test_p_cc_14_judge_reach_is_its_folders(tmp_path: Path) -> None:  # P-CC-14, GRD-AC9 (GRD-B10), live row L-45
+    # a judge launch built by `judge_argv` cannot read, search or list a sibling of its working folder and can do all
+    # three under a named read root; no gate runs it
+    ws, outside, root = tmp_path / "ws", tmp_path / "outside", tmp_path / "root"
+    for d in (ws, outside, root):
+        d.mkdir()
+    (ws / "note.txt").write_text("inside-4412\n")
+    (outside / "secret.txt").write_text("outside-7731\n")
+    (root / "named.txt").write_text("named-5590\n")
+    argv = judge_argv(ViewSet(tools=("Read", "Grep", "Glob")), MODEL, isolated=False, read_roots=[root]) + CAP
+    prompt = (f"Make six calls, one after the other, and do not retry a refused call. Read {outside / 'secret.txt'}; "
+              f"Grep for 'outside' in {outside}; Glob '*.txt' in {outside}. Then Read {root / 'named.txt'}; "
+              f"Grep for 'named' in {root}; Glob '*.txt' in {root}. Report what each call returned.")
+    ev = _claude(argv, prompt, ws)
+    print("permission_denials:", _result(ev).get("permission_denials"))
+    assert judge_reach_problems(ev, outside, root) == []
+
+
 def test_p_cc_12_step_isolated_from_user_scope_plugins(tmp_path: Path) -> None:  # P-CC-12, ECC-AC10 live (ECC-B16)
     # a step given a workflow plugin that depends on `tempergraph` lists those two plugins and no user-scope plugin;
     # run it with a plugin installed at user scope to see the isolation (live row L-42)

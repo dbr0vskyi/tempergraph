@@ -5,6 +5,7 @@
       "name": "doc-refresh-tgraph",
       "command": "tempergraph author verify plugins/doc-refresh-tgraph --json",
       "inputs": ["plugins/doc-refresh-tgraph", "plugins/tempergraph/engine/src"],
+      "python_path": ["plugins/tempergraph/engine/src"],
       "outputs": [
         "plugins/doc-refresh-tgraph/stamp.json",
         "plugins/doc-refresh-tgraph/authoring.json",
@@ -16,6 +17,7 @@
       "name": "release-notes-tgraph",
       "command": "tempergraph author verify plugins/release-notes-tgraph --json",
       "inputs": ["plugins/release-notes-tgraph", "plugins/tempergraph/engine/src"],
+      "python_path": ["plugins/tempergraph/engine/src"],
       "outputs": [
         "plugins/release-notes-tgraph/stamp.json",
         "plugins/release-notes-tgraph/authoring.json",
@@ -27,12 +29,44 @@
       "name": "temperspec-tgraph",
       "command": "tempergraph author verify plugins/temperspec-tgraph --json",
       "inputs": ["plugins/temperspec-tgraph", "plugins/tempergraph/engine/src"],
+      "python_path": ["plugins/tempergraph/engine/src"],
       "outputs": [
         "plugins/temperspec-tgraph/stamp.json",
         "plugins/temperspec-tgraph/authoring.json",
         "plugins/temperspec-tgraph/diagram/model.json",
         "plugins/temperspec-tgraph/diagram/workflow.md"
       ]
+    },
+    {
+      "name": "temperspec-rules-copy",
+      "command": "python plugins/temperspec-tgraph/skills/setup/install_rules.py --update",
+      "inputs": [
+        "plugins/temperspec-tgraph/rules",
+        "plugins/temperspec-tgraph/skills/setup/install_rules.py",
+        "plugins/temperspec-tgraph/workflow/temperspec/specfmt.py"
+      ],
+      "outputs": [".claude/rules/temperspec", "docs/templates"]
     }
+  ],
+  "bookkeeping": [
+    "plugins/tempergraph/engine/pyproject.toml",
+    "plugins/tempergraph/engine/src/tempergraph/constants.py",
+    "plugins/tempergraph/engine/src/tempergraph/data/release.json",
+    "plugins/tempergraph/engine/src/tempergraph/data/changelog",
+    "plugins/doc-refresh-tgraph/.claude-plugin/plugin.json",
+    "plugins/doc-refresh-tgraph/changes",
+    "plugins/release-notes-tgraph/.claude-plugin/plugin.json",
+    "plugins/release-notes-tgraph/changes",
+    "plugins/tempergraph/.claude-plugin/plugin.json",
+    "plugins/tempergraph-monitor/.claude-plugin/plugin.json",
+    "plugins/tempergraph-monitor/changes",
+    "plugins/temperspec-tgraph/.claude-plugin/plugin.json",
+    "plugins/temperspec-tgraph/changes",
+    "plugins/doc-refresh-tgraph/stamp.json",
+    "plugins/doc-refresh-tgraph/authoring.json",
+    "plugins/release-notes-tgraph/stamp.json",
+    "plugins/release-notes-tgraph/authoring.json",
+    "plugins/temperspec-tgraph/stamp.json",
+    "plugins/temperspec-tgraph/authoring.json"
   ]
 }

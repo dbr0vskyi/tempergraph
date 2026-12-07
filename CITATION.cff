@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use tempergraph in your work, please cite it as below."
+title: "tempergraph: tempered rails for AI workflows"
+type: software
+authors:
+  - family-names: Dubrovskyi
+    given-names: Yevhenii
+repository-code: "https://github.com/dbr0vskyi/tempergraph"
+url: "https://tempergraph.dev/"
+abstract: >-
+  An open-source, LangGraph-based engine and Claude Code plugin for AI workflows you can trust: state the good
+  outcome first, check every step with rules and an independent LLM judge, let the verdict route the run, and
+  temper the workflow over repeated runs with a self-improvement loop.
+keywords:
+  - ai-workflows
+  - workflow-engine
+  - langgraph
+  - llm-as-a-judge
+  - claude-code
+  - spec-driven-development
+license: Apache-2.0

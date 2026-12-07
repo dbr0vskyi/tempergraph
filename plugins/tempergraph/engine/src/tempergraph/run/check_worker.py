@@ -8,16 +8,21 @@ the limit (`check_timeout_s` plus WORKER_GRACE_S) ends the worker and its whole 
 
 from __future__ import annotations
 
+import contextlib
 import json
+import secrets
 import shutil
 import sys
 import tempfile
+import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import CheckFinding, CheckResult, EventSink, GateSpec
 from tempergraph.package import importer
 from tempergraph.run import checks as checkmod
+from tempergraph.run import command_turn
 
 WORKER_GRACE_S = 30
 _PRINT_LIMIT = 4_000
@@ -41,12 +46,21 @@ def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
             "visit_session": None if ctx.visit_session is None else [dict(c) for c in ctx.visit_session],  # VSR-B1
             "out_dir": str(ctx.out_dir) if ctx.out_dir else None,
             "reuse_store": str(ctx.reuse_store) if ctx.reuse_store else None,
+            "defer_share": ctx.defer_share,
+            "short_share": ctx.short_share,
+            "turn_wait_s": ctx.turn_wait_s,  # TRN-B6: the wait's bound, and where the turn lives (TRN-B1)
+            "turn_thread": ctx.turn_thread,
+            "turn_lock": str(ctx.turn_lock) if ctx.turn_lock else None,
+            "turn_home": str(ctx.turn_home) if ctx.turn_home else None,
+            "turn_token": ctx.turn_token or secrets.token_hex(8),  # the worker's own; the engine frees this one (TRN-B3)
             "base_dir": str(ctx.base_dir) if ctx.base_dir else None,
             "no_reuse_exit_codes": {k: list(v) for k, v in ctx.no_reuse_exit_codes.items()},
+            "summary_patterns": dict(ctx.summary_patterns),
             "changed_paths": list(ctx.changed_paths),
+            "alone": [r.to_json() for r in ctx.alone],  # KIL-B10: the runs alone the check answers from
             "git": None if g is None else {
-                "branch": g.branch, "base": g.base, "head": g.head, "base_head": g.base_head, "clean": g.clean,
-                "pushed": g.pushed, "changed_paths": list(g.changed_paths),
+                "branch": g.branch, "base": g.base, "head": g.head, "base_head": g.base_head, "own_base": g.own_base,
+                "clean": g.clean, "pushed": g.pushed, "changed_paths": list(g.changed_paths),
                 "commits_since_base": list(g.commits_since_base)},
         },
     }
@@ -68,11 +82,17 @@ def _context_from(doc: dict[str, Any]) -> checkmod.CheckContext:
         settings=c.get("settings") or {}, criteria=tuple(c.get("criteria") or ()), allow=tuple(c.get("allow") or ()),
         out_dir=Path(c["out_dir"]) if c.get("out_dir") else None,
         reuse_store=Path(c["reuse_store"]) if c.get("reuse_store") else None,
+        defer_share=float(c.get("defer_share") or 0.8), short_share=float(c.get("short_share") or 0.25),
+        turn_wait_s=float(c.get("turn_wait_s") or 3600.0), turn_thread=str(c.get("turn_thread") or ""),
+        turn_lock=Path(c["turn_lock"]) if c.get("turn_lock") else None,
+        turn_home=Path(c["turn_home"]) if c.get("turn_home") else None, turn_token=str(c.get("turn_token") or ""),
         base_dir=Path(c["base_dir"]) if c.get("base_dir") else None,
         no_reuse_exit_codes={k: tuple(v) for k, v in (c.get("no_reuse_exit_codes") or {}).items()},
+        summary_patterns={str(k): str(v) for k, v in (c.get("summary_patterns") or {}).items()},
+        alone=[checkmod.command_run_from(r) for r in c.get("alone") or [] if isinstance(r, dict)],
         git=None if g is None else checkmod.GitFacts(
             branch=g.get("branch", ""), base=g.get("base", ""), head=g.get("head", ""),
-            base_head=g.get("base_head", ""), clean=bool(g.get("clean", True)), pushed=bool(g.get("pushed")),
+            base_head=g.get("base_head", ""), own_base=g.get("own_base", ""), clean=bool(g.get("clean", True)), pushed=bool(g.get("pushed")),
             changed_paths=tuple(g.get("changed_paths") or ()),
             commits_since_base=tuple(g.get("commits_since_base") or ())))
 
@@ -102,7 +122,14 @@ def main() -> int:
 
         ref = CallableRef(module=doc["check"]["module"], qualname=doc["check"]["qualname"])
         gate = GateSpec(criteria=(Criterion(text="-"),), check=ref, check_timeout_s=int(doc["check_timeout_s"]))
-        res, notes = checkmod.run_check(gate, _context_from(doc))
+        ctx = _context_from(doc)
+
+        def say(rec: dict[str, Any]) -> None:  # TRN-B15: one line of the wait, before the final document
+            out.write(json.dumps({"turn_wait": rec}, default=str) + "\n")
+            out.flush()
+
+        ctx.turn_record = say
+        res, notes = checkmod.run_check(gate, ctx)
         payload = {"result": checkmod.to_json(res), "notes": notes}
     except Exception as exc:  # noqa: BLE001 - the worker itself failed; the engine reads it as environmental
         payload = {"worker_error": type(exc).__name__}
@@ -111,27 +138,38 @@ def main() -> int:
     return 0
 
 
-def run_in_worker(gate: GateSpec, ctx: checkmod.CheckContext, *, python: str | None = None
-                  ) -> tuple[CheckResult, list[str]]:
-    """Run the gate's check in a check worker; a worker past its limit is an environmental FAIL."""
+def run_in_worker(gate: GateSpec, ctx: checkmod.CheckContext, *, python: str | None = None,
+                  on_turn: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
+    """Run the gate's check in a check worker; a worker past its limit is an environmental FAIL. `on_turn` gets each
+    wait record of the worker as it comes (TRN-B15) and answers with the seq it was written under."""
     if gate.check is None:
         return CheckResult(result="PASS", evidence=""), []
+    extra: dict[str, Any] = {} if on_turn is None else {"on_turn": on_turn}
     return run_doc(context_doc(gate, ctx), ctx.workdir, gate.check_timeout_s, f"check-{ctx.unit}-{ctx.attempt}",
-                   python=python)
+                   python=python, **extra)
 
 
-def run_doc(doc: dict[str, Any], workdir: Path, timeout_s: int, key: str, *, python: str | None = None
-            ) -> tuple[CheckResult, list[str]]:
+def run_doc(doc: dict[str, Any], workdir: Path, timeout_s: int, key: str, *, python: str | None = None,
+            on_turn: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
     """One worker run of a context document; the check preview sends a stored one (CHK-B17)."""
     base_dir = tempfile.mkdtemp(prefix="tempergraph-base-")  # CHK-B21: outside the workspace, removed below
     try:
-        return _run_doc(doc, base_dir, workdir, timeout_s, key, python)
+        return _run_doc(doc, base_dir, workdir, timeout_s, key, python, on_turn)
     finally:
         shutil.rmtree(base_dir, ignore_errors=True)  # a worker ended at its limit leaves no checkout
+        _release_turn(doc)  # TRN-B3: the turn is free when the worker returned or was ended
 
 
-def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, key: str, python: str | None
-             ) -> tuple[CheckResult, list[str]]:
+def _release_turn(doc: dict[str, Any]) -> None:
+    """Give up the turn this worker may still hold, by the token the engine gave it; any other token, such as one
+    another item of the same thread took, is left as it is."""
+    c = doc.get("context") or {}
+    if c.get("turn_home") and c.get("turn_token"):
+        command_turn.release(Path(c["turn_home"]), str(c["turn_token"]))
+
+
+def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, key: str, python: str | None,
+             on_turn: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
     from tempergraph.executors.launcher import LaunchSpec, launch
 
     doc = {**doc, "context": {**doc["context"], "base_dir": base_dir}}
@@ -140,12 +178,43 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
                       workdir=workdir, timeout_s=timeout_s + WORKER_GRACE_S,
                       session_key=key, prompt_window_s=float(timeout_s))
     got: list[bytes] = []
+    waited = [0.0, 0.0]  # seconds of the waits that ended, and the instant the open wait began (0: none)
+    seq = [0]  # the seq of the open wait's `waiting` record
+    begun: list[dict[str, Any]] = []  # the open wait's `waiting` record
 
     def keep(line: bytes) -> list[Any]:
+        if line.startswith(b'{"turn_wait"'):
+            try:
+                rec = dict(json.loads(line)["turn_wait"])
+            except (ValueError, KeyError, TypeError):
+                return []
+            if rec.get("state") == "waiting":
+                waited[1] = time.monotonic()
+                begun.clear()
+                begun.append(rec)
+            else:
+                waited[0] += float(rec.get("waited_s") or 0.0)
+                waited[1] = 0.0
+                rec["waiting_seq"] = seq[0]
+            if on_turn is not None:
+                with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
+                    n = on_turn(rec)
+                    if rec.get("state") == "waiting":
+                        seq[0] = n
+            return []
         got.append(line)
         return []
 
-    raw = launch(spec, keep, EventSink())
+    def extra() -> float:  # TRN-B5: a wait is left out of the worker's wall-clock limit, the open one included
+        return waited[0] + (time.monotonic() - waited[1] if waited[1] else 0.0)
+
+    try:
+        raw = launch(spec, keep, EventSink()) if on_turn is None else launch(spec, keep, EventSink(), extra_s=extra)
+    finally:
+        if on_turn is not None and waited[1] and begun:  # TRN-B24, TRN-B15: a wait cut short by the worker's end is closed here
+            with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
+                on_turn({**begun[0], "state": "spent", "waited_s": time.monotonic() - waited[1],
+                         "waiting_seq": seq[0]})
     if raw.stop_reason is not None or raw.killed:
         return CheckResult(result="FAIL", evidence=f"check worker ended at its limit of {timeout_s} s",
                            environmental=True), ["check_worker_limit"]

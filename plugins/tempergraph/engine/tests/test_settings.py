@@ -548,3 +548,59 @@ def test_rst_ac2_a_contests_base_step_takes_the_unit_and_steps_keys() -> None:  
     assert unit.step is not None and unit.step.model == "small" and unit.step.timeout_s == 900
     assert unit.gate.retry_budget == 1 and unit.contest is not None and unit.contest.concurrency == 3
     assert "model" in (unit.extra.get("operator_set") or ())  # an operator's model is no slot's to override
+
+
+def test_kil_ac9_command_killed_retries_defaults_to_two() -> None:  # KIL-AC9 (KIL-B13)
+    res, findings = go(spec())
+    assert findings == [] and res.values["run.command_killed_retries"] == 2
+
+
+def test_kil_ac9_command_killed_retries_is_capped_at_ten() -> None:  # KIL-AC9 (KIL-B13)
+    _, findings = go(spec(), {"run.command_killed_retries": 11})
+    assert [f.code for f in findings] == ["setting_value"], findings
+    res, findings = go(spec(), {"run.command_killed_retries": 10})
+    assert findings == [] and res.values["run.command_killed_retries"] == 10
+
+
+def test_ltg_ac4_self_check_defer_share_defaults_to_eight_tenths_and_shows_no_row() -> None:  # LTG-AC4, AC 3
+    res, findings = go(spec())
+    assert findings == [] and res.values["run.self_check_defer_share"] == 0.8
+    assert not any(r["key"] == "run.self_check_defer_share" for r in rows_json(res))
+
+
+def test_ltg_ac4_self_check_defer_share_from_a_file_shows_its_layer() -> None:  # LTG-AC4, AC 3
+    files = ConfigFiles(user={"schema_version": 1, "defaults": {"run.self_check_defer_share": 0.5}},
+                        user_path=Path("/u/settings.json"))
+    res, findings = go(spec(), files=files)
+    assert findings == [] and res.values["run.self_check_defer_share"] == 0.5
+    assert row(res, "run.self_check_defer_share")["layer"] == "user:defaults"
+
+
+def test_ltg_ac4_self_check_defer_share_is_above_zero_and_at_most_one() -> None:  # LTG-AC4, AC 3
+    for bad in (0, 1.5):
+        _, findings = go(spec(), {"run.self_check_defer_share": bad})
+        assert [f.code for f in findings] == ["setting_value"], findings
+    res, findings = go(spec(), {"run.self_check_defer_share": 1})
+    assert findings == [] and res.values["run.self_check_defer_share"] == 1
+
+
+def test_trn_ac4_command_turn_short_share_defaults_to_a_quarter_and_shows_no_row() -> None:  # TRN-AC4 (TRN-B26)
+    res, findings = go(spec())
+    assert findings == [] and res.values["run.command_turn_short_share"] == 0.25
+    assert not any(r["key"] == "run.command_turn_short_share" for r in rows_json(res))
+
+
+def test_trn_ac4_command_turn_short_share_from_a_file_shows_its_layer() -> None:  # TRN-AC4 (TRN-B26)
+    files = ConfigFiles(user={"schema_version": 1, "defaults": {"run.command_turn_short_share": 0.5}},
+                        user_path=Path("/u/settings.json"))
+    res, findings = go(spec(), files=files)
+    assert findings == [] and res.values["run.command_turn_short_share"] == 0.5
+    assert row(res, "run.command_turn_short_share")["layer"] == "user:defaults"
+
+
+def test_trn_ac4_command_turn_short_share_is_above_zero_and_at_most_one() -> None:  # TRN-AC4 (TRN-B26)
+    for bad in (0, 1.5):
+        _, findings = go(spec(), {"run.command_turn_short_share": bad})
+        assert [f.code for f in findings] == ["setting_value"], findings
+    res, findings = go(spec(), {"run.command_turn_short_share": 1})
+    assert findings == [] and res.values["run.command_turn_short_share"] == 1

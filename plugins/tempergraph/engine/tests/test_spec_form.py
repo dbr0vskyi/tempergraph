@@ -80,11 +80,33 @@ def test_every_spec_follows_the_spec_rule() -> None:
     assert bad == {}, bad
 
 
+def _index() -> str:
+    """The index of the component specs: `specs/README.md`, which the overview's Purpose links."""
+    overview = (DOCS / "specs" / "overview.spec.md").read_text().split("## Behaviours", 1)[0]
+    assert "(README.md)" in overview, "the overview's Purpose does not link the index"
+    return (DOCS / "specs" / "README.md").read_text()
+
+
 def test_the_overview_names_every_spec() -> None:
-    overview = (DOCS / "specs" / "overview.spec.md").read_text()
-    purpose = overview.split("## Behaviours", 1)[0]
-    missing = [p.name for p in SPECS if p.name != "overview.spec.md" and f"({p.name})" not in purpose]
-    assert missing == [], missing
+    """OVR-AC2: every spec is named in the index the overview's Purpose links, once, by its path."""
+    index = _index()
+    wrong = {p.name: index.count(f"({p.name})") for p in SPECS
+             if p.name != "overview.spec.md" and index.count(f"({p.name})") != 1}
+    assert wrong == {}, wrong
+
+
+def test_ac13_the_new_specs_are_named_and_the_budget_holds() -> None:
+    """AC 13: the two new specs exist, the overview names them, none names a workflow, the check spec fits its budget."""
+    names = ("command-run-environment.spec.md", "engine-identity.spec.md")
+    overview = _index()
+    for name in names:
+        path = DOCS / "specs" / name
+        assert path.is_file(), name
+        assert f"({name})" in overview, name
+        text = path.read_text().lower()
+        for workflow in ("temperspec", "release-notes", "doc-refresh"):
+            assert workflow not in text, (name, workflow)
+    assert (DOCS / "specs" / "check-contract-and-command-runs.spec.md").stat().st_size <= 30720
 
 
 def _scanned() -> list[Path]:

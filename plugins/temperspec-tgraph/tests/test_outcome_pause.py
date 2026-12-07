@@ -271,6 +271,32 @@ def test_a_failing_trace_alone_is_not_marked(tmp_path: Path) -> None:  # OGT-AC2
 # -- the criteria file says the same as the specs (OGT-AC23, AC 7, AC 8) -------------------------------------
 
 
+def test_outcome_json_states_ts_traced_and_the_own_base() -> None:  # AC 12, SBS-B5, SBS-B6, SBS-B7
+    doc = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    rows = {c["id"]: c for c in doc["final"]}
+    overview = (ROOT / "docs" / "specs" / "overview.spec.md").read_text(encoding="utf-8")
+    assert f"- [ ] ts-traced {rows['ts-traced']['text']}" in overview
+    assert "existing gap" in rows["ts-traced"]["text"]
+    gates = {c["id"]: c for gate in doc.values() if isinstance(gate, (dict, list)) for c in _criteria(gate)}
+    for cid in ("ts-traced", "ts-collateral", "ts-code-lane", "ts-code-changed", "ts-phs-changed"):
+        assert "own base" in gates[cid]["check_method"], cid
+    assert any("own base" in e.get("note", "") for e in doc["revisions"])  # the revision that made the change, not the newest
+    assert any("own base" in a for a in doc["assumptions"])
+
+
+def _criteria(node: object) -> list[dict]:
+    found: list[dict] = []
+    if isinstance(node, dict):
+        if "id" in node and "check_method" in node:
+            found.append(node)
+        for value in node.values():
+            found.extend(_criteria(value))
+    elif isinstance(node, list):
+        for value in node:
+            found.extend(_criteria(value))
+    return found
+
+
 def test_outcome_json_words_the_pause_and_carries_revision_29() -> None:  # OGT-AC23, AC 7, AC 8
     doc = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
     rows = {c["id"]: c for c in doc["final"]}

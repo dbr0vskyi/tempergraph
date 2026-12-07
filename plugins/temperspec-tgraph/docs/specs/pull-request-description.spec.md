@@ -4,8 +4,14 @@
 
 What the draft pull request's description holds and how it reaches the pull request. The last stage writes it with no model, from the run's own files, so that the owner reads the task's criteria, the behaviours that changed, the choices the run made and the findings that block nothing, and not the notes that steps handed to each other. This spec does not own the push of the branch, nor the outcome of the last stage except where it concerns the description. The owner who reads a run's pull request depends on it. Part of the [overview](overview.spec.md).
 
+## Depends on
+
+- `delivery-level.spec.md`: the level at which the last stage opens a pull request (DLV-B2)
+- `side-by-side-runs.spec.md`: the existing gaps the outcome check reports (SBS-B7)
+
 ## Does not own
 
+- How far the last stage takes a run's work at each delivery level: `delivery-level.spec.md`
 - The sections `Decided` and `Assumptions to confirm` (CONV-B7, CONV-B8): `conversation.spec.md`
 - When the review runs and what a blocking finding does: `independent-review.spec.md`
 - The findings the description lists, as the reader writes them: `review-findings.spec.md`
@@ -51,7 +57,7 @@ WHEN the last stage writes the description THE last stage SHALL write it where n
 
 ### PRD-B6 A description that cannot be written never fails the last stage
 
-WHEN the description cannot be written THE last stage SHALL still push the branch and open or reuse the draft pull request, with no description.
+WHEN the description cannot be written at level `pull_request` ([DLV-B2](delivery-level.spec.md)) THE last stage SHALL still push the branch and open or reuse the draft pull request, with no description.
 
 - GIVEN a workspace in which the description cannot be written WHEN the last stage runs on a branch with no open pull request THEN the draft pull request is opened with no description
 
@@ -63,10 +69,11 @@ WHEN the last stage opens a draft pull request THE last stage SHALL give it the 
 
 ### PRD-B8 An open pull request gets the new description
 
-WHEN the branch already has an open pull request THE last stage SHALL replace that pull request's description with the new one.
+WHEN the last stage runs at level `pull_request` and the branch already has an open pull request THE last stage SHALL replace that pull request's description with the new one.
 
 - GIVEN a pushed branch whose pull request is open WHEN the last stage runs THEN no second pull request is opened and the open one carries the new description
 - GIVEN a host that refuses the replacement WHEN the last stage runs THEN its result says that the description was not updated
+- GIVEN a branch whose pull request is open WHEN the last stage runs at level `push` THEN the open pull request's description is not replaced
 
 ### PRD-B9 The findings that block nothing are listed
 
@@ -76,6 +83,14 @@ WHEN the findings document lists a finding marked not blocking, in either of its
 - GIVEN a findings document whose `Findings` section says `None` WHEN the description is written THEN it has no such heading
 - GIVEN a run with no findings document WHEN the description is written THEN it has no such heading
 
+### PRD-B10 The existing gaps are listed on one line
+
+WHEN the last result of the outcome check reported a criterion as an existing gap ([SBS-B7](side-by-side-runs.spec.md)) THE last stage SHALL write one line that starts `Existing gaps:` and lists the id of each such criterion once.
+
+- GIVEN a last result that reported existing gaps for more than one criterion WHEN the description is written THEN one line starts `Existing gaps:` and names the id of each of them
+- GIVEN a criterion that an earlier result and the last result both reported as an existing gap WHEN the description is written THEN its id is on the line once
+- GIVEN a last result that reported no existing gap WHEN the description is written THEN the description has no such line
+
 ## Acceptance criteria
 
 - PRD-AC1 (PRD-B1): The description built from a triage note with one criterion lists it under `Acceptance criteria of the task`, and from a note whose section holds 15 lines lists the first 14
@@ -83,7 +98,8 @@ WHEN the findings document lists a finding marked not blocking, in either of its
 - PRD-AC3 (PRD-B3): The description built from a hand-off with one decision and `None` for open questions has `Decisions taken` and no `Open questions` heading, and one built from a code report with one deviation lists it under `Deviations from the plan`, while a code report whose deviations say `None` gives no such heading
 - PRD-AC4 (PRD-B4): The description names the triage note, the hand-off, the plan and the code report the run wrote by their paths in a line that says they are not needed for review, and names no document the run did not write
 - PRD-AC5 (PRD-B5): After the last stage the workspace's status lists no description file and no commit of the branch holds one
-- PRD-AC6 (PRD-B6): The last stage of a run whose description cannot be written ends with the draft pull request opened by a command that carries no description
+- PRD-AC6 (PRD-B6): The last stage of a run at level `pull_request` whose description cannot be written ends with the draft pull request opened by a command that carries no description
 - PRD-AC7 (PRD-B7): The draft pull request that the last stage opens is given the description the last stage wrote
-- PRD-AC8 (PRD-B8): For a branch whose pull request is open, the last stage opens no second pull request and replaces the description of the open one, and its result says that the description was not updated when the replacement is refused
+- PRD-AC8 (PRD-B8): For a run at level `pull_request` and a branch whose pull request is open, the last stage opens no second pull request and replaces the description of the open one, and its result says that the description was not updated when the replacement is refused; at level `push` it replaces no description
 - PRD-AC9 (PRD-B9): The description built from a findings document with findings 1, blocking, and 2 and 3, not blocking, lists findings 2 and 3 with their files, lines and texts after `Read these` and not finding 1, and has no such heading for a document that says `None` and for a run with no document
+- PRD-AC10 (PRD-B10): The description built from a run whose last outcome check reported existing gaps for more than one criterion has one line that starts `Existing gaps:` and names the id of each of them, each once also when an earlier result reported one of them, and the description of a run whose last result reported none has no such line

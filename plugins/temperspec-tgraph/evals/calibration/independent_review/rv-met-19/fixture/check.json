@@ -1,0 +1,24 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-53.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "message": "no finding blocks"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "4 checked"
+}

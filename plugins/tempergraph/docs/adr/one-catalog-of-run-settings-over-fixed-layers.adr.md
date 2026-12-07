@@ -1,5 +1,7 @@
 # One catalog of run settings, resolved over fixed layers from flags to engine defaults
 
+Replaced by [`a-package-declaration-ranks-below-every-operator-layer`](a-package-declaration-ranks-below-every-operator-layer.adr.md), which restates this record's decision on the catalog, the layers, their order and the record of the values in force unchanged, and adds one rank, `package`, below the user file's defaults. This record stays as it was accepted and holds the options and the reasons.
+
 | | |
 |---|---|
 | Status | proposed |

@@ -2,7 +2,25 @@
 
 ## Purpose
 
-Every value that decides how much a run may spend, how long it may take, how often it may repeat, which executor and model do the work, and which workflow-declared switch is taken is a run setting: a key in one engine catalog, set at a scope (the run, all steps, all judges, one unit, one judge, one council member, chair or contest slot, one script) on one of fixed layers, from a flag to a machine default. The engine resolves every key alike, validates every override before spend, snapshots the result on the thread, reapplies it on resume, and records each value with its source ([ADR `one-catalog-of-run-settings-over-fixed-layers`](../adr/one-catalog-of-run-settings-over-fixed-layers.adr.md), [ADR `threads-snapshot-settings-and-reapply-them-on-resume`](../adr/threads-snapshot-settings-and-reapply-them-on-resume.adr.md), [research `config-overrides-and-reruns-gaps`](../research/config-overrides-and-reruns-gaps.rsrch.md)). What verifies the work is not a setting: criteria, checks, the presence of a judge, the judge's independence, flow targets, back targets and prompts cannot be overridden ([ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md)). Declared tools are the one part of a step a person may widen for a run, by a recorded tool grant, instead of editing the package ([ADR `a-person-may-grant-a-step-tools-for-a-run`](../adr/a-person-may-grant-a-step-tools-for-a-run.adr.md)). The model and timeout orders of [CON](contracts.spec.md) and [BUD](budgets-and-failures.spec.md) are instances of this spec's order. Operators, the CLI ([ROP](run-options.spec.md)), reruns ([RRN](reruns-and-feedback.spec.md)), orchestration, schedules and the improvement loop depend on it; design notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+Every value that decides how much a run may spend, how long it may take, how often it may repeat, which executor and model do the work, and which workflow-declared switch is taken is a run setting: a key in one engine catalog, set at a scope (the run, all steps, all judges, one unit, one judge, one council member, chair or contest slot, one script) on one of fixed layers, from a flag to a machine default. The engine resolves every key alike, validates every override before spend, snapshots the result on the thread, reapplies it on resume, and records each value with its source ([ADR `one-catalog-of-run-settings-over-fixed-layers`](../adr/one-catalog-of-run-settings-over-fixed-layers.adr.md), [ADR `threads-snapshot-settings-and-reapply-them-on-resume`](../adr/threads-snapshot-settings-and-reapply-them-on-resume.adr.md), [research `config-overrides-and-reruns-gaps`](../research/config-overrides-and-reruns-gaps.rsrch.md)). What verifies the work is not a setting: criteria, checks, the presence of a judge, the judge's independence, flow targets, back targets and prompts cannot be overridden ([ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md)). Declared tools are the one part of a step a person may widen for a run, by a recorded tool grant, instead of editing the package ([ADR `a-person-may-grant-a-step-tools-for-a-run`](../adr/a-person-may-grant-a-step-tools-for-a-run.adr.md)). The model and timeout orders of [CON](contracts.spec.md) and [BUD](budgets-and-failures.spec.md) are instances of this spec's order. Operators, the CLI ([ROP](run-options.spec.md)), reruns ([RRN](reruns-and-feedback.spec.md)), orchestration, schedules and the improvement loop depend on it; design notes: [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+
+## Depends on
+
+- `contest-unit.spec.md`: slots (CTS)
+- `council-unit.spec.md`: members and chair (CNL)
+- `executor-interface.spec.md`: no environment layer (EXI)
+- `gate-and-human.spec.md`: a refused tool's class (HUM-B24, HUM-B25)
+- `map-unit.spec.md`: items (MAP)
+- `measured-switches.spec.md`: arms (SWM)
+- `run-options.spec.md`: flag-only options (ROP)
+- `schedules.spec.md`: schedule options (SCH)
+- `script-units-and-hybrid-steps.spec.md`: hybrid scripts (SCR)
+
+## Does not own
+
+- The run key `loop_dry_run`, its values and its default: `loop-filing-state.spec.md`
+- The run key `loop_issue_cap`, its range and its default: `loop-issue-cap.spec.md`
+- A refused tool's class and fields in a pause: `gate-and-human.spec.md`
 
 ## Behaviours
 
@@ -14,7 +32,7 @@ WHEN `run --check`, `run`, `resume`, `rerun`, `config show`, `orchestrate valida
 
 ### RST-B17 Keys and scopes
 
-WHEN a key `<scope>.<name>` is read THE engine SHALL take the scope as `run` (the run as a whole), `steps` (every step-side session: steps, council members and chair, contest slots), `judges` (every judge session, the audit judge's binding only through `run.audit_executor`), `<unit>` (one unit of any kind, `<unit>/<child unit>` inside a sub-workflow, one `/` per level), `judge:<unit>`, `<unit>.member:<name>`, `<unit>.chair` or `<unit>.slot:<name>` ([CNL](council-unit.spec.md), [CTS](contest-unit.spec.md)), `<unit>.before:<n>` or `<unit>.after:<n>` (a hybrid step's n-th script from 1, [SCR](script-units-and-hybrid-steps.spec.md)), or `settings` (`settings.<name>`), a map item sharing its unit's settings with a per-item model staying the item function ([MAP](map-unit.spec.md)); and keep as flags only, never settings, `--alias`, `--label`, `--parent`, `--as-agent`, `--pause-before` and `--dry-run` ([ROP](run-options.spec.md)), the legacy flags being spellings of `--set`.
+WHEN a key `<scope>.<name>` is read THE engine SHALL take the scope as `run` (the run as a whole), `steps` (every step-side session: steps, council members and chair, contest slots), `judges` (every judge session, the audit judge's binding only through `run.audit_executor`), `<unit>` (one unit of any kind, `<unit>/<child unit>` inside a sub-workflow, one `/` per level), `judge:<unit>`, `<unit>.member:<name>`, `<unit>.chair` or `<unit>.slot:<name>` ([CNL](council-unit.spec.md), [CTS](contest-unit.spec.md)), `<unit>.before:<n>` or `<unit>.after:<n>` (a hybrid step's n-th script from 1, [SCR](script-units-and-hybrid-steps.spec.md)), or `settings` (`settings.<name>`), a map item sharing its unit's settings with a per-item model staying the item function ([MAP](map-unit.spec.md)); and keep as flags only, never settings, `--alias`, `--label`, `--parent`, `--as-agent` and `--pause-before` ([ROP](run-options.spec.md)), the legacy flags being spellings of `--set`.
 
 - GIVEN `--set plan.member:a.model=large` where `plan` is not a council WHEN validated THEN it is refused `setting_not_for_kind`
 
@@ -44,7 +62,7 @@ WHEN worktree settings are resolved THE catalog SHALL hold at scope `run` `workt
 
 ### RST-B22 Layers
 
-WHEN a key is resolved THE engine SHALL resolve layer-major, the highest layer that sets the key at any scope matching the session winning and the narrowest matching scope winning inside it, over the ranks `flag` (`--set <key>=<value>` and the named flags on `run`, `resume` or `rerun`, an orchestration node's `options`, a batch's shared options and a schedule's `options` arriving here recorded with `via` `cli`, `orchestration`, `batch`, `schedule` ([SCH](schedules.spec.md)) or `rerun`), `profile` (`--profile <name>`, repeatable, a later profile winning per key), `project:overrides` and `user:overrides` (the state root's and home folder's `settings.json` `overrides` entries matching the workflow), `arm:<switch>.<arm>` (an arm's `model`, `timeout_s`, `idle_s` and `effort` for the units it names while in force, [SWM](measured-switches.spec.md)), `workflow:unit` (the unit's own field), `workflow:default` (`default_executor`, `model_profile`, `run_cost_cap_usd`, `workspace`, `worktree.base`, `worktree.cleanup`, a declared setting's default), `project:defaults`, `user:defaults` and `engine`; and SHALL never read an environment variable as a layer ([EXI-B16](executor-interface.spec.md)).
+WHEN a key is resolved THE engine SHALL resolve layer-major, the highest layer that sets the key at any scope matching the session winning and the narrowest matching scope winning inside it, over the ranks `flag` (`--set <key>=<value>` and the named flags on `run`, `resume` or `rerun`, an orchestration node's `options`, a batch's shared options and a schedule's `options` arriving here recorded with `via` `cli`, `orchestration`, `batch`, `schedule` ([SCH](schedules.spec.md)) or `rerun`), `profile` (`--profile <name>`, repeatable, a later profile winning per key), `project:overrides` and `user:overrides` (the state root's and home folder's `settings.json` `overrides` entries matching the workflow), `arm:<switch>.<arm>` (an arm's `model`, `timeout_s`, `idle_s` and `effort` for the units it names while in force, [SWM](measured-switches.spec.md)), `workflow:unit` (the unit's own field), `workflow:default` (`default_executor`, `model_profile`, `run_cost_cap_usd`, `workspace`, `worktree.base`, `worktree.cleanup`, a declared setting's default), `project:defaults`, `user:defaults`, `package` (its package's manifest) and `engine`; and SHALL never read an environment variable as a layer ([EXI-B16](executor-interface.spec.md)).
 
 - GIVEN `steps.model=medium` in the user file and `--set steps.model=large` WHEN resolved THEN `large` wins from `flag`
 
@@ -143,9 +161,9 @@ WHEN `tools.add` (steps, unit, slot, chair: `ToolCapability` values of [CON-B11]
 
 ### RST-B29 Escalation for tool access
 
-WHEN an attempt failed or ended blocked and its session recorded a `denied` event or a declared tool missing from its start tool list THE gate SHALL escalate with cause `tool_access`, spending no retry ([BUD](budgets-and-failures.spec.md)), and the pause payload ([HUM-B7](gate-and-human.spec.md)) SHALL list each refused or missing name with its refusal class ([TSA-B7](tool-surface-audit.spec.md)) and its fix: for `undeclared_tool` or a missing MCP tool or skill `resume … --decision retry --grant <unit>=<capability>`, the host step first for a server not configured or a plugin not installed; for `needed_command` `resume … --decision retry --allow-command <unit>=<prefix>`; for `shell_for_read` and `dir_change_then_command` no grant, `retry` with feedback naming the permitted form; for `outside_workspace` no grant, `retry` with feedback or `stop`; for `missing_at_start` the host step then `retry`; release 1 classifying by tool name only, a refused shell call being `unclassified`.
+WHEN an attempt failed or ended blocked and its session recorded a `denied` event or a declared tool missing from its start tool list THE gate SHALL escalate with cause `tool_access`, spending no retry, and the pause payload SHALL list each refused or missing name with its class and its fix ([HUM-B24, HUM-B25](gate-and-human.spec.md)): for `undeclared_tool` or a missing MCP tool or skill `resume … --decision retry --grant <unit>=<capability>`, the host step first for a server not configured or a plugin not installed; for a `command` whose `prefix` is `undeclared` `resume … --decision retry --allow-command <unit>=<prefix>`; for `missing_at_start` the host step then `retry`; for every other class no grant, `retry` with feedback naming the permitted way, or `stop`.
 
-- GIVEN a `needed_command` refusal WHEN the pause is shown THEN it offers `--allow-command <unit>=<prefix>`
+- GIVEN a refused shell call whose command line starts with no declared prefix WHEN the pause is shown THEN its entry has class `command` and `prefix` `undeclared` and offers `--allow-command <unit>=<prefix>`
 
 ### RST-B13 Resume a run blocked on a tool
 
@@ -215,9 +233,9 @@ WHEN an override names a unit that does not exist or a scope its unit lacks THE 
 - RST-AC5 (RST-B26, RST-B27): A thread started, paused, its files edited, and resumed without `--reload-settings` resolves the same `settings_digest`; with it, the digest and `changed_keys` reflect the edit
 - RST-AC6 (RST-B26, RST-B4): Every counter rule of RST-B26 is tested on resume
 - RST-AC7 (RST-B25, RST-B7, RST-B8): No `text` setting value appears in argv, a ledger row, a stats row or a finding (canary test, [SEC-B2](security.spec.md))
-- RST-AC8 (RST-B28, RST-B29, RST-B13, RST-B14, RST-B30, RST-B15, RST-B12): Every scenario of RST-B13 holds, and a property test finds no grant that gives a judge, member or chair a non-read-only tool
+- RST-AC8 (RST-B28, RST-B29, RST-B13, RST-B14, RST-B30, RST-B15, RST-B12): Every scenario of RST-B13 holds, a refused shell call that no declared prefix starts is offered `--allow-command`, and a property test finds no grant that gives a judge, member or chair a non-read-only tool
 
 ## Open questions
 
-- Should a team be able to commit a shared settings file in the repository (a third file layer), with cost caps limited to lowering? Until answered: no. Owner: owner.
-- Should an organisation be able to impose a managed layer above `flag` (hard ceilings), as Claude Code's managed settings do? Until answered: no. Owner: owner.
+- May a team commit a shared settings file in the repository (a third file layer), with cost caps limited to lowering? Until answered: no. Owner: owner.
+- May an organisation impose a managed layer above `flag` (hard ceilings), as Claude Code's managed settings do? Until answered: no. Owner: owner.

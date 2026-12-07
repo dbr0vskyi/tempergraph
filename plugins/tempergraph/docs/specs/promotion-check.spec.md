@@ -70,6 +70,7 @@ WHEN a run starts THE engine SHALL give it stage `pipeline` when the caller is `
 WHEN the window is read THE engine SHALL take the last `--window` finished runs (default 20 for `pipeline`, 10 for `local-stable`, never fewer than P1's count) whose `run_started` `content_version` (the workflow version with its content digest, [VER-B14](version-metadata.spec.md)) is the package's current one, or for a workflow that is not a package its declared version; leave out runs with origin `trial`, `scenario` or `evals`, dry runs, reruns of a trial and runs that did not reach a final exit; and restart the window after a gate escape for a stage whose escape bar is 0 ([ADR `graduate-a-workflow-from-local-to-pipeline-by-measured-criteria`](../adr/graduate-a-workflow-from-local-to-pipeline-by-measured-criteria.adr.md)).
 
 - GIVEN a change inside the content digest WHEN the window is read THEN it is empty and every criterion is `unmeasured`
+- GIVEN a run whose workflow declares `loop_dry_run` `true` WHEN the window is read THEN the run is left out, as a run started with `--dry-run` is
 
 ### PRO-B9 Criteria
 
@@ -89,6 +90,14 @@ WHEN a pipeline run pauses THE engine SHALL exit 3, ending the job, the question
 
 - GIVEN a pipeline run that pauses WHEN it exits THEN the exit is 3 and `attention` lists the pause
 
+### PRO-B12 Real runs
+
+WHEN the engine counts a workflow's real runs THE engine SHALL count a run only when the last `run_exit` record of its log holds a final exit code ([SIL-B9](self-improvement.spec.md)), none of its segments started with origin `trial`, `scenario`, `evals` or `subworkflow:<parent>` or as a dry run, and it is not a rerun of a trial run.
+
+- GIVEN a run whose last `run_exit` record holds exit 3 WHEN real runs are counted THEN it is not counted
+- GIVEN a run whose last `run_exit` record holds exit 4 and whose segments started with origin `cli` WHEN real runs are counted THEN it is counted
+- GIVEN a run that ended with exit 0 whose second segment is a dry run WHEN real runs are counted THEN it is not counted
+
 ## Acceptance criteria
 
 - PRO-AC1 (PRO-B1, PRO-B2, PRO-B3, PRO-B4, PRO-B5, PRO-B7, PRO-B8): PRO-B1 to PRO-B5 hold offline on fixture ledgers, run logs, score files and labels
@@ -97,6 +106,8 @@ WHEN a pipeline run pauses THE engine SHALL exit 3, ending the job, the question
 - PRO-AC4 (PRO-B10): A change to any file inside the content digest voids every stamp of the package
 - PRO-AC5 (PRO-B11): Live: one pipeline run on `claude` with an API key reaches the outcome gate on a scratch repository, and its pause exits 3 (probe P-PRO-1)
 - PRO-AC6 (PRO-B6): `--to pipeline` and a `pipeline` caller's stamp are refused with `not_in_release` while the `pipeline` stage is not built
+- PRO-AC7 (PRO-B8): A fixture run whose workflow declares `loop_dry_run` `true` is left out of the window of real runs, as one started with `--dry-run` is, and one started with `--no-dry-run` under that workflow is counted
+- PRO-AC8 (PRO-B12): Fixture runs that paused, hold no `run_exit` record, started with origin `trial`, `scenario`, `evals` or `subworkflow:<parent>`, ran one segment as a dry run, or reran a trial run are left out of a workflow's real runs, and a run whose last `run_exit` record holds exit 0, 4 or 5 and that has none of these is counted
 
 ## Open questions
 

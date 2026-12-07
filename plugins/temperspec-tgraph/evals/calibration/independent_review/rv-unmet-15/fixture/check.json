@@ -1,0 +1,25 @@
+{
+  "result": "PASS",
+  "findings": [
+    {
+      "status": "pass",
+      "criterion": "ts-rev-form",
+      "place": "docs/tasks/TASK-41.review.md"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-step",
+      "place": "code",
+      "message": "a blocking finding goes back to the `code` step"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-session"
+    },
+    {
+      "status": "pass",
+      "criterion": "ts-rev-commit"
+    }
+  ],
+  "evidence": "Blocking findings, go back to the `code` step:\n1. `src/patchlint/spans.py:16` `new_spans` lines up the words of the lines changed by the patch against all words of the base file, in sequence, no matter where in the base they occur. Position plays no part. If every word of a new line can be found in that order somewhere in the base, the line is treated as old and the literal in it goes unseen. Criterion 2 fails in the dangerous direction: `pause 45 minutes` can be added undetected as long as the base contains those three words anywhere, pages apart. All test patches add words that are absent from the base.\n2. `src/patchlint/spans.py:21` `classify_patch` has started to open the notes file of the patched package itself, once per changed notes unit. Unlike the regular notes loader it does not cope with a file that is gone. A patch deleting a notes file makes `patchlint propose` die with a traceback; a refusal or a draft would be the correct outcome. The crash is new with this change and untested."
+}

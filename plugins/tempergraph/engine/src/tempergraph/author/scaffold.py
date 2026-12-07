@@ -409,6 +409,11 @@ def files(s: Session) -> dict[str, bytes]:
     put_json(".claude-plugin/plugin.json", {"name": plugin_name(bp.name), "version": "0.1.0",
                                             "description": _first_sentence(str(o.get("statement", ""))),
                                             "author": {"name": str(author)}, "dependencies": ["tempergraph"]})
+    put_json("changes/0.1.0.json", {"schema_version": 1, "version": "0.1.0", "entries": [  # SCF-B26, PKG-B27
+        {"id": "E0.1.0-1", "audience": "workflow", "kind": "added", "breaking": False, "surface": "declaration",
+         "subject": f"the {bp.name} workflow", "detect": [],
+         "migrate": {"action": "none", "reason": "the first version of the workflow"}, "proof": [],
+         "note": f"The first version of the {bp.name} workflow."}]})
     put_json("tempergraph.json", {"schema_version": 1, "name": bp.name, "entry": f"{mod}:workflow",
                                   "workflow_api": WORKFLOW_API, "docs": "provisional"})
     authored = dict(o)

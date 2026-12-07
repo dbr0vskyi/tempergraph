@@ -1,8 +1,9 @@
 """Classification, the status document and wait (DUR-B9, DUR-B11, DUR-B4, DUR-B5).
 
 All three are read-only and model-free: the checkpoint opens read-only, the lock is probed without
-being created, and nothing is written. Fields the run has not recorded yet are left out, never zeroed
-(CON-B14, CON-B1, CON-B15).
+being created, and nothing is written. A wait rebuilds a row only when a file or the lock changed.
+
+Fields the run has not recorded yet are left out, never zeroed (CON-B14, CON-B1, CON-B15).
 """
 
 from __future__ import annotations
@@ -74,8 +75,11 @@ def classify(state_root: Path, spec: WorkflowSpec, task_id: str) -> ThreadState:
 
 
 def resume_command(workflow: str, tid: str, decisions: list[str] | None = None) -> str:
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
     cmd = f"tempergraph resume {workflow} {split_thread(tid)[1]}"
-    return cmd + (f" --decision <{'|'.join(decisions)}>" if decisions else "")
+    return cmd + (f" --decision <{'|'.join(decisions)}> --reason <{'|'.join(OPERATOR_REASONS)}>"
+                  if decisions else "")
 
 
 def _pending(workflow: str, tid: str, snap: Snapshot) -> list[dict[str, Any]]:
@@ -167,6 +171,12 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
     r: dict[str, Any] = {"thread_id": tid, "workflow": spec.name, "state": str(state), "alive": held,
                          "pending_gates": gates,
                          "log_path": str(run_dir(state_root, spec.name, split_thread(tid)[1]) / "run.jsonl")}
+    if state is ThreadState.RUNNING and held:  # DUR-B21: a wait for the machine's turn that has begun and not ended
+        from tempergraph.run.command_turn import open_wait
+
+        pending = open_wait(run_dir(state_root, spec.name, split_thread(tid)[1]) / "run.jsonl")
+        if pending is not None:
+            r["turn_wait"] = pending
     if state is ThreadState.UNFINISHED:  # DUR-B15: an unfinished thread continues with the plain command
         r["resume"] = resume_command(spec.name, tid)
     limited = [g["usage_limit_resets_at"] for g in gates if "usage_limit_resets_at" in g]
@@ -189,6 +199,17 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
                           "manual_steps": list(fin.get("manual_steps") or [])}
     r.update(_settings(state_root, spec, run.get("options")))
     r.update(_lineage(state_root, spec.name, tid, run))
+    try:  # DUR-B17: the two filing words of the newest loop summary; none before a child has ended
+        from tempergraph.improve import loop_summary
+
+        newest = loop_summary.thread_newest(state_root, spec.name, split_thread(tid)[1]) or {}
+        r.update({k: newest[k] for k in ("filing", "filing_source") if newest.get(k)})
+        r.update({k: newest[k] for k in ("capped", "issue_cap") if newest.get(k) is not None})  # a 0 is shown
+        if isinstance(newest.get("sent"), list):  # SIL-B65: the reports of the thread's newest exit, with their links
+            r["reports"] = {"sent": [dict(x) for x in newest["sent"] if isinstance(x, dict)],
+                            "waiting": int(newest.get("waiting") or 0), "withheld": int(newest.get("withheld") or 0)}
+    except Exception:  # noqa: BLE001 - a status row never fails on the loop's files (DUR-B10)
+        pass
     ws = (snap.values.get("workspace") or {})
     if ws:
         r["workspace"] = {k: ws.get(k) for k in ("mode", "path", "branch", "state") if k in ws}
@@ -292,23 +313,31 @@ def _signature(paths: list[Path]) -> tuple[tuple[int, int], ...]:
     return tuple(sig)
 
 
+def _observed(paths: list[Path], lock: Path) -> tuple[Any, ...]:
+    """What a waiter compares between polls: the files' sizes and times and whether the run lock is held.
+
+    The release of the lock moves no watched file, so the held flag is part of the value (DUR-B18)."""
+    return (_signature(paths), is_held(lock))
+
+
 def wait(state_root: Path, spec: WorkflowSpec, tid: str, timeout_s: float, *, poll_s: float = 0.5,
          clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> WaitOutcome:
     """Block until the thread pauses, ends or records a new verdict, or the timeout passes.
 
-    Polls file sizes and times and rebuilds the row only when one moved."""
+    Polls file sizes and times and the run lock, and rebuilds the row only when a file or the lock changed."""
     _, task = split_thread(tid)
     db = engine_file.checkpoint_of(state_root, spec.name, task)
-    watched = [db, db.with_name(db.name + "-wal"), lock_path(state_root, spec.name, task),
-               run_dir(state_root, spec.name, task) / "run.jsonl"]
+    lock = lock_path(state_root, spec.name, task)
+    watched = [db, db.with_name(db.name + "-wal"), lock, run_dir(state_root, spec.name, task) / "run.jsonl"]
     start = clock()
-    sig: tuple[tuple[int, int], ...] | None = None
+    sig: tuple[Any, ...] | None = None
     first_verdict: Any = None
+    last: dict[str, Any] = {}
     while True:
-        now_sig = _signature(watched)
+        now_sig = _observed(watched, lock)
         if now_sig != sig:
             sig = now_sig
-            r = row(state_root, spec, tid)
+            r = last = row(state_root, spec, tid)
             verdict = r.get("last_verdict")
             if first_verdict is None:
                 first_verdict = verdict if verdict is not None else ""
@@ -320,7 +349,7 @@ def wait(state_root: Path, spec: WorkflowSpec, tid: str, timeout_s: float, *, po
                     r["state"], ExitCode.INTERNAL)
                 return WaitOutcome(state=r["state"], exit_code=exit_code, row=r, reason="state")
         if clock() - start >= timeout_s:
-            return WaitOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, reason="timeout")
+            return WaitOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, row=last, reason="timeout")
         sleep(poll_s)
 
 
@@ -339,19 +368,21 @@ def wait_any(state_root: Path, threads: list[tuple[WorkflowSpec, str]], timeout_
     """DUR-B16: block until the first of several threads is not running (a pause or any end), or the timeout passes.
 
     A new gate verdict on a running thread does not end the wait. Each thread's row is rebuilt only when one of its
-    files moved."""
+    files or its run lock changed."""
     watched: list[list[Path]] = []
+    locks: list[Path] = []
     for spec, tid in threads:
         _, task = split_thread(tid)
         db = engine_file.checkpoint_of(state_root, spec.name, task)
-        watched.append([db, db.with_name(db.name + "-wal"), lock_path(state_root, spec.name, task),
+        locks.append(lock_path(state_root, spec.name, task))
+        watched.append([db, db.with_name(db.name + "-wal"), locks[-1],
                         run_dir(state_root, spec.name, task) / "run.jsonl"])
-    sigs: list[tuple[tuple[int, int], ...] | None] = [None] * len(threads)
+    sigs: list[tuple[Any, ...] | None] = [None] * len(threads)
     states: dict[str, str] = {}
     start = clock()
     while True:
         for i, (spec, tid) in enumerate(threads):
-            now_sig = _signature(watched[i])
+            now_sig = _observed(watched[i], locks[i])
             if now_sig == sigs[i]:
                 continue
             sigs[i] = now_sig

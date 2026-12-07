@@ -4,8 +4,11 @@ One `loop_summary` record per ticket in the thread's `loop.jsonl`: the findings 
 child opened or commented on, and the three kept review observations with the highest confidence, as category, unit
 and confidence and never a note, and `review_failed`, the reviews that ended failed counted by error class (SIL-B24):
 a review ended failed when the latest `review_done` or `review_failed` record of its session is `review_failed`, and
-a `review_failed` record naming no session counts as one review of class `error`. `attention` and the detail document
-read it (CLI-B20, RDD-B7).
+a `review_failed` record naming no session counts as one review of class `error`. `capped` is the creates the exit kept
+for the daily issue cap (0 in a dry run) and `issue_cap` the ticket's cap or the word `none` for no cap (SIL-B53). `held_back` is the findings
+recorded instead of filed counted by reason, `{}` when none, in a filing, a dry run and under autonomy `record`
+(SIL-B54). `attention` and the detail
+document read it (CLI-B20, RDD-B7).
 """
 
 from __future__ import annotations
@@ -47,13 +50,46 @@ def _review_failed(records: Sequence[Mapping[str, Any]]) -> dict[str, int]:
     return counts
 
 
-def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The `loop_summary` record of the child that has just handled the thread's ticket."""
+def _held_back(results: Sequence[Mapping[str, Any]]) -> dict[str, int]:
+    """SIL-B54: the findings recorded instead of filed, counted by reason; no reason counts as `unknown`."""
+    counts: dict[str, int] = {}
+    for r in results:
+        if r.get("op") == "recorded":
+            reason = str(r.get("reason") or "unknown")
+            counts[reason] = counts.get(reason, 0) + 1
+    return counts
+
+
+def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str, Any]], *,
+          filing: str | None = None, filing_source: str | None = None,
+          issue_cap: int | str | None = None, sent: Sequence[Mapping[str, Any]] = (), waiting: int = 0,
+          withheld: int = 0, notice: str | None = None) -> dict[str, Any]:
+    """The `loop_summary` record of the child that has just handled the thread's ticket (LFS-B5, LFS-B6, SIL-B52).
+
+    `capped` is the creates the exit kept for the daily cap (0 in a dry run); `issue_cap` is the ticket's cap or the word `none` for no cap (SIL-B53).
+    `sent` is each report sent at this exit with kind, repository, number and link, `waiting` the outbox's entries when
+    the child ended, `withheld` the reports withheld at this exit and `notice` the text of SIL-B57, held only when
+    given (SIL-B55, SIL-B56)."""
     records = _jsonl(run_dir(root, workflow, task_id) / "loop.jsonl")
-    return {"ts": now_iso(), "kind": "loop_summary", "thread": f"{workflow}/{task_id}",
-            "recorded": len(read_findings(root, workflow, task_id)),
-            "filed": sum(1 for r in results if r.get("op") in FILED_OPS), "top": _top(records),
-            "review_failed": _review_failed(records)}
+    out: dict[str, Any] = {"ts": now_iso(), "kind": "loop_summary", "thread": f"{workflow}/{task_id}",
+                           "recorded": len(read_findings(root, workflow, task_id)),
+                           "filed": sum(1 for r in results if r.get("op") in FILED_OPS), "top": _top(records),
+                           "review_failed": _review_failed(records),
+                           "capped": sum(1 for r in results if r.get("op") == "capped"),
+                           "held_back": _held_back(results), "sent": [dict(r) for r in sent],
+                           "waiting": int(waiting), "withheld": int(withheld)}
+    unread = sum(1 for r in results if r.get("op") == "list_unreadable")
+    if unread:  # SIL-B53: the creates kept because an issue list could not be read (LFS-B18), held only when any
+        out["list_unreadable"] = unread
+    if notice:
+        out["notice"] = notice
+    if issue_cap is not None:
+        out["issue_cap"] = issue_cap
+    if filing is not None:
+        out["filing"] = filing
+    if filing_source is not None:
+        out["filing_source"] = filing_source
+    return out
 
 
 def thread_newest(root: Path, workflow: str, task_id: str) -> dict[str, Any] | None:

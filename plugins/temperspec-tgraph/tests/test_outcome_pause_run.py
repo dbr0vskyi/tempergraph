@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import tempergraph
 from tempergraph.api import CheckResult
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import CallableRef, SessionRequest, SessionResult
@@ -196,7 +197,8 @@ def _paused_at_the_outcome(repo: Path, stand: Stand, out: Any) -> str:
     review and no outcome judge session; returns the evidence the check logged."""
     assert out.exit_code is ExitCode.PAUSED, out.message
     assert out.reason == "escalation" and (out.payload or {}).get("unit") == "outcome", out.payload
-    assert stand.steps() == ["triage", "code"], stand.steps()  # no step entered after the code step
+    # the quick lane takes the review (IRV-B1); no step is entered after it
+    assert stand.steps() == ["triage", "code", "independent_review"], stand.steps()
     assert stand.judged() == 0
     checks = _rows(repo, "check")
     assert len(checks) == 1 and checks[0]["environmental"] is True, checks
@@ -264,8 +266,55 @@ def test_a_command_the_change_caused_goes_back_without_a_pause(repo: Path) -> No
                and any("ts-verify" in c.serves for c in SPEC.outcome.intermediate[u].criteria)]  # type: ignore[union-attr]
     target = next(u for u in serving if u in taken)
     at = next(i for i, s in enumerate(stand.sessions) if s["unit"] == "code")
-    after = [s for s in stand.sessions[at + 1:] if s["kind"] == "step"]
+    # the review of the quick lane comes first (IRV-B1); the step the outcome gate sent the run back to follows it
+    after = [s for s in stand.sessions[at + 1:] if s["kind"] == "step" and s["unit"] != "independent_review"]
     assert after and after[0]["unit"] == target, ([s["unit"] for s in after], target)
     reason = str(after[0]["prompt"]).split(REASON, 1)[1]
     assert "gone.txt" in reason, reason
     assert FINALS == [TASK]
+
+
+SPEC_TWO = SPEC_V1.replace("- PSE-AC1 (PSE-B1): A request is answered\n",
+                           "- PSE-AC1 (PSE-B1): A request is answered\n\n- PSE-AC2 (PSE-B1): A request is refused\n")
+
+
+class Merging(Stand):
+    """The first code session edits PSE-AC1 of the spec and adds its test, commits, and merges the base branch, which
+    edited PSE-AC2 of the same spec meanwhile: the merge lands before the outcome gate."""
+
+    def run_step(self, req: SessionRequest, sink: Any) -> SessionResult:
+        if req.session_key.split(".")[0] != "code":
+            return super().run_step(req, sink)
+        work = Path(req.workdir)
+        self._enter("step", req)
+        self.workdir = work
+        (work / SPEC_PATH).write_text(SPEC_TWO.replace("is answered", "is answered with a body"), encoding="utf-8")
+        (work / "tests").mkdir(exist_ok=True)
+        (work / "tests" / "test_pause_x.py").write_text(
+            "def test_a_request_is_answered() -> None:  # PSE-AC1\n    assert True\n", encoding="utf-8")
+        (work / "report.md").write_text("# Code report\n", encoding="utf-8")
+        _git(work, "add", "-A")
+        _git(work, "commit", "-q", "--allow-empty", "-m", "run edits PSE-AC1")
+        if not self.moved:
+            self.moved = True
+            (self.main / SPEC_PATH).write_text(SPEC_TWO.replace("is refused", "is refused at once"), encoding="utf-8")
+            _git(self.main, "add", SPEC_PATH)
+            _git(self.main, "commit", "-q", "-m", "main edits PSE-AC2")
+            _git(work, "merge", "-q", "-m", "merge main", "main")
+        return answer("Coded.\nARTIFACT code_report: report.md\nARTIFACT tests_passed: yes", session_id="s-code-m")
+
+
+def test_a_merged_base_that_edited_another_criterion_ends_with_no_pause_and_no_trip_back(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # SBS-AC13, AC 11
+    (repo / SPEC_PATH).write_text(SPEC_TWO, encoding="utf-8")
+    _git(repo, "add", SPEC_PATH)
+    _git(repo, "commit", "-q", "-m", "base has two criteria")
+    # the check worker is a child process: it must import the same engine as this test, not another installed copy
+    monkeypatch.setenv("PYTHONPATH", str(Path(tempergraph.__file__).resolve().parent.parent))
+    stand = Merging(repo, OK, moved=False)
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)
+    assert FINALS == [TASK]
+    assert [g["token"] for g in _rows(repo, "gate")] == ["PROCEED"]
+    assert stand.steps().count("code") == 1

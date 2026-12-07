@@ -43,9 +43,10 @@ def prompt_path(root: Path, workflow: str, task_id: str, session_key: str) -> Pa
 
 
 def write_prompt(root: Path, workflow: str, task_id: str, session_key: str, text: str) -> None:
-    """A step session's rendered prompt, scrubbed, local only: the session review's intent (SRV-B17)."""
+    """A step session's rendered prompt, scrubbed, whole and with its line breaks, local only: the session
+    review's intent (SRV-B17)."""
     with contextlib.suppress(OSError):  # OVR-B4
-        _write_private(prompt_path(root, workflow, task_id, session_key), clip(scrub(text), EVIDENCE_CHARS))
+        _write_private(prompt_path(root, workflow, task_id, session_key), scrub(text))
 
 
 def read_prompt(root: Path, workflow: str, task_id: str, session_key: str) -> str:
@@ -69,7 +70,7 @@ def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
                 brief = split_judge_file(load_text(spec, TextRef(path=j.file)))[1] or brief
         out[name] = {"tools": list(u.step.tools) if u.step else [],
                      "criteria": [{"id": c.id, "text": c.text} for c in u.gate.criteria],
-                     "brief": clip(brief, 4000)}
+                     "brief": scrub(brief)}  # whole: the session view cuts it only at its cap (SRV-B17)
     return out
 def read_evidence(root: Path, workflow: str, task_id: str) -> dict[str, Any]:
     """A run's local evidence record, or {} when absent or unreadable (the proposer's reading set, PRP-B23)."""
@@ -155,6 +156,11 @@ def _child_owner(spec: WorkflowSpec, path: Any, kids: Mapping[str, Any]) -> dict
             "child": str(path), "issue_repository": repo, "issue_labels": labels}
 
 
+ANSWER_FIELDS = ("criteria", "items", "reasons", "decisions", "wait_s_median", "from_unit", "repeat_class", "signals",
+                 "failed", "errors", "sessions")  # ids only: `repeat_class` and `signals` (RPC-B1: words and numbers),
+# `failed` (FFD-B20), `errors` (LFF-B1), `sessions` (LFF-B2)
+
+
 def _side(code: str, executor: str | None) -> str:
     side = causemod.cause_of(code).side
     return f"executor:{executor or 'unknown'}" if side == "executor" else side
@@ -169,12 +175,13 @@ def _write_private(path: Path, text: str) -> None:
 
 
 def evidence(values: Mapping[str, Any]) -> dict[str, Any]:
-    """Request, outputs and feedback, scrubbed and clipped; local only."""
+    """Request, outputs and feedback, scrubbed; local only. The request is whole and keeps its line breaks (the
+    artifact review cuts it only at its cap, ALN-B29); the other parts are clipped."""
     req = values.get("request") or {}
     fb = [str(v.get("text")) for v in (values.get("feedback") or {}).values() if isinstance(v, Mapping) and v.get("text")]
     fb += [str(r.get("text")) for r in (values.get("rulings") or {}).values() if isinstance(r, Mapping) and r.get("text")]
     return {"schema_version": 1,
-            "request": {k: clip(scrub(str(v)), EVIDENCE_CHARS) for k, v in (req.get("inputs") or {}).items()},
+            "request": {k: scrub(str(v)) for k, v in (req.get("inputs") or {}).items()},
             "artifacts": clip(scrub(json.dumps(values.get("artifacts") or {}, default=str)), EVIDENCE_CHARS),
             "values": clip(scrub(json.dumps(values.get("values") or {}, default=str)), EVIDENCE_CHARS),
             "feedback": [clip(scrub(t), 8000) for t in fb]}
@@ -196,8 +203,9 @@ def unjudged_pause_findings(root: Path, workflow: str, task_id: str, thread: str
     (autonomy `record`, a dry run) and, for a friction fault, the loop log holds a judge answer for the fingerprint.
     Read at every final exit of the thread."""
     from tempergraph.improve import child
+    from tempergraph.improve.filing import COUNT_CAUSES, THREAD_COUNT_CAUSE
 
-    held = [f for f in read_findings(root, workflow, task_id) if f.get("segment_exit") == 3
+    held =[f for f in read_findings(root, workflow, task_id) if f.get("segment_exit") == 3
             and str(f.get("thread")) == thread]
     if not held:
         return []
@@ -213,7 +221,8 @@ def unjudged_pause_findings(root: Path, workflow: str, task_id: str, thread: str
         if fp in in_tickets:
             continue
         made = _when(f.get("at"))
-        friction = f.get("class") == "fault" and f.get("lens") not in ("outcome", "review")
+        by_count = str(f.get("cause") or "").split(":", 1)[0] in (*COUNT_CAUSES, THREAD_COUNT_CAUSE)  # SIL-B35
+        friction = f.get("class") == "fault" and f.get("lens") not in ("outcome", "review") and not by_count
         covered = any(fps and fp in fps and (made is None or ts is None or ts >= made)
                       for ts, fps in started) and (not friction or str(fp) in answered)
         if not covered:
@@ -287,6 +296,7 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
                       "at": at, "request_digest": digest,
                       **({"executor_version": f["executor_version"]} if f.get("executor_version") else {}),
                       **({"lens": f["lens"]} if f.get("lens") else {}),
+                      **{k: f[k] for k in ANSWER_FIELDS if k in f},  # FRC-B8, FRC-B9, FRC-B13: ids, enums, numbers
                       **({"rerun_of": rerun_of} if rerun_of else {})})
     final = int(row.get("exit_code") or 0) in FINAL_EXITS
     stop = int(row.get("exit_code") or 0) == 4 and row.get("reason") == "person"

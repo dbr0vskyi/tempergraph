@@ -411,7 +411,7 @@ class CouncilRun:
         rec: dict[str, Any] = {
             "attempt": self.attempt, "visit": self.visit, "ok": True, "text": clip(scrub(self.decision), 8000),
             "issues": [], "tools": [], "session_id": None, "escalate": None, "infra_spent": False, "check": None,
-            "item": None, "timed_out": False, "changed": False, "council": council, "error_kind": None,
+            "item": None, "timed_out": False, "council": council, "error_kind": None,
             "council_stop": None, "dissent_missing": None, "written": None, "infra_cause": None}
         if self.limited is not None:  # BUD-B17: nothing is spent and the attempt keeps no artifacts
             rec.update(ok=False, escalate="usage_limit", usage_limit_resets_at=self.limited[0],

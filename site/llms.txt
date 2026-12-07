@@ -1,0 +1,29 @@
+# tempergraph
+
+> Tempered rails for AI workflows. tempergraph is an open-source, LangGraph-based engine and Claude Code plugin for AI workflows you can trust: state the good outcome first, check every step with rules and an independent LLM judge, let the verdict route the run (next step, retry with findings, go back, or pause for a person), and temper the workflow over repeated runs with a self-improvement loop. Pre-release; Python 3.11+, macOS or Linux, Apache-2.0.
+
+## Start
+
+- [Home]({site}): what tempergraph is, how a step is checked, measured results, how to start
+- [Build your own workflow]({site}build-a-workflow/): authoring a workflow package, starting from what a good result is
+- [temperspec]({site}temperspec/): a delivery workflow on tempergraph, from a task's acceptance criteria through specs and a plan to tested code and a draft pull request
+- [Run statistics]({site}stats/): what the engine measures about a workflow, shown on the project's own temperspec runs: how runs end, friction by step and kind, where an operator steps in and why, what to fix first, and the figures by engine version, with counts, denominators and what is not measured
+- [Blog]({site}blog/): a post for every engine release, generated from the engine's change notes, and articles by its creator on measured runs and on why tempergraph exists ([RSS feed]({site}blog/rss.xml), every post in full)
+
+## Docs
+
+- [README](https://github.com/dbr0vskyi/tempergraph/blob/main/README.md): quick start, features, CLI, roadmap
+- [Documentation]({site}docs/): the guides and the CLI reference, with search
+- [Getting started]({site}docs/getting-started/): install tempergraph and the example workflows, then make a first run
+- [Running workflows]({site}docs/running-workflows/): start runs, wait for them, read why one paused and answer it
+- [Authoring workflows]({site}docs/authoring-workflows/): create a workflow from what a good result is, with its checks and judges
+- [Improving workflows]({site}docs/improving-workflows/): temper a workflow over repeated runs: findings, issues, calibration, proposals and trials
+- [CLI reference]({site}docs/cli/): every `tempergraph` verb, sub-verb, argument and option, generated from the CLI's own help; one page per verb at `{site}docs/cli/<verb>/`
+- [CLI command tree as JSON]({site}docs/cli/tempergraph-cli.json): the output of `tempergraph help --json`, for agents
+- [Design docs](https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/tempergraph/docs/README.md): specs, decision records and research notes
+
+## Optional
+
+- [Source](https://github.com/dbr0vskyi/tempergraph)
+- [PyPI](https://pypi.org/project/tempergraph/): the engine and its `tempergraph` command, `python -m pip install tempergraph`
+- [Issues](https://github.com/dbr0vskyi/tempergraph/issues)

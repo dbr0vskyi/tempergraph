@@ -16,11 +16,16 @@ from tempergraph.model import flow
 from tempergraph.run import contest as contestmod
 from tempergraph.run import ladder as laddermod
 from tempergraph.run import mapping
+from tempergraph.security.scrub import scrub
 
 ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", "blocked", "upstream",
                              "workflow_fault", "check_repeat", "merge_conflict", "map_check", "no_decision",
-                             "usage_limit"})
+                             "usage_limit", "command_killed", "machine_busy", "answers_undelivered"})
 HUMAN_CAP = 100
+BLOCKERS_SHOWN = 20
+BLOCKER_CHARS = 1000
+BLOCKER_TEXT = ("criterion", "place", "problem", "fix")
+REASON_OPTION = "--reason <engine_defect|judge_error|environment|plan|request|other>"  # CLI-B24, CLI-B30, HUM-B20
 
 
 def clear_from(spec: WorkflowSpec, unit: str, state: Mapping[str, Any] | None = None) -> dict[str, Any]:
@@ -33,7 +38,7 @@ def clear_from(spec: WorkflowSpec, unit: str, state: Mapping[str, Any] | None = 
     start = first if first is not None else order.index(unit) if unit in order else None
     later = list(order[start:]) if start is not None else [unit]  # a block is cleared from its first branch
     out: dict[str, Any] = {k: {u: None for u in later} for k in ("artifacts", "values", "facts", "judgements")}
-    out["counters"] = {u: {"retries": 0, "infra": 0} for u in later}
+    out["counters"] = {u: {"retries": 0, "infra": 0, "command_killed": 0} for u in later}
     attempts = (state or {}).get("attempts") or {}
     visits = (state or {}).get("visits") or {}
     out["visits"] = {u: {"visit": int((visits.get(u) or {}).get("visit", 1)) + 1, "entered_from": "proceed"}
@@ -250,7 +255,7 @@ def retry_scope(u: UnitSpec, att: Mapping[str, Any]) -> str | None:
 
 def resume_command(spec: WorkflowSpec, task_id: str, decisions: list[str], unit: str | None = None) -> str:
     named = f" --unit {unit}" if unit else ""  # a pause of one item of a concurrent map is answered by `<unit>.<item>`
-    return f"tempergraph resume {spec.name} {task_id}{named} --decision <{'|'.join(decisions)}>"
+    return f"tempergraph resume {spec.name} {task_id}{named} --decision <{'|'.join(decisions)}> {REASON_OPTION}"
 
 
 def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: Mapping[str, Any],
@@ -266,8 +271,11 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
     del s
     item = ((state.get("attempts") or {}).get(unit) or {}).get("item")  # a map's item in hand (MAP-B8, MAP-B9, MAP-B10)
     at = (mapping.item_in_hand(state) or {}).get("slot")  # an item of a concurrent map: its pause is addressed by slot
+    listed = list(blockers or [])  # HUM-B22: at most BLOCKERS_SHOWN, each text field scrubbed and cut
+    shown = [{k: (_bounded(v) if k in BLOCKER_TEXT and isinstance(v, str) else v) for k, v in dict(b).items()}
+             for b in listed[:BLOCKERS_SHOWN]]
     out = {"kind": kind, "unit": unit, "item": item, "reason": reason, "artifacts": arts, "rubric": rubric,
-           "blockers": blockers or [], "decisions": words, "workspace": ws.get("path"),
+           "blockers": shown, "blockers_left_out": max(0, len(listed) - BLOCKERS_SHOWN), "decisions": words, "workspace": ws.get("path"),
            "resume": resume_command(spec, task_id, words, at)}
     if at:
         out["slot"] = at
@@ -279,11 +287,11 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         out["context"] = list(u.ask.context) if u.ask else []
         out["decisions"] = ["answer:<name>=<value>", "proceed", "stop"]
         out["resume"] = (f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value> "
-                         "[--decision answer:...] [--decision proceed]")
+                         f"[--decision answer:...] [--decision proceed] {REASON_OPTION}")
     elif kind == "event_wait" and u.wait is not None:
         out["event"] = u.wait.event
         out["decisions"] = [f"event:{u.wait.event}=<value>", "stop"]
-        out["resume"] = f"tempergraph resume {spec.name} {task_id} --decision event:{u.wait.event}=<value>"
+        out["resume"] = f"tempergraph resume {spec.name} {task_id} --decision event:{u.wait.event}=<value> {REASON_OPTION}"
     dl = flow.deadline_of(spec, unit)
     if dl is not None and kind in ("input", "event_wait"):  # FLX-B8: overdue once this time has passed
         out["deadline_at"] = (datetime.now(UTC) + timedelta(seconds=dl[0])).isoformat(timespec="seconds")
@@ -294,7 +302,11 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         out["tally"] = _json_or(held.get("tally"))
         out["decisions"] = ["answer:decision=<option>", "retry", "stop"]
         out["options"] = council_options(state, unit)
-        out["resume"] = f"tempergraph resume {spec.name} {task_id} --decision answer:decision=<option>"
+        out["resume"] = f"tempergraph resume {spec.name} {task_id} --decision answer:decision=<option> --reason <engine_defect|judge_error|environment|plan|request|other>"
+    if reason.startswith("guard:"):  # HUM-B23: what broke the guard, never a command text
+        facts = ((state.get("judgements") or {}).get(unit) or {}).get("guard_facts")
+        if facts:
+            out["guard"] = dict(facts)
     if reason == "tool_access":  # each refused or missing name and what fixes it (RST-B28, RST-B29, RST-B30)
         out["tool_access"] = list((((state.get("attempts") or {}).get(unit) or {}).get("tool_access")) or [])
     if reason == "check_repeat":  # BUD-B16: the failing findings the check returned twice in a row
@@ -302,6 +314,10 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         out["repeated"] = list(held.get("repeated") or [])
         if not out["repeated"]:  # a check with no findings repeats on its evidence text
             out["repeated_evidence"] = str(held.get("repeated_evidence") or "")[:400]
+    if reason == "command_killed":  # KIL-B6: each killed command's facts, no argument text
+        out["command_killed"] = list((((state.get("attempts") or {}).get(unit) or {}).get("command_killed")) or [])
+    if reason == "machine_busy":  # TRN-B11: each command that did not start, no argument text
+        out["turn_spent"] = list((((state.get("attempts") or {}).get(unit) or {}).get("turn_spent")) or [])
     if reason == "usage_limit":  # BUD-B17, HUM-B14: the instant the session returned, and a resume with no decision
         held = (state.get("attempts") or {}).get(unit) or {}
         out["usage_limit_resets_at"] = held.get("usage_limit_resets_at")
@@ -309,6 +325,12 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
     if kind == "approval" and u.extra.get("sign_off"):
         out["sign_off"] = list(u.extra["sign_off"])  # person criteria to sign (OUT-B15, OUT-B16, OUT-B17, OUT-B4)
     return out
+
+
+def _bounded(text: str) -> str:
+    """HUM-B22: scrubbed and cut to BLOCKER_CHARS with a final `…`; the lines of a fix or a problem are kept."""
+    one = scrub(text)
+    return one if len(one) <= BLOCKER_CHARS else one[:BLOCKER_CHARS - 1] + "…"
 
 
 def _finding_line(b: Mapping[str, Any]) -> str:
@@ -495,8 +517,19 @@ class DecisionRefused(ValueError):
     pass
 
 
+def _killed_pause(state: Mapping[str, Any], unit: str) -> bool:
+    pause = (state.get("pause") or {}).get(unit) or {}
+    return pause.get("kind") == "escalation" and pause.get("reason") == "command_killed"
+
+
+def _busy_pause(state: Mapping[str, Any], unit: str) -> bool:
+    """TRN-B9: the unit is paused for a wait for the machine's turn that was spent."""
+    pause = (state.get("pause") or {}).get(unit) or {}
+    return pause.get("kind") == "escalation" and pause.get("reason") == "machine_busy"
+
+
 def check_decision(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], d: Decision, *,
-                   human_cap: int = HUMAN_CAP) -> None:
+                   human_cap: int = HUMAN_CAP, command_killed_cap: int = 2) -> None:
     """HUM-B13: refuse before anything is written."""
     g = spec.units[unit].gate
     path = list(((state.get("run") or {}).get("path") or {}).get("units") or [])
@@ -530,7 +563,14 @@ def check_decision(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], d: D
         raise DecisionRefused(f"{d.unit} is a branch of {flow.block_of(spec, d.unit)}; name the block")
     if d.word == "rewind" and d.unit not in path:
         raise DecisionRefused(f"rewind:{d.unit}: {d.unit} was not completed on this path")
+    if d.word == "retry" and _killed_pause(state, unit):
+        spent = int(((state.get("counters") or {}).get(unit) or {}).get("command_killed", 0))
+        if spent >= command_killed_cap:
+            raise DecisionRefused(f"the command_killed_retries cap of {command_killed_cap} is spent on {unit}; "
+                                  "answer proceed, back:<unit> or stop")
     human = int(((state.get("counters") or {}).get(unit) or {}).get("human", 0))
+    if d.word == "retry" and _busy_pause(state, unit):  # TRN-B14: it charges nothing, so no cap applies
+        return
     if d.word in ("retry", "rewind") and human >= human_cap:
         raise DecisionRefused(f"the human cap of {human_cap} is spent on {unit}")
 
@@ -680,6 +720,17 @@ def _apply(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], payload: Map
         return w
     if d.word == "event":  # HUM-B4: the delivered value passed the wait's check before this node ran
         return _merge(route("PROCEED", s.proceed[0]), {"values": {unit: {str(d.name): str(d.value or "")}}})
+    if d.word == "retry" and _killed_pause(state, unit):  # KIL-B9, KIL-B14: the killed commands run alone, no step
+        counters.update(command_killed=int(counters.get("command_killed", 0)) + 1,
+                        human=int(counters.get("human", 0)) + 1)
+        w = _merge({"route": {unit: {"token": "RETRY", "node": flow.node_names(unit)[1], "by": "person",
+                                     "scope": None}}, "pause": {unit: None}},
+                   {"counters": {unit: counters}, "attempts": {unit: {"alone": True}}})
+        return w
+    if d.word == "retry" and _busy_pause(state, unit):  # TRN-B14: the commands run alone in their turn, no step, no charge
+        return _merge({"route": {unit: {"token": "RETRY", "node": flow.node_names(unit)[1], "by": "person",
+                                        "scope": None}}, "pause": {unit: None}},
+                      {"attempts": {unit: {"alone": True}}})
     if d.word == "retry":
         held = counters.get("ladder") or {}
         if payload.get("escalate") and held.get("offer"):  # the person took the offer: it spends a retry (E5)
@@ -703,7 +754,8 @@ def _apply(spec: WorkflowSpec, unit: str, state: Mapping[str, Any], payload: Map
                    {"visits": {d.unit: {"visit": int(visits.get("visit", 1)) + 1,
                                         "reason": feedback or f"{d.word} by a person", "from": unit,
                                         "entered_from": f"{d.word}:{unit}"}}})
-        w["counters"] = {**w.get("counters", {}), unit: {**counters, "human": human, "loops": {}}}
+        w["counters"] = {**w.get("counters", {}),
+                         unit: {**counters, "human": human, "loops": {}, "command_killed": 0}}
         return w
     return _merge(route("STOP", s.stop[0]), {"run": {"stopped": {"reason": "person", "unit": unit,
                                                                  "detail": "stop"}}})

@@ -19,6 +19,8 @@ parallel-reading). Then come `owner_questions` and `ask_route`: a run whose list
 `ask_owner`, the one pause (a 24 hour deadline that takes the defaults of the open questions), and any other run
 straight on (spec owner-questions; decision record `the-owner-is-asked-once-after-the-reading-sessions`). The one
 writing session `discovery` follows, briefed with the findings and the owner's answers.
+The `after` list of `code` and of each `phase` item starts with the script `removal`, which removes the file of each
+marked removal row before the commit and the gate, with no session (spec file-removal).
 After `code`, and before `code_join`, the script unit `regeneration` starts no session: it runs the commands the repository
 declares in `tempergraph.regenerations.json` for the generated files whose inputs the run changed and commits what they
 wrote (spec regeneration).
@@ -27,7 +29,9 @@ switch `code_mode` chooses: `single` goes straight to `code` when the facts the 
 limits of `routing/code_mode.json`, and `phases` goes through `expand`, which writes the plan's task rows, otherwise
 or when the switch cannot decide; the operator names the arm with `--arm code_mode=<arm>`. On `phases`, after
 `expand`, the sequential map `phase` runs one item for each phase of the plan, one after another, each in a session of
-its own that builds only that phase's rows, tests first, and is checked and committed on its own; `code` then runs as
+its own that builds only that phase's rows, tests first, and is checked and committed on its own; a row that cannot be
+built as the plan states it sends the run back from its phase to `expand`, or to `plan` for a defect in a phase's
+heading, goal or weight or in the design, once for each (spec phase-coding, PHC-B20); `code` then runs as
 the join on the whole change and holds the lines back to `plan`, `discovery` and `triage`. On `single`, `code` builds the
 whole plan in one session. `code_join` is where both arms meet: a route that sends a quick-lane run to the outcome gate and every other run to
 `independent_review`, a read-only reader that sees the change, the task's criteria and the repository and writes numbered
@@ -80,6 +84,7 @@ from .checks import (
     triage_check,
 )
 from .regeneration import regenerate, regeneration_check
+from .removal import remove_marked
 from .routing import (
     commit_step,
     finalize,
@@ -108,7 +113,9 @@ READ = ["read", "search", "list"]
 # copy a command from a repository's CLAUDE.md as written.
 READ_ONLY_GIT = ["git --version", "git status", "git diff", "git log", "git show"]
 VERIFY = [*READ_ONLY_GIT, "@repository"]
-ALLOW = [*VERIFY, "git remote", "git push -u origin", "gh pr list", "gh pr create", "gh pr edit"]
+ALLOW = [*VERIFY, "git remote", "git push -u origin", "git add", "git rev-parse",
+         "git -c user.name=temperspec -c user.email=temperspec@localhost commit", "git commit",
+         "gh pr list", "gh pr create", "gh pr edit"]
 
 
 # Per unit: the step's effort and why, then its judge's effort and why. Every session runs on MODEL.
@@ -147,6 +154,11 @@ def _sized(unit: str) -> dict[str, Any]:
     return {"model": MODEL, "effort": effort, "sizing": why}
 
 
+def _removal() -> Any:
+    return Script(call=remove_marked, name="removal", side_effects="workspace",
+                  summary="Remove the files of marked removal rows")
+
+
 def _commit() -> Any:
     return Script(call=commit_step, name="commit", side_effects="workspace", summary="Commit the step's files")
 
@@ -169,7 +181,14 @@ def workflow() -> Any:
                         "the specs"),
         issue_repository="dbr0vskyi/tempergraph",
         allow_commands=ALLOW,
-        settings={"conversation": Setting(
+        settings={"delivery": Setting(
+            kind="choice", default="pull_request", choices=["pull_request", "push", "commit", "none"],
+            meaning="How far the last stage takes the run's work. `pull_request` pushes the run's branch and opens "
+                    "a draft pull request, or reuses the open one: the work is in the pull request. `push` pushes the "
+                    "branch and opens nothing: the work is on the remote's branch. `commit` commits what the "
+                    "workspace still holds uncommitted and pushes nothing: the work is on the local branch. `none` "
+                    "writes nothing: the work is on the local branch as the steps left it"),
+                  "conversation": Setting(
             kind="choice", default="blocking", choices=["never", "blocking", "always"],
             meaning="How much a run may ask the owner. `never` keeps the run unattended: triage sorts each gap and "
                     "takes a default for each owner decision, no step stops for one, and the pull request lists the "
@@ -192,7 +211,7 @@ def workflow() -> Any:
                 step=Step(
                     prompt=text("prompts/read_component.md"), summary="Read one component folder; report findings",
                     **_sized("read_component"), tools=READ, timeout_s=1200,
-                    produces={"component_finding": Value(max_chars=1500)},
+                    produces={"component_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
                     gate=Gate(check=read_component_check, judge=_judge("read_component", []),
                               on_budget_spent="stop"))),
             "setup": Step(
@@ -223,7 +242,7 @@ def workflow() -> Any:
                 step=Step(
                     prompt=text("prompts/read_gap.md"), summary="Read one gap's documents and code; report findings",
                     **_sized("read_gap"), tools=[*READ, "web_search", "web_fetch"], timeout_s=1200,
-                    produces={"gap_finding": Value(max_chars=1500)},
+                    produces={"gap_finding": Value(max_chars=2400, overflow="keep")},  # PRL-B15
                     gate=Gate(judge=_judge("read_gap", ["triage_note"]), on_budget_spent="stop"))),
             # OWQ-B1, OWQ-B2: a run that goes to the full discovery lists what the owner is asked once its reading
             # sessions have ended; a run whose list holds a question pauses once, before the writing session, and
@@ -238,7 +257,7 @@ def workflow() -> Any:
                 prompt=text("prompts/discovery.md"), summary="Close each gap with a spec, record or research note",
                 **_sized("discovery"), timeout_s=3600,
                 tools=[*READ, "edit", "write", "web_search", "web_fetch"], produces={"handoff": "file"},
-                after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
+                self_check=True, after=[_commit()], route=route_discovery, route_targets=["plan", "finalizer"],
                 gate=Gate(check=discovery_check, judge=_judge("discovery", {"handoff": "required", "triage_note": "required",
                                                           "answers": "optional"}),
                           on_budget_spent="stop")),
@@ -264,21 +283,27 @@ def workflow() -> Any:
                 gate=Gate(check=expand_check, judge=_judge("expand", ["phases", "plan"]),
                           back_targets=["plan", "discovery"])),
             # PHC-B1 to PHC-B10: on the arm `phases` the map runs one item for each phase of the expanded plan, one after
-            # another, each in a session of its own that the `after` script commits; its gate has no line back (MAP-B11),
-            # so the lines back stay with the code step, which is the join (PHC-B11 to PHC-B14).
+            # another, each in a session of its own that the `after` script commits; the gate of the sequential map lists
+            # the lines back to the expand and plan steps (MAP-B11, MAP-B17), one trip for each target and a person asked
+            # when a budget is spent; the code step stays the join (PHC-B11 to PHC-B14).
             "phase": Map(
                 items_from=("expand", "phases"), extract=phase_items, mode="sequential",
                 step=Step(
                     prompt=text("prompts/phase.md"), summary="Build one phase of the plan, tests first, and commit it",
                     **_sized("phase"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=3600,
-                    produces={"phase_note": Value(max_chars=1500)}, after=[_commit()],
-                    gate=Gate(check=phase_check, judge=_judge("phase", ["phases", "triage_note"])))),
+                    # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
+                    produces={"phase_note": Value(max_chars=1500)}, after=[_removal(), _commit()],
+                    gate=Gate(check=phase_check, judge=_judge("phase", ["phases", "triage_note"]),
+                              back_targets=["expand", "plan"], loop_budget=1, on_budget_spent="ask"))),
             "code": Step(
                 prompt=text("prompts/code.md"), summary="Build the plan test first in one session",
                 **_sized("code"), tools=[*READ, "edit", "write", "shell"], commands=VERIFY, timeout_s=5400,
                 produces={"code_report": "file", "tests_passed": Value(choices=["yes", "no"])},
-                after=[_commit()], self_check=True,
-                gate=Gate(check=code_check, check_timeout_s=1800,
+                # FRM-B2 to FRM-B6: the file of a marked removal row goes before the commit and the gate
+                after=[_removal(), _commit()], self_check=True,
+                # The limit is for the whole check, every verification command together. The engine's own
+                # suite alone has taken more than 1,600 s, and the default of 1,800 s ended it while it ran.
+                gate=Gate(check=code_check, check_timeout_s=3600,
                           # A read of up to 50 source files (the reading budget of the check evidence) may not fit
                           # the engine's default judge time of 600 s, and a judge timeout escalates (JDG-B4).
                           judge=_judge("code", {"code_report": "required", "triage_note": "required",
@@ -294,11 +319,11 @@ def workflow() -> Any:
                 summary="Regenerate declared files that changed", produces={"regeneration_report": "file"},
                 gate=Gate(check=regeneration_check, on_fail="back", back_targets=["code"], loop_budget=1,
                           on_budget_spent="ask")),
-            # IRV-B1, IRV-B2: both arms meet here; a run in the quick lane goes on to the outcome gate, every other run
-            # to the review.
+            # IRV-B1, IRV-B2: both arms meet here; every run, the quick lane included, goes on to the review.
             "code_join": Route(select=route_code_join, targets=["independent_review", "finalizer"]),
             # IRV-B3 to IRV-B14: a reader that sees the change, the task's criteria and the repository and nothing of the
-            # run's other outputs; the `before` script writes its two inputs, the `after` script builds the committed
+            # run's other outputs; the `before` script writes its inputs (the change, the criteria and, in the quick
+            # lane, the scope), the `after` script builds the committed
             # findings document. One trip back for each target (`loop_budget` 1); the judge names the step the first trip
             # used on a second review, so the second blocking review pauses (`on_budget_spent` ask).
             "independent_review": Step(
@@ -315,5 +340,5 @@ def workflow() -> Any:
                           back_targets=["plan", "code"], loop_budget=1)),
         },
         finalizer=finalize,
-        finalizer_outcomes=["opened", "reused", "pushed", "skipped"],
+        finalizer_outcomes=["opened", "reused", "pushed", "skipped", "committed", "left"],
     )

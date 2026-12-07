@@ -45,6 +45,8 @@ WHEN a session has been idle for 30 minutes THE service SHALL end the session.
 
 `## Depends on` and `## Does not own` are written only when they have a row. An `## Open questions` section may follow the criteria, only while a question is open. Remove it when the last question is answered. No other section exists: no interface section, no contract tables, no status, no history, no `Responsibilities` (the behaviour headings are the list of what the capability does), no `Used by` and no `Out of scope`.
 
+A repository marks a spec as architectural by making `Kind: architecture` the first non-blank line after the spec's title, outside every section. Each behaviour of a marked spec is an architectural behaviour. A spec with no such line, or with a near miss such as `Kind: Architecture`, is not one. The capability list prints the line `Kind: architecture` under the heading of a marked spec.
+
 ## Depends on
 
 What this capability uses, outgoing only: one row for each other spec its behaviours or criteria link (the spec's path in a code span, relative to this spec's folder, a colon and what is used), and one `- Outside: <what>` row for each thing outside the repository it needs, such as a command-line tool, a service or a file format someone else owns. A behaviour or criterion that links another spec, by its path or by an id that spec defines, has that spec in this list; the check fails a behaviour or criterion added or changed without it, and reports a listed spec that nothing links as a lead. Who uses this capability is never written by hand (`documents.rule.md`, rule 2): the capability list that a run generates prints it beside each spec, from the other specs' lists. The Purpose then carries no list of links.
@@ -103,7 +105,7 @@ Edit only the behaviours and criteria the task changes, in place, and the `Depen
 
 ## The overview spec
 
-Every repository has one overview spec, `docs/specs/overview.spec.md`, in this same structure. Its Purpose says what the system is and names every component spec by its path. Its behaviours are the ones that belong to the system as a whole and to no single component. A new component spec is added to the overview's Purpose in the change that creates it; that edit is not collateral.
+Every repository has one overview spec, `docs/specs/overview.spec.md`, in this same structure. Its Purpose says what the system is and names every component spec by its path, or links the `README.md` of the same folder that names each of them once by its path, when the list would not leave the overview room to grow. Its behaviours are the ones that belong to the system as a whole and to no single component. A new component spec is added to the overview's Purpose in the change that creates it; that edit is not collateral.
 
 ## Specs in an earlier layout
 

@@ -10,7 +10,7 @@ Every signal of the self-improvement loop rests on judges, and a judge is only a
 - `caller-provenance.spec.md`: caller provenance
 - `gate-and-human.spec.md`: gate and human nodes
 - `judge-calibration.spec.md`: judge calibration and acceptance
-- `lifecycle-and-evals.spec.md`: harvest (LIF-B14)
+- `lifecycle-and-evals.spec.md`: harvest (LIF-B14); suggested statuses (LIF-B22)
 - `pull-request-read.spec.md`: only a person's work is counted (OUT-B25)
 - `run-events.spec.md`: findings and outcome (EVT-B14)
 - `run-outcome.spec.md`: run-level good outcome
@@ -92,9 +92,9 @@ WHEN `labels grades <workflow>` or `labels queue <workflow>` runs THE engine SHA
 
 ### FBK-B6 Harvest from labels
 
-WHEN `evals harvest` lists candidates ([LIF-B14](lifecycle-and-evals.spec.md)) after a person's `disagree` label on a PROCEED THE engine SHALL list the attempt as a calibration-case candidate with the person's value as the suggested expectation.
+WHEN `evals harvest` lists candidates ([LIF-B14](lifecycle-and-evals.spec.md)) after a person's `disagree` label on a PROCEED THE engine SHALL list the attempt as a calibration-case candidate with the person's value as the suggested expectation for each criterion the label names ([LIF-B22](lifecycle-and-evals.spec.md)).
 
-- GIVEN a person's `disagree` on a PROCEED WHEN harvest runs THEN the attempt is a candidate expecting `UNMET`
+- GIVEN a person's `disagree` on a PROCEED that names a criterion WHEN harvest runs THEN the attempt is a candidate expecting `UNMET` for that criterion
 
 ### FBK-B14 Binding-shift watch
 

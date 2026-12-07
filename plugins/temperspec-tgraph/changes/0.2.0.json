@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "version": "0.2.0",
+  "entries": [
+    {
+      "id": "E0.2.0-1",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "spec_field",
+      "subject": "outcome.json revisions 2 to 31",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a parent reads the outcome as a whole; no declared key changed its name"},
+      "proof": [],
+      "note": "The outcome moved from revision 1, held at the 0.1.0 bump, through revisions 2 to 31: criteria were added, reworded and re-graded across the triage, discovery, plan, expand and code gates (for example the criteria ts-spec-fresh, ts-code-ran and the per-phase checks). Each revision renews the stamp's audit list."
+    },
+    {
+      "id": "E0.2.0-2",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "phase unit and plan rows with completion marks",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "internal to the package's code step"},
+      "proof": [],
+      "note": "The code step builds one phase at a time; plan rows carry requirement links, completion marks and a plan status that the gates check first."
+    },
+    {
+      "id": "E0.2.0-3",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "short discovery, quick lane and independent review",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "new routes the package takes by itself"},
+      "proof": [],
+      "note": "A short discovery visit, a quick lane for small tasks, an independent review step and a pull request description were added."
+    },
+    {
+      "id": "E0.2.0-4",
+      "audience": "workflow",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "spec_field",
+      "subject": "judges and the hold on the loop's filing",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a declared dry run replaces an unconditional filing; no key a parent reads changed"},
+      "proof": [],
+      "note": "Judges state their model, effort and reason; check-verified criteria are graded from the check's finding; the loop's filing is a declared dry run."
+    }
+  ]
+}

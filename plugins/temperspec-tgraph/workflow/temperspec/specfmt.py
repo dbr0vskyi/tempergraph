@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import posixpath
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 SPEC_CAP_LINES = 400
@@ -25,15 +25,15 @@ SPEC_PATH = re.compile(r"\]\(\s*<?([^)\s>]+\.spec\.md)>?\s*\)|`([^`\s]+\.spec\.m
 TRIAGE_HEADINGS = ("Task", "Acceptance criteria", "Intent", "Existing documents", "Uncertainties", "Gaps", "Route")
 HANDOFF_HEADINGS = ("Problem", "Gaps closed", "Changed documents", "Decisions", "Open questions", "Reading list")
 PLAN_HEADINGS = ("0. Hand-off", "1. Requirements", "2. Phases", "3. Verification", "4. Docs to update")
-REPORT_HEADINGS = ("Verification", "Deviations")  # the quick lane adds `## Rows` before them (no plan to mark)
-QUICK_REPORT_HEADINGS = ("Rows", *REPORT_HEADINGS)
+REPORT_HEADINGS = ("Rows", "Verification", "Deviations")
+QUICK_REPORT_HEADINGS = REPORT_HEADINGS
 SETUP_HEADINGS = ("Components", "Commands", "Evidence", "Anomalies", "Not covered")
 # The block the prepare script keeps in the project-context file, between these two lines.
 CONTEXT_START = "<!-- temperspec:start -->"
 CONTEXT_END = "<!-- temperspec:end -->"
 DELIVER = ("code", "docs")
 COMPLEXITY = ("simple", "complex")
-ROW_KINDS = ("test", "code", "docs", "chore")
+ROW_KINDS = ("test", "code", "docs", "chore", "remove")
 PLAN_STATUS = ("planned", "in-progress", "completed")
 ROW_COLUMNS = ("row", "kind", "req", "file", "proves", "change", "completed")
 DONE_MARK = re.compile(r"^[✓✔]\s*(\d{4}-\d{2}-\d{2})$")
@@ -45,7 +45,14 @@ SCOPE_CUT = re.compile(r"\b(stub(?:s|bed)?|for now|placeholder|temporar(?:y|ily)
 HEAVY_SIGNS = ("refactor", "many-tests", "large-context", "long-running")
 ROUTES = ("discovery", "plan", "discovery-only", "quick")
 # What the quick lane may hold at most (the task-notes rule lists the same); over any of these the task is planned.
-QUICK_MAX = {"criteria": 3, "code_files": 2, "lines": 200}
+QUICK_MAX = {"criteria": 3, "code_files": 2, "lines": 200, "spec_files": 2, "behaviours": 2, "criterion_ids": 3,
+             "spec_lines": 30}
+# The quick lane's gap rows: a small spec edit is a gap of one of these kinds, sorted `Findable`.
+QUICK_GAP_KINDS = ("spec update", "existing behaviour")
+# One group of a note's `Specs:` line: a path in a code span and, in parentheses, the ids to add or reword (an id in a
+# span `remove <id>` is one to remove).
+SPECS_GROUP = re.compile(r"`([^`\s]+)`\s*(?:\(([^)]*)\))?")
+GAP_KIND = re.compile(r"\bG\d+\s+([a-z]+(?:\s[a-z]+)?)\s*:", re.I)
 PROOF_HEADER = ("criterion", "test", "command")
 # The decision rule's sections, in reasoning order; the check reads that each is present, not their order.
 DECISION_HEADINGS = ("Context", "Current state", "Forces", "Options considered", "Decision", "Decision rationale",
@@ -67,6 +74,15 @@ SUFFIX_BY_FOLDER = {"specs": ".spec.md", "adr": ".adr.md", "research": ".rsrch.m
 SIMPLE_MAX = {"phases": 3, "rows": 12, "test_rows": 6, "files": 10, "commands": 3, "reading_bytes": 200_000}
 
 ID = r"[A-Z][A-Z0-9]{1,7}"
+# A spec is architectural when its first non-blank line after its title is exactly this line (spec `architectural-behaviours`).
+ARCH_MARK = "Kind: architecture"
+ARCH_SECTION = "Architectural behaviours"  # optional section of the triage note and of the hand-off
+ARCH_WORDS = ("meets", "conflicts")  # the words of a triage row
+ARCH_STATES = ("met", "changed", "kept")  # the states of a hand-off line
+ARCH_TRIAGE_ROW = re.compile(
+    rf"^\s*[-*]\s+`?({ID}-B\d+)`?\s*:?\s*(meets|conflicts)\b\s*(?:with\s+)?(?:criteri(?:on|a)\s+(\d+(?:\s*(?:,|and)\s*\d+)*))?[.:]?\s*(.*)$",
+    re.I)
+ARCH_HANDOFF_ROW = re.compile(rf"^\s*[-*]\s+`?({ID}-B\d+)`?\s*:\s*([A-Za-z]+)\b")
 BEHAVIOUR_HEAD = re.compile(rf"^###\s+({ID}-B\d+)\b(.*)$")
 BEHAVIOUR_LINE = re.compile(r"^WHEN\s+\S.*\s+THE\s+\S.*\s+SHALL\s+\S")
 SCENARIO_LINE = re.compile(r"^\s*-\s+GIVEN\s+\S.*\bWHEN\s+\S.*\bTHEN\s+\S", re.I)
@@ -423,6 +439,50 @@ class Uncertainty:
 
 
 @dataclass
+class ArchRow:
+    """One row of a triage note's `Architectural behaviours`: the behaviour id, `meets` or `conflicts`, the criterion
+    numbers a `conflicts` row names, and the row as written."""
+
+    id: str
+    word: str
+    criteria: list[int] = field(default_factory=list)
+    text: str = ""
+
+
+def _arch_section_lines(text: str) -> list[str] | None:
+    low = {k.lower(): v for k, v in sections(text).items()}
+    return low.get(ARCH_SECTION.lower())
+
+
+def parse_architectural_handoff(text: str) -> dict[str, str]:
+    """The hand-off's `Architectural behaviours` lines: behaviour id -> its state as written (lower case)."""
+    out: dict[str, str] = {}
+    for line in _arch_section_lines(text) or []:
+        if (m := ARCH_HANDOFF_ROW.match(line)) and m.group(1) not in out:
+            out[m.group(1)] = m.group(2).lower()
+    return out
+
+
+def is_architectural(text: str) -> bool:
+    """True when the first non-blank line after the first `# ` title is exactly `Kind: architecture`."""
+    lines = text.replace("\r\n", "\n").split("\n")
+    title = next((i for i, ln in enumerate(lines) if ln.startswith("# ")), None)
+    if title is None or any(ln.strip() for ln in lines[:title]):
+        return False
+    return next((ln for ln in lines[title + 1:] if ln.strip()), None) == ARCH_MARK
+
+
+def architectural_ids(specs: Sequence[tuple[str, str]]) -> dict[str, str]:
+    """Behaviour id -> the path of the marked spec that defines it, over (path, text) pairs."""
+    out: dict[str, str] = {}
+    for path, text in specs:
+        if is_architectural(text):
+            for bid in parse_spec(text).behaviours:
+                out.setdefault(bid, path)
+    return out
+
+
+@dataclass
 class Triage:
     criteria: list[int] = field(default_factory=list)
     # The Intent section's fields by lower-case name (`goal`, `in scope`, `out of scope`, `assumptions`), the
@@ -447,12 +507,26 @@ class Triage:
     change_files: list[str] = field(default_factory=list)
     change_tests: list[str] = field(default_factory=list)
     change_commands: list[str] = field(default_factory=list)
+    # The Change section's `Specs:` line: each (spec path, ids to add or reword), whether it says `None` (or is
+    # absent), and the ids it removes.
+    change_specs: list[tuple[str, list[str]]] = field(default_factory=list)
+    change_specs_none: bool = True
+    change_specs_removed: list[str] = field(default_factory=list)
+    # Per gap row: (gap id, kind, sort, spec paths in code spans).
+    gap_facts: list[tuple[str, str, str, list[str]]] = field(default_factory=list)
     # The conversation setting `never`: gap id -> `findable`, `owner decision` or empty (a row with no sort), whether the
     # `Owner decisions` section exists, whether it says `None`, and its entries.
     sorts: dict[str, str] = field(default_factory=dict)
     owner_section: bool = False
     owner_none: bool = False
     owners: list[OwnerEntry] = field(default_factory=list)
+    # The section `Architectural behaviours`: whether it exists, whether it says `None`, its rows, and the text of each
+    # gap row by its id.
+    arch_section: bool = False
+    arch_none: bool = False
+    arch_rows: list[ArchRow] = field(default_factory=list)
+    arch_unread: list[str] = field(default_factory=list)  # the section's list items that are not in the row form
+    gap_text: dict[str, str] = field(default_factory=dict)
 
     @property
     def working(self) -> list[Uncertainty]:
@@ -521,6 +595,18 @@ def parse_triage(text: str) -> Triage:
     t.owner_section = OWNER_HEADING.lower() in low
     t.owner_none = len(owner) == 1 and bool(re.fullmatch(r"\W*none\W*", owner[0], re.I))
     t.owners = _owner_entries(owner)
+    arch = [ln for ln in low.get(ARCH_SECTION.lower(), []) if ln.strip()]
+    t.arch_section = ARCH_SECTION.lower() in low
+    t.arch_none = len(arch) == 1 and bool(re.fullmatch(r"\W*none\W*", arch[0], re.I))
+    for ln in arch:
+        if (a := ARCH_TRIAGE_ROW.match(ln)):
+            t.arch_rows.append(ArchRow(id=a.group(1), word=a.group(2).lower(), text=ln.strip(),
+                                       criteria=[int(n) for n in re.findall(r"\d+", a.group(3) or "")]))
+        elif re.match(r"\s*(?:[-*+]|\d+[.)]|\|)\s*\S", ln) and not t.arch_none:
+            t.arch_unread.append(ln.strip())  # a list item or a table row that the row form does not read
+    for ln in rows:
+        if (gid := GAP_ID.search(ln)):
+            t.gap_text[gid.group(0)] = ln.strip()
     if t.gap_rows:
         t.gaps = "some"
     elif len(gaps) == 1 and re.fullmatch(r"\W*none\W*", gaps[0], re.I):
@@ -528,7 +614,22 @@ def parse_triage(text: str) -> Triage:
     route = low.get("route", [])
     t.deliver, t.route = _field(route, "Deliver").lower(), _field(route, "Route").lower()
     t.change = "change" in low
+    for ln in rows:
+        gid, kind = GAP_ID.search(ln), GAP_KIND.search(ln)
+        paths = [s.strip() for s in CODE_SPAN.findall(ln) if s.strip().endswith(".md")]
+        if gid:
+            t.gap_facts.append((gid.group(0), " ".join(kind.group(1).lower().split()) if kind else "",
+                                t.sorts.get(gid.group(0), ""), paths))
     for line in low.get("change", []):
+        sm = re.match(r"^\s*[-*]\s+\**Specs\**\s*:\s*(.*)$", line, re.I)
+        if sm:
+            for g in SPECS_GROUP.finditer(sm.group(1)):
+                inner = g.group(2) or ""
+                removed = [m.group(1) for m in re.finditer(rf"`\s*remove\s+({ID}-(?:B|AC)\d+)\s*`", inner)]
+                t.change_specs_removed += removed
+                t.change_specs.append((g.group(1), [i for i in ANY_ID.findall(re.sub(r"`[^`]*`", "", inner))]))
+            t.change_specs_none = not t.change_specs
+            continue
         m = re.match(r"^\s*[-*]\s+\**(Files|Tests|Verify)\**\s*:\s*(.*)$", line, re.I)
         if m:
             target = {"files": t.change_files, "tests": t.change_tests, "verify": t.change_commands}[m.group(1).lower()]
@@ -601,11 +702,37 @@ def intent_problems(note: Triage) -> list[tuple[str, str, str]]:
     return bad
 
 
-def quick_problems(note: Triage) -> list[str]:
-    """Why a note may not take the quick lane; empty when it may. Measured from the note alone."""
+def spec_id_counts(ids: Sequence[str]) -> tuple[int, int]:
+    """(behaviours, criteria) among spec ids; a criterion id of an earlier layout counts as one too."""
+    return (len({i for i in ids if re.fullmatch(rf"{ID}-B\d+", i)}),
+            len({i for i in ids if re.fullmatch(rf"{ID}-AC\d+", i)}))
+
+
+def _under_path(path: str, listed: str) -> bool:
+    return path == listed or path.startswith(listed + "/")
+
+
+def quick_problems(note: Triage, *, spec_exists: Callable[[str], bool] | None = None,
+                   bookkeeping: Sequence[str] = ()) -> list[str]:
+    """Why a note may not take the quick lane; empty when it may. Measured from the note alone, with the files of the
+    repository (`spec_exists`) and the declared bookkeeping paths when given."""
     bad = []
-    if note.gaps != "none":
-        bad.append("the quick lane needs `None` under Gaps")
+    if note.gaps not in ("none", "some"):
+        bad.append("the quick lane needs `None` under Gaps, or rows of a small spec edit")
+    named = {p for p, _ in note.change_specs}
+    for gid, kind, sort, paths in note.gap_facts:
+        if kind not in QUICK_GAP_KINDS:
+            bad.append(f"{gid} is a `{kind}` gap: the quick lane takes only {' or '.join(QUICK_GAP_KINDS)} rows")
+        elif sort != "findable":
+            bad.append(f"{gid} is sorted `Owner decision`, not `Findable`: the quick lane takes only findable gaps")
+        elif not paths:
+            bad.append(f"{gid} names no owner spec file in a code span")
+        else:
+            for p in paths:
+                if spec_exists is not None and not spec_exists(p):
+                    bad.append(f"{gid} names `{p}`, which is not a file of the repository")
+                elif note.change and p not in named:
+                    bad.append(f"the `Specs:` line leaves out `{p}`, the owner spec of {gid}")
     if note.deliver != "code":
         bad.append("the quick lane delivers code")
     if note.working:
@@ -615,15 +742,27 @@ def quick_problems(note: Triage) -> list[str]:
     if not note.change:
         bad.append("the quick lane needs a `## Change` section")
         return bad
+    if note.gap_facts and note.change_specs_none:
+        bad.append("the Change section says `Specs: None` beside gap rows: name the spec files to edit")
+    if len(named) > QUICK_MAX["spec_files"]:
+        bad.append(f"{len(named)} spec files, over {QUICK_MAX['spec_files']}")
+    behaviours, criteria = spec_id_counts([i for _, ids in note.change_specs for i in ids])
+    if behaviours > QUICK_MAX["behaviours"]:
+        bad.append(f"{behaviours} behaviour ids, over {QUICK_MAX['behaviours']}")
+    if criteria > QUICK_MAX["criterion_ids"]:
+        bad.append(f"{criteria} criterion ids, over {QUICK_MAX['criterion_ids']}")
+    if note.change_specs_removed:
+        bad.append(f"`Specs:` removes {note.change_specs_removed[0]}: the quick lane removes no id")
+    counted = [f for f in note.change_files if not any(_under_path(f, b) for b in bookkeeping)]
     if not note.change_files:
         bad.append("the Change section names no code file under `Files:`")
-    if len(note.change_files) > QUICK_MAX["code_files"]:
-        bad.append(f"{len(note.change_files)} code files, over {QUICK_MAX['code_files']}")
+    if len(counted) > QUICK_MAX["code_files"]:
+        bad.append(f"{len(counted)} code files, over {QUICK_MAX['code_files']}")
     if not note.change_tests:
         bad.append("the Change section names no test file under `Tests:`")
     if not note.change_commands:
         bad.append("the Change section names no command under `Verify:`")
-    docs = [f for f in note.change_files + note.change_tests if f.endswith(".md")]
+    docs = [f for f in counted + note.change_tests if f.endswith(".md")]
     if docs:
         bad.append(f"`{docs[0]}` is a document: a change to a document is not a quick change")
     return bad
@@ -822,6 +961,8 @@ def row_problems(plan: Plan) -> tuple[list[str], list[str]]:
     for r in plan.rows:
         if not r.id or r.kind not in ROW_KINDS or not r.file:
             bad.append(f"row `{r.id or '?'}` of `{r.phase}` needs an id, a kind of {'/'.join(ROW_KINDS)} and a file")
+        elif r.kind == "remove":
+            continue  # PRW-B2: a removal row asks for no proof and no test row before it
         elif r.kind == "test":
             if ROW_PROVES.search(r.proves):
                 tested.add(r.phase)
@@ -830,6 +971,30 @@ def row_problems(plan: Plan) -> tuple[list[str], list[str]]:
         elif r.kind == "code" and r.phase not in tested:
             bad.append(f"code row `{r.id}` has no test row before it in `{r.phase}`")
     return empty, bad
+
+
+def removal_problems(plan: Plan) -> list[tuple[str, str]]:
+    """(message, fix) pairs, each naming its row: a row of any kind for a file under `.claude/` (PRW-B3), a removal
+    row whose path is absolute or has a parent element (PRW-B4), and a removal row whose file another row names
+    (PRW-B5)."""
+    out: list[tuple[str, str]] = []
+    for r in plan.rows:
+        path = r.file.replace("\\", "/")
+        if path.startswith(".claude/"):
+            out.append((f"row `{r.id}` names `{r.file}`, a file under `.claude/`, which no row may name",
+                        "remove the row and name the change a person makes there in the hand-off section"))
+        if r.kind == "remove" and r.file and (path.startswith("/") or ".." in path.split("/")):
+            out.append((f"removal row `{r.id}` names `{r.file}`, an absolute path or one with a parent element",
+                        "name the file by its path from the repository root"))
+    removals = [r for r in plan.rows if r.kind == "remove" and r.file]
+    for r in removals:
+        for other in plan.rows:
+            if other is r or other.file != r.file or (other.kind == "remove" and other.id < r.id):
+                continue
+            out.append((f"removal row `{r.id}` and row `{other.id}` both name `{r.file}`",
+                        "give a removed file no other row; a file that moves is a removal row for the old path "
+                        "and a row of another kind for the new path"))
+    return out
 
 
 def task_criteria(cell: str) -> set[int]:
@@ -897,6 +1062,23 @@ def parse_report(text: str) -> dict[str, str]:
     return out
 
 
+def report_notes(text: str) -> dict[str, str]:
+    """The code report's row table: row id -> the Note cell as written."""
+    out: dict[str, str] = {}
+    header: list[str] | None = None
+    for line in {k.lower(): v for k, v in sections(text).items()}.get("rows", []):
+        cells = _cells(line)
+        if cells is None:
+            continue
+        if header is None:
+            header = [c.lower() for c in cells]
+            continue
+        got = dict(zip(header, cells, strict=False))
+        if got.get("row"):
+            out[got["row"]] = got.get("note", "").strip()
+    return out
+
+
 INVENTORY_PURPOSE_MAX = 300
 
 
@@ -927,7 +1109,8 @@ def inventory(specs: Sequence[tuple[str, str]]) -> str:
                 break
         purpose = " ".join(para)
         first = re.split(r"(?<=[.!?])\s", purpose, maxsplit=1)[0][:INVENTORY_PURPOSE_MAX]
-        out += [f"## `{path}`: {title}", ""]
+        out += [f"## `{path}`: {title}"]
+        out += [ARCH_MARK, ""] if is_architectural(text) else [""]
         if first:
             out += [first, ""]
         if used_by.get(path):

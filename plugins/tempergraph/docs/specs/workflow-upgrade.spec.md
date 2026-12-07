@@ -19,6 +19,7 @@
 - `upgrade-workflow.spec.md`: built-in upgrade workflow
 - `version-metadata.spec.md`: range selection and compatibility states (VER-B2); compatibility changelog entries (VER-B9); engine-shipped transforms (VER-B13); workflow version fields (VER-B14); stamp record (VER-B16); workflow change notes (VER-B17)
 - `workflow-audit.spec.md`: workflow audit
+- `workflow-change-report.spec.md`: the change report of a registered workflow (WCR-B1, WCR-B5, WCR-B6)
 - `workspace-and-concurrency.spec.md`: workspace and concurrency
 
 ## Behaviours
@@ -134,9 +135,10 @@ WHEN V5 classifies a change THE engine SHALL pass a `prompt` change, fail a `cri
 
 ### WUP-B20 Version proposal and change notes
 
-WHEN an upgrade finishes THE engine SHALL propose `patch` when every change is by transform and none is model-facing, `minor` when prompts, briefs, lessons or criteria changed or an optional input was added, and `major` when a change matches a change-note surface ([VER-B17](version-metadata.spec.md)), a removed or renamed input, artifact key or unit a parent may name; propose `requires_engine` as `>=<engine_version>,<next major>`; write both to the branch only with `--bump`; and for a `major` or `minor` proposal draft `changes/<new version>.json` for the owner to edit.
+WHEN an upgrade finishes THE engine SHALL propose `patch` when every change is by transform and none is model-facing, `minor` when prompts, briefs, lessons or criteria changed or an optional input was added, and `major` when a change matches a change-note surface ([VER-B17](version-metadata.spec.md)), a removed or renamed input, artifact key or unit a parent may name; propose `requires_engine` as `>=<engine_version>,<next major>`; write both to the branch only with `--bump`; and for a `major` or `minor` proposal draft `changes/<new version>.json`, marked `"draft": true`, for the owner to edit.
 
 - GIVEN only transform changes to declarations WHEN finished THEN the proposal is `patch`
+- GIVEN a `minor` proposal WHEN `--bump` writes it THEN `changes/<new version>.json` exists and carries `"draft": true`
 
 ### WUP-B21 Stamp, pull request and report
 
@@ -150,6 +152,13 @@ WHEN a parent's upgrade plans and a sub-workflow it runs renamed an output key i
 
 - GIVEN a parent whose `verify` unit runs a sub-workflow that renamed its output key in 2.0.0's change notes WHEN the parent plans THEN a `rename_field` item points at the parent's reference
 
+### WUP-B22 The check shows what changed in the workflow
+
+WHEN `upgrade --check` prints the plan of a workflow whose registry entry holds a `previous` THE engine SHALL add the change report ([WCR-B1](workflow-change-report.spec.md)) to it, as text ([WCR-B6](workflow-change-report.spec.md)) or under the key `changes` of its JSON ([WCR-B5](workflow-change-report.spec.md)), and put null under `changes` for a workflow whose entry holds none.
+
+- GIVEN a registered workflow whose entry holds a `previous` at 0.1.0 and a `version` of 0.2.0 WHEN `upgrade --check` prints JSON THEN `changes` holds the report with `previous_version` "0.1.0" and `version` "0.2.0"
+- GIVEN a registered workflow whose entry holds no `previous` WHEN `upgrade --check` prints JSON THEN `changes` is null
+
 ## Acceptance criteria
 
 - WUP-AC1 (WUP-B1, WUP-B10, WUP-B16, WUP-B15): `upgrade --check` and `upgrade-check` give the same plan and leave the source, the state root and the package unchanged (hash test)
@@ -157,8 +166,9 @@ WHEN a parent's upgrade plans and a sub-workflow it runs renamed an output key i
 - WUP-AC3 (WUP-B19, WUP-B5, WUP-B11, WUP-B12): Each check V1 to V8 has a fixture upgrade that fails it alone, exits 4 and writes no stamp
 - WUP-AC4 (WUP-B8): Every scenario of WUP-B8 is a test
 - WUP-AC5 (WUP-B14, WUP-B7): No upgrade writes outside its branch's package folder and its upgrade record (file-system guard in tests), and an installed copy is refused
-- WUP-AC6 (WUP-B21, WUP-B20): The report's shares by transform, model and person add up to the items done, and the version proposal follows its rule
+- WUP-AC6 (WUP-B21, WUP-B20): The report's shares by transform, model and person add up to the items done, the version proposal follows its rule, and a drafted `changes/<new version>.json` carries `"draft": true`
 - WUP-AC7 (WUP-B3, WUP-B4, WUP-B6, WUP-B13, WUP-B18): Fixtures cover an assisted edit gated by its rules and a judge, an owner pause, a sub-workflow's rename reaching its parent, authoring's re-approval exception and `--no-assist`
+- WUP-AC8 (WUP-B22): `upgrade --check` on a fixture workflow whose entry holds a `previous` gives `changes` with the keys of WCR-B5, tested against a schema, and the hash test of WUP-AC1 holds
 
 ## Open questions
 

@@ -3,6 +3,7 @@ rule files against the format module, and the scripts and the last stage on a sc
 
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import json
 import re
@@ -13,7 +14,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, git_facts, run_check
 from tempergraph.run.commands import CommandRefusal, CommandRun, resolve_command
@@ -98,8 +98,10 @@ def test_every_named_seed_has_a_case() -> None:
     for gate, c in rows:
         for seed in ((c.get("verifier") or {}).get("scale") or {}).get("seeds") or []:
             case = json.loads((ROOT / "evals" / "calibration" / gate / seed / "case.json").read_text())
-            assert case["seed"]["criterion_id"] == c["id"]
-            assert case["seed"]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
+            block = case["seed"] if isinstance(case["seed"], list) else [case["seed"]]  # one entry or a list
+            mine = [e for e in block if e["criterion_id"] == c["id"]]
+            assert mine, (gate, seed, c["id"])
+            assert mine[0]["expected"] == ("MET" if seed.startswith("met-") else "UNMET")
 
 
 # -- the rule files say what the format module reads ----------------------------------------------------
@@ -165,8 +167,10 @@ def test_the_task_notes_rule_examples_match_the_parsers() -> None:
         ("docs/specs/session-expiry.spec.md", "SES-B1, SES-B2", True), ("src/auth/session.py", "lines 10-60", True)]
     assert "**Reading list**" in rule and "opens another file only for what the list does not answer" in rule
     report = _example(rule, "# Code report:")
-    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {}
-    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS[0] == "Rows"
+    # CRT-AC3: the Rows table is in the example of every lane
+    assert fmt.headings_missing(report, fmt.REPORT_HEADINGS) == [] and fmt.parse_report(report) == {"AC 1": "done"}
+    assert "## Rows\n\n  | Row | Status | Note |" in rule and fmt.QUICK_REPORT_HEADINGS == fmt.REPORT_HEADINGS
+    assert fmt.REPORT_HEADINGS[0] == "Rows"
     for route in fmt.ROUTES:
         assert f"`{route}`" in rule
     quick = fmt.parse_triage("## Acceptance criteria\n\n1. One\n\n## Gaps\n\nNone\n\n" + _example(rule, "## Route"))
@@ -176,13 +180,118 @@ def test_the_task_notes_rule_examples_match_the_parsers() -> None:
     assert f"| Acceptance criteria of the task | at most {fmt.QUICK_MAX['criteria']} |" in rule
     assert f"| Code files to change, beside their tests | at most {fmt.QUICK_MAX['code_files']} |" in rule
     assert f"more than {fmt.QUICK_MAX['lines']} changed lines" in rule
+    # AC 5: the table and the sentence carry the spec limits, and the Change example has a `Specs:` line
+    assert f"| at most {fmt.QUICK_MAX['spec_files']} spec files" in rule
+    assert f"{fmt.QUICK_MAX['behaviours']} behaviour ids" in rule and f"{fmt.QUICK_MAX['criterion_ids']} criterion ids" in rule
+    assert f"{fmt.QUICK_MAX['spec_lines']} changed spec lines" in rule
+    with_specs = _example(rule, "## Route")
+    assert "- Specs: " in with_specs
+    parsed = fmt.parse_triage("## Acceptance criteria\n\n1. One\n\n## Gaps\n\nNone\n\n" + with_specs)
+    assert parsed.change_specs and all(path for path, _ in parsed.change_specs)
+
+
+# AC 15: each integer a document states next to a limit word equals the value of `fmt.QUICK_MAX`.
+LIMIT_WORDS = (("changed spec lines", "spec_lines"), ("spec lines", "spec_lines"), ("changed lines", "lines"),
+               ("code files", "code_files"), ("spec files", "spec_files"), ("behaviour ids", "behaviours"),
+               ("criterion ids", "criterion_ids"), ("acceptance criteria", "criteria"))
+LIMIT_PATTERN = re.compile(r"\b(\d+)\s+(" + "|".join(re.escape(w) for w, _ in LIMIT_WORDS) + r")\b")
+LIMIT_FILES = ("README.md", "rules/task-notes.rule.md", "prompts/triage.md", "prompts/code.md")
+
+
+def _limit_numbers(text: str) -> list[tuple[str, int, int]]:
+    """Each (key, stated, held) of the integers `text` states next to a limit word."""
+    keys = dict(LIMIT_WORDS)
+    return [(keys[m.group(2)], int(m.group(1)), fmt.QUICK_MAX[keys[m.group(2)]]) for m in LIMIT_PATTERN.finditer(text)]
+
+
+def test_ac15_every_limit_the_documents_state_equals_quick_max() -> None:
+    for name in LIMIT_FILES:
+        found = _limit_numbers((ROOT / name).read_text(encoding="utf-8"))
+        assert found, name
+        assert all(stated == held for _, stated, held in found), (name, found)
+        assert {"code_files", "spec_files"} <= {k for k, _, _ in found}, (name, found)
+
+
+def test_ac15_the_reader_fails_when_one_number_differs() -> None:
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert all(s == h for _, s, h in _limit_numbers(text))
+    changed = text.replace(f"{fmt.QUICK_MAX['spec_files']} spec files", "9 spec files", 1)
+    assert changed != text and any(s != h for _, s, h in _limit_numbers(changed))
+
+
+# AC 16: a test names each criterion the outcome gate's `ts-traced` asks, and none is skipped.
+TRACED_IDS = ("IRV-AC1", "IRV-AC2", "IRV-AC4", "IRV-AC10", "IRV-AC24", "IRV-AC25", "IRV-AC26", "IRV-AC27",
+              "RGN-AC1", "RGN-AC4", "RGN-AC17", "RGN-AC18")
+
+
+def _unskipped_test_texts() -> list[str]:
+    import ast
+
+    out = []
+    for path in sorted((ROOT / "tests").glob("test_*.py")):
+        source = path.read_text(encoding="utf-8")
+        lines = source.splitlines()
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.FunctionDef) and node.name.startswith("test_"):
+                if any("skip" in ast.dump(d) for d in node.decorator_list):
+                    continue
+                out.append("\n".join(lines[max(node.lineno - 2, 0):node.end_lineno]).lower().replace("-", "_"))
+    return out
+
+
+def test_ac16_a_test_names_each_criterion_the_outcome_gate_asks() -> None:
+    texts = _unskipped_test_texts()
+    for cid in TRACED_IDS:
+        pattern = re.compile(cid.lower().replace("-", "_") + r"(?!\d)")
+        assert any(pattern.search(t) for t in texts), cid
+
+
+# AC 17: revision 32 of the outcome record and the texts of the three criteria it changes.
+def _spec_line_text(spec: str, cid: str) -> str:
+    for line in (ROOT / "docs" / "specs" / spec).read_text(encoding="utf-8").splitlines():
+        m = re.match(rf"^- \[[ x]\] {re.escape(cid)} (.*)$", line)
+        if m:
+            return m.group(1)
+    raise AssertionError(f"{cid} has no line in {spec}")
+
+
+def _criteria_of(node: Any) -> list[dict[str, Any]]:
+    found: list[dict[str, Any]] = []
+    if isinstance(node, dict):
+        if "id" in node and "text" in node and "verified_by" in node:
+            found.append(node)
+        for v in node.values():
+            found += _criteria_of(v)
+    elif isinstance(node, list):
+        for v in node:
+            found += _criteria_of(v)
+    return found
+
+
+def test_ac17_the_outcome_record_holds_revision_32_and_the_spec_texts() -> None:
+    o = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    entry = next(r for r in o["revisions"] if r["revision"] == 32)
+    assert o["revision"] >= 32 and entry["origin"] == "authored" and "issue 83" in entry["note"]
+    assert entry["at"] > next(r for r in o["revisions"] if r["revision"] == 31)["at"]
+    criteria = _criteria_of(o)
+    ids = [c["id"] for c in criteria]
+    for cid, spec in (("ts-tri-route", "triage.spec.md"), ("ts-code-lane", "code.spec.md"),
+                      ("ts-rev-step", "independent-review.spec.md")):
+        assert ids.count(cid) == 1, cid
+        assert next(c for c in criteria if c["id"] == cid)["text"] == _spec_line_text(spec, cid), cid
 
 
 # A sentence several prompts or briefs carry is one rule; a copy edited alone is two rules. Each entry is the words
 # that mark the sentence and the sentence itself: a file that holds the mark holds the whole sentence.
+ARCH_SENTENCE = ("A criterion that conflicts with an architectural behaviour or an accepted decision record is asked "
+                 "of the owner before the spec or the record is read as the defect.")
+REASON_SENTENCE = ("A spec states what is verified, a decision record gives the reason for it, and a record that "
+                   "another record replaces is read as the reason for an earlier decision and never as a requirement.")
 SHARED_SENTENCES = (
+    ("is read as the reason for an earlier decision", REASON_SENTENCE),
     ("rank above the specs", "The task's acceptance criteria rank above the specs and decision records, those above "
      "the plan, and the plan above the code."),
+    ("asked of the owner before", ARCH_SENTENCE),
     ("claims to verify", "What a step said, a status mark and a reported result are claims to verify, never evidence."),
     ("the line behind its MET", "A criterion the gate's check verified is graded from the check's finding: quote that "
      "finding from the evidence as the line behind its MET, and never grade it UNVERIFIABLE because you cannot run "
@@ -197,7 +306,25 @@ SHARED_SENTENCES = (
     ("never `ls`", "read, search and list files with the file tools (read, grep, glob), never `ls`, `cat`, `wc` or "
      "`python -c`."),
 )
-IN_EVERY_BRIEF = ("rank above the specs", "claims to verify", "the line behind its MET", "from the file you read")
+IN_EVERY_BRIEF = ("rank above the specs", "asked of the owner before", "is read as the reason for an earlier decision", "claims to verify", "the line behind its MET",
+                  "from the file you read")
+
+
+def test_the_documents_rule_and_every_brief_ask_the_owner_of_a_conflict_beside_the_ranking() -> None:
+    """ABH-AC8 (AC 8): the sentence of ABH-B15 sits beside the unchanged truth ranking."""
+    rule = (ROOT / "rules" / "documents.rule.md").read_text()
+    assert ARCH_SENTENCE in rule
+    assert REASON_SENTENCE in (ROOT / "rules" / "decision.rule.md").read_text()  # ABH-AC13
+    positions = [rule.index(w) for w in ("1. The task's acceptance criteria", "2. Specs and decision records",
+                                         "3. The plan", "4. The code")]
+    assert positions == sorted(positions)
+    briefs = sorted((ROOT / "judges").glob("*.md"))
+    assert len(briefs) == 11
+    for brief in briefs:
+        text = brief.read_text()
+        assert "rank above the specs" in text and ARCH_SENTENCE in text, brief.name
+        flat = " ".join(text.split())  # ABH-AC13: after the conflict sentence, before the claims sentence
+        assert flat.index(ARCH_SENTENCE) < flat.index(REASON_SENTENCE) < flat.index("What a step said"), brief.name
 
 
 def test_a_sentence_shared_by_prompts_or_briefs_reads_the_same_in_each() -> None:
@@ -564,7 +691,7 @@ def test_the_last_stage_never_fails_a_run_for_a_missing_remote_or_tool() -> None
     pushed = routing.finalize(_Final({"git remote": (0, "origin\n"), "git push": (0, "")}))
     assert pushed.outcome == "pushed" and pushed.manual_steps
     assert routing.finalize(_Final({}, branch="bad branch;rm")).outcome == "skipped"
-    assert set(SPEC.finalizer_outcomes) == {"opened", "reused", "pushed", "skipped"}
+    assert set(SPEC.finalizer_outcomes) == {"opened", "reused", "pushed", "skipped", "committed", "left"}  # DLV-AC9
 
 
 def test_a_spec_edit_with_no_behaviour_change_is_reported_as_collateral(repo: Path) -> None:
@@ -639,11 +766,14 @@ def test_a_quick_change_inside_its_limits_passes_the_code_gate(tmp_path: Path) -
     res, _ = run_check(SPEC.units["code"].gate, ctx)
     assert res.result == "PASS", res.evidence
     assert _named(res, "ts-code-lane") == ["pass"] and _named(res, "ts-code-proof") == ["pass"]
-    assert "Criterion tests: AC 1 -> tests/test_config.py; AC 2 -> tests/test_config.py" in res.evidence
+    assert ("Criterion tests: AC 1 -> tests/test_config.py::test_missing_config_prints_one_line_naming_the_file "
+            "(only proof); AC 2 -> tests/test_config.py::test_missing_config_exits_with_code_2 (only proof)"
+            ) in res.evidence  # CRT-AC7
 
 
 @pytest.mark.parametrize("changed", [
-    ("src/tool/config.py", "docs/specs/config-file.spec.md"),  # a spec was edited
+    ("src/tool/config.py", "docs/specs/config-file.spec.md"),  # a spec the note does not name was edited (AC 3)
+    ("src/tool/config.py", "docs/adr/x.adr.md"),  # a decision record was changed (AC 3)
     ("src/tool/config.py", "src/tool/main.py"),  # a file the note does not name
     ("src/tool/config.py", "src/tool/a.py", "src/tool/b.py"),  # too many code files
 ])
@@ -817,6 +947,27 @@ def test_the_description_lists_the_findings_that_block_nothing(tmp_path: Path) -
     assert head not in summary.build(_Summary(tmp_path, {}, {}))
 
 
+def test_the_description_lists_the_existing_gaps_of_the_last_outcome_result(tmp_path: Path) -> None:
+    # PRD-AC10 (AC 10)
+    (tmp_path / "note.md").write_text("## Acceptance criteria\n\n1. One\n")
+    (tmp_path / "report.md").write_text("## Verification\n\n- `pytest`: passed\n")
+
+    def described(facts: dict[str, dict[str, str]]) -> list[str]:
+        ctx = _Summary(tmp_path, {}, {"git diff --name-only": "src/a.py\n"})
+        ctx.facts = facts
+        return summary.build(ctx).splitlines()
+
+    # the facts are the last result's: SES-AC3 is reported twice and sits on the line once, in sorted order
+    lines = described({"outcome": {"existing-gaps-1": "SES-AC3 SES-AC1", "existing-gaps-2": "SES-AC3 SES-AC2"}})
+    after = lines[lines.index("### The change"):]
+    end = next(i for i, ln in enumerate(after) if ln.startswith(("Hand-overs", "The gates")))
+    assert [ln for ln in after[:end] if ln.strip()][-1] == "Existing gaps: SES-AC1, SES-AC2, SES-AC3."
+    # an earlier result's gap that the last result no longer reports is not on the line
+    assert "SES-AC9" not in "\n".join(lines)
+    for facts in ({"outcome": {}}, {}):
+        assert not any(ln.startswith("Existing gaps") for ln in described(facts))
+
+
 # -- the plan's marks: checked first at the code gate, then verified against what changed -------------------
 
 DONE = ROOT / "evals" / "checks" / "code" / "must-pass" / "1-done"
@@ -899,7 +1050,9 @@ def test_the_code_step_declares_the_preview_and_its_prompt_runs_the_commands_thr
     step = SPEC.units["code"].step
     assert step is not None and step.self_check is True
     assert all(SPEC.units[u].step.self_check is False for u in SPEC.order  # type: ignore[union-attr]
-               if u != "code" and SPEC.units[u].kind == "step")
+               if u not in ("code", "discovery") and SPEC.units[u].kind == "step")
+    discovery = SPEC.units["discovery"].step
+    assert discovery is not None and discovery.self_check is True  # ts-dis-preview
     text = _code_prompt()
     assert ('make that one run through the preview command that the engine names under "check your work before you '
             'end"') in text.lower()
@@ -985,6 +1138,136 @@ def test_a_preview_on_an_unfinished_plan_runs_no_command(tmp_path: Path) -> None
     assert ctx.ran == [] and _named(res, "ts-code-rows") == ["fail"]  # the marks still come first
 
 
+# -- a command the preview leaves to the gate (LTG-B1, LTG-B6) -----------------------------------------------
+
+
+def test_the_code_prompt_says_what_a_command_left_to_the_gate_means() -> None:  # AC 8, ts-code-left
+    text = _code_prompt().lower()
+    for phrase in checks.PROMPT_SAYS["ts-code-left"][1]:
+        assert phrase in text, phrase
+    assert "left to the gate" in text and "is run by the gate after the session" in text
+    assert "`tests_passed`: `yes` when every verification command the preview ran exited 0" in text
+    for phrase in checks.PROMPT_SAYS["ts-code-once"][1] + checks.PROMPT_SAYS["ts-code-preview"][1]:
+        assert phrase in text, phrase  # the earlier sentences stay word for word
+
+
+def _seed_killed(store: Path, argv: tuple[str, ...] = ("git", "--version")) -> None:
+    """A row the way a kill leaves it: the command was killed at its limit in an earlier call."""
+    run = CommandRun(argv=argv, timed_out=True, outcome="killed", limit_s=60.0, duration_s=60.0, prefix=" ".join(argv))
+    store.parent.mkdir(parents=True, exist_ok=True)
+    store.write_text(json.dumps({"key": "k", "at_base": False, "run": run.to_json()}) + "\n", encoding="utf-8")
+
+
+class _Starts:
+    """Stands in for the engine's process start: counts each start and answers with a chosen exit code."""
+
+    def __init__(self, exit_code: int = 0, timed_out: bool = False) -> None:
+        self.exit_code, self.timed_out, self.started = exit_code, timed_out, 0
+
+    def __call__(self, cmd: Any, *args: Any, **kw: Any) -> CommandRun:
+        self.started += 1
+        return CommandRun(argv=cmd.argv, exit_code=None if self.timed_out else self.exit_code,
+                          finished=not self.timed_out, timed_out=self.timed_out, duration_s=1.0,
+                          outcome="killed" if self.timed_out else "finished", prefix=cmd.prefix, limit_s=60.0,
+                          tail="boom")
+
+
+def test_a_preview_reports_a_left_or_killed_command_as_a_maybe_and_the_gate_fails_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 8, ts-code-previewed, ts-code-leftrun
+    starts = _Starts(exit_code=1)
+    monkeypatch.setattr("tempergraph.run.checks.run_command", starts)
+    store = tmp_path / "store" / "command_runs.jsonl"
+    _seed_killed(store)
+    ctx = _preview_ctx(tmp_path / "a", DONE, GitFacts(clean=False), store)
+    res, _ = run_check(SPEC.units["code"].gate, ctx)
+    assert starts.started == 0 and [r.left_to_gate for r in ctx.runs][:1] == [True]
+    assert _named(res, "ts-code-verify") == ["maybe"], res.evidence
+    assert "`git --version`: not run" in res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    # a command killed at its limit in the preview is a maybe too, never a fail
+    killed = _Starts(timed_out=True)
+    monkeypatch.setattr("tempergraph.run.checks.run_command", killed)
+    ctx = _preview_ctx(tmp_path / "b", DONE, GitFacts(clean=False), tmp_path / "other" / "command_runs.jsonl")
+    res, _ = run_check(SPEC.units["code"].gate, ctx)
+    assert killed.started == 1 and _named(res, "ts-code-verify") == ["maybe"], res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    # the gate on the same store starts the left command once and its failure fails ts-code-verify
+    monkeypatch.setattr("tempergraph.run.checks.run_command", starts)
+    gate = _code_ctx(tmp_path / "c", DONE, GitFacts(), store)
+    res, _ = run_check(SPEC.units["code"].gate, gate)
+    assert starts.started == 1 and not any(r.left_to_gate for r in gate.runs)
+    assert _named(res, "ts-code-verify") == ["fail"], res.evidence
+    assert "`git --version`: run" in res.evidence
+
+
+SLOW_SCRIPT = """import os, sys, time
+with open(os.environ["SLOW_STARTS"], "a") as fh:
+    fh.write("x\\n")
+while not os.path.exists(os.environ["SLOW_STARTS"] + ".go"):
+    time.sleep(0.02)
+sys.exit(1)
+"""
+
+
+def _slow_ctx(work: Path, store: Path, preview: bool) -> _Counting:
+    """The code check's context over a plan whose one verification command is the declared script `python slow.py`."""
+    ctx = _code_ctx(work, DONE, GitFacts(clean=not preview), store)
+    (work / "slow.py").write_text(SLOW_SCRIPT)
+    (work / "tempergraph.commands.json").write_text(json.dumps({"schema_version": 1, "commands": ["python slow.py"]}))
+    for name in ("phases.md", "code_report.md"):
+        (work / name).write_text((work / name).read_text().replace("`git --version`", "`python slow.py`"))
+    ctx.preview = preview
+    return ctx
+
+
+def test_a_declared_slow_script_is_killed_by_one_preview_left_by_the_next_and_started_once_by_the_gate(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 8, ts-code-previewed, ts-code-leftrun
+    # no stand-in for the process start and no row written by hand: the script holds until the test lets it end, the
+    # first preview kills it at the check's limit of 2 s, and the row a later call reads is the one that kill left
+    starts = tmp_path / "starts.txt"
+    monkeypatch.setenv("SLOW_STARTS", str(starts))
+    store = tmp_path / "store" / "command_runs.jsonl"
+    work = tmp_path / "work"
+
+    def started() -> int:
+        return len(starts.read_text().splitlines()) if starts.exists() else 0
+
+    first = _slow_ctx(work, store, True)
+    res, _ = run_check(dataclasses.replace(SPEC.units["code"].gate, check_timeout_s=2), first)
+    assert started() == 1 and [r.timed_out for r in first.runs] == [True]
+    assert _named(res, "ts-code-verify") == ["maybe"] and res.result != "FAIL", res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    (row,) = [json.loads(ln) for ln in store.read_text().splitlines()]
+    assert row["run"]["outcome"] == "killed" and row["preview"] is True and row["unit"] == "code"
+    second = _slow_ctx(work, store, True)
+    res, _ = run_check(SPEC.units["code"].gate, second)
+    assert started() == 1 and [r.left_to_gate for r in second.runs] == [True]  # the second preview starts nothing
+    assert _named(res, "ts-code-verify") == ["maybe"] and res.result != "FAIL", res.evidence
+    assert not [f for f in res.findings if f.status == "fail"], res.evidence
+    Path(f"{starts}.go").write_text("")  # the script now ends at once, with exit 1
+    gate = _slow_ctx(work, store, False)
+    res, _ = run_check(SPEC.units["code"].gate, gate)
+    assert started() == 2 and not any(r.left_to_gate or r.timed_out for r in gate.runs)  # the gate's one start
+    failing = [f for f in res.findings if f.criterion == "ts-code-verify" and f.status == "fail"]
+    assert failing and "exit 1" in failing[0].message, res.evidence  # what the next attempt is told
+
+
+def test_a_slow_command_is_started_once_in_the_visit_and_its_failure_reaches_the_next_attempt(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # AC 8, ts-code-leftrun, ts-code-left
+    starts = _Starts(exit_code=1)
+    monkeypatch.setattr("tempergraph.run.checks.run_command", starts)
+    store = tmp_path / "store" / "command_runs.jsonl"
+    _seed_killed(store)  # the declared slow command was killed at its limit in an earlier call
+    for n in (1, 2):  # two previews of the visit start nothing
+        ctx = _preview_ctx(tmp_path / f"p{n}", DONE, GitFacts(clean=False), store)
+        run_check(SPEC.units["code"].gate, ctx)
+    assert starts.started == 0
+    res, _ = run_check(SPEC.units["code"].gate, _code_ctx(tmp_path / "gate", DONE, GitFacts(), store))
+    assert starts.started == 1  # the one start of the visit is the gate's
+    failing = [f for f in res.findings if f.criterion == "ts-code-verify" and f.status == "fail"]
+    assert failing and "exit 1" in failing[0].message  # the finding the next attempt is told
+
+
 def _previewed_then_committed(repo: Path, store: Path) -> str:
     base = _git(repo, "rev-parse", "HEAD").strip()
     _copy(DONE, repo)
@@ -1063,7 +1346,7 @@ def test_the_gates_evidence_says_for_each_command_whether_it_was_reused_or_run(
 
 PROCESS = {"ts-dis-narrow": "discovery", "ts-plan-reading": "plan", "ts-code-once": "code", "ts-code-reuse": "code",
            "ts-code-preview": "code", "ts-code-previewed": "code", "ts-code-session": "code", "ts-code-rerun": "code",
-           "ts-code-ran": "code"}  # AC 2, AC 3, AC 4, AC 5
+           "ts-code-ran": "code", "ts-code-left": "code", "ts-code-leftrun": "code"}  # AC 2, AC 3, AC 4, AC 5, AC 8
 # Words that put a criterion on what a judge cannot open: the step's prompt, its session or the gate's runs.
 UNSEEN = re.compile(r"\b(prompts?|sessions?|command runs?|reused|run once|runs once)\b", re.I)
 
@@ -1096,7 +1379,13 @@ def test_a_prompt_that_drops_an_instruction_fails_its_gate_check(tmp_path: Path,
     assert [f.status for f in got] == ["fail"] and "open another file only" in got[0].message
     assert all(f.status == "pass" for f in checks._prompt_says("ts-code-once"))
     assert all(f.status == "pass" for f in checks._prompt_says("ts-code-preview"))
+    assert all(f.status == "pass" for f in checks._prompt_says("ts-code-left"))  # AC 8, ts-code-left
     code = prompts / "code.md"
+    code.write_text(code.read_text().replace("Its failure comes back as the gate's finding",
+                                             "Its failure is ignored"))
+    gone = checks._prompt_says("ts-code-left")  # AC 8, ts-code-left
+    assert [f.status for f in gone] == ["fail"] and "gate's finding" in gone[0].message
+    code.write_text(code.read_text().replace("Its failure is ignored", "Its failure comes back as the gate's finding"))
     code.write_text(code.read_text().replace("the phases' own test runs stay plain commands", "run what you like"))
     dropped = checks._prompt_says("ts-code-preview")  # AC 2, ts-code-preview
     assert [f.status for f in dropped] == ["fail"] and "stay plain commands" in dropped[0].message
@@ -1109,7 +1398,8 @@ def test_the_code_gate_names_its_process_criteria_on_a_finished_plan(tmp_path: P
     assert _named(res, "ts-code-once") == ["pass"], res.evidence
     assert _named(res, "ts-code-reuse") == ["n_a"]  # no store outside a run
     assert _named(res, "ts-code-preview") == ["pass"] and _named(res, "ts-code-ran") == ["pass"]  # AC 2, AC 5
-    for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun"):  # the session's own run is not visible here
+    assert _named(res, "ts-code-left") == ["pass"]  # AC 8, ts-code-left
+    for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun", "ts-code-leftrun"):  # AC 8, ts-code-leftrun
         assert _named(res, cid) == ["n_a"], cid
         assert "tests prove" in next(f.message for f in res.findings if f.criterion == cid), cid
 
@@ -1141,6 +1431,8 @@ def test_the_plan_check_takes_a_command_run_in_a_folder(command: str, tmp_path: 
     ("cd sub && pytest | tee out", "the one chain allowed"),
     ("cd ../elsewhere && pytest", "inside the repository"),
     ("cd sub && git push -u origin main", "only the last stage"),
+    ("cd sub && git add -A", "only the last stage"),  # DLV-AC4: the end step's own commands
+    ("git commit -m x", "only the last stage"),
 ])
 def test_a_refused_command_is_told_how_to_write_it_without_dropping_the_cd(command: str, said: str,
                                                                           tmp_path: Path) -> None:  # B31
@@ -1260,7 +1552,10 @@ def test_the_outcome_gate_asks_tests_of_added_reworded_and_re_behaved_criteria(r
         t = t.replace("exit with code 2.", "exit with code 3.")  # CFG-B2 changed, so CFG-AC2 is asked again
         return t + "- CFG-AC3 (CFG-B1): The line goes to standard error\n"
     got = _edited(repo, change)
-    assert sorted(f.message.split()[0] for f in got if f.status == "fail") == ["CFG-AC2", "CFG-AC3"], got
+    # SBS-AC12: CFG-AC3 is added and fails; CFG-AC2 is a line the run left alone, so it is an existing gap (a warning)
+    assert sorted(f.message.split()[0] for f in got if f.status == "fail") == ["CFG-AC3"], got
+    assert sorted(f.message.split()[0] for f in got if f.status == "maybe") == ["CFG-AC2"], got
+    assert all("existing gap" in f.message for f in got if f.status == "maybe"), got
 
 
 def test_without_a_base_every_criterion_of_an_edited_spec_is_asked(tmp_path: Path) -> None:  # B22

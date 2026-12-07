@@ -1,5 +1,10 @@
 # The offline suite, ruff and mypy of the engine on every pull request and on main (#85).
-# The suite also runs every workflow package's own tests (tests/test_workflow_packages.py).
+# The suite also runs every workflow package's own tests (tests/test_workflow_packages.py). It runs in three shares on
+# three machines per Python version; the `engine` jobs gather the results under the names the ruleset requires.
+# The file also runs the repository's version check on pull requests into main and on pushes to main and, on a push to
+# main, creates the annotated tag of each plugin version (.github/tag-versions.py), the release of each tag and the
+# publish of a new engine tag (.github/release-versions.py). A run for a pull request is
+# cancelled by a newer commit; a run for main is not, so the tag job of a push is never lost.
 name: CI
 on:
   pull_request:
@@ -10,15 +15,37 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
-  engine:
+  # ruff and mypy once: mypy checks for Python 3.11 (pyproject.toml) whichever Python runs it, and ruff targets 3.11.
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: plugins/tempergraph/engine
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: plugins/tempergraph/engine/pyproject.toml
+      - run: python -m pip install -e '.[dev]'
+      - run: ruff check src tests
+      - run: mypy
+        if: success() || failure()
+  # The suite on each Python version, split into three shares that run on three machines side by side (`--shard`,
+  # TST-B21); each machine still spreads its share over its own workers.
+  suite:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         python: ["3.11", "3.12"]
+        shard: [1, 2, 3]
+    name: suite (${{ matrix.python }}, ${{ matrix.shard }}/3)
     defaults:
       run:
         working-directory: plugins/tempergraph/engine
@@ -40,8 +67,85 @@ jobs:
           git config --global maintenance.auto false
           git config --global gc.auto 0
       - run: python -m pip install -e '.[dev]'
-      - run: python -m pytest
-      - run: ruff check src tests
-        if: success() || failure()
-      - run: mypy
-        if: success() || failure()
+      # The slowest tests of each share are listed at the end of its log.
+      - run: python -m pytest --shard ${{ matrix.shard }}/3 --durations=20
+  # The checks a pull request into main must pass are named `engine (3.11)` and `engine (3.12)` (the repository's
+  # ruleset): each passes only when lint and every share of the suite passed.
+  engine:
+    if: always()
+    needs: [lint, suite]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - env:
+          LINT: ${{ needs.lint.result }}
+          SUITE: ${{ needs.suite.result }}
+        run: |
+          echo "lint: $LINT, suite: $SUITE"
+          test "$LINT" = success && test "$SUITE" = success
+  # The version check (.github/check-versions.py): a plugin whose shipped content changed needs a higher version and
+  # its change notes. Its scope is the one `if:` line below; the jobs above run on every pull request.
+  versions:
+    if: github.event_name == 'push' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Pull request, against its merge base with the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python .github/check-versions.py --base "$(git merge-base "origin/$BASE_REF" "$HEAD_SHA")" --head "$HEAD_SHA"
+      - name: Push, against the tip before the push
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: python .github/check-versions.py --base "$BEFORE" --head "$GITHUB_SHA"
+  # The tags (.github/tag-versions.py): after the version check passes on a push to main, each plugin version that has
+  # no tag gets one on the pushed commit, and a tag is never moved. The job also creates the release of each version tag
+  # that has none (.github/release-versions.py) and starts the engine publish (publish-pypi.yml) for an engine tag it
+  # created. Only this job may write to the repository or start a run of another workflow, and only one runs at a time.
+  tags:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
+    concurrency:
+      group: tag-versions
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: |
+          git config --global user.name "tempergraph CI"
+          git config --global user.email "ci@users.noreply.github.com"
+      # `pipefail` (bash's default here) keeps a failed script a failed step; the file keeps the `tagged` lines for the
+      # release step.
+      - id: tag
+        shell: bash
+        run: python .github/tag-versions.py --head "$GITHUB_SHA" --remote origin | tee "$RUNNER_TEMP/tagged.txt"
+      # Runs when the tag script failed a plugin too: the tags that exist get their release, and an engine tag that this
+      # run created starts the publish workflow (.github/release-versions.py).
+      - name: Releases and the engine publish
+        if: ${{ !cancelled() && steps.tag.conclusion != 'skipped' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: python .github/release-versions.py --head "$GITHUB_SHA" --remote origin --tagged "$RUNNER_TEMP/tagged.txt"

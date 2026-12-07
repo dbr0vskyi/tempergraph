@@ -133,6 +133,8 @@ def _tests(root: Path, rung: Rung) -> None:
     # a detached helper of the stand-in run may still be writing its record when the folder is removed
     with tempfile.TemporaryDirectory(prefix="tg-verify-", ignore_cleanup_errors=True) as tmp:
         for name in selftest.NAMES:
+            if name == "diagram_current":  # SCF-B27: rung 10 renews the diagram, so rung 4 leaves its currency to it
+                continue
             work = Path(tmp) / name
             work.mkdir()
             for p in selftest.run(name, root, work):

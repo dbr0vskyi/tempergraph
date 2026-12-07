@@ -27,103 +27,13 @@ The system's goals, each owned by the specs named:
 
 It is not a replacement for pull-request review (a finalizer opens a draft at most), not deterministic output, not a production-workload orchestrator, not a general chat agent, has no executor beyond the four, and is not a general tool harness: its own tool host serves only the Messages API executor ([THS](tool-host.spec.md)). Planned work is in scope only where [ADR `scope-of-planned-work`](../adr/scope-of-planned-work.adr.md) says so.
 
-The component specs, each owning what follows its name:
-
-- [contracts.spec.md](contracts.spec.md) CON: every shared type.
-- [workflow-model.spec.md](workflow-model.spec.md) WFM: what a workflow declares; what is refused before a run.
-- [compiler-and-flow.spec.md](compiler-and-flow.spec.md) CMP: four nodes per unit, edges, flow primitives.
-- [prompt-rendering.spec.md](prompt-rendering.spec.md) PRM: what a step is told and must emit.
-- [judge-and-verdict.spec.md](judge-and-verdict.spec.md) JDG: judge session, judgement block, verdict derivation.
-- [independence-guard.spec.md](independence-guard.spec.md) GRD: view sets, the catalog, the after-the-fact guard.
-- [gate-and-human.spec.md](gate-and-human.spec.md) HUM: routing, pauses, approvals, event waits, decisions.
-- [budgets-and-failures.spec.md](budgets-and-failures.spec.md) BUD: counters, failure causes, loop-backs, limits.
-- [durability-and-resume.spec.md](durability-and-resume.spec.md) DUR: checkpoints, thread states, resume, status, wait.
-- [executor-interface.spec.md](executor-interface.spec.md) EXI: protocol, capabilities, preflight, binding, lifetime, conformance.
-- [executor-claude-code.spec.md](executor-claude-code.spec.md) ECC: the `claude -p` mapping.
-- [executor-antigravity.spec.md](executor-antigravity.spec.md) EAG: the `agy` mapping.
-- [workspace-and-concurrency.spec.md](workspace-and-concurrency.spec.md) WSP: state root, shapes of parallel work, writers, batches.
-- [security.spec.md](security.spec.md) SEC: launch rules, scrubbing, publish boundary.
-- [observability-and-cost.spec.md](observability-and-cost.spec.md) OBS: run log, live progress, cost, reports.
-- [self-improvement.spec.md](self-improvement.spec.md) SIL: lenses, filing, calibration feedback.
-- [engine-cli.spec.md](engine-cli.spec.md) CLI: verbs, options, catalog.
-- [lifecycle-and-evals.spec.md](lifecycle-and-evals.spec.md) LIF: install, compatibility, diagrams, evals.
-- [plugin-shell.spec.md](plugin-shell.spec.md) SHL: the skills the engine plugin ships.
-- [executor-messages-api.spec.md](executor-messages-api.spec.md) EMA: the engine-owned loop on the Messages API.
-- [executor-agent-sdk.spec.md](executor-agent-sdk.spec.md) EAS: the `claude-agent-sdk` mapping.
-- [tool-host.spec.md](tool-host.spec.md) THS: the engine's client tools for the Messages API.
-- [run-options.spec.md](run-options.spec.md) ROP: run options.
-- [lifecycle-hooks.spec.md](lifecycle-hooks.spec.md) HOK: lifecycle hooks.
-- [session-contract.spec.md](session-contract.spec.md) SSN: the session contract.
-- [schedule-timing-formats.spec.md](schedule-timing-formats.spec.md) STM: the exact timing formats of a schedule (`--at`, `--rrule`, `--every`, `--cron`) and their refusals, split from SCH.
-- [run-events.spec.md](run-events.spec.md) EVT: record envelope, observer record kinds, activity journal, `events`, hook events.
-- [run-detail-document.spec.md](run-detail-document.spec.md) RDD: one thread in full, for the monitor and people.
-- [run-control.spec.md](run-control.spec.md) RCT: the `stop` verb.
-- [local-observability-store.spec.md](local-observability-store.spec.md) LOS: state-root and home layouts, session and engine logs, retention.
-- [central-run-stats.spec.md](central-run-stats.spec.md) CST: machine index, sinks, cross-machine stats.
-- [telemetry-export.spec.md](telemetry-export.spec.md) TEL: OTLP export with the GenAI conventions, deferred ([ADR `own-observability-first-export-deferred`](../adr/own-observability-first-export-deferred.adr.md)).
-- [improvement-proposals.spec.md](improvement-proposals.spec.md) PRP: clusters, proposals, change classes, case sets, trials.
-- [proposal-text-growth.spec.md](proposal-text-growth.spec.md) PTG: the proposer may replace text, its judge weighs growth, measures per changed file, character budgets.
-- [feedback-and-judge-reliability.spec.md](feedback-and-judge-reliability.spec.md) FBK: labels, reliability grades, labelling queue, binding-shift watch.
-- [workflow-lessons.spec.md](workflow-lessons.spec.md) LSN: per-step lessons files and how they render and change.
-- [improvement-data.spec.md](improvement-data.spec.md) IMD: the loop's requirements on the shared run store.
-- [session-review.spec.md](session-review.spec.md) SRV: the model-free session digest, review plans and the tool-less reviewer.
-- [orchestration.spec.md](orchestration.spec.md) ORC: orchestration file, supervisor, node states, `orchestrate` verbs, orchestration status.
-- [orchestrator-skill.spec.md](orchestrator-skill.spec.md) OSK: the skill that plans, starts and walks a person through an orchestration.
-- [judge-calibration.spec.md](judge-calibration.spec.md) JCL: gold case sets, judge scores and figures, the acceptance bar and state.
-- [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
-- [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
-- [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.
-- [tool-surface-audit.spec.md](tool-surface-audit.spec.md) TSA: grant, need and use of each step and judge session.
-- [prompt-audit.spec.md](prompt-audit.spec.md) PRA: model-facing text, its names, agreement with declarations and size.
-- [decision-revisit.spec.md](decision-revisit.spec.md) DRV: decision records whose revisit trigger has fired.
-- [engine-update.spec.md](engine-update.spec.md) UPD: the `install` and `update` verbs and the workflow registry.
-- [version-metadata.spec.md](version-metadata.spec.md) VER: release record, changelog, transforms, stamps, compatibility states.
-- [state-and-run-migration.spec.md](state-and-run-migration.spec.md) MIG: store layout migration and threads across releases.
-- [workflow-upgrade.spec.md](workflow-upgrade.spec.md) WUP: the `upgrade` verb from baseline to stamp.
-- [upgrade-workflow.spec.md](upgrade-workflow.spec.md) UWF: the gated workflow that makes model-assisted upgrade edits.
-- [lifecycle-skills.spec.md](lifecycle-skills.spec.md) LSK: the install, update and upgrade skills.
-- [script-units-and-hybrid-steps.spec.md](script-units-and-hybrid-steps.spec.md) SCR: script units, `before` and `after` scripts, the script cache.
-- [council-unit.spec.md](council-unit.spec.md) CNL: members, modes, rounds, anonymity, the engine tally.
-- [contest-unit.spec.md](contest-unit.spec.md) CTS: candidate slots, per-candidate judging, the pick rule.
-- [ask-unit.spec.md](ask-unit.spec.md) ASK: questions, typed answers, the `input` pause.
-- [flow-extensions.spec.md](flow-extensions.spec.md) FLX: selective parallel, mapped sub-workflows, deadlines, fallback, breakpoints.
-- [check-contract-and-command-runs.spec.md](check-contract-and-command-runs.spec.md) CHK: the check contract, findings, facts, command runs, the check preview.
-- [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check beside its attempt's own record.
-- [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.
-- [map-unit.spec.md](map-unit.spec.md) MAP: map declaration, fan-out, per-item gates and budgets, the join.
-- [finalizer-contract.spec.md](finalizer-contract.spec.md) FIN: finalizer context, outcomes, once-only and exit-code rule.
-- [measured-switches.spec.md](measured-switches.spec.md) SWM: shadow mode, per-arm overrides, re-arming.
-- [run-settings-and-overrides.spec.md](run-settings-and-overrides.spec.md) RST: the settings catalog, layers, files, profiles and the `config` verb.
-- [reruns-and-feedback.spec.md](reruns-and-feedback.spec.md) RRN: every way to run again, feedback, rulings, `rewind`, `rerun`.
-- [worktree-mode.spec.md](worktree-mode.spec.md) WTR: `run.workspace`, worktree roots and lifecycle, the `worktree` verb.
-- [schedules.spec.md](schedules.spec.md) SCH: the When grammar, zones, schedule entries, policies, the `schedule` verbs.
-- [schedule-ticks-and-unattended-fires.spec.md](schedule-ticks-and-unattended-fires.spec.md) TCK: the OS-agnostic tick, fire token, scheduled-run ledger, unattended credentials.
-- [caller-provenance.spec.md](caller-provenance.spec.md) PRV: caller kinds, signals, deciders and relay evidence, host profiles.
-- [supervision-metrics.spec.md](supervision-metrics.spec.md) SUP: touches, the supervision record and level, aggregates.
-- [supervision-cost.spec.md](supervision-cost.spec.md) SCO: the supervision journal, usage sources, attribution, the `supervision` verbs.
-- [workflow-package.spec.md](workflow-package.spec.md) PKG: the plugin layout, engine manifest, builders, loading, the minimal package.
-- [workflow-authoring.spec.md](workflow-authoring.spec.md) AUT: entry paths, intake, the backwards interview, verification search, revise mode.
-- [run-outcome.spec.md](run-outcome.spec.md) OUT: the outcome file, verifier classes, trust, the outcome gate and record.
-- [blueprint-and-scaffold.spec.md](blueprint-and-scaffold.spec.md) SCF: the blueprint, the literal check, the scaffold, `author verify`.
-- [effort-ladder-and-model-escalation.spec.md](effort-ladder-and-model-escalation.spec.md) LAD: evidence and escalation.
-- [judge-model-by-risk.spec.md](judge-model-by-risk.spec.md) JRK: risk levels and the judge floor.
-- [complexity-routing.spec.md](complexity-routing.spec.md) CXR: complexity zones and re-arming.
-- [promotion-check.spec.md](promotion-check.spec.md) PRO: workflow stages and the stamp.
-- [run-state-on-a-branch.spec.md](run-state-on-a-branch.spec.md) CAR: run state carried on a branch.
-- [windows-support.spec.md](windows-support.spec.md) WIN: platform rules.
-- [subworkflow-unit.spec.md](subworkflow-unit.spec.md) SWF: a child workflow as a unit.
-- [test-suite.spec.md](test-suite.spec.md) TST: the engine's own test run: workers, one-process runs, folders no test shares.
-- [loop-issues.spec.md](loop-issues.spec.md) ISS: the labels and body of the loop's issues, and what a closed issue changes.
-- [cause-bindings.spec.md](cause-bindings.spec.md) BND: a loop issue closed as a duplicate that names another issue binds its cause to it: how the target is read from the closing comment and kept in a record, the comments sent there instead of new issues, and what a closed target decides.
-- [judge-read-share.spec.md](judge-read-share.spec.md) SRV (split from 44): the finding for a judge that read too small a share of the change.
-- [runs-without-a-final-exit.spec.md](runs-without-a-final-exit.spec.md) SIL (split from 16): a stop at a pause and a lost runner as final exits for the loop, recorded once.
-- [pull-request-read.spec.md](pull-request-read.spec.md) OUT (split from run-outcome): how the loop reads the pull request a run recorded into `later[]` entries: which are read, who counts as a person, the follow-up commits, the files the run wrote, the cost of a read, what a pull request that cannot be read leaves and the finding an escape owes.
-- [review-repeats.spec.md](review-repeats.spec.md) SRV (split from 44): a review category kept in several sessions of a run or in several runs of a workflow, recorded as a finding for the proposer that files no issue alone.
-- [loop-summary-and-review-retries.spec.md](loop-summary-and-review-retries.spec.md) SIL (split from self-improvement): the retry of session reviews that stopped at a usage limit, and the summary the loop child writes when it ends.
-- [friction-causes.spec.md](friction-causes.spec.md) FRC: the friction causes the loop makes from a run's records for a trip back, a stop at the attempt cap, a last stage that delivered nothing, a session the usage limit refused and a pause at an ask unit.
-- [friction-filing-decisions.spec.md](friction-filing-decisions.spec.md) FFD: how the answers recorded for a friction finding's fingerprint attribute it, the one reason a finding that is not filed carries, the numbers and the reason that the loop's records hold, and what the friction judge is told about attribution.
+The component specs are listed in [README.md](README.md), one line each: the spec's path, its id prefix and what it owns. A new spec adds its line there.
 
 The monitor's own design set is [plugins/tempergraph-monitor/docs](../../../tempergraph-monitor/docs/specs/overview.spec.md). Assumptions made while the owner was unavailable are in [ADR `standalone-design-assumptions`](../adr/standalone-design-assumptions.adr.md); design notes and the origin of each spec block are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+
+## Depends on
+
+- `engine-workflow-boundary.spec.md`: the engine names no workflow and takes a need only as a capability any workflow can use (EWB-B2, EWB-B6)
 
 ## Behaviours
 
@@ -183,9 +93,9 @@ WHEN state changes THE engine SHALL keep it as JSON merged by reducers under a s
 
 ### OVR-B10 The engine names no workflow
 
-WHEN a workflow needs an engine change THE engine core SHALL take it only as a capability any workflow can use and never name a workflow ([WFM](workflow-model.spec.md), [ADR `the-engine-names-no-workflow`](../adr/the-engine-names-no-workflow.adr.md)).
+WHEN a workflow needs an engine change THE engine core SHALL take it only as a capability any workflow can use and never name a workflow ([EWB](engine-workflow-boundary.spec.md), [ADR `the-engine-names-no-workflow`](../adr/the-engine-names-no-workflow.adr.md)).
 
-- GIVEN the engine's source, skills and tests WHEN they are scanned for workflow package names THEN none is found
+- GIVEN the engine's source and skills WHEN they are scanned for workflow package names THEN none is found
 
 ### OVR-B11 Secrets scrubbed
 
@@ -256,7 +166,7 @@ WHEN a spec names a requirement another spec owns, or a component needs a type n
 ## Acceptance criteria
 
 - OVR-AC1 (OVR-B1, OVR-B21): Every goal G1 to G14 is owned by at least one component spec, and every contract behaviour OVR-B3 to OVR-B20 names exactly one owner spec
-- OVR-AC2 (OVR-B21): Every spec in Purpose exists, follows the spec rule and stays within 400 lines and 30 KB
+- OVR-AC2 (OVR-B21): Every spec in the index [README.md](README.md) exists, follows the spec rule and stays within 400 lines and 30 KB
 - OVR-AC3 (OVR-B21): Every link between specs, decision records and research notes resolves
 - OVR-AC4 (OVR-B14, OVR-B21): No component spec defines a type that [CON](contracts.spec.md) also defines
 - OVR-AC5 (OVR-B2, OVR-B3, OVR-B4, OVR-B5, OVR-B6, OVR-B7, OVR-B8, OVR-B9, OVR-B10, OVR-B11, OVR-B12, OVR-B13, OVR-B15, OVR-B16, OVR-B17, OVR-B18, OVR-B19, OVR-B20): Each contract holds by its owner spec's acceptance criteria

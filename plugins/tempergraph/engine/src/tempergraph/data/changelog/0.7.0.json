@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.7.0",
+  "entries": [
+    {
+      "id": "E0.7.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the engine's suite fails when engine source copies a declared setting name",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the engine's checks change; no declaration or document changes"},
+      "proof": [],
+      "note": "The engine's suite fails when a string literal or an option of the engine's source equals a setting name that a package found declares, and names the file, the line and the setting (EWB-B2, EWB-B4)."
+    },
+    {
+      "id": "E0.7.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the session reviewer and the artifact reviewer read the whole prompt and the whole request",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the views are built by the engine; nothing in a workflow names their size"},
+      "proof": [],
+      "note": "The session review's view holds the step's prompt, or a judge's brief, whole, and the artifact review's view holds the request whole, where each was cut at 12,000 characters. One is cut only when it alone, with the view's fixed parts, is over the cap of `review.max_input_tokens`, and then the cut is marked in the view and recorded as `intent_cut` on `review_done` or `request_cut` on `artifact_review_done` (SRV-B17, ALN-B29). The stored prompt, a judge's declared brief and the recorded request keep their line breaks and are no longer clipped to 32,000 or 4,000 characters on one line before a view is built. Review cost per session may rise with a long prompt or request."
+    },
+    {
+      "id": "E0.7.0-3",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the command_killed pause and the run setting run.command_killed_retries",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a new pause and a new setting with a default; no declaration or document changes"},
+      "proof": [],
+      "note": "A command killed at its limit in a gate's check leaves a row, pauses the gate with reason command_killed, and retry there runs each killed command alone, capped by run.command_killed_retries (KIL-B1 to KIL-B17)."
+    }
+  ]
+}

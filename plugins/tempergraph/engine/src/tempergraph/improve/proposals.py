@@ -91,6 +91,24 @@ def autonomy(spec: WorkflowSpec, machine: str | None = None, setting: str | None
     return declared
 
 
+def filing_level(spec: WorkflowSpec, machine: str | None = None, setting: str | None = None,
+                 lift: bool = False) -> tuple[str, str]:
+    """LFS-B4, LFS-B6: the level at a final exit and why it is held, if it is: `autonomy` unchanged, except that a
+    declared `record` is lifted to `file` when `lift` (the argument `--no-dry-run`) and neither the machine nor the
+    setting holds `record`. The reason is `machine_hold`, `declared_record`, `declared` (lifted) or `none`; the level
+    is never raised above `file` by the lift."""
+    level = autonomy(spec, machine, setting)
+    held = machine == "record" or setting == "record"
+    declared = autonomy(spec) == "record"
+    if level == "record" and held:
+        return level, "machine_hold"
+    if level == "record" and declared:
+        if lift:
+            return "file", "declared"  # no other value of the hold is below `file`
+        return level, "declared_record"
+    return level, "none"
+
+
 # -- clusters and backlog (PRP-B12) -------------------------------------------------------------------------
 
 def _findings(root: Path, workflow: str) -> list[dict[str, Any]]:
@@ -272,20 +290,72 @@ def _step_files(before: WorkflowSpec, after: WorkflowSpec) -> dict[str, tuple[by
     return {p: (old.get(p, b""), new.get(p, b"")) for p in sorted(set(old) | set(new))}
 
 
+_WORDS = re.compile(r"[^\W_]+")  # LSN-B12: letters and digits of any alphabet
+
+
+@dataclass(frozen=True, kw_only=True)
+class Added:
+    """One file's text after a patch and the character ranges of the words the patch adds (PLC-B3); `line`
+    fixes the line of every hit, for a lesson entry judged whole."""
+
+    file: str
+    text: str
+    ranges: tuple[tuple[int, int], ...]
+    line: int | None = None
+
+
+def added_ranges(was: str, now: str) -> tuple[tuple[int, int], ...]:
+    """PLC-B3: the ranges of the words of `now` that are neither in a line `was` holds exactly nor paired with an
+    equal word of `was` (letter case aside) by a longest common subsequence. The pairing runs over every word of
+    both files, so a word stays in its place in the file and an added line cannot pair with distant words."""
+    held = set(was.split("\n"))
+    old = [m.group().lower() for m in _WORDS.finditer(was)]
+    new: list[tuple[str, int, int, bool]] = []
+    pos = 0
+    for ln in now.split("\n"):
+        new += [(m.group().lower(), pos + m.start(), pos + m.end(), ln in held) for m in _WORDS.finditer(ln)]
+        pos += len(ln) + 1
+    ws = [w for w, _, _, _ in new]
+    lo = 0
+    while lo < len(ws) and lo < len(old) and ws[lo] == old[lo]:
+        lo += 1
+    hi = 0
+    while hi < len(ws) - lo and hi < len(old) - lo and ws[-1 - hi] == old[-1 - hi]:
+        hi += 1
+    a, b = old[lo:len(old) - hi], ws[lo:len(ws) - hi]
+    n, m = len(a), len(b)
+    table = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            table[i][j] = table[i + 1][j + 1] + 1 if a[i] == b[j] else max(table[i + 1][j], table[i][j + 1])
+    paired = set(range(lo)) | set(range(len(ws) - hi, len(ws)))
+    i = j = 0
+    while i < n and j < m:
+        if a[i] == b[j]:
+            paired.add(lo + j)
+            i += 1
+            j += 1
+        elif table[i + 1][j] >= table[i][j + 1]:
+            i += 1
+        else:
+            j += 1
+    return tuple((s, e) for k, (_, s, e, in_held) in enumerate(new) if k not in paired and not in_held)
+
+
 @dataclass(kw_only=True)
 class Classified:
     classes: list[str]
     sides: list[str]
     details: list[dict[str, Any]] = field(default_factory=list)
     lessons_refusal: str | None = None
-    added_text: list[str] = field(default_factory=list)
+    added_text: list[Added] = field(default_factory=list)
 
 
 def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
     """PRP-B14, PRP-B15 from the two parsed workflows (PRP-AC1): a reformatted or reordered file changes nothing."""
     classes: set[str] = set()
     details: list[dict[str, Any]] = []
-    added: list[str] = []
+    added: list[Added] = []
 
     def add(klass: str, where: str, what: str) -> None:
         classes.add(klass)
@@ -303,7 +373,8 @@ def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
             tb, ta = _text(before, bs.prompt), _text(after, as_.prompt)
             if tb != ta:
                 add("prompt", name, "template text")
-                added += [ln for ln in ta.splitlines() if ln.strip() and ln not in tb.splitlines()]
+                added.append(Added(file=getattr(as_.prompt, "path", None) or f"inline:{name}", text=ta,
+                                   ranges=added_ranges(tb, ta)))
             if (bs.timeout_s, bs.idle_s) != (as_.timeout_s, as_.idle_s):
                 add("limits", name, "timeout or idle limit")
             if (bs.model, bs.executor) != (as_.model, as_.executor):
@@ -352,8 +423,8 @@ def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
     for path, (was, now) in _step_files(before, after).items():
         if was != now:  # PRP-B14: a file the package declares its steps read is producer text, like a template
             add("standard", path, "step-read file")
-            was_lines = was.decode("utf-8", "replace").splitlines()
-            added += [ln for ln in now.decode("utf-8", "replace").splitlines() if ln.strip() and ln not in was_lines]
+            was_text, now_text = was.decode("utf-8", "replace"), now.decode("utf-8", "replace")
+            added.append(Added(file=path, text=now_text, ranges=added_ranges(was_text, now_text)))
     refusal = None
     for name in sorted(set(before.units) & set(after.units)):
         old = [dataclasses.asdict(x) for x in lessonsmod.load(before, name)]
@@ -362,7 +433,17 @@ def classify(before: WorkflowSpec, after: WorkflowSpec) -> Classified:
             add("lessons", name, "lessons entries")
             crit_texts = [c.text for c in after.units[name].gate.criteria]
             refusal = refusal or lessonsmod.classify_change(old, new, crit_texts)
-            added += [str(e["text"]) for e in new if e not in old]
+            file = f"lessons/{name}.json"
+            fresh = [e for e in new if e not in old]
+            lessons_file = lessonsmod.path(after.package_root, name) if after.package_root is not None else None
+            # a patch that deletes the file leaves no entry to judge and nothing to read
+            body = lessons_file.read_text(encoding="utf-8").split("\n") \
+                if fresh and lessons_file is not None and lessons_file.is_file() else []
+            for e in fresh:
+                etext = str(e["text"])
+                needle = json.dumps(etext, ensure_ascii=False)[1:-1]
+                line = next((i for i, ln in enumerate(body, 1) if needle in ln), 1)
+                added.append(Added(file=file, text=etext, ranges=((0, len(etext)),), line=line))
     found = sorted(classes)
     return Classified(classes=found, sides=sorted({SIDE[c] for c in found}), details=details,
                       lessons_refusal=refusal, added_text=added)
@@ -377,19 +458,33 @@ def _request_shingles(root: Path, workflow: str, threads: Iterable[str]) -> set[
     for t in threads:
         ev = read_evidence(root, workflow, t.partition("/")[2])
         req = " ".join(str(v) for v in dict(ev.get("request") or {}).values())
-        words = re.findall(r"[a-z0-9]+", req.lower())
+        words = [m.group().lower() for m in _WORDS.finditer(req)]
         out |= {" ".join(words[i:i + 4]) for i in range(max(0, len(words) - 3))}
     return out
 
 
-def literal_hits(added: Sequence[str], shingles: set[str]) -> list[str]:
-    hits = []
-    for text in added:
-        hits += lessonsmod.literals(text)
-        words = re.findall(r"[a-z0-9]+", text.lower())
-        if any(" ".join(words[i:i + 4]) in shingles for i in range(max(0, len(words) - 3))):
-            hits.append("request_words")
-    return sorted(set(hits))
+def literal_hits(added: Sequence[Added], shingles: set[str]) -> list[dict[str, Any]]:
+    """PLC-B2, PLC-B4: every literal or run of request words of each file's text that holds a character of an
+    added word, as `kind`, `file`, `line` and `length`, ordered by file, line and place on the line."""
+    found: list[tuple[str, int, int, str, int]] = []
+    for a in added:
+        def touches(start: int, end: int, a: Added = a) -> bool:
+            return any(s < end and start < e for s, e in a.ranges)
+
+        for sp in lessonsmod.spans(a.text):
+            if touches(sp.offset, sp.offset + sp.length):
+                found.append((a.file, a.line or sp.line, sp.start, sp.kind, sp.length))
+        pos = 0
+        for no, ln in enumerate(a.text.split("\n"), 1):
+            ws = list(_WORDS.finditer(ln))
+            for i in range(max(0, len(ws) - 3)):
+                if " ".join(m.group().lower() for m in ws[i:i + 4]) in shingles:
+                    start, end = ws[i].start(), ws[i + 3].end()
+                    if touches(pos + start, pos + end):
+                        found.append((a.file, a.line or no, start, "request_words", end - start))
+            pos += len(ln) + 1
+    found.sort(key=lambda h: (h[0], h[1], h[2], h[3]))
+    return [{"kind": k, "file": f, "line": ln, "length": n} for f, ln, _, k, n in found]
 
 
 # -- patches -------------------------------------------------------------------------------------------------
@@ -517,8 +612,9 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
     if c.lessons_refusal:
         return refuse(c.lessons_refusal)
     hits = literal_hits(c.added_text, _request_shingles(root, spec.name, cl.get("threads") or ()))
-    if hits:
-        return refuse("literal", literal=hits)  # PRP-B3
+    if hits:  # PRP-B3, PLC-B7, PLC-B8: where each literal is, and none of its text
+        rec["patch"] = ""
+        return refuse("literal", literal=sorted({h["kind"] for h in hits}), literal_hits=hits)
     if "weakening" in c.classes:
         rec["labels"] = ["weakens-gate"]
     if "tools" in c.classes and author == "proposer":
@@ -569,6 +665,10 @@ line, so the session can follow it where its words do not reach. State the gener
 encodes in one sentence, with no ticket id, URL, number or quotation from a run.
 
 End with one line: RULE: <the sentence>."""
+
+JUDGE_PATCH_FILE = "patch.diff"  # PJG-B2: the whole patch, a file the proposal judge opens
+JUDGE_MEASURES_FILE = "measures.json"  # PJG-B2: the record's measures
+JUDGE_DIFF_CHARS = 20000  # the inline copy of the patch in the judge's prompt
 
 JUDGE_CRITERIA = (
     Criterion(id="addresses-cause", text="The change addresses the cluster's recorded cause at its unit",
@@ -625,6 +725,16 @@ def _observations_block(root: Path, workflow: str, cl: Mapping[str, Any]) -> str
             f"<<{token}>>\n" + scrub("\n".join(lines)) + f"\n<</{token}>>\n")
 
 
+def _judgement(text: str, gate: Any) -> Any:
+    """The judgement an answer holds, none when it holds no valid block."""
+    from tempergraph.run.judging import Unparsed, parse_judgement
+
+    try:
+        return parse_judgement(text, gate)
+    except Unparsed:
+        return None
+
+
 def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any, *,
             judge_executor: Any | None = None, worktrees: Path | None = None,
             alias: str = "medium", effort: str = "max") -> dict[str, Any]:
@@ -633,7 +743,15 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     from tempergraph.contracts import EventSink, GateSpec, JudgeSpec, SessionOptions, SessionRequest
     from tempergraph.git import GitError, git, main_checkout
     from tempergraph.run.guard import view_set
-    from tempergraph.run.judging import JudgeInputs, Unparsed, derive, parse_judgement, render_judge
+    from tempergraph.run.judging import (
+        JudgeInputs,
+        derive,
+        marked_reading,
+        render_judge,
+        reread_needed,
+        reread_prompt,
+    )
+    from tempergraph.security.scrub import clip
 
     if str(cl.get("side") or "") == "engine" or str(cl.get("side") or "").startswith("executor:"):
         return record(root, spec, cl, "", author="proposer", rule="")
@@ -650,12 +768,26 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
         raise ProposalError(f"worktree: {exc}") from exc
     rel = pkg.resolve().relative_to(repo.resolve())
     work_pkg = wt / rel
-    prompt = PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl)
+    from tempergraph.improve.judgement_files import cluster_judgements
+    from tempergraph.improve.proposer_brief import cause_offer, read_candidate
+
+    cause_folder = wt.parent / f"improve--{pid}.reading"  # beside the worktree, never inside the package
+    offer = cause_offer(root, spec.name, cl, cause_folder)
+    files_folder = wt.parent / f"improve--{pid}.judgements"  # a folder of its own: no member run's folder is written
+    judgements, judgement_folders = cluster_judgements(root, spec.name, cl, _member_runs(root, spec.name, cl),
+                                                       files_folder)
+    prompt = (PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl) + offer.section
+              + judgements)
+    roots = ((offer.folder,) if offer.folder is not None else ()) + tuple(judgement_folders)
     req = SessionRequest(kind="step", prompt=prompt, workdir=work_pkg, alias=alias,
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),
-                         timeout_s=1800, in_engine_worktree=True,
+                         timeout_s=1800, in_engine_worktree=True, read_roots=roots,
                          options=SessionOptions(effort=effort))  # type: ignore[arg-type]
-    res = executor.run_step(req, EventSink())
+    try:
+        res = executor.run_step(req, EventSink())
+    finally:
+        shutil.rmtree(cause_folder, ignore_errors=True)
+        shutil.rmtree(files_folder, ignore_errors=True)
     spend = {"sessions": 1, "reported": res.usage.reported_cost_usd}
     git(["add", "-A"], wt)  # everything the session touched, so a write outside the package is seen
     patch = git(["diff", "--cached", "--relative", "--", "."], work_pkg)
@@ -663,7 +795,12 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     outside = [p for p in changed if Path(p).parts[:len(rel.parts)] != rel.parts]
     m = re.search(r"^RULE:\s*(.+)$", res.text or "", re.M)
     rule = m.group(1).strip() if m else ""
-    extra = {"branch": branch, "worktree": str(wt), "spend": spend}
+    extra: dict[str, Any] = {"branch": branch, "worktree": str(wt), "spend": spend}
+    candidate_ok = True
+    if offer.analysis_id is not None:  # PBR-B6 to PBR-B8: the candidate taken, read from the `CANDIDATE:` lines
+        said = read_candidate(res.text or "", offer.candidates)
+        candidate_ok = said.stated
+        extra.update(analysis_id=offer.analysis_id, candidate=said.number, candidate_reason=said.reason)
     if outside:
         rec = record(root, spec, cl, "", author="proposer", rule=rule, proposal_id=pid, extra=extra)
         rec.update(state="refused", refusal="outside_package", outside=outside)
@@ -672,23 +809,60 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     rec = record(root, spec, cl, patch, author="proposer", rule=rule, proposal_id=pid, extra=extra)
     if rec["state"] != "drafted":
         return rec
+    if not candidate_ok:  # PBR-B7: before any judge session
+        rec.update(state="refused", refusal="candidate_unstated")
+        save(root, rec)
+        return rec
     jex = judge_executor or executor
     gate = GateSpec(judge=JudgeSpec(stance="Verify the change, not the claim."), criteria=JUDGE_CRITERIA)
-    jprompt = render_judge(JudgeInputs(gate=gate, stance="Verify the change, not the claim.",
-                                       brief="Grade the diff against the cluster.", request=_brief(cl),
-                                       references={"diff": patch[:20000], "rule": rule}))
     from tempergraph.contracts import StepSpec
 
-    jres = jex.run_judge(SessionRequest(kind="judge", prompt=jprompt, workdir=work_pkg, alias=alias,
-                                        session_key=f"improve.{pid}.judge", timeout_s=1800,
-                                        options=SessionOptions(effort=effort)),  # type: ignore[arg-type]
-                         view_set(StepSpec(), [], jex.capabilities()), EventSink())
-    spend["sessions"] = 2
+    folder = wt.parent / f"improve--{pid}.judge"  # beside the worktree, never inside the package (PJG-B3)
     try:
-        verdict = str(derive(parse_judgement(jres.text, gate), gate, None).verdict)
-    except Unparsed:
-        verdict = "ESCALATE"
-    rec["judge"] = {"verdict": verdict}
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / JUDGE_PATCH_FILE).write_text(patch, encoding="utf-8")
+        (folder / JUDGE_MEASURES_FILE).write_text(
+            json.dumps(rec.get("measures") or {}, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        folder = folder.resolve()
+    except OSError as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        # PJG-B10: no judge read the change, so the record does not stay `drafted`; the class of the error, no text
+        rec.update(state="refused", refusal="judge_not_run", judge_error=type(exc).__name__)
+        save(root, rec)
+        raise ProposalError(f"judge folder: {exc}") from exc
+    try:
+        work_judge = work_pkg.resolve()
+        cut = len(patch) - JUDGE_DIFF_CHARS
+        shown = patch[:JUDGE_DIFF_CHARS] + (
+            f"\n[cut: {cut} characters omitted; the whole patch is the file {JUDGE_PATCH_FILE}]" if cut > 0 else "")
+        facts = {"working folder": f"{work_judge} (the workflow package as changed; open any file of it)",
+                 "patch": f"{folder / JUDGE_PATCH_FILE} (the whole patch; the paths of the patch are relative to "
+                          "the package folder)",
+                 "measures": f"{folder / JUDGE_MEASURES_FILE} (each changed model-facing file's size before and "
+                             "after)"}
+        jprompt = render_judge(JudgeInputs(gate=gate, stance="Verify the change, not the claim.",
+                                           brief="Grade the diff against the cluster.", request=_brief(cl),
+                                           references={"diff": shown, "rule": rule}, workspace_facts=facts))
+        first = SessionRequest(kind="judge", prompt=jprompt, workdir=work_pkg, alias=alias,
+                               session_key=f"improve.{pid}.judge", timeout_s=1800, read_roots=(folder,),
+                               options=SessionOptions(effort=effort))  # type: ignore[arg-type]
+        views = view_set(StepSpec(), [], jex.capabilities())
+        results = [jex.run_judge(first, views, EventSink())]
+        judgement = _judgement(results[0].text, gate)
+        if judgement is not None and reread_needed(judgement, gate, None):  # PJG-B5: JDG-B17, once
+            again = dataclasses.replace(
+                first, kind="judge_reread", session_key=f"improve.{pid}.judge_reread",
+                prompt=reread_prompt(jprompt, judgement, marked_reading(judgement, gate, None).marked, gate))
+            results.append(jex.run_judge(again, views, EventSink()))
+            judgement = _judgement(results[1].text, gate)  # PJG-B6, PJG-B7: the second alone decides, no third
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    spend["sessions"] = 1 + len(results)
+    outcome = derive(judgement, gate, None)
+    verdict = str(outcome.verdict)
+    rec["judge"] = {"verdict": verdict, "statuses": outcome.statuses,  # PJG-B8, PJG-B9
+                    "summary": clip(judgement.summary, 300) if judgement is not None else "",  # SEC-B8
+                    "denied": [str(t) for r in results for t in r.denied]}
     if verdict != "PROCEED":
         rec.update(state="refused", refusal="judge_not_met")
     else:

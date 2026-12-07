@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from tempergraph.constants import ENGINE_VERSION
 from tempergraph.package import upgrade as up
 
 from .conftest import hash_tree
@@ -38,7 +39,7 @@ RENAMED = {"id": "E2.0.0-1", "audience": "workflow", "kind": "renamed", "breakin
            "migrate": {"action": "transform", "transform": "rename_produced_key",
                        "params": {"unit": "<unit>", "from": "report", "to": "summary"}},
            "proof": ["report-ref"], "note": "The produced key `report` is now `summary`."}
-ENGINE = "0.2.0"
+ENGINE = ENGINE_VERSION  # AC 9: the engine the upgrade runs on
 
 
 def parent(repo: Path, tmp_path: Path, *, reference: str = "report", notes: Any = None) -> Path:

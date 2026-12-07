@@ -1,7 +1,7 @@
 """The judge prompt, the judgement block and verdict derivation (JDG-B11, JDG-B12, JDG-B13; SSN-B8, SSN-B9, SSN-B10; OVR-B6).
 
-The engine derives the verdict by rule; a verdict the judge writes is ignored. A judging failure never
-passes.
+The engine derives the verdict by rule from the grades; a verdict the judge writes is ignored, and so is its
+`gap` flag (JDG-B26). A judging failure never passes.
 """
 
 from __future__ import annotations
@@ -41,7 +41,10 @@ End your answer with one fenced JSON block:
  "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>"}
 ```
 Confidence: 1.0 you checked every criterion directly; 0.75 most, with small gaps; 0.5 several criteria rest on
-indirect evidence; 0.25 you could check little. Set `gap` true when something you needed was out of reach.
+indirect evidence; 0.25 you could check little.
+Grade UNVERIFIABLE a criterion whose grade rests on something your tools cannot reach.
+Set `gap` true when anything you needed was out of reach, and say in `summary` what was out of reach.
+`gap` decides no verdict: the grades alone do, and `gap` is kept for the person who reads the run.
 Use `defect_in` with an earlier artifact key when the defect is in that earlier output. Use `no_change` when the
 step's own output cannot fix it (a missing source, a person's decision, an outside system).
 Set `unread` true on a PARTIAL or UNVERIFIABLE grade, and `gap_unread` true beside `gap`, when the grade or the gap
@@ -219,10 +222,12 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
         rid = row.get("id")
         if rid not in (None, "", "-") and n in ids and ids[n] and rid != ids[n]:
             raise Unparsed(f"criterion {n} id {rid!r} does not match {ids[n]!r}")
+        # an artifact key or nothing: a list, an object or a number there names no key (and is no key of a mapping)
+        where = row.get("defect_in")
         findings.append(CriterionFinding(
             n=n, status=status, id=rid or None, evidence=str(row.get("evidence") or ""),  # type: ignore[arg-type]
             place=str(row.get("place") or ""), fix=str(row.get("fix") or ""),
-            defect_in=row.get("defect_in") or None, no_change=bool(row.get("no_change")),
+            defect_in=(where.strip() or None) if isinstance(where, str) else None, no_change=bool(row.get("no_change")),
             unread=bool(row.get("unread"))))
     conf = data.get("confidence")
     return Judgement(criteria=tuple(findings), gap=bool(data.get("gap")), gap_unread=bool(data.get("gap_unread")),
@@ -316,12 +321,13 @@ def reread_prompt(first_prompt: str, judgement: Judgement, marked: Sequence[int]
 
 def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | None,
            back_units: Mapping[str, str] | None = None) -> Outcome:
-    """JDG-B13. ``back_units``: artifact key -> producing unit, for the allowed back targets on this path."""
+    """JDG-B13, JDG-B26. ``back_units``: artifact key -> producing unit, for the allowed back targets on this path.
+    The verdict comes from the grades alone: `gap` is kept on the outcome and decides nothing."""
     if judgement is None:
         return Outcome(verdict=Verdict.ESCALATE, gap=True, confidence=0.0, confidence_source="engine_placeholder",
                        reason="unparsed")
     failing: list[tuple[Criterion, CriterionFinding, str]] = []
-    escalate = judgement.gap
+    escalate = False
     out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence)
     for i, c, f, status in _graded(judgement, gate, check):
         out.statuses.append({"n": i, "id": c.id, "status": status})
@@ -335,7 +341,9 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
         failing.append((c, f or CriterionFinding(n=i, status="UNMET"), status))
     out.blockers = [{"criterion": c.id or str(f.n), "place": f.place, "problem": f"{status}: {f.evidence}".strip(),
                      "fix": f.fix, **({"no_change": True} if f.no_change else {}),
-                     **({"defect_in": f.defect_in} if f.defect_in else {})} for c, f, status in failing]
+                     **({"defect_in": f.defect_in} if f.defect_in else {}),
+                     **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {})}
+                    for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only
     if escalate:
         out.verdict, out.reason = Verdict.ESCALATE, "unresolved_gap"
         return out

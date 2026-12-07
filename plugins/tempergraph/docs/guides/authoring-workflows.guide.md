@@ -50,13 +50,13 @@ Phase 9 runs `tempergraph author verify <folder>`, which stops at the first fail
 | 1 | The package loads and validates |
 | 2 | The workflow matches the approved blueprint |
 | 3 | No literals copied from one example (ticket ids, URLs, paths) |
-| 4 | The generated tests pass |
+| 4 | The generated tests pass, except the one on the diagram, which rung 10 renews |
 | 5 | Every final criterion is covered, and every blocker is verified |
 | 6 | The audit has no errors |
 | 7 | The workflow registers |
 | 8 | Each judge grades its seed examples consistently (spends) |
 | 9 | A first trial run on a real case (spends, capped at $5 by default) |
-| 10 | The package is stamped |
+| 10 | The package is stamped and its diagram renewed |
 
 Rungs 8 and 9 cost money, so the skill tells you the number of sessions and the cap and waits for your yes. After the trial you grade the output criterion by criterion yourself, before you see the verifiers' grades. Each disagreement points at the likeliest weak spot in the outcome or its verification.
 
@@ -109,7 +109,7 @@ A complexity switch picks a short path for a small task and the detailed path fo
 
 ## Ask, wait and work side by side
 
-`Ask` puts typed questions to a person and hands the answers to later steps. `Wait` holds the run until an outside value arrives that its check accepts. `Parallel` runs read-only steps side by side and goes on when all have passed. A step with `self_check=True` may run its gate's check before it ends, up to three times, so it can fix what the check would find.
+`Ask` puts typed questions to a person and hands the answers to later steps. `Wait` holds the run until an outside value arrives that its check accepts. `Parallel` runs read-only steps side by side and goes on when all have passed. A step with `self_check=True` may run its gate's check before it ends, up to three times, so it can fix what the check would find. In such a preview the engine does not start a command the thread's records say cannot finish inside it: the run comes back not started with `left_to_gate` true, and the gate's own check starts it after the session. A check that reports such a run, or one killed at its limit in a preview, as a `maybe` finding and not a `fail` keeps the preview from telling the session that its change failed.
 
 ## Revise a workflow
 

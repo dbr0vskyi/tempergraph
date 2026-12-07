@@ -32,11 +32,14 @@ def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="tempergraph update")
     p.add_argument("--check", action="store_true", help="plan only; read-only")
     p.add_argument("--dry-run", action="store_true", help="print the plan with every write it would make")
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--with", dest="extras", action="append", default=[], choices=EXTRAS)
-    p.add_argument("--rollback", action="store_true")
-    p.add_argument("--restore-backups", action="store_true")
-    p.add_argument("--prune-engines", action="store_true")
+    p.add_argument("--json", action="store_true", help="print the plan and the report as JSON")
+    p.add_argument("--with", dest="extras", action="append", default=[], choices=EXTRAS,
+                   help="also install an optional executor's packages; repeatable")
+    p.add_argument("--rollback", action="store_true", help="go back to the previous engine release")
+    p.add_argument("--restore-backups", action="store_true",
+                   help="with --rollback: restore the pre-migration backup of a state root the older engine cannot read")
+    p.add_argument("--prune-engines", action="store_true",
+                   help="remove old engine environments that nothing is pinned to or running on")
     return p
 
 
@@ -220,6 +223,25 @@ def _workflow_lines(rec: dict[str, Any]) -> list[dict[str, Any]]:
     return out
 
 
+def _change_lines(home: Path) -> list[dict[str, Any]]:
+    """UPD-B27: one `changes` line for each registry entry that holds a `previous`; reads only the registry and
+    the packages' files."""
+    from tempergraph.package import change_report
+    from tempergraph.package.registry import RegistryRefusal, read_entries
+
+    try:
+        entries = read_entries(home)
+    except RegistryRefusal:
+        return []
+    out = []
+    for e in entries:
+        if not e.get("previous"):
+            continue
+        rep = change_report.build(e)
+        out.append({"kind": "changes", "says": "\n".join(change_report.lines(rep)), "name": e.get("name"), **rep})
+    return out
+
+
 def _report(out: IO[str], lines: list[dict[str, Any]], as_json: bool) -> None:
     for line in lines:
         out.write((json.dumps(line) if as_json else f"{line['kind']}: {line['says']}") + "\n")
@@ -314,6 +336,8 @@ def update(argv: Sequence[str], *, home: Path | None = None, builder: envmod.Bui
     lines = _plan_lines(p)
     decision = p["decision"]
     if a.check or a.dry_run or decision in ("up_to_date", "refused_downgrade", "no_engine", "no_source"):
+        if a.check:
+            lines += _change_lines(home)
         if a.dry_run and decision in ("install", "reinstall"):
             lines.append({"kind": "summary", "says": "would write: "
                           f"engines/{p['target']['folder']}/, engines/previous.json, engines/current.json, "

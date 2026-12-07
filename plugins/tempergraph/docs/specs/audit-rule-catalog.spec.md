@@ -23,6 +23,7 @@ The fixed list of rules the [workflow audit](workflow-audit.spec.md) applies, ou
 - `supervision-metrics.spec.md`: supervision metrics
 - `workflow-audit.spec.md`: the repository's commands entry is no program (AUD-B17); the programs of the target's declared commands are looked up (AUD-B18); the target's declared commands cover its toolchain (AUD-B19)
 - `workflow-model.spec.md`: workflow model and validation
+- `workflow-package.spec.md`: a package's change notes (PKG-B27)
 
 ## Behaviours
 
@@ -106,6 +107,14 @@ WHEN a workflow's ignore list names no known rule THE audit SHALL report `ignore
 
 - GIVEN an ignore naming `no-such-rule` WHEN audited THEN `ignore-rule-unknown` is reported
 
+### ARC-B17 C7 change-note rule
+
+WHEN the definition layer runs on a workflow loaded from a package folder THE audit SHALL fire `change-notes-incomplete` (C7, warning/high, `change_notes_incomplete`) when the package has no `changes/<version>.json` ([PKG-B27](workflow-package.spec.md)) for its manifest version, or that file carries `"draft": true` (remedy: write the file with one entry for each change and remove the marker).
+
+- GIVEN a package at 0.2.0 with no `changes/0.2.0.json` WHEN audited THEN `change-notes-incomplete` fires at `warning`
+- GIVEN a package at 0.2.0 whose `changes/0.2.0.json` carries `"draft": true` WHEN audited THEN `change-notes-incomplete` fires at `warning`
+- GIVEN a package at 0.2.0 whose `changes/0.2.0.json` carries no `draft` marker WHEN audited THEN `change-notes-incomplete` does not fire
+
 ### ARC-B1 Owned rules are rendered
 
 WHEN the audit runs history while the cost lens reports "judge against step cost" for gate `verify` THE audit SHALL carry the cost lens's code and numbers with owner `SIL`, computing nothing of its own for it.
@@ -132,6 +141,7 @@ WHEN any rule fires THE audit SHALL give a remedy naming a field and a kind of c
 - ARC-AC4 (ARC-B1, ARC-B7): Owned rules call the owning component's function; a source test fails if an owned rule's logic is reimplemented in the audit
 - ARC-AC5 (ARC-B2, ARC-B3): ARC-B2 and ARC-B3 hold as table tests
 - ARC-AC6 (ARC-B4, ARC-B5, ARC-B16): An audit finding and a friction finding of one cause cluster together, no rule produces a diff, and an unknown ignore is reported
+- ARC-AC7 (ARC-B17): A package at a version with no `changes/` file, and one whose file carries `"draft": true`, each give `change-notes-incomplete` at `warning`, and one whose file carries no marker gives none, by one fixture each
 
 ## Open questions
 

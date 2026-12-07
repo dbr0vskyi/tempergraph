@@ -267,7 +267,7 @@ def test_a_watch_only_ticket_moves_a_merged_proposal_and_spends_nothing(tmp_path
     assert rec["state"] == "merged" and rec["pr_state"] == "merged" and rec["merged_at"] == MERGED_AT
     assert out["results"] == [] and out["cost"] == {"reported": 0.0, "estimated_only": 0.0} and not ex.calls
     kinds = [json.loads(ln)["kind"] for ln in child.loop_log(tmp_path, "demo", "T-1").read_text().splitlines()]
-    assert kinds == ["loop_started"]
+    assert kinds == ["loop_started", "artifact_review_skipped"]  # ALN-B24: a watch-only ticket leaves its record
     assert not (tmp_path / "ledger.jsonl").exists()  # no `loop` ledger row for a read
 
 
@@ -302,7 +302,8 @@ def test_a_failing_read_is_noted_and_never_stops_the_ticket(tmp_path: Path, monk
     monkeypatch.setattr(prp, "sync_pr_state", boom)
     child.process(t, registry(standin("claude")), MemoryCodeHost())
     notes = [json.loads(ln) for ln in child.loop_log(tmp_path, "demo", "T-1").read_text().splitlines()]
-    assert {"kind": "loop_skipped", "step": "pr_state", "reason": "error"}.items() <= notes[-1].items()
+    wanted = {"kind": "loop_skipped", "step": "pr_state", "reason": "error"}.items()
+    assert any(wanted <= n.items() for n in notes)  # the watch-only record of ALN-B24 follows it
 
 
 def no_gh(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -321,7 +322,8 @@ def test_a_run_ends_the_same_with_no_gh_signed_in(repo: Path, monkeypatch: pytes
     rec = stored(root, "p-merged")
     assert rec["state"] == "opened" and rec["pr_state"] == "unknown" and "merged_at" not in rec
     kinds = [json.loads(ln)["kind"] for ln in child.loop_log(root, "demo", "G-1").read_text().splitlines()]
-    assert kinds == ["loop_started"]  # the read was tried; nothing else of the loop's work changed
+    # the read was tried; nothing else of the loop's work changed but the skipped record of the artifact review
+    assert kinds == ["loop_started", "artifact_review_skipped"]
 
 
 def test_the_funnel_counts_a_proposal_as_opened_once_it_is_merged_or_closed(tmp_path: Path) -> None:

@@ -12,6 +12,7 @@ import fnmatch
 import hashlib
 import os
 import posixpath
+import re
 import threading
 import time
 from collections.abc import Callable, Mapping, Sequence
@@ -41,18 +42,19 @@ from tempergraph.contracts import (
 from tempergraph.executors.launcher import StopRequest
 from tempergraph.executors.registry import Registry
 from tempergraph.improve import lessons as lessonsmod
+from tempergraph.improve.causes import ID_SHAPE
 from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
 from tempergraph.render.prompt import AttemptContext, Blocker, render_step
+from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, tool_access
 from tempergraph.run import audit as auditmod
 from tempergraph.run import checks as checkmod
-from tempergraph.run import complexity, mapping, reserve, scriptcache, tool_access
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
 from tempergraph.run.check_worker import run_in_worker
-from tempergraph.run.commands import ResolvedCommand, run_command
+from tempergraph.run.commands import CommandRun, ResolvedCommand
 from tempergraph.run.commands import expand as expand_commands
 from tempergraph.run.guard import guard, view_set
 from tempergraph.run.judging import (
@@ -77,13 +79,32 @@ from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, sessi
 from tempergraph.run.session_record import read_session
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.settings import Capture
-from tempergraph.store.layout import session_dir, session_key
+from tempergraph.store.layout import home_path, lock_path, session_dir, session_key
 from tempergraph.workspace import WorkspaceRecord, WorkspaceRefused, cut_writers, scan_foreign_worktrees
 
 ATTEMPT_CAP = 15
+_ANSWERS_KEY = re.compile(r"\{answers[}!:]")  # a prompt that names the ask unit's answers (ASK-B3)
 INFRA_TRIES = 3
 BACKOFF_S = (10, 20, 40)
 DEFAULT_TIMEOUT_S = 600
+
+
+def check_evidence(evidence: str | None) -> str:
+    """EVT-B28: the scrubbed first line whole up to 1000 characters, a newline, then the evidence clipped to 200."""
+    whole = clip(evidence, 200)
+    if not whole:
+        return ""
+    first = next((ln for ln in (evidence or "").splitlines() if ln.strip()), "")
+    return f"{clip(first, 1000)}\n{whole}"
+
+
+def _output_blocker(issue: str) -> dict[str, Any]:
+    """The blocker of one output-contract issue; an over-size value names the key, the size written and allowed (VAL-B10)."""
+    if issue.startswith("value_overflow:"):
+        _, key, chars, max_chars = issue.split(":", 3)
+        return {"criterion": "output", "problem": f"value_overflow:{key}: {chars} characters written, {max_chars} allowed",
+                "fix": f"shorten the value of {key} to at most {max_chars} characters"}
+    return {"criterion": "output", "problem": issue}
 
 
 def _skip_match(path: str, pattern: str) -> bool:
@@ -114,6 +135,7 @@ class RunContext:
     sleep: Callable[[float], None] = time.sleep
     attempt_cap: int = ATTEMPT_CAP
     infra_tries: int = INFRA_TRIES
+    command_killed_retries: int = 2
     backoff_max_s: int = 300
     settings: Mapping[str, Any] = field(default_factory=dict)  # workflow-declared settings (RST-B25)
     capture: Capture = field(default_factory=Capture)  # the operator's capture level (LOS-B17)
@@ -127,6 +149,9 @@ class RunContext:
     judge_state: Callable[[str], str] | None = None  # a gate's judge binding state (JCL-B17); None reads it
     escalation_record: Callable[[str], bool] | None = None  # LAD-B13; None reads the ledger
     self_check_limit: int = 3  # CHK-B17
+    self_check_defer_share: float = 0.8  # LTG-B4
+    command_turn_wait_s: int = 3600  # TRN-B6
+    command_turn_short_share: float = 0.25  # TRN-B26
     audit_rate: float = 0.0  # JDG-B7: the chance that a judged gate is audited by a second judge
     audit_executor: str | None = None  # JDG-B7: the executor of the audit judge; None is the gate's judge executor
     audit_seed: int | None = None  # a test hook that fixes the audit draw
@@ -157,6 +182,18 @@ class RunContext:
     def key_prefix(self) -> str:
         """SWF-B8: session keys of a child read `<unit>/<child unit>.<attempt>.<kind>`."""
         return f"{self.child}/" if self.child else ""
+
+
+def _judge_plugin_dir(package_root: Any, workdir: Path, state_root: Path) -> Path | None:
+    """GRD-B11, GRD-B13: the package folder a gate judge may read; none when it is above the working folder, or when
+    it is the state root, holds it or lies inside it (a run's folder), since a rule for it would reach run records."""
+    if not package_root:
+        return None
+    root = Path(package_root)
+    r, state = root.resolve(), Path(state_root).resolve()
+    if r in Path(workdir).resolve().parents or r == state or r in state.parents or state in r.parents:
+        return None
+    return root
 
 
 def _aliases(v: object) -> list[str]:
@@ -595,13 +632,20 @@ class EngineNodes:
                                    or spec.default_executor)
         caps = ex.capabilities()
         fields = self._fields(unit, state, attempt, visit, workdir)
+        if _ANSWERS_KEY.search(load_text(spec, st.prompt)) and (held := self._answers_source(state)) is not None:
+            try:  # ASK-B3, ASK-B14: the answers are text in the prompt, or no session starts
+                fields["answers"] = asking.answers_text(*asking.read_answers(held[1]))
+            except asking.Undelivered as exc:
+                return self._answers_undelivered(unit, attempt, visit, held[0], exc.problem, path_units, first,
+                                                 entry_head)
         if item:  # VAL-B8 item keys
             fields.update(item_id=item["id"], item_index=str(item["index"]), item_count=str(item["count"]),
                           item=item["text"])
-        failed, env, hybrid = self._scripts(st.before, unit, attempt, "before", state, workdir)
+        failed, env, hybrid, before_spent = self._scripts(st.before, unit, attempt, "before", state, workdir)
         fields.update(hybrid)  # a `before` script's keys are the session's to read (SCR-B5)
         if failed is not None:
-            return self._script_failed(unit, state, attempt, visit, failed, env, path_units, first, hybrid, entry_head)
+            return self._script_failed(unit, state, attempt, visit, failed, env, path_units, first, hybrid, entry_head,
+                                       before_spent)
         judged = (state.get("judgements") or {}).get(unit) or {}
         fb = (state.get("feedback") or {}).get(unit) or {}
         retry = not first and bool(prev)
@@ -690,7 +734,8 @@ class EngineNodes:
 
                 for call in selfcheck.close(self.ctx.state_root, ticket):
                     self.ctx.log.write("self_check", unit=unit, item=iid, attempt=attempt, result=call.get("result"),
-                                       findings=call.get("findings"), duration_s=call.get("duration_s"))
+                                       findings=call.get("findings"), duration_s=call.get("duration_s"),
+                                       commands=call.get("commands"))
         if res.partial and not res.ok:  # RCT-B11: a session the stop request ended is no failed attempt; none is recorded,
             reason = self.ctx.drain_requested()  # so no retry is charged and a resume runs the attempt again
             if reason:
@@ -699,12 +744,23 @@ class EngineNodes:
         _remove_launcher_owned(workdir, caps.launcher_owned_paths, before)  # EXI-B30: clean up paths the launcher created
         foreign = self._foreign_worktrees(unit, iid, key, known, worktrees_before)  # WTR-B26: recorded, never touched
         parsed = parse_output(res.text, st.produces, tuple(u.gate.back_targets))
-        after_failed, after_env = None, False
+        if res.ok:  # VAL-B12: a session that did not end with a value has no over-size value to record
+            for ov in parsed.overflows:
+                self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
+                                   chars=ov["chars"], max_chars=ov["max_chars"], outcome=ov["outcome"])
+        after_failed, after_env, after_spent = None, False, None
         if res.ok and st.after:
-            after_failed, after_env, after_arts = self._scripts(st.after, unit, attempt, "after", state, workdir)
+            after_failed, after_env, after_arts, after_spent = self._scripts(st.after, unit, attempt, "after", state,
+                                                                             workdir)
             hybrid.update(after_arts)
         escalate: str | None = None
-        reach = tool_access.refused(unit, st, caps, res.denied, res.tools_at_start)
+        try:
+            session_calls = read_session(session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key)) \
+                if res.denied else None
+        except Exception:  # noqa: BLE001 - a journal that cannot be read gives `unclassified` (HUM-B24)
+            session_calls = None
+        reach = tool_access.refused(unit, st, caps, res.denied, res.tools_at_start, session_calls,
+                                    (*st.commands, *self.ctx.spec.allow_commands))
         limited = bool(res.usage_limit and not res.ok)
         if limited:
             escalate = "usage_limit"  # BUD-B17: spends no retry and no infra try, whatever else the result says
@@ -757,7 +813,7 @@ class EngineNodes:
             record.update(ok=False, error_kind="branch_changed_the_workspace")
         if after_failed is not None:
             record.update(ok=False, error_kind=f"script_failed:{after_failed}",
-                          escalate="environmental" if after_env else record["escalate"])
+                          escalate="environmental" if after_env else record["escalate"], script_spent=after_spent)
         run: dict[str, Any] = {"cost": self._cost(state, results),
                                "executors": {**((state.get("run") or {}).get("executors") or {}),
                                              ex.name: res.cli_version}}
@@ -1153,31 +1209,79 @@ class EngineNodes:
             return Move(writes, goto=judge_node)
         writes["workspace"] = merged
         if u.gate.check is not None:  # MAP-B12: once, on the run's worktree, over the joined result, with no item
-            cres, notes = self._check(unit, state, {**record, "item": None}, Path(str(merged["path"])))
-            record["check"] = checkmod.to_json(cres)
-            self.ctx.log.write("check", unit=unit, item=None, attempt=None, result=cres.result,
-                               environmental=cres.environmental, evidence=clip(cres.evidence, 200), notes=notes)
-            if cres.facts:
-                writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
-            if cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
-                record["escalate"] = "map_check"
-                record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
-                                           "fix": f.fix} for f in cres.findings if f.status == "fail"] or [
-                    {"criterion": "check", "problem": "check FAIL"}]
+            self._joined_check(unit, state, record, Path(str(merged["path"])), writes)
         return Move(writes, goto=judge_node)
 
+    def _joined_check(self, unit: str, state: Mapping[str, Any], record: dict[str, Any], workdir: Path,
+                      writes: dict[str, Any]) -> None:
+        """MAP-B12, MAP-B13, KIL-B4: the map's check over the joined result, with no item. A failing check or a killed
+        command sets `escalate` on `record`; the gate then asks a person. A `retry` at a command_killed pause runs this
+        again after the killed commands ran alone (KIL-B9 to KIL-B11)."""
+        cres, notes = self._check(unit, state, {**record, "item": None}, workdir)
+        notes = [*(record.get("alone_notes") or []), *notes]
+        record["alone_notes"] = []
+        record["check"] = checkmod.to_json(cres)
+        killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
+        busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9
+            cres.runs, self.ctx.command_turn_wait_s)
+        self.ctx.log.write("check", unit=unit, item=None, attempt=None,
+                           result="FAIL" if killed or busy else cres.result,
+                           environmental=True if killed or busy else cres.environmental,
+                           failed=checkmod.failed_ids(cres),
+                           evidence=check_evidence(cres.evidence), notes=notes,
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))
+        if cres.facts:
+            writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
+        if killed:
+            record["escalate"] = "command_killed"
+            record["command_killed"] = killed
+            record["killed_runs"] = killed_runs
+        elif busy:  # TRN-B9: the pause lists the commands that did not start
+            record.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
+        elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
+            record["escalate"] = "map_check"
+        else:
+            return
+        record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                                   "fix": f.fix} for f in cres.findings if f.status == "fail"] or [
+            {"criterion": "check", "problem": "check FAIL"}]
+
     def _script_failed(self, unit: str, state: Mapping[str, Any], attempt: int, visit: int, name: str, env: bool,
-                       path_units: list[str], first: bool, arts: dict[str, str], entry_head: str = ""
-                       ) -> dict[str, Any]:
+                       path_units: list[str], first: bool, arts: dict[str, str], entry_head: str = "",
+                       spent: str | None = None) -> dict[str, Any]:
         """A failed `before` script fails the attempt with no session (SCR-B7, SCR-B2). An item of a map keeps the
         commit its first attempt started from, for the retry that follows (SRV-B35)."""
         record: dict[str, Any] = {
             "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
             "session_id": None, "error_kind": f"script_failed:{name}", "infra_spent": False, "check": None,
-            "escalate": "environmental" if env else None, "timed_out": False,
+            "escalate": "environmental" if env else None, "timed_out": False, "script_spent": spent,
             **({"entry_head": entry_head} if entry_head else {})}
         run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: arts or None}, "run": run}
+
+    def _answers_source(self, state: Mapping[str, Any]) -> tuple[str, Path] | None:
+        """The ask unit whose artifact `answers` a session is given, and that file's path (ASK-B3)."""
+        for owner, arts in (state.get("artifacts") or {}).items():
+            held = self.ctx.spec.units.get(owner)
+            if held is not None and held.kind == "ask" and isinstance(arts, dict) and arts.get("answers"):
+                return owner, Path(str(arts["answers"]))
+        return None
+
+    def _answers_undelivered(self, unit: str, attempt: int, visit: int, owner: str, problem: str,
+                             path_units: list[str], first: bool, entry_head: str = "") -> dict[str, Any]:
+        """ASK-B14, ASK-B15: the answers file cannot be read; the attempt ends with no session and escalates."""
+        record: dict[str, Any] = {
+            "attempt": attempt, "visit": visit, "ok": False, "text": "", "issues": [], "tools": [],
+            "session_id": None, "error_kind": "answers_undelivered", "infra_spent": False, "check": None,
+            "escalate": "answers_undelivered", "timed_out": False, "answers_problem": problem, "answers_unit": owner,
+            **({"entry_head": entry_head} if entry_head else {})}
+        run = {"path": {"units": path_units + [unit]}} if first and unit not in path_units else {}
+        return {"attempts": {unit: record}, "run": run}
+
+    @staticmethod
+    def _answers_blocker(owner: str, problem: str) -> dict[str, str]:
+        return {"criterion": "answers", "place": owner, "problem": f"the answers of {owner} are {problem}",
+                "fix": f"restore the answers file of {owner} or answer it again, then retry"}
 
     def _previous_unit(self, unit: str, path_units: list[str]) -> str | None:
         before = [p for p in path_units if p != unit]
@@ -1227,11 +1331,32 @@ class EngineNodes:
 
     # -- script units (SCR) ------------------------------------------------------------------------
 
+    def _script_context(self, unit: str, attempt: int, state: Mapping[str, Any], workdir: Path, out_dir: Path | None,
+                        timeout_s: float, git: bool = True) -> checkmod.CheckContext:
+        """What a script's callable is given (SCR-B5, RST-B25) and what its command runs through: the record store,
+        the turn fields and the wait writer a check's context has, so a long command takes the turn (TRN-B1)."""
+        ws_state = state.get("workspace") or {}
+        call_base = ws_state.get("base_commit") or ""
+        facts = checkmod.GitFacts(  # SCR-B10, SCR-B11: the own base is read at the call
+            base=call_base,
+            own_base=gitmod.own_base(Path(workdir), call_base, ws_state.get("base_branch") or "")
+            if git and call_base else "")
+        return checkmod.CheckContext(
+            unit=unit, workdir=workdir, request=state.get("request") or {}, attempt=attempt,
+            main_checkout=self.ctx.main_checkout, artifacts=state.get("artifacts") or {},
+            values=state.get("values") or {}, settings=dict(self.ctx.settings), git=facts, out_dir=out_dir,
+            deadline_at=time.monotonic() + timeout_s,
+            turn_record=self._turn_recorder(unit, {"attempt": attempt, "item": None}), **self._turn_fields())
+
     def _run_script(self, sc: ScriptSpec, unit: str, attempt: int, phase: str, state: Mapping[str, Any],
-                    workdir: Path) -> tuple[bool, bool, dict[str, str]]:
-        """One script through the command runner or its callable (SCR-B5); returns ok, environmental, artifacts."""
+                    workdir: Path, ctx: checkmod.CheckContext | None = None
+                    ) -> tuple[bool, bool, dict[str, str], str, str | None]:
+        """One script through the command runner or its callable (SCR-B5); returns ok, environmental, artifacts, the
+        type name of the exception its callable raised ("" when none, SCR-B12) and the declared prefix of a command
+        whose wait for the machine's turn was spent (None when none, SCR-B13)."""
         t0 = time.monotonic()
         artifacts: dict[str, str] = {}
+        raised = ""
         ok, env, exit_code = True, False, None
         name = sc.name or (sc.run[0] if sc.run else unit)
         cache_key, cache_error = None, None
@@ -1247,28 +1372,38 @@ class EngineNodes:
                                    command_prefix=sc.run[0] if sc.run else None,
                                    duration_s=round(time.monotonic() - t0, 3), environmental=False, cached=True,
                                    cache="hit")
-                return True, False, {k: str(v) for k, v in hit.artifacts.items()}
+                return True, False, {k: str(v) for k, v in hit.artifacts.items()}, "", None
+        if ctx is None:  # a caller with one context for a whole phase passes it; else this script's own
+            ctx = self._script_context(unit, attempt, state, workdir, None, sc.timeout_s)
+        spent: str | None = None
+        # a script's seconds begin when it does and a wait moves them; a command's own limit is `timeout_s` exactly
+        ctx.deadline_at = time.monotonic() + sc.timeout_s + (1 if sc.run else 0)
+        first_run = len(ctx.runs)
         if sc.run:
             tag = unit if phase == "unit" else f"{unit}.{phase}.{name}"
-            out = self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "scripts" / tag / f"{attempt}.out"
-            r = run_command(ResolvedCommand(argv=sc.run, prefix=sc.run[0]), workdir, out, sc.timeout_s,
-                            main=self.ctx.main_checkout)
-            exit_code = r.exit_code
-            ok = r.finished and r.exit_code == 0
-            env = r.exit_code in sc.environmental_exit_codes or "error" in r.extra
-            artifacts = parse_output(Path(out).read_text(encoding="utf-8", errors="replace") if Path(out).exists()
-                                     else "", sc.produces).artifacts
+            ctx.out_dir = self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "scripts" / tag \
+                / str(attempt)
+            cmd = ResolvedCommand(argv=sc.run, prefix=sc.run[0])
+            r = ctx.run(cmd, timeout_s=sc.timeout_s)  # TRN-B1: a long command takes the turn; a kill leaves its row
+            if r.turn_spent:  # SCR-B13: the wait was spent; nothing was started
+                ok, env, spent = False, True, r.prefix or sc.run[0]
+            else:
+                exit_code = r.exit_code
+                ok = r.finished and r.exit_code == 0
+                env = r.exit_code in sc.environmental_exit_codes or "error" in r.extra
+                out = r.output_path
+                artifacts = parse_output(Path(out).read_text(encoding="utf-8", errors="replace")
+                                         if out and Path(out).exists() else "", sc.produces).artifacts
         elif sc.call is not None:
             try:
-                got = sc.call.resolve()(checkmod.CheckContext(
-                    unit=unit, workdir=workdir, request=state.get("request") or {},
-                    artifacts=state.get("artifacts") or {}, values=state.get("values") or {},
-                    settings=dict(self.ctx.settings),  # SCR-B5, RST-B25: what a check is given
-                    git=checkmod.GitFacts(base=(state.get("workspace") or {}).get("base_commit") or "")))  # SCR-B10
+                got = sc.call.resolve()(ctx)
                 artifacts = {str(k): str(v) for k, v in (got or {}).items()} if isinstance(got, dict) else {}
             except Exception as exc:  # noqa: BLE001
-                ok, env = False, True
-                self.ctx.log.write("engine_error", unit=unit, error=type(exc).__name__)
+                ok, env, raised = False, True, type(exc).__name__
+                self.ctx.log.write("engine_error", unit=unit, error=raised)
+            held = next((r for r in ctx.runs[first_run:] if r.turn_spent), None)
+            if held is not None:  # SCR-B13: a command the callable asked for did not start for its spent wait
+                ok, env, spent = False, True, held.prefix or ""
         if cache_key is not None and ok and not env and all(k in artifacts for k in sc.produces):
             try:  # only a run that finished and succeeded is recorded
                 scriptcache.store(folder, cache_key, scriptcache.Result(
@@ -1282,7 +1417,7 @@ class EngineNodes:
         self.ctx.log.write("script", unit=unit, name=name, phase=phase, exit_code=exit_code,
                            command_prefix=sc.run[0] if sc.run else None, duration_s=round(time.monotonic() - t0, 3),
                            environmental=env, cached=False, **extra)
-        return ok, env, artifacts
+        return ok, env, artifacts, raised, spent
 
     def _script_key(self, sc: ScriptSpec, unit: str, state: Mapping[str, Any], workdir: Path) -> str:
         """SCR-B9: the digest of the argv or callable reference, the workflow's content digest, the arguments and
@@ -1302,24 +1437,37 @@ class EngineNodes:
                                inputs=inputs)
 
     def _scripts(self, scripts: tuple[ScriptSpec, ...], unit: str, attempt: int, phase: str,
-                 state: Mapping[str, Any], workdir: Path) -> tuple[str | None, bool, dict[str, str]]:
-        """Hybrid `before` or `after` scripts in declaration order; the first failure ends the phase."""
+                 state: Mapping[str, Any], workdir: Path
+                 ) -> tuple[str | None, bool, dict[str, str], str | None]:
+        """Hybrid `before` or `after` scripts in declaration order; the first failure ends the phase. The scripts
+        share one context, so a spent wait leaves the later long commands not started (TRN-B8). The fourth element
+        is the prefix of a command whose wait was spent (SCR-B13)."""
         arts: dict[str, str] = {}
-        for sc in scripts:
-            ok, env, got = self._run_script(sc, unit, attempt, phase, state, workdir)
-            arts.update(got)
-            if not ok:
-                return sc.name or (sc.run[0] if sc.run else phase), env, arts
-        return None, False, arts
+        ctx = self._script_context(unit, attempt, state, workdir, None, 0, git=any(s.call for s in scripts))
+        try:
+            for sc in scripts:
+                ok, env, got, _, spent = self._run_script(sc, unit, attempt, phase, state, workdir, ctx)
+                arts.update(got)
+                if not ok:
+                    return sc.name or (sc.run[0] if sc.run else phase), env, arts, spent
+        finally:
+            ctx.cleanup()
+        return None, False, arts, None
 
     def _script_unit(self, unit: str, state: RunState) -> dict[str, Any]:
         sc = self.ctx.spec.units[unit].script
         assert sc is not None
         prev = (state.get("attempts") or {}).get(unit) or {}
         attempt = int(prev.get("attempt", 0)) + 1
-        ok, env, artifacts = self._run_script(sc, unit, attempt, "unit", state, self._workdir(state, unit))
+        workdir = self._workdir(state, unit)
+        ctx = self._script_context(unit, attempt, state, workdir, None, sc.timeout_s, git=sc.call is not None)
+        try:
+            ok, env, artifacts, raised, spent = self._run_script(sc, unit, attempt, "unit", state, workdir, ctx)
+        finally:
+            ctx.cleanup()
         record = {"attempt": attempt, "visit": 1, "ok": ok, "text": "", "escalate": "environmental" if env else None,
-                  "infra_spent": False, "check": None, "script": True}
+                  "infra_spent": False, "check": None, "script": True, "script_raised": raised or None,
+                  "script_spent": spent}
         path_units = list(((state.get("run") or {}).get("path") or {}).get("units") or [])
         run = {"path": {"units": path_units + [unit]}} if unit not in path_units else {}
         return {"attempts": {unit: record}, "artifacts": {unit: artifacts or None}, "run": run}
@@ -1480,6 +1628,16 @@ class EngineNodes:
         u = spec.units[unit]
         g = u.gate
         att = dict((state.get("attempts") or {}).get(unit) or {})
+        # KIL-B9: a `retry` at a command_killed pause; no step ran, the commands run alone first
+        held: dict[str, Any] = {}  # what a joined map check run again writes (KIL-B10, KIL-B11)
+        if att.get("alone"):
+            if (again := self._runs_alone(unit, state, att)) is not None:
+                return again
+            if att.get("map_done") and g.check is not None:  # the check that was killed runs again and decides
+                held = {"attempts": {unit: att}}
+                att.update(map_findings=None)
+                self._joined_check(unit, state, att, self._workdir(state), held)
+                att["alone_runs"] = []  # the runs alone answered this check only
         if att.get("map_fault"):
             return {"judgements": {unit: {"verdict": str(Verdict.ESCALATE), "reason": "map_fault"}}}
         if u.kind in ("ask", "wait"):  # no model and no judge: the person's input is the bar (ASK, WFM-B4)
@@ -1487,7 +1645,7 @@ class EngineNodes:
         if att.get("map_skip"):
             return {"judgements": {unit: {"verdict": str(Verdict.PROCEED), "reason": "map_empty"}}}
         if att.get("map_done") and not att.get("escalate"):  # MAP-B10: a concurrent map whose items all passed (and merged)
-            return {"judgements": {unit: {"verdict": str(Verdict.PROCEED), "reason": "map_items_passed"}}}
+            return {**held, "judgements": {unit: {"verdict": str(Verdict.PROCEED), "reason": "map_items_passed"}}}
         if u.kind == "subworkflow" and (done := self._child_verdict(unit, att)) is not None:
             return done
         if att.get("council_stop"):  # CNL-B13: no decision with `on_no_decision: stop`; the gate stops the run
@@ -1505,24 +1663,42 @@ class EngineNodes:
                      "fix": f"decide which change of writer branch {att.get('conflict_branch')} or the run's branch stays"}
                     for p in att.get("conflicts") or []] or [
                     {"criterion": "writer-branches", "problem": str(att.get("merge_error") or "the join failed")}]
-            if att.get("escalate") == "map_check":  # MAP-B13: the pause lists the joined check's failing findings
+            if att.get("escalate") == "answers_undelivered":  # ASK-B16: one blocker, the ask unit as its place
+                placeholder["blockers"] = [self._answers_blocker(str(att.get("answers_unit")),
+                                                                 str(att.get("answers_problem")))]
+            if att.get("script_raised"):  # SCR-B12: the pause names the exception type, and nothing else of it
+                placeholder["blockers"] = [{"criterion": "script", "place": unit,
+                                            "problem": f"the unit's callable raised {att['script_raised']}"}]
+            if att.get("script_spent") is not None:  # SCR-B13: the command's prefix, never its arguments; no budget
+                placeholder["blockers"] = [{
+                    "criterion": "script", "place": str(att["script_spent"]) or None,
+                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}]
+            if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
+                                                      and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
-            return {"judgements": {unit: placeholder}}
+                if att.get("escalate") == "machine_busy":  # TRN-B11: then one entry for each command that did not start
+                    placeholder["blockers"] += self._busy_judgement([], att.get("turn_spent") or [])["blockers"][1:]
+            elif att.get("escalate") == "machine_busy":  # a joined check or a run alone left the pause to this node
+                placeholder["blockers"] = self._busy_judgement([], att.get("turn_spent") or [])["blockers"]
+            return {**held, "judgements": {unit: placeholder}}
         if not att.get("ok"):
             problem = att.get("error_kind") or ("timed out" if att.get("timed_out") else "the step failed")
             if att.get("written"):  # WSP-B11, CNL-B14: a read-only member wrote to the workspace; its paths are reported
                 problem += ": " + ", ".join(str(p) for p in att["written"])
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "step_failed", "blockers": [
                 {"criterion": "step", "problem": problem}]}}}
-        bad = [i for i in att.get("issues") or [] if i.startswith(("value_missing", "value_invalid"))]
+        bad = [i for i in att.get("issues") or []
+               if i.startswith(("value_missing", "value_invalid", "value_overflow"))]
         if bad:
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "output_contract", "blockers": [
-                {"criterion": "output", "problem": i} for i in bad]}}}
+                _output_blocker(i) for i in bad]}}}
         if att.get("dissent_missing"):  # CNL-B12: the built-in check; its failure is retryable
             return {"judgements": {unit: {"verdict": str(Verdict.RETRY), "reason": "council_dissent",
                                           "blockers": [council_dissent_blocker(unit)]}}}
         workdir = self._workdir(state, unit)
         cres, notes = self._check(unit, state, att, workdir)
+        notes = [*(att.get("alone_notes") or []), *notes]
+        att["alone_runs"], att["alone_notes"] = [], []  # KIL-B10: the runs alone answered this check only
         att["check"] = checkmod.to_json(cres)
         iid = att.get("item")
         facts: dict[str, Any] = dict(cres.facts or {})
@@ -1532,13 +1708,40 @@ class EngineNodes:
             facts.update({mapping.item_key(k, str(iid)): v for k, v in list(facts.items())})
         write: dict[str, Any] = {"attempts": {unit: att},
                                  "facts": {unit: facts} if iid and facts else {} if iid else {unit: facts or None}}
+        killed, killed_runs = checkmod.killed_commands(cres.runs, self._command_store())  # KIL-B4
+        busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9: a kill wins (KIL-B4)
+            cres.runs, self.ctx.command_turn_wait_s)
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
-                           result=cres.result, environmental=cres.environmental,
-                           evidence=clip(cres.evidence, 200), notes=notes)
+                           result="FAIL" if killed or busy else cres.result,
+                           environmental=True if killed or busy else cres.environmental,
+                           failed=checkmod.failed_ids(cres),
+                           evidence=check_evidence(cres.evidence), notes=notes,
+                           **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}))  # KIL-B5, TRN-B12
+        if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
+            att["escalate"] = "command_killed"
+            att["command_killed"] = killed
+            att["killed_runs"] = killed_runs
+            att.update(turn_spent=None, spent_runs=None)
+            env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                             "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
+            write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "command_killed",
+                                          "blockers": env_blockers or [{"criterion": "check",
+                                                                        "problem": "check FAIL"}]}}
+            return write
+        if busy:  # TRN-B9: no retry, no infra try, no kill counter, no judge session
+            att.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
+            env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                             "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
+            write["judgements"] = {unit: self._busy_judgement(env_blockers, busy)}
+            return write
         if cres.result == "FAIL":
             if cres.environmental:
                 att["escalate"] = "environmental"
-                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental"}}
+                env_blockers = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
+                                 "fix": f.fix} for f in cres.findings if f.status == "fail"]  # HUM-B21
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
+                                              "blockers": env_blockers or [{"criterion": "check",
+                                                                            "problem": "check FAIL"}]}}
             elif self._repeats(att, cres):  # BUD-B16: the same failure again although files changed: no retry helps
                 att["escalate"] = "check_repeat"
                 att["repeated"] = checkmod.failing(cres)
@@ -1577,6 +1780,62 @@ class EngineNodes:
             att["infra_cause"] = "judge_infra"
         return {**write, "run": {"cost": write["judgements"][unit].pop("_cost")}} if "_cost" in write["judgements"][
             unit] else write
+
+    def _busy_judgement(self, blockers: list[dict[str, Any]], entries: list[dict[str, Any]]) -> dict[str, Any]:
+        """TRN-B11: the escalation of a spent wait; the entries of HUM-B21, then one for each command that did not
+        start, with its declared prefix and the seconds of `command_turn_wait_s`, never its argument text."""
+        listed = list(blockers) or [{"criterion": "check", "problem": "check FAIL"}]
+        listed += [{"criterion": "check", "place": e["prefix"] or None,
+                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}
+                   for e in entries]
+        return {"verdict": str(Verdict.ESCALATE), "reason": "machine_busy", "blockers": listed}
+
+    def _runs_alone(self, unit: str, state: RunState, att: dict[str, Any]) -> dict[str, Any] | None:
+        """KIL-B9, KIL-B12: each killed command of the pause run by itself, in order, one at a time, under the gate's
+        `check_timeout_s`, in this process. None: none was killed again and the check goes on, answering from the runs
+        alone (`att` now holds them). A kill again: no check runs and the gate pauses again with the facts of that kill;
+        the runs that finished stay on the attempt for the next `retry`."""
+        g = self.ctx.spec.units[unit].gate
+        ctx = self._check_context(unit, state, att, self._workdir(state, unit), sub="-alone")
+        assert ctx.out_dir is not None
+        ctx.turn_record = self._turn_recorder(unit, att)  # TRN-B15: a run alone writes its own wait records
+        kept = [dict(r) for r in att.get("alone_runs") or []]
+        ran: list[CommandRun] = []
+        skipped: list[str] = []
+        source = [dict(k) for k in (att.get("spent_runs") or att.get("killed_runs") or [])]  # TRN-B14, KIL-B9
+        left: list[dict[str, Any]] = []  # TRN-B10: the commands from the one whose wait was spent on
+        try:
+            for i, k in enumerate(source):
+                r = checkmod.run_alone(ctx, k, ctx.out_dir / f"{len(kept) + len(ran) + 1}.out", float(g.check_timeout_s))
+                if r is not None and r.turn_spent:
+                    left = source[i:]
+                    break
+                if r is not None:
+                    ran.append(r)
+                else:  # it no longer resolves, did not start, or its recorded arguments were redacted: the check meets it
+                    skipped.append(f"a killed command ({k.get('prefix') or 'no prefix'}) could not be run alone; "
+                                   "the check runs it as any command")
+        finally:
+            ctx.cleanup()
+        killed, killed_runs = checkmod.killed_commands([r.to_json() for r in ran], self._command_store())
+        att["alone"] = False
+        att["alone_notes"] = [*(att.get("alone_notes") or []), *skipped]  # KIL-B9: reported in the next check record
+        att["alone_runs"] = kept + [r.to_json() for r in ran if not r.timed_out and not r.turn_spent]
+        if left and not killed:  # TRN-B10: the runs alone stop, no check runs, the gate pauses with `machine_busy`
+            entries, spent_runs = checkmod.turn_spent_commands([{**k, "turn_spent": True} for k in left],
+                                                               self.ctx.command_turn_wait_s)
+            att.update(escalate="machine_busy", turn_spent=entries, spent_runs=[
+                {k: v for k, v in r.items() if k != "turn_spent"} for r in spent_runs],
+                command_killed=None, killed_runs=None)
+            return {"attempts": {unit: att}, "judgements": {unit: self._busy_judgement([], entries)}}
+        if not killed:
+            att.update(escalate=None, command_killed=None, killed_runs=None, turn_spent=None, spent_runs=None)
+            return None
+        att.update(escalate="command_killed", command_killed=killed, killed_runs=killed_runs, turn_spent=None,
+                   spent_runs=None)
+        return {"attempts": {unit: att},
+                "judgements": {unit: {"verdict": str(Verdict.ESCALATE), "reason": "command_killed",
+                                      "blockers": [{"criterion": "check", "problem": "check FAIL"}]}}}
 
     def _child_verdict(self, unit: str, att: Mapping[str, Any]) -> dict[str, Any] | None:
         """SWF-B5: what the child's end says about the unit's gate, before anything else is checked. An upstream defect
@@ -1617,6 +1876,9 @@ class EngineNodes:
         verdict = j.get("verdict")
         if j.get("infra_spent"):
             att["infra_spent"], att["infra_cause"] = True, "judge_infra"
+        elif j.get("reason") == "answers_undelivered":  # ASK-B14: no judge session started; the gate pauses on this cause
+            att["escalate"] = "answers_undelivered"
+            att["answers_unit"] = (j.get("blockers") or [{}])[0].get("place")
         elif verdict == str(Verdict.PROCEED):  # the one criterion is MET: the defect is there
             j.update(verdict=str(Verdict.BACK), back_to=target, reason="upstream_confirmed",
                      blockers=[{"criterion": CLAIM_CRITERION_ID, "problem": defect}])
@@ -1648,12 +1910,21 @@ class EngineNodes:
                         session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, k))
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
-        got = run_in_worker(u.gate, ctx)
+        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att))
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
             for f in ctx.out_dir.glob("*.out"):
                 with contextlib.suppress(OSError):
                     f.unlink()
         return got
+
+    def _turn_writer(self, unit: str, att: Mapping[str, Any]) -> Callable[[dict[str, Any]], int]:
+        """TRN-B15: writes a `turn_wait` record for a wait of the check; `waiting_seq` pairs an end with its start."""
+        def write(rec: dict[str, Any]) -> int:
+            fields = {k: v for k, v in rec.items() if k in ("state", "prefix", "cwd", "at_base", "waited_s",
+                                                            "waiting_seq")}
+            return self.ctx.log.write("turn_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
+                                      **fields)
+        return write
 
     def _check_context(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], workdir: Path,
                        sub: str = "") -> checkmod.CheckContext:
@@ -1680,11 +1951,39 @@ class EngineNodes:
             git=gfacts,
             criteria=tuple({"id": c.id, "mechanical": c.mechanical} for c in u.gate.criteria),
             allow=tuple(self.ctx.spec.allow_commands),
+            summary_patterns=dict(self.ctx.spec.command_summary_patterns),
+            alone=[checkmod.command_run_from(r) for r in att.get("alone_runs") or [] if isinstance(r, dict)],
             out_dir=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "checks"
             / (f"{unit}.{att['item']}" if att.get("item") else unit) / (str(att.get("attempt", 1)) + sub),
             settings={**self._check_settings(u), **({"path_units": list(
                 ((state.get("run") or {}).get("path") or {}).get("units") or [])} if u.extra.get("outcome") else {})},
-            reuse_store=self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl")
+            **self._turn_fields())
+
+    def _turn_fields(self) -> dict[str, Any]:
+        """The record store and the turn fields a check's and a script's context share (TRN-B1, TRN-B6, TRN-B26)."""
+        return {
+            "reuse_store": self._command_store(),
+            "defer_share": self.ctx.self_check_defer_share,
+            "short_share": self.ctx.command_turn_short_share,  # TRN-B26
+            "turn_wait_s": float(self.ctx.command_turn_wait_s),  # TRN-B1, TRN-B6
+            "turn_thread": f"{self.ctx.spec.name}/{self.ctx.task_id}",
+            "turn_lock": lock_path(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id),
+            "turn_home": home_path()}
+
+    def _turn_recorder(self, unit: str, att: Mapping[str, Any]) -> Callable[[dict[str, Any]], None]:
+        """TRN-B15: the wait writer of a run alone and of a script; an end is paired with its start by `waiting_seq`."""
+        waiting: list[int] = []
+
+        def record(rec: dict[str, Any]) -> None:
+            write = self._turn_writer(unit, att)
+            if rec.get("state") == "waiting":
+                waiting[:] = [write(rec)]
+            else:
+                write({**rec, "waiting_seq": waiting[0] if waiting else None})
+        return record
+
+    def _command_store(self) -> Path:
+        return self.ctx.state_root / "runs" / self.ctx.spec.name / self.ctx.task_id / "command_runs.jsonl"
 
     def _check_settings(self, u: UnitSpec) -> dict[str, Any]:
         o = self.ctx.spec.outcome
@@ -1815,6 +2114,13 @@ class EngineNodes:
                 for vs in (state.get(chan) or {}).values():
                     if isinstance(vs, dict) and ref in vs:
                         refs[ref] = str(vs[ref])
+        if "answers" in j.references and (held := self._answers_source(state)) is not None:
+            try:  # ASK-B3, ASK-B14: the judge reads the answers as text; an unreadable file starts no session
+                refs["answers"] = asking.answers_text(*asking.read_answers(held[1]))
+            except asking.Undelivered as exc:
+                return {"verdict": str(Verdict.ESCALATE), "reason": "answers_undelivered", "confidence": 1.0,
+                        "confidence_source": "engine_placeholder",
+                        "blockers": [self._answers_blocker(held[0], exc.problem)]}
         inputs = (state.get("request") or {}).get("inputs") or {}
         for ref in j.references:  # a reference may name a request input (validation allows it)
             if ref not in refs and ref != "request" and ref in inputs:
@@ -1848,7 +2154,7 @@ class EngineNodes:
         key = self._skey(unit, attempt, "judge", item=iid)
         req = SessionRequest(kind="judge", prompt=prompt, workdir=workdir, alias=alias, session_key=key,
                              timeout_s=j.timeout_s or DEFAULT_TIMEOUT_S, idle_s=j.idle_s,
-                             options=jopts,
+                             options=jopts, plugin_dir=_judge_plugin_dir(spec.package_root, workdir, self.ctx.state_root),
                              session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key))
         before = gitmod.fingerprint(workdir)
         base = str(att.get("entry_head") or "") if u.map is not None else self._entry_commit(
@@ -1874,7 +2180,7 @@ class EngineNodes:
                 rkey = self._skey(unit, attempt, "judge_reask", item=iid)
                 rreq = SessionRequest(kind="judge_reask", prompt=reask_prompt(res.text, g), workdir=workdir,
                                       alias=alias, session_key=rkey, timeout_s=req.timeout_s, idle_s=req.idle_s,
-                                      options=req.options,
+                                      options=req.options, plugin_dir=req.plugin_dir,
                                       session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, rkey))
                 res2, r2 = self._session(ex, rreq, views, hold=hold)
                 all_results += r2
@@ -1885,6 +2191,7 @@ class EngineNodes:
                 except Unparsed:
                     judgement = None
         after = gitmod.fingerprint(workdir)
+        gkey = key  # the judge session whose calls the last guard read
         gr = guard(views, res.tool_calls, before, after, workspace_mode=(state.get("workspace") or {}).get(
             "mode", "in_place"), step_session_id=att.get("session_id"), judge_session_id=res.session_id,
             reports_actions=caps.reports_actions, launcher_owned_paths=caps.launcher_owned_paths)
@@ -1896,7 +2203,7 @@ class EngineNodes:
             ckey = self._skey(unit, attempt, "judge_reread", item=iid)
             creq = SessionRequest(kind="judge_reread", prompt=reread_prompt(prompt, judgement, mk.marked, g),
                                   workdir=workdir, alias=alias, session_key=ckey, timeout_s=req.timeout_s,
-                                  idle_s=req.idle_s, options=req.options,
+                                  idle_s=req.idle_s, options=req.options, plugin_dir=req.plugin_dir,
                                   session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, ckey))
             before3 = gitmod.fingerprint(workdir)  # JDG-B21: the re-read has a guard window of its own
             res3, r3 = self._session(ex, creq, views, hold=hold)
@@ -1907,6 +2214,7 @@ class EngineNodes:
                 out.update(verdict=str(Verdict.ESCALATE), infra_spent=True, reason="judge_infra")
                 out["_cost"] = self._cost(state, all_results)
                 return out
+            gkey = ckey
             reread = {"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked}  # JDG-B22
             judgement = None  # JDG-B19: the verdict comes from the re-read's judgement alone
             if not res3.timed_out:
@@ -1917,6 +2225,7 @@ class EngineNodes:
                     r3req = SessionRequest(kind="judge_reask", prompt=reask_prompt(res3.text, g), workdir=workdir,
                                            alias=alias, session_key=r3key, timeout_s=req.timeout_s,
                                            idle_s=req.idle_s, options=req.options,
+                                           plugin_dir=req.plugin_dir,
                                            session_dir=session_dir(self.ctx.state_root, spec.name,
                                                                    self.ctx.task_id, r3key))
                     res4, r4 = self._session(ex, r3req, views, hold=hold)
@@ -1943,24 +2252,58 @@ class EngineNodes:
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
         outcome = derive(judgement, g, cres, {} if claim else back_units)
+        guard_facts: dict[str, Any] | None = None
         if judgement is None and gr.status == "discarded":
             outcome.reason = f"guard:{gr.reason}"
+            guard_facts = self._guard_facts(gr, gkey, caps, u.step, att)
+        # JDG-B27: the statement of a judge that set the flag, one scrubbed line (judgement None: no key)
+        statement = clip(judgement.summary, 300) if judgement is not None and judgement.gap else ""
         self.ctx.log.write("judgement", unit=unit, item=iid, attempt=attempt, statuses=outcome.statuses, blockers=[
-            b["criterion"] for b in outcome.blockers], confidence=outcome.confidence,
+            b["criterion"] for b in outcome.blockers], marks={  # JDG-B25: ids and booleans, no text
+                c: m for c, m in ((str(b["criterion"]), {
+                    # a `defect_in` that is no id names no output: a judge's sentence never reaches the record
+                    **({"defect_in": b["defect_in"]} if ID_SHAPE.match(str(b.get("defect_in") or "")) else {}),
+                    **({"no_change": True} if b.get("no_change") else {}),
+                    **({"unread": True} if b.get("unread") else {})}) for b in outcome.blockers) if m},
+            confidence=outcome.confidence,
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
-            criteria_digest=criteria_digest(g.criteria), **({"claim": claim[0]} if claim else {}),
+            criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
+            **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
+            **({"gap_statement": statement} if statement else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))
         self._keep_evidence(unit, att, outcome.blockers)
         out.update(outcome.to_json())
         out["guard"] = gr.status
+        if guard_facts:
+            out["guard_facts"] = guard_facts
         out["_cost"] = self._cost(state, all_results)  # the audit judge's cost is in no counter (JDG-B7)
         if claim is None and judgement is not None and self._audit_drawn(unit, iid, attempt):
             self._audit_judgement(unit, iid, attempt, ex, req, views, g, cres, state, att, workdir)
         return out
+
+    def _guard_facts(self, gr: Any, key: str, caps: Any, step: Any, att: Mapping[str, Any]) -> dict[str, Any]:
+        """HUM-B23: what broke the guard, as ids only: the reason word and, for an outside call, the tool, whether a
+        subagent made it and, for a shell tool, the longest declared command prefix or `undeclared` (never the line)."""
+        reason = str(gr.reason or "").split(":", 1)[0]
+        if reason != "outside_call":
+            return {"reason": reason}
+        facts: dict[str, Any] = {"reason": reason, "tool": gr.tool, "subagent": bool(gr.subagent), "prefix": None}
+        if gr.tool:
+            try:
+                calls = read_session(session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, key))
+            except Exception:  # noqa: BLE001 - a journal that cannot be read gives `undeclared`
+                calls = None
+            seen = next((c for c in calls or () if c.get("name") == gr.tool), None)
+            if (seen or {}).get("capability") == "shell" or tool_access.capability_of(caps, gr.tool) == "shell":
+                line = (seen or {}).get("target")
+                prefixes = (*(step.commands if step is not None else ()), *self.ctx.spec.allow_commands)
+                facts["prefix"] = tool_access._prefix_of(line, prefixes) if isinstance(line, str) and line.strip() \
+                    else "undeclared"
+        return facts
 
     def _judge_limited(self, out: dict[str, Any], res: SessionResult, state: Mapping[str, Any],
                        results: list[SessionResult]) -> dict[str, Any]:
@@ -2044,13 +2387,24 @@ class EngineNodes:
         visit, attempt = int(att.get("visit", 1)), int(att.get("attempt", 1))
         path = (run_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id) / "evidence" / "judgements"
                 / (f"{unit}.{att['item']}" if att.get("item") else unit) / f"{visit}.{attempt}.json")
-        rows = [{"criterion": b.get("criterion"),
-                 "evidence": clip(scrub(str(b.get("evidence") or b.get("problem") or "")), 400),
-                 "fix": clip(scrub(str(b.get("fix") or "")), 400)} for b in blockers]
+        def cut(value: Any) -> tuple[str, bool]:  # GJF-B1: scrubbed, one line, at most 400 characters
+            return clip(str(value or ""), 400), len(clip(str(value or ""), 10**9)) > 400
+
+        rows = []
+        for b in blockers:
+            evidence, c1 = cut(b.get("evidence") or b.get("problem"))
+            fix, c2 = cut(b.get("fix"))
+            place, c3 = cut(b.get("place"))
+            head, sep, _ = str(b.get("problem") or "").partition(": ")
+            marks = {k: (clip(str(b[k]), 400) if k == "defect_in" else True)
+                     for k in ("unread", "no_change", "defect_in") if b.get(k)}
+            rows.append({"criterion": b.get("criterion"), "evidence": evidence, "fix": fix,
+                         "status": clip(head, 40) if sep and head else None, "place": place or None,
+                         "marks": marks, "clipped": c1 or c2 or c3})
         with contextlib.suppress(OSError):
             path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-            write_json(path, {"schema_version": 1, "unit": unit, "visit": visit, "attempt": attempt,
-                              "blockers": rows}, mode=0o600)
+            write_json(path, {"schema_version": 1, "unit": unit, "item": att.get("item"), "visit": visit,
+                              "attempt": attempt, "blockers": rows}, mode=0o600)
 
     # -- gate, human, finalizer --------------------------------------------------------------------
 
@@ -2062,7 +2416,9 @@ class EngineNodes:
         so_far = cost_so_far((state.get("run") or {}).get("cost"))
         self.ctx.log.write("gate", unit=unit, item=((state.get("attempts") or {}).get(unit) or {}).get("item"),
                            verdict=((state.get("judgements") or {}).get(unit) or {}).get("verdict"),
-                           token=r["token"], route_target=r["node"], cost_so_far=so_far)
+                           token=r["token"], route_target=r["node"], cost_so_far=so_far,
+                           **(lambda c: {"changed": c} if isinstance(c, bool) else {})(  # EVT-B29: this attempt's own
+                               ((state.get("attempts") or {}).get(unit) or {}).get("changed")))
         if r["token"] == "BACK":
             to = ((state.get("judgements") or {}).get(unit) or {}).get("back_to") or r["node"]
             self.ctx.trips[to] = self.ctx.trips.get(to, 0) + 1
@@ -2090,12 +2446,16 @@ class EngineNodes:
             p = w["pause"][unit]
             self.ctx.log.write("pause", unit=unit, item=p.get("item"), pause_kind=p["kind"], decisions=p["decisions"], resume=p["resume"],
                                cost_so_far=so_far, reason=p.get("reason"), escalation=p.get("escalation"),
-                               tool_access=[{k: t.get(k) for k in ("name", "capability", "class")}
+                               tool_access=[{k: t.get(k) for k in ("name", "capability", "class", "path_class", "prefix")
+                                             if k in ("name", "capability", "class") or t.get(k) is not None}
                                             for t in p.get("tool_access") or []] or None,
+                               **({"guard": p["guard"]} if p.get("guard") else {}),
                                **({"deadline_at": p["deadline_at"], "on_deadline": p.get("on_deadline")}
                                   if p.get("deadline_at") else {}),
                                **({"usage_limit_resets_at": p["usage_limit_resets_at"]}
                                   if "usage_limit_resets_at" in p else {}),
+                               **({"command_killed": p["command_killed"]} if p.get("command_killed") else {}),
+                               **({"turn_spent": p["turn_spent"]} if p.get("turn_spent") else {}),
                                **({"questions": len(p["questions"])} if p.get("questions") is not None else {}))
         return w
 
@@ -2130,6 +2490,10 @@ class EngineNodes:
             self.ctx.log.write("pause", unit=unit, item=p.get("item"), pause_kind=p["kind"], decisions=p["decisions"],
                                resume=p["resume"], reason=p.get("reason"),
                                cost_so_far=cost_so_far((state.get("run") or {}).get("cost")))
+        used = int((((w.get("counters") or {}).get(unit)) or {}).get("command_killed", 0))
+        if used > int((((state.get("counters") or {}).get(unit)) or {}).get("command_killed", 0)):
+            self.ctx.log.write("budget", unit=unit, counter="command_killed", used=used,
+                               limit=self.ctx.command_killed_retries, cause="command_killed")
         return w
 
     def finalizer(self, state: RunState) -> dict[str, Any]:

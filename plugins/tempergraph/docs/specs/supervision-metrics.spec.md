@@ -13,6 +13,7 @@ How much a run needed someone, and who that was. A workflow you can trust is one
 - `engine-cli.spec.md`: engine CLI
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `friction-causes.spec.md`: a pause that the caller that started the run decides is designed (FRC-B6)
+- `friction-filing-decisions.spec.md`: a finding that names no failing thing files nothing (FFD-B17)
 - `improvement-data.spec.md`: improvement data requirements
 - `orchestration.spec.md`: orchestration of runs
 - `orchestrator-skill.spec.md`: orchestrator skill
@@ -70,9 +71,9 @@ WHEN an eval trial needs a higher level than its case's `max_level` THE engine S
 
 ### SUP-B7 Agent rescues feed the loop
 
-WHEN self-improvement reads runs in which agents other than the caller that started the run answered the same gate's pause with `proceed` and no change THE engine SHALL cluster the `agent_decided:<pause cause>` findings by workflow, unit and pause cause across runs and machines, and file one workflow issue naming a check or the environmental cause as the remedy ([FRC-B6](friction-causes.spec.md)).
+WHEN self-improvement reads runs in which agents other than the caller that started the run answered the same gate's pause with `proceed` and no change THE engine SHALL cluster the `agent_decided:<pause cause>` findings by workflow, unit and pause cause across runs and machines, and file no issue for the cluster ([FRC-B6](friction-causes.spec.md), [FFD-B17](friction-filing-decisions.spec.md)).
 
-- GIVEN seven runs on two machines in which an agent that had not started the run answered the `code` gate's `check_environmental` escalation with `proceed` and each run then passed WHEN self-improvement reads them THEN one cluster and one workflow issue result
+- GIVEN seven runs on two machines in which an agent that had not started the run answered the `code` gate's `check_environmental` escalation with `proceed` and each run then passed WHEN self-improvement reads them THEN one cluster results and no issue is filed
 
 ### SUP-B8 Promotion counts agents
 

@@ -134,6 +134,11 @@ def _with_preview(names: list[str], commands: tuple[str, ...]) -> list[str]:
     return list(dict.fromkeys([*names, "Bash"])) if any(c.startswith(SELF_CHECK) for c in commands) else names
 
 
+def read_rule(folder: Path | str) -> str:
+    """ECC-B7, ECC-B10: the read rule of one folder; `/` before the absolute path marks it."""
+    return f"Read(/{Path(folder).resolve().as_posix()}/**)"
+
+
 def step_argv(req: SessionRequest, model: str | None, fallback: str | None, flags: frozenset[str],
               mcp_config: Path | None = None, listed_skills: Sequence[str] = ()) -> tuple[list[str], tuple[str, ...]]:
     argv = [BINARY, *BASE_ARGV, "--permission-mode", "acceptEdits" if req.in_engine_worktree else "default"]
@@ -145,7 +150,9 @@ def step_argv(req: SessionRequest, model: str | None, fallback: str | None, flag
     plugins = plugin_dirs(Path(req.plugin_dir)) if req.plugin_dir is not None else []
     if "read" in req.tools:
         # ECC-B7: the workflow plugin's own files, and its dependencies', stay readable; `//` marks an absolute path
-        rules += [f"Read(/{d.resolve().as_posix()}/**)" for d in plugins]
+        rules += [read_rule(d) for d in plugins]
+        # ECC-B7, CAN-B20: one read rule for each read root of the request, in the same form, and no `--add-dir`
+        rules += [read_rule(d) for d in req.read_roots]
     if rules:
         argv += ["--allowedTools", ",".join(rules)]
     # ECC-B8, ECC-B14: every step launch names its built-in tools, so a host's tools are never offered
@@ -220,9 +227,12 @@ def _newest_version(folder: Path, name: str) -> Path | None:
     return next((k for k in kids if _plugin_named(k, name) is not None), None)
 
 
-def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config: Path | None = None) -> list[str]:
-    """ECC-B10. With MCP views and a private config (ECC-B3), `--tools` still holds the built-in views only and the
-    MCP views are admitted by name from the strict config; without a config the judge gets no MCP tool at all."""
+def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config: Path | None = None,
+               plugins: Sequence[Path] = (), read_roots: Sequence[Path] = ()) -> list[str]:
+    """ECC-B10, GRD-B10. With MCP views and a private config (ECC-B3), `--tools` still holds the built-in views only and
+    the MCP views are admitted by name from the strict config; without a config the judge gets no MCP tool at all.
+    `--allowedTools` holds `Read(./**)`, a path rule for each plugin folder and read root, the built-in views other
+    than `Read`, `Grep` and `Glob` by name, then the MCP names."""
     argv = [BINARY, *BASE_ARGV]
     argv += ["--bare"] if isolated else ["--setting-sources", ""]
     if model is not None:
@@ -232,13 +242,34 @@ def judge_argv(views: ViewSet, model: str | None, *, isolated: bool, mcp_config:
                        "--permission-mode", "dontAsk"]
     tools = [t for t in views.tools if not t.startswith("mcp__")] or list(JUDGE_TOOLS)
     mcp = [t for t in views.tools if t.startswith("mcp__")]
+    paths = ["Read(./**)", *(read_rule(d) for d in plugins), *(read_rule(d) for d in read_roots)]
+    # a built-in view beyond the three path-held ones (a granted web view, RST-B28) takes no path: `dontAsk` refuses
+    # what no rule allows, so it is allowed by name; `Read`, `Grep` and `Glob` never are (GRD-B10)
+    paths += [t for t in tools if t not in JUDGE_TOOLS]
     if mcp_config is not None and mcp:
         return argv + ["--tools", ",".join(tools), "--strict-mcp-config", "--mcp-config", str(mcp_config),
-                       "--permission-mode", "dontAsk", "--allowedTools", ",".join([*tools, *mcp])]
+                       "--permission-mode", "dontAsk", "--allowedTools", ",".join([*paths, *mcp])]
     argv += ["--tools", ",".join(tools), "--strict-mcp-config", "--disallowedTools", "mcp__*",
              "--permission-mode", "dontAsk",
-             "--allowedTools", ",".join(tools)]
+             "--allowedTools", ",".join(paths)]
     return argv
+
+
+def _judge_folders(req: SessionRequest) -> tuple[list[Path], list[Path]]:
+    """GRD-B11, GRD-B13: the plugin folders and read roots of a judge request, each left out when it is a folder
+    strictly above the working folder, or when it is or holds the folder of the session's records. That folder lies in
+    the run's folder below the state root, so the state root, the run's folder and any folder around them go."""
+    work = req.workdir.resolve()
+    records = Path(req.session_dir).resolve() if req.session_dir is not None else None
+
+    def kept(d: Path) -> bool:
+        r = Path(d).resolve()
+        if records is not None and (r == records or r in records.parents):
+            return False
+        return r == work or r not in work.parents
+
+    plugins = plugin_dirs(Path(req.plugin_dir)) if req.plugin_dir is not None else []
+    return [d for d in plugins if kept(d)], [Path(d) for d in req.read_roots if kept(Path(d))]
 
 
 def _money(v: float) -> str:
@@ -514,14 +545,15 @@ class ClaudeExecutor:
         servers = mcpconfig.operator_servers(req.workdir) if viewed else {}
         usable = {s: t for s, t in viewed.items() if mcpconfig.classify(s, servers) == "proxiable"}
         base = mcpconfig.scratch_base(req.session_dir) if usable else None
+        plugins, roots = _judge_folders(req)
         if not usable or base is None:  # no proxy can be given: the launch is the read-only one, with no MCP tool
-            argv = judge_argv(views, model, isolated=CLAUDE.isolates_user_config)
+            argv = judge_argv(views, model, isolated=CLAUDE.isolates_user_config, plugins=plugins, read_roots=roots)
             return self._run(req, argv, (), env, sink, idle_s=None)  # judges never get an idle limit (EXI-B4)
         offered = [t for t in views.tools if not t.startswith("mcp__")]
         offered += [f"mcp__{s}__{t}" for s, tools in usable.items() for t in tools]
         with mcpconfig.private_config(usable, servers, base) as cfg:  # removed on every exit path (SEC-B12)
             argv = judge_argv(replace(views, tools=tuple(offered)), model, isolated=CLAUDE.isolates_user_config,
-                              mcp_config=cfg)
+                              mcp_config=cfg, plugins=plugins, read_roots=roots)
             res = self._run(req, argv, (), env, sink, idle_s=None)
         return _mask_private(res)
 

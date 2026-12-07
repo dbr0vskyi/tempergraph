@@ -30,6 +30,14 @@ URL = re.compile(r"https://\S+/pull/\d+")
 PLAIN_PATH = re.compile(r"^[A-Za-z0-9._/:\\-]+$")
 
 
+def own_base(git: Any) -> str:
+    """The commit the run's own change is measured from (SBS-B5): `git.own_base`, or `git.base` when it is empty or
+    the engine gives none; empty for no git facts."""
+    if git is None:
+        return ""
+    return str(getattr(git, "own_base", "") or getattr(git, "base", "") or "")
+
+
 # -- routes ---------------------------------------------------------------------------------------
 
 
@@ -305,10 +313,9 @@ def route_discovery(view: Any) -> str:
 
 def route_code_join(view: Any) -> str:
     """The unit both arms of the switch `code_mode` reach after `code`. The engine's `joins_at` may not be the entry of
-    an arm, so the arms `single` (to `code`) and `phases` (to `expand`) meet here. A run in the quick lane goes on to
-    the outcome gate (the target `finalizer`, where the gate runs first) and takes no review; every other run goes to
-    `independent_review` (IRV-B1, IRV-B2)."""
-    return "finalizer" if view.values.get("route") == "quick" else "independent_review"
+    an arm, so the arms `single` (to `code`) and `phases` (to `expand`) meet here. Every run, the quick lane included,
+    goes to `independent_review` (IRV-B1, IRV-B2); the target `finalizer` stays as the blueprint declares it."""
+    return "independent_review"
 
 
 def _task_slug(ctx: Any) -> str:
@@ -321,11 +328,15 @@ def _triage_path(ctx: Any) -> str:
 
 def review_before(ctx: Any) -> dict[str, str]:
     """The `before` script of `independent_review`: write the change and the task's numbered criteria to the run's own
-    folder `.tempergraph/review/`, which no step commits, and clear the draft of an earlier review. It returns no key, so
-    the reader's prompt holds nothing of the run (IRV-B3 to IRV-B5)."""
+    folder `.tempergraph/review/`, which no step commits, and clear the draft of an earlier review. In the quick lane
+    it also writes `scope.md` (the note's Change section); any other run gets no such file. It returns no key, so the
+    reader's prompt holds nothing of the run (IRV-B2 to IRV-B5)."""
     workdir = Path(ctx.workdir)
-    base = str(getattr(getattr(ctx, "git", None), "base", "") or "")
+    base = own_base(getattr(ctx, "git", None))
     review.write_inputs(workdir, _task_slug(ctx), _triage_path(ctx), base)
+    route = next((str(v["route"]) for v in (getattr(ctx, "values", None) or {}).values()
+                  if isinstance(v, dict) and "route" in v), None)
+    review.write_scope(workdir, _triage_path(ctx), route == "quick")
     (workdir / review.DRAFT).unlink(missing_ok=True)
     return {}
 
@@ -590,19 +601,67 @@ def _body_file(ctx: Any) -> str:
     return PR_BODY.as_posix()
 
 
+LEVELS = ("pull_request", "push", "commit", "none")
+COMMIT_MESSAGE = Path(".tempergraph") / "delivery-commit.txt"
+
+
+def _commit_remaining(ctx: Any, branch: str) -> FinalizerResult:
+    """Level `commit`: commit what the workspace holds uncommitted outside the state folder, and end `committed`
+    with the branch and the end commit, read after the commit (`ctx.git.head` is from before it)."""
+    workdir = Path(ctx.workdir)
+    by_hand = [f"commit the changes of the workspace by hand on {branch}"]
+    # git 2.39 exits 1 on an exclude pathspec that names an ignored path (see `commit_step`)
+    ignored = _git(workdir, "check-ignore", ".tempergraph/").stdout.strip()
+    added = ctx.run("git add -A -- ." + ("" if ignored else " :^.tempergraph"))
+    if not _passed(added):
+        return FinalizerResult(outcome="skipped", reason=f"the changes on {branch} could not be staged",
+                               manual_steps=by_hand)
+    if not _passed(ctx.run("git diff --cached --quiet")):  # exit 1: something is staged
+        who = "" if _git(workdir, "config", "user.email").stdout.strip() else (
+            "-c user.name=temperspec -c user.email=temperspec@localhost ")
+        try:
+            (workdir / COMMIT_MESSAGE).parent.mkdir(parents=True, exist_ok=True)
+            (workdir / COMMIT_MESSAGE).write_text(f"chore(temperspec): last stage commit on {branch}\n",
+                                                  encoding="utf-8")
+        except OSError:
+            return FinalizerResult(outcome="skipped", reason=f"the changes on {branch} could not be committed",
+                                   manual_steps=by_hand)
+        if not _passed(ctx.run(f"git {who}commit -q -F {COMMIT_MESSAGE.as_posix()}")):
+            return FinalizerResult(outcome="skipped", reason=f"the changes on {branch} could not be committed",
+                                   manual_steps=by_hand)
+    end = ctx.run("git rev-parse HEAD")
+    head = str(end.tail).strip()
+    if not _passed(end) or not re.fullmatch(r"[0-9a-f]{40,64}", head):
+        return FinalizerResult(outcome="skipped", reason=f"the end commit of {branch} could not be read",
+                               manual_steps=by_hand)
+    return FinalizerResult(outcome="committed", reason=f"{branch} holds its changes; end commit {head}")
+
+
 def finalize(ctx: Any) -> FinalizerResult:
-    """Push the run's branch and open a draft pull request, or reuse the open one, with a description of what
-    the owner has to read. A repository with no remote, or a host with no `gh`, ends with the branch and the
-    steps a person takes by hand."""
+    """End the run at its delivery level (spec `delivery-level`): push the run's branch and open a draft pull
+    request, or reuse the open one, with a description of what the owner has to read (`pull_request`); only push
+    (`push`); only commit what remains (`commit`); or write nothing (`none`). A repository with no remote, or a
+    host with no `gh`, ends with the branch and the steps a person takes by hand."""
     branch = ctx.branch or ctx.git.branch
     if not SAFE_REF.match(branch or ""):
         return FinalizerResult(outcome="skipped", reason="the run has no branch name that can be pushed")
+    level = (getattr(ctx, "settings", None) or {}).get("delivery", "pull_request")
+    if level not in LEVELS:
+        level = "pull_request"
+    if level == "none":
+        mode = "in_place" if (ctx.run_options or {}).get("mode") == "in_place" else "worktree"
+        return FinalizerResult(outcome="left", reason=f"{branch} left as the steps left it in the {mode} workspace")
+    if level == "commit":
+        return _commit_remaining(ctx, branch)
+    push_manual = f"`git push -u origin {branch}`" + (", then open a draft pull request" if level == "pull_request" else "")
     if "origin" not in str(ctx.run("git remote").tail).split():
         return FinalizerResult(outcome="skipped", reason=f"no remote named origin; the commits are on {branch}",
                                manual_steps=[f"add a remote, then `git push -u origin {branch}`"])
     if not _passed(ctx.run(f"git push -u origin {branch}")):
         return FinalizerResult(outcome="skipped", reason=f"the push of {branch} failed; the commits are local",
-                               manual_steps=[f"`git push -u origin {branch}`, then open a draft pull request"])
+                               manual_steps=[push_manual])
+    if level == "push":
+        return FinalizerResult(outcome="pushed", reason=f"{branch} is pushed to origin")
     listed = ctx.run(f"gh pr list --head {branch} --state open --json url --limit 1")
     found = URL.search(str(listed.tail)) if _passed(listed) else None
     body = _body_file(ctx)

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- include: head -->
+<title>{{title}} · tempergraph blog</title>
+<meta name="description" content="{{summary}}">
+<link rel="canonical" href="{site}blog/{{slug}}/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{summary}}">
+<meta property="og:url" content="{site}blog/{{slug}}/">
+<meta property="article:published_time" content="{{date}}">
+<meta name="tg-section" content="blog">
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "{{title}}", "datePublished": "{{date}}", "url": "{site}blog/{{slug}}/", "image": "{site}assets/social-preview.png", "author": {{author_ld}}, "publisher": {"@type": "Organization", "name": "tempergraph", "url": "{site}"}}
+</script>
+</head>
+<body>
+<!-- include: header -->
+<main id="main">
+<div class="hero page-hero">
+  <div class="wrap narrow">
+    <p class="crumbs"><a href="{root}blog/index.html">Blog</a> · {{kind}}</p>
+    <h1>{{title}}</h1>
+    <p class="lede">{{summary}}</p>
+    <div class="post-head">
+      {{byline}}
+      <p class="post-meta"><time datetime="{{date}}">{{date_human}}</time> · {{minutes}} min read</p>
+    </div>
+  </div>
+</div>
+<section>
+  <article class="wrap narrow prose">
+{{toc}}
+{{body}}
+  </article>
+  <div class="wrap narrow">
+    <p class="post-tags">{{tags}}</p>
+    <nav class="post-nav" aria-label="More posts">{{newer}}{{older}}</nav>
+    <p class="source">Follow new releases and articles with the <a href="{root}blog/rss.xml">RSS feed</a>, or watch releases on <a href="https://github.com/dbr0vskyi/tempergraph">GitHub</a>. <a href="{root}blog/index.html">All posts</a>.</p>
+  </div>
+</section>
+</main>
+<!-- include: footer -->
+</body>
+</html>

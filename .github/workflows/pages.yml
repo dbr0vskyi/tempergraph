@@ -1,0 +1,53 @@
+# The project site (site/, built by site/build.py) on GitHub Pages (#284).
+# Pull requests build and check it (every local link and anchor, no third-party requests but the analytics beacon); pushes to main deploy it.
+# The blog's release posts come from the engine's change notes, the docs from the user guides and the CLI's own
+# help, so a change to any of them rebuilds the site too.
+# Source in the repository settings: Pages, "Build and deployment", Source "GitHub Actions".
+name: Pages
+on:
+  pull_request:
+    paths: ["site/**", "assets/**", "plugins/tempergraph/engine/src/tempergraph/data/changelog/**", "plugins/tempergraph/engine/src/tempergraph/cli/**", "plugins/tempergraph/docs/guides/**", ".github/workflows/pages.yml"]
+  push:
+    branches: [main]
+    paths: ["site/**", "assets/**", "plugins/tempergraph/engine/src/tempergraph/data/changelog/**", "plugins/tempergraph/engine/src/tempergraph/cli/**", "plugins/tempergraph/docs/guides/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Configure Pages
+        id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d  # v6.0.0
+      - name: Build and check the site
+        run: python site/build.py --out _site --site-url "${{ steps.pages.outputs.base_url || 'https://tempergraph.dev' }}/"
+      - name: Upload the site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9  # v5.0.0
+        with:
+          path: _site
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

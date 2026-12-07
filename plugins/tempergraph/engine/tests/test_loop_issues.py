@@ -79,7 +79,7 @@ def filed(host: MemoryCodeHost, tmp_path: Path, cand: Candidate | None = None, *
 
 # -- phase 2: labels and body ---------------------------------------------------------------------------------
 
-DEFAULT = {"tempergraph-loop", "needs-triage"}
+DEFAULT = {"tempergraph-loop", "machine-filed", "needs-triage"}
 
 
 def test_default_labels_by_side(tmp_path: Path) -> None:  # ISS-AC1; AC 1, AC 3
@@ -102,7 +102,8 @@ def test_a_workflows_declared_labels_replace_the_default_for_its_own_findings(tm
                                     issue_labels=declared))
     filed(host, tmp_path, Candidate(finding=finding(fingerprint="bb00000000000002", side="engine", cause="engine_error"),
                                     confidence=0.9, attributed=True, issue_labels=declared))
-    assert set(host.issues[0]["labels"]) == {"triage", "bot", "tempergraph-loop", "side:workflow"}
+    assert set(host.issues[0]["labels"]) == {"triage", "bot", "tempergraph-loop", "machine-filed", "side:workflow"}
+    assert host.issues[0]["labels"].count("machine-filed") == 1
     assert "needs-triage" not in host.issues[0]["labels"]
     assert set(host.issues[1]["labels"]) == DEFAULT | {"side:engine"}  # an engine finding keeps the engine's list
     assert len(host.issues[0]["labels"]) == len(set(host.issues[0]["labels"]))  # no duplicates
@@ -126,7 +127,7 @@ def test_a_child_workflows_finding_takes_the_childs_own_labels(tmp_path: Path) -
     filing.file([decide(Candidate(finding=kid, confidence=0.9, attributed=True, issue_labels=["parent-label"]), [], REPO)],
                 host, Outbox.at(tmp_path))
     assert host.issues[0]["repo"] == "acme/repo-setup"
-    assert set(host.issues[0]["labels"]) == {"kid-triage", "tempergraph-loop", "side:workflow"}
+    assert set(host.issues[0]["labels"]) == {"kid-triage", "tempergraph-loop", "machine-filed", "side:workflow"}
     plain = finding(fingerprint="cc00000000000001", child="setup", parent="deliver", issue_repository="acme/repo-setup",
                     cause="check_fail:draft")
     filing.file([decide(Candidate(finding=plain, confidence=0.9, attributed=True, issue_labels=["parent-label"]), [],
@@ -171,7 +172,7 @@ def test_a_ticket_carries_the_workflows_labels_to_the_issue(repo: Path, monkeypa
     t.write_text(json.dumps(doc))
     host = MemoryCodeHost()
     child.drain(registry=registry(standin("claude", judges=[judge_says(0.9)])), host=lambda: host)
-    assert set(host.issues[0]["labels"]) == {"triage", "bot", "tempergraph-loop", "side:workflow"}
+    assert set(host.issues[0]["labels"]) == {"triage", "bot", "tempergraph-loop", "machine-filed", "side:workflow"}
 
 
 def test_a_child_owner_reads_the_childs_declared_labels(tmp_path: Path) -> None:  # ISS-AC1; AC 1, AC 3
@@ -206,7 +207,8 @@ def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> Non
     filed(host, tmp_path, Candidate(finding=f, confidence=0.9, attributed=True))
     text = host.issues[0]["body"]
     lines = text.splitlines()
-    assert lines[0] == f"<!-- {filing.marker(FP)} -->" and lines[1] == f"<!-- tempergraph:cause={filing.cause_key(f)} -->"
+    assert lines[0] == "Written by tempergraph's improvement loop (unconfirmed)."  # LIT-B1
+    assert lines[1] == f"<!-- {filing.marker(FP)} -->" and lines[2] == f"<!-- tempergraph:cause={filing.cause_key(f)} -->"
     assert text.count("<!--") == 2
     heads = [ln for ln in lines if ln.startswith("## ")]
     assert heads == SECTIONS
@@ -220,6 +222,18 @@ def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> Non
     assert CANARY not in text
     filed(host, tmp_path)  # the hidden line is still the exact match of SIL-B2: a second occurrence comments
     assert len(host.issues) == 1 and len(host.comments) == 1
+
+
+def test_an_issue_filed_before_the_label_and_the_line_is_matched_and_commented(tmp_path: Path) -> None:
+    # ISS-AC7, ISS-AC9; AC 3
+    host = MemoryCodeHost()
+    f = finding()
+    old = f"<!-- {filing.marker(FP)} -->\n<!-- tempergraph:cause={filing.cause_key(f)} -->\n\n## Summary\nold"
+    host.create(REPO, "[loop] old", old, ["tempergraph-loop", "needs-triage"])  # hidden line first, no machine-filed
+    filed(host, tmp_path, Candidate(finding=f, confidence=0.9, attributed=True))
+    assert len(host.issues) == 1 and len(host.comments) == 1
+    assert host.comments[0]["body"].splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
+    assert host.issues[0]["labels"] == ["tempergraph-loop", "needs-triage"]  # never relabelled
 
 
 def test_the_body_names_the_parent_and_the_pattern(tmp_path: Path) -> None:  # ISS-AC2; AC 1, AC 3
@@ -407,7 +421,7 @@ def _count(day: datetime, results: list[dict[str, Any]]) -> dict[tuple[str, int]
     return out
 
 
-def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; AC 3
+def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; LFS-AC8; AC 3
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     host = MemoryCodeHost()
     filed(host, tmp_path, now=NOW)
@@ -431,7 +445,9 @@ def test_seen_again_comments_are_bounded_per_issue_per_day(  # ISS-AC12; AC 3
     sent.clear()
     assert [step(_day(2))["op"] for _ in range(3)] == ["commented", "commented", "comment_capped"]
     (dry,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 9})
-    assert dry["op"] == "would_file"  # a dry run is never capped
+    assert dry == {"op": "comment_capped", "number": 1, "repo": REPO, "fingerprint": dry["fingerprint"]}  # as a filing
+    (under,) = filed(host, tmp_path, now=NOW, dry_run=True, comments_today={(REPO, 1): 0})
+    assert under["op"] == "would_comment" and under["number"] == 1  # a dry run decides by the same bound
     fresh = MemoryCodeHost()
     (new,) = filed(fresh, tmp_path / "fresh", now=NOW, comments_today={(REPO, 1): 9})
     assert new["op"] == "filed"  # a new issue is never capped
@@ -445,15 +461,21 @@ def test_a_reason_the_loop_does_not_read_changes_nothing(tmp_path: Path, reason:
     assert "regression" not in host.issues[1]["body"].lower() and "note" not in res
 
 
-def test_a_failed_search_of_closed_issues_files_a_plain_issue(tmp_path: Path) -> None:  # ISS-AC6; AC 1, AC 3
+def test_a_failed_search_of_closed_issues_keeps_the_create(tmp_path: Path) -> None:  # ISS-AC6, ICAP-AC7; AC 1, AC 3
     host = closed_issue(tmp_path, "completed", 3)
     host.fail_closed = 2
-    res = again(host, tmp_path)
-    assert res["op"] == "filed" and res["note"] == "closed_search_failed" and len(host.issues) == 2
-    assert "regression" not in host.issues[1]["body"].lower()
-    host = closed_issue(tmp_path, "not_planned", 10)
+    res = again(host, tmp_path)  # no cap: kept for the unread list, never `capped` (ICAP-AC21)
+    assert res["op"] == "list_unreadable" and res["list"] == "closed" and len(host.issues) == 1
+    (entry,) = Outbox.at(tmp_path).entries()
+    assert entry["list_unreadable"] is True and "capped" not in entry
+    capped = closed_issue(tmp_path / "cap", "completed", 3)
+    capped.fail_closed = 2
+    res = again(capped, tmp_path / "cap", issue_cap=3)  # under a cap: as ICAP-B7 says
+    assert res["op"] == "capped" and res["note"] == "count_unreadable" and len(capped.issues) == 1
+    assert len(Outbox.at(tmp_path / "cap").entries()) == 1
+    host = closed_issue(tmp_path / "once", "not_planned", 10)
     host.fail_closed = 1  # one failure: retried, then the close reason applies
-    assert again(host, tmp_path)["op"] == "muted" and len(host.issues) == 1
+    assert again(host, tmp_path / "once")["op"] == "muted" and len(host.issues) == 1
 
 
 def test_a_failed_search_of_open_issues_reads_no_closed_issue(tmp_path: Path) -> None:  # ISS-AC6, SIL-B2; AC 1, AC 3
@@ -461,14 +483,18 @@ def test_a_failed_search_of_open_issues_reads_no_closed_issue(tmp_path: Path) ->
     host.fail_search = 2
     host.fail_closed = 5  # would be consumed if the closed read ran
     res = again(host, tmp_path)
-    assert res["op"] == "filed" and res["note"] == "search_failed" and host.fail_closed == 5
+    assert res["op"] == "list_unreadable" and res["list"] == "open" and host.fail_closed == 5
+    assert len(host.issues) == 1  # ISS-B6: the create is kept, not sent
 
 
-def test_a_dry_run_and_the_outbox_are_unchanged(tmp_path: Path) -> None:  # ISS-AC6, SIL-B6, SIL-B19; AC 1, AC 3
+def test_a_dry_run_and_the_outbox_are_unchanged(tmp_path: Path) -> None:  # ISS-AC6, ICAP-AC11, SIL-B6, SIL-B19; AC 1, AC 3
     host = closed_issue(tmp_path, "not_planned", 10)
-    host.fail_closed = 9
+    host.fail_closed = 9  # a dry run reads the closed list for the count (ICAP-B11)
     (res,) = filed(host, tmp_path, dry_run=True, now=NOW)
-    assert res["op"] == "would_file" and host.fail_closed == 9 and len(host.issues) == 1
+    assert res["op"] == "would_file" and "capped" not in res and "list_unreadable" in res["note"]  # LFS-AC18
+    (res,) = filed(host, tmp_path, dry_run=True, now=NOW, issue_cap=3)
+    assert res["op"] == "would_file" and res["capped"] is True and "count_unreadable" in res["note"]
+    assert len(host.issues) == 1
     host = closed_issue(tmp_path, "completed", 10)
     box = Outbox.at(tmp_path / "box")
     flaky = FlakyCreate(issues=host.issues, fail_create=True)
@@ -649,6 +675,34 @@ def test_a_down_host_queues_the_comment_and_keeps_the_decision(repo: Path, pkg: 
     results = filing.file([], host, Outbox.at(root))
     assert [r["op"] for r in results] == ["redelivered", "redelivered"] and len(host.comments) == 2
     assert host.comments[0]["body"].splitlines()[0] == MARKER_LINE
+
+
+def test_a_trial_result_comment_keeps_the_marker_first_then_the_line_and_holds_no_at(repo: Path, pkg: Path) -> None:
+    # LIT-AC4, LIT-AC2, PRP-AC9; AC 1, AC 2
+    from tempergraph.improve import bindings
+    from tempergraph.improve import trials as trl
+
+    line = "Written by tempergraph's improvement loop (unconfirmed)."
+    sent = "Written by tempergraph's improvement loop (confirmed)."
+    root, _spec, out = trialled(repo, pkg, [MINE, OTHER])
+    out["reason"] = "too@few"
+    out["target_metric"] = "m@x"
+    host = MemoryCodeHost()
+    trl.comment_result(root, out, host, autonomy="file")
+    for c in host.comments:
+        lines = c["body"].splitlines()
+        assert lines[:2] == [MARKER_LINE, line] and "@" not in c["body"] and bindings.is_loop_comment(c["body"])
+    down = MemoryCodeHost(down=True)
+    trl.comment_result(root, out, down, autonomy="file")  # queued; sent later by hand
+    box = Outbox.at(root)
+    assert all(e["body"].splitlines()[:2] == [MARKER_LINE, line] for e in box.entries())
+    by_hand = MemoryCodeHost()
+    filing.file([], by_hand, box, confirmation="by hand")
+    assert len(by_hand.comments) == 2
+    for c in by_hand.comments:
+        lines = c["body"].splitlines()
+        assert lines[:2] == [MARKER_LINE, sent] and c["body"].count("Written by tempergraph's") == 1
+        assert bindings.is_loop_comment(c["body"]) and lines[-1] == "_Generated by [Claude Code](https://claude.ai/code)_"
 
 
 def test_improve_trial_leaves_the_comment(repo: Path, pkg: Path, monkeypatch: pytest.MonkeyPatch) -> None:

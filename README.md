@@ -12,8 +12,9 @@ Build AI workflows you can trust: state the good outcome first, check every step
 ![python 3.11+](https://img.shields.io/badge/python-3.11%2B-4A7FC1)
 ![built on LangGraph](https://img.shields.io/badge/built%20on-LangGraph-8A5CB0)
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-E3B04B)
+[![PyPI](https://img.shields.io/pypi/v/tempergraph?label=PyPI&color=4A7FC1)](https://pypi.org/project/tempergraph/)
 
-[Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
+[Website](https://tempergraph.dev/) · [Docs](https://tempergraph.dev/docs/) · [Blog](https://tempergraph.dev/blog/) ([RSS](https://tempergraph.dev/blog/rss.xml)) · [PyPI](https://pypi.org/project/tempergraph/) · [Quick start](#quick-start) · [How it works](#how-it-works) · [Features](#built-in-not-bolted-on) · [Guides](plugins/tempergraph/docs/guides/README.md) · [CLI](#the-cli) · [Design docs](plugins/tempergraph/docs/README.md) · [Roadmap](#roadmap)
 
 </div>
 
@@ -30,6 +31,8 @@ You need macOS or Linux, Python 3.11+, git and a signed-in [Claude Code](https:/
 claude plugin marketplace add dbr0vskyi/tempergraph
 claude plugin install tempergraph@tempergraph
 ```
+
+The engine alone, without the plugin, is on PyPI: `python -m pip install tempergraph`, then `tempergraph --help`.
 
 To work from a clone instead (the CLI example in step 2 registers an example from it), run `git clone https://github.com/dbr0vskyi/tempergraph.git` and add the marketplace with `claude plugin marketplace add ./tempergraph`.
 
@@ -98,7 +101,7 @@ Why "temper": steel is tempered by heating and cooling it in repeated, controlle
 - The loop drafts changes and measures them in paired trials (old against new) before you see them.
 - Judges are calibrated against your labels, and a workflow moves to `stable` only once they clear the bar.
 
-`improve backlog` · `improve propose` · `improve trial` · `evals bar`
+`improve backlog` · `improve propose` · `improve analyse` · `improve trial` · `evals bar`
 
 </td>
 <td width="50%" valign="top">
@@ -221,7 +224,7 @@ The marketplace also carries:
 
 ## The CLI
 
-Every verb is model-free unless it says otherwise, and most print JSON for skills and scripts to read. A few to start with:
+Every verb is model-free unless it says otherwise, and most print JSON for skills and scripts to read. The [CLI reference](https://tempergraph.dev/docs/cli/) lists every verb and option. A few to start with:
 
 | Command | What it does |
 |---|---|
@@ -230,7 +233,7 @@ Every verb is model-free unless it says otherwise, and most print JSON for skill
 | `tempergraph run <workflow> --check …` | Preflight a run without spending anything |
 | `tempergraph run <workflow> …` | Start a run |
 | `tempergraph attention` | Everything waiting on a person, oldest first |
-| `tempergraph resume <workflow> <thread> --decision <word>` | Continue a paused run with a person's decision |
+| `tempergraph resume <workflow> <thread> --decision <word>` | Continue a paused run with a person's decision (an agent that decides adds `--reason <word>`) |
 | `tempergraph status` · `events` · `logs` | What a run did, step by step |
 | `tempergraph report` · `supervision` | Cost, friction and supervision across runs |
 | `tempergraph audit <workflow>` | An advisory review of a workflow |
@@ -252,6 +255,7 @@ This repository is also a Claude Code plugin marketplace named `tempergraph`.
 | [`plugins/release-notes-tgraph/`](plugins/release-notes-tgraph), [`plugins/doc-refresh-tgraph/`](plugins/doc-refresh-tgraph) | Example workflow packages |
 | [`plugins/temperspec-tgraph/`](plugins/temperspec-tgraph/README.md) | temperspec, the delivery workflow built on tempergraph: a task goes through triage, discovery, a plan and tested code to a draft pull request. |
 | [`assets/`](assets) | The logo, the flow diagram and the social preview image |
+| [`site/`](site) | The project site on GitHub Pages, with a blog and RSS feed of releases and articles, built by `site/build.py` and deployed by the Pages workflow |
 
 The project is designed spec-first: acceptance criteria rank above specs and decision records, which rank above plans, which rank above code. A code change that makes a doc false updates the doc in the same pull request.
 
@@ -259,7 +263,7 @@ The project is designed spec-first: acceptance criteria rank above specs and dec
 
 **Release 1** (built, live checks pending): simple trusted workflows on one machine, workflow authoring, full local observability and supervision, and the self-improvement loop, on the Claude Code executor ([scope](plugins/tempergraph/docs/adr/first-release-is-simple-trusted-workflows-on-one-machine.adr.md), [plan](plugins/tempergraph/docs/plans/first-release.plan.md)).
 
-**Release 2** (built, live checks pending; engine `0.2.0`): effort ladders and one-step model escalation on evidence, a judge raised by risk, routing by task size, eval suites, promotion to `local-stable`, run state carried on a branch, engine `update` and workflow `upgrade`, ask and wait steps, parallel read-only steps, breakpoints, lifecycle hooks, and runs outside git ([plan](plugins/tempergraph/docs/plans/second-release.plan.md)).
+**Release 2** (built, live checks pending; engine `0.4.0`): effort ladders and one-step model escalation on evidence, a judge raised by risk, routing by task size, eval suites, promotion to `local-stable`, run state carried on a branch, engine `update` and workflow `upgrade`, ask and wait steps, parallel read-only steps, breakpoints, lifecycle hooks, and runs outside git ([plan](plugins/tempergraph/docs/plans/second-release.plan.md)).
 
 **Release 3** (in progress): built so far are a cost cap that counts sessions in flight, steps that reach only what they declare, sub-workflows, writing steps side by side in their own worktrees with a concurrent map, council and contest units, and scheduled runs (once or recurring, through the operating system's own scheduler). Still to come are runs in a pipeline, a final judged gate on a pull request, native Windows, and the release itself ([plan](plugins/tempergraph/docs/plans/third-release.plan.md), [issues labelled `release: 3`](https://github.com/dbr0vskyi/tempergraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22release%3A+3%22)).
 

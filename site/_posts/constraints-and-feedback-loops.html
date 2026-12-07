@@ -1,0 +1,30 @@
+<!--
+title: Constraints and closed feedback loops
+date: 2026-02-06
+tags: pipelines, feedback-loops, constraints
+summary: The hard problem is no longer creating software but building reliable automated pipelines that create it. Two things I know for sure: you need constraints and closed feedback loops.
+author: yevhenii
+-->
+<p>The software engineering problem of tomorrow (no, of today) isn't the creation of software. It is the creation of reliable, solid, bulletproof automated pipelines for creating software.</p>
+<p class="note">First posted on Threads, <a href="https://www.threads.com/@dbr0vskyi.lives/post/DUbOhxLgntB">6 February 2026</a>.</p>
+
+<h2>The engineer's role shifts</h2>
+<p>We're one step away from full SDLC automation. Once requirements are clear and the architecture is reviewed, the modern engineer's role shifts: you review the architecture, you set up the automation pipeline (ha, the easy part, you say), and you audit the artifacts the pipeline produces.</p>
+<p>All three of those jobs sit at the edges of the pipeline, not inside it. Writing the code in the middle is the part that gets automated. Deciding what goes in and judging what comes out is not.</p>
+<p>How do you build this automation pipeline? I don't have the full blueprint yet, but I can share some insights, after shooting myself in the foot a couple of times. What I know for sure is that you need two things: constraints and closed feedback loops. These are pure engineering tasks.</p>
+
+<h2>Closing the feedback loop</h2>
+<p>"Closing the feedback loop" means providing a reliable signal for your AI and agents. As soon as the AI can evaluate the result of its work (a failed test, a passed test, a UI element appearing, or an API returning 200 OK), it can handle the iteration without you. You are just setting the goal.</p>
+<p>Take an agent fixing a form that doesn't submit. With the loop open, it edits the handler and reports the bug fixed. You open the browser, it isn't, you paste the error back, and the round starts again. You are the loop. With the loop closed, there is a browser test that fills in the form and waits for the confirmation. The agent runs it after every change, reads the failure, tries again, and you see the work once the test passes. The task is the same. What changed is who carries the signal.</p>
+<p>Your task: understand your "manual" pipeline deeply. Automate it bottom-up, step by step, and identify the gaps where the loop needs to be closed.</p>
+<p>Bottom-up, because a step can only close its loop when the step under it gives a signal it can trust. A flaky test suite at the bottom makes every loop above it lie.</p>
+
+<h2>Setting constraints</h2>
+<p>Constraints have always been important, but they are critical with AI. This "T9 on steroids" cannot natively differentiate responsibilities between docs, code modules, or services unless you explicitly define the boundaries.</p>
+<p>If you don't set constraints, you end up with leaky abstractions, accidental coupling, and docs that describe specific edge cases rather than architectural patterns. Your job is to know how to set those guardrails effectively.</p>
+<p>A person on the team carries the boundaries in their head. A model starts every session without them. A boundary that lives only in someone's head does not exist for it. One that is written down, and better still checked by a rule that fails the build, does.</p>
+
+<h2>Back to the roots</h2>
+<p>I haven't invented anything new here. These ideas have existed for a long time. We're just getting back to the roots.</p>
+<p>CS fundamentals will be in higher demand than ever, but manual coding? It's dead. You aren't a factory worker anymore. You are building automated factories and maintaining them. Your new challenge is creating automated systems guided by expert oversight.</p>
+<p>Ten months later, those two principles turned into a tool. That is the next post, <a href="{root}blog/trusting-the-result/index.html">Chaining model calls was never the hard part</a>.</p>

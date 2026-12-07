@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import functools
 import re
 from pathlib import Path
 
@@ -23,12 +24,16 @@ def carries(criterion: str, name: str, lines: list[str]) -> bool:
 def skipped(node: ast.FunctionDef, source: str) -> bool:
     if any("skip" in (ast.get_source_segment(source, d) or "") for d in node.decorator_list):
         return True
-    return any(isinstance(n, ast.Call) and (ast.get_source_segment(source, n.func) or "") == "pytest.skip"
+    return any(isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "skip"
+               and isinstance(n.func.value, ast.Name) and n.func.value.id == "pytest"
                for n in ast.walk(node))
 
 
-def carriers(criterion: str) -> list[str]:
-    found: list[str] = []
+@functools.cache
+def running_tests() -> tuple[tuple[str, str, tuple[str, ...]], ...]:
+    """Each test function that runs (not skipped) in the suite's files: its file, its name and its lines with the
+    decorators. Read once per process, since every criterion is looked up in the same files."""
+    found: list[tuple[str, str, tuple[str, ...]]] = []
     for path in sorted(TESTS.glob("test_*.py")):
         if path.name == Path(__file__).name:
             continue
@@ -37,9 +42,12 @@ def carriers(criterion: str) -> list[str]:
         for node in ast.walk(ast.parse(source)):
             if isinstance(node, ast.FunctionDef) and node.name.startswith("test_") and not skipped(node, source):
                 start = min([node.lineno, *[d.lineno for d in node.decorator_list]])
-                if carries(criterion, node.name, rows[start - 1:node.end_lineno]):
-                    found.append(f"{path.name}::{node.name}")
-    return found
+                found.append((path.name, node.name, tuple(rows[start - 1:node.end_lineno])))
+    return tuple(found)
+
+
+def carriers(criterion: str) -> list[str]:
+    return [f"{file}::{name}" for file, name, lines in running_tests() if carries(criterion, name, list(lines))]
 
 
 @pytest.mark.parametrize("criterion", CRITERIA)

@@ -7,6 +7,7 @@ Exit codes are the caller contract (CON-B12, CON-B13, ADR `exit-codes-as-caller-
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import json
 import logging
@@ -19,10 +20,10 @@ from typing import IO, Any
 
 from tempergraph import executor_compat
 from tempergraph.catalog import Catalog, PackageNotLoaded, from_registry, resolve_request
+from tempergraph.cli import aggregate_cli, observe_cli, schedule_cli
 from tempergraph.cli import audit as audit_cli
 from tempergraph.cli import author as author_cli
 from tempergraph.cli import install as install_cli
-from tempergraph.cli import observe_cli, schedule_cli
 from tempergraph.cli import upgrade as upgrade_cli
 from tempergraph.cli import workflows as workflows_cli
 from tempergraph.constants import SCHEMA, ExitCode
@@ -31,11 +32,11 @@ from tempergraph.executors.registry import Registry, default_registry
 from tempergraph.store.layout import ROOT_VAR
 
 # Every verb word of CLI-B7, CLI-B8, CLI-B14, reserved so it is never read as a workflow or a request (CLI-B2, AC-3).
-VERBS = ("attention", "audit", "author", "batch", "blueprint", "carry", "config", "evals", "events", "executors", "facts",
+VERBS = ("aggregate", "attention", "audit", "author", "batch", "blueprint", "carry", "config", "evals", "events", "executors", "facts",
          "graph", "hooks", "improve", "install", "label", "labels", "list", "literals", "logs", "orchestrate",
          "outcome", "promote-check", "report", "rerun", "resume", "run", "scaffold", "schedule", "self-check",
          "stats", "status", "stop", "store", "supervision", "update", "upgrade", "upgrade-check", "validate", "wait",
-         "workflows", "worktree", "help")
+         "why", "workflows", "worktree", "help")
 OPERATOR_REASONS = ("engine_defect", "judge_error", "environment", "plan", "request", "other")  # CLI-B24
 WORKSPACES = ("auto", "worktree", "in_place")
 CHECK_EXIT = {"ok": ExitCode.FINISHED, "needs": ExitCode.USAGE, "error": ExitCode.USAGE,
@@ -53,11 +54,11 @@ class _Parser(argparse.ArgumentParser):
 
 # CLI-B28: the top-level help lists the verbs in these groups, operating runs first; a verb in no group is listed last.
 HELP_GROUPS = (
-    ("Operate runs", ("run", "resume", "attention", "status", "wait", "events", "logs", "facts", "stop", "rerun",
+    ("Operate runs", ("run", "resume", "attention", "status", "wait", "events", "logs", "facts", "why", "stop", "rerun",
                       "report", "config")),
     ("Inspect and improve workflows", ("list", "graph", "validate", "audit", "outcome", "executors", "self-check",
                                        "improve", "label", "labels", "evals", "promote-check", "supervision", "stats",
-                                       "store")),
+                                       "aggregate", "store")),
     ("Author and upgrade workflows", ("author", "blueprint", "scaffold", "literals", "upgrade", "upgrade-check",
                                       "hooks")),
     ("Install, register and place runs", ("install", "update", "workflows", "worktree", "carry", "schedule", "help")),
@@ -78,8 +79,8 @@ class _TopParser(_Parser):
             lines.append(f"{title}:")
             lines += [f"  {v:<15} {helps[v]}" for v in shown]
             lines.append("")
-        lines += ["options:", "  -h, --help       show this help and exit",
-                  "  --state-root DIR outside a git repository: the state root to use (WSP-B15 to WSP-B18)", "",
+        root = next(a for a in self._actions if "--state-root" in a.option_strings)
+        lines += ["options:", "  -h, --help       show this help and exit", f"  --state-root DIR {root.help}", "",
                   "`tempergraph <verb> --help` shows one verb's options. A thread is named <workflow>/<task id> or by "
                   "its alias.", ""]
         return "\n".join(lines)
@@ -92,154 +93,192 @@ STAR_POSITIONALS = ("request", "paths", "selectors")
 def _parse(given: list[str]) -> argparse.Namespace:
     """Parse the command line the same way on every supported Python. Python 3.11's argparse fills a `*` positional
     when it meets the first option and then refuses the positional words after that option
-    (`author start x --from sources templates`); 3.12 takes them. Those words join the positional here."""
+    (`author start x --from sources templates`); 3.12 takes them. Those words join the positional here. A bare `--`
+    ends the options on every version: the words after it join the positional as given, also when the positional was
+    filled before an option (`run demo --detach -- --answers x`, `run demo fix it --detach -- --answers x`)."""
     a, extra = _parser().parse_known_args(given)
     if extra:
         target = next((n for n in STAR_POSITIONALS if isinstance(getattr(a, n, None), list)), None)
-        if target is None or any(w.startswith("-") for w in extra):
+        end = extra.index("--") if "--" in extra else len(extra)
+        if target is None or any(w.startswith("-") for w in extra[:end]):
             raise UsageError(f"unrecognized arguments: {' '.join(extra)}")
-        getattr(a, target).extend(extra)
+        getattr(a, target).extend(extra[:end] + extra[end + 1:])
     return a
 
 
 def _parser() -> _Parser:
     p = _TopParser(prog="tempergraph", description="Tempered rails for AI workflows")
-    p.add_argument("--state-root", metavar="DIR", help="outside a git repository: the state root to use (WSP-B15 to WSP-B18)")
+    p.add_argument("--state-root", metavar="DIR", help="outside a git repository: the state root to use; ignored inside one")
     sub = p.add_subparsers(dest="verb", parser_class=_Parser)
 
     run = sub.add_parser("run", help="resolve, preflight and start a workflow")
-    run.add_argument("workflow")
-    run.add_argument("request", nargs="*")
+    run.add_argument("workflow", help="the workflow to run, by name")
+    run.add_argument("request", nargs="*",
+                     help="the request: text, a tracker key or a file path, as the workflow's input kind "
+                          "says")
     run.add_argument("--check", action="store_true", help="resolve and preflight only; nothing is created")
-    run.add_argument("--task-id")
-    run.add_argument("--input", action="append", default=[], metavar="K=V")
+    run.add_argument("--task-id",
+                     help="the task id of the thread, 1 to 64 letters, digits, `.`, `_` or `-`; by default "
+                          "it is derived from the request")
+    run.add_argument("--input", action="append", default=[], metavar="K=V",
+                     help="a workflow input; repeatable")
     _run_options(run)
 
     res = sub.add_parser("resume", help="resume a paused, stopped or unfinished thread")
-    res.add_argument("workflow")
-    res.add_argument("thread")
+    res.add_argument("workflow", help="the workflow of the thread")
+    res.add_argument("thread", help="the thread: <workflow>/<task id>, or its alias")
     res.add_argument("--decision", action="append", default=[],
                      help="one decision; repeat only for an ask's answer:<name>=<value>")
-    res.add_argument("--answers", metavar="FILE", help="a JSON map of an ask's answers (ASK-B8)")
+    res.add_argument("--answers", metavar="FILE", help="a JSON file mapping an ask's questions to their answers")
     res.add_argument("--apply-deadline", action="store_true",
-                     help="apply the overdue deadline of a wait or an ask (FLX-B8)")
-    res.add_argument("--unit", help="which pending gate the decision answers, when there are several (HUM-B3)")
+                     help="apply the overdue deadline of a wait or an ask")
+    res.add_argument("--unit", help="which pending gate the decision answers, when there are several")
     res.add_argument("--reason", dest="operator_reason", choices=OPERATOR_REASONS, metavar="REASON",
-                     help="why the decision is made, one of: " + ", ".join(OPERATOR_REASONS) + " (CLI-B24)")
+                     help="why the decision is made, one of: " + ", ".join(OPERATOR_REASONS)
+                          + "; required when an agent decides at a pause, a person may omit it")
     res.add_argument("--unpin", action="store_true",
-                     help="clear the thread's engine pin when this engine can resume it (MIG-B12, MIG-B13, MIG-B14)")
+                     help="clear the thread's engine pin when this engine can resume it")
     res.add_argument("--escalate", action="store_true",
-                     help="take the offered one-step model escalation for the next attempt (LAD-B12)")
+                     help="take the offered one-step model escalation for the next attempt")
     fb = res.add_mutually_exclusive_group()
-    fb.add_argument("--feedback")
-    fb.add_argument("--feedback-file")
-    res.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling (RRN-B14, RRN-B15)")
+    fb.add_argument("--feedback", help="feedback for the next attempt of the paused unit")
+    fb.add_argument("--feedback-file", help="a file holding the feedback for the next attempt")
+    res.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling for this unit and every later one")
     res.add_argument("--ruling-for", metavar="UNITS", help="comma-separated units the ruling applies to")
-    res.add_argument("--revoke-ruling", action="append", default=[], metavar="ID")
-    res.add_argument("--accept-external", action="store_true")
+    res.add_argument("--revoke-ruling", action="append", default=[], metavar="ID",
+                     help="revoke a ruling by its id; repeatable")
+    res.add_argument("--accept-external", action="store_true",
+                     help="allow a rewind past units that had external effects, such as a pushed branch")
     _run_options(res, start=False)
 
-    rr = sub.add_parser("rerun", help="a new thread forked from an earlier one, linked to it (RRN-B17, RRN-B18)")
-    rr.add_argument("workflow")
-    rr.add_argument("thread")
-    rr.add_argument("--from", dest="start_at", required=True, metavar="UNIT|start")
-    rr.add_argument("--check", action="store_true")
+    rr = sub.add_parser("rerun", help="a new thread forked from an earlier one at a unit, linked to it")
+    rr.add_argument("workflow", help="the workflow of the source thread")
+    rr.add_argument("thread", help="the source thread: <workflow>/<task id>, or its alias")
+    rr.add_argument("--from", dest="start_at", required=True, metavar="UNIT|start",
+                    help="the unit to run again from (with `.item` for one item of a map), or `start`")
+    rr.add_argument("--check", action="store_true", help="print the plan and check it; nothing is created")
     rfb = rr.add_mutually_exclusive_group()
-    rfb.add_argument("--feedback")
-    rfb.add_argument("--feedback-file")
-    rr.add_argument("--task-id")
-    rr.add_argument("--workspace", dest="rerun_workspace", choices=("current", "at-unit"), default="current")
-    rr.add_argument("--same-branch", action="store_true")
-    rr.add_argument("--drop-rulings", action="store_true")
-    rr.add_argument("--ruling", action="store_true")
-    rr.add_argument("--accept-external", action="store_true")
+    rfb.add_argument("--feedback", help="feedback for the first rerun attempt")
+    rfb.add_argument("--feedback-file", help="a file holding the feedback for the first rerun attempt")
+    rr.add_argument("--task-id", help="the task id of the new thread; by default <task id>~r<n>")
+    rr.add_argument("--workspace", dest="rerun_workspace", choices=("current", "at-unit"), default="current",
+                    help="the new worktree starts from the source branch's tip (current) or from the "
+                         "commit when the source entered the unit (at-unit)")
+    rr.add_argument("--same-branch", action="store_true",
+                    help="reuse the branch and worktree of a finished source instead of a new branch")
+    rr.add_argument("--drop-rulings", action="store_true", help="start without the source thread's rulings")
+    rr.add_argument("--ruling", action="store_true", help="the feedback is a lasting ruling")
+    rr.add_argument("--accept-external", action="store_true",
+                    help="allow a rerun past units that had external effects, such as a pushed branch")
     _spellings(rr)
     _caller_options(rr)
-    rr.add_argument("--json", action="store_true")
+    rr.add_argument("--json", action="store_true", help="print the outcome as JSON")
     _settings_options(rr, resume=True)
     st = sub.add_parser("status", help="the status document, or one thread's detail document")
-    st.add_argument("selector", nargs="?")
-    st.add_argument("--detail", action="store_true", help="the run detail document of one thread (RDD)")
+    st.add_argument("selector", nargs="?",
+                    help="a thread, alias or workflow; with none, every thread of this state root")
+    st.add_argument("--detail", action="store_true", help="the run detail document of one thread")
     st.add_argument("--unit", help="with --detail: one unit in full")
     st.add_argument("--no-live", action="store_true", help="with --detail: leave out the live session blocks")
     st.add_argument("--json", action="store_true", help="machine output (the default for status)")
-    st.add_argument("--all-roots", action="store_true", help="every state root of the machine index (CST-B8)")
-    ev = sub.add_parser("events", help="a thread's run-log records in seq order (EVT)")
-    ev.add_argument("selector")
-    ev.add_argument("--since", type=int, metavar="SEQ")
-    ev.add_argument("--follow", action="store_true")
+    st.add_argument("--all-roots", action="store_true", help="every state root on this machine, not only the current one")
+    ev = sub.add_parser("events", help="a thread's run-log records in order")
+    ev.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    ev.add_argument("--since", type=int, metavar="SEQ", help="only records after this sequence number")
+    ev.add_argument("--follow", action="store_true", help="keep printing new records until the run ends")
     ev.add_argument("--activity", metavar="SESSION_KEY", help="one session's activity journal instead")
     ev.add_argument("--json", action="store_true", help="one JSON object per line")
     ev.add_argument("--timeout", type=float, help=argparse.SUPPRESS)
     sub.add_parser("list", help="the workflow catalog")
     va = sub.add_parser("validate", help="validate a workflow")
-    va.add_argument("workflow")
+    va.add_argument("workflow", help="the workflow to validate, by name or package folder")
     ex = sub.add_parser("executors", help="registered executors and their capabilities")
-    ex.add_argument("--probe", action="store_true")
-    sc = sub.add_parser("self-check", help="a step's preview of its gate's check (CHK-B17)")
-    sc.add_argument("ticket")
-    hk = sub.add_parser("hooks", help="run lifecycle hooks (HOK-B1 to HOK-B6)")
+    ex.add_argument("--probe", action="store_true",
+                    help="also run each executor's read-only probes (version, sign-in); calls no model")
+    sc = sub.add_parser("self-check", help="a step's preview of its gate's check, run by the step itself")
+    sc.add_argument("ticket", help="the ticket the engine gave the step for its preview")
+    hk = sub.add_parser("hooks", help="commands the engine runs on lifecycle events: add, remove, list, test")
     hks = hk.add_subparsers(dest="action", required=True)
     hka = hks.add_parser("add", help="register a command for an event: hooks add <event> -- <argv…>")
-    hka.add_argument("event")
-    hka.add_argument("argv", nargs=argparse.REMAINDER)
+    hka.add_argument("event", help="the event the hook runs on")
+    hka.add_argument("argv", nargs=argparse.REMAINDER, help="the command and its arguments, after `--`")
     _caller_options(hka)
     hkr = hks.add_parser("remove", help="remove one hook by its id")
-    hkr.add_argument("id")
+    hkr.add_argument("id", help="the hook's id, as `hooks list` prints it")
     _caller_options(hkr)
     hks.add_parser("list", help="the registered hooks")
-    hks.add_parser("test", help="run an event's hooks once against a fixture facts file").add_argument("event")
+    hkt = hks.add_parser("test", help="run an event's hooks once against a fixture facts file")
+    hkt.add_argument("event", help="the event to run the hooks of")
     fa = sub.add_parser("facts", help="read-only facts about a run")
-    fa.add_argument("selector")
+    fa.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    wy = sub.add_parser("why", help="why a thread that is not running stopped, and what answers it; read-only")
+    wy.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    wy.add_argument("--json", action="store_true", help="the stop document as one JSON document")
     gr = sub.add_parser("graph", help="the workflow diagram")
-    gr.add_argument("workflow")
-    gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid")
-    gr.add_argument("--overlay", metavar="THREAD", help="a thread's counts on the diagram (OBS-B15); read-only")
+    gr.add_argument("workflow", help="the workflow to draw")
+    gr.add_argument("--format", choices=("mermaid", "md", "json", "svg"), default="mermaid",
+                    help="the diagram format: mermaid (the default), md, json or svg")
+    gr.add_argument("--overlay", metavar="THREAD", help="show a thread's counts on the diagram; read-only")
     wa = sub.add_parser("wait", help="block until a thread's outcome")
-    wa.add_argument("selectors", nargs="+", metavar="selector")
+    wa.add_argument("selectors", nargs="+", metavar="selector",
+                    help="one or more threads: <workflow>/<task id>, or an alias")
     wa.add_argument("--any", action="store_true",
-                    help="watch every named thread and return when the first one stops running (DUR-B16)")
-    wa.add_argument("--timeout", type=float, default=3600.0)
-    sub.add_parser("help", help="this list of verbs, grouped (CLI-B28)")
+                    help="watch every named thread and return when the first one stops running")
+    wa.add_argument("--timeout", type=float, default=3600.0,
+                    help="seconds to wait before giving up (default 3600)")
+    hp = sub.add_parser("help", help="this list of verbs, grouped")
+    hp.add_argument("--json", action="store_true",
+                    help="print every verb, sub-verb, argument and option as one JSON document")
     so = sub.add_parser("stop", help="ask a live run to stop")
-    so.add_argument("selector")
+    so.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     so.add_argument("--now", action="store_true", help="stop the open session now instead of draining")
     _caller_options(so)
     wt = sub.add_parser("worktree", help="run worktrees")
     wsub = wt.add_subparsers(dest="action", parser_class=_Parser)
-    wl = wsub.add_parser("list")
+    wl = wsub.add_parser("list",
+                         help="list this repository's run worktrees with their thread, branch and state")
     wl.add_argument("--all", action="store_true", help="also foreign worktrees and git worktrees no record owns")
-    wl.add_argument("--json", action="store_true")
-    wp = wsub.add_parser("path")
-    wp.add_argument("thread")
+    wl.add_argument("--json", action="store_true", help="print the list as JSON")
+    wp = wsub.add_parser("path",
+                         help="print a thread's worktree path, for cd \"$(tempergraph worktree path "
+                              "<thread>)\"")
+    wp.add_argument("thread", help="the thread: <workflow>/<task id>, or its alias")
     wr = wsub.add_parser("prune", help="list removable run worktrees; --apply removes them, clean ones only")
-    wr.add_argument("--thread", metavar="THREAD")
-    wr.add_argument("--finished", action="store_true")
-    wr.add_argument("--older-than", type=float, metavar="DAYS")
-    wr.add_argument("--apply", action="store_true")
-    wr.add_argument("--json", action="store_true")
+    wr.add_argument("--thread", metavar="THREAD", help="only this thread's worktree")
+    wr.add_argument("--finished", action="store_true", help="only worktrees of finished threads")
+    wr.add_argument("--older-than", type=float, metavar="DAYS",
+                    help="only worktrees older than this many days")
+    wr.add_argument("--apply", action="store_true",
+                    help="remove the listed worktrees; without it nothing is removed")
+    wr.add_argument("--json", action="store_true", help="print the list as JSON")
     _caller_options(wr)
     observe_cli.add_parsers(sub)
-    ca = sub.add_parser("carry", help="a run's state on its own branch: push, pull, status, drop (CAR)")
-    ca.add_argument("action", choices=("push", "pull", "status", "drop"))
-    ca.add_argument("workflow")
-    ca.add_argument("thread")
-    ca.add_argument("--remote")
-    ca.add_argument("--force", action="store_true")
-    ca.add_argument("--json", action="store_true")
+    aggregate_cli.add_parsers(sub)
+    ca = sub.add_parser("carry", help="a run's state on its own git branch, to move it between machines: push, pull, status, drop")
+    ca.add_argument("action", choices=("push", "pull", "status", "drop"),
+                    help="push the thread's state to its branch, pull it, show its status or drop the "
+                         "branch")
+    ca.add_argument("workflow", help="the workflow of the thread")
+    ca.add_argument("thread", help="the thread: <workflow>/<task id>, or its alias")
+    ca.add_argument("--remote", help="the git remote to use (default origin)")
+    ca.add_argument("--force", action="store_true",
+                    help="take over a thread whose lease another machine holds; the takeover is recorded")
+    ca.add_argument("--json", action="store_true", help="print the outcome as JSON")
     _caller_options(ca)
-    co = sub.add_parser("config", help="resolved run settings and the settings files (RST-B31)")
+    co = sub.add_parser("config", help="resolved run settings and the settings files")
     csub = co.add_subparsers(dest="action", parser_class=_Parser)
-    cs = csub.add_parser("show")
-    cs.add_argument("workflow")
-    cs.add_argument("--thread")
+    cs = csub.add_parser("show",
+                         help="the settings a run of the workflow would get, and the layer each value "
+                              "comes from")
+    cs.add_argument("workflow", help="the workflow to resolve settings for")
+    cs.add_argument("--thread", help="resolve for this existing thread instead of a new run")
     cs.add_argument("--key", help="a glob over the keys shown")
     _spellings(cs)
     _settings_options(cs)
-    cs.add_argument("--json", action="store_true")
-    cv = csub.add_parser("validate")
-    cv.add_argument("--file")
-    csub.add_parser("paths")
+    cs.add_argument("--json", action="store_true", help="print the settings as JSON")
+    cv = csub.add_parser("validate", help="check the settings files, or one file, without running anything")
+    cv.add_argument("--file", help="the settings file to check")
+    csub.add_parser("paths", help="print where the settings files are read from")
     workflows_cli.add_parsers(sub)
     audit_cli.add_parsers(sub)
     schedule_cli.add_parsers(sub)
@@ -256,12 +295,16 @@ def _parser() -> _Parser:
 
 
 def _settings_options(p: argparse.ArgumentParser, resume: bool = False) -> None:
-    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", dest="set_")
+    p.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", dest="set_",
+                   help="set one run setting for this thread; repeatable (`tempergraph config show` lists the keys)")
     p.add_argument("--settings", metavar="FILE", help="a JSON map of keys to values, recorded as flags")
-    p.add_argument("--profile", action="append", default=None)
+    p.add_argument("--profile", action="append", default=None,
+                   help="apply a named settings profile from the settings files; repeatable")
     if resume:
-        p.add_argument("--unset", action="append", default=[], metavar="KEY")
-        p.add_argument("--reload-settings", action="store_true")
+        p.add_argument("--unset", action="append", default=[], metavar="KEY",
+                       help="drop a setting given by a flag on an earlier call; repeatable")
+        p.add_argument("--reload-settings", action="store_true",
+                       help="read the settings files and profiles again instead of the thread's snapshot")
 
 
 # Named run options that are spellings of `--set` (ROP-B1 to ROP-B13): option dest -> key, or a `<unit>=<value>` pair.
@@ -276,43 +319,80 @@ PER_UNIT = {"step_executor": "executor", "step_model": "model"}
 
 def _caller_options(p: argparse.ArgumentParser) -> None:
     """PRV-B18: run options, never settings; each call is classified on its own."""
-    p.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"))
-    p.add_argument("--as-agent", action="store_true")
-    p.add_argument("--caller-app")
-    p.add_argument("--relayed", action="store_true")
+    p.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"),
+                   help="who is calling: person, agent or pipeline (the others are kept for the engine's own "
+                        "supervisors); a declaration can only lower trust")
+    p.add_argument("--as-agent", action="store_true", help="the same as --caller agent")
+    p.add_argument("--caller-app", help="the name of the calling agent or pipeline application, recorded with the call")
+    p.add_argument("--relayed", action="store_true",
+                   help="the decision is a person's, carried by an agent; checked against the person's last turn")
+
+
+# The help text of each named run option (ROP-B2); the setting it spells is named after it.
+SPELLING_HELP = {
+    "executor": "the executor of every step",
+    "judge-executor": "the executor of every judge",
+    "model": "the model of every step, as an alias such as sonnet or opus",
+    "judge-model": "the model of every judge, as an alias",
+    "timeout": "seconds a step session may run before it is stopped",
+    "judge-timeout": "seconds a judge session may run before it is stopped",
+    "idle": "seconds a step session may stay silent before it is stopped",
+    "run-cost-cap": "the most this run may spend, in USD; the run stops with exit 5 when it is reached",
+    "daily-cap": "the self-improvement loop's spending limit per UTC day, in USD",
+    "auto-reopen": "re-open a run that ended on spent retries, a step timeout or an infrastructure failure up to N times",
+    "audit-rate": "the chance, 0 to 1, that a second judge audits a judgement; the audit never changes the verdict",
+    "audit-executor": "the executor of the audit judge",
+}
 
 
 def _spellings(p: argparse.ArgumentParser) -> None:
-    for opt in ("executor", "judge-executor", "model", "judge-model", "timeout", "judge-timeout", "idle",
-                "run-cost-cap", "daily-cap", "auto-reopen", "audit-rate", "audit-executor"):
-        p.add_argument(f"--{opt}")
-    p.add_argument("--step-executor", action="append", default=[], metavar="STEP=NAME")
-    p.add_argument("--step-model", action="append", default=[], metavar="STEP=ALIAS")
-    p.add_argument("--approve", action="append", default=[], metavar="STEP")
-    p.add_argument("--grant", action="append", default=[], metavar="UNIT=CAPABILITY[,…]")
-    p.add_argument("--allow-command", action="append", default=[], metavar="UNIT=PREFIX")
-    p.add_argument("--enforce-tools", action="store_true")
-    p.add_argument("--strict-permissions", action="store_true")
+    for opt, text in SPELLING_HELP.items():
+        p.add_argument(f"--{opt}", help=f"{text} (sets {SPELLINGS[opt.replace('-', '_')]})")
+    p.add_argument("--step-executor", action="append", default=[], metavar="STEP=NAME",
+                   help="the executor of one step; repeatable")
+    p.add_argument("--step-model", action="append", default=[], metavar="STEP=ALIAS",
+                   help="the model of one step; repeatable")
+    p.add_argument("--approve", action="append", default=[], metavar="STEP",
+                   help="add a person's approval pause at this step's gate; repeatable")
+    p.add_argument("--grant", action="append", default=[], metavar="UNIT=CAPABILITY[,…]",
+                   help="give a unit extra tool capabilities for this run; repeatable")
+    p.add_argument("--allow-command", action="append", default=[], metavar="UNIT=PREFIX",
+                   help="let a unit run shell commands that start with this prefix; repeatable")
+    p.add_argument("--enforce-tools", action="store_true",
+                   help="limit each step to the tools it declares; a step on an executor that cannot enforce them is refused")
+    p.add_argument("--strict-permissions", action="store_true",
+                   help="enforce declared tools, refuse undeclared ones and never run an executor in an automatic-approval mode")
 
 
 def _run_options(p: argparse.ArgumentParser, start: bool = True) -> None:
     _spellings(p)
     _caller_options(p)
-    p.add_argument("--schedule", metavar="FIRE_ID", help="reserved to the schedule tick: needs its fire token (TCK-B17)")
-    p.add_argument("--json", action="store_true")
-    p.add_argument("--carry", action="store_true", help="carry this thread's state on its own branch (CAR)")
+    p.add_argument("--schedule", metavar="FIRE_ID", help="reserved to the schedule tick: needs its fire token")
+    p.add_argument("--json", action="store_true", help="print the outcome as JSON")
+    p.add_argument("--detach", action="store_true", help="start the run in the background and return once it has started")
+    p.add_argument("--carry", action="store_true",
+                   help="keep this thread's state on its own git branch so another machine can pick it up")
     _settings_options(p, resume=not start)
-    p.add_argument("--pause-before", action="append", default=[], metavar="UNIT")
-    p.add_argument("--dry-run", action="store_true", help="self-improvement files nothing; every step runs")
+    p.add_argument("--pause-before", action="append", default=[], metavar="UNIT",
+                   help="pause before this unit starts; repeatable")
+    p.add_argument("--dry-run", action="store_const", const=True, default=None,
+                   help="self-improvement files nothing; every step runs (the flag run.loop_dry_run true)")
+    p.add_argument("--no-dry-run", action="store_true",
+                   help="self-improvement files; ends a dry run (the flag run.loop_dry_run false)")
     if start:
-        p.add_argument("--alias")
-        p.add_argument("--label")
-        for opt in ("worktree-root", "worktree-base", "worktree-cleanup"):
-            p.add_argument(f"--{opt}")
+        p.add_argument("--alias", help="a short name for the thread, usable wherever a thread is named")
+        p.add_argument("--label", help="a free-text label shown with the thread")
+        p.add_argument("--worktree-root", help="where run worktrees are made: sibling, in_repo or path:<absolute> (sets run.worktree.root)")
+        p.add_argument("--worktree-base", help="what a run worktree starts from: head, default_branch or ref:<name> (sets run.worktree.base)")
+        p.add_argument("--worktree-cleanup", help="never, or on_finish to remove the run worktree when the run finishes (sets run.worktree.cleanup)")
         ws = p.add_mutually_exclusive_group()
-        ws.add_argument("--workspace", choices=WORKSPACES)
-        ws.add_argument("--worktree", dest="workspace", action="store_const", const="worktree")
-        ws.add_argument("--in-place", dest="workspace", action="store_const", const="in_place")
+        ws.add_argument("--workspace", choices=WORKSPACES,
+                        help="where the run works: its own git worktree, in place, or auto (chosen from the "
+                             "workflow and the checkout)")
+        ws.add_argument("--worktree", dest="workspace", action="store_const", const="worktree",
+                        help="the same as --workspace worktree")
+        ws.add_argument("--in-place", dest="workspace", action="store_const", const="in_place",
+                        help="the same as --workspace in_place")
 
 
 @dataclasses.dataclass(kw_only=True)
@@ -325,6 +405,7 @@ class Env:
     run_settings: Callable[..., Any] | None = None  # tests pass a factory to replace the backoff sleep
     signals: tuple[Mapping[str, str], bool] | None = None  # (environment, terminal); tests stub them (PRV-AC1)
     hand_over: Callable[[Path, list[str]], int] | None = None  # tests replace the pinned engine's launch
+    starter: Callable[..., bool] | None = None  # tests replace the launch of a detached run's process (DTR-B7)
     argv: tuple[str, ...] = ()  # this process's own arguments, handed unchanged to a pinned engine (MIG-B12, MIG-B13, MIG-B14)
 
     def caller(self, a: argparse.Namespace) -> dict[str, Any]:
@@ -397,6 +478,12 @@ def _flags(env: Env, a: argparse.Namespace) -> dict[str, Any]:
         v = getattr(a, dest, None)
         if v is not None:
             flags[key] = parse_value(v)
+    if getattr(a, "dry_run", None) and getattr(a, "no_dry_run", False):
+        raise UsageError("argument --no-dry-run: not allowed with argument --dry-run")
+    if getattr(a, "dry_run", None):
+        flags["run.loop_dry_run"] = True
+    elif getattr(a, "no_dry_run", False):
+        flags["run.loop_dry_run"] = False
     for dest, name in PER_UNIT.items():
         for pair in getattr(a, dest, None) or []:
             unit, sep, v = pair.partition("=")
@@ -438,8 +525,6 @@ def _settings(env: Env, a: argparse.Namespace, mutating: bool = True) -> Any:
         fields.update(origin="schedule", schedule={k: block[k] for k in ("schedule_id", "fire_id", "slot")})
     if hasattr(a, "alias"):
         fields.update(alias=a.alias, label=a.label)
-    if hasattr(a, "dry_run"):
-        fields["dry_run"] = bool(a.dry_run)
     if getattr(a, "escalate", False):
         fields["escalate"] = True
     if getattr(a, "carry", False):
@@ -471,15 +556,68 @@ def next_commands(out: Any) -> list[str]:
     return [f"tempergraph status {tid} --detail", f"tempergraph logs {tid}"]
 
 
-def _report(env: Env, out: Any, as_json: bool) -> int:
+def _loop_exit(env: Env, out: Any, since: str | None) -> dict[str, Any] | None:
+    """SIL-B63 (and SIL-B62 for `attention`): what the loop child of this exit sent, kept waiting and withheld, when the child has ended before the
+    command does (`TEMPERGRAPH_LOOP=inline`). The summary is the thread's newest, written at or after `since`; none,
+    or one that holds nothing to report, gives None. Reads only, and never changes the exit (OVR-B4)."""
+    if since is None or not out.thread_id or "/" not in str(out.thread_id):
+        return None
+    try:
+        from tempergraph.improve import child, loop_summary
+
+        root = _root_or_none(env)
+        if child.mode() != "inline" or root is None:
+            return None
+        workflow, _, task = str(out.thread_id).partition("/")
+        s = loop_summary.thread_newest(root, workflow, task)
+        if s is None or str(s.get("ts") or "") < since:
+            return None
+        sent = [x for x in s.get("sent") or [] if isinstance(x, dict)] if isinstance(s.get("sent"), list) else []
+        waiting = int(s["waiting"]) if isinstance(s.get("waiting"), int) else 0
+        withheld = int(s["withheld"]) if isinstance(s.get("withheld"), int) else 0
+        notice = s.get("notice") if isinstance(s.get("notice"), str) and s.get("notice") else None
+        if not (sent or waiting or withheld or notice):
+            return None
+        return {"sent": sent, "waiting": waiting, "withheld": withheld, **({"notice": notice} if notice else {})}
+    except Exception:  # noqa: BLE001 - the exit's own result stands
+        return None
+
+
+def _report(env: Env, out: Any, as_json: bool, since: str | None = None) -> int:
     after = next_commands(out)
     doc = {"schema_version": 1, "exit_code": int(out.exit_code), "reason": out.reason, "thread_id": out.thread_id,
            "message": out.message, "payload": out.payload, "refusals": out.refusals, "warnings": out.warnings,
            "next": after}
+    loop = _loop_exit(env, out, since)
+    later: str | None = None
+    if loop is not None:
+        doc["loop"] = loop
+    else:  # SIL-B64: the loop files after this exit has printed; one line says so, and where a report may go
+        try:
+            handed = getattr(out, "loop_after", None)
+            if handed:
+                from tempergraph.improve import reports
+
+                later = reports.exit_line(handed.get("repositories") or [])
+                doc["loop"] = {"after_exit": True, "repositories": list(handed.get("repositories") or []),
+                               "notice": later}
+        except Exception:  # noqa: BLE001 - the exit's own result stands
+            later = None
     if as_json:
         _emit(env, doc)
     line = out.message or out.reason or ExitCode(out.exit_code).name.lower()
     env.err.write(f"{out.thread_id or 'tempergraph'}: {line}\n")
+    if loop is not None:  # in the words of `improve reports` (SIL-B60)
+        from tempergraph.improve import reports
+
+        for x in loop["sent"]:
+            env.err.write(f"  {reports.report_line({**x, 'state': 'sent'})}\n")
+        env.err.write(f"  {loop['waiting']} waiting, {loop['withheld']} withheld\n")
+        if loop.get("notice"):
+            env.err.write(f"  {loop['notice']}\n")
+    if later:
+        with contextlib.suppress(Exception):  # SIL-B58: a line that cannot be printed never changes the exit
+            env.err.write(f"  {later}\n")
     if out.payload and out.payload.get("resume"):
         env.err.write(f"  {out.payload['resume']}\n")
     for i, cmd in enumerate(after):  # CLI-B27
@@ -536,7 +674,8 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
         if res.status == "ok":
             doc.update(task_id=res.task_id, thread_id=thread_id(spec.name, res.task_id))
             try:
-                settled = settle_start(spec, _settings(env, a, mutating=False), _root_or_none(env))
+                settled = settle_start(spec, _settings(env, a, mutating=False),
+                                       _root_or_none(env))
             except SettingsRefused as exc:  # the same refusals `run` gives (CLI-AC2, RST-B9)
                 doc.update(status="error", refusals=[{"code": f.code, "unit": f.unit, "message": f.message}
                                                      for f in exc.findings], warnings=[])
@@ -589,8 +728,18 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             doc["message"] = res.message
         _emit(env, doc)
         return int(CHECK_EXIT[doc["status"]])
-    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, _settings(env, a))
-    return _report(env, out, a.json)
+    settings = _settings(env, a)
+    if getattr(a, "detach", False):  # DTR-B1, DTR-B4: refused first, then the process starts the run
+        from tempergraph.cli import detach_start
+        from tempergraph.run.runner import probe_start
+
+        return detach_start.detach(env, a, "run", thread_id(spec.name, res.task_id),
+                                   lambda: probe_start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings))
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()
+    out = start(spec, res.task_id, res.inputs, env.cwd, env.registry, settings)
+    return _report(env, out, a.json, since)
 
 
 def cmd_resume(env: Env, a: argparse.Namespace) -> int:
@@ -628,6 +777,17 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         raise UsageError("one --decision a resume; only answer:<name>=<value> repeats")
     settings = dataclasses.replace(_settings(env, a), answers=answers, apply_deadline=bool(a.apply_deadline),
                                    unit=a.unit, operator_reason=a.operator_reason)
+    if getattr(a, "detach", False):  # DTR-B1, DTR-B4
+        from tempergraph.cli import detach_start
+        from tempergraph.run.runner import probe_resume
+
+        return detach_start.detach(env, a, "resume", thread_id(spec.name, task),
+                                   lambda: probe_resume(spec, task, env.cwd, env.registry,
+                                                        decision=words[0] if words else None, feedback=feedback,
+                                                        settings=settings))
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()
     out = resume(spec, task, env.cwd, env.registry, decision=words[0] if words else None, feedback=feedback,
                  settings=settings)
     if out.exit_code == ExitCode.FINISHED:  # MIG-B12, MIG-B13, MIG-B14: a pin ends with its thread
@@ -636,7 +796,7 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
         root = _root_or_none(env)
         if root is not None:
             engine_file.unpin(root, spec.name, task)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def _pinned_engine(env: Env, spec: WorkflowSpec, task: str, a: argparse.Namespace) -> int | None:
@@ -676,6 +836,9 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
 
     spec = _spec(env, a.workflow)
     task = a.thread.split("/", 1)[1] if a.thread.startswith(spec.name + "/") else a.thread
+    from tempergraph.store.layout import now_iso
+
+    since = now_iso()  # SIL-B63: a summary older than this command is never named
     out = rerun(spec, task, env.cwd, env.registry, start_at=a.start_at, feedback=_feedback_text(env, a),
                 settings=_settings(env, a, mutating=not a.check), task_id=a.task_id, workspace_from=a.rerun_workspace,
                 same_branch=a.same_branch, drop_rulings=a.drop_rulings, accept_external=a.accept_external,
@@ -687,7 +850,7 @@ def cmd_rerun(env: Env, a: argparse.Namespace) -> int:
         _emit(env, {"schema_version": 1, "status": "error", "reason": out.reason, "message": out.message,
                     "refusals": out.refusals or [out.message]})
         return int(out.exit_code)
-    return _report(env, out, a.json)
+    return _report(env, out, a.json, since)
 
 
 def _root(env: Env) -> Path:
@@ -931,6 +1094,19 @@ def cmd_facts(env: Env, a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_why(env: Env, a: argparse.Namespace) -> int:
+    """STD-B1 to STD-B5: the stop document of one thread; writes nothing and never hands a lost runner over."""
+    from tempergraph.observe import stop_document
+
+    spec, tid = _one(env, a.selector)
+    model = stop_document.fit(stop_document.build(_root(env), spec, tid))
+    if model.get("state") == "none":
+        raise UsageError(_no_thread(env, a.selector))
+    text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
+    env.out.write(text if text.endswith("\n") else text + "\n")
+    return 0
+
+
 def cmd_graph(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.model.diagram import diagram_model, to_mermaid
 
@@ -986,9 +1162,67 @@ def cmd_wait(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_help(env: Env, a: argparse.Namespace) -> int:
-    """CLI-B28: `tempergraph help` prints what `tempergraph --help` prints."""
-    env.out.write(_parser().format_help())
+    """CLI-B28: `tempergraph help` prints what `tempergraph --help` prints; CLI-B32: `--json` prints the tree."""
+    if getattr(a, "json", False):
+        _emit(env, command_tree())
+    else:
+        env.out.write(_parser().format_help())
     return 0
+
+
+def _option(a: argparse.Action) -> dict[str, Any]:
+    """One argument or option as the command tree shows it (CLI-B32)."""
+    nargs = a.nargs
+    takes = not isinstance(a, (argparse._StoreConstAction, argparse._CountAction, argparse.BooleanOptionalAction))
+    doc: dict[str, Any] = {
+        "name": a.option_strings[-1] if a.option_strings else (a.metavar if isinstance(a.metavar, str) else a.dest),
+        "flags": list(a.option_strings),
+        "positional": not a.option_strings,
+        "help": a.help,
+        "metavar": (a.metavar if isinstance(a.metavar, str) else a.dest.upper()) if takes and a.option_strings
+        else None,
+        "choices": [str(c) for c in a.choices] if a.choices is not None else None,
+        "required": bool(a.required),
+        "repeatable": isinstance(a, (argparse._AppendAction, argparse._AppendConstAction)),
+        "takes_value": takes,
+        "nargs": nargs if isinstance(nargs, (int, type(None))) else str(nargs),
+    }
+    if a.option_strings and takes and a.default not in (None, [], argparse.SUPPRESS):
+        doc["default"] = a.default if isinstance(a.default, (str, int, float, bool)) else str(a.default)
+    return doc
+
+
+def _command(name: str, text: str | None, p: argparse.ArgumentParser) -> dict[str, Any]:
+    options, subs = [], []
+    for a in p._actions:
+        if isinstance(a, argparse._SubParsersAction):
+            texts = {c.dest: c.help for c in a._choices_actions}
+            subs += [_command(n, texts.get(n), sp) for n, sp in a.choices.items()]
+        elif a.dest != "help" and a.help is not argparse.SUPPRESS:
+            options.append(_option(a))
+    usage = " ".join(p.format_usage().split())
+    return {"name": name, "help": text, "usage": usage.removeprefix("usage: "), "arguments": options,
+            "verbs": subs}
+
+
+def command_tree() -> dict[str, Any]:
+    """CLI-B32: the whole CLI as one document, built from the same parser `--help` reads."""
+    top = _parser()
+    sub = next(a for a in top._actions if isinstance(a, argparse._SubParsersAction))
+    texts = {c.dest: c.help for c in sub._choices_actions}
+    group = {v: title for title, verbs in HELP_GROUPS for v in verbs}
+    order = [v for _, vs in HELP_GROUPS for v in vs]
+    verbs = []
+    for name, p in sorted(sub.choices.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else len(order)):
+        doc = _command(name, texts.get(name), p)
+        verbs.append({"group": group.get(name, "Other"), **doc})
+    globals_ = [_option(a) for a in top._actions
+                if not isinstance(a, argparse._SubParsersAction) and a.dest != "help" and a.help is not argparse.SUPPRESS]
+    from tempergraph.constants import ENGINE_VERSION
+
+    return {"schema_version": 1, "engine_version": ENGINE_VERSION, "program": "tempergraph",
+            "description": top.description, "groups": [title for title, _ in HELP_GROUPS],
+            "options": globals_, "verbs": verbs}
 
 
 def cmd_stop(env: Env, a: argparse.Namespace) -> int:
@@ -1128,9 +1362,12 @@ def cmd_config(env: Env, a: argparse.Namespace) -> int:
         digest = settled.resolved.digest
     except SettingsRefused as exc:
         findings, rows, digest = exc.findings, [], None
+    cap_key = "run.loop_issue_cap"  # ICAP-B18: no row for the key means no cap, said as the word and never a number
+    no_cap = not findings and not any(r["key"] == cap_key for r in rows) and (not a.key or fnmatch.fnmatch(cap_key, a.key))
     if a.key:
         rows = [r for r in rows if fnmatch.fnmatch(r["key"], a.key)]
     _emit(env, {"schema_version": 1, "workflow": spec.name, "settings_digest": digest, "rows": rows,
+                **({"loop_issue_cap": "none"} if no_cap else {}),
                 "findings": [{"code": f.code, "message": f.message} for f in findings]})
     return int(ExitCode.USAGE) if findings else 0
 
@@ -1170,8 +1407,8 @@ def cmd_outcome(env: Env, a: argparse.Namespace) -> int:
 
 
 COMMANDS: dict[str, Callable[[Env, argparse.Namespace], int]] = {
-    "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "list": cmd_list, "validate": cmd_validate,
-    "executors": cmd_executors, "events": cmd_events, "facts": cmd_facts, "self-check": cmd_self_check, "hooks": cmd_hooks, "graph": cmd_graph, "wait": cmd_wait,
+    "run": cmd_run, "resume": cmd_resume, "status": cmd_status, "aggregate": aggregate_cli.cmd_aggregate, "list": cmd_list, "validate": cmd_validate,
+    "executors": cmd_executors, "events": cmd_events, "facts": cmd_facts, "why": cmd_why,"self-check": cmd_self_check, "hooks": cmd_hooks, "graph": cmd_graph, "wait": cmd_wait,
     "stop": cmd_stop, "carry": cmd_carry, "worktree": cmd_worktree, "config": cmd_config, "rerun": cmd_rerun, "outcome": cmd_outcome,
     "help": cmd_help,
     **observe_cli.COMMANDS,
@@ -1202,12 +1439,20 @@ def _improve() -> Any:
 def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, registry: Registry | None = None,
          cwd: Path | None = None, out: IO[str] | None = None, err: IO[str] | None = None,
          run_settings: Callable[..., Any] | None = None, signals: tuple[Mapping[str, str], bool] | None = None,
-         hand_over: Callable[[Path, list[str]], int] | None = None) -> int:
+         hand_over: Callable[[Path, list[str]], int] | None = None,
+         caller_block: dict[str, Any] | None = None, starter: Callable[..., bool] | None = None) -> int:
     out, err = out or sys.stdout, err or sys.stderr
     root_before = os.environ.get(ROOT_VAR)
     try:
         given = tuple(argv if argv is not None else sys.argv[1:])
         a = _parse(list(given))
+        if caller_block is not None:  # the detached process gives the ticket's caller block (`Env.caller` returns it as is)
+            from tempergraph.cli.detached import caller_refusal
+
+            refused = caller_refusal(a, caller_block, signals[0] if signals else os.environ)
+            if refused:  # DTR-B11, SEC-B6: a block this process's own signals contradict is no command's block
+                raise UsageError(refused)
+            a.caller_block = caller_block
         if a.state_root:  # read by `state_root_path` outside git; inside a repository it changes nothing
             declared = Path(a.state_root).expanduser()
             os.environ[ROOT_VAR] = str((declared if declared.is_absolute() else (cwd or Path.cwd()) / declared).resolve())
@@ -1215,11 +1460,12 @@ def main(argv: Sequence[str] | None = None, *, catalog: Catalog | None = None, r
             raise UsageError("a verb is needed; `tempergraph --help` lists them")
         if a.verb not in COMMANDS:
             raise UsageError(f"{a.verb}: not in this release")
-        light = a.verb == "help" or (a.verb == "supervision" and getattr(a, "action", None) in ("hook", "log", "close"))
+        light = (a.verb in ("help", "aggregate")
+                 or (a.verb == "supervision" and getattr(a, "action", None) in ("hook", "log", "close")))
         env = Env(catalog=catalog if catalog is not None else Catalog() if light else from_registry(),
                   registry=registry if registry is not None else default_registry(),
                   cwd=(cwd or Path.cwd()).resolve(), out=out, err=err, run_settings=run_settings,
-                  signals=signals, argv=given, hand_over=hand_over)
+                  signals=signals, argv=given, hand_over=hand_over, starter=starter)
         return COMMANDS[a.verb](env, a)
     except UsageError as exc:
         err.write(f"tempergraph: {exc}\n")

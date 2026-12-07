@@ -8,6 +8,7 @@ How the engine keeps operator input, model output and secrets away from process 
 
 - `central-run-stats.spec.md`: sinks configured (CST-B10); delivery through the outbox (CST-B12); sync to the home folder (CST-B13)
 - `check-contract-and-command-runs.spec.md`: command runs (CHK-B12); reuse of command runs (CHK-B13); the check worker and its limit (CHK-B16)
+- `detached-runs.spec.md`: a run or resume started with `--detach` (DTR-B1, DTR-B7)
 - `engine-update.spec.md`: first-install launcher (UPD-B18); first install (UPD-B19)
 - `executor-interface.spec.md`: executor interface
 - `finalizer-contract.spec.md`: how its commands run (FIN-B7)
@@ -28,10 +29,11 @@ WHEN the engine starts any process THE engine SHALL build argv as a list from co
 
 ### SEC-B6 Detached children and workers re-validate
 
-WHEN a detached child (self-improvement, a batch judge, the schedule tick, a lifecycle hook) or a library worker starts THE engine SHALL give a detached child only a random ticket naming a hand-off file, and a worker its request document on standard input ([ADR `in-process-executors-run-in-a-worker-process`](../adr/in-process-executors-run-in-a-worker-process.adr.md)), and the child or worker SHALL re-validate every value against the same rules.
+WHEN a detached child (self-improvement, a batch judge, the schedule tick, a lifecycle hook, a run or resume started with `--detach`) or a library worker starts THE engine SHALL give a detached child only a random ticket naming a hand-off file, and a worker its request document on standard input ([ADR `in-process-executors-run-in-a-worker-process`](../adr/in-process-executors-run-in-a-worker-process.adr.md)), and the child or worker SHALL re-validate every value against the same rules.
 
 - GIVEN a detached self-improvement child WHEN it starts THEN its argv holds a ticket and no run text, and it checks every value of the hand-off file before use
 - GIVEN a hook's ticket WHEN the hook runner starts the hook THEN the argv comes from `<state root>/config/hooks.json`, never from the ticket ([HOK](lifecycle-hooks.spec.md))
+- GIVEN `run --detach` with a request that holds `; rm -rf ~` WHEN the run's process starts THEN its argv holds only constants, checked words and a ticket id, the request is in the ticket, and the process checks every value of the ticket before use ([DTR-B7](detached-runs.spec.md))
 
 ### SEC-B7 Sanctioned launch sites
 
@@ -61,7 +63,7 @@ WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL
 
 ### SEC-B10 Session logs are evidence-class
 
-WHEN session logs or review evidence are read for improvement THE engine SHALL let only the recorder (building the model-free digest), the session reviewer, its local report and the proposer read `raw.jsonl`, `activity.jsonl` and `evidence/review/` ([SRV-B22](session-review.spec.md)), passing on only digest causes, category codes and counts.
+WHEN session logs or review evidence are read for improvement THE engine SHALL let only the recorder (building the model-free digest), the session reviewer, its local report, the proposer and, for the kept observations of `evidence/review/` only, the cause analysis read `raw.jsonl`, `activity.jsonl` and `evidence/review/` ([SRV-B22](session-review.spec.md)), passing on only digest causes, category codes and counts.
 
 - GIVEN a source test of readers WHEN a new module opens `raw.jsonl` THEN the test fails
 
@@ -114,7 +116,9 @@ WHEN a check resolves a relative path or a git ref THE engine SHALL resolve the 
 - SEC-AC7 (SEC-B8): A scrubber failure replaces the text with the fixed word and leaves the run's exit code unchanged
 - SEC-AC8 (SEC-B11): A model reading session content has no tools and reads only the fenced, datamarked view
 - SEC-AC9 (SEC-B3, SEC-B4): Committed project configuration grants a judge no tool, and a path outside the workspace or a malformed ref is refused
+- SEC-AC10 (SEC-B6, SEC-B5): A string planted in the request, the feedback and a `--set` value of a fixture `run --detach` and `resume --detach` ([DTR-B1](detached-runs.spec.md)) is on no command line and in no environment variable of the run's process
 
 ## Open questions
 
 - Do workspace `.agents/hooks.json` files of the repository run inside an Antigravity session whose home is isolated? Their effect on a judge must be known before Antigravity hosts judges. Owner: executor implementer (P-AG-1). Until answered: not reached, because `antigravity` ships in a later release ([ADR `first-release-ships-the-claude-executor-only`](../adr/first-release-ships-the-claude-executor-only.adr.md)) and hosts no judge until P-AG-1 passes.
+- Not built yet: SEC-B9, and the Purpose's line that anything published is metadata, change with request `f2a`: a published report may hold one cause sentence, which a deny-scan that fails closed checks first ([the decision record](../adr/loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate.adr.md)). Owner: engine owner.

@@ -15,14 +15,14 @@ from tempergraph.constants import ExitCode
 
 
 def add_review_parser(isub: Any) -> None:
-    rv = isub.add_parser("review", help="the session review of a run (SRV): run, show, summary")
+    rv = isub.add_parser("review", help="the review of a run's sessions: run it, show it, or a summary")
     rv.add_argument("first", metavar="selector", help="a thread selector, or `show` / `summary`")
     rv.add_argument("second", nargs="?", default=None, help=argparse.SUPPRESS)
     rv.add_argument("--session", action="append", default=[], metavar="KEY", help="review only these sessions")
-    rv.add_argument("--full", action="store_true", help="read every session (release 1 always does)")
+    rv.add_argument("--full", action="store_true", help="read every session in full")
     rv.add_argument("--dry-run", action="store_true", help="print the plan and the estimate; spend nothing")
     rv.add_argument("--version", default=None, help="summary: one workflow version")
-    rv.add_argument("--json", action="store_true")
+    rv.add_argument("--json", action="store_true", help="print the review as JSON")
 
 
 def _ledger_cost(root: Any, thread: str) -> float:
@@ -49,6 +49,31 @@ def _text(doc: dict[str, Any]) -> str:
         for o in s.get("observations") or []:
             lines.append(f"  {o.get('category')} turns {o.get('turns')} remedy {o.get('remedy_class')}: "
                          f"{o.get('note') or ''}")
+    art = doc.get("artifact")
+    if isinstance(art, dict):
+        kind = str(art.get("kind"))
+        if kind == "artifact_review_skipped":
+            unknown = [str(u) for u in art.get("unknown") or []]
+            lines.append(f"artifact review skipped: {art.get('reason')}"
+                         + (f" (unknown: {', '.join(unknown)})" if unknown else ""))
+        elif kind == "artifact_review_failed":
+            lines.append(f"artifact review failed: {art.get('error_class')}")
+        else:
+            lines.append(f"artifact review: {len(art.get('observations') or [])} kept, "
+                         f"{art.get('unsupported')} unsupported")
+            for o in art.get("observations") or []:
+                cites = [f"{d.get('file')}:{d.get('line')}" for d in o.get("diff") or []]
+                std = o.get("standard")
+                if isinstance(std, dict):
+                    cites.append(f"{std.get('file')}:{std.get('line')}")
+                pr = o.get("prompt")
+                if isinstance(pr, dict):
+                    cites.append(f"{pr.get('unit')}:{pr.get('line')}")
+                rq = o.get("request")
+                if isinstance(rq, dict):
+                    cites.append(f"request:{rq.get('line')}")
+                lines.append(f"  {o.get('category')} remedy {o.get('remedy_class')} cites {', '.join(cites)}"
+                             f" criterion {o.get('criterion')}: {o.get('note') or ''}")
     for r in doc.get("rows") or []:
         lines.append(f"{r['workflow']} {r['unit']} {r['category']} {r['check']}: {r['count']}")
     return "\n".join(lines) + "\n"

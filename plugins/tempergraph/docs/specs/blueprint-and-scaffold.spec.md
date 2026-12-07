@@ -6,7 +6,7 @@ The authoring interview ([AUT](workflow-authoring.spec.md)) ends in three drafts
 
 ## Depends on
 
-- `audit-rule-catalog.spec.md`: audit rule catalog
+- `audit-rule-catalog.spec.md`: audit rule catalog; the change-note rule (ARC-B17)
 - `caller-provenance.spec.md`: caller provenance
 - `effort-ladder-and-model-escalation.spec.md`: effort ladder and one-step model escalation
 - `engine-update.spec.md`: workflow registry (UPD-B20)
@@ -16,12 +16,12 @@ The authoring interview ([AUT](workflow-authoring.spec.md)) ends in three drafts
 - `lifecycle-and-evals.spec.md`: lifecycle and evals
 - `run-outcome.spec.md`: the minimal outcome (OUT-B1); coverage (OUT-B14)
 - `session-contract.spec.md`: session contract
-- `version-metadata.spec.md`: range selection and compatibility states (VER-B2); stamp record (VER-B16)
+- `version-metadata.spec.md`: range selection and compatibility states (VER-B2); stamp record (VER-B16); workflow change notes (VER-B17)
 - `workflow-audit.spec.md`: the repository's commands entry is no program (AUD-B17)
 - `workflow-authoring.spec.md`: guidance ladder (AUT-B21); approvals (AUT-B24)
 - `workflow-model.spec.md`: workflow model and validation
-- `workflow-package.spec.md`: layout (PKG-B11); names (PKG-B14); loading manifests and levels (PKG-B15); the docs half (PKG-B21); docs check (PKG-B22); the minimal package (PKG-B25)
-- `workflow-upgrade.spec.md`: verification (WUP-B19)
+- `workflow-package.spec.md`: layout (PKG-B11); names (PKG-B14); loading manifests and levels (PKG-B15); the docs half (PKG-B21); docs check (PKG-B22); the minimal package (PKG-B25); change notes (PKG-B27)
+- `workflow-upgrade.spec.md`: stamp on a clean plan (WUP-B12); verification (WUP-B19)
 
 ## Behaviours
 
@@ -117,7 +117,7 @@ WHEN the scaffold writes checks and fixtures THE scaffold SHALL write one check 
 
 ### SCF-B16 Generated tests
 
-WHEN the scaffold writes `tests/test_<module>_generated.py` THE generated tests SHALL call the package self-test so rung 4 runs the same functions in process, asserting diagram currency (`diagram/model.json` and `diagram/workflow.md` match the spec by digest, a failure naming the regenerating command); every unit's summary at most 60 characters; every start example resolving, read-only and model-free; every check passing its must-pass and failing its must-fail fixtures naming the criterion id, also with CRLF line endings ([EVS-B9](eval-suites.spec.md)), a fixture being one file or a folder named by artifact key; a stand-in run in a scratch repository with a scripted executor (step stand-ins writing their unit's first must-pass fixture, values taking their first choice, judges and the outcome judge answering MET, each session answered by the unit that asks and at most once, so a unit the routes skip on that path asks nothing and takes no reply meant for a later unit, except a map unit's step, whose reply answers the session of each of its items, approvals `proceed`, no real script) reaching the finalizer and touching nothing outside the scratch folder; compatibility with the engine ([VER-B2](version-metadata.spec.md)); and `docs-drift` passing in stable mode ([PKG-B22](workflow-package.spec.md)).
+WHEN the scaffold writes `tests/test_<module>_generated.py` THE generated tests SHALL call the package self-test so rung 4 runs the same functions in process, except the diagram's currency, which rung 10 renews (SCF-B27) and the package's own test run asserts ([LIF-B20](lifecycle-and-evals.spec.md)); every unit's summary at most 60 characters; every start example resolving, read-only and model-free; every check passing its must-pass and failing its must-fail fixtures naming the criterion id, also with CRLF line endings ([EVS-B9](eval-suites.spec.md)), a fixture being one file or a folder named by artifact key; a stand-in run in a scratch repository with a scripted executor (step stand-ins writing their unit's first must-pass fixture, values taking their first choice, judges and the outcome judge answering MET, each session answered by the unit that asks and at most once, so a unit the routes skip on that path asks nothing and takes no reply meant for a later unit, except a map unit's step, whose reply answers the session of each of its items, approvals `proceed`, no real script) reaching the finalizer and touching nothing outside the scratch folder; compatibility with the engine ([VER-B2](version-metadata.spec.md)); and `docs-drift` passing in stable mode ([PKG-B22](workflow-package.spec.md)).
 
 - GIVEN a check that misses its must-fail fixture with CRLF endings WHEN the generated tests run THEN they fail naming the criterion id
 - GIVEN a route that skips a step on the stand-in path WHEN the stand-in run reaches the next step THEN that step is given its own reply and the run reaches the finalizer
@@ -181,6 +181,21 @@ WHEN rung 7 of the verify ladder (SCF-B18) runs for a package whose workflow nam
 - GIVEN a workflow `notes` registered from a folder of one repository and a package named `notes` in a folder of another repository WHEN `author verify` runs on that folder THEN rung 7 fails with `name-taken` naming the registered path, exit 2, and the entry is unchanged
 - GIVEN a workflow registered from the main checkout and a package of the same name in a linked worktree of that repository at another place in it WHEN `author verify` runs on it THEN rung 7 fails with `name-taken`
 
+### SCF-B26 A first change note
+
+WHEN `scaffold` writes a package THE scaffold SHALL write `changes/<version>.json` ([PKG-B27](workflow-package.spec.md)) for the version it writes into `plugin.json`, holding one entry of [VER-B17](version-metadata.spec.md)'s shape that is not `breaking` and no `draft` marker, so that the package has neither a `changes-version` error nor the finding `change-notes-incomplete` ([ARC-B17](audit-rule-catalog.spec.md)).
+
+- GIVEN a one-unit blueprint WHEN `scaffold` runs THEN `changes/0.1.0.json` exists, its `version` is `0.1.0`, it holds one entry and it carries no `draft` marker
+- GIVEN that package WHEN `author verify` and `audit` run with no edit THEN rungs 1 to 7 pass and the audit reports no `change-notes-incomplete`
+
+### SCF-B27 Rung 10 alone renews the diagram and writes the stamp
+
+WHEN `author verify` runs THE engine SHALL write `stamp.json` and renew `diagram/model.json` and `diagram/workflow.md` from the spec ([WUP-B12](workflow-upgrade.spec.md)) at rung 10 and at no other rung.
+
+- GIVEN a package whose shape changed after its stamp and diagram were current, and whose rungs 1 to 7 pass WHEN `author verify` runs THEN it exits 0, both diagram files match the changed shape and the stamp's `shape_digest` is the digest of that diagram
+- GIVEN a package whose diagram does not match its spec and that fails a generated test other than the diagram's currency WHEN `author verify` runs THEN rung 4 fails naming that test, with exit 2, and `stamp.json` and `diagram/` hold the bytes they held
+- GIVEN a package whose diagram does not match its spec and whose blueprint differs from its spec WHEN `author verify` runs THEN rung 2 fails with exit 2 and `stamp.json` and `diagram/` hold the bytes they held
+
 ## Acceptance criteria
 
 - SCF-AC1 (SCF-B1, SCF-B2, SCF-B9, SCF-B10, SCF-B11, SCF-B14): Every blueprint, sizing and scaffold refusal has a fixture that fails with its own code
@@ -193,6 +208,9 @@ WHEN rung 7 of the verify ladder (SCF-B18) runs for a package whose workflow nam
 - SCF-AC8 (SCF-B18): A package that passes rungs 1 to 5 and whose allow-list holds `git status` and `@repository` passes rung 6 in a repository with no `tempergraph.commands.json`
 - SCF-AC9 (SCF-B24): An engine fixture with a repository, a linked worktree of it and a package registered from the main checkout passes rung 7 of `author verify` on the worktree's package folder with the default home and leaves the registry entry unchanged, while `workflows register` on that folder exits 2 with `name-taken`
 - SCF-AC10 (SCF-B25): An engine fixture in which a different package claims a registered name, from another repository and from another place in the same repository, fails rung 7 with `name-taken`, exits 2 and leaves the registry entry unchanged
+- SCF-AC11 (SCF-B26): The scaffold's output for the minimal blueprint holds `changes/0.1.0.json` with one entry and no `draft` marker, has no `changes-version` error and no `change-notes-incomplete` finding, and passes rungs 1 to 7 of `author verify` with no edit
+- SCF-AC12 (SCF-B16, SCF-B21, SCF-B27): An engine fixture package whose stamp and diagram were current and whose shape then changed passes `author verify` with exit 0, leaves `diagram/model.json` and `diagram/workflow.md` matching the changed shape, and renews its stamp and the `verify` record of its `authoring.json`
+- SCF-AC13 (SCF-B27): An engine fixture package with a diagram that does not match its spec fails `author verify` with exit 2 and a finding of its own for a generated test other than the diagram's currency, for an audit error and for a difference from its blueprint, and in each case leaves `stamp.json` and `diagram/` holding the bytes they held
 
 ## Open questions
 

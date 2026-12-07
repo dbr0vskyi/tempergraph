@@ -4,6 +4,13 @@
 
 How the self-improvement loop reads what step and judge sessions actually did, from their local logs (`raw.jsonl`, `activity.jsonl`, [LOS-B9](local-observability-store.spec.md)), in two layers ([ADR `session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan`](../adr/session-logs-are-read-model-free-first-and-by-a-model-only-on-a-plan.adr.md)). A session digest is a model-free pass over every session at every exit, in both modes, that writes names and numbers only and turns them into cause codes for the friction lens; most of what reading session streams by hand teaches is counts. A session review is a tool-less model session that reads a scrubbed, condensed view of chosen sessions or slices, and returns observations from a fixed catalog with turn citations the engine verifies; it runs only on a review plan whose depth follows the workflow's improvement mode and the run's signals ([ADR `review-depth-follows-the-improvement-mode-and-named-signals`](../adr/review-depth-follows-the-improvement-mode-and-named-signals.adr.md)). Observations are candidates: a local report for the author, evidence for proposals and lessons, filed only when a model-free signal corroborates them ([ADR `review-observations-are-candidates-corroborated-before-they-file`](../adr/review-observations-are-candidates-corroborated-before-they-file.adr.md)). The reviewer is not a gate judge: it reads the producer's transcript, which a gate judge must never do ([ADR `cross-executor-judging`](../adr/cross-executor-judging.adr.md)), and never runs inside the run it reads. The background is [research `reading-session-logs-for-self-improvement`](../research/reading-session-logs-for-self-improvement.rsrch.md); release notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md). Workflow authors in dev mode, the loop, the proposer and graduation depend on it.
 
+## Depends on
+
+- `improvement-data.spec.md`: evidence stays on its machine (IMD-B10)
+- `local-observability-store.spec.md`: retention rule (LOS-B16)
+- `run-events.spec.md`: input summaries (EVT-B21)
+- `security.spec.md`: the publish boundary (SEC-B9); readers of session logs and review evidence (SEC-B10)
+
 ## Behaviours
 
 ### SRV-B11 Session digest
@@ -89,7 +96,7 @@ WHEN a plan is made with `observe.raw = off` THE engine SHALL build the digest f
 
 ### SRV-B17 Condensed view
 
-WHEN a reviewer is to read a session THE engine SHALL build a view, never the raw stream, of a header (unit, attempt, kind, executor and alias, the unit's declared tools, skills and subagent types, its lessons digest, and for a judge its criteria ids and statements); the intent (a step's rendered prompt as sent, kept scrubbed at `evidence/prompts/<session_key>.txt`, or a judge's brief and criteria, clipped to 12 000 characters and marked where cut); one line per turn in the slice (`n`, assistant text clipped to 600 characters, each tool call as capability, tool name, input summary ([EVT-B21](run-events.spec.md)), `ok` or error class, output size, and for an error the last 400 characters of its output, other tool output left out); the session's digest fields; and for a retry the judge's blocker ids and fix lines it was given; all scrubbed ([SEC-B8](security.spec.md)), the untrusted parts datamarked and fenced by a random boundary token per review ([ADR `the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view`](../adr/the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view.adr.md)), and capped at `review.max_input_tokens` by dropping slices lowest priority first (audit, cost, then the other signals from the bottom), the plan saying so.
+WHEN a reviewer is to read a session THE engine SHALL build a view, never the raw stream, of a header (unit, attempt, kind, executor and alias, the unit's declared tools, skills and subagent types, its lessons digest, and for a judge its criteria ids and statements); the intent (a step's rendered prompt as sent, kept scrubbed at `evidence/prompts/<session_key>.txt`, or a judge's brief, held whole, cut to fit and marked only when the view without its turns is over the cap, `review_done` then holding `intent_cut` (held, total)); one line per turn in the slice (`n`, assistant text clipped to 600 characters, each tool call as capability, tool name, input summary ([EVT-B21](run-events.spec.md)), `ok` or error class, output size, and for an error the last 400 characters of its output, other tool output left out); the session's digest fields; and for a retry the judge's blocker ids and fix lines it was given; all scrubbed ([SEC-B8](security.spec.md)), the untrusted parts datamarked and fenced by a random boundary token per review ([ADR](../adr/the-reviewer-is-tool-less-and-reads-a-condensed-datamarked-view.adr.md)), and capped at `review.max_input_tokens` by dropping slices lowest priority first (audit, cost, then the other signals from the bottom), the plan saying so.
 
 - GIVEN a view over the token cap WHEN built THEN audit slices are dropped first and the plan says so
 
@@ -158,7 +165,7 @@ WHEN the cap that the run share and the per-run cap of SRV-B21 give a plan is un
 
 ### SRV-B22 Records and readers
 
-WHEN a review runs THE engine SHALL record the plan and results in `loop.jsonl` (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`; per observation category, remedy class, confidence, check result and `corroborated`, publishing category codes and counts only), keep the view's digest, the reviewer's block with notes and conformance as review evidence at `evidence/review/<session_key>.json` (never published, following the evidence file's rules and retention, [SEC-B9](security.spec.md), [IMD-B10](improvement-data.spec.md), [LOS-B16](local-observability-store.spec.md)), and let only the reviewer writer, the review report and the proposer read it ([SEC-B10](security.spec.md)).
+WHEN a review runs THE engine SHALL record the plan and results in `loop.jsonl` (`review_planned`, `review_session`, `review_skipped`, `review_done`, `review_failed`; per observation category, remedy class, confidence, check result and `corroborated`, publishing category codes and counts only), keep the view's digest, the reviewer's block with notes and conformance as review evidence at `evidence/review/<session_key>.json` (never published, following the evidence file's rules and retention, [SEC-B9](security.spec.md), [IMD-B10](improvement-data.spec.md), [LOS-B16](local-observability-store.spec.md)), and let only the reviewer writer, the review report, the proposer and the cause analysis read it ([SEC-B10](security.spec.md)).
 
 - GIVEN a filing module that opens the review evidence folder WHEN the source test runs THEN it fails
 
@@ -167,8 +174,8 @@ WHEN a review runs THE engine SHALL record the plan and results in `loop.jsonl` 
 WHEN filing runs THE engine SHALL add `review:<category>` and `review_weight` to a model-free finding of the same unit and run that corroborates a kept observation, put the category word and no note text in its issue body, and file or comment nothing from a kept observation that no finding corroborates, which stays in the local report.
 
 - GIVEN a kept `prompt_misread` on `plan` and no finding on `plan` WHEN filing runs THEN no issue or comment is made
-- GIVEN a `tool_thrash` observation on a unit whose findings carry `tool_repeat` WHEN filing runs THEN that finding's issue body gains `tool_thrash` and no note text
-- GIVEN a kept `tool_thrash` observation on `a` in an earlier run and a finding `tool_repeat` on `a` in this run, whose reviews kept nothing WHEN filing runs THEN that finding's issue names no review category
+- GIVEN a `tool_thrash` observation on a unit whose findings carry `tool_access` WHEN filing runs THEN that finding's issue body gains `tool_thrash` and no note text
+- GIVEN a kept `tool_thrash` observation on `a` in an earlier run and a finding `tool_access` on `a` in this run, whose reviews kept nothing WHEN filing runs THEN that finding's issue names no review category
 
 ### SRV-B8 Injected text has nothing to act with
 
@@ -201,10 +208,11 @@ WHEN `improve review <selector> [--session <key>…] [--full] [--dry-run] [--jso
 - SRV-AC8 (SRV-B24): A fixture run with a unit that failed its check and escalated and two units that passed at the first attempt gives a plan whose `targets[]` list the failed unit's sessions first, then the others, the session that started later before the one that started earlier inside each group, with no model call
 - SRV-AC9 (SRV-B21, SRV-B25): A fixture review of 18 targets with 12 finished reviews reporting 0.66 USD together and a cap of 3.46 USD skips no target, and a fixture whose next estimate passes the cap skips that target and every later one as `skipped: budget`, so each skipped target ranks below every target reviewed
 - SRV-AC12 (SRV-B29, SRV-B30): Fixture reviewer sessions that end each way of SRV-B29 leave a `review_failed` record with that class, and a fixture plan of 16 targets whose sessions return `usage_limit` true runs 16 reviewer sessions and records `resets_at` as reported
-- SRV-AC15 (SRV-B7): A fixture loop child whose run has the finding `tool_repeat` and one kept `tool_thrash` observation on `a` leaves the finding carrying `review:tool_thrash` and a `review_weight` of 1 and files one issue whose body names `tool_thrash` and no note text; with no kept observation, or one of an earlier run only, the finding carries neither and its issue names no review category; a kept observation on a unit with no finding files no issue and no comment
+- SRV-AC15 (SRV-B7): A fixture loop child whose run has the finding `tool_access` and one kept `tool_thrash` observation on `a` leaves the finding carrying `review:tool_thrash` and a `review_weight` of 1 and files one issue whose body names `tool_thrash` and no note text; with no kept observation, or one of an earlier run only, the finding carries neither and its issue names no review category; a kept observation on a unit with no finding files no issue and no comment
 - SRV-AC16 (SRV-B10): The input of a proposer run for a cluster on `a` holds the kept observations of `a` from the runs its findings name, with their notes datamarked as untrusted, and holds no observation of another unit and none the citation check rejected
 - SRV-AC19 (SRV-B33): A fixture whose cap from the run share is under the estimate for its first target sets `cap_usd` at that estimate and starts that target's review, and the same fixture with a cap above that estimate sets `cap_usd` at that cap and selects the sessions SRV-B25 selects under it
 - SRV-AC20 (SRV-B33): A stable fixture whose day leaves less under SIL's daily cap than the estimate for its first target sets `cap_usd` at what the day leaves and starts no review
+- SRV-AC50 (SRV-B17): A prompt that fits is held whole; one over the cap gives a view within it, marked, with `intent_cut` on `review_done`; a view that fits records none
 
 ## Open questions
 

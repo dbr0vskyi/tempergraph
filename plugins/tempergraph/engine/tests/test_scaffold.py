@@ -71,7 +71,7 @@ def test_minimal_workflow_scaffolds_and_its_generated_tests_pass(pkg: Path, tmp_
         assert (pkg / rel).is_file(), rel
     assert json.loads((pkg / "outcome.json").read_text())["revisions"][0]["origin"] == "authored"
     assert json.loads((pkg / ".claude-plugin/plugin.json").read_text())["name"] == "release-notes-tgraph"
-    assert json.loads((pkg / "tempergraph.json").read_text())["name"] == "release-notes"  # ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`
+    assert json.loads((pkg / "tempergraph.json").read_text())["name"] == "release-notes"  # PKG-AC8, ADR `a-workflow-plugin-name-is-the-workflow-name-plus-tgraph`
     lp = load_package(pkg)
     draft = lp.spec.units["draft"]
     assert draft.gate.check is not None
@@ -85,6 +85,40 @@ def test_minimal_workflow_scaffolds_and_its_generated_tests_pass(pkg: Path, tmp_
         work = tmp_path / f"t-{name}"
         work.mkdir()
         assert selftest.run(name, pkg, work) == [], name
+
+
+def test_scaffold_writes_the_first_change_notes_and_verify_passes(pkg: Path, tmp_path: Path) -> None:  # SCF-AC11, SCF-B26
+    from tempergraph.audit import AuditContext, audit
+    from tempergraph.executors.capabilities import DECLARED
+    from tempergraph.model.validate import validate
+    from tempergraph.package.changelog import entry_problems
+
+    doc = json.loads((pkg / "changes" / "0.1.0.json").read_text())
+    assert doc["version"] == "0.1.0" and "draft" not in doc and len(doc["entries"]) == 1
+    assert entry_problems(doc["entries"][0]) == [] and doc["entries"][0]["breaking"] is False
+    lp = load_package(pkg)
+    assert "changes-version" not in {f.code for f in validate(lp.spec, {"claude": DECLARED["claude"]})}
+    ctx = AuditContext(target=tmp_path, caps={"claude": DECLARED["claude"]}, probe=lambda n: "2.1.329",
+                       which=lambda p: f"/usr/bin/{p}", plugin_cache=tmp_path / "no-cache")
+    found = audit(lp.spec, {"definition"}, ctx, manifest=lp.manifests.engine)
+    assert "change-notes-incomplete" not in {f.rule for f in found.findings}
+    code, verify, _ = _verify(pkg, tmp_path)
+    assert code == 0, json.dumps([r for r in verify["rungs"] if r["state"] != "passed"], indent=1)
+    assert [_states(verify)[n] for n in ("load", "compare", "literals", "generated_tests", "coverage", "audit",
+                                         "register")] == ["passed"] * 7
+
+
+def test_update_gives_an_older_package_its_first_change_notes(pkg: Path, tmp_path: Path) -> None:  # SCF-AC11, SCF-B26
+    import shutil
+
+    plugin = pkg / ".claude-plugin" / "plugin.json"
+    plugin.write_text(plugin.read_text().replace('"0.1.0"', '"0.4.0"'))
+    shutil.rmtree(pkg / "changes")
+    rep = scaffold(read_session(session(tmp_path / "again")), pkg, update=True)
+    assert "changes/0.1.0.json" in rep.written
+    assert [p.name for p in (pkg / "changes").iterdir()] == ["0.1.0.json"]
+    assert json.loads((pkg / "changes" / "0.1.0.json").read_text())["version"] == "0.1.0"
+    assert json.loads(plugin.read_text())["version"] == "0.4.0"  # the person's edit stays
 
 
 def test_generated_test_file_runs_under_pytest(pkg: Path) -> None:
@@ -164,7 +198,8 @@ def test_update_never_changes_an_edited_file(pkg: Path, tmp_path: Path) -> None:
     rng = random.Random(20261120)
     candidates = sorted(p.relative_to(pkg).as_posix() for p in pkg.rglob("*") if p.is_file()
                         and not p.relative_to(pkg).as_posix().startswith(("docs/specs/", "diagram/", "outcome.json",
-                                                                          "authoring.json", "blueprint.json")))
+                                                                          "authoring.json", "blueprint.json",
+                                                                          "tempergraph.json")))  # JSON the update reads
     for round_ in range(5):
         edited = rng.sample(candidates, 3)
         before = {}
@@ -205,6 +240,36 @@ def test_selftest_reports_drift(pkg: Path, tmp_path: Path) -> None:
     assert "regenerate" in selftest.run("diagram_current", pkg, tmp_path)[0]
     (pkg / "docs" / "specs" / "draft.spec.md").unlink()
     assert selftest.run("docs", pkg, tmp_path)
+
+
+def _snapshot(root: Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def _break_diagram(pkg: Path, how: str) -> None:
+    if how == "stale":
+        (pkg / "diagram" / "model.json").write_text(json.dumps({"digest": "stale"}))
+    elif how == "no-model":
+        (pkg / "diagram" / "model.json").unlink()
+    else:
+        (pkg / "diagram" / "workflow.md").unlink()
+
+
+@pytest.mark.parametrize("how", ["stale", "no-model", "no-workflow-md"])
+def test_diagram_current_fails_read_only(pkg: Path, tmp_path: Path, how: str) -> None:
+    """LIF-AC15: the check fails on a stale or missing diagram and writes no file; its finding names the remedy."""
+    _break_diagram(pkg, how)
+    before = _snapshot(pkg)
+    problems = selftest.run("diagram_current", pkg, tmp_path)
+    assert _snapshot(pkg) == before
+    assert len(problems) == 1
+    text = problems[0]
+    assert f"tempergraph author verify {pkg}" in text
+    assert "regeneration" in text and "regenerate" in text
+    if how == "stale":
+        assert "does not match the spec" in text
+    for word in ("upgrade-check", "scaffold --update"):
+        assert word not in text
 
 
 def _verify(pkg: Path, tmp_path: Path, *extra: str) -> tuple[int, dict[str, Any], Registry]:

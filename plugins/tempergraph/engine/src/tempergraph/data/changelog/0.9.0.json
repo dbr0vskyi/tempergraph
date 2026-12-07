@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.9.0",
+  "entries": [
+    {
+      "id": "E0.9.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`tempergraph help --json` prints the whole command tree as one JSON document",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "a new option of `help`; no other verb, option or output changes"},
+      "proof": ["CLI-AC23"],
+      "note": "`tempergraph help --json` prints every verb, sub-verb, argument and option with its help text, choices and default, grouped as `tempergraph --help` groups them, so a script, an agent or a documentation site can read the CLI without parsing help text (CLI-B32). The project site's CLI reference is generated from it."
+    }
+  ]
+}

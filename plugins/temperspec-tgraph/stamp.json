@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "engine_version": "0.2.0",
+  "engine_version": "0.11.1",
   "workflow_api": 1,
-  "workflow_version": "0.1.0+a505f7893f92",
-  "docs_digest": "60ee1d44b5441a6e6dca8990c80d5caa6e9b6e269ac3c475ac771cbbeb9bb0d3",
-  "shape_digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d",
+  "workflow_version": "0.8.0+aee37efbc091",
+  "docs_digest": "53d7497e9a9a8a7664d60e18ad8d7c6e1033b2ca81fa2c892cbe9ab5a4648498",
+  "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
   "entries_applied": [
     {
       "id": "E0.2.0-1",
@@ -41,6 +41,62 @@
     {
       "id": "E0.2.0-9",
       "by": "none"
+    },
+    {
+      "id": "E0.3.0-1",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-2",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-3",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-4",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-5",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-6",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-7",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-8",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-9",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-10",
+      "by": "none"
+    },
+    {
+      "id": "E0.3.0-11",
+      "by": "none"
+    },
+    {
+      "id": "E0.5.0-1",
+      "by": "none"
+    },
+    {
+      "id": "E0.6.0-1",
+      "by": "none"
+    },
+    {
+      "id": "E0.6.0-2",
+      "by": "none"
     }
   ],
   "tool_set": {
@@ -65,6 +121,8 @@
     "outcome-uncovered|outcome|ts-spec-sync|outcome.json",
     "outcome-unverified-blocker|code|ts-code-aligned|outcome.json",
     "outcome-unverified-blocker|code|ts-code-change|outcome.json",
+    "outcome-unverified-blocker|code|ts-code-entry|outcome.json",
+    "outcome-unverified-blocker|code|ts-code-realpath|outcome.json",
     "outcome-unverified-blocker|code|ts-code-related|outcome.json",
     "outcome-unverified-blocker|code|ts-code-tests|outcome.json",
     "outcome-unverified-blocker|discovery_short|ts-dsh-answers|outcome.json",
@@ -87,6 +145,7 @@
     "outcome-unverified-blocker|triage|ts-tri-gaps|outcome.json",
     "oversized-step|code||workflow/temperspec/__init__.py",
     "oversized-step|discovery||workflow/temperspec/__init__.py",
+    "oversized-step|triage||workflow/temperspec/__init__.py",
     "readiness:needs-work|code||",
     "readiness:needs-work|discovery||",
     "readiness:needs-work|outcome||",
@@ -100,10 +159,10 @@
     "validate:template-key-not-on-every-path|code||",
     "validate:template-key-not-on-every-path|discovery||"
   ],
-  "outcome_revision": 31,
+  "outcome_revision": 39,
   "baseline": {
     "error": 0,
-    "warning": 38
+    "warning": 54
   },
-  "stamped_at": "2026-11-27T11:59:14.723Z"
+  "stamped_at": "2026-12-07T12:57:31.929Z"
 }

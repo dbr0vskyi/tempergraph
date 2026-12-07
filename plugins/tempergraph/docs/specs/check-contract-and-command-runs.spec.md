@@ -25,11 +25,15 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 - `workspace-and-concurrency.spec.md`: the state root outside git (WSP-B15)
 - `worktree-mode.spec.md`: base (WTR-B21); records (WTR-B24)
 
+## Does not own
+
+- A command killed at its limit, from its row to its run alone: `killed-commands.spec.md`
+
 ## Behaviours
 
 ### CHK-B10 The context a check receives
 
-WHEN a gate's check, the callable `check(ctx: CheckContext) -> CheckResult` named by `GateSpec.check`, is called THE engine SHALL give it `unit`, `item` (for a mapped item, [MAP](map-unit.spec.md)), `visit` and `attempt`; `preview` (true under `self-check`, a check needing no branch on it); `workdir` (the attempt's workspace, OVR-B12); `main_checkout` (read-only, for a resolver's decisions such as which interpreter to use); `request` (`{task_id, inputs}`, [CON-B9](contracts.spec.md)); `artifacts` (every artifact the unit's path produced, by key, item-keyed for map items); `values` ([VAL](step-values-and-template-keys.spec.md)); `facts` (earlier checks' facts on this path, by unit and key); `git` (`GitFacts` from the engine's git reader before the check starts, or `None` outside git: `branch`, `base`, `head`, `base_head`, `clean` meaning no tracked change and no untracked file outside the state root, `pushed` meaning the head commit is on a remote-tracking ref, `changed_paths` since the base at most 500 with a count beyond, `commits_since_base` ids and scrubbed subjects at most 100); `changed_paths` (git's, or outside git the manifest's, [WSP-B15](workspace-and-concurrency.spec.md)); `session` (the attempt's session record, or `None`, CHK-B24, CHK-B25); `settings` (the workflow's resolved settings, read-only); `criteria` (the gate's `{id, mechanical}` list); `deadline_s` (seconds left of `GateSpec.check_timeout_s`); `read_text(path, max_bytes=1_000_000)`, refusing a path outside `workdir`; `resolve(text)`; and `run(cmd, timeout_s=None, reuse=False, min_start_s=0, at_base=False)`, `CheckResult` and `CheckFinding` being shared types ([SSN-B8](session-contract.spec.md)).
+WHEN a gate's check, the callable `check(ctx: CheckContext) -> CheckResult` named by `GateSpec.check`, is called THE engine SHALL give it `unit`, `item` (for a mapped item, [MAP](map-unit.spec.md)), `visit` and `attempt`; `preview` (true under `self-check`, a check needing no branch on it); `workdir` (the attempt's workspace, OVR-B12); `main_checkout` (read-only, for a resolver's decisions such as which interpreter to use); `request` (`{task_id, inputs}`, [CON-B9](contracts.spec.md)); `artifacts` (every artifact the unit's path produced, by key, item-keyed for map items); `values` ([VAL](step-values-and-template-keys.spec.md)); `facts` (earlier checks' facts on this path, by unit and key); `git` (`GitFacts` from the engine's git reader before the check starts, or `None` outside git: `branch`, `base`, `head`, `base_head`, `own_base`, `clean` meaning no tracked change and no untracked file outside the state root, `pushed` meaning the head commit is on a remote-tracking ref, `changed_paths` from `own_base` at most 500 with a count beyond, `commits_since_base` ids and scrubbed subjects at most 100); `changed_paths` (git's, or outside git the manifest's, [WSP-B15, WSP-B24](workspace-and-concurrency.spec.md)); `session` (the attempt's session record, or `None`, CHK-B24, CHK-B25); `settings` (the workflow's resolved settings, read-only); `criteria` (the gate's `{id, mechanical}` list); `deadline_s` (seconds left of the gate's check limit); `read_text(path, max_bytes=1_000_000)`, refusing a path outside `workdir`; `resolve(text)`; and `run(cmd, timeout_s=None, reuse=False, min_start_s=0, at_base=False, python_path=())`, `CheckResult` and `CheckFinding` being shared types ([SSN-B8](session-contract.spec.md)).
 
 - GIVEN `read_text` on a path outside the workspace WHEN called THEN it is refused and the check sees an error value
 
@@ -38,12 +42,7 @@ WHEN a gate's check, the callable `check(ctx: CheckContext) -> CheckResult` name
 WHEN a gate's check runs after an attempt whose step session reported the capability of at least one tool call and whose activity journal kept every tool line THE engine SHALL give the check `session`, the calls the session made since it last started (an infra try starts it again, [BUD-B1](budgets-and-failures.spec.md); a session woken after it ended its turn keeps its session id and continues) in call order, each with `name`, `capability` (`read`, `search`, `list`, `edit`, `write`, `shell` or another capability of [EVT-B21](run-events.spec.md), null for an unknown tool), `target` (the call's input summary of EVT-B21: the path relative to the workspace for `read`, `list`, `edit` and `write`, `<outside workspace>` for a path outside it, the pattern for `search`; null for a call that names none and for every call under `observe.tool_inputs = off`, [EVT-B6](run-events.spec.md)) and `ok` (true when the call finished without an error), as a copy that no run-log record, ledger row, stats row, export or filed text carries ([decision](../adr/a-check-is-given-the-tool-calls-of-the-attempts-session.adr.md)).
 
 - GIVEN a session that opened `docs/a.md`, searched for `plan`, edited `src/b.py` and wrote `tests/c.py` WHEN its check runs THEN `session` lists the four calls in that order with the capabilities `read`, `search`, `edit` and `write` and the targets `docs/a.md`, `plan`, `src/b.py` and `tests/c.py`
-- GIVEN a call that ended with an error WHEN its check runs THEN that call reads `ok` false
-- GIVEN attempt 1 that opened `docs/a.md` and a retry attempt of the same visit that opened `docs/b.md` WHEN the check runs after the retry THEN `session` lists the one call on `docs/b.md`
-- GIVEN a session that ended with `broken_pipe` after one call and started again WHEN the check runs THEN `session` lists the calls since the second start only
 - GIVEN a session that made one call, ended its turn while a background command ran, was woken with the same session id and made a second call WHEN the check runs THEN `session` lists both calls
-- GIVEN `observe.tool_inputs = off` WHEN the check runs THEN every call has its `capability` and a null `target`
-- GIVEN a read of a file outside the workspace WHEN the check runs THEN its `target` is `<outside workspace>`
 
 ### CHK-B25 No session record
 
@@ -68,10 +67,10 @@ WHEN `run` starts a resolved command through the engine's check launch site ([SE
 
 ### CHK-B13 Reuse of command runs
 
-WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true`, the key a digest of argv, working folder, resolved program path and the content of the tree, and SHALL never store a run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`; the content of the tree is every file git tracks and every untracked file git does not ignore (every file, outside a git repository), outside the state root, each by path, bytes and executable bit, so that no commit, index or status listing is part of the key ([decision](../adr/a-stored-command-run-is-keyed-on-the-trees-content.adr.md)).
+WHEN `run` is called with `reuse=True` THE engine SHALL return an earlier run in this thread with the same key, marked `reused: true`, the key a digest of argv, working folder, `python_path`, resolved program path and the content of the tree, and SHALL store for reuse no run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`; the content of the tree is every file git tracks and every untracked file git does not ignore (every file, outside a git repository), outside the state root, each by path, bytes and executable bit ([decision](../adr/a-stored-command-run-is-keyed-on-the-trees-content.adr.md)).
 
 - GIVEN an earlier run that exited 0 or 1 WHEN the key matches THEN it is reused
-- GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes`, or was killed at the limit WHEN the key matches THEN it was not stored and runs again
+- GIVEN an earlier run that exited 4 listed in `no_reuse_exit_codes` WHEN the key matches THEN it is never returned as reused and runs again
 - GIVEN an earlier run made while files were not yet committed WHEN those files are committed with no other change and the same command runs with `reuse=True` THEN the earlier run is reused
 - GIVEN an earlier run WHEN a tracked file changes, or an untracked file that git does not ignore is added or removed, and the same command runs with `reuse=True` THEN it runs again
 
@@ -92,7 +91,7 @@ WHEN `run` is called with `at_base=True` and the run has no base commit, or the 
 
 ### CHK-B20 Reuse of a run at the base
 
-WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base from the same visit of the same unit with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, the base commit, the unit and the visit and never of the workspace's head, status or files, and SHALL never store a run with `finished: false` or an exit code in the prefix's `no_reuse_exit_codes`.
+WHEN `run` is called with `at_base=True` and `reuse=True` THE engine SHALL return an earlier run at the base from the same visit of the same unit with the same key, marked `reused: true` and making no checkout, the key a digest of argv, resolved program path, `python_path`, the base commit, the unit and the visit and never of the workspace's head, status or files, and SHALL store what CHK-B13 stores.
 
 - GIVEN a run at the base in attempt 1 of a visit WHEN attempt 2 of the same visit asks for the same command at the base after a file of the workspace changed THEN no process starts and the run is `reused: true`
 - GIVEN the same command asked for at the base in the next visit of the unit WHEN the check runs THEN it starts again
@@ -128,9 +127,16 @@ WHEN a check raises THE engine SHALL record a check FAIL with the exception type
 
 ### CHK-B16 The check worker and its limit
 
-WHEN a check runs THE engine SHALL run it in a child engine process, the check worker, that receives the context as a document on standard input like the library executors' workers ([ADR `in-process-executors-run-in-a-worker-process`](../adr/in-process-executors-run-in-a-worker-process.adr.md)), carrying the engine's import path and the map of workflow packages' private import names to their folders ([PKG](workflow-package.spec.md)) so it imports the check by its reference alone; bound the whole check by `GateSpec.check_timeout_s` (default 1800 s); and end the worker and its process tree at the limit plus 30 s.
+WHEN a check runs THE engine SHALL run it in a child engine process, the check worker, that receives the context as a document on standard input like the library executors' workers ([ADR `in-process-executors-run-in-a-worker-process`](../adr/in-process-executors-run-in-a-worker-process.adr.md)), carrying the engine's import path and the map of workflow packages' private import names to their folders ([PKG](workflow-package.spec.md)) so it imports the check by its reference alone; bound the whole check by the gate's check limit; and end the worker and its process tree at the limit plus 30 s.
 
 - GIVEN a check whose code hangs WHEN the limit plus 30 s passes THEN the worker and its tree are ended
+
+### CHK-B26 The check record names the criteria that failed
+
+WHEN the engine writes the record of a check THE engine SHALL put in it `failed`: the criterion ids of the findings with status `fail`, each once, in the order the check returned them, at most 20, an empty list when none of those findings names an id, and no message, place or fix.
+
+- GIVEN failing findings of the criteria `b`, `a` and `b` again, a failing finding with no criterion and a passing finding of `c` WHEN the record is written THEN `failed` is `b`, `a`
+- GIVEN failing findings of 25 criteria WHEN the record is written THEN `failed` holds the first 20
 
 ### CHK-B1 Mechanical failure costs no judge
 
@@ -218,6 +224,7 @@ WHEN a gate's check runs on the same workspace in workflows whose steps use diff
 - CHK-AC17 (CHK-B25): A check that reads `session` sees `None` after a stand-in session that reported tool names only, after a session that made no tool call, after a session whose journal dropped a tool line, and as a preview
 - CHK-AC18 (CHK-B9): The same check, one that reads neither `session` nor `visit_session`, run on one workspace after steps of two executors gets the same context other than those two, the same runs and the same result
 - CHK-AC19 (CHK-B24): The check run after a session that reported a second start with the session id of its first sees the calls made before and after that second start, in call order; with a different session id on the second start it sees only the calls since it
+- CHK-AC20 (CHK-B26): A fixture check that returns failing findings of the criteria `b`, `a` and `b`, one failing finding with no criterion and a passing finding of `c` leaves a record whose `failed` is `b`, `a`; failing findings of 25 criteria leave the first 20; a FAIL with no criterion id leaves an empty list; and no record holds the message, place or fix of a finding
 
 ## Open questions
 

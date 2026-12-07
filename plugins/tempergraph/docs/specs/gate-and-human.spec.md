@@ -9,16 +9,27 @@ The gate only routes. The human node is the single place a run pauses, and only 
 - `ask-unit.spec.md`: answering (ASK-B8)
 - `budgets-and-failures.spec.md`: a usage limit spends no counter (BUD-B17)
 - `caller-provenance.spec.md`: the caller block (PRV-B16); where the block is written (PRV-B17)
+- `check-contract-and-command-runs.spec.md`: the check record's failing criteria (CHK-B26); the session's call record (CHK-B24)
 - `council-unit.spec.md`: no decision (CNL-B13)
+- `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24)
 - `durability-and-resume.spec.md`: durability and resume
 - `effort-ladder-and-model-escalation.spec.md`: escalation conditions (LAD-B12)
 - `flow-extensions.spec.md`: deadlines (FLX-B8); operator breakpoints (FLX-B10)
-- `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9)
+- `independence-guard.spec.md`: what the guard discards (GRD-B2, GRD-B3, GRD-B4)
+- `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9); an unresolved gap (JDG-B13)
 - `map-unit.spec.md`: what is refused (MAP-B11)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15); rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18)
 - `run-outcome.spec.md`: verifier classes (OUT-B10); one class per criterion (OUT-B12)
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); tool grants (RST-B28); escalation for tool access (RST-B29); grants are tracked (RST-B30)
+- `security.spec.md`: scrubbing (SEC-B8)
 - `supervision-metrics.spec.md`: touches (SUP-B9); supervision record of a run (SUP-B10)
+- `tool-surface-audit.spec.md`: an undeclared tool (TSA-B7)
+
+## Does not own
+
+- The fields of the `pause` record in the run log: `run-events.spec.md`
+- The facts of a pause for a command killed at its limit, and what `retry` does there: `killed-commands.spec.md`
+- The pause for a command whose wait for the machine's turn was spent, and what `retry` does there: `command-turns.spec.md`
 
 ## Behaviours
 
@@ -36,7 +47,7 @@ WHEN the human node interrupts THE engine SHALL print the payload (`kind`, `unit
 
 ### HUM-B7 What pauses as an escalation
 
-WHEN a gate meets an unresolved gap (a blocker UNVERIFIABLE, the gap flag, an unparsed or discarded judgement), a workflow escalation rule, a check FAIL marked environmental, a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets, a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
+WHEN a gate meets an unresolved gap ([JDG-B13](judge-and-verdict.spec.md)), a workflow escalation rule, a check FAIL marked environmental, a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets, a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
 
 - GIVEN an attempt that was refused the `shell` tool WHEN its gate decides THEN the run pauses with kind `escalation` and the payload lists the refused names and the `--grant` or `--allow-command` that fixes each ([RST-B28, RST-B29, RST-B30](run-settings-and-overrides.spec.md))
 - GIVEN a check FAIL marked environmental WHEN the gate decides THEN no retry runs and the run pauses with kind `escalation`
@@ -151,6 +162,66 @@ WHEN a workflow is validated THE engine SHALL refuse `on_fail: back` on a gate t
 - GIVEN `on_fail: back` on a map's gate WHEN the workflow validates THEN it is refused with its own finding code
 - GIVEN `on_fail: back` on a gate with no judge and no back target, or two back targets, WHEN the workflow validates THEN it is refused with its own finding code, and with one back target that is an earlier unit it validates
 
+### HUM-B19 The intervention row holds what the decision answered
+
+WHEN a resume that carries a decision at a pause is accepted THE engine SHALL put on its ledger row the pause's `item` (`none` for no item) and `answered`: `check`, `failed` ([CHK-B26](check-contract-and-command-runs.spec.md)) and `environmental` of the last check record, and `blockers`, `gap`, `guard` and `claim` of the last judgement record, of the unit and item in the visit that paused, each `not recorded` when the log holds none and `claim` `none` for no claim.
+
+- GIVEN a map paused at its item `i2` whose last check result for that item was a FAIL naming the criteria `c1` and `c2`, answered `proceed`, WHEN the row is written THEN it holds `item` `i2`, `check` `FAIL`, `failed` `c1` and `c2` and `environmental` false
+- GIVEN a unit with no items whose last judgement named the blocker `c3`, raised the gap flag and claimed the unit `a`, and whose visit holds no check record, answered `back:a`, WHEN the row is written THEN it holds `item` `none`, `blockers` `c3`, `gap` true, `claim` `a` and `check` `not recorded`
+- GIVEN a check finding whose message holds a canary word WHEN the row of the decision is written THEN the row holds the canary in no field
+
+### HUM-B20 The resume command of a pause names the reason option
+
+WHEN the engine prints the resume command of a pause at which a decision is allowed THE engine SHALL name in it the option `--reason` and the six operator reasons of [CLI-B24](decision-reasons.spec.md).
+
+- GIVEN an escalation WHEN the process exits 3 THEN the payload's resume command names `--reason`, `engine_defect`, `judge_error`, `environment`, `plan`, `request` and `other`
+- GIVEN a pause for a usage limit, whose resume command carries no `--decision`, WHEN the process exits 3 THEN its resume command names no `--reason`
+
+### HUM-B21 An environmental escalation lists the failing findings
+
+WHEN a gate meets a check FAIL marked environmental THE gate SHALL list in the pause's `blockers` each finding of the check with status `fail`, in the order the check returned them, as an entry of `criterion` (`check` when the finding names none), `place`, `problem` (the finding's message) and `fix`, and one entry of criterion `check` and problem `check FAIL` when no finding has that status.
+
+- GIVEN a check marked environmental that returns a failing finding of the criterion `a`, a passing finding and a failing finding that names no criterion WHEN the gate decides THEN the run pauses with kind `escalation` and reason `environmental`, no retry is spent, and `blockers` holds two entries, the first for `a` and the second for `check`, each with its place, problem and fix
+- GIVEN the same check on the gate of a script unit WHEN the gate decides THEN the pause lists the same two entries
+
+### HUM-B22 A pause shows at most 20 blockers, each bounded
+
+WHEN a gate pauses a run THE gate SHALL put in the payload's `blockers` at most the first 20 blockers, each text field scrubbed ([SEC-B8](security.spec.md)), its lines kept, and cut to 1000 characters with a final `…` when longer, and in `blockers_left_out` the number of blockers it left out, 0 when none.
+
+- GIVEN a check marked environmental that returns 25 failing findings WHEN the gate decides THEN `blockers` holds the first 20 in the check's order and `blockers_left_out` is 5
+- GIVEN the same check with 20 failing findings WHEN the gate decides THEN `blockers` holds all 20 and `blockers_left_out` is 0
+- GIVEN a judge that grades a blocker criterion UNVERIFIABLE with 1500 characters of evidence that hold a token matching an API key pattern WHEN the gate pauses THEN the blocker's `problem` is 1000 characters long, ends in `…` and holds no part of the token
+
+### HUM-B23 A pause on a discarded judgement names what broke the guard
+
+WHEN a gate pauses with a reason that begins `guard:` because the guard discarded a judgement ([GRD-B2, GRD-B3, GRD-B4](independence-guard.spec.md)) THE gate SHALL give the payload `guard`: `reason` (`outside_call`, `same_session` or `workspace_changed`) and, for `outside_call`, `tool` (the tool's name, null for a call with no name), `subagent` (true when a subagent made the call) and, for a shell call, `prefix` as HUM-B25 gives it.
+
+- GIVEN a judge that called a tool outside its view set WHEN the gate pauses THEN the reason begins `guard:` and `guard` holds `reason` `outside_call`, the tool's name and `subagent` false
+- GIVEN a judge that ran a shell command that no declared command prefix starts WHEN the gate pauses THEN `guard` holds `prefix` `undeclared`
+- GIVEN a judge session that reused the step's session id WHEN the gate pauses THEN `guard` holds `reason` `same_session` and no `tool`, `subagent` or `prefix`
+
+### HUM-B24 A refused name is classed from the session's call record
+
+WHEN the gate lists a refused name that is not an `undeclared_tool` (TSA-B7: a tool whose capability the step does not declare, a shell or skill call excepted) THE gate SHALL give its `tool_access` entry the `class` of the first call of that name in the session's call record (CHK-B24) that did not succeed: `outside_workspace` or `inside_workspace` for a path outside or inside the workspace, `command` for a shell call, `unclassified` for any other call or when the record holds none.
+
+- GIVEN a read refused on a path outside the workspace, whose failed call the session's record holds WHEN the gate pauses THEN the entry's `class` is `outside_workspace`
+- GIVEN a read refused on a path inside the workspace, whose failed call the record holds WHEN the gate pauses THEN the entry's `class` is `inside_workspace`
+- GIVEN a refused name of which the record holds no failed call WHEN the gate pauses THEN the entry's `class` is `unclassified`
+
+### HUM-B25 An entry holds the path class or the matched prefix
+
+WHEN the gate classes a refused name from a call that has a path or is a shell call THE gate SHALL give its entry `path_class` (`outside` or `inside`) for the path, or `prefix` for the shell call: the longest declared command prefix that starts the call's command line as whole words, or `undeclared` when none does.
+
+- GIVEN a read refused on a path outside the workspace WHEN the gate pauses THEN the entry's `path_class` is `outside`
+- GIVEN a refused shell call whose command line starts with `make test` and a step that declares the prefixes `make` and `make test` WHEN the gate pauses THEN the entry's `prefix` is `make test`
+- GIVEN a refused shell call whose command line starts with no declared prefix WHEN the gate pauses THEN the entry's `prefix` is `undeclared`
+
+### HUM-B26 No path or command text of a refused call is written
+
+WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it, in the payload and in the `pause` record, no path and no command text beyond a declared command prefix.
+
+- GIVEN a refused read of a file outside the workspace and a refused shell call with arguments WHEN the payload and the `pause` record are written THEN neither holds the path, the arguments or any word of the command line that no declared prefix holds
+
 ## Acceptance criteria
 
 - HUM-AC1 (HUM-B1): A source test asserts the interrupt is the first statement of the human node
@@ -166,3 +237,9 @@ WHEN a workflow is validated THE engine SHALL refuse `on_fail: back` on a gate t
 - HUM-AC11 (HUM-B15, HUM-B16): An engine fixture with a script unit whose check fails once with two findings sends the run back to the declared target with the two findings, numbered, as the reason of its visit, and does not retry the script unit; a check marked environmental pauses with kind `escalation` and sends nothing back; a check that fails with no finding retries
 - HUM-AC12 (HUM-B17): The same fixture with a check that fails on both passes pauses with kind `budget` showing the findings of the second failure under `ask` and stops with exit 5 under `stop`, and a check that passes after the trip back leaves the run unpaused
 - HUM-AC13 (HUM-B18): Each refusal of HUM-B18 has a fixture that fails validation with its own finding code, and a gate with no judge and one earlier back target validates
+- HUM-AC14 (HUM-B19): A fixture run paused at a map's item whose last check result is a FAIL of two criteria and answered `proceed` leaves a ledger row with that `item`, `check` `FAIL`, the two `failed` ids and `environmental`; a fixture pause whose last judgement holds blockers, the gap flag and a claim leaves `blockers`, `gap`, `guard` and `claim`; a visit with no check record leaves `not recorded` for the check facts and a judgement with no claim leaves `claim` `none`; and a canary in a check finding's message is in no field of the row
+- HUM-AC15 (HUM-B20): A fixture escalation prints a payload whose resume command names `--reason` and the six words, and a fixture pause for a usage limit prints one that names no `--reason`
+- HUM-AC16 (HUM-B21): A fixture check marked environmental that returns a failing finding of a named criterion, a passing finding and a failing finding with no criterion pauses the gate of a step and the gate of a script unit with kind `escalation` and reason `environmental`, spends no retry and lists in `blockers` two entries in the check's order, the second with the criterion `check`, each with its place, problem and fix
+- HUM-AC17 (HUM-B22): A fixture check that returns 25 failing findings leaves a payload whose `blockers` holds the first 20 and whose `blockers_left_out` is 5, one that returns 20 leaves `blockers_left_out` 0, and a fixture judge whose UNVERIFIABLE blocker has 1500 characters of evidence with a planted API key pattern leaves a `problem` of 1000 characters that ends in `…` and holds no part of the key
+- HUM-AC18 (HUM-B23): A fixture judge that calls a tool outside its view set leaves a payload whose reason begins `guard:` and whose `guard` holds `outside_call`, the tool's name and `subagent` false; one that runs a shell command no declared prefix starts has `prefix` `undeclared`; and one whose session id equals the step's has `same_session` and no tool
+- HUM-AC19 (HUM-B24, HUM-B25, HUM-B26): A fixture session with one read refused outside the workspace leaves a payload entry of class `outside_workspace` and `path_class` `outside`, one refused inside it `inside_workspace` and `inside`, a refused shell call `command` with the longest declared prefix its command line starts with or `undeclared`, and a refused name of which the session's record holds no failed call `unclassified`; neither the payload nor the `pause` record holds a path or a command text beyond the prefix

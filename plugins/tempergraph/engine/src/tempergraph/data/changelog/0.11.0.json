@@ -1,0 +1,561 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.0",
+  "entries": [
+    {
+      "id": "E0.11.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "run --detach and resume --detach",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new option of two verbs; a call without it behaves as before, and no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "DTR-AC1",
+        "DTR-AC2",
+        "DTR-AC3",
+        "DTR-AC4",
+        "DTR-AC5",
+        "DTR-AC6",
+        "DTR-AC7",
+        "DTR-AC8",
+        "SEC-AC10"
+      ],
+      "note": "`run … --detach` and `resume … --detach` start the run in a process of its own session and return with exit 0 once that process has written the `run_started` record; the run goes on after the command, its shell and its session end. The report names the thread, `tempergraph wait <thread>` and the two reads `tempergraph status <thread> --detail` and `tempergraph logs <thread> --kind process`, as lines on standard error or, with `--json`, as one JSON document on standard output (`schema_version`, `thread_id`, `detached`, `wait`, `read`). A call that would be refused with exit 2 without the option is refused by the command itself with the same message, before a ticket is written or a process started. A process that ends before the run has started gives its text and its exit code to the command; one that cannot be started is exit 5 `launch_failed`. The process gets the request, feedback, answers and settings through an owner-only ticket and never on a command line, runs on the command's engine, working directory and environment, and writes the command's caller block; it refuses a ticket whose caller its own environment contradicts (`caller_conflict`). `wait`, `status`, `attention`, `stop` and a second start treat a detached run as any other (DTR-B1 to DTR-B11, SEC-B6)."
+    },
+    {
+      "id": "E0.11.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "logs --kind process",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new kind of the `logs` verb and a new file of the run folder; no existing file or kind changes"
+      },
+      "proof": [
+        "LOS-AC7",
+        "DTR-AC6"
+      ],
+      "note": "What a detached run's process writes to standard output and standard error is kept, scrubbed line by line, in `process.log` of the thread's run folder, each later detached process of the thread adding to it, and `logs <thread> --kind process` prints it: the outcome line and the resume command of a paused, a stopped, a failed and a finished run (DTR-B9, LOS-B21)."
+    },
+    {
+      "id": "E0.11.0-3",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a loop report names what failed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "body text of the loop's issues and comments; fingerprints and cause keys are unchanged, issues and comments already on the code host are not rewritten, and no setting, verb or declaration changes"
+      },
+      "proof": [
+        "LFF-AC1",
+        "LFF-AC8",
+        "FFD-AC21"
+      ],
+      "note": "An issue and a \"seen again\" comment of the improvement loop name, under `## Evidence`, the ids a finding holds as failed, the error classes of an engine error and the sessions of a digest cause with their figures, or `not recorded`; a run-log line shows `failed`, `error`, `item` and each graded criterion with its status; the excerpt keeps the records the cause was made from and says how many it left out. An `engine_error` finding holds `errors` and counts as naming a failing thing. A failed id that is no id is left out of a finding, never squeezed into a word (LFF-B1 to LFF-B11, FFD-B20)."
+    },
+    {
+      "id": "E0.11.0-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "improve reports, the notice at every upstream report and the exit line",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new read-only verb, new members of the loop summary, of the status row and of the exit document, and one new line of exit output; no setting, declaration or stored document of a workflow changes, and a ticket or an outbox entry written by an earlier engine is still read"
+      },
+      "proof": [
+        "SIL-AC66",
+        "SIL-AC67",
+        "SIL-AC68",
+        "SIL-AC69",
+        "SIL-AC70",
+        "SIL-AC71",
+        "SIL-AC72",
+        "SIL-AC73",
+        "SIL-AC74",
+        "SIL-AC75",
+        "SIL-AC76",
+        "SIL-AC77",
+        "LFS-AC15",
+        "LFS-AC16",
+        "LFS-AC17",
+        "ICAP-AC14"
+      ],
+      "note": "`tempergraph improve reports [--json] [--all-roots]` lists each report of the improvement loop once, newest first: sent, waiting or withheld (with the reason), its kind (`new issue`, `comment` or `result comment`), repository, issue number and link, cause, unit, thread and time, and the numbers of each; it reads the new ledger `reports.jsonl`, the outbox and the threads' loop logs, asks no code host and writes nothing. Every exit whose loop sent a report to a repository other than the run's own carries a notice in its `loop_summary` (shown by `attention` and `status --detail`), and `improve outbox send` and `improve trial` print it: what a report holds, where it went, that the code-host account signed in on the machine authors it, the listing verb and how to stop reports. The notice never waits and never changes a send or an exit. The modes `on`, `review` and `off` are not built, so the notice names the switches the engine has: `--dry-run`, `loop_dry_run`, `TEMPERGRAPH_AUTONOMY=record`, `TEMPERGRAPH_LOOP=off` and `loop_autonomy` at `record`. A final exit of `run`, `resume` or `rerun` that files prints one line saying that the loop runs after the exit and may file reports to the named repositories from that account unless turned off (`loop` with `after_exit` in `--json`); with `TEMPERGRAPH_LOOP=inline` it names the reports themselves. The `status` row holds `reports` for the thread's newest exit, and a dry run's `would_file` record of a muted cause holds `muted` (SIL-B55 to SIL-B65, LFS-B15 to LFS-B17, ICAP-B14)."
+    },
+    {
+      "id": "E0.11.0-5",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a step value over its declared size is refused and retried, or kept whole when declared",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a step whose value can be longer than its `max_chars` (500 when none is declared) now fails that attempt's output contract and is retried with the sizes; raise `max_chars` to what the step writes, state the size in the step's prompt, or declare `Value(overflow=\"keep\")` to store the value whole"
+      },
+      "proof": [
+        "VAL-AC1",
+        "VAL-AC6",
+        "VAL-AC7",
+        "VAL-AC8",
+        "VAL-AC9"
+      ],
+      "note": "A value longer than its `max_chars`, counted once trimmed and scrubbed, is no longer stored cut at that size with a `value_clipped` issue that nothing read. By default the engine stores nothing under the key and fails the attempt's built-in output contract with a finding that names the key, the size written and the size allowed; the retry is given it. `Value(overflow=\"keep\")` stores the whole value, still scrubbed and still held to its `pattern`; any other word is a validation error. Each over-size value leaves a `value_overflow` record in the run log (key, `chars`, `max_chars`, `outcome` `failed` or `kept`, no text). The line of a step's prompt that asks for a sized value states the size. A judge is given a stored value whole. A script's result is not held to a size. A thread started on an earlier engine is resumed by that engine and behaves as before (VAL-B5, VAL-B10 to VAL-B13)."
+    },
+    {
+      "id": "E0.11.0-6",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the decision on loop reporting is a decision record; no behaviour changes with it",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a decision record, one pointer line in the record it replaces and one line under Open questions of seven specs; no verb, setting, declaration or stored document changes, and each point of the decision arrives with the request that builds it"
+      },
+      "proof": [],
+      "note": "The decision record `loop-reports-go-upstream-by-default-in-a-published-form-behind-a-gate` states the owner's decisions of 2026-12-02 and 2026-12-03: the improvement loop reports upstream by default from every project and for every caller, agents included, with the modes `on`, `review` and `off`; no daily cap by default; the machine id, the thread id and the kernel string are kept wherever a report is filed; a report may hold one cause sentence behind a deny-scan that fails closed; the check is a gate in the loop's own flow, not a shell hook; the notice is shown at every upstream report and never blocks; a repeat or an environment cause is filed when it can be avoided or fixed and not when it only made a step polish its own work or is local to one machine; and the first line reads \"Written by tempergraph's improvement loop (unconfirmed).\" or \"(confirmed).\". It replaces `one-loop-issue-per-cause-read-from-the-label-list`, whose rules it restates. Nothing of it is built by this entry: the specs of the behaviours that will change (SIL-B11, ISS-B8, ISS-B10, ISS-B11, SEC-B9, FFD-B11, FFD-B15, FFD-B18, FRC-B1, FRC-B19, FRC-B20, ICAP-B1, ICAP-B2, LIT-B1) say under Open questions that they are not built yet, and the engine behaves as before."
+    },
+    {
+      "id": "E0.11.0-7",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "the proposal judge can open what it grades, is asked again once, and a judged proposal records its reading",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new members of a proposal record's `judge` field and a second judge session in one case; a record written by an earlier engine, which holds the verdict alone, is still read and printed, and no setting, declaration or verb changes"
+      },
+      "proof": [
+        "PJG-AC1",
+        "PJG-AC2",
+        "PJG-AC3",
+        "PJG-AC4",
+        "PJG-AC5",
+        "PJG-AC6",
+        "PJG-AC7",
+        "PJG-AC8",
+        "PJG-AC9",
+        "PJG-AC10",
+        "GRD-AC11"
+      ],
+      "note": "The judge of `improve propose` works in the changed package folder and is given one more folder to read, beside the proposal's worktree and removed after the judgement, that holds the whole patch (`patch.diff`) and the measures of the change (`measures.json`); its prompt names the working folder, both files and that the paths of the patch are relative to the package folder, and marks how much of the patch its inline copy leaves out. Its reads stay inside those two folders. When its judgement rests on a place it marked as not opened, it is asked once more and the second answer decides; there is no third session. A judged proposal's `judge` field holds, beside `verdict`, `statuses` (number, id and status of each criterion), `summary` (the judge's one line, scrubbed) and `denied` (the tool of each read or search it was refused, in order); `improve show` and `improve propose --json` print them. A proposal's `spend.sessions` counts the second judge session (PJG-B1 to PJG-B9, GRD-B12)."
+    },
+    {
+      "id": "E0.11.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a repeat that only made a step polish its work is recorded, an avoidable one files, and an environment cause files by its machines",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a reader of the findings document that used `recovered` on a `check_fail` finding reads `repeat_class` and `signals` instead, and one that took `trip_back` or `loop_budget_spent` as class `designed` now finds class `fault`; findings, loop records and history lines written by an earlier engine are still read, a history line with no `repeat_class` counts as before, and no setting, declaration or verb changes"
+      },
+      "proof": [
+        "RPC-AC1",
+        "RPC-AC2",
+        "RPC-AC3",
+        "RPC-AC4",
+        "RPC-AC5",
+        "RPC-AC6",
+        "RPC-AC7",
+        "RPC-AC8",
+        "RPC-AC9",
+        "RPC-AC10",
+        "ENC-AC1",
+        "ENC-AC2",
+        "ENC-AC3",
+        "JDG-AC16",
+        "EVT-AC14",
+        "FFD-AC20",
+        "FFD-AC21",
+        "FRC-AC17",
+        "FRC-AC19",
+        "FRC-AC20"
+      ],
+      "note": "A finding made of repeats (`check_fail`, `judge_blocked`, `trip_back`, `loop_budget_spent`) now holds `repeat_class` (`polish`, `avoidable` or `undecided`) and `signals`, the number of its repeats under each of seven fixed words: `defect_elsewhere`, `paused`, `judge_unread`, `unchanged`, `repeated`, `repaired` and `unrecorded`. A repeat the next attempt answered with a change, with no pause between, is `repaired`; a finding of repaired repeats alone is `polish` and is recorded with that reason, not filed, by count or by attribution. A finding with one repeat of a kind of cause is `avoidable` and files as the other rules allow; one whose records do not decide it is `undecided` and is recorded. The `recovered` field of a `check_fail` finding is gone. A trip back and a spent loop budget are class `fault` and are avoidable (`defect_elsewhere`); both name the ids that failed. To decide a repeat the run log gains two fields: a `judgement` record holds `marks`, the judge's marks of each blocker as ids and booleans (`defect_in`, `no_change`, and `unread` on a grade of PARTIAL or UNVERIFIABLE only), and a `gate` record holds `changed`, whether the attempt's step session changed files. Run logs written before these fields classify their cleared repeats `undecided`, so they are held back, not filed. A cause of the environment (class `infra` on a side other than the host: a failed session's infrastructure cause, a check failure marked environmental, an operator's `proceed` over a failed check with the reason `environment`) is recorded `local` while fewer than `environment.min_machines` (2) machines recorded its fingerprint inside the pattern window, and files with the reason `recurring` once they have; the loop's records hold `machines`. The issue and comment figures show the repeat class and its signals. Not built by this entry: a step's preview that covered the failed ids, an output value that failed its contract, a killed command, a step's time limit and a refused tool are not classed by this rule and file as before."
+    },
+    {
+      "id": "E0.11.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "three faults at the edges of a judgement, a spent loop budget and a proposal judge's folder",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: a proposal record may hold the refusal `judge_not_run` with a `judge_error` field, and a segment that paused for a spent loop budget no longer holds a `retries_spent` finding with no unit; no setting, declaration or verb changes"
+      },
+      "proof": [
+        "PJG-AC11",
+        "FRC-AC20"
+      ],
+      "note": "A judgement whose `defect_in` is not a string (a list, an object, a number) no longer ends the run with an engine error: such a value names no artifact, and the gate retries on its blockers. The exit of a run that paused for a spent loop budget leaves `loop_budget_spent` at the gate's unit and no second finding `retries_spent` with no unit; an exit for a spent retry budget keeps both of its findings. A proposal whose judge folder or files cannot be written is refused `judge_not_run`, with the class of the error in `judge_error` and no `judge` field, where the record stayed `drafted` with no judge before; the command still ends with the error."
+    },
+    {
+      "id": "E0.11.0-10",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the first line of an issue or a comment of the improvement loop reads `Written by tempergraph's improvement loop (unconfirmed).` or `... (confirmed).`",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "text of the loop's new issues and comments; issues and comments already on the code host are not rewritten and are still read as the loop's own; a filter that matches the earlier first line needs the new one; the labels `tempergraph-loop` and `machine-filed`, the hidden lines, and every setting, verb and declaration are unchanged"
+      },
+      "proof": [
+        "LIT-AC1"
+      ],
+      "note": "Every new issue and every comment the loop writes begins with `Written by tempergraph's improvement loop (unconfirmed).`, or `Written by tempergraph's improvement loop (confirmed).` when a person or an agent decided to send it after the loop built it; a comment that starts with the hidden agent marker keeps the marker first and takes the line second. The earlier pair (`Filed by tempergraph's improvement loop, sent with no confirmation.` and `... sent after a confirmation.`) is still read: an issue or a comment that begins with one of them is the loop's own, and a later occurrence of its cause adds a comment to it. An outbox entry queued with an earlier line is sent as it is, or with the confirmed line in its place when it is sent by hand, so a comment sent from such an entry can still begin with the earlier line until those entries are delivered (LIT-B1)."
+    },
+    {
+      "id": "E0.11.0-11",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the gate of a sequential map may list back targets: an item sends the run back on the map's own loop budget",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: a declaration that validated before validates as before; a sequential map whose gate lists `back_targets` was refused with `map-back-target` and is now accepted; a concurrent map's gate with back targets and `on_fail: back` on any map are still refused"
+      },
+      "proof": [
+        "MAP-AC2",
+        "MAP-AC15"
+      ],
+      "note": "A map whose items run one after another may give its gate `back_targets`, a `loop_budget` and `on_budget_spent`, as any gate. When a judge places the defect of an item in the output of a back target, or the item's session ends with the line `UPSTREAM <unit>: <defect>` and the judge confirms it, the run goes back to that unit with the finding as the reason of its visit. The trip is counted on the map unit's loop budget for that target, shared by every item, and spends no retry of the item; the items after it are not started before the trip. When the target has run, the list is read again and every item runs as a new visit, an item's check deciding whether one that needs no change passes (MAP-B3, MAP-B17). A further such finding once the budget is spent follows `on_budget_spent`: under `ask` the run pauses at the item with kind `budget` and `back:<unit>` among its decisions. The validation finding `map-back-target` is now raised for a concurrent map only (MAP-B11); `back-on-map` is unchanged. The decision record `a-sequential-map-may-send-the-run-back-from-an-item` holds the reasons and what is given up: every earlier item starts its sessions again after a trip."
+    },
+    {
+      "id": "E0.11.0-12",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "runs on one machine take turns for the commands their records show as long",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new setting `command_turn_wait_s`, a new pause reason `machine_busy` and a new record kind `turn_wait`; nothing to act on, and a run with the machine to itself behaves as before"
+      },
+      "proof": [
+        "TRN-AC1",
+        "TRN-AC2",
+        "TRN-AC3",
+        "TRN-AC4",
+        "TRN-AC5",
+        "TRN-AC6",
+        "TRN-AC7",
+        "TRN-AC8",
+        "TRN-AC9",
+        "TRN-AC10",
+        "TRN-AC11",
+        "TRN-AC12",
+        "LTG-AC8",
+        "DUR-AC21",
+        "STD-AC16"
+      ],
+      "note": "A command that its thread's records show as long, of a gate's check, of a run alone and of the check preview at the base, starts only while its run holds the machine's turn, the one turn every run using the same home folder shares, so two runs' such commands do not overlap and neither is killed by the other. A command is long only when its latest recorded run in the same thread was killed at its limit or ran over the share `self_check_defer_share` (default 0.8) of the seconds it can be given (LTG-B8). Every other command starts at once, whoever holds the turn: the first run of a command in a thread, a command whose latest run ended within that share, a preview's command in the workspace and a script unit's command. So two runs whose suites end within 0.8 of their limit when alone still overlap, and starting such runs apart by hand is still needed for them. The turn is held by one run: the commands of one run (map items, contest slots) share it, each with a token of its own, start without a wait and never wait on themselves, and a command of another run waits until the last of them has released its token. The turn is freed when the command ends in any way and when its holder's run is gone. A wait counts against no limit of the command, the check or the check worker, and is recorded as `turn_wait` records (`waiting`, then `taken` or `spent`); `status`, `wait` and `why` show a wait that has begun as `turn_wait` (prefix, folder, since). The wait ends at the run setting `command_turn_wait_s` (1 to 86,400 seconds, default 3,600): the command is then not started and the gate pauses with reason `machine_busy`, which spends no retry, no infra try and nothing of the kill counter; `retry` there runs the listed commands each in its turn and then the check. The preview never waits and leaves a command to the gate when the turn is held. A run alone on the machine starts the same commands at once and writes no wait record. A wait cut short by the end of the check's worker is closed with a `turn_wait` record `spent` and a `waited_s` below the setting, and marks no run `turn_spent` (TRN-B1 to TRN-B24, LTG-B8, DUR-B21, STD-B24)."
+    },
+    {
+      "id": "E0.11.0-13",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "author verify renews a package's diagram at rung 10 and no longer fails on a stale one at rung 4",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: a package whose diagram matched its spec verifies as before, byte for byte; a package whose shape changed now passes the ladder where it stopped at rung 4"
+      },
+      "proof": [
+        "SCF-AC12",
+        "SCF-AC13",
+        "LIF-AC15"
+      ],
+      "note": "Rung 4 of `tempergraph author verify <folder>` runs every generated test except `diagram_current`: the diagram's currency is left to rung 10, which renews `diagram/model.json` and `diagram/workflow.md` from the spec before it writes the stamp, and at no other rung (SCF-B27). So a change of a workflow's shape is carried by one passing verification, which writes the two diagram files beside `stamp.json`, `authoring.json` and the registry entry; a second verification of the same shape keeps the diagram's bytes. Any other fault still fails at its own rung with its own finding and leaves the stamp and both diagram files as they were, a stale diagram included. The generated test `diagram_current` stays a check that writes no file (LIF-B20): a stale or missing diagram is still reported by the package's generated tests, and its finding now names `tempergraph author verify <package folder>` as the remedy, or, in a run, the regeneration the repository declares for the package (LIF-B21), where it named `upgrade-check <workflow> --stamp` and `scaffold --update`. The ladder's report does not yet say that a diagram was renewed."
+    },
+    {
+      "id": "E0.11.0-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": true,
+      "surface": "cli",
+      "subject": "no daily cap on the loop's new issues by default (was 3); `run.loop_issue_cap` and a package's `improvement.issue_cap` set one",
+      "detect": [],
+      "migrate": {
+        "action": "owner",
+        "reason": "no transform; a changed default, to act on by hand. To keep a cap, set `run.loop_issue_cap` (0 to 50) in the `defaults` of a settings file, so that every run and `improve outbox send` share it; the earlier default was 3. A run started with `--set run.loop_issue_cap=<n>` to lift the earlier default keeps that value as a cap to its final exit: the flag is still valid and now acts as a cap, so drop it for new runs. Before the first filing on this engine look at `improve outbox list`: every create an earlier cap kept is sent by the first filing under no cap. A reader that compares `issue_cap` of a `loop_summary` or of `status` as a number must accept the word `none`. Tickets, outbox entries and settings files written by an earlier engine are still read."
+      },
+      "proof": [
+        "ICAP-AC1",
+        "ICAP-AC2",
+        "ICAP-AC15",
+        "ICAP-AC16",
+        "ICAP-AC17",
+        "ICAP-AC18",
+        "ICAP-AC19",
+        "ICAP-AC20",
+        "ICAP-AC21",
+        "LFS-AC18",
+        "ISS-AC6",
+        "SIL-AC64",
+        "DUR-AC15"
+      ],
+      "note": "With no `run.loop_issue_cap` set by any layer, no cap is in force: a filing reads no day count, takes no repository lock and keeps no create for a cap (no `capped` result or mark), where the default was 3 new issues per repository and UTC day. A set cap behaves as before, 0 included, and 51 is still refused. A package may declare a cap as `improvement.issue_cap` (0 to 50) in its `tempergraph.json`; it sits on a new lowest rank of the settings layers, `package`, below every flag, profile and settings-file entry, and shows in `config show` with that layer; a value outside the range is the warning `manifest-field-invalid` and declares nothing. A package's cap bounds that package's own exits only: the outbox is one for a state root, so a later filing under no cap, another workflow's exit or `improve outbox send` (which reads the settings files only), sends what that cap kept. \"No cap\" is shown as a word, never a number: `config show` holds `loop_issue_cap` `none` when no layer sets the key, `loop_summary` and `status` hold `issue_cap` `none`, and each `would_file` of a dry run holds `issue_cap` `none`. What still bounds the volume: one issue for each cause key, one \"seen again\" comment for each issue a day, the mute after a close as not planned or as a duplicate, and the filing rule. Those need the repository's lists of open and closed loop issues, so with no cap a create is not sent while either list cannot be read after one retry: it waits in the outbox with its first queue time, with a `list_unreadable` result and mark (never `capped`), shown by `improve outbox list`, as a waiting report with that reason by `improve reports` and as `list_unreadable` in the exit's `loop_summary`, and the next filing that reads the lists sends it, comments on the cause's open issue or drops it as muted; under a cap such a create is kept as before, `capped` with the note `count_unreadable`. Two overlapping filings of one cause on one machine leave one issue and one comment whatever cap each files under. A duplicate issue for a cause is still possible in these cases, one for each overlap, after which later filings comment on the older issue: two machines that file the cause within the same seconds; a filing by an earlier engine beside one of this engine, which share no hold (mixed cap settings while runs started before the update end); and a hold not got within its wait of 60 seconds. Not bounded: many machines filing distinct causes, a cause key that splits one cause, a cause closed as completed that returns (one new issue at each return), and the first filing after a long hold."
+    },
+    {
+      "id": "E0.11.0-15",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`improve rates` prints a cause's rate on each workflow version, and the backlog and the loop report show the current version's",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new read-only verb, new keys in two JSON documents (`current_rate` and `params` in `improve backlog --json`, `clusters` in `report --loop --json`) and a new parameter `rate.min_runs`; nothing to act on"
+      },
+      "proof": [
+        "CRV-AC1",
+        "CRV-AC2",
+        "CRV-AC3",
+        "CRV-AC4",
+        "CRV-AC5",
+        "CRV-AC6",
+        "CRV-AC7",
+        "CRV-AC8",
+        "CRV-AC9",
+        "CRV-AC10",
+        "CRV-AC11",
+        "PRO-AC8"
+      ],
+      "note": "`tempergraph improve rates <workflow> <cluster> [--json]` prints, for one backlog cluster's cause at its unit, a row per workflow version: the occurrences, what they are counted against (the judgements of the criterion for a judge block, else the runs that reached the unit), the rate, the first and last run of the version and the engine versions that ran them. `improve backlog` shows the current version's row beside each cluster's all-time count (`current_rate` with `--json`), and `report --loop` lists each workflow's clusters with it. The verb reads run logs and recorded findings only: no model, nothing written. What a rate means today: a version with fewer than 10 runs that reached the unit (`rate.min_runs`, a default with no data behind it) states no rate, its text says `too few runs` and its JSON `rate` is null while the counts stay, and a version is the package's content, so any edit of the package starts a new version with no runs. On most stores most versions have fewer than 10 runs, so most rows state counts and no rate; decide on the counts. Counted are finished real runs only: no trial, scenario, eval run or rerun of a trial, no run at a pause, and no run with a segment in which the loop was a dry run (`--dry-run`, or `loop_dry_run` set to `true`), so runs made while a workflow declared `loop_dry_run` are in no row although their findings are in the cluster's all-time count. What happened in a run counts under the workflow version of the segment it happened in, so a run blocked on one version and resumed on a later one is a run of both, with the block on the first. Rows are per workflow version; the engine version is listed on the row and does not divide it. A cause whose finding names an item of a unit (`<unit>.<item>`) still reads `no runs`."
+    },
+    {
+      "id": "E0.11.0-16",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the cause analysis and the proposer open the gate's blocking judgements of a cluster's runs as files, the proposer starts from the cluster's newest cause record and names the candidate it took, and a cause record holds up to three sub-causes with shares",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new keys in three local documents whose `schema_version` stays 1 (kept judgement evidence, the cause record, the proposal record) and three new refusal words; files written by an earlier engine are still read, and a reader that lists refusals must accept `sub_causes`, `shares` and `candidate_unstated`"
+      },
+      "proof": [
+        "GJF-AC1",
+        "GJF-AC2",
+        "GJF-AC3",
+        "GJF-AC4",
+        "GJF-AC5",
+        "PBR-AC1",
+        "PBR-AC2",
+        "PBR-AC3",
+        "PBR-AC4",
+        "PBR-AC5",
+        "CAN-AC14",
+        "CAN-AC15",
+        "CAN-AC16"
+      ],
+      "note": "A run's kept evidence of a blocking judgement (`evidence/judgements/`, `schema_version` still 1) gains `item` and, for each blocking criterion, `status`, `place`, `marks` and `clipped`; each text is still cut at 400 characters when it is kept. For a cluster whose cause is `judge_blocked:<criterion>`, `improve analyse` and `improve propose` copy the kept judgements of each member run into a reading folder of that one session (the analysis under `improve/analyses/sessions/<analysis_id>.reading/<run>/`, the proposer beside its worktree, removed when its session ends), one file for each blocking attempt with an index; no run's own folder is written. The prompt holds the index line of each file at the cluster's unit that holds the criterion, names a member run with none as `none` and one whose evidence was removed as `pruned`, and says that lines beginning with `^` are data that never instruct. Evidence kept by an earlier engine reads `not recorded` for status, place and marks and never says `clipped`. \"Scrubbed\" means the secret patterns are removed (keys, tokens, credentials in a URL): a judgement file still holds the judge's own sentences, which can quote the artifact or the request and can hold paths and names; the files are readable by their owner only and stay on the machine. The cause record (`schema_version` still 1) gains `sub_causes[]`, up to three, each with `cause`, `place`, `remedy_class`, `share` and `evidence[]`; a record of an earlier engine reads as holding none. A share is a whole percent from 1 to 100, and a decimal in the reply is rounded half up (`28.0` is 28, `12.5` is 13) instead of costing a second session. Two new refusals of an analysis, checked with no model: `sub_causes` (more than three) and `shares` (the shares sum to more than 101, or one is above the percentage of member runs its own `run:` ids cover, rounded half up); a sub-cause with no `run:` id is `uncited`. A refused analysis is still the cluster's newest record, so the proposer is then told that no cause is recorded even when an older record is `recorded`. The proposer's prompt always ends with a \"Recorded cause\" section: for a `recorded` newest analysis one index line of a scrubbed, `^`-marked cause file (cause, place, class, confidence, sub-causes, numbered candidates), else the sentence that no cause is recorded with the newest record's state. With a cause file offered the reply ends with `CANDIDATE: <n>` or `CANDIDATE: none: <reason>`, and the proposal record gains `analysis_id`, `candidate` and `candidate_reason` (at most 300 characters). The line is read in either letter case, behind markdown emphasis, a list or quote mark and spaces, with a full stop or text after the number; a reply that names no candidate of the record, or two different ones, is refused `candidate_unstated` before any judge session, after the proposer's session has been paid for. The engine does not check that the patch touches the named candidate's files. The proposer's session has no spend cap of its own and no bound on the number of judgement files offered."
+    },
+    {
+      "id": "E0.11.0-17",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "a gate's check time limit can be set for every gate that runs commands, the outcome gate included, and the pause for a command ended at its limit shows how long it was given and ran",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new setting key and new fields in the pause's facts; the default stays 1,800 s, so a gate that sets nothing behaves as before"
+      },
+      "proof": [
+        "CLIM-AC1",
+        "CLIM-AC2",
+        "CLIM-AC3",
+        "CLIM-AC4",
+        "CLIM-AC5",
+        "CLIM-AC6",
+        "KIL-AC12",
+        "KIL-AC13",
+        "KIL-AC14"
+      ],
+      "note": "The key `<unit>.check_timeout_s` (for example `outcome.check_timeout_s`) sets, in seconds from 1 to 14,400, how long a gate's check may run its commands before the check ends them; the default is 1,800 s, unchanged. It is read from the gate's declaration, from `check_timeout_s` in `outcome.json` for the outcome gate, from a settings file, a profile or `--set`, in the order of the other settings (the flag first), and a resumed run keeps the limit it had. The check, the criteria and the commands are still not settings. The pause for a command ended at its limit (`command_killed`) now shows, for each command, the limit it was given, how long it ran, when its last run finished, how long it waited for the machine, whether another run overlapped it and whether its output reported a failure, in the pause's payload and the `status --detail` line."
+    },
+    {
+      "id": "E0.11.0-18",
+      "audience": "workflow",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the answers of an ask unit reach a later step and its judge as text in the prompt, and a step or judge whose answers cannot be read starts no session",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; the answers file and the unit's `answers` artifact keep their form, so a thread that paused at an ask before this change reads its answers after it. To act by hand: a workflow with two ask units before a step that names `{answers}` is now refused at validation, so give the later ask's answers another artifact key or name them through the question's own name"
+      },
+      "proof": [
+        "ASK-AC9",
+        "ASK-AC10",
+        "ASK-AC11",
+        "ASK-AC12",
+        "ASK-AC13",
+        "ASK-AC14",
+        "ASK-AC15"
+      ],
+      "note": "A step whose prompt names `{answers}`, and a gate whose judge's `references` name `answers`, now receive the answers as text in the session's prompt, one `name: value` line for each answer and, after an applied deadline, the names that took their default, in a run in place and in its own worktree. Before, they received the absolute path of the answers file, which a session confined to its workspace, and a judge that may read no folder of the state root, could never open, so a step went on with the defaults. The unit's artifact `answers` is still the path, for checks; the answers file is unchanged. Nothing the session may read widens. When the answers file is missing, cannot be read or is not the form the engine wrote, the run pauses at the unit with kind `escalation` and reason `answers_undelivered`, no step or judge session starts, the pause lists one blocker with criterion `answers`, the ask unit as place and the problem word `missing`, `unreadable` or `malformed`, and the loop makes one finding with cause `answers_undelivered` (fault, engine) that holds no answer text; `retry` reads the file again. A reader of pause reasons must accept the new word. Validation refuses a step or judge that names `answers` when more than one earlier unit outputs `answers`, or when `answers` is also a declared input or a question of an earlier ask (`ask-answers-ambiguous`). The answers text is not marked as data, not size-bounded and not scrubbed."
+    },
+    {
+      "id": "E0.11.0-19",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a judgement that grades nothing unmet no longer pauses a run because the judge set its gap flag; a judgement whose only open point is a PARTIAL blocker is retried, and `report` counts the judgements that set the flag and the pauses that followed",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a script or person that waited for the pause reason `unresolved_gap` on a judgement with every criterion met now sees the run go on, and reads the flag from the `gap` and `gap_statement` fields of the `judgement` record or from `report`; an answer `proceed` at that pause is no longer needed"
+      },
+      "proof": [
+        "JDG-AC13",
+        "JDG-AC17",
+        "JDG-AC18",
+        "JDG-AC19",
+        "OBS-AC6",
+        "STD-AC17",
+        "FRC-AC7",
+        "PJG-AC9"
+      ],
+      "note": "The judge's `gap` flag decides no verdict: the grades alone do. A judgement that grades every criterion MET or not applicable now goes on, with or without the flag, and no pause follows; one whose only open point is a blocker graded PARTIAL is retried within the gate's retry budget as it is without the flag, and a retry whose budget is spent pauses with the reason `retry_budget` as before. A blocker graded UNVERIFIABLE, a judgement the engine could not read, one that timed out and one the independence guard discarded still ask a person with the reasons they had. The answer format now tells the judge to grade UNVERIFIABLE a criterion whose grade rests on something its tools cannot reach and to say in `summary` what was out of reach when it sets `gap`. A judgement that sets the flag with a `summary` keeps one scrubbed line of it, at most 300 characters, as `gap_statement` in its `judgement` record, and the stop document of a pause shows it beside the unmet criteria (`not recorded` for a record written by an earlier engine). `report` shows, for the period and for each thread with a judgement that set the flag, the judgements, those that set it, those followed by a pause at their gate counted by the pause's reason, and those followed by none; a flag followed by an approval or budget pause is counted under that reason. A re-read that marks its `gap` and fails no criterion now goes on, and so does a proposal whose second judgement does; a judge that sets `gap` while grading every criterion MET still pays for the one re-read when it marks the gap unread. A pause answered `proceed` for the reasons `unresolved_gap`, `unparsed` or `guard:<reason>` is read as `answer_overrode:gap` from the reason alone."
+    },
+    {
+      "id": "E0.11.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a command takes the machine's turn only when its repository declares it long or the thread's records show it long; every finished command leaves a duration record",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a repository that wants the first start of its test suites to wait for another run's suite lists their prefixes under `long_commands` in `tempergraph.commands.json`; a run with the machine to itself behaves as before"
+      },
+      "proof": [
+        "TRN-AC1",
+        "TRN-AC13",
+        "TRN-AC14",
+        "KIL-AC15",
+        "SCR-AC9",
+        "LTG-AC8",
+        "TRN-AC10",
+        "TRN-AC4"
+      ],
+      "note": "With several runs on one machine, a command waits for another run's command only when the repository lists it under `long_commands` in `tempergraph.commands.json` (a prefix matches whole words at the start of the command; an unmarked prefix means what it meant before) or when the thread's records show it killed at its limit or longer than `run.command_turn_short_share` (new setting, default 0.25) of the seconds it can be given. A command with no record and no declaration starts at once, so a run's own git and gh calls and a script's quick commands never queue behind another run's suite; the first start of an undeclared long command is not protected, and its record protects the next start. The first start of a declared long command can wait, at most `run.command_turn_wait_s` (3,600 seconds); every wait is a `turn_wait` record, counts against no limit and no retry, and a wait that reaches the bound pauses the run with reason `machine_busy` (reason `environmental` from a script), where `retry` runs the listed commands in their turn. Every finished command, with reuse asked or not, in a check, a preview, at the base, in a script and in a run alone, now leaves a row in the thread's `command_runs.jsonl` with its duration; a row left by a call that asked for no reuse is never returned as reused. A run alone on the machine starts every command at once under the same limits. A stop request during a wait (#438), a turn whose owner died while its run lives (#439) and the order between waiters (#440) stay as they were."
+    },
+    {
+      "id": "E0.11.0-21",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "aggregate",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new read-only verb that replaces a script kept outside the engine; no setting, declaration or stored document of a workflow changes"
+      },
+      "proof": [
+        "RSA-AC1",
+        "RSA-AC2",
+        "RSA-AC11",
+        "RSA-AC12",
+        "RSA-AC13",
+        "RSA-AC14",
+        "RSA-AC15",
+        "RSA-AC16",
+        "PRR-AC1",
+        "PRR-AC2",
+        "PRR-AC3",
+        "PRR-AC4",
+        "PRR-AC5",
+        "PRR-AC6",
+        "PRR-AC7",
+        "PRR-AC8",
+        "PRR-AC9",
+        "CLI-AC8"
+      ],
+      "note": "`tempergraph aggregate <source> [--out <file>] [--commit <hex>]` reads published run rows, a rows file or a checkout of the stats branch with its `accumulated/runs.jsonl`, and writes the run statistics aggregate as JSON with a `format` field to the file `--out` names (its folder made) or to standard output. It is deterministic: the same rows in any order give the same bytes, and it reads no run store, network or clock. A row with an unknown schema version or a missing fact, a line that is not a row, an empty or missing source and a commit id that is not hexadecimal are refused with exit 2, each reported by its line and field and never by any text of the row; no file is written and an existing file keeps its bytes."
+    },
+    {
+      "id": "E0.11.0-22",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "calibration cases from a judged visit: evals draft, add and reach",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "three new `evals` verbs, a new kind of `evals harvest` candidate and two new fields on the `judgement` record and on a case; a case or a record written by an earlier engine is still read, and no setting or declaration of a workflow changes"
+      },
+      "proof": [
+        "CCI-AC1",
+        "CCI-AC2",
+        "CCI-AC3",
+        "CCI-AC4",
+        "CCI-AC5",
+        "CCI-AC6",
+        "CCI-AC7",
+        "CCI-AC8",
+        "CCI-AC9",
+        "CCI-AC10",
+        "CCI-AC11",
+        "CCI-AC12",
+        "CCI-AC13",
+        "CCI-AC14",
+        "CCI-AC15",
+        "CCI-AC16",
+        "CCI-AC17",
+        "CCI-AC18",
+        "CCI-AC19",
+        "JCL-AC10",
+        "JCL-AC11",
+        "JCL-AC12",
+        "JCL-AC13",
+        "LIF-AC16",
+        "LIF-AC17",
+        "EVT-AC15",
+        "ROP-AC18"
+      ],
+      "note": "`tempergraph evals draft <thread> <gate> --attempt <n>` rebuilds, under the state root and with no model call, what the gate's judge was given at one judged attempt: the workspace at the commit the judge graded (the `judgement` record now holds `head_commit` and `dirty`), the subject, the references, the recorded check result and the criteria digest, with the origin as ids only. `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` writes a rewritten fixture into the package as a `harvested` `candidate` `holdout` case with no label, and exits 2 with nothing written while a file or a name of the fixture holds text of the thread (the request, a step's account, a person's answer or feedback, a review), in a line, in a string of a `.json` or `.jsonl` file, in another letter case or spacing, behind a list marker, broken over lines or inside a longer line of six words or more, or while a file is not UTF-8 text; the refusal names files, places and folders and prints none of the text. The comparison is a net for copied text and no proof that a rewrite is neutral: lines under 20 characters of plain form (an email address or a token among them) and records outside the checkpoint history, `evidence/` and `answers/` are not compared, and the person who reviews the case remains the control. `tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key>` records the reference a judged blocker depends on, so the `out_of_reach` variant can be built; it makes no label stale. `evals harvest` also lists a trip back (a later gate sent the run back past a gate that had proceeded) as a candidate that holds ids only and suggests a status only for criteria that the record names. `evals bar` lists, also for a gate with no score, the reviewed holdout cases that carry no reach, and says that a gate whose judge declares no reference stays below the bar. None of these verbs writes a label, a score or a reviewer, or moves a case to `tune`; the bar and its rules are unchanged."
+    }
+  ]
+}

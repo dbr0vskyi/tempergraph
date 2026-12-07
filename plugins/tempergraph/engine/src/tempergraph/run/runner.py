@@ -44,7 +44,7 @@ from tempergraph.model.diagram import diagram_model
 from tempergraph.model.validate import Finding
 from tempergraph.run import gate as gatemod
 from tempergraph.run import outcome_record, subrun, supervision
-from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record
+from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
 from tempergraph.run.nodes import Drain, EngineNodes, RunContext
 from tempergraph.run.outcome import with_outcome
 from tempergraph.security.scrub import clip, scrub
@@ -63,6 +63,7 @@ from tempergraph.workspace import (
     attach_workspace,
     file_missing_at_base,
     prepare_workspace,
+    refusal_of_prepare,
     release_workspace,
     resolve_workspace,
     take_pause_mark,
@@ -83,6 +84,7 @@ class RunOutcome:
     warnings: list[str] = field(default_factory=list)
     refusals: list[str] = field(default_factory=list)
     auto_reopen: int = 0  # `run.auto_reopen` of the segment that ended (BUD-B6)
+    loop_after: dict[str, Any] | None = None  # SIL-B64: the loop files after this exit has printed, and where
 
 
 @dataclass(kw_only=True)
@@ -331,10 +333,14 @@ def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, s
     ctx = RunContext(spec=spec, task_id=task_id, state_root=root, registry=registry, log=log, judges=judges,
                      enforce_tools=bool(rv["enforce_tools"] or rv["strict_permissions"]), stop=stop,
                      drain_requested=drain, main_checkout=main, attempt_cap=int(rv["attempt_cap"]),
-                     infra_tries=max(1, int(rv["infra_tries"])), backoff_max_s=int(rv["infra_backoff_max_s"]),
+                     infra_tries=max(1, int(rv["infra_tries"])),
+                     command_killed_retries=int(rv["command_killed_retries"]), backoff_max_s=int(rv["infra_backoff_max_s"]),
                      settings=rst.workflow_settings(settled.resolved), origin=settings.origin, judge_state=settings.judge_state,
                      escalation_record=settings.escalation_record,
                      stage=_stage(spec, settings)[0], self_check_limit=int(rv.get("self_check_limit") or 3),
+                     self_check_defer_share=float(rv.get("self_check_defer_share") or 0.8),
+                     command_turn_wait_s=int(rv.get("command_turn_wait_s") or 3600),
+                     command_turn_short_share=float(rv.get("command_turn_short_share") or 0.25),
                      audit_rate=float(rv.get("audit_rate") or 0.0), audit_executor=rv.get("audit_executor") or None,
                      audit_seed=settings.audit_seed,
                      read_worktreeinclude=bool(rv.get("worktree.read_worktreeinclude", True)))
@@ -366,6 +372,28 @@ def _observer_warnings(root: Path, settings: RunSettings) -> list[Finding]:
 
     installed = {ep.name for ep in evmod.entry_points(group="tempergraph.observers")}
     return observer_warnings(sorted(set(cap.observers) - installed))
+
+
+def _dry_segment(settings: RunSettings, meta: Mapping[str, Any], settled: Settled, log_path: Path) -> bool:
+    """LFS-B1, LFS-B3, EVT-B10: is the value in force for this segment a dry run, from any source?
+
+    The engine's own flag or a resolved `run.loop_dry_run` of `true` is one. A thread whose meta holds `dry_run` and
+    that has never had a value of the setting (no row now, none in its log) stays dry: that is a thread the engine
+    started dry or one written before the setting."""
+    if settings.dry_run or settled.run.get("loop_dry_run") is True:
+        return True
+    if not meta.get("dry_run"):
+        return False
+    if any(r.key == "run.loop_dry_run" for r in settled.resolved.rows):
+        return False
+    try:
+        with open(log_path, encoding="utf-8") as fh:
+            for line in fh:
+                if '"settings_resolved"' in line and '"run.loop_dry_run"' in line:
+                    return False
+    except OSError:
+        pass
+    return True
 
 
 def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, settings: RunSettings,
@@ -414,7 +442,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                   executors={"steps": dict(executors or {}), "judges": dict(judges)},
                   settings_digest=settled.resolved.digest, profiles=list(settled.options.profiles),
                   **({"rerun_of": dict(rerun_of)} if rerun_of else {}),
-                  **({"dry_run": True} if settings.dry_run or meta.get("dry_run") else {}),
+                  **({"dry_run": True} if _dry_segment(settings, meta, settled, log.path) else {}),
                   overridden_keys=rst.overridden_keys(settled.resolved),
                   **({"capture_lowered": cap.lowered()} if cap.lowered() else {}),
                   **({"observers": list(cap.observers), "observers_missing": missing} if cap.observers else {}))
@@ -525,11 +553,12 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
 
                 summary["labels"] = after_exit(root, spec.name, task_id, seg_row)  # FBK-B9, FBK-B14
                 log.write("finding_recorded", **summary)
-                hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
+                outcome.loop_after = hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
                              operator_review=settled.run.get("session_review"),
                              run_cost_usd=cost.reported + cost.estimated_only,
                              daily_cap_usd=settled.run.get("daily_cap_usd"), loop_model=settled.run.get("loop_model"),
-                             loop_effort=settled.run.get("loop_effort"), options=settled.options)
+                             loop_effort=settled.run.get("loop_effort"), options=settled.options,
+                             base_branch=str((final.get("workspace") or {}).get("base_branch") or ""))
         except Exception as exc:  # noqa: BLE001
             log.write("engine_error", scope="improve", error=type(exc).__name__)
         outcome.thread_id = tid
@@ -545,42 +574,81 @@ def hand_to_loop(root: Path, spec: WorkflowSpec, task_id: str, tid: str, summary
                  settings: RunSettings | None, registry: Registry, judges: Mapping[str, str], *,
                  operator_review: str | None = None, run_cost_usd: float = 0.0, daily_cap_usd: float | None = None,
                  loop_model: str | None = None, loop_effort: str | None = None, trigger: str | None = None,
-                 options: RunOptions | None = None) -> None:
+                 options: RunOptions | None = None, base_branch: str = "") -> dict[str, Any] | None:
     """SIL-B1: hand the judged lenses to the detached loop child; `TEMPERGRAPH_LOOP=inline|off` for tests.
+    Returns, for a final exit whose ticket files (`filing` is `file`) and whose child ends after the command has
+    printed, the repositories a report may go to (SIL-B64); None for any other exit.
     `settings` is None for an exit no run of this process made (SIL-B29): not a trial, `--dry-run` read from the log.
     `options` is the thread's snapshot: resolved again against the settings files now, it gives the operator's
     `loop_autonomy` (PRP-B31)."""
     from tempergraph.improve import child
 
     if child.mode() == "off" or spec.builtin:
-        return
+        return None
     held: str | None = None
+    # ICAP-B2: the cap in force at this exit; the package's cap (else none) when the settings cannot be resolved
+    issue_cap: int | None = rst.package_cap(spec)
     if options is not None:
         try:  # as `status` resolves a snapshot (RST-B27): a files error or any failure leaves the setting unread
             files = rst.load_files(root, (settings.home if settings else None) or home_path())
             if not files.errors:
-                got = rst.run_values(rst.resolve(spec, options, files)).get("loop_autonomy")
+                values = rst.run_values(rst.resolve(spec, options, files))
+                got = values.get("loop_autonomy")
                 held = str(got) if got else None
+                cap = values.get("loop_issue_cap")
+                issue_cap = cap if isinstance(cap, int) and not isinstance(cap, bool) and 0 <= cap <= 50 else None
         except Exception:  # noqa: BLE001 - the hold is best effort; the loop never stops a run
             held = None
+            issue_cap = rst.package_cap(spec)
     names = list(judges.values())
     executor = max(set(names), key=names.count) if names else spec.default_executor
-    # `--dry-run` holds for the thread: any segment that started with it
-    dry = (settings is not None and settings.dry_run) or last_record(
-        run_dir(root, spec.name, task_id) / "run.jsonl", "run_started", dry_run=True) is not None
-    if child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,
-                      operator_review=operator_review, run_cost_usd=run_cost_usd,
-                      trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
-                      loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held) is None:
-        return
+    # LFS-B1, LFS-B3, LFS-B5: the thread's value of `run.loop_dry_run` (its snapshot, no file read), else the legacy rule
+    value, layer = False, ""
+    if options is not None:
+        try:
+            res = rst.resolve(spec, options)
+            value = res.values.get("run.loop_dry_run") is True
+            layer = next((r.layer for r in res.rows if r.key == "run.loop_dry_run"), "")
+        except Exception:  # noqa: BLE001 - best effort: an unreadable snapshot leaves the setting unread
+            value, layer = False, ""
+    legacy = (settings is not None and settings.dry_run) or legacy_dry_run(run_dir(root, spec.name, task_id) / "run.jsonl")
+    dry = value or legacy
+    source = ("argument" if layer in ("flag",) else "settings" if layer in rst.OPERATOR_LAYERS
+              else "workflow" if layer.startswith("workflow:") else "default")
+    if dry and not value:
+        source = "argument"  # the engine's own flag or a log written before the setting
+    lift = layer == "flag" and not value
+    own_repository: str | None = None
+    try:  # SIL-B57: the run's own repository; one that cannot be read counts as another
+        from tempergraph.identity import repo_slug
+
+        own_repository = repo_slug(main_checkout(root.parent))  # the state root's checkout, as `_drive` reads it
+    except Exception:  # noqa: BLE001 - best effort; the loop never stops a run
+        own_repository = None
+    told: dict[str, Any] = {}
+    ticket = child.hand_off(root, spec, task_id, tid, summary, dry_run=dry, judge_executor=executor,
+                            dry_source=source, lift=lift, told=told,
+                            operator_review=operator_review, run_cost_usd=run_cost_usd,
+                            trial=settings is not None and settings.origin == "trial", daily_cap_usd=daily_cap_usd,
+                            loop_model=loop_model, loop_effort=loop_effort, trigger=trigger, loop_autonomy=held,
+                            issue_cap=issue_cap, base_branch=base_branch, own_repository=own_repository)
+    if ticket is None:
+        return None
     if child.mode() == "inline":
         child.drain(registry=registry)
-    else:
-        child.launch()
+        return None  # the child has ended: the exit names what it sent (SIL-B63)
+    after: dict[str, Any] | None = None
+    if "lenses" in summary and told.get("filing") == "file" and not told.get("watch_only"):  # SIL-B64
+        from tempergraph.improve.filing import ENGINE_REPOSITORY
+
+        after = {"repositories": sorted({r for r in (ENGINE_REPOSITORY, str(told.get("issue_repository") or "")) if r})}
+    child.launch()
+    return after
 
 
 def _record_stop(root: Path, spec: WorkflowSpec, task_id: str, log: RunLog, values: Mapping[str, Any],
-                 registry: Registry, settings: RunSettings, settled: Settled, judges: Mapping[str, str]) -> None:
+                 registry: Registry, settings: RunSettings, settled: Settled,
+                 judges: Mapping[str, str]) -> dict[str, Any] | None:
     """SIL-B27: a person's stop before a unit is an exit with code 4 and reason `person`: its ledger row, the records of
     SIL-B8 and the hand-off to the loop. The stop has no segment of its own, so the records it covers are those written
     after the paused segment's `run_exit` (the paused segment's findings were derived when it paused). Never changes
@@ -611,13 +679,16 @@ def _record_stop(root: Path, spec: WorkflowSpec, task_id: str, log: RunLog, valu
 
             summary["labels"] = after_exit(root, spec.name, task_id, seg_row)
             log.write("finding_recorded", **summary)
-            hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
-                         operator_review=settled.run.get("session_review"),
-                         run_cost_usd=cost.reported + cost.estimated_only,
-                         daily_cap_usd=settled.run.get("daily_cap_usd"), loop_model=settled.run.get("loop_model"),
-                         loop_effort=settled.run.get("loop_effort"), options=settled.options)
+            return hand_to_loop(root, spec, task_id, tid, summary, settings, registry, judges,
+                                operator_review=settled.run.get("session_review"),
+                                run_cost_usd=cost.reported + cost.estimated_only,
+                                daily_cap_usd=settled.run.get("daily_cap_usd"),
+                                loop_model=settled.run.get("loop_model"),
+                                loop_effort=settled.run.get("loop_effort"), options=settled.options,
+                                base_branch=str((values.get("workspace") or {}).get("base_branch") or ""))
     except Exception as exc:  # noqa: BLE001
         log.write("engine_error", scope="improve", error=type(exc).__name__)
+    return None
 
 
 def _log_records(path: Path) -> list[dict[str, Any]]:
@@ -723,8 +794,15 @@ def _settle(cw: Any, cfg: Mapping[str, Any], spec: WorkflowSpec, task_id: str, r
 def start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
           settings: RunSettings | None = None) -> RunOutcome:
     settings = settings or RunSettings()
-    return _reopening(_start(spec, task_id, inputs, target, registry, settings), spec, task_id, target, registry,
-                      settings)
+    out = _start(spec, task_id, inputs, target, registry, settings)
+    assert out is not None  # only a probe returns None
+    return _reopening(out, spec, task_id, target, registry, settings)
+
+
+def probe_start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
+                settings: RunSettings | None = None) -> RunOutcome | None:
+    """The exit 2 refusal `start` would give for the same call, or None; writes nothing (DTR-B4)."""
+    return _start(spec, task_id, inputs, target, registry, settings or RunSettings(), probe=True)
 
 
 def _bad_breakpoint(spec: WorkflowSpec, settings: RunSettings) -> RunOutcome | None:
@@ -750,7 +828,7 @@ def needs_git(spec: WorkflowSpec, settings: RunSettings) -> list[str]:
 
 
 def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: Path, registry: Registry,
-           settings: RunSettings) -> RunOutcome:
+           settings: RunSettings, probe: bool = False) -> RunOutcome | None:
     tid = thread_id(spec.name, task_id)
     bad = _bad_breakpoint(spec, settings)
     if bad is not None:
@@ -803,6 +881,19 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
             carry_remote = carrymod.remote_of(root.parent)
         except carrymod.CarryRefused as exc:
             return _refuse(exc.code, str(exc), tid=tid)
+    if probe:  # DTR-B4: the lock is only read, the alias and the workspace are checked and nothing is claimed or made
+        if is_held(lock_path(root, spec.name, task_id)):
+            return _refuse("running", f"{tid} is running", tid=tid)
+        if settings.alias:
+            try:
+                aliases.check(root, settings.alias, tid, lambda t: _live(root, spec, t))
+            except (aliases.AliasTaken, aliases.AliasInvalid) as exc:
+                return _refuse("alias", str(exc), tid=tid)
+        try:
+            refusal_of_prepare(plan, spec.worktree)
+        except WorkspaceRefused as exc:
+            return _refuse(exc.word, str(exc), tid=tid)
+        return None
     ensure_state_root(root)
     lock = RunLock(lock_path(root, spec.name, task_id))
     try:
@@ -868,7 +959,15 @@ def resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *
            feedback: str | None = None, settings: RunSettings | None = None) -> RunOutcome:
     settings = settings or RunSettings()
     out = _resume(spec, task_id, target, registry, decision=decision, feedback=feedback, settings=settings)
+    assert out is not None  # only a probe returns None
     return _reopening(out, spec, task_id, target, registry, settings)
+
+
+def probe_resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *, decision: str | None = None,
+                 feedback: str | None = None, settings: RunSettings | None = None) -> RunOutcome | None:
+    """The exit 2 refusal `resume` would give for the same call, or None; writes nothing (DTR-B4)."""
+    return _resume(spec, task_id, target, registry, decision=decision, feedback=feedback,
+                   settings=settings or RunSettings(), probe=True)
 
 
 # BUD-B6: the stop reasons an automatic re-open answers (spent retries, a step timeout or an infra failure).
@@ -911,6 +1010,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
                                      flags={}, profiles=None, unset=(), reload_settings=False, ruling=False,
                                      ruling_for=(), revoke_rulings=(), accept_external=False)
         nxt = _resume(spec, task_id, target, registry, decision="retry", feedback=None, settings=engine)
+        assert nxt is not None
         if nxt.exit_code is ExitCode.USAGE:
             warnings.append(f"auto_reopen_refused: {nxt.reason}")
             break
@@ -922,7 +1022,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
 
 
 def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, *, decision: str | None,
-            feedback: str | None, settings: RunSettings) -> RunOutcome:
+            feedback: str | None, settings: RunSettings, probe: bool = False) -> RunOutcome | None:
     tid = thread_id(spec.name, task_id)
     try:
         root = _root(target)
@@ -961,14 +1061,18 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                      "ruling": {"applies_to": list(settings.ruling_for)} if settings.ruling else None,
                                      "revoke": list(settings.revoke_rulings)}
     declared = spec
-    ensure_state_root(root)  # MIG-B9, MIG-B10, MIG-B5: a resume is a writing verb, so an older layout moves forward here
     lock = RunLock(lock_path(root, spec.name, task_id))
+    if probe:  # the lock is only read, never taken; nothing below writes
+        if is_held(lock.path):
+            return _refuse("running", f"{tid} is running", tid=tid)
+    else:
+        ensure_state_root(root)  # MIG-B9, MIG-B10, MIG-B5: a resume is a writing verb, so an older layout moves forward
+        try:
+            lock.acquire()
+        except LockHeld:
+            return _refuse("running", f"{tid} is running", tid=tid)
     try:
-        lock.acquire()
-    except LockHeld:
-        return _refuse("running", f"{tid} is running", tid=tid)
-    try:
-        stale = take_stop(root, spec.name, task_id, stale=True)
+        stale = None if probe else take_stop(root, spec.name, task_id, stale=True)
         saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
         try:
             cw = compile_workflow(with_outcome(declared), _Inert(), saver)
@@ -1044,9 +1148,12 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if d is None or d.word not in ("proceed", "stop"):
                 return _refuse("decision_missing" if d is None else "decision_refused",
                                f"{tid} is paused before {unit}; pass --decision proceed or stop", tid=tid)
+            if probe and d.word == "stop":  # a stop is given no further refusal
+                return None
             touch = (unit, "breakpoint", "")
-            with contextlib.suppress(OSError):
-                breakpoint_file(root, spec.name, task_id).unlink()
+            if not probe:
+                with contextlib.suppress(OSError):
+                    breakpoint_file(root, spec.name, task_id).unlink()
             if d.word == "stop":  # the segment ends; the thread stays unfinished and a resume continues it
                 intervention(root, spec, task_id, touch, d, feedback, settings, settled)
                 stop_log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
@@ -1054,16 +1161,20 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 write_json(exit_file(root, spec.name, task_id), {"schema_version": 1,
                                                                   "exit_code": int(ExitCode.STOPPED),
                                                                   "reason": "person"})
-                _record_stop(root, spec, task_id, stop_log, values, registry, settings, settled, rep.judges)  # SIL-B27
-                return RunOutcome(exit_code=ExitCode.STOPPED, reason="person", thread_id=tid,
+                after = _record_stop(root, spec, task_id, stop_log, values, registry, settings, settled,
+                                     rep.judges)  # SIL-B27
+                return RunOutcome(exit_code=ExitCode.STOPPED, reason="person", thread_id=tid, loop_after=after,
                                   message=f"{tid} stopped before {unit}; resume continues it")
             first_input, before, skip_bp = None, None, unit
         elif state is ThreadState.PAUSED:
             gates: dict[str, dict[str, Any]] = {n.rsplit(".", 1)[0]: (p if isinstance(p, dict) else {})
                                                 for n, p in snap.interrupts}
             if len(gates) > 1 and settings.unit is None:  # HUM-B3: each gate is answered by unit
+                from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
                 lines = [f"{u}: tempergraph resume {spec.name} {task_id} --unit {u} --decision "
-                         f"<{'|'.join(p.get('decisions') or [])}>" for u, p in gates.items()]
+                         f"<{'|'.join(p.get('decisions') or [])}> --reason <{'|'.join(OPERATOR_REASONS)}>"
+                         for u, p in gates.items()]
                 return _refuse("unit_missing", f"{tid} has {len(gates)} pending gates; name one with --unit",
                                lines, tid=tid)
             if settings.unit is not None and settings.unit not in gates:
@@ -1084,6 +1195,13 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 (dspec, dunit), dvalues = found, held
             kind = str(pause.get("kind") or "escalation")
             touch = (unit, kind, str(pause.get("reason") or ""))
+            by = str(settings.caller.get("decided_by") or settings.caller.get("kind") or "")
+            if (by == "agent" and not settings.operator_reason and not settings.apply_deadline
+                    and (d is not None or settings.answers)):  # CLI-B30, HUM-B20: an agent says why, before any change
+                from tempergraph.improve.pause_facts import OPERATOR_REASONS
+
+                return _refuse("reason_missing", f"{tid}: an agent's decision at a pause needs --reason "
+                                                 f"<{'|'.join(OPERATOR_REASONS)}>", tid=tid)
             extra: dict[str, Any] = {}
             if settings.apply_deadline:  # FLX-B8
                 if d is not None or settings.answers:
@@ -1097,7 +1215,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                    + (f"; its deadline is {due}" if due else ""), tid=tid)
                 row_decision = "deadline"
                 d = Decision(word="proceed")  # only for the intervention row's shape; the node applies the deadline
-                if kind == "input" and (flow.deadline_of(spec, unit) or (0, ""))[1] == "defaults":  # ASK-B10
+                if (not probe and kind == "input"
+                        and (flow.deadline_of(spec, unit) or (0, ""))[1] == "defaults"):  # ASK-B10; it writes, so not in a probe
                     got = _deadline_answers(spec, task_id, root, unit, values, settings)
                     if isinstance(got, RunOutcome):  # the check refused the defaults: the ask stays open
                         intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision="deadline")
@@ -1106,7 +1225,9 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                     extra = got
                 first_input = resume_input({"decision": "deadline", **human_payload, **extra})
             elif kind == "input":
-                got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings)
+                got = _answers_step(dspec, task_id, root, dunit, dvalues, d, settings, probe=probe)
+                if probe and isinstance(got, RunOutcome):  # a refusal is given; still asking (exit 3) is accepted
+                    return None if got.exit_code is ExitCode.PAUSED else got
                 if isinstance(got, RunOutcome):
                     if got.exit_code is ExitCode.PAUSED:  # accepted, still asking: the graph does not move
                         intervention(root, spec, task_id, touch, Decision(word="answer", name="", value=""),
@@ -1140,7 +1261,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                                tid=tid)
             if row_decision is None:
                 try:
-                    gatemod.check_decision(dspec, dunit, dvalues, d, human_cap=human_cap)
+                    gatemod.check_decision(dspec, dunit, dvalues, d, human_cap=human_cap,
+                                           command_killed_cap=int(rv["command_killed_retries"]))
                 except gatemod.DecisionRefused as exc:
                     return _refuse("decision_refused", str(exc), tid=tid)
                 payload_in = {"decision": str(d), **human_payload, **extra}
@@ -1170,37 +1292,44 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
                 return _refuse("decision_refused", "a stopped thread re-opens with retry, back:<unit> or rewind:<unit>; "
                                f"it stopped at {unit} ({stop_at.get('reason') or 'stopped'})", tid=tid)
             try:
-                gatemod.check_decision(spec, unit, values, d, human_cap=human_cap)
+                gatemod.check_decision(spec, unit, values, d, human_cap=human_cap,
+                                       command_killed_cap=int(rv["command_killed_retries"]))
             except gatemod.DecisionRefused as exc:
                 return _refuse("decision_refused", str(exc), tid=tid)
             first_input, before = None, _human_update(spec, unit, values, d, human_payload)
             reason = str(((values.get("run") or {}).get("stopped") or {}).get("reason") or "")
             touch = (unit, "stopped", reason)
         carry_warnings: list[str] = []
-        if settings.carry and not carrymod.is_on(root, spec.name, task_id):
+        carry_new = bool(settings.carry) and not carrymod.is_on(root, spec.name, task_id)
+        if carry_new:
             try:
-                carrymod.set_marker(root, spec.name, task_id, on=True, remote=carrymod.remote_of(root.parent),
-                                    state="on")
+                remote = carrymod.remote_of(root.parent)  # the refusal; the marker is written only outside a probe
+                if not probe:
+                    carrymod.set_marker(root, spec.name, task_id, on=True, remote=remote, state="on")
             except carrymod.CarryRefused as exc:
                 return _refuse(exc.code, str(exc), tid=tid)
         ws = values.get("workspace") or {}
-        if carrymod.is_on(root, spec.name, task_id):  # CAR-B9, CAR-B4: the lease, before the first attempt
+        if carrymod.is_on(root, spec.name, task_id) or (probe and carry_new):  # CAR-B9, CAR-B4: the lease
             try:
                 carry_warnings = carrymod.before_resume(
                     root, root.parent, spec.name, task_id, workflow_version=_content_version(declared),
-                    machine=join_keys(root, settings)["machine"])
+                    machine=join_keys(root, settings)["machine"], probe=probe)
             except carrymod.CarryRefused as exc:
                 return _refuse(exc.code, str(exc), tid=tid)
-            ws = carrymod.relocate(root, root.parent, spec.name, task_id, ws) if ws else ws
+            if not probe:
+                ws = carrymod.relocate(root, root.parent, spec.name, task_id, ws) if ws else ws
         if ws:
             try:
-                rec = attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root,
-                                       marked=take_pause_mark(pause_mark_file(root, spec.name, task_id)))
+                rec = attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root, probe=True) if probe \
+                    else attach_workspace(WorkspaceRecord.from_json(ws), tid, spec.worktree, root,
+                                          marked=take_pause_mark(pause_mark_file(root, spec.name, task_id)))
             except WorkspaceRefused as exc:
                 return _refuse(exc.word, str(exc), tid=tid)
             ws_update = rec.to_json()
         else:
             ws_update = None
+        if probe:  # every refusal is behind us; nothing was written
+            return None
         prior = before
         if touch is not None and d is not None:
             intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision=row_decision)
@@ -1304,9 +1433,11 @@ def touches(pause_kind: str, stop_reason: str, d: Decision) -> list[dict[str, st
 
 
 def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, values: Mapping[str, Any],
-                  d: Decision | None, settings: RunSettings) -> dict[str, Any] | RunOutcome:
+                  d: Decision | None, settings: RunSettings, probe: bool = False) -> dict[str, Any] | RunOutcome:
     """ASK-B8: validate and keep this resume's answers. Returns the human node's extra payload when the set
-    is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3)."""
+    is complete and the check passes, else the outcome of this call: a refusal, or `still asking` (exit 3).
+    With `probe` it returns only a refusal, or an empty payload, and writes nothing."""
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
     tid = thread_id(spec.name, task_id)
@@ -1331,17 +1462,22 @@ def _answers_step(spec: WorkflowSpec, task_id: str, root: Path, unit: str, value
     if d is not None and asking.unanswered(qs, merged, defaults=True):  # `proceed` needs the set complete
         return _refuse("answers_missing", f"{unit} still needs "
                        f"{', '.join(asking.unanswered(qs, merged, defaults=True))}", tid=tid)
-    log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
     missing = asking.unanswered(qs, merged, defaults=False) if d is None else []
     final = asking.complete(qs, merged)
     problems = [] if missing else asking.check_problems(u.ask, final)
+    if probe:  # every refusal of the step is behind us; the rest writes the answers and the ledger
+        if missing or problems:  # still asking: exit 3, not a refusal
+            return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", message=f"{tid}: still asking at {unit}")
+        return {}
+    log = RunLog(run_dir(root, spec.name, task_id) / "run.jsonl")
     log.write("answers", unit=unit, answered=sorted(new), missing=missing, check_passed=not problems and not missing,
               caller=dict(settings.caller))
     if missing or problems:
         asking.store(path, unit, merged, done=False)
         payload = {"kind": "input", "unit": unit, "questions": asking.shown(qs, merged), "missing": missing,
                    "check_problems": problems,
-                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value>"}
+                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value> "
+                             f"--reason <{'|'.join(OPERATOR_REASONS)}>"}
         why = f"still needs {', '.join(missing)}" if missing else f"the answers check: {'; '.join(problems)}"
         return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", payload=payload,
                           message=f"{tid}: answers kept; {unit} {why}")
@@ -1353,6 +1489,7 @@ def _deadline_answers(spec: WorkflowSpec, task_id: str, root: Path, unit: str, v
                       settings: RunSettings) -> dict[str, Any] | RunOutcome:
     """ASK-B10, ASK-B11: complete an overdue ask from its defaults and run the author's check as for a person's
     answers. A pass returns the human node's extra payload; a refusal keeps only the given answers (exit 3)."""
+    from tempergraph.improve.pause_facts import OPERATOR_REASONS
     from tempergraph.run import asking
 
     tid = thread_id(spec.name, task_id)
@@ -1370,7 +1507,8 @@ def _deadline_answers(spec: WorkflowSpec, task_id: str, root: Path, unit: str, v
         asking.store(path, unit, given, done=False)
         payload = {"kind": "input", "unit": unit, "questions": asking.shown(qs, given), "missing": [],
                    "check_problems": problems,
-                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value>"}
+                   "resume": f"tempergraph resume {spec.name} {task_id} --decision answer:<name>=<value> "
+                             f"--reason <{'|'.join(OPERATOR_REASONS)}>"}
         return RunOutcome(exit_code=ExitCode.PAUSED, reason="input", payload=payload,
                           message=f"{tid}: the deadline's defaults were refused; {unit} the answers check: "
                                   f"{'; '.join(problems)}")
@@ -1403,8 +1541,50 @@ def intervention(root: Path, spec: WorkflowSpec, task_id: str, touch: tuple[str,
            "cause": "auto_reopen" if engine else reason or kind}
     if settings.operator_reason:
         row["operator_reason"] = settings.operator_reason
+    if decision is None and not engine:  # HUM-B19: a decision at a pause holds what it answered
+        item = pause.get("item") if pause and kind != "breakpoint" else None
+        row["item"] = str(item) if item else "none"
+        row["answered"] = _answered(run_dir(root, spec.name, task_id) / "run.jsonl", owner, inner, item,
+                                    lookup=kind != "breakpoint")
     Ledger(path=root / "ledger.jsonl").append(row)
     return row
+
+
+ANSWERED_FACTS = ("check", "failed", "environmental", "blockers", "gap", "guard", "claim")
+
+
+def _answered(log: Path, child: str, unit: str, item: Any, *, lookup: bool = True) -> dict[str, Any]:
+    """HUM-B19: the last `check` and `judgement` records of the unit, child and item after the unit's last
+    `unit_entered`, as ids, enums, booleans and numbers; `not recorded` for each fact the log does not hold."""
+    out: dict[str, Any] = {k: "not recorded" for k in ANSWERED_FACTS}
+    if not lookup:
+        return out
+    from tempergraph.run.events import records as log_records
+
+    def mine(r: Mapping[str, Any]) -> bool:
+        return r.get("unit") == unit and (r.get("child") or "") == child
+
+    recs = [r for r in log_records(log) if mine(r)]
+    entered = [i for i, r in enumerate(recs) if r.get("kind") == "unit_entered"]
+    visit = recs[entered[-1] + 1:] if entered else recs
+    same = [r for r in visit if (r.get("item") or None) == (item or None)]
+    check = next((r for r in reversed(same) if r.get("kind") == "check"), None)
+    judged = next((r for r in reversed(same) if r.get("kind") == "judgement"), None)
+    if check is not None:
+        out["check"] = str(check.get("result") or "not recorded")
+        if isinstance(check.get("failed"), list):
+            out["failed"] = [str(x) for x in check["failed"]]
+        if isinstance(check.get("environmental"), bool):
+            out["environmental"] = check["environmental"]
+    if judged is not None:
+        if isinstance(judged.get("blockers"), list):
+            out["blockers"] = [str(x) for x in judged["blockers"]]
+        if isinstance(judged.get("gap"), bool):
+            out["gap"] = judged["gap"]
+        if judged.get("guard") is not None:
+            out["guard"] = str(judged["guard"])
+        out["claim"] = str(judged.get("claim") or "none")
+    return out
 
 
 def _last_unit(values: Mapping[str, Any]) -> str:

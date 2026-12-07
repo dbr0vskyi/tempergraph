@@ -11,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
 from tempergraph.run.outcome import outcome_unit
@@ -294,13 +293,16 @@ def test_each_rule_file_criterion_is_a_blocker_checked_by_its_gate_and_names_its
     assert names and all(n in row["text"] for n in names)
 
 
-def test_the_outcome_record_has_the_revision_entry_of_issue_150() -> None:  # AC 6
+def test_the_outcome_record_has_the_revision_entry_of_issue_150() -> None:  # AC 6, AC 17
     o = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
     entry = next(r for r in o["revisions"] if "issue 150" in r.get("note", ""))
     assert entry["origin"] == "authored" and entry["revision"] >= 23
     assert o["revision"] == o["revisions"][-1]["revision"] >= entry["revision"]
     stamp = json.loads((ROOT / "stamp.json").read_text(encoding="utf-8"))
-    assert stamp["outcome_revision"] == o["revision"]
+    # The equality of stamp and record is written by the regeneration (`tempergraph author verify`)
+    # after the code gate, so a code step that adds a revision cannot hold it.
+    assert stamp["outcome_revision"] in [r["revision"] for r in o["revisions"]]
+    assert stamp["outcome_revision"] <= o["revision"]
 
 
 def test_the_phase_scope_criterion_is_graded_on_the_paths_changed_since_the_phase_step_was_entered() -> None:
@@ -335,9 +337,9 @@ def test_the_expand_and_test_first_criteria_are_blockers_checked_by_their_gate(
 
 
 @pytest.mark.parametrize("cid", ["ts-code-once", "ts-code-preview", "ts-code-previewed", "ts-code-session",
-                                 "ts-code-rerun", "ts-code-ran"])
+                                 "ts-code-rerun", "ts-code-ran", "ts-code-left", "ts-code-leftrun"])
 def test_each_code_criterion_of_the_run_is_a_warning_checked_by_the_gate_with_the_text_of_its_spec_row(
-        cid: str) -> None:  # AC 1, AC 2, AC 3, AC 4, AC 5, ts-code-once, ts-code-preview, ts-code-ran
+        cid: str) -> None:  # AC 1, AC 2, AC 3, AC 4, AC 5, AC 9, ts-code-once, ts-code-preview, ts-code-ran, ts-code-left, ts-code-leftrun
     where, row = _criteria()[cid]
     assert where == "code" and row["text"] == _rows("code.spec.md")[cid]
     assert row["severity"] == "warning" and row["verified_by"] == "check"
@@ -379,3 +381,33 @@ def test_the_discovery_prompt_states_the_budget_and_the_moved_ids() -> None:  # 
     assert "400 lines" in prompt and "30,720 bytes" in prompt and "split by capability" in prompt
     assert "keeps its id" in prompt
     assert all(f.status == "pass" for f in checks._prompt_says("ts-dis-narrow"))
+
+
+@pytest.mark.parametrize("cid, severity, by", [
+    ("ts-code-named", "blocker", "check"), ("ts-code-leads", "warning", "check"),
+    ("ts-code-realpath", "blocker", "judge"), ("ts-code-flagged", "warning", "judge"),
+    ("ts-code-entry", "blocker", "judge"),
+])
+def test_the_criterion_tests_gate_criteria_have_the_text_of_their_spec_rows(
+        cid: str, severity: str, by: str) -> None:  # CRT-AC3, CRT-AC5, CRT-AC8, CRT-AC12, CRT-AC14
+    where, row = _criteria()[cid]
+    assert where == "code" and row["text"] == _rows("code.spec.md")[cid]
+    assert row["severity"] == severity and row["verified_by"] == by
+    if by == "check":
+        assert row["verifier"]["check"] == "tgwf_temperspec.checks:code_check"
+    else:
+        scale = row["verifier"]["scale"]
+        assert all(k in scale for k in ("met", "partial", "unmet", "evidence")) and scale["seeds"]
+        assert row["verifier"]["references"] == ["plan"]
+        assert len(scale["seeds"]) >= 2
+    if cid == "ts-code-flagged":
+        assert row["text"].startswith("No test that is not the only proof of a criterion")
+        assert "unmet warning in the gate's result and blocks nothing" in row["text"]
+        assert "not the only proof" in row["verifier"]["scale"]["unmet"] + row["check_method"]
+        assert "unmet-ts-code-flagged-hand-file" in row["verifier"]["scale"]["seeds"]
+    o = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
+    note = o["revisions"][-1]["note"]
+    assert all(c in note for c in ("ts-code-named", "ts-code-leads", "ts-code-realpath", "ts-code-flagged", "ts-code-entry"))
+    for spec in ("criterion-tests.spec.md", "code.spec.md"):
+        text = (ROOT / "docs" / "specs" / spec).read_text(encoding="utf-8")
+        assert len(text.splitlines()) <= 400 and len(text.encode("utf-8")) <= 30720

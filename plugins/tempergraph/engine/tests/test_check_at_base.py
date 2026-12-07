@@ -142,8 +142,8 @@ def test_a_run_at_the_base_is_reused_in_the_visit(base_repo: tuple[Path, str], t
     assert not other.run("git show HEAD:README.md", reuse=False, at_base=True).reused  # reuse is asked for
 
 
-def test_a_run_killed_at_the_limit_is_not_stored(base_repo: tuple[Path, str], tmp_path: Path) -> None:
-    # CHK-AC9: starts again after a run killed at the limit
+def test_a_run_killed_at_the_limit_is_recorded_and_never_reused(base_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CHK-AC9, KIL-AC3: starts again after a run killed at the limit, and each kill leaves its row
     repo, base = base_repo
     store = tmp_path / "runs.jsonl"
     cmd = "python -m timeit -n 1000000000 pass"
@@ -151,7 +151,8 @@ def test_a_run_killed_at_the_limit_is_not_stored(base_repo: tuple[Path, str], tm
         ctx = make(repo, tmp_path, base, store=store, base_dir=tmp_path / f"b{n}", tag=str(n))
         r = ctx.run(cmd, timeout_s=1, reuse=True, at_base=True)
         assert r.at_base and r.timed_out and not r.finished and not r.reused
-    assert not store.exists() or not store.read_text().strip()
+    rows = [json.loads(ln) for ln in store.read_text().splitlines()]
+    assert len(rows) == 2 and all(x["run"]["outcome"] == "killed" and x["at_base"] is True for x in rows)
 
 
 def test_a_workspace_key_never_matches_a_base_key(base_repo: tuple[Path, str], tmp_path: Path) -> None:
@@ -166,6 +167,53 @@ def test_a_workspace_key_never_matches_a_base_key(base_repo: tuple[Path, str], t
     again = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b3", tag="3").run(cmd, reuse=True)
     assert again.reused and not again.at_base  # and the base run is not the workspace run
     assert {json.loads(ln)["at_base"] for ln in store.read_text().splitlines()} == {False, True}
+
+
+def test_a_run_at_the_base_holds_and_reuses_by_its_python_path(base_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CRE-AC5: the base key holds the python path
+    repo, base = base_repo
+    store = tmp_path / "runs.jsonl"
+    cmd = "git show HEAD:README.md"
+    commit(repo, "a/keep.txt", "a\n")
+    base = commit(repo, "b/keep.txt", "b\n")  # the folders of a run at the base are the base commit's (CRE-B7)
+    first = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b1", tag="1")
+    a = first.run(cmd, reuse=True, at_base=True, python_path=["a"])
+    assert a.at_base and not a.reused and a.python_path == ["a"]
+    same = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b2", tag="2")
+    b = same.run(cmd, reuse=True, at_base=True, python_path=["a"])
+    assert b.reused and b.python_path == ["a"]
+    for other in ([], ["b"]):
+        ctx = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b3", tag="3")
+        assert not ctx.run(cmd, reuse=True, at_base=True, python_path=other).reused, other
+    bad = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b4", tag="4")
+    r = bad.run(cmd, reuse=True, at_base=True, python_path=["../x"])
+    assert r.not_started and r.extra["refused"] == "python path outside the workspace"
+
+
+def test_cre_ac6_a_run_at_the_base_imports_from_the_base_checkouts_own_folders(repo: Path, tmp_path: Path,
+                                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRE-AC6 (CRE-B7)
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    commit(repo, "imp.py", "import marker_mod\nprint('VALUE=' + marker_mod.VALUE)\n")
+    commit(repo, "gone/keep.txt", "only at the base\n")
+    base = commit(repo, "lib/marker_mod.py", "VALUE = 'base'\n")
+    commit(repo, "lib/marker_mod.py", "VALUE = 'head'\n")
+    commit(repo, "new/keep.txt", "only at the head\n")
+    g(repo, "rm", "-q", "-r", "gone")
+    g(repo, "commit", "-q", "-m", "remove gone")
+    ctx = make(repo, tmp_path, base, base_dir=tmp_path / "bases")
+    ctx.allow = ("python imp.py",)
+    here = ctx.run("python imp.py", python_path=["lib"])
+    there = ctx.run("python imp.py", at_base=True, python_path=["lib"])
+    assert "VALUE=head" in Path(here.output_path).read_text()
+    assert there.at_base and there.exit_code == 0 and "VALUE=base" in Path(there.output_path).read_text()
+    kept = ctx.run("python imp.py", at_base=True, python_path=["lib", "gone"])  # a folder only the base commit holds
+    assert kept.exit_code == 0 and "VALUE=base" in Path(kept.output_path).read_text()
+    before = len(ctx.runs)
+    late = ctx.run("python imp.py", at_base=True, python_path=["new"])  # a folder only the head holds
+    assert late.not_started and late.at_base and late.extra["refused"] == "python path outside the workspace"
+    assert len(ctx.runs) == before
+    ctx.cleanup()
 
 
 # --- nothing is left behind ----------------------------------------------------------------------------------
@@ -271,4 +319,5 @@ def test_an_environmental_fail_at_a_gate_escalates_with_no_judge_and_no_retry(re
     assert "exit 128 at the gate and 128 at the base" in checks[0]["evidence"]
     store = run_dir(state_root_path(repo), "demo", "E-1") / "command_runs.jsonl"  # the run at the base was recorded
     rows = [json.loads(ln) for ln in store.read_text().splitlines()]
-    assert [(r["at_base"], r["run"]["exit_code"], r["run"]["at_base"]) for r in rows] == [(True, 128, True)]
+    # KIL-B22: every finished command leaves a row, the run at the gate and the run at the base
+    assert [(r["at_base"], r["run"]["exit_code"], r["run"]["at_base"]) for r in rows] == [(False, 128, False), (True, 128, True)]

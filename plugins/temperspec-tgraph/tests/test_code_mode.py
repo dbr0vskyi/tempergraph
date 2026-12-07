@@ -16,7 +16,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from tempergraph.api import Gate, Judge
 from tempergraph.catalog import Catalog
 from tempergraph.cli.main import main
@@ -215,10 +214,11 @@ def test_the_workflow_validates_and_declares_the_switch() -> None:
     kinds = {u["name"]: u["kind"] for u in blueprint["units"]}
     assert kinds["code_mode"] == "switch" and kinds["code_join"] == "route" and kinds["phase"] == "map"
     assert kinds["regeneration"] == "script"
-    # AC 6: the new map unit validates, runs its phases one after another, has no line back, and leaves the join as it was
+    # AC 6: the new map unit validates, runs its phases one after another, has the lines back to the expand and plan steps
+    # (PHC-AC14), and leaves the join as it was
     phase = SPEC.units["phase"]
     assert phase.kind == "map" and phase.map is not None and phase.map.mode == "sequential"
-    assert phase.map.items_from == ("expand", "phases") and not phase.gate.back_targets
+    assert phase.map.items_from == ("expand", "phases") and set(phase.gate.back_targets) == {"expand", "plan"}
     comp = SPEC.units["code_mode"].switch.complexity  # type: ignore[union-attr]
     assert comp is not None and comp.joins_at == "code_join"
     from tempergraph.package.docs_check import docs_check
@@ -522,9 +522,10 @@ def test_the_report_divides_a_cells_cost_by_the_sum_of_its_phases(repo: Path) ->
 
 def test_a_quick_lane_run_takes_no_arm_and_enters_no_expand_step(repo: Path) -> None:
     # AC 1, CDM-AC15 (CDM-B9)
-    out = _run(repo, [_triage("quick"), _coder])
+    out = _run(repo, [_triage("quick"), _coder, _reader])
     assert out.exit_code is ExitCode.FINISHED, out.message
-    assert _entered(repo) == ["triage", "code", "regeneration", "code_join"]  # IRV-AC2 (IRV-B2): the quick lane takes no review
+    # IRV-AC1 (IRV-B1): the quick lane takes the review; it takes no arm and no expand step
+    assert _entered(repo) == ["triage", "code", "regeneration", "code_join", "independent_review"]
     assert _routes(repo) == []
 
 

@@ -11,7 +11,6 @@ import time
 from pathlib import Path
 
 import pytest
-
 from tempergraph.api import checks as api_checks
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, git_facts
@@ -177,7 +176,7 @@ MARK = "set unread true and give the path and lines to open as its fix"
 
 
 def test_the_judge_list_of_the_workflow_is_the_briefs_of_the_judges_folder() -> None:  # JRD-AC9, AC 7
-    assert JUDGES == sorted(p.stem for p in (ROOT / "judges").glob("*.md"))
+    assert sorted(p.stem for p in (ROOT / "judges").glob("*.md")) == JUDGES
     assert {"phase", "independent_review", *UNITS} <= set(JUDGES)
 
 
@@ -204,9 +203,9 @@ def test_the_code_brief_never_marks_a_file_beyond_the_budget_unread() -> None:  
 
 def test_the_outcome_record_takes_revision_30_for_issue_204() -> None:  # AC 9
     outcome = json.loads((ROOT / "outcome.json").read_text())
-    assert outcome["revision"] == 30
-    last = outcome["revisions"][-1]
-    assert last["revision"] == 30 and "204" in last["note"]
+    entry = next(e for e in outcome["revisions"] if e["revision"] == 30)
+    assert "204" in entry["note"]
+    assert outcome["revision"] == outcome["revisions"][-1]["revision"] >= 30
 
 
 @pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])
@@ -227,7 +226,7 @@ def test_every_judge_text_grades_search_lines_alone_partial(name: str) -> None: 
 
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
-    assert len(seeds) == 10
+    assert len(seeds) == 21  # the ten realpath cases of the five shapes, the flagged case and the earlier ten
     for seed in seeds:
         evidence = json.loads((seed / "fixture" / "check.json").read_text())["evidence"]
         for prefix in ("Changed source lines:", "Reading budget:", SOURCE_LINE):

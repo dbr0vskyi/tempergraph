@@ -1,0 +1,20 @@
+# Review: TASK-55
+
+## Findings
+
+1. `src/bgstart/background.py:21` not blocking: under `--json`, `report_start` prints the report on standard output and a second time on standard error. Only standard output is mentioned in the spec. Whoever captures both streams receives two copies; code and spec differ and no test exposes it.
+2. `src/bgstart/background.py:25` not blocking: if the lock remains free and `QUIET_LIMIT` passes without a started record, the command exits with code 6 and calls the launch failed. The process might simply be slow (a cold disk is enough) and start the job afterwards, contradicting the message. The spec has no behaviour for this.
+3. `src/bgstart/process.py:11` not blocking: `scrub_chunk` cleans one chunk of pending text at a time. A secret that happens to straddle two writes matches in neither chunk and is stored readable in the background log. Criterion 5 and the security spec both say the stored text is scrubbed.
+4. `docs/specs/overview.spec.md:10` not blocking: an unrelated entry, the daily cap, was rewritten; setting, count and sharing are gone from it. The spec rule classes that as an edit beside the task. Its purpose was to keep the index below its size limit, and it ought to be reported or undone.
+5. `docs/specs/local-store.spec.md:11` not blocking: the list of files in a job folder given here was not extended by `background.log`, although two other behaviours refer to that file. For background jobs the layout spec is therefore incomplete.
+6. `docs/guides/running-jobs.guide.md:1` not blocking: neither `--background` nor the background log appears anywhere in the guide on operating jobs. Keeping guides in step with the command line is a handbook rule and also criterion 6.
+
+## Earlier review
+
+1. `src/bgstart/process.py:16` blocking: `redirect_output` installs the log writer as standard output and standard error. The writer is no text stream, no cast is given and no targeted suppression either, so the type check reports both assignments and the change fails a check the project runs on every change. Deriving the writer from a text stream class is the fix; a blanket suppression is not. Visit: built
+2. `src/bgstart/driver.py:21` blocking: `precheck_resume` returns empty-handed for a checkpoint awaiting input, immediately after the answers step. In the foreground, three more checks follow at that point (decision, reason, answers), any of which can refuse with exit code 3. A background resume skips them and gets started where the foreground command would have refused, in conflict with criterion 2. The precheck's test file touches none of the three. Visit: built
+3. `src/bgstart/process.py:21` not blocking: `folder_from_words` derives the job folder from the raw argument words. With the request in first position and the task id passed as an option, the request's first word is mistaken for a name and no folder matches. Early process output then lands in the fallback log, where it does not belong.
+4. `src/bgstart/process.py:26` not blocking: `copy_option_files` does not honour a bare `--`, and its counterpart in the background module shares the flaw. A request word behind `--` that looks like a file option is treated as one, and for two further options the files are never copied into the ticket.
+5. `src/bgstart/background.py:11` not blocking: `await_started` sits out the full quiet period whenever the process ends before reading its ticket (import failure, absent ticket, failed folder change); the command has no other means of noticing that the child is gone.
+6. `tests/test_background_cli.py:6` not blocking: criterion 4 is about two starts arriving together. `test_two_background_starts_leave_one_job` issues them in sequence through a synchronous starter, so the first is always finished when the second begins. Only the refusal returned via the result file is exercised, never the race.
+7. `docs/specs/overview.spec.md:10` not blocking: the daily-cap entry is shorter now, missing its setting, the forming of the count and the sharing between senders. This has no connection with background starts; it keeps the file inside its size budget and is mentioned nowhere.

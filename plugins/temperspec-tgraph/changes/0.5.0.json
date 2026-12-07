@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "version": "0.5.0",
+  "entries": [
+    {
+      "id": "E0.5.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "regeneration python_path, engine and source in the report",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the key is optional; an entry without it runs as before and a stored report row without the new fields reads as not reported"},
+      "proof": [],
+      "note": "An entry of `tempergraph.regenerations.json` may hold `python_path`; each row of the regeneration report holds `engine` and `source`; a failure on another source than the declared one pauses the run; findings name the regeneration, the exit code and the build (RGN-B19, RGN-B20, RGF-B9 to RGF-B13)."
+    },
+    {
+      "id": "E0.5.0-2",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "setting delivery",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the default `pull_request` keeps today's behaviour; a run that names no level ends as before"},
+      "proof": [],
+      "note": "The setting `delivery` (`pull_request`, `push`, `commit`, `none`) chooses where the last stage ends; the level is chosen with `--set settings.delivery=<level>` on `run` or `resume`, and the finalizer outcomes `committed` and `left` are new (DLV-B1 to DLV-B15)."
+    }
+  ]
+}

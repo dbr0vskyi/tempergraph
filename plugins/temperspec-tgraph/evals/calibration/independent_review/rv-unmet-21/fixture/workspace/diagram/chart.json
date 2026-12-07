@@ -1,0 +1,7 @@
+{
+  "name": "flowchart",
+  "edges": [
+    {"from": "build.check", "to": "build.step"}
+  ],
+  "schema": 1
+}

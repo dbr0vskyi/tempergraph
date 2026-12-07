@@ -5,10 +5,9 @@ workflow does on its own paths is tested in that package's `tests/`, not here (A
 from __future__ import annotations
 
 import json
-import os
 import subprocess
-import sys
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -16,9 +15,8 @@ from tempergraph.package import selftest
 from tempergraph.package.loader import load_package
 from tempergraph.run.outcome_trust import coverage
 
-from .conftest import ENGINE_ROOT, REPO_ROOT, workflow_packages
+from .conftest import REPO_ROOT, package_pytest_command, package_test_files, workflow_packages
 
-ENGINE_SRC = ENGINE_ROOT / "src"  # the engine source this suite runs on (tests/conftest.py puts it first)
 PACKAGES = workflow_packages()
 IDS = [p.name for p in PACKAGES]
 
@@ -51,11 +49,38 @@ def test_package_is_in_the_marketplace(root: Path) -> None:
     assert "tempergraph" in manifest["dependencies"]
 
 
-@pytest.mark.parametrize("root", [p for p in PACKAGES if (p / "tests").is_dir()],
-                         ids=[p.name for p in PACKAGES if (p / "tests").is_dir()])
-def test_package_own_tests_pass(root: Path) -> None:
+class PackageCase(NamedTuple):
+    root: Path
+    rel: str
+
+    @property
+    def id(self) -> str:
+        return f"{self.root.name}/{self.rel}"
+
+
+def package_cases(roots: list[Path] | None = None) -> list[PackageCase]:
+    """One case for each test file of each package's `tests` folder, found from the folder now (TST-B14)."""
+    return [PackageCase(root, rel) for root in (PACKAGES if roots is None else roots)
+            for rel in package_test_files(root)]
+
+
+def run_package_file(root: Path, rel: str) -> subprocess.CompletedProcess[str]:
+    """The one test file `rel` of the package at `root`, in a process of its own (TST-B15)."""
+    cmd, env = package_pytest_command(root, root / "tests" / rel)
+    return subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                          check=False)
+
+
+def assert_case_passed(rel: str, got: subprocess.CompletedProcess[str]) -> None:
+    """A non-zero exit fails the case (a file that collects nothing exits 5), with the file's output (TST-B16)."""
+    assert got.returncode == 0, f"{rel} exited {got.returncode}:\n{(got.stdout + got.stderr)[-2000:]}"
+
+
+CASES = package_cases()
+
+
+@pytest.mark.parametrize("case", CASES, ids=[c.id for c in CASES])
+def test_package_own_tests_pass(case: PackageCase) -> None:
     # DUR-AC10: serves the regenerated diagrams of rows 4.9 to 4.11; each package's own self-test runs on the engine src.
-    got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-o", "addopts=",
-                          str(root / "tests")], cwd=root, capture_output=True, text=True,
-                         env={**os.environ, "PYTHONPATH": os.pathsep.join([str(ENGINE_SRC), str(root / "workflow")])})
-    assert got.returncode == 0, got.stdout[-2000:]
+    # TST-B14 to TST-B17: one case for each test file, each in a process of its own.
+    assert_case_passed(case.rel, run_package_file(case.root, case.rel))

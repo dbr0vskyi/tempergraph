@@ -6,7 +6,17 @@ A judge can read every system its step can change and can change nothing. The en
 
 ## Depends on
 
+- `executor-claude-code.spec.md`: the read rules a step is given and the plugins passed to it (ECC-B7, ECC-B16), the `denied` event (ECC-B11)
 - `executor-interface.spec.md`: launcher-owned workspace paths (EXI-B30)
+- `judge-and-verdict.spec.md`: a re-read is the same judge (JDG-B18)
+- `local-observability-store.spec.md`: the state root and a run's folder (LOS-B7, LOS-B8)
+- `workflow-package.spec.md`: no judge session loads the workflow plugin (PKG-B23)
+- Outside: the `claude` command-line tool, whose permission rules hold a judge session to its folders
+
+## Does not own
+
+- What a step may read, search and list: `executor-claude-code.spec.md`
+- The files a proposal's judge is given to read, and what its prompt says about them: `proposal-judge.spec.md`
 
 ## Behaviours
 
@@ -68,15 +78,67 @@ WHEN a judgement is guarded THE engine SHALL record in the run log the view set 
 
 - GIVEN a discarded judgement WHEN the gate decides THEN the verdict is ESCALATE and the run log holds the view set and `discarded`
 
+### GRD-B10 A judge reads only the folders its request names
+
+WHEN a judge session on `claude` launches THE engine SHALL let it read, search and list a path only inside its working folder, the plugin folders its request names and the read roots its request names ([ECC-B7](executor-claude-code.spec.md)), so that a call on any other path is refused.
+
+- GIVEN a judge whose request names no plugin folder and no read root WHEN it reads, searches and lists inside its working folder THEN each call succeeds
+- GIVEN the same judge WHEN it reads, searches or lists a path in a sibling of its working folder THEN each call is refused
+- GIVEN a judge whose request names a folder as a read root WHEN it reads, searches and lists inside that folder THEN each call succeeds
+
+### GRD-B11 A gate's judge reads its workflow's plugin folders
+
+WHEN a judge session of a gate in a run launches on `claude`, a re-ask, a re-read ([JDG-B18](judge-and-verdict.spec.md)) or an audit of the judge included, THE engine SHALL let it read, besides its working folder, only the workflow plugin's folder, when the workflow has one, and the folder of each plugin that plugin depends on and that is found beside it ([ECC-B16](executor-claude-code.spec.md)), leaving out a folder that GRD-B13 excludes.
+
+- GIVEN a workflow plugin that depends on a plugin found beside it WHEN its gate's judge reads a file in either plugin's folder THEN the read succeeds
+- GIVEN a workflow plugin whose dependency is found nowhere WHEN its gate's judge launches THEN the workflow plugin's folder is the only folder it reads besides its working folder
+- GIVEN a gate's judge that is re-read WHEN the re-read reads a file in the workflow plugin's folder THEN the read succeeds
+
+### GRD-B12 A judge outside every gate of a run reads its working folder and its read roots only
+
+WHEN a judge session that belongs to no gate of a run launches on `claude` with tools THE engine SHALL name no plugin folder in its request, so that it reads, searches and lists inside its working folder and the read roots its request names only.
+
+- GIVEN a judge that grades a calibration case of a workflow's gate WHEN it reads a file in that workflow plugin's folder THEN the read is refused
+- GIVEN a judge that grades a proposal's patch WHEN it reads a path in the proposal's worktree outside its working folder and its read root THEN the read is refused
+- GIVEN a judge that grades a proposal's patch WHEN it reads a file in its read root THEN the read succeeds
+
+### GRD-B13 A judge's request names no folder of engine state or above its working folder
+
+WHEN the engine builds the request of a judge session THE engine SHALL name in it no plugin folder and no read root that is the state root, a run's folder ([LOS-B7, LOS-B8](local-observability-store.spec.md)) or a folder above the judge's working folder.
+
+- GIVEN a judge whose working folder lies below the state root WHEN its request is built THEN the state root is neither a plugin folder nor a read root of it
+- GIVEN a gate's judge of a workflow whose plugin folder is not above the judge's working folder WHEN its request is built THEN the plugin's folder is named
+
+### GRD-B14 A judge launched with no tools has no tool, no MCP server and no allow rule
+
+WHEN a judge is launched with no tools on `claude` THE engine SHALL give its session no built-in tool, no MCP server and no allow rule, so that it reads, searches and lists no path.
+
+- GIVEN a judge launched with no tools WHEN its argv is read THEN `--tools` has an empty value, `--strict-mcp-config` is present and `--allowedTools` is absent
+- GIVEN a judge launched with the read, search and list views WHEN its argv is read THEN `--tools` is `Read,Grep,Glob`
+
+### GRD-B15 A call refused for its path leaves the judgement standing
+
+WHEN a call to a tool of a judge's view set is refused because its path lies outside the folders of GRD-B10 THE guard SHALL leave the judgement standing.
+
+- GIVEN a judge whose `Read` of a path outside its folders was refused and that then graded every criterion WHEN the guard runs THEN the judgement is not discarded
+- GIVEN a judge that called a tool outside its view set and was refused WHEN the guard runs THEN the judgement is discarded as GRD-B2 says
+
 ## Acceptance criteria
 
 - GRD-AC1 (GRD-B1, GRD-B7): Every catalog entry is keyed by full executor tool name; a source test forbids pattern matching in the catalog
 - GRD-AC2 (GRD-B2, GRD-B3, GRD-B4, GRD-B5, GRD-B6, GRD-B8): Each guard case is covered for every executor's tool names
-- GRD-AC7 (GRD-B3, EXI-B30): A declared launcher-owned path that changes during a judge session does not cause the guard to discard the judgement
+- GRD-AC7 (GRD-B3): A declared launcher-owned path that changes during a judge session does not cause the guard to discard the judgement
 - GRD-AC3 (GRD-B9): A discarded judgement never routes PROCEED
 - GRD-AC4 (GRD-B9): The run log records, per judgement, the view set used and the guard status
 - GRD-AC5 (GRD-B2): A planted subagent call in a judge stream is detected on the stream fixtures of every executor that maps `subagent`
 - GRD-AC6 (GRD-B1, GRD-B7): A step that declares an MCP write tool the view catalog lists gives its judge that tool's read view and never the write tool itself, and a declared MCP tool the catalog does not list gives its judge no view and is recorded as deferred
+- GRD-AC8 (GRD-B10): Against a stand-in `claude` that lets a call on a path inside the working folder or an allow rule's folder succeed and refuses any other with the CLI's `permission_denied` line, a judge launch whose scripted call names a path outside its folders gets the refusal and a session record holding one `denied` event ([ECC-B11](executor-claude-code.spec.md)), and the same launch with that folder named as a read root succeeds
+- GRD-AC9 (GRD-B10): Live, on the signed-in `claude`, a judge launch with one read root cannot read, search or list a sibling of its working folder and can do all three under the root
+- GRD-AC10 (GRD-B11): The requests of a gate's judge, its re-ask, its re-read and its audit name the workflow plugin's folder and the folders of its dependencies found beside it as plugin folders and no read root, and no judge argv holds `--plugin-dir` ([PKG-B23](workflow-package.spec.md))
+- GRD-AC11 (GRD-B12): The request of a judge that grades a calibration case names no plugin folder and no read root, and the request of one that grades a proposal's patch names no plugin folder and one read root
+- GRD-AC12 (GRD-B13): The request of each judge launch site, built from a fixture, names no plugin folder or read root that is the state root, a run's folder or a folder above its working folder
+- GRD-AC13 (GRD-B14): On every launch site that gives a judge no tools, the argv holds `--tools` with an empty value and `--strict-mcp-config` and holds no `--allowedTools`
+- GRD-AC14 (GRD-B15): The guard returns `clean` for a session whose `Read` of a path outside its folders was refused and `discarded` for a session that called a tool outside its view set
 
 ## Open questions
 

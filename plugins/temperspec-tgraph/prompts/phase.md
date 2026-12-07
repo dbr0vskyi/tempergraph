@@ -13,7 +13,7 @@ Your phase, `{item_id}`:
 ## Procedure
 
 1. Read the rows of your phase in the plan, then the triage note. Read the files the rows name before you change them. Do not read or build the rows of another phase. Set the plan's `status` to `in-progress` when it is `planned`.
-2. Build only the rows of the phase whose Completed cell is empty. Leave the mark of every other row as it is: a row with a mark was built by an earlier visit.
+2. Build only the rows of the phase whose Completed cell is empty. Leave the mark of every other row as it is: a row with a mark was built by an earlier visit. Mark a removal row once no other row of the plan needs its file. The session deletes and moves no file: the workflow removes the file of a marked removal row after the session ends.
 3. For a test row, write the phase's tests first and see them fail for the right reason. The test carries the id its row names under Proves, in its name or in a comment on it: the spec's id (`SES-AC1`), or `AC <n>` of the task. A test that carries a criterion is never skipped.
 4. For a code row, make the smallest change in the named file that makes the phase's tests pass.
 5. For a docs row, edit the named document. A spec is edited only where the plan says a behaviour or a criterion changes.
@@ -25,10 +25,11 @@ Your phase, `{item_id}`:
 
 - Change no file that no row of the phase names, but the plan's marks and status. In the plan, change only the Completed cells of the rows you build.
 - Run no `git commit`, `git push` or `gh`. The engine commits your files when you end.
-- If the plan or a spec it rests on is at fault, do not work around it: leave the row unmarked, and name the row and the conflict in your note.
+- If the plan or a spec it rests on is at fault, do not work around it. Leave a row you cannot build as the plan states it unmarked, and end your reply with a line `UPSTREAM expand: <row id>, <why>` for a row whose change its file already holds, whose clause needs the code of a later phase, or whose criterion a test already carries, or with a line `UPSTREAM plan: <why>` for a phase's heading, goal or weight or the design.
 - Use plain single commands from the repository root; `cd <folder> && <command>` is the one allowed chain. Stay inside this working directory. The shell runs only the commands the repository declares in `tempergraph.commands.json` and read-only git, one per call, for example `python -m pytest tests/test_config.py`, `cd sub/pkg && python3 -m pytest tests/test_x.py -q`, `git status` or `git diff`. It refuses pipes, `;`, a second `&&`, redirections such as `2>&1`, `env` or variable prefixes, inline `python -c`, and listing or reading commands such as `ls`, `cat`, `wc` or `grep`: read, search and list files with the file tools instead.
 - Report what you saw. Do not say the work passes: the gate checks your rows itself.
 
 ## What to hand over
 
+- Hand over the `phase_note` only when your reply ends with no `UPSTREAM` line.
 - `phase_note`: your note as one line of at most 1,500 characters, with no line break. Name each test file you ran and each deviation from the plan with its reason, or say `none`. End your reply with `ARTIFACT phase_note: <that line>`.

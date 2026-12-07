@@ -78,12 +78,6 @@ WHEN a step declares a `skill:<plugin>:<name>` capability THE engine SHALL give 
 
 - GIVEN a step declaring `skill:release-notes-tgraph:style` WHEN it runs on `messages-api` THEN it is refused before spend with `capability_unmapped: skill`
 
-### PKG-B8 A delivery workflow as a package
-
-WHEN a workflow ships rule sets, agents, checks and a finalizer THE package SHALL hold its rule sets as skills (one per artifact type), its agents as `agents/*.md`, its checks in `workflow/<module>/checks.py`, its finalizer in `workflow/<module>/finalizer.py`, its outcome in `outcome.json` and one spec per unit in its docs half, its plugin named `<workflow>-tgraph` and its workflow name short, with nothing in the engine naming it (OVR-B10, [ADR `the-engine-names-no-workflow`](../adr/the-engine-names-no-workflow.adr.md)).
-
-- GIVEN any package under `plugins/` WHEN the engine's source and tests are scanned THEN neither names it
-
 ### PKG-B9 Docs drift
 
 WHEN a criterion's text changed in `outcome.json` and not in its unit's spec THE engine SHALL warn `docs-drift` in `dev` mode with the criterion id and both files, and refuse the workflow in `stable` mode.
@@ -111,7 +105,7 @@ WHEN a package ships `hooks/hooks.json` or a `hooks` key (`plugin-hooks`), `.mcp
 
 ### PKG-B13 Engine manifest
 
-WHEN `tempergraph.json` is read by `read_manifest(package_path) -> PackageManifest | list[Finding]`, with no import and no model THE engine SHALL read `schema_version` (`1`); `name` (the workflow name, PKG-B14); `entry` (`<module>:<function>`, `<module>` a folder under `workflow/`); `workflow_api` (the declaration interface level, [VER-B8](version-metadata.spec.md)); `docs` (`provisional` or a rule set id, PKG-B21); optional `surfaces` (executor to `SurfaceForm`, PKG-B24); optional `audit` `{ignore: [{rule, unit?, reason, until?}]}` of accepted findings ([AUD](workflow-audit.spec.md)), an entry without a reason being the error `audit-ignore-invalid`; and optional `step_files`, package-relative glob patterns of the files its steps are told to read at run time (standards, rule files, reference documents, [PRP-B14](improvement-proposals.spec.md)), an absolute pattern or one with `..` being the error `manifest`; optional `text_budgets` (PKG-B26); warn `manifest-field-unknown` on any other field; never repeat the version, which comes from `plugin.json` ([VER-B14](version-metadata.spec.md)); treat a folder with no `tempergraph.json` as not a workflow package, `register` refusing it and reconcile skipping the plugin silently; and give `package_files(package_path) -> PackageInventory`, what is where, to digests, audit and the docs check.
+WHEN `tempergraph.json` is read by `read_manifest(package_path) -> PackageManifest | list[Finding]`, with no import and no model THE engine SHALL read `schema_version` (`1`); `name` (the workflow name, PKG-B14); `entry` (`<module>:<function>`, `<module>` a folder under `workflow/`); `workflow_api` (the declaration interface level, [VER-B8](version-metadata.spec.md)); `docs` (`provisional` or a rule set id, PKG-B21); optional `surfaces` (executor to `SurfaceForm`, PKG-B24); optional `audit` `{ignore: [{rule, unit?, reason, until?}]}` of accepted findings ([AUD](workflow-audit.spec.md)), an entry without a reason being the error `audit-ignore-invalid`; and optional `step_files`, package-relative glob patterns of the files its steps are told to read at run time (standards, rule files, reference documents, [PRP-B14](improvement-proposals.spec.md)), an absolute pattern or one with `..` being the error `manifest`; optional `improvement` (the loop's declarations, PRP-B11); optional `text_budgets` (PKG-B26); warn `manifest-field-unknown` on any other field; never repeat the version, which comes from `plugin.json` ([VER-B14](version-metadata.spec.md)); treat a folder with no `tempergraph.json` as not a workflow package, `register` refusing it and reconcile skipping the plugin silently; and give `package_files(package_path) -> PackageInventory`, what is where, to digests, audit and the docs check.
 
 - GIVEN a plugin folder without `tempergraph.json` WHEN `workflows register` runs on it THEN it is refused
 
@@ -183,7 +177,7 @@ WHEN `tempergraph.json` `surfaces` names a `SurfaceForm` for an executor (for ex
 
 ### PKG-B25 The minimal package
 
-WHEN the scaffold writes a one-step blueprint THE scaffold SHALL write the smallest valid package, which runs with defaults only ([research `design-gap-review`](../research/design-gap-review.rsrch.md) G3): `plugin.json` (`name` `<workflow>-tgraph`, `version` `0.1.0`, `description`, `author`, `license`, `dependencies: ["tempergraph"]`), `tempergraph.json` (`schema_version` 1, `name`, `entry` `<module>:workflow`, `workflow_api` 1, `docs` `provisional`), `outcome.json` with one final outcome, one intermediate outcome and three criteria, `workflow/pyproject.toml` with `name = "tgwf-<workflow>"` and no dependencies, a declaration module with routing, issue repository, one Step and one Gate with a check and a Judge, `checks.py` with the check, one prompt and one judge file, `evals/cases.json` with one case and one must-pass and one must-fail check fixture, `blueprint.json`, `authoring.json`, `diagram/`, `tests/`, `docs/` and `README.md`; relying on executor `claude`, model `medium` for the step and the judge, `retry_budget` 2, `on_fail: retry`, `on_budget_spent: ask`, no approval, workspace `auto` and `improvement_mode: dev`, the outcome gate compiled from `outcome.json` with no declaration ([OUT](run-outcome.spec.md)).
+WHEN the scaffold writes a one-step blueprint THE scaffold SHALL write the smallest valid package, which runs with defaults only ([research `design-gap-review`](../research/design-gap-review.rsrch.md) G3): `plugin.json` (`name` `<workflow>-tgraph`, `version` `0.1.0`, `description`, `author`, `license`, `dependencies: ["tempergraph"]`), `tempergraph.json` (`schema_version` 1, `name`, `entry` `<module>:workflow`, `workflow_api` 1, `docs` `provisional`), `outcome.json` with one final outcome, one intermediate outcome and three criteria, `workflow/pyproject.toml` with `name = "tgwf-<workflow>"` and no dependencies, a declaration module with routing, issue repository, one Step and one Gate with a check and a Judge, `checks.py` with the check, one prompt and one judge file, `evals/cases.json` with one case and one must-pass and one must-fail check fixture, `changes/0.1.0.json` with one entry, `blueprint.json`, `authoring.json`, `diagram/`, `tests/`, `docs/` and `README.md`; relying on executor `claude`, model `medium` for the step and the judge, `retry_budget` 2, `on_fail: retry`, `on_budget_spent: ask`, no approval, workspace `auto` and `improvement_mode: dev`, the outcome gate compiled from `outcome.json` with no declaration ([OUT](run-outcome.spec.md)).
 
 - GIVEN the minimal package WHEN `claude plugin validate --strict` runs THEN it passes
 
@@ -193,6 +187,13 @@ WHEN `validate` reads a package whose `tempergraph.json` maps a package-relative
 
 - GIVEN `text_budgets` `{"prompts/*.md": 12000}` and a 12,400-character template WHEN `validate` runs THEN it fails with `text-over-budget` naming the template
 - GIVEN no `text_budgets` WHEN `validate` runs THEN no file has a budget
+
+### PKG-B27 Change notes
+
+WHEN a package holds `changes/<version>.json`, the change notes of that version, one file for each version, THE engine SHALL read it in the shape of [VER-B17](version-metadata.spec.md) and report the error `changes-version` naming the file when its `version` differs from the file name.
+
+- GIVEN `changes/0.2.0.json` whose `version` is `0.3.0` WHEN the package is validated THEN `changes-version` is an error naming the file
+- GIVEN `changes/0.2.0.json` whose `version` is `0.2.0` WHEN the package is validated THEN no `changes-version` is reported
 
 ## Acceptance criteria
 
@@ -204,7 +205,8 @@ WHEN `validate` reads a package whose `tempergraph.json` maps a package-relative
 - PKG-AC6 (PKG-B9, PKG-B21, PKG-B22): The docs check passes on the scaffold's output, and fails with `docs-drift` on each of a unit without a spec, a missing criterion id, an unknown id and a changed text
 - PKG-AC7 (PKG-B21): The content digest changes when any of `outcome.json`, a prompt, a brief, a skill, an agent, a file declared in `step_files`, a Python source or `pyproject.toml` dependencies changes, and not when only `docs/`, `diagram/`, `evals/`, `authoring.json`, `README.md` or a file of another folder that `step_files` does not declare changes
 - PKG-AC9 (PKG-B26): A fixture package whose template is above its `text_budgets` glob's budget fails `validate` with `text-over-budget` and passes under a larger budget, and a negative budget stops the manifest
-- PKG-AC8 (PKG-B8, PKG-B10, PKG-B14): A package whose plugin name lacks the `-tgraph` suffix (or carries `.tgflow`, `-tg-graph`) fails to load with `plugin-name-suffix`; each workflow name rule has a fixture; `run <workflow>-tgraph` starts the same workflow as `run <workflow>`; the scaffold writes `<name>-tgraph`; and no engine source or test names a package
+- PKG-AC8 (PKG-B10, PKG-B14): A package whose plugin name lacks the `-tgraph` suffix (or carries `.tgflow`, `-tg-graph`) fails to load with `plugin-name-suffix`; each workflow name rule has a fixture; `run <workflow>-tgraph` starts the same workflow as `run <workflow>`; the scaffold writes `<name>-tgraph`
+- PKG-AC10 (PKG-B27): A fixture package whose `changes/` file names another version than its `version` fails `validate` with `changes-version` naming the file, and passes with the two equal
 
 ## Open questions
 

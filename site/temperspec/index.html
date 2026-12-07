@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- include: head -->
+<title>temperspec: spec-driven delivery on tempergraph</title>
+<meta name="description" content="temperspec is a spec-driven delivery workflow built on tempergraph: it takes a task from its acceptance criteria to tested code and a draft pull request, writing the specs the task needs on the way.">
+<link rel="canonical" href="{site}temperspec/">
+<meta property="og:title" content="temperspec: spec-driven delivery you can check">
+<meta property="og:description" content="From a task's acceptance criteria to tested code and a draft pull request. Done is fixed before coding, every step is gated, and the specs stay true to the code.">
+<meta property="og:url" content="{site}temperspec/">
+<meta name="tg-section" content="temperspec">
+</head>
+<body>
+<!-- include: header -->
+
+<main id="main">
+
+<div class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">
+        <span class="pill hot">A workflow on tempergraph</span>
+        <span class="pill">Plugin: temperspec-tgraph</span>
+      </div>
+      <h1>Specs that stay true. <span class="temper-text">Code that proves it.</span></h1>
+      <p class="lede">temperspec takes a task from its <strong>acceptance criteria to tested code and a draft pull request</strong>, writing the specs the task needs on the way. What "done" means is fixed before any code is written, and the gate runs the proof itself.</p>
+      <div class="ctas">
+        <a class="btn btn-primary" href="#start">Run it</a>
+        <a class="btn btn-ghost" href="https://github.com/dbr0vskyi/tempergraph/tree/main/plugins/temperspec-tgraph">Package on GitHub</a>
+        <a class="btn btn-ghost" href="../index.html">About tempergraph</a>
+      </div>
+      <p class="hero-note">This repository is built by running temperspec on its own issues. Its live checks and real-run results are kept in the package's <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/temperspec-tgraph/docs/plans/live-checks.plan.md">live-checks plan</a>.</p>
+    </div>
+    <figure class="hero-card">
+      <svg class="hd" viewBox="0 0 560 380" role="img" aria-labelledby="th-t th-d">
+        <title id="th-t">The truth ranking</title>
+        <desc id="th-d">When two sources disagree, the higher one wins and the lower one is the defect: first the task's acceptance criteria, then specs and decision records, then the plan, then the code.</desc>
+        <text x="24" y="38" class="tl">WHEN TWO SOURCES DISAGREE, THE HIGHER ONE WINS</text>
+        <rect x="24" y="62" width="512" height="58" rx="12" class="node" style="stroke:var(--straw);fill:rgba(227,176,75,.14)"/>
+        <text x="48" y="98" class="t" style="font-size:22px;fill:#e3b04b">1</text><text x="84" y="89" class="t">Acceptance criteria</text><text x="84" y="108" class="ts">what the task asks for, numbered</text>
+        <rect x="56" y="134" width="448" height="58" rx="12" class="node" style="stroke:var(--bronze);fill:rgba(201,119,58,.14)"/>
+        <text x="80" y="170" class="t" style="font-size:22px;fill:#de9763">2</text><text x="116" y="161" class="t">Specs and decision records</text><text x="116" y="180" class="ts">behaviours the system has now</text>
+        <rect x="88" y="206" width="384" height="58" rx="12" class="node" style="stroke:var(--purple);fill:rgba(138,92,176,.16)"/>
+        <text x="112" y="242" class="t" style="font-size:22px;fill:#b996e0">3</text><text x="148" y="233" class="t">The plan</text><text x="148" y="252" class="ts">phases and the proof table</text>
+        <rect x="120" y="278" width="320" height="58" rx="12" class="node" style="stroke:var(--blue);fill:rgba(74,127,193,.16)"/>
+        <text x="144" y="314" class="t" style="font-size:22px;fill:#7fa9e0">4</text><text x="180" y="305" class="t">The code</text><text x="180" y="324" class="ts">and the tests that carry each criterion</text>
+        <text x="280" y="364" class="ts" text-anchor="middle">A code change that makes a spec false changes the spec in the same change.</text>
+      </svg>
+    </figure>
+  </div>
+</div>
+
+<section id="problem">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">The problem with spec-driven development by agents</div>
+      <h2>Writing specs first is easy. Keeping them honest is the hard part.</h2>
+      <p>Spec-driven development with coding agents promises reviewable intent before code. In practice, the agent that wrote the code also decides whether it matches the spec, and the specs pay for every change twice.</p>
+    </div>
+    <div class="grid g4">
+      <div class="card bad reveal"><div class="icon i-straw">1</div><h3>"Done" is decided after coding</h3><p>The agent reports success, and the report is taken as proof. Nobody fixed beforehand which test proves which criterion.</p></div>
+      <div class="card bad reveal"><div class="icon i-bronze">2</div><h3>Specs drift from code</h3><p>Specs disagree with each other, miss behaviours, or describe the change instead of the system. Soon nobody trusts code because of a spec.</p></div>
+      <div class="card bad reveal"><div class="icon i-purple">3</div><h3>Docs cost too much</h3><p>Versions, change logs and "who links to me" lists turn a two-spec change into ten edited files.</p></div>
+      <div class="card bad reveal"><div class="icon i-blue">4</div><h3>Every task gets the same ceremony</h3><p>A one-line fix walks the same long path as a redesign, or a redesign gets the shortcut meant for a fix.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="answer">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">How temperspec answers</div>
+      <h2>Rules for documents, a gate after every step, and proof fixed in the plan.</h2>
+    </div>
+    <div class="grid g3">
+      <div class="card good reveal"><h3>Proof before code</h3><p>The plan ends with a proof table: for each acceptance criterion, the test file that will prove it and the command that runs it. The code gate runs those commands itself, whatever the step reported, and checks that a test carries the criterion's id and is not skipped.</p></div>
+      <div class="card good reveal"><h3>A gate after every step</h3><p>A model-free check first, then a read-only judge. A gate that finds the defect in an earlier step's output sends the run back there by itself. The engine commits after every step.</p></div>
+      <div class="card good reveal"><h3>An independent reader</h3><p>After the code step, a read-only reviewer is given the change, the task's criteria and the repository, and never the plan, the notes or any earlier judgement. A blocking finding sends the run back.</p></div>
+      <div class="card good reveal"><h3>Specs without cascades</h3><p>No version, date, status or change log in a spec. A link names an id, never a section number. An index is generated. A spec is edited only where a behaviour or criterion changes.</p></div>
+      <div class="card good reveal"><h3>The right lane for the task</h3><p>A small fix takes the quick lane, an ordinary change the standard one, and a large plan is expanded into phases. The engine's switch decides from measured facts, and a run never moves to a lighter lane.</p></div>
+      <div class="card good reveal"><h3>A pull request that says what to read</h3><p>Written with no model: the criteria, the behaviours that changed in each spec, the decisions and open questions, the deviations, and the assumptions to confirm.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="flow">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">What a run does</div>
+      <h2>From a task to a draft pull request.</h2>
+      <p>Start with <code>tempergraph run temperspec "&lt;the task and its acceptance criteria&gt;"</code>. Add "docs only" to stop after the specs. The way forward reads left to right; every dashed line is a trip back a gate can order.</p>
+    </div>
+    <figure class="figure reveal">
+      <div class="scroll-x">
+      <svg class="dg" viewBox="0 0 1000 420" role="img" aria-labelledby="tf-t tf-d">
+        <title id="tf-t">The temperspec flow</title>
+        <desc id="tf-d">Prepare, a script, sets up the repository. Triage writes the triage note and picks the route: a small fix goes straight to code in the quick lane. Otherwise read-only reading sessions, three at a time, read each gap; one optional pause asks the owner; discovery writes the specs, decision records and research notes; plan writes the plan with its proof table. The switch code_mode picks single, straight to code, or phases, through expand and one session per phase. Then regeneration, a script; the independent review; the outcome gate; and the draft pull request. A blocking review finding sends the run back to code; the outcome gate sends it back to the step that serves an unmet criterion.</desc>
+        <defs>
+          <marker id="f-a" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah"/></marker>
+          <marker id="f-b" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-back"/></marker>
+          <marker id="f-p" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-pause"/></marker>
+          <marker id="f-o" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 .6 10 5 0 9.4z" class="ah-ok"/></marker>
+        </defs>
+                <rect x="20" y="60" width="96" height="52" rx="10" class="b-steel dash"/><text x="68" y="82" class="t" text-anchor="middle">prepare</text><text x="68" y="100" class="ts" text-anchor="middle">script</text>
+        <rect x="146" y="60" width="104" height="52" rx="10" class="b-bronze"/><text x="198" y="82" class="t" text-anchor="middle">triage</text><text x="198" y="100" class="ts" text-anchor="middle">gaps, route</text>
+        <rect x="292" y="54" width="112" height="52" rx="10" class="b-bronze" opacity=".55"/>
+        <rect x="286" y="60" width="112" height="52" rx="10" class="b-bronze"/><text x="342" y="82" class="t" text-anchor="middle">read a gap</text><text x="342" y="100" class="ts" text-anchor="middle">read-only, ×3</text>
+        <rect x="438" y="60" width="104" height="52" rx="10" class="b-purple"/><text x="490" y="82" class="t" text-anchor="middle">ask owner</text><text x="490" y="100" class="ts" text-anchor="middle">if needed</text>
+        <rect x="572" y="60" width="112" height="52" rx="10" class="b-bronze"/><text x="628" y="82" class="t" text-anchor="middle">discovery</text><text x="628" y="100" class="ts" text-anchor="middle">specs, records</text>
+        <rect x="714" y="60" width="104" height="52" rx="10" class="b-bronze"/><text x="766" y="82" class="t" text-anchor="middle">plan</text><text x="766" y="100" class="ts" text-anchor="middle">+ proof table</text>
+        <path d="M116 86 H143" class="ln" marker-end="url(#f-a)"/>
+        <path d="M250 86 H283" class="ln" marker-end="url(#f-a)"/>
+        <path d="M398 86 H435" class="ln" marker-end="url(#f-a)"/>
+        <path d="M542 86 H569" class="ln" marker-end="url(#f-a)"/>
+        <path d="M684 86 H711" class="ln" marker-end="url(#f-a)"/>
+        <path d="M818 86 H857" class="ln" marker-end="url(#f-a)"/>
+        <path d="M262 80 l5 5 -5 5 -5 -5z" class="gate"/>
+        <path d="M696 80 l5 5 -5 5 -5 -5z" class="gate"/>
+        <path d="M830 80 l5 5 -5 5 -5 -5z" class="gate"/>
+        <path d="M410 80 l5 5 -5 5 -5 -5z" class="gate"/>
+        <path d="M880 64 L902 86 L880 108 L858 86 Z" class="gate"/>
+        <text x="880" y="54" class="tm" text-anchor="middle">code_mode</text>
+        <text x="628" y="132" class="ts" text-anchor="middle">a docs-only run ends here</text>
+
+        <path d="M880 108 V160 H398 V242" class="ln ok" marker-end="url(#f-o)"/>
+        <text x="640" y="153" class="ts" style="fill:var(--a-blue)">single: the whole plan in one session</text>
+        <path d="M880 108 V186 H70 V242" class="ln ok" marker-end="url(#f-o)"/>
+        <text x="96" y="179" class="ts" style="fill:var(--a-blue)">phases: a plan over the complexity limits</text>
+        <path d="M198 112 V214 H372 V242" class="ln" style="stroke:var(--a-straw)" marker-end="url(#f-a)"/>
+        <text x="206" y="230" class="ts" style="fill:var(--a-straw)">quick lane</text>
+
+                <rect x="20" y="246" width="100" height="52" rx="10" class="b-bronze"/><text x="70" y="268" class="t" text-anchor="middle">expand</text><text x="70" y="286" class="ts" text-anchor="middle">task rows</text>
+        <rect x="156" y="240" width="112" height="52" rx="10" class="b-bronze" opacity=".55"/>
+        <rect x="150" y="246" width="112" height="52" rx="10" class="b-bronze"/><text x="206" y="268" class="t" text-anchor="middle">phase</text><text x="206" y="286" class="ts" text-anchor="middle">tests first, commit</text>
+        <rect x="334" y="246" width="104" height="52" rx="10" class="b-bronze"/><text x="386" y="268" class="t" text-anchor="middle">code</text><text x="386" y="286" class="ts" text-anchor="middle">tests first</text>
+        <rect x="474" y="246" width="116" height="52" rx="10" class="b-steel dash"/><text x="532" y="268" class="t" text-anchor="middle">regeneration</text><text x="532" y="286" class="ts" text-anchor="middle">script</text>
+        <rect x="622" y="246" width="128" height="52" rx="10" class="b-purple"/><text x="686" y="268" class="t" text-anchor="middle">independent</text><text x="686" y="286" class="ts" text-anchor="middle">review, read-only</text>
+        <rect x="782" y="246" width="104" height="52" rx="10" class="b-straw"/><text x="834" y="268" class="t" text-anchor="middle">outcome</text><text x="834" y="286" class="ts" text-anchor="middle">gate</text>
+        <rect x="910" y="252" width="78" height="40" rx="10" class="term"/><text x="949" y="277" class="term-t" text-anchor="middle">draft PR</text>
+        <path d="M120 272 H147" class="ln" marker-end="url(#f-a)"/>
+        <path d="M262 272 H331" class="ln" marker-end="url(#f-a)"/>
+        <path d="M438 272 H471" class="ln" marker-end="url(#f-a)"/>
+        <path d="M590 272 H619" class="ln" marker-end="url(#f-a)"/>
+        <path d="M750 272 H779" class="ln" marker-end="url(#f-a)"/>
+        <path d="M886 272 H907" class="ln" marker-end="url(#f-a)"/>
+        <path d="M450 266 l5 5 -5 5 -5 -5z" class="gate"/>
+        <path d="M280 266 l5 5 -5 5 -5 -5z" class="gate"/>
+        <path d="M762 266 l5 5 -5 5 -5 -5z" class="gate"/>
+
+        <path d="M680 298 C680 346 400 346 390 302" class="ln back" marker-end="url(#f-b)"/>
+        <text x="535" y="350" class="ts" text-anchor="middle" style="fill:var(--a-bronze)">blocking finding: back to code</text>
+        <path d="M834 298 C834 390 210 392 204 302" class="ln back" marker-end="url(#f-b)"/>
+        <text x="520" y="394" class="ts" text-anchor="middle" style="fill:var(--a-bronze)">unmet criterion: back to the step that serves it</text>
+      </svg>
+      </div>
+      <figcaption>Redrawn from the engine's <code>tempergraph graph temperspec</code> output. The quick lane takes a small fix that changes no spec straight from triage to code. Not shown: first-time repository setup, the short discovery visit, and every trip back. Brown boxes are model steps, grey dashed boxes are scripts, diamonds are gates.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="alt" id="lanes">
+  <div class="wrap split">
+    <div class="reveal">
+      <div class="kicker">Three lanes</div>
+      <h2>A fix doesn't pay for a redesign.</h2>
+      <p style="color:var(--ink-2)">Triage proposes the lane. The code gate measures the change afterwards: a spec edited, a file the note does not name, more than two code files or more than 200 changed lines sends a quick-lane run back to triage, which then plans it. A run never moves to a lighter lane.</p>
+      <p style="color:var(--ink-2)">Between standard and full, the engine's complexity switch <code>code_mode</code> reads the facts the plan check recorded, not the plan's own word. You can name the arm yourself with <code>--arm code_mode=single</code> or <code>phases</code>.</p>
+    </div>
+    <div class="table-wrap reveal">
+      <table class="status">
+        <thead><tr><th>Lane</th><th>Path</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag prog">quick</span></td><td>triage → code → regeneration<br><span style="color:var(--ink-3);font-size:14px">no gap, at most 3 criteria, at most 2 code files beside their tests</span></td></tr>
+          <tr><td><span class="tag built">standard</span></td><td>triage → discovery → plan → code → regeneration → independent review<br><span style="color:var(--ink-3);font-size:14px">a change of ordinary size</span></td></tr>
+          <tr><td><span class="tag designed">full</span></td><td>triage → discovery → plan → expand → phase → code → regeneration → independent review<br><span style="color:var(--ink-3);font-size:14px">a plan over a limit of the plan rule's complexity table</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="proof">
+  <div class="wrap split rev">
+    <div class="code reveal">
+      <div class="bar"><span>plan: proof table</span></div>
+<pre><code><span class="c">| Criterion | Test file                      | Command                          |</span>
+<span class="c">|-----------|--------------------------------|----------------------------------|</span>
+| <span class="p">AC 1</span>      | tests/test_session_expiry.py   | <span class="s">python -m pytest tests/test_session_expiry.py</span> |
+| <span class="p">AC 2</span>      | tests/test_session_expiry.py   | <span class="s">python -m pytest tests/test_session_expiry.py</span> |
+| <span class="p">SES-AC3</span>   | tests/test_token_storage.py    | <span class="s">python -m pytest tests/test_token_storage.py</span>  |</code></pre>
+    </div>
+    <div class="reveal">
+      <div class="kicker">What "done" means is fixed before coding</div>
+      <h2>The gate runs the proof. The step's word is not enough.</h2>
+      <p style="color:var(--ink-2)">The code gate runs every command in the proof table itself and checks that a test in the named file carries the criterion and is not skipped. A command that fails is compared with the run's base commit: a failure that was already there ends the run in an escalation instead of burning retries.</p>
+      <p style="color:var(--ink-2)">The outcome gate applies the same rule to every criterion the run added or reworded in a spec. The illustration on the left is made up; the format is the plan rule's.</p>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="owner">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Asking the owner</div>
+      <h2>One batched pause, or none at all.</h2>
+      <p>Triage sorts every gap into one the code, the documents or a public source can answer, and one only the owner can. For each owner decision it writes the question, two to four options, a default and the cost of a wrong default. The <code>conversation</code> setting says how much a run may ask.</p>
+    </div>
+    <div class="grid g3">
+      <div class="card reveal"><div class="icon i-steel">0</div><h3><code>never</code></h3><p>No step stops to ask. Discovery closes each decision on its default, and the pull request lists every default under "Assumptions to confirm". For pipelines and overnight runs.</p></div>
+      <div class="card reveal" style="border-top:3px solid var(--purple)"><div class="icon i-purple">1</div><h3><code>blocking</code> (default)</h3><p>One pause after the reading sessions, with one question per owner decision and per blocking question the reading could not answer. A run with neither pauses nowhere.</p></div>
+      <div class="card reveal"><div class="icon i-blue">+</div><h3><code>always</code></h3><p>The same pause, plus a check of the reading of each findable gap. A reading answered "wrong" keeps the pause open until it is put right.</p></div>
+    </div>
+    <p class="source reveal">A pause holds at most 20 questions and has a deadline; after it, the run goes on with the answers given and the default of each open question. The <code>answer</code> skill walks the owner through them.</p>
+  </div>
+</section>
+
+<section id="measured">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Measured</div>
+      <h2>What its criteria are, and what 21 runs cost.</h2>
+      <p>The workflow's good outcome is written down in <code>outcome.json</code>, criterion by criterion, each with its verifier. The run figures come from the same 21-run batch shown on the <a href="../index.html#measured">tempergraph page</a>.</p>
+    </div>
+    <div class="stats reveal">
+      <div class="stat"><div class="num">126</div><div class="what">criteria written into the workflow: 12 for the final outcome, 114 for its steps</div></div>
+      <div class="stat"><div class="num">100</div><div class="what">of them verified by a script, exactly and for free</div></div>
+      <div class="stat"><div class="num">26</div><div class="what">verified by an independent judge, for what rules cannot express</div></div>
+      <div class="stat"><div class="num">$18<small>.11</small></div><div class="what">reported spend of the median run, from triage to the last stage</div></div>
+    </div>
+    <div class="split" style="margin-top:40px">
+      <div class="card reveal">
+        <h3>Where the spend went, by step</h3>
+        <ul class="bars bronze" aria-label="Reported spend by step over 21 runs, in US dollars">
+          <li><span class="lab">discovery</span><span class="track"><span class="fill" style="width:100%"></span></span><span class="val">$171.29</span></li>
+          <li><span class="lab">phase</span><span class="track"><span class="fill" style="width:46.5%"></span></span><span class="val">$79.61</span></li>
+          <li><span class="lab">code</span><span class="track"><span class="fill" style="width:24.8%"></span></span><span class="val">$42.44</span></li>
+          <li><span class="lab">read a gap</span><span class="track"><span class="fill" style="width:20.7%"></span></span><span class="val">$35.41</span></li>
+          <li><span class="lab">plan</span><span class="track"><span class="fill" style="width:16.8%"></span></span><span class="val">$28.73</span></li>
+          <li><span class="lab">expand</span><span class="track"><span class="fill" style="width:14.8%"></span></span><span class="val">$25.42</span></li>
+          <li><span class="lab">review</span><span class="track"><span class="fill" style="width:7.2%"></span></span><span class="val">$12.26</span></li>
+          <li><span class="lab">triage</span><span class="track"><span class="fill" style="width:4.3%"></span></span><span class="val">$7.38</span></li>
+          <li><span class="lab">outcome</span><span class="track"><span class="fill" style="width:1%"></span></span><span class="val">$1.71</span></li>
+        </ul>
+        <p class="source">Each step's own sessions, retries and judges together; $404.24 in all. Source: <code>stats/sessions/2026-11.jsonl</code> on the <a href="https://github.com/dbr0vskyi/tempergraph/tree/dbr0vskyi/stats/machines/pi5-a">stats branch</a>.</p>
+      </div>
+      <div class="reveal">
+        <h3>Reading the numbers</h3>
+        <p style="color:var(--ink-2)">Discovery, which reads the code and writes the specs, takes 42% of the spend. The code step holds 61% of session time for about 10% of the spend: it waits on the test suite. Judges, the whole independent grading layer, take 13%.</p>
+        <h3 style="margin-top:28px">State of verification</h3>
+        <ul class="ticks">
+          <li>The model-free rungs of <code>author verify</code> pass; the judge-seed rung graded every seed as expected, and two capped trial runs reached the outcome gate with verdict <code>met</code>.</li>
+          <li>Real runs on this repository finished with every gate passed and pushed their branch.</li>
+        </ul>
+        <ul class="ticks crosses">
+          <li>Opening the draft pull request at the end of a real run has not been shown yet.</li>
+          <li>The quick lane's limits are first values, with no measured run behind them.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="start">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="kicker">Run it</div>
+      <h2>Install the package, write the task, start the run.</h2>
+      <p>temperspec is a workflow package for the tempergraph engine. Install the engine first (<a href="../index.html#start">quick start</a>), then add temperspec from the same marketplace.</p>
+    </div>
+    <div class="grid g2">
+      <div class="code reveal"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div>
+<pre><code>claude plugin install temperspec-tgraph@tempergraph
+
+<span class="c"># check first, with no spend; then start</span>
+tempergraph run temperspec --check "Add session expiry. AC 1: ..."
+tempergraph run temperspec "Add session expiry. AC 1: ..."
+
+<span class="c"># work in its own worktree, so your checkout stays free</span>
+tempergraph run temperspec tasks/i42.md --worktree --worktree-base head</code></pre></div>
+      <div class="table-wrap reveal">
+        <table class="status">
+          <thead><tr><th>Skill</th><th>For your own session</th></tr></thead>
+          <tbody>
+            <tr><td><code>task</code></td><td>Get a task into shape, with numbered acceptance criteria, and start the run</td></tr>
+            <tr><td><code>answer</code></td><td>Walk through a paused run's questions and resume it</td></tr>
+            <tr><td><code>setup</code></td><td>Install or update the document rules, per repository or per machine</td></tr>
+            <tr><td><code>extract</code></td><td>Write a spec for existing code that no spec describes</td></tr>
+            <tr><td><code>groom</code></td><td>Bring old specs up to the rules without losing a requirement</td></tr>
+            <tr><td><code>review</code></td><td>A second look at a plan, or at a finished change against its specs</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p class="reveal" style="margin-top:28px">The rule files (<code>spec</code>, <code>plan</code>, <code>decision</code>, <code>research</code>, <code>task-notes</code>, <code>documents</code>, <code>extraction</code>) are installed into the repository the first time a run meets it, and the checks read the same formats. Everything else is in the <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/temperspec-tgraph/README.md">package README</a>; features it still wants are <a href="https://github.com/dbr0vskyi/tempergraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22area%3A+temperspec%22">issues labelled <code>area: temperspec</code></a>.</p>
+
+    <div class="promo reveal" style="margin-top:64px">
+      <div>
+        <div class="kicker">The engine underneath</div>
+        <h2>Build your own workflow the same way.</h2>
+        <p>temperspec uses tempergraph like any other package: through its API, its manifests and its settings. The engine names no workflow, so what temperspec needed became capabilities every workflow can use.</p>
+      </div>
+      <div><a class="btn btn-primary" href="../index.html">Explore tempergraph →</a></div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- include: footer -->
+</body>
+</html>

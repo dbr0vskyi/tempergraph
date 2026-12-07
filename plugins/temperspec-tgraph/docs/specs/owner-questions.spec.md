@@ -85,10 +85,11 @@ WHEN the discovery step closes the gaps of a run whose pause the owner answered 
 
 ### OWQ-B10 The hand-off says how each owner decision was closed
 
-WHEN the discovery step ends after a pause THE discovery step SHALL list under `Decisions` in its hand-off each owner decision of the triage note, as answered with the option the owner chose or as a default taken.
+WHEN the discovery step ends in a run whose triage note lists an owner decision THE discovery step SHALL list under `Decisions` in its hand-off each owner decision of the triage note, as answered with the option the owner chose or as a default taken, whatever the conversation value.
 
 - GIVEN G1 answered `b` and G2 taken at the deadline with its default `a` WHEN the hand-off is written THEN `Decisions` says that G1 was answered `b` and that G2 took its default `a`
 - GIVEN G21 left out of a pause of 20 questions WHEN the hand-off is written THEN `Decisions` says that G21 took its default
+- GIVEN `never` and G1 taken with its default `a` WHEN the hand-off is written THEN `Decisions` says that G1 took its default `a`
 
 ### OWQ-B11 A blocking question the reading could not answer is asked in words
 
@@ -110,5 +111,5 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - OWQ-AC7 (OWQ-B7): The pause shows a deadline 86,400 seconds after it began, or 3,600 seconds after it with `--set ask_owner.deadline_s=3600`, and `resume --apply-deadline` before the deadline is refused with exit code 2
 - OWQ-AC8 (OWQ-B8): After the deadline, `resume --apply-deadline` takes the run on to discovery with the answers already given and the default of each open question
 - OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
-- OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken
+- OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`

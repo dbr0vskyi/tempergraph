@@ -10,7 +10,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
 from tempergraph.package.loader import load_package
 
 ROOT = Path(__file__).resolve().parents[1]

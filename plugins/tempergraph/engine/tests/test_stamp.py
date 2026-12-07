@@ -52,19 +52,46 @@ def changelogs(folder: Path, files: dict[str, list[dict[str, Any]]]) -> Path:
 
 def test_shipped_changelog_exists_and_validates() -> None:
     files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
-    assert ENGINE_VERSION in files  # VER-AC6: a release ships its changelog file
+    assert ENGINE_VERSION in files  # VER-AC14: a release ships its changelog file
     for p in files.values():
         for e in json.loads(p.read_text())["entries"]:
             assert changelog.entry_problems(e) == [], e["id"]
 
 
-def test_the_release_retires_the_model_list_with_its_transform() -> None:  # LAD-AC6
+def test_the_current_release_changelog_holds_ordered_valid_entries() -> None:
+    """VER-AC2, VER-AC14, AC 2: the file of this engine's version holds at least one entry, in order, each valid."""
     files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
     entries = json.loads(files[ENGINE_VERSION].read_text())["entries"]
+    assert entries, "the release ships at least one entry"
+    assert [e["id"] for e in entries] == [f"E{ENGINE_VERSION}-{n}" for n in range(1, len(entries) + 1)]
+    for e in entries:
+        assert changelog.entry_problems(e) == [], e["id"]
+        assert not (e["kind"] == "added" and e["breaking"]), e["id"]
+
+
+def test_the_current_release_notes_the_wait_fix_as_a_change_that_raises_no_more_than_the_patch_part() -> None:
+    # AC 3 (VER-B32, VER-AC14): the changelog file of the release that fixed a waiting `wait` ("0.4.0", a past
+    # release and not the current engine) holds its note (DUR-B18), a `behaviour` entry that is not breaking; that
+    # the four version places agree is VER-AC16 (`test_version_places.py`), and the order and validity of the
+    # current file's ids is the test above
+    files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
+    entries = json.loads(files["0.4.0"].read_text())["entries"]
+    (note,) = [e for e in entries if e["subject"] == "wait, wait --any"]
+    assert note["id"].startswith("E0.4.0-")
+    assert changelog.entry_problems(note) == []
+    assert not note["breaking"]
+    assert note["kind"] == "behaviour"
+    assert "DUR-B18" in note["note"]
+
+
+def test_the_release_retires_the_model_list_with_its_transform() -> None:  # LAD-AC6
+    files = dict((f"{v[0]}.{v[1]}.{v[2]}", p) for v, p in changelog.releases())
+    # AC 9: "0.2.0" is the release that retired the model list, a past release and not the current engine
+    entries = json.loads(files["0.2.0"].read_text())["entries"]
     (retired,) = [e for e in entries if "model-ladder-retired" in e["proof"]]
     assert retired["breaking"] and retired["kind"] == "tightened"
     assert retired["migrate"] == {"action": "transform", "transform": "model_list_to_escalation"}
-    assert [e["id"] for e in entries] == [f"E{ENGINE_VERSION}-{n}" for n in range(1, len(entries) + 1)]
+    assert [e["id"] for e in entries] == [f"E0.2.0-{n}" for n in range(1, len(entries) + 1)]
 
 
 def test_renamed_entry_must_carry_its_transform() -> None:

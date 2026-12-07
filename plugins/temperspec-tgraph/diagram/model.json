@@ -1614,6 +1614,16 @@
     ],
     [
       "phase.gate",
+      "expand.step",
+      "BACK"
+    ],
+    [
+      "phase.gate",
+      "plan.step",
+      "BACK"
+    ],
+    [
+      "phase.gate",
       "phase.human",
       "ESCALATE"
     ],
@@ -1630,6 +1640,16 @@
     [
       "phase.human",
       "phase.step",
+      "decision"
+    ],
+    [
+      "phase.human",
+      "expand.step",
+      "decision"
+    ],
+    [
+      "phase.human",
+      "plan.step",
       "decision"
     ],
     [
@@ -1694,17 +1714,7 @@
     ],
     [
       "phase.human",
-      "plan.step",
-      "decision"
-    ],
-    [
-      "phase.human",
       "code_mode.step",
-      "decision"
-    ],
-    [
-      "phase.human",
-      "expand.step",
       "decision"
     ],
     [
@@ -2528,5 +2538,5 @@
       "next"
     ]
   ],
-  "digest": "7a755479033f8a2bd401fcb6d0c018f836e5c14c65c6e4f3a6ff594be08f3f0d"
+  "digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8"
 }

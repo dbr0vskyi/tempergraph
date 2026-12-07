@@ -262,6 +262,8 @@ RULES: tuple[Rule, ...] = (
        "Find a verifier by the search order of AUT-B16, AUT-B17, AUT-B18, calibrate the judge (JCL), or make the criterion a sign-off"),
     _r("outcome-uncovered", "definition", "C7", "warning / high", "outcome_uncovered",
        "Add a serving criterion on the units before the outcome gate, or verify it at the outcome gate"),
+    _r("change-notes-incomplete", "definition", "C7", "warning / high", "change_notes_incomplete",
+       "Write changes/<version>.json with one entry for each change and remove the draft marker", spec="ARC"),
     _r("outcome-escapes", "history", "C7", "warning / medium", "outcome_escape",
        "Revise the outcome: `outcome candidates`, then revise mode", min_n=10),
     _r("engine-fault-open", "history", "C8", "info / high", "", "owner: SIL", owner="SIL"),

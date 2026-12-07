@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The engine and its workflows are released apart, so they drift. This spec owns the metadata each side carries so that the engine update ([UPD](engine-update.spec.md)), the state migration ([MIG](state-and-run-migration.spec.md)) and the workflow upgrade ([WUP](workflow-upgrade.spec.md)) can decide by data what must move: the engine release record, the typed compatibility changelog, a workflow's version fields, its stamp record and its own change notes, and how the engine compares the two sides. Currency is decided by content, never by a version string alone ([LIF](lifecycle-and-evals.spec.md)), and the comparison never refuses a run by itself: a run refuses only when validation fails, which a release that tightens a rule causes by content ([WFM](workflow-model.spec.md)). Typed metadata on both sides is [ADR `typed-version-metadata-on-both-sides`](../adr/typed-version-metadata-on-both-sides.adr.md); `stamp.json` and `changes/` sit at the package root ([PKG](workflow-package.spec.md)). Release engineers, workflow owners, the update and upgrade verbs and the catalog depend on it; design and build notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
+The engine and its workflows are released apart, so they drift. This spec owns the metadata each side carries so that the engine update ([UPD](engine-update.spec.md)), the state migration ([MIG](state-and-run-migration.spec.md)) and the workflow upgrade ([WUP](workflow-upgrade.spec.md)) can decide by data what must move: the engine release record, the typed compatibility changelog, a workflow's version fields, its stamp record and its own change notes, how the engine compares the two sides, the repository check that keeps every plugin's version moving with its shipped content, and which part of a version a release raises. Currency is decided by content, never by a version string alone ([LIF](lifecycle-and-evals.spec.md)), and the comparison never refuses a run by itself: a run refuses only when validation fails, which a release that tightens a rule causes by content ([WFM](workflow-model.spec.md)). Typed metadata on both sides is [ADR `typed-version-metadata-on-both-sides`](../adr/typed-version-metadata-on-both-sides.adr.md); `stamp.json` and `changes/` sit at the package root ([PKG](workflow-package.spec.md)). Release engineers, workflow owners, the update and upgrade verbs and the catalog depend on it; design and build notes are in [research `rationale-carried-from-the-engine-specs`](../research/rationale-carried-from-the-engine-specs.rsrch.md).
 
 ## Depends on
 
@@ -19,6 +19,14 @@ The engine and its workflows are released apart, so they drift. This spec owns t
 - `workflow-model.spec.md`: defaults keep old workflows working (WFM-B5)
 - `workflow-package.spec.md`: engine manifest (PKG-B13)
 - `workflow-upgrade.spec.md`: a sub-workflow's change reaches its parent (WUP-B6)
+- Outside: git, which holds the two revisions the repository check compares
+- Outside: the repository's CI service, which starts the repository check on a pull request and on a push
+- Outside: the plugin manifest and marketplace catalog files of Claude Code
+
+## Does not own
+
+- Which part of a workflow package's version a change raises: `workflow-upgrade.spec.md`
+- The Git tag that marks each released plugin version, and the CI job that creates it: `version-tags.spec.md`
 
 ## Behaviours
 
@@ -36,16 +44,120 @@ WHEN the engine is released THE release SHALL ship `tempergraph/data/release.jso
 
 ### VER-B6 Release parity
 
-WHEN the repository check runs THE check SHALL fail a change to the engine's sources with no new changelog file and no version bump, and a bump of the engine version without the plugin version.
+WHEN the repository check compares the files of a head revision with those of a base revision THE check SHALL fail each plugin (a folder under `plugins/` with a `.claude-plugin/plugin.json` at the head) whose shipped content differs between them and whose manifest version is not higher at the head than at the base, naming the plugin, both versions and at most five of its changed shipped files.
 
-- GIVEN a source change with no changelog file and no bump WHEN checked THEN it fails
-- GIVEN the engine version bumped and the plugin version not WHEN checked THEN it fails
+- GIVEN a plugin with one changed shipped file and the same version at both revisions WHEN checked THEN the check exits non-zero and names the plugin, both versions and the file
+- GIVEN seven changed shipped files under an unchanged version WHEN checked THEN five of the seven files are named
+- GIVEN a plugin folder with no manifest at the head WHEN checked THEN the plugin is not checked
+
+### VER-B19 Shipped content
+
+WHEN the check decides whether a plugin's shipped content differs THE check SHALL count the files its content digest covers (VER-B15) for a workflow package (a plugin with a `tempergraph.json`, [PKG-B13](workflow-package.spec.md)), every file outside `docs/` and `engine/tests/` for the engine plugin (the plugin that holds `engine/src/tempergraph/data/release.json`), and every file outside `docs/` and `tests/` for any other plugin.
+
+- GIVEN a package with one changed template and one changed file under `docs/` WHEN checked THEN only the template counts as shipped content
+- GIVEN a package whose only change is under `evals/` WHEN checked THEN its shipped content has not changed
+- GIVEN a changed file under `engine/tests/` of the engine plugin and one under `tests/` of another plugin WHEN checked THEN neither plugin's shipped content has changed
+
+### VER-B20 Change notes of a higher version
+
+WHEN a plugin's manifest version is higher at the head than at the base, or the plugin has no manifest at the base, THE check SHALL fail the plugin unless the change notes of its head version exist at the head, naming the file it looked for.
+
+- GIVEN a plugin whose version rose and whose change notes for the new version do not exist WHEN checked THEN the check exits non-zero and names the file it looked for
+- GIVEN the same rise with change notes that hold an entry WHEN checked THEN the plugin passes
+- GIVEN a plugin with no manifest at the base and no change notes WHEN checked THEN it fails naming the file it looked for
+
+### VER-B21 Where change notes live
+
+WHEN the check looks for the change notes of a version THE check SHALL look for `engine/src/tempergraph/data/changelog/<version>.json` (VER-B9) in the engine plugin, and for `changes/<version>.json` at the root of every other plugin, as VER-B17 names it for a workflow package.
+
+- GIVEN the engine plugin at version 2.0.0 WHEN its change notes are looked for THEN the file looked for is `engine/src/tempergraph/data/changelog/2.0.0.json`
+- GIVEN any other plugin at version 1.4.0 WHEN its change notes are looked for THEN the file looked for is `changes/1.4.0.json` at its root
+
+### VER-B29 Change notes hold an entry
+
+WHEN the change notes that VER-B20 asks for exist but have no content, are not valid JSON or hold no entry (an object in the list `entries`) THE repository check SHALL fail the plugin, naming the file.
+
+- GIVEN the engine plugin raised to a version whose changelog file has an empty `entries` list WHEN the repository check runs THEN it exits non-zero and names the file, though the release check of VER-B28 passes that file
+- GIVEN any other plugin raised with change notes that have no content or are not valid JSON WHEN the repository check runs THEN it exits non-zero and names the file
+- GIVEN change notes whose `entries` list holds one object WHEN the repository check runs THEN the plugin passes
+
+### VER-B22 Versions are semantic and never fall
+
+WHEN a plugin's manifest at the head states no version, a version that is not `MAJOR.MINOR.PATCH` (three whole numbers separated by dots, with nothing else), or a version lower than the one at the base (parts compared as numbers) THE check SHALL fail the plugin, naming it and its version.
+
+- GIVEN 1.2.0 at the base and 1.1.9 at the head WHEN checked THEN the plugin fails
+- GIVEN `1.2.3-beta` at the head WHEN checked THEN the plugin fails
+- GIVEN 1.9.0 at the base and 1.10.0 at the head WHEN checked THEN the version is not failed as lower
+
+### VER-B23 A plugin with no earlier version
+
+WHEN a plugin has a manifest at the head and none at the base THE check SHALL treat any `MAJOR.MINOR.PATCH` version of it as higher than before, there being no earlier version to compare.
+
+- GIVEN a plugin with a manifest at the head only, at version 0.0.1, and its change notes WHEN checked THEN it passes
+- GIVEN the same plugin at version `1.0` WHEN checked THEN it fails as not `MAJOR.MINOR.PATCH`
+
+### VER-B24 Version facts agree
+
+WHEN the check reads a plugin at the head THE check SHALL fail it when a version stated for it elsewhere differs from its manifest's, naming both: for the engine plugin in the engine's constants, `pyproject.toml` and `release.json` (VER-B8); for a workflow package in the part of `workflow_version` before `+` in its `stamp.json` (VER-B16); for any plugin in its entry of `.claude-plugin/marketplace.json`.
+
+- GIVEN the engine version raised in the engine's constants and not in the manifest WHEN checked THEN the engine plugin fails naming both versions
+- GIVEN a manifest at 0.3.0 and a stamp whose `workflow_version` starts `0.2.0+` WHEN checked THEN the package fails naming both versions
+- GIVEN an entry of `.claude-plugin/marketplace.json` that states the manifest's version, or none WHEN checked THEN the plugin passes
+
+### VER-B30 The engine's version is the same in every place
+
+WHEN the engine plugin's manifest version differs from the version stated in a place that VER-B24 names for the engine plugin THE engine's own test suite SHALL fail, naming each place that differs and both versions.
+
+- GIVEN a manifest at 1.2.0, `pyproject.toml` at 1.1.0 and the other places at 1.2.0 WHEN the suite runs THEN a test fails and names `pyproject.toml`, 1.1.0 and 1.2.0
+- GIVEN the manifest and the three places at one version WHEN the suite runs THEN no test fails for a version
+
+### VER-B31 The catalog states no version
+
+WHEN an entry of the repository's `.claude-plugin/marketplace.json` states a version THE engine's own test suite SHALL fail, naming the plugin, even when that version is the manifest's and VER-B24 passes it.
+
+- GIVEN an entry that states the same version as its plugin's manifest WHEN the suite runs THEN a test fails and names the plugin
+- GIVEN entries that state a name, a source and a description only WHEN the suite runs THEN no test fails for a version
+
+### VER-B25 Pull requests are checked
+
+WHEN a pull request into the repository's main branch is opened or updated THE check SHALL run in a CI job of its own, comparing the pull request's head with the merge base of that head and the main branch.
+
+- GIVEN a pull request into the main branch that changes shipped content under an unchanged version WHEN CI runs THEN the check's job fails
+- GIVEN a pull request into another branch WHEN it is opened THEN the check's job does not run
+
+### VER-B26 Pushes to the main branch are checked
+
+WHEN a commit is pushed to the repository's main branch THE check SHALL run in a CI job, comparing the pushed head with the commit the branch pointed to before the push.
+
+- GIVEN a push whose commits change shipped content under an unchanged version WHEN CI runs THEN the job fails
+- GIVEN a push whose commits raise the version and add its change notes WHEN CI runs THEN the job passes
+
+### VER-B27 A missing revision fails
+
+WHEN a revision given to the check does not exist in the repository THE check SHALL fail, naming the revision.
+
+- GIVEN a base revision the repository does not hold WHEN checked THEN the check exits non-zero and names that revision
 
 ### VER-B9 Compatibility changelog entries
 
 WHEN a release records changes a consumer may have to act on THE release SHALL ship `tempergraph/data/changelog/<engine_version>.json` with `schema_version` and a list of entries, each with `id` (`E<version>-<n>`, stable, recorded in stamps and upgrade reports), `audience` (`workflow`, `operator`, `state` handled by MIG with no person, or `integration` for hooks and the monitor), `kind` (`added`, `deprecated`, `renamed`, `removed`, `changed`, `tightened` where validation now refuses what it accepted, `behaviour` where the same declaration runs differently, or `executor` where a tool name, flag or default changed under the same capability), `breaking` (true when a consumer that does nothing is refused or behaves differently, never for `added`), `surface`, `subject` (field path, symbol, key, tool or verb), `detect` (a list of rules), `migrate` (one action), `proof` (the finding codes or detect rule ids that must be absent after the upgrade), `note` (one paragraph for people, read by a model only through the brief of [UWF](upgrade-workflow.spec.md)) and, for `deprecated`, `removal_in` at least the next major.
 
 - GIVEN an `added` entry marked `breaking` WHEN the release check runs THEN it fails
+
+### VER-B28 The engine's own changelog file
+
+WHEN the release check (the engine's own test of its changelog files) runs THE release check SHALL fail an engine version that has no changelog file (VER-B9).
+
+- GIVEN an engine version with no changelog file WHEN the release check runs THEN it fails
+- GIVEN the changelog file of the engine version holds no entries WHEN the release check runs THEN it passes
+
+### VER-B32 Which part of a version a release raises
+
+WHEN a release raises the version of a plugin that is not a workflow package THE release SHALL raise at least the part that the change notes of the new version (VER-B21) call for: the major part for an entry marked `breaking` (the minor part while the major part is 0), otherwise the minor part for an entry of kind `added` or `deprecated`, otherwise the patch part.
+
+- GIVEN version 1.4.2 and change notes that hold a `breaking` entry WHEN a release is made THEN the new version is 2.0.0 or higher
+- GIVEN version 0.2.0 and change notes that hold a `breaking` entry WHEN a release is made THEN the new version is 0.3.0 or higher
+- GIVEN version 1.4.2 and change notes whose entries are not `breaking`, one of them of kind `added` WHEN a release is made THEN the new version is 1.5.0 or higher
 
 ### VER-B10 Surfaces
 
@@ -112,6 +224,7 @@ WHEN `upgrade --stamp` writes `stamp.json` in the package, only after every chec
 WHEN a workflow ships `changes/<version>.json` THE engine SHALL read it in the changelog's shape with `audience: workflow` and surfaces narrowed to what another workflow can depend on (its `input` parameters, its produced artifact keys and units a parent's sub-workflow unit names, [ADR `take-script-steps-attention-and-composition-from-archon`](../adr/take-script-steps-attention-and-composition-from-archon.adr.md)), and a parent's upgrade SHALL read it as it reads the engine's changelog ([WUP-B6](workflow-upgrade.spec.md)).
 
 - GIVEN a child that renamed a produced key in its change notes WHEN its parent is upgrade-checked THEN the parent's reference is a hit
+- GIVEN a change note whose entry is not an entry of VER-B9 WHEN its parent is upgrade-checked THEN that entry is not read
 
 ### VER-B2 Range selection and compatibility states
 
@@ -142,8 +255,19 @@ WHEN `release.json` is missing or unreadable in an installed engine THE engine S
 - VER-AC3 (VER-B13): Each transform passes its before and after fixture and is idempotent (applied twice, same bytes)
 - VER-AC4 (VER-B2, VER-B5): Every scenario of VER-B2 is a test, and a run in each state other than a failing validation starts with its warning
 - VER-AC5 (VER-B14, VER-B15, VER-B1): A workflow written before the version fields loads with the defaults and validates unchanged, and an edited template under an unchanged version raises `version-not-bumped`
-- VER-AC6 (VER-B6): The repository check fails on each of its two fixtures
+- VER-AC6 (VER-B6, VER-B24): The repository check fails a changed shipped file under an unchanged version, naming the plugin, both versions and at most five of its changed shipped files, and fails an engine version raised in the engine's constants and not in the manifest
 - VER-AC7 (VER-B11, VER-B3, VER-B16, VER-B17): Fixtures cover a typed hit beating a text hit, an unparseable file, a restamp that adds no entry and a parent reading a child's change notes
+- VER-AC8 (VER-B19): A change only to `docs/`, `tests/` or `evals/` of a workflow package, to `docs/` or `engine/tests/` of the engine plugin, or to `docs/` or `tests/` of any other plugin passes with no higher version
+- VER-AC9 (VER-B20, VER-B21): A higher version with no change notes fails naming the file looked for: the engine's changelog file for the engine plugin and `changes/<version>.json` for every other plugin
+- VER-AC10 (VER-B22, VER-B23): A version that is missing, not `MAJOR.MINOR.PATCH` or lower than at the base fails, and a plugin with no manifest at the base passes with any `MAJOR.MINOR.PATCH` version and its change notes
+- VER-AC11 (VER-B24): A package whose stamp names another version than its manifest fails, a plugin whose marketplace entry states another version fails, and an entry that states the manifest's version passes
+- VER-AC12 (VER-B25, VER-B26): The repository's CI workflow runs the check in a job of its own on a pull request into the main branch against its merge base, and on a push to the main branch against the commit the branch pointed to before the push
+- VER-AC13 (VER-B27): A revision the repository does not hold fails the check, naming it
+- VER-AC14 (VER-B28): An engine version with no changelog file fails the release check
+- VER-AC15 (VER-B29): A raised version whose change notes have no content, are not valid JSON or hold no entry fails the repository check naming the file, and the same notes with one entry pass
+- VER-AC16 (VER-B30): The engine's suite holds a test that fails naming each of the constants, `pyproject.toml` and `release.json` whose version differs from the manifest's, with both versions, and passes when all four agree
+- VER-AC17 (VER-B31): No entry of the repository's `.claude-plugin/marketplace.json` states a version, and the engine's suite fails naming the plugin for an entry that does
+- VER-AC18 (VER-B32): Each engine changelog file's version rises over the previous file's by at least the part its entries call for
 
 ## Open questions
 

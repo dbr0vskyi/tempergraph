@@ -216,12 +216,16 @@ def package_findings(spec: WorkflowSpec, mode: Literal["dev", "stable"] | None =
     if isinstance(got, list):
         return got
     out = list(_LOAD_FINDINGS.get(root, []))
+    from tempergraph.package.manifest import improvement_findings_of
+
+    out += improvement_findings_of(root)  # ICAP-B20: a declared cap that declares nothing is said, not dropped
     out += rules.plugin_parts(root, got)
     py = read_pyproject(root)
     inventory = package_files(root)
     if isinstance(py, Pyproject):
         out += rules.layout(root, got, py, inventory)
     out += rules.text_refs(spec, root)
+    out += rules.change_files(root)
     from tempergraph.package.manifest import over_budget
 
     out += [Finding("text-over-budget", None, f"{f} holds {n} characters, over its budget of {most} in "  # PKG-B26

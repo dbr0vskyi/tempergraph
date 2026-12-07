@@ -609,21 +609,76 @@ def _artifact_path(spec: WorkflowSpec, values: Mapping[str, Any], unit: Any, key
 
 def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | None, now: datetime
            ) -> dict[str, Any] | None:
-    if row.get("state") != "paused" or not snap.interrupts:
+    """RDD-B22 to RDD-B24: the whole block comes from the first source that holds the pause (the pending payload,
+    the checkpoint's pause entry, the last `pause` record, the status row's pending gate), never merged."""
+    from tempergraph.run.gate import _finding_line
+
+    if row.get("state") != "paused":
         return None
-    node, payload = snap.interrupts[0]
-    p = payload if isinstance(payload, Mapping) else {}
-    unit = p.get("unit") or _unit_of(node)
+    gate = (row.get("pending_gates") or [{}])[0]
+    values = snap.values or {}
+    p: Mapping[str, Any] | None = None
+    unit: Any = None
+    payload_source = True
+    if snap.interrupts:
+        node, payload = snap.interrupts[0]
+        p = payload if isinstance(payload, Mapping) else {}
+        unit = p.get("unit") or _unit_of(node)
+    else:
+        held = values.get("pause") or {}
+        entry = held.get(gate.get("unit")) if gate.get("unit") else next((v for v in held.values() if v), None)
+        if isinstance(entry, Mapping) and entry:
+            p = entry
+            unit = p.get("unit") or gate.get("unit")
+    if p is None and rec:
+        payload_source = False
+        p = {"kind": rec.get("pause_kind"), "unit": rec.get("unit"), "item": rec.get("item"),
+             "reason": rec.get("reason"), "decisions": rec.get("decisions"), "resume": rec.get("resume"),
+             **{k: rec[k] for k in ("tool_access", "guard", "escalation", "command_killed") if rec.get(k)},
+             **({"usage_limit_resets_at": rec["usage_limit_resets_at"]} if "usage_limit_resets_at" in rec else {})}
+        unit = p["unit"] or gate.get("unit")
+    if p is None:
+        payload_source = False
+        p = {"kind": gate.get("kind"), "item": gate.get("item"), "resume": gate.get("resume")}
+        unit = gate.get("unit")
     since = (rec or {}).get("ts")
-    resume = p.get("resume") or (row.get("pending_gates") or [{}])[0].get("resume")
-    block = {"unit": unit, "kind": p.get("kind") or (rec or {}).get("pause_kind"),
-             "question": _text(p.get("question") or p.get("reason")),
-             "artifacts": [{"key": k, "path": _artifact_path(spec, snap.values or {}, unit, k)}
-                           for k in p.get("artifacts") or []],
-             "decisions": list(p.get("decisions") or []), "resume": [resume] if resume else [],
-             "waiting_since": since, "waiting_s": _elapsed(since, now)}
+    resume = p.get("resume") or gate.get("resume")
+    blockers = [{k: scrub(v) if isinstance(v, str) else v for k, v in dict(b).items()}
+                for b in p.get("blockers") or [] if isinstance(b, Mapping)]  # scrubbed, not clipped (RDD-B15)
+    block: dict[str, Any] = {
+        "unit": unit, "kind": p.get("kind") or (rec or {}).get("pause_kind"), "item": p.get("item"),
+        "reason": _text(p.get("reason")),
+        "question": _text(p.get("question") or p.get("reason")) if payload_source else None,
+        "artifacts": [{"key": k, "path": _artifact_path(spec, values, unit, k)} for k in p.get("artifacts") or []],
+        "blockers": blockers, "blockers_left_out": int(p.get("blockers_left_out") or 0),
+        "decisions": list(p.get("decisions") or []), "resume": [resume] if resume else [],
+        "waiting_since": since, "waiting_s": _elapsed(since, now)}
+    for key in ("tool_access", "guard", "repeated", "escalation", "winner", "questions", "command_killed"):
+        if key in p:
+            block[key] = p[key]
     if "usage_limit_resets_at" in p:  # RDD-B21
         block["usage_limit_resets_at"] = p["usage_limit_resets_at"]
+    lines = [f"{n}. {' '.join(scrub(_finding_line(b)).split())}" for n, b in enumerate(blockers[:20], 1)]  # one line each
+    g = p.get("guard")
+    if isinstance(g, Mapping) and g:
+        lines.append("guard: " + " ".join(f"{k}={g[k]}" for k in ("reason", "tool", "subagent", "prefix")
+                                          if g.get(k) is not None))
+    for t in p.get("tool_access") or []:
+        if isinstance(t, Mapping):
+            more = "".join(f", {k} {t[k]}" for k in ("path_class", "prefix") if t.get(k))
+            lines.append(f"refused: {t.get('name')} ({t.get('class')}{more})")
+    for c in p.get("command_killed") or []:  # KIL-B8: one line for each killed command
+        if isinstance(c, Mapping):
+            last = c.get("last_finished_s")
+            lines.append(" ".join(scrub(str(x)) for x in (
+                f"killed: {c.get('prefix')}", f"in {c['cwd']}," if c.get("cwd") else "",
+                "at base," if c.get("at_base") else "", f"limit {c.get('limit_s')} s,", f"ran {c.get('elapsed_s')} s,",
+                f"last finished {last} s" if last is not None else "last finished none recorded",
+                f"waited {c['waited_s']} s" if c.get("waited_s") is not None else "",
+                "overlapped" if c.get("overlapped") else "",
+                "reported a failure" if c.get("reported_failure") else "",
+                f"output {c['output_path']}" if c.get("output_path") else "") if x))
+    block["lines"] = lines
     return block
 
 

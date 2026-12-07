@@ -84,7 +84,9 @@ def run_install(tmp_path: Path, *argv: str, builder: Any = None) -> tuple[int, l
 
 
 def test_release_record_matches_constants() -> None:
+    # VER-AC1, AC 3: the record states the engine's version and is never stamped with a release moment here
     rel = release()
+    assert rel["released_at"] is None
     assert (rel["engine_version"], rel["workflow_api"], rel["loads_workflow_api_from"], rel["store_layout"]) == (
         constants.ENGINE_VERSION, constants.WORKFLOW_API, constants.LOADS_WORKFLOW_API_FROM, constants.STORE_LAYOUT)
     assert rel["schemas"] == constants.SCHEMA

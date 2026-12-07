@@ -1,11 +1,14 @@
 {
   "name": "release-notes-tgraph",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Example tempergraph workflow: release notes for the changes since the last tag (the minimal package)",
   "author": {
     "name": "Yevhenii Dubrovskyi"
   },
   "license": "Apache-2.0",
+  "homepage": "https://tempergraph.dev/",
+  "repository": "https://github.com/dbr0vskyi/tempergraph",
+  "keywords": ["tempergraph", "example", "release-notes"],
   "dependencies": [
     "tempergraph"
   ]

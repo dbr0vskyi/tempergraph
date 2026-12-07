@@ -39,6 +39,7 @@ class FinalizerContext:
     main: Path | None = None
     out_dir: Path | None = None
     runs: list[CommandRun] = field(default_factory=list)
+    settings: Mapping[str, Any] = field(default_factory=dict)  # FIN-B12: the workflow's resolved settings
 
     def resolve(self, text: str) -> ResolvedCommand | CommandRefusal:
         return resolve_command(self.allow, text, self.workdir)
@@ -101,7 +102,7 @@ def run_finalizer(ctx: RunContext, state: Mapping[str, Any]) -> dict[str, Any]:
         base=str(ws.get("base_branch") or ""), workdir=workdir, artifacts=state.get("artifacts") or {},
         values=state.get("values") or {}, facts=state.get("facts") or {}, open_warnings=open_warnings,
         degraded=False, run_options={"mode": ws.get("mode")}, git=checkmod.git_facts(workdir),
-        allow=tuple(spec.allow_commands), main=ctx.main_checkout,
+        allow=tuple(spec.allow_commands), main=ctx.main_checkout, settings=dict(ctx.settings),
         out_dir=ctx.state_root / "runs" / spec.name / ctx.task_id / "finalizer")
     box: dict[str, Any] = {}
     fn = spec.finalizer.resolve()

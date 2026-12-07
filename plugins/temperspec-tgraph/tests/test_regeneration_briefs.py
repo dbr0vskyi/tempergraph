@@ -71,3 +71,6 @@ def test_rgf_ac5_the_code_brief_after_a_failed_regeneration_holds_the_numbered_f
     at = [last.index(f"{n}. [", reason_at) for n in (1, 2, 3)]
     assert at == sorted(at) and "4. [" not in last
     assert "summary-long" in last[at[0]:at[1]] and "blocker-unverified" in last[at[2]:]
+    for start, end in zip(at, [*at[1:], None], strict=True):
+        assert "gen " in last[start:end] and "model" in last[start:end]
+    assert '"rungs"' not in last and "plain failure" not in last and '"schema_version"' not in last

@@ -16,7 +16,6 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-
 from tempergraph.api import CheckResult
 from tempergraph.author import blueprint as bpm
 from tempergraph.author.compare import compare
@@ -95,7 +94,7 @@ def test_the_gap_reading_unit_is_a_concurrent_read_only_map() -> None:  # AC 1, 
     assert (unit.map.mode, unit.map.concurrency, unit.map.on_empty) == ("concurrent", 3, "skip")
     assert unit.map.extract is not None and not unit.gate.back_targets
     assert sorted(unit.step.tools) == ["list", "read", "search", "web_fetch", "web_search"]  # none writes or runs
-    assert set(unit.step.produces) == {"gap_finding"} and unit.step.produces["gap_finding"].max_chars == 1500
+    assert set(unit.step.produces) == {"gap_finding"} and unit.step.produces["gap_finding"].max_chars == 2400  # PRL-AC9
     assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
     order = list(SPEC.order)
     assert order.index("discovery_short") < order.index("read_gap") < order.index("owner_questions")
@@ -120,10 +119,58 @@ def test_the_gap_reading_prompt_is_briefed_on_one_gap_and_asks_for_one_line() ->
     assert "{item}" in text and "{triage_note}" in text and "{gap_finding}" not in text
     said = _said(text)
     assert "only read" in said and "no file is written" in said
-    assert "one line" in said and "1,500 characters" in said
+    assert "one line" in said and "2,400 characters" in said
     assert "line ranges or ids" in said and "what you searched" in said
     assert "ARTIFACT gap_finding:" in text
     assert not re.fullmatch(r"discovery.*\.md", "read_gap.md")  # outside the glob `ts-dis-narrow` reads
+
+
+def test_declared_size_equals_the_brief_and_holds_the_measured_95th_percentile() -> None:  # PRL-AC9 (PRL-B9)
+    for unit_name, key in (("read_gap", "gap_finding"), ("read_component", "component_finding")):
+        unit = SPEC.units[unit_name]
+        assert unit.step is not None
+        declared = unit.step.produces[key].max_chars
+        found = re.search(r"at most ([\d,]+) characters", _prompt(unit_name))
+        assert found is not None
+        assert int(found.group(1).replace(",", "")) == declared
+        assert declared >= 2200  # the 95th percentile of 565 measured gap_finding sessions
+        assert unit.step.produces[key].overflow == "keep"  # PRL-AC15: one over the size is kept whole
+
+
+def test_a_finding_of_exactly_the_declared_size_is_kept_whole(tmp_path: Path) -> None:  # PRL-AC15 (PRL-B15)
+    ex = Stand(gaps=2, size={"G1": [2400]})
+    out = _run(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert ex.count("step", "read_gap", "G1") == 1
+    (prompt,) = ex.prompts("discovery")
+    assert "x" * 2400 in prompt
+    first = next(s for s in ex.sessions if (s["kind"], s["unit"]) == ("step", "discovery"))
+    assert max(s["end"] for s in ex.sessions if s["unit"] == "read_gap") <= first["start"]
+
+
+def test_a_finding_one_character_over_is_kept_whole_and_not_retried(tmp_path: Path) -> None:  # PRL-AC15 (PRL-B15)
+    ex = Stand(gaps=2, size={"G1": [2401]})
+    out = _run(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert ex.count("step", "read_gap", "G1") == 1
+    (prompt,) = ex.prompts("discovery")
+    assert "x" * 2401 in prompt
+
+
+def test_a_finding_of_3000_characters_passes_whole_with_a_kept_record(tmp_path: Path) -> None:  # PRL-AC15 (PRL-B15)
+    ex = Stand(gaps=2, size={"G1": [3000]})
+    out = _run(tmp_path, ex)
+    assert out is not None and out.exit_code is ExitCode.FINISHED, getattr(out, "message", None)
+    assert ex.count("step", "read_gap", "G1") == 1 and ex.count("step", "read_gap", "G2") == 1
+    (prompt,) = ex.prompts("discovery")
+    assert "G1: " + "x" * 3000 in prompt  # whole in the brief of the writing session
+    (judged,) = [s["prompt"] for s in ex.sessions if (s["kind"], s["unit"], s["item"]) == ("judge", "read_gap", "G1")]
+    assert "x" * 3000 in judged  # and whole in front of the judge of the reading
+    log = next(tmp_path.rglob("run.jsonl"))
+    records = [json.loads(ln) for ln in log.read_text().splitlines() if '"value_overflow"' in ln]
+    assert [(r["unit"], r["item"], r["key"], r["chars"], r["max_chars"], r["outcome"]) for r in records] == [
+        ("read_gap", "G1", "gap_finding", 3000, 2400, "kept")]
+    assert "xxxx" not in json.dumps(records)
 
 
 def test_the_discovery_prompt_takes_the_findings_as_claims_to_confirm() -> None:  # AC 1, PRL-AC12 (PRL-B12)
@@ -168,12 +215,14 @@ class Stand:
 
     def __init__(self, *, gaps: int = 3, route: str = "discovery-only", covered: str = "no",
                  hold: dict[str, float] | None = None, no_line: dict[str, int] | None = None,
-                 unmet: dict[str, int] | None = None, upstream: str | None = None, stop_plan_after: int = 99) -> None:
+                 unmet: dict[str, int] | None = None, upstream: str | None = None, stop_plan_after: int = 99,
+                 size: dict[str, list[int]] | None = None) -> None:
         self.inner = standin("claude")
         self.name = self.inner.name
         self.gaps, self.route, self.covered = gaps, route, covered
         self.hold = hold or {}
         self.no_line = dict(no_line or {})  # item -> how many of its first sessions end with no findings line
+        self.size = {k: list(v) for k, v in (size or {}).items()}  # item -> characters of its next findings, in order
         self.unmet = dict(unmet or {})  # item -> how many of its first judge sessions say UNMET
         self.upstream = upstream  # `plan` or `code`: that unit sends the run back to discovery once
         self.stop_plan_after = stop_plan_after
@@ -229,7 +278,10 @@ class Stand:
                 if self.no_line.get(str(item), 0) > 0:
                     self.no_line[str(item)] -= 1
                     return answer("Read it, nothing to report.", session_id=f"s-{unit}-{item}")
-                return answer(f"Read.\nARTIFACT {key}: finding of {item}", session_id=f"s-{unit}-{item}")
+                line = f"finding of {item}"
+                if self.size.get(str(item)):
+                    line = "x" * self.size[str(item)].pop(0)
+                return answer(f"Read.\nARTIFACT {key}: {line}", session_id=f"s-{unit}-{item}")
             if unit == "setup":
                 (work / "docs" / "specs").mkdir(parents=True, exist_ok=True)
                 (work / "docs" / "tasks").mkdir(parents=True, exist_ok=True)
@@ -522,7 +574,7 @@ def test_the_setup_survey_is_a_list_script_and_a_concurrent_read_only_map() -> N
     assert (unit.map.mode, unit.map.concurrency, unit.map.on_empty) == ("concurrent", 3, "skip")
     assert sorted(unit.step.tools) == ["list", "read", "search"]  # no web, no write, no command
     assert set(unit.step.produces) == {"component_finding"}
-    assert unit.step.produces["component_finding"].max_chars == 1500
+    assert unit.step.produces["component_finding"].max_chars == 2400  # PRL-AC9
     assert isinstance(unit.gate.judge, JudgeSpec) and unit.gate.check is None
     assert SPEC.order[:6] == ("prepare", "setup_route", "list_components", "read_component", "setup", "triage")
     assert set(SPEC.units["setup_route"].route_targets) == {"list_components", "triage"}
@@ -536,7 +588,7 @@ def test_the_component_prompts_brief_one_folder_and_take_the_findings() -> None:
     assert "{item}" in reading and "{component_finding}" not in reading
     said = _said(reading)
     assert "only read" in said and "no file is written" in said
-    assert "one line" in said and "1,500 characters" in said
+    assert "one line" in said and "2,400 characters" in said
     assert "line ranges or ids" in said and "what you searched" in said
     writing = _prompt("setup")
     assert "{component_finding}" in writing

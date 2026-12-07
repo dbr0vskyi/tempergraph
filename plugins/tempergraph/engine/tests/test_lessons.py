@@ -49,7 +49,7 @@ def test_rendered_to_the_step_only_with_digest(repo: Path, tmp_path: Path) -> No
     tagged = {(r["session_key"].split(".")[0], r.get("session_kind")) for r in runs if r.get("lessons_digest") == want}
     assert want and tagged == {("draft", "step")}, [(r["session_key"], r.get("session_kind")) for r in runs]
 
-def test_budget_literal_unknown_unit_malformed(tmp_path: Path) -> None:  # LSN-B2, LSN-B6, LSN-B7, AC-2
+def test_budget_literal_unknown_unit_malformed(tmp_path: Path) -> None:  # LSN-AC2, LSN-B2, LSN-B6, LSN-B7
     assert codes(package(tmp_path / "a", "draft", [entry(n, f"Rule number {chr(97 + n)} holds.")
                                                   for n in range(1, 14)])) == ["lessons-budget"]
     spec = package(tmp_path / "b", "draft", [entry(1, "Check RN-1423 first."), entry(2, "See https://x.example."),
@@ -67,7 +67,49 @@ def test_budget_literal_unknown_unit_malformed(tmp_path: Path) -> None:  # LSN-B
     assert codes(package(tmp_path / "f", "draft", [entry(1)])) == []
 
 
-def test_delta_only_and_criterion_restated() -> None:  # LSN-B3, LSN-B9
+MARKS = (('"', '"'), ("“", "”"), ("'", "'"), ("‘", "’"))
+
+
+def test_quote_of_four_words_per_mark_family() -> None:  # LSN-AC5
+    for op, cl in MARKS:
+        assert "quote" in lessons.literals(f"Say {op}the build is green now{cl} always."), (op, cl)
+        assert "quote" not in lessons.literals(f"Say {op}the build passes{cl} always."), (op, cl)
+
+
+def test_apostrophes_in_words_give_no_quote() -> None:  # LSN-AC6
+    import random
+
+    rng = random.Random(281)
+    vocab = ["owner's", "runs'", "don't", "it's", "teams'", "writer's", "plan", "check", "step", "never", "the"]
+    for _ in range(300):
+        text = " ".join(rng.choice(vocab) for _ in range(rng.randint(1, 12)))
+        for ap in ("'", "’"):
+            t = text.replace("'", ap)
+            assert "quote" not in lessons.literals(t), t
+            t2 = f"The {text.replace(chr(39), ap)} stays, and so it's fine."
+            assert "quote" not in lessons.literals(t2), t2
+
+
+def test_words_are_letters_and_digits_and_spans_sit_in_one_line() -> None:  # LSN-AC8
+    assert "quote" not in lessons.literals('Say "plan - then work" now.')
+    assert "quote" in lessons.literals('Say "the well-known plan" now.')
+    text = 'Say "the well-known plan" now.'
+    hit = [s for s in lessons.spans(text) if s.kind == "quote"]
+    assert len(hit) == 1 and hit[0].line == 1 and hit[0].length == len('"the well-known plan"')
+    assert text[hit[0].start:hit[0].start + hit[0].length] == '"the well-known plan"'
+    assert not [s for s in lessons.spans('Say "the well-\nknown plan" now.') if s.kind == "quote"]
+    url = [s for s in lessons.spans("a\nsee https://x.example/p now") if s.kind == "url"]
+    assert url and url[0].line == 2 and url[0].length == len("https://x.example/p")
+
+
+def test_lesson_with_possessives_passes_and_quote_fails(tmp_path: Path) -> None:  # LSN-AC7
+    ok = package(tmp_path / "a", "draft", [entry(1, "Read the writer's notes first, then the teams' plan, always.")])
+    assert "lessons-literal" not in codes(ok)
+    bad = package(tmp_path / "b", "draft", [entry(1, 'Say "the build is green now" always.')])
+    assert "lessons-literal" in codes(bad)
+
+
+def test_delta_only_and_criterion_restated() -> None:  # LSN-AC2, LSN-B3, LSN-B9
     old = [entry(n, f"Rule {chr(97 + n)} applies here.") for n in range(1, 6)]
     rewrite = [dict(e, text=e["text"] + " Always.") for e in old]
     assert lessons.classify_change(old, rewrite, []) == "lessons_rewrite"

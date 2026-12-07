@@ -15,79 +15,88 @@ from tempergraph.observe.rows import BY
 
 
 def add_parsers(sub: Any) -> None:
-    lg = sub.add_parser("logs", help="one log of a run from the local store (LOS)")
-    lg.add_argument("selector")
+    lg = sub.add_parser("logs", help="one log of a run from the local store")
+    lg.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
     lg.add_argument("--session", metavar="KEY", help="a session key, or <unit>[.<attempt>] with --kind check")
-    lg.add_argument("--kind", choices=("run", "raw", "activity", "stderr", "check", "hook", "engine"))
-    lg.add_argument("--follow", action="store_true")
+    lg.add_argument("--kind", choices=("run", "raw", "activity", "stderr", "check", "hook", "process", "engine"),
+                    help="which log to print: run, raw, activity, stderr, check, hook, process (what a detached "
+                         "run's process wrote) or engine; with none, the list of log files")
+    lg.add_argument("--follow", action="store_true", help="keep printing new lines until the run ends")
     lg.add_argument("--json", action="store_true", help="the file list as JSON (with no --kind)")
     lg.add_argument("--timeout", type=float, help=argparse.SUPPRESS)
-    so = sub.add_parser("store", help="size, retention and export of the local store (LOS)")
+    so = sub.add_parser("store", help="size, retention and export of the local store")
     ssub = so.add_subparsers(dest="action")
-    us = ssub.add_parser("usage")
-    us.add_argument("--json", action="store_true")
-    pr = ssub.add_parser("prune")
-    pr.add_argument("--older-than", type=float, default=30.0, metavar="DAYS")
+    us = ssub.add_parser("usage", help="the store's size per thread and kind, and the threads past the retention rule")
+    us.add_argument("--json", action="store_true", help="print the usage as JSON")
+    pr = ssub.add_parser("prune", help="apply the retention rule: remove session logs and records of finished threads past their age")
+    pr.add_argument("--older-than", type=float, default=30.0, metavar="DAYS",
+                    help="the age in days after which a finished thread's session logs go (default 30)")
     pr.add_argument("--keep-failed", action=argparse.BooleanOptionalAction, default=True,
                     help="keep the logs of stopped or failed threads (the default); --no-keep-failed prunes them")
     pr.add_argument("--schedules", action="store_true",
-                    help="also drop scheduled-run ledger rows older than --older-than days (TCK-B23); kept without it")
-    pr.add_argument("--dry-run", action="store_true")
-    pr.add_argument("--json", action="store_true")
-    ex = ssub.add_parser("export")
-    ex.add_argument("selector")
-    ex.add_argument("path")
-    rp = sub.add_parser("report", help="cost and friction reports over this state root's runs (OBS-B15)")
+                    help="also drop scheduled-run ledger rows older than --older-than days; kept without it")
+    pr.add_argument("--dry-run", action="store_true", help="print what would be removed; remove nothing")
+    pr.add_argument("--json", action="store_true", help="print what was removed as JSON")
+    ex = ssub.add_parser("export", help="pack one run's folder into a .tar.gz, its text files scrubbed of secrets")
+    ex.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    ex.add_argument("path", help="the .tar.gz file to write, outside the state root")
+    rp = sub.add_parser("report", help="cost and friction reports over this state root's runs")
     rp.add_argument("window", nargs="?", default="30d", help="7d, 24h, 30d (the default) or all")
-    rp.add_argument("--by", choices=("unit", "executor", "version", "workflow", "host", "level", "schedule"), default=None)
-    rp.add_argument("--supervision", action="store_true", help="touches, levels, waits and supervision cost (SUP-B12)")
-    rp.add_argument("--loop", action="store_true", help="the self-improvement loop's own figures (IMD-B22)")
-    rp.add_argument("--switch", metavar="WORKFLOW/SWITCH", help="finished runs per arm and zone (CXR-B13)")
-    rp.add_argument("--risk", metavar="WORKFLOW", help="judge attempts per gate and risk level (JRK-B10)")
-    rp.add_argument("--json", action="store_true")
-    lb = sub.add_parser("label", help="a person's label on a gate judgement (FBK-B9 explicit)")
-    lb.add_argument("selector")
-    lb.add_argument("gate", metavar="UNIT")
-    lb.add_argument("--value", required=True, choices=("agree", "disagree"))
-    lb.add_argument("--criterion")
-    lb.add_argument("--attempt", type=int)
-    lb.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"))
-    lb.add_argument("--as-agent", action="store_true")
-    lb.add_argument("--caller-app")
-    lb.add_argument("--relayed", action="store_true")
-    lb.add_argument("--json", action="store_true")
-    sa = sub.add_parser("stats", help="per-user monthly run rows, and across machines from a sink (CST-B14, CST-B15, CST-B16)")
-    sa.add_argument("action", nargs="?", choices=("flush", "sync", "forget"))
+    rp.add_argument("--by", choices=("unit", "executor", "version", "workflow", "host", "level", "schedule"), default=None,
+                    help="split the figures by this field")
+    rp.add_argument("--supervision", action="store_true", help="how much runs needed supervising: touches, levels, waits and cost")
+    rp.add_argument("--loop", action="store_true", help="the self-improvement loop's own figures")
+    rp.add_argument("--switch", metavar="WORKFLOW/SWITCH", help="finished runs per arm and zone of one switch")
+    rp.add_argument("--risk", metavar="WORKFLOW", help="judge attempts per gate and risk level of one workflow")
+    rp.add_argument("--json", action="store_true", help="print the report as JSON")
+    lb = sub.add_parser("label", help="a person's label on a gate judgement: agree or disagree")
+    lb.add_argument("selector", help="the thread: <workflow>/<task id>, or its alias")
+    lb.add_argument("gate", metavar="UNIT", help="the gate's unit")
+    lb.add_argument("--value", required=True, choices=("agree", "disagree"),
+                    help="agree or disagree with the judgement")
+    lb.add_argument("--criterion", help="label one criterion of the judgement instead of the whole verdict")
+    lb.add_argument("--attempt", type=int, help="which attempt's judgement (default the last)")
+    from tempergraph.cli.main import _caller_options
+
+    _caller_options(lb)
+    lb.add_argument("--json", action="store_true", help="print the label as JSON")
+    sa = sub.add_parser("stats", help="run statistics per month, for this machine or across machines from a sink")
+    sa.add_argument("action", nargs="?", choices=("flush", "sync", "forget"),
+                    help="flush: send this machine's waiting rows to the sinks; sync: copy other machines' "
+                         "rows from the sinks; forget: drop state roots whose folders are gone")
     sa.add_argument("--check", action="store_true",
-                    help="with forget: print the state roots and rows it would remove and change nothing (CST-B17 to CST-B24)")
+                    help="with forget: print the state roots and rows it would remove and change nothing")
     src = sa.add_mutually_exclusive_group()
-    src.add_argument("--source", metavar="SINK")
-    src.add_argument("--local", action="store_true")
-    sa.add_argument("--sync", action="store_true")
+    src.add_argument("--source", metavar="SINK", help="read this sink's rows instead of the home folder's")
+    src.add_argument("--local", action="store_true", help="only this machine's rows")
+    sa.add_argument("--sync", action="store_true", help="sync the sinks before reading")
     when = sa.add_mutually_exclusive_group()
-    when.add_argument("--month", metavar="YYYY-MM", help="the month to show; `stats forget` takes none (CST-B24)")
-    when.add_argument("--since", metavar="YYYY-MM-DD")
-    sa.add_argument("--by", choices=BY)
-    sa.add_argument("--projection", action="store_true")
-    sa.add_argument("--live", action="store_true")
-    sa.add_argument("--json", action="store_true")
-    sv = sub.add_parser("supervision", help="the supervision journal and the cost of supervising runs (SCO-B16)")
+    when.add_argument("--month", metavar="YYYY-MM", help="the month to show; `stats forget` takes none")
+    when.add_argument("--since", metavar="YYYY-MM-DD", help="only rows since this date")
+    sa.add_argument("--by", choices=BY, help="split the rows by this field")
+    sa.add_argument("--projection", action="store_true",
+                    help="add each workflow's median and 90th percentile cost per finished run")
+    sa.add_argument("--live", action="store_true",
+                    help="the live runs on every machine, from their heartbeats")
+    sa.add_argument("--json", action="store_true", help="print the rows as JSON")
+    sv = sub.add_parser("supervision", help="the supervision journal and the cost of supervising runs")
     svs = sv.add_subparsers(dest="action")
-    hk = svs.add_parser("hook", help="one host hook event read from standard input; always exit 0 (SHL-B14, SHL-B15)")
-    hk.add_argument("event")
+    hk = svs.add_parser("hook", help="record one host hook event read from standard input; always exits 0")
+    hk.add_argument("event", help="the host hook event's name")
     lo = svs.add_parser("log", help="journal entries read as JSON lines from standard input")
-    lo.add_argument("--host", required=True)
-    lo.add_argument("--session", required=True)
-    lo.add_argument("--caller-app")
-    cl = svs.add_parser("close", help="close the threads whose supervising sessions have ended (SCO-B15)")
-    cl.add_argument("--session")
+    lo.add_argument("--host", required=True, help="the host the entries come from")
+    lo.add_argument("--session", required=True, help="the host session id")
+    lo.add_argument("--caller-app", help="the name of the calling application")
+    cl = svs.add_parser("close", help="close the threads whose supervising sessions have ended")
+    cl.add_argument("--session", help="only threads supervised by this host session")
     sh = svs.add_parser("show", help="a thread's or a session's supervision (read-only)")
-    sh.add_argument("selector", nargs="?")
-    sh.add_argument("--session")
-    sh.add_argument("--json", action="store_true")
-    at = sub.add_parser("attention", help="everything waiting on a person, oldest first (CLI-B6)")
-    at.add_argument("--all-roots", action="store_true")
-    at.add_argument("--json", action="store_true")
+    sh.add_argument("selector", nargs="?", help="a thread: <workflow>/<task id>, or its alias")
+    sh.add_argument("--session", help="a host session id instead of a thread")
+    sh.add_argument("--json", action="store_true", help="print the supervision as JSON")
+    at = sub.add_parser("attention", help="everything waiting on a person, oldest first")
+    at.add_argument("--all-roots", action="store_true",
+                    help="every state root on this machine, not only the current one")
+    at.add_argument("--json", action="store_true", help="print the items as JSON")
 
 
 def cmd_logs(env: Any, a: argparse.Namespace) -> int:
@@ -223,7 +232,7 @@ def _loop_report(env: Any, a: argparse.Namespace, since: Any) -> int:
         except Exception:  # noqa: BLE001 - a gate that cannot be graded is left out of coverage
             return []
 
-    doc = lr.report(root, names, since, coverage)
+    doc = lr.report(root, names, since, coverage, specs)
     if a.json:
         _emit(env, doc)
     else:
@@ -349,6 +358,14 @@ def report_text(doc: dict[str, Any]) -> str:
         esc = f" · {c['escapes']} escapes" if c["escapes"] else ""
         out.append(f"  criterion {c['workflow']}.{c['criterion']}: "
                    + ", ".join(f"{k} {v}" for k, v in sorted(c["statuses"].items())) + esc)
+    flags = doc.get("gap_flag")
+    if flags:
+        def _fig(f: dict[str, Any]) -> str:
+            pauses = "".join(f", pauses {k} {v}" for k, v in f["paused"].items())
+            return f"{f['judgements']} judgements, {f['gap']} set it{pauses}, none {f['unpaused']}"
+
+        out.append(f"gap flag: {_fig(flags['period'])}")
+        out += [f"  {tid}: {_fig(f)}" for tid, f in flags["threads"].items()]
     out += [f"  {t['class']}: {t['thread_id']} {t['unit']} attempt {t['attempt']}" for t in doc["timeouts"]]
     out += [f"  loop: {lp['thread_id']} {lp['session_key']} {lp['tool']} ×{lp['repeats']}" for lp in doc["loops"]]
     return "\n".join(out) + "\n"
