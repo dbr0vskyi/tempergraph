@@ -117,7 +117,7 @@ def preflight(spec: WorkflowSpec, registry: Registry, *, judge_override: str | N
         jc = caps[judge_ex]
         if not (jc.restricts_judge_tools and jc.prompt_off_argv):
             rep.refusals.append(Finding("judge-executor-unrestricted", unit,
-                                        f"judge executor {judge_ex!r} cannot hold a judge to read-only tools"))
+                                        f"judge executor {judge_ex!r} does not declare the capability `restricts_judge_tools`"))
             return
         rep.judges[unit] = judge_ex
         if j.model and j.model not in jc.binds_aliases:
