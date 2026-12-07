@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G3",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Claims on loop-report-fields.spec.md lines 40, 61-66, 131, 178-179 and contracts.py:670-674 are confirmed (e.g. spec line 63 'write it only when an executor reported it in a record of a session'). But the claim that SIL-B4 is not defined in docs/specs is false: self-improvement.spec.md:58 '### SIL-B4 Executor drift is visible' says 'WHEN sessions show a tool name the executor's view cata…",
+      "fix": "Correct the findings: SIL-B4 is defined at self-improvement.spec.md:58 and names the executor's view catalog as the set for tool names, for attribution only; state that no rule covers what a report shows outside it, and that model names have no set.",
+      "status": "PARTIAL",
+      "place": "self-improvement.spec.md:58-62; contracts.py:671",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

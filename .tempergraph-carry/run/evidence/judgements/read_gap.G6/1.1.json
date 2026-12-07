@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G6",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-answers",
+      "evidence": "PARTIAL: Verified: report_fields.py:99 `\"python\": \"version\", \"os\": \"enum\"`; report_fields.py:55-56 enum -> _WORD (no space); issue_context.py:366 `\"os\": \" \".join(p for p in (system, release) if p)` and `\"python\": platform.python_version()`; report_fields.py:124-133 first_undeclared checks (section,name) only; test_loop_issue_context.py:331 asserts only arch; loop-issues.spec.md:81 ISS-B8 untyped;…",
+      "fix": "Cite the request's criterion 4 (l1b-report-values-come-from-closed-sets.md:30), not loop-report-fields.spec.md:12.",
+      "status": "PARTIAL",
+      "place": "gap_finding G6, Purpose criterion 4 claim",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-rdg-cited",
+      "evidence": "PARTIAL: Nearly every claim names file and lines (e.g. report_fields.py:99, issue_context.py:366, test_loop_issue_context.py:325-331). The Purpose criterion 4 claim cites loop-report-fields.spec.md:12, which holds `loop-filing-state.spec.md ...` (Depends on); the Purpose is line 5. So one claim carries a citation that does not hold it.",
+      "fix": "Correct the citation of criterion 4 to the request file and line 30.",
+      "status": "PARTIAL",
+      "place": "gap_finding G6",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}

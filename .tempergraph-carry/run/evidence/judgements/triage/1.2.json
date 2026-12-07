@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-tri-gaps",
+      "evidence": "UNMET: G1–G9 cover every concept the task needs. The criterion requires each gap row to name the search that found nothing. G2, G4 and G8 name a search (e.g. G2: 'Searched `docs/specs/` for \"closed set\", \"error_kind\", \"exit reason\": nothing'). G3 (line 54), G5 (56), G6 (57), G7 (58) and G9 (60) name no search. G3 is the case where LRF-B5 covers the concept 'in part'. My own search found no spec s…",
+      "fix": "Add to G3, G5, G6, G7 and G9 the search run and its result, e.g. what was searched in `docs/specs/` for 'first_undeclared', 'built body', 'tool list', 'verdict' and 'declared type'.",
+      "status": "UNMET",
+      "place": "l1b2.triage.md:52-60, G3/G5/G6/G7/G9",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

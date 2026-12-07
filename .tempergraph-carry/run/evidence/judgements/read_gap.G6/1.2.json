@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "G6",
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-cited",
+      "evidence": "PARTIAL: Nearly every claim names its file and line range, and each checked is correct. The 'Not-built-yet note (121-125)' is placed in a sentence about loop-report-fields.spec.md, which has no such note (lines 121-124 are LRF-B13); the note is security.spec.md:125. The file is not named and the range is wrong, though the claim is true.",
+      "fix": "Name the file and range as security.spec.md:125.",
+      "status": "PARTIAL",
+      "place": "gap_finding G6, sentence 'Not-built-yet note (121-125) mentions only SEC-B9'",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}
