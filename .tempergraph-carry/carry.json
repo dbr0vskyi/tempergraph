@@ -7,8 +7,12 @@
   "task_id": "l1b",
   "workflow_version": "0.9.0+f1d4fb3635ba",
   "seq": 33,
-  "lease": null,
-  "pushed_at": "2026-12-07T21:28:30.292Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 552996,
+    "since": "2026-12-07T21:28:56.959Z"
+  },
+  "pushed_at": "2026-12-07T21:28:57.961Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "7b2e9aecf87dc6ccb1c639c63d07b4574827dadbf439e3b21b365aa149bfebc3",
@@ -19,6 +23,7 @@
     "run/exit.json": "805aef8f5b03f365fbe70f5243b8ef3c49e2f7ccabcd5acd5386abc5d7643f7d",
     "run/findings.json": "511884b4618c1ac0583017755d1e1e7e71c3cc76439656bf10daf10ff09c0d0d",
     "run/pause-workspace.json": "80af478fd19feb176b84696b470b8b99d33a28c9406d53dc24a2eb731dfdf45d",
+    "run/process.log": "5590e1237b3895beb79de42a148ff9d55335b37e1588c078c86234e87ea91bed",
     "run/run.jsonl": "6c2067a39ee2dafb9512514af8cebb427bad46b5052895f645d41ca18a66ad37",
     "run/sessions/triage.1.step/activity.jsonl": "a49c896626f8634cdf83d550d40642985f926efc4a9ee236235a543d1958c476",
     "run/sessions/triage.1.step/digest.json": "91892ade64990c646ab5768f8ad5c9f24f95a999f9c923259a6e21cdbf91c252",
