@@ -78,7 +78,7 @@ WHEN findings would file THE loop SHALL make one issue, within any cap of [ICAP-
 
 ### ISS-B8 Environment
 
-WHEN the loop opens an issue or adds a "seen again" comment THE loop SHALL write under `## Environment` the engine version of the run and of the loop, the workflow version, the executors and their CLI versions, the models, aliases and efforts of the units' sessions, the loop's judge executor, the improvement mode, and the machine's Python version, operating system and architecture, each as read from the run log and the machine and left out when unreadable.
+WHEN the loop opens an issue or adds a "seen again" comment THE loop SHALL write under `## Environment` the engine version of the run and of the loop, the workflow version, the executors and their CLI versions, the models, aliases and efforts of the units' sessions, the loop's judge executor, the improvement mode, and the machine's Python version, operating system with its release, and architecture, each as read from the run log and the machine and left out when unreadable.
 
 - GIVEN a run whose log records engine 0.3.0, executor `claude` at CLI 2.1.330 and model `claude-opus-4-5` WHEN its finding files THEN `## Environment` shows each of them and the loop's own engine version
 - GIVEN that issue open WHEN the finding files again THEN the comment holds `## Environment`, `## Run`, `## Steps to reproduce`, `## Run log` and `## Evidence`

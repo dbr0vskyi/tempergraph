@@ -12,7 +12,7 @@ How the answers of the loop's friction judge decide whether a friction finding f
 - `gate-and-human.spec.md`: what a decision answered (HUM-B19)
 - `loop-failure-facts.spec.md`: the error classes of an engine error (LFF-B1)
 - `loop-filing-state.spec.md`: the records and drafts of a dry run (LFS-B8, LFS-B9)
-- `loop-issues.spec.md`: what an id is (ISS-B10)
+- `loop-report-fields.spec.md`: what an id is (LRF-B3)
 - `loop-summary-and-review-retries.spec.md`: the `loop_summary` record (SIL-B22)
 - `promotion-check.spec.md`: the runs that a window leaves out (PRO-B8)
 - `repeat-classes.spec.md`: the repeat class of a finding (RPC-B1)
@@ -176,11 +176,11 @@ WHEN the loop records a finding with a reason instead of filing it THE loop SHAL
 
 ### FFD-B20 A finding holds the ids of what failed
 
-WHEN the loop makes a finding `check_fail:<unit>`, `retries_spent` or one of [FRC-B9 to FRC-B12](friction-causes.spec.md) THE loop SHALL give it `failed`: the criterion ids that the unit's failing checks name as failed ([CHK-B26](check-contract-and-command-runs.spec.md)), with the blockers of its last judgement for `retries_spent`, or the ids that the answered facts of its decisions name as failed or as a blocker ([HUM-B19](gate-and-human.spec.md)); each an id as [ISS-B10](loop-issues.spec.md) describes one and any other value left out; at most 20 ids, and no field when there is none.
+WHEN the loop makes a finding `check_fail:<unit>`, `retries_spent` or one of FRC-B9 to FRC-B12 THE loop SHALL give it `failed`: the criterion ids that the unit's failing checks name as failed (CHK-B26), with the blockers of its last judgement for `retries_spent`, or the ids that the answered facts of its decisions name as failed or as a blocker (HUM-B19), each only when LRF-B3 admits it as an id; at most 20 ids, and no field when there is none.
 
-- GIVEN a unit whose check failed the criteria `a` and `b` and whose run then paused WHEN the segment exits THEN `check_fail:<unit>` holds `failed` `a` and `b`
+- GIVEN a unit whose check failed the criteria `a` and `b` that the workflow declares and whose run then paused WHEN the segment exits THEN `check_fail:<unit>` holds `failed` `a` and `b`
 - GIVEN a unit whose check failed with no criterion id WHEN the segment exits THEN `check_fail:<unit>` holds no `failed`
-- GIVEN a unit whose check failed `a` and a value with a space or an `@` WHEN the segment exits THEN `check_fail:<unit>` holds `failed` `a` only
+- GIVEN a unit whose check failed the declared criterion `a`, a value that no declaration names and a value with a space or an `@` WHEN the segment exits THEN `check_fail:<unit>` holds `failed` `a` only
 
 ## Acceptance criteria
 
@@ -204,7 +204,7 @@ WHEN the loop makes a finding `check_fail:<unit>`, `retries_spent` or one of [FR
 - FFD-AC18 (FFD-B18): Against a fake code host, fixture findings `input` and `agent_decided:escalation` of class `designed`, each recorded in three runs under three distinct requests and attributed by their judge at 0.9, are each recorded `designed` and file no issue and no comment, and a `trip_back` finding of class `fault` and an `answer_overrode:environment` finding of class `infra` are not recorded `designed`
 - FFD-AC19 (FFD-B19): Against a fake code host that holds an open loop issue of a cause, a fixture finding of that cause recorded `no_failing_thing` gets no comment and leaves nothing in the outbox, a dry run of it leaves a `loop_result` record with that reason and no `would_file`, `would_comment` or `would_bind` record and no draft, and the thread's findings hold it with its class and count
 - FFD-AC20 (FFD-B11, FFD-B17, FFD-B18, FFD-B19): A replay through the loop child of fixture records of one thread, holding a pause at an ask unit, a judge block whose retry changed files and passed, a judge block at the end of a segment with no later judgement, a judge block whose next judgement blocks on the same criterion and an infrastructure failure on one machine, with its judge attributing each finding at 0.9, files one issue, for the judge block whose next judgement blocks on the same criterion, and records the other four `designed`, `polish`, `undecided` and `local`, and the same replay in a dry run leaves one `would_file` record and writes nothing to the host
-- FFD-AC21 (FFD-B20, FFD-B17): Fixture run records of a unit whose check fails the criteria `a` and `b` then pauses, of a unit whose check fails with no criterion id, and of a spent retry budget over a failed check of `c` and a judgement blocking `d`, run through the loop with its judge attributing each at 0.9, leave `failed` `a`, `b`, none, and `c`, `d`, hold no message, place or fix of a finding, file one issue for the first and the third and record the second `no_failing_thing`; a `retry` whose answered facts name `a`, followed by a pause at its unit, leaves `retry_same_failure` with `failed` `a`; and a fixture run whose check fails `a` and two values that hold a space and an `@` leaves `failed` `a` only, with no part of those values in a finding, a draft, an issue or a comment
+- FFD-AC21 (FFD-B20, FFD-B17): Fixture run records of a workflow that declares the criteria `a`, `b`, `c` and `d`, of a unit whose check fails `a` and `b` then pauses, of a unit whose check fails with no criterion id, and of a spent retry budget over a failed check of `c` and a judgement blocking `d`, run through the loop with its judge attributing each at 0.9, leave `failed` `a`, `b`, none, and `c`, `d`, hold no message, place or fix of a finding, file one issue for the first and the third and record the second `no_failing_thing`; a `retry` whose answered facts name `a`, followed by a pause at its unit, leaves `retry_same_failure` with `failed` `a`; and a fixture run whose check fails `a`, a value that no declaration names and two values that hold a space and an `@` leaves `failed` `a` only, with no part of those values in a finding, a draft, an issue or a comment
 
 ## Open questions
 
