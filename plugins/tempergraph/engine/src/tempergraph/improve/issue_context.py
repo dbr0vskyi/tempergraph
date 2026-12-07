@@ -409,7 +409,7 @@ def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode
         "executors": executors, "executor_cli": cli, "models": models, "aliases": aliases, "efforts": efforts,
         "judge_executor": typed("enum", judge_executor, report_sets.closed("judge_executor")),
         "improvement_mode": typed("enum", mode, report_sets.closed("improvement_mode")),
-        "python": platform.python_version(), "os": " ".join(p for p in (system, release) if p) if system else None,
+        "python": typed("version", platform.python_version()), "os": system, "os_release": release,
         "arch": typed("enum", platform.machine(), report_sets.machine_words()),
     }
     return {k: v for k, v in out.items() if v not in (None, "", [])}

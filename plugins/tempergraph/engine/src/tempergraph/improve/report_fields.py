@@ -93,16 +93,20 @@ def _table() -> dict[tuple[str, str], str]:
 
     add("title", {"workflow": "id", "cause_code": "enum", "cause_detail": "id", "prefix": "engine text"})
     add("labels", {"engine_label": "engine text", "declared_label": "package text", "side": "enum"})
-    add("summary", {"first_line": "engine text", "hidden_fingerprint": "digest", "hidden_cause_key": "id",
+    add("summary", {"first_line": "engine text", "hidden_fingerprint": "digest", "hidden_cause_key": "digest",
                     "cause_code": "enum", "cause_detail": "id", "class": "enum", "side": "enum", "lens": "enum",
                     "workflow": "id", "unit": "id", "review_category": "enum", "parent": "id", "child": "id",
                     "regression_of": "number", "related_issue": "number", "text": "engine text", **_ANSWERS})
     add("environment", {"engine_version": "version", "loop_engine_version": "version", "workflow_version": "version",
                         "parent_version": "version", "executors": "enum", "executor_cli": "version",
                         "models": "model name", "aliases": "id", "efforts": "enum", "judge_executor": "enum",
-                        "improvement_mode": "enum", "python": "version", "os": "enum", "arch": "enum"})
-    add("run", {"thread": "id", "started": "time", "exit_code": "number", "exit_reason": "enum", "facts": "enum",
-                "run_cost_usd": "number", "unit_cost_usd": "number", "attempts": "number",
+                        "improvement_mode": "enum", "python": "version", "os": "enum", "os_release": "version",
+                        "arch": "enum"})
+    add("run", {"thread": "id", "started": "time", "exit_code": "number", "exit_reason": "enum",
+                "fact_pause": "enum", "fact_unit": "id", "fact_decision": "enum", "fact_operator_reason": "enum",
+                "fact_caller": "enum", "fact_ruling": "enum", "fact_feedback": "enum", "fact_touch": "enum",
+                "fact_workspace": "enum", "fact_next_gate": "enum",
+                "run_cost_usd": "number", "unit_cost_usd": "number", "attempt_unit": "id", "attempt_count": "number",
                 "request_digest": "digest", "rerun_of": "id", "machine": "id", "no_run_record": "engine text"})
     add("steps", {"thread": "id", "workflow": "id", "unit": "id", "session": "id", "text": "engine text"})
     add("run log", {"left_out": "number", "record_kind": "enum", "unit": "id", "item": "id", "attempt": "number",
@@ -115,7 +119,7 @@ def _table() -> dict[tuple[str, str], str]:
     add("what was answered", {"unit": "id", "decision": "enum", "reason": "enum", "criterion": "id",
                               "count": "number", "items": "number", "wait_s_median": "number", "from_unit": "id",
                               "runs": "number", "text": "engine text"})
-    add("fingerprint", {"fingerprint": "digest", "cause_key": "id"})
+    add("fingerprint", {"fingerprint": "digest", "cause_key": "digest"})
     add("remedy", {"remedy": "engine text", "closing": "engine text"})
     add("comment", {"first_line": "engine text", "marker": "digest", "cause_code": "enum", "cause_detail": "id",
                     "unit": "id", **_ANSWERS})

@@ -429,7 +429,7 @@ ENV_NAMES = (("engine_version", "Engine version (run)"), ("loop_engine_version",
              ("workflow_version", "Workflow version"), ("parent_version", "Parent workflow version"), ("executors", "Executor"), ("executor_cli", "Executor CLI"),
              ("models", "Models"), ("aliases", "Model aliases"), ("efforts", "Effort"),
              ("judge_executor", "Loop judge executor"), ("improvement_mode", "Improvement mode"),
-             ("python", "Python"), ("os", "OS"), ("arch", "Architecture"))
+             ("python", "Python"), ("os", "OS"), ("os_release", "OS release"), ("arch", "Architecture"))
 RUN_NAMES = (("thread", "Run"), ("started", "Segment started (UTC)"), ("exit_code", "Exit code"),
              ("exit_reason", "Exit reason"), ("facts", "What answered the pause"), ("run_cost_usd", "Run cost so far (USD)"),
              ("unit_cost_usd", "Cost of these units' sessions (USD)"), ("attempts", "Attempts per unit"),
@@ -721,7 +721,17 @@ def fields_of(ds: Sequence[Decision], comment: bool = False, regression_of: int 
     env = _env_values(ctx, f)
     fields["environment"] = [k for k, _ in ENV_NAMES if env.get(k) not in (None, "", [])]
     run = ctx.get("run") or {}
-    fields["run"] = [k for k, _ in RUN_NAMES if run.get(k) not in (None, "", {}, [])] or ["no_run_record"]
+    shown_run: list[str] = []
+    for k, _ in RUN_NAMES:
+        if run.get(k) in (None, "", {}, []):
+            continue
+        if k == "facts":  # one field for each fact of the pause (LRF-B1: the type of the value it holds)
+            shown_run += [f"fact_{w.split('=', 1)[0]}" for w in str(run[k]).split()]
+        elif k == "attempts":
+            shown_run += ["attempt_unit", "attempt_count"]
+        else:
+            shown_run.append(k)
+    fields["run"] = shown_run or ["no_run_record"]
     fields["steps"] = ["thread", "workflow", "unit", "text"]
     log = ["text"] if not ctx.get("log") else [*(["left_out"] if ctx.get("log_left_out") else []), "record_kind"]
     fields["run log"] = log
