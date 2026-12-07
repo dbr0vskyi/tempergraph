@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How the project site is built from its sources into a static site, and what the build refuses to publish: a page that holds a placeholder nobody filled, a link or a fragment that leads nowhere, a resource loaded from another host, a page without the metadata that search engines and AI agents read, or a page that `llms.txt` does not list. Every page passes the same checks, and any problem fails the build.
+How the project site is built from its sources into a static site, and what the build refuses to publish: a page that holds a placeholder nobody filled, a link or a fragment that leads nowhere, a resource loaded from another host (but the site's analytics beacon), a page without the metadata that search engines and AI agents read, or a page that `llms.txt` does not list. Every page passes the same checks, and any problem fails the build.
 
 ## Behaviours
 
@@ -30,10 +30,11 @@ WHEN a link to a built page names a `#fragment` that is the `id` of no element o
 
 ### SBD-B4 A resource from another host
 
-WHEN a built page loads a script, an image, a media source, a frame or a linked resource from an address that is not on the site THE build SHALL report the page and the address as a problem.
+WHEN a built page loads a script, an image, a media source, a frame or a linked resource from an address that is not on the site THE build SHALL report the page and the address as a problem, except a `script` whose `src` is Cloudflare Web Analytics' cookieless beacon (`https://static.cloudflareinsights.com/beacon.min.js`), which the footer adds to every page to count visits.
 
 - GIVEN a `script` whose `src` is an address on another host WHEN the build checks the site THEN it reports the page and the address
 - GIVEN an `a` whose `href` is an address on another host WHEN the build checks the site THEN it reports nothing for that link
+- GIVEN a `script` whose `src` is the analytics beacon WHEN the build checks the site THEN it reports nothing for it
 
 ### SBD-B5 Search and agent metadata
 
@@ -69,6 +70,7 @@ WHEN a release has a file `site/blog/releases/<version>.json` THE build SHALL re
 - SBD-AC2 (SBD-B2): On a site with a link to a page the build did not write, the build reports the page and the link
 - SBD-AC3 (SBD-B3): On a site with a link to a fragment that no element of the linked page has as its `id`, the build reports the page and the fragment
 - SBD-AC4 (SBD-B4): On a site with a page whose `script` loads from another host, the build reports the page and the address
+- SBD-AC9 (SBD-B4): Every page of the built site loads the analytics beacon once, and the build reports nothing for it while it still reports a `script` from any other host
 - SBD-AC5 (SBD-B5): On a site with an indexable page whose canonical link names another address, the build reports the canonical link
 - SBD-AC6 (SBD-B6): On a site with an indexable page that `llms.txt` does not link, the build reports the page
 - SBD-AC7 (SBD-B7): On a site with one problem, the build prints it on its error stream and exits with status 1

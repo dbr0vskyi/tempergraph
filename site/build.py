@@ -63,6 +63,9 @@ HIDDEN = (PARTIALS, LAYOUTS, POSTS)
 LATEST = 3
 SHARED = ("logo.svg", "social-preview.png", "how-it-works-light.svg", "how-it-works-dark.svg")
 DEFAULT_URL = "https://tempergraph.dev/"
+# The one resource a page may load from another host: Cloudflare Web Analytics' cookieless beacon, added by the
+# footer partial so every page counts visits (the site is DNS-only on Cloudflare, so nothing else sees them).
+BEACON = "https://static.cloudflareinsights.com/beacon.min.js"
 INCLUDE = re.compile(r"<!--\s*include:\s*([a-z0-9-]+)\s*-->")
 AUTHOR_CARD = re.compile(r"<!--\s*author:\s*([a-z0-9-]+)\s*-->")
 RELEASE_AUTHOR = "release-notes"
@@ -585,6 +588,8 @@ def check(out: Path, site_url: str) -> list[str]:
                 continue
             if url.scheme in ("http", "https"):
                 same = value.startswith(site_url)
+                if tag == "script" and value == BEACON:
+                    continue
                 if not same and tag in ("script", "img", "source", "link", "iframe"):
                     problems.append(f"{name}: <{tag}> loads from another host: {value}")
                 continue
