@@ -52,5 +52,6 @@ something falls behind; run it before every commit that touches the site.
 
 ## Never
 
-- Load a script, stylesheet, font or image from another host, or add a tracker or cookie: the build refuses
-  third-party resources and the footer promises none.
+- Load a script, stylesheet, font or image from another host, or add a tracker or cookie. The one exception is
+  Cloudflare Web Analytics' cookieless beacon (`BEACON` in `site/build.py`), which the footer partial adds to every
+  page and the footer names; the build refuses any other third-party resource.
