@@ -26,6 +26,27 @@
         "CLRD-AC9"
       ],
       "note": "A gate's check now gives a command more than the gate's limit when the command is recorded as taking nearly that long when it ran alone: 1.25 times the longest such run in any thread of the workflow, never more than `run.check_timeout_ceiling` times the gate's limit. The key `run.check_timeout_ceiling` is a number from 1 to 4, default 2; 1 gives every command exactly the gate's limit, which stays the floor and is still set by `<unit>.check_timeout_s`. A run ended at its limit, a run that waited for the machine's turn and a run another run's hold of the turn overlapped never raise a later limit; a command that hangs is still ended with its process tree, at the ceiling at the latest, and a command that fails still fails the gate. The check's limit and the end of its worker move by the seconds given beyond what remained, so a check as a whole can take longer than the gate's limit. Each command's row now holds its gate (`unit`), `gate_limit_s` and `limit_read_from_s`, and a `check` record holds `longer_limits` for the commands given more than the gate's limit. `run --check` and `config show` print `command_limits`: for each gate with a recorded command, its limit, the longest recorded duration and a notice when that is above `run.self_check_defer_share` of the limit. A preview gives no seconds beyond the gate's limit. A `retry` of a killed command runs it alone under the seconds the gate's check gives it."
+    },
+    {
+      "id": "E0.12.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A package load reads the source as it is, and `author verify` names the rung that stopped the ladder on every rung it skipped.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new key `stopped_by` is added to each rung row of the `author verify` report and its text line gains a clause; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "PKG-AC11",
+        "AVR-AC1",
+        "AVR-AC2",
+        "AVR-AC3",
+        "AVR-AC4"
+      ],
+      "note": "A workflow package is now built from its source files as they are on every load, even when a file was rewritten with the same number of bytes in the same second as its last change; before, a compiled copy of the older text could be read in that case and the load built the older workflow, which made `author verify` skip the generated-tests rung now and then. The load reads no compiled copy and writes none. When `author verify` stops at a failed rung, the row of every later rung in the `--json` report holds `stopped_by` with that rung's `rung` and `name` and the `codes` of its findings, each once, and is `null` otherwise; the text report ends the line of each later rung with `(stopped by rung <n> <name>: <codes>)`."
     }
   ]
 }

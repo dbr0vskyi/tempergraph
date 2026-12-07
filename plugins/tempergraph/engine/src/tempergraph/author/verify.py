@@ -27,9 +27,11 @@ class Rung:
     state: str = "skipped"  # passed, failed, skipped, refused, waiting (a trial paused for the person)
     findings: list[dict[str, Any]] = field(default_factory=list)  # {code, unit, message, remedy}
     note: str = ""
+    stopped_by: dict[str, Any] | None = None  # {rung, name, codes}: the failed rung that stopped the ladder before this one
 
     def to_json(self) -> dict[str, Any]:
-        return {"rung": self.n, "name": self.name, "state": self.state, "note": self.note, "findings": self.findings}
+        return {"rung": self.n, "name": self.name, "state": self.state, "note": self.note, "findings": self.findings,
+                "stopped_by": self.stopped_by}
 
 
 @dataclass(kw_only=True)
@@ -338,6 +340,11 @@ def verify(root: Path, caps: Mapping[str, Capabilities], *, target: Path,
             run(9, lambda r: _stamp(root, caps, r))
         else:
             rungs[9].note = "not stamped: the ladder did not reach rung 10"
+    stopper = next((r for r in rungs if r.state == "failed"), None)  # the ladder stops at the first failed rung
+    if stopper is not None:
+        codes = list(dict.fromkeys(f["code"] for f in stopper.findings))
+        for r in rungs[stopper.n:]:
+            r.stopped_by = {"rung": stopper.n, "name": stopper.name, "codes": codes}
     for r in rungs:
         if r.state == "skipped" and not r.note:
             r.note = "an earlier rung failed"
