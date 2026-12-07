@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
 TYPES = ("id", "enum", "number", "flag", "time", "version", "digest", "model name", "tool name", "engine text",
@@ -47,13 +47,17 @@ def _fixed_words(value: Any, names: frozenset[str]) -> bool:
     return not any(tok in names for tok in _TEXT_TOKEN.findall(value))
 
 
-def admit(kind: str, value: Any, names: frozenset[str] = frozenset()) -> Any | None:
+def admit(kind: str, value: Any, names: frozenset[str] = frozenset(),
+          allowed: Collection[str] | None = None) -> Any | None:
     """The value as written when `kind` admits it, else None. `names` is what the run declares or records for an
-    `id`, and the values of the run that fixed text must not hold."""
+    `id`, and the values of the run that fixed text must not hold. For `enum`, `model name` and `tool name` the value
+    must also be a word of `allowed` when it is given (LRF-B4, LRF-B5, LRF-B22); None keeps the form alone."""
     if kind == "id":
         return value if _id(value, names) else None
     if kind in ("enum", "model name", "tool name"):
-        return value if isinstance(value, str) and _WORD.match(value) else None
+        if not (isinstance(value, str) and _WORD.match(value)):
+            return None
+        return value if allowed is None or value in allowed else None
     if kind == "number":
         return value if _number(value) else None
     if kind == "flag":

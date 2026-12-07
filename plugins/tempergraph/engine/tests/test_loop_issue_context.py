@@ -243,6 +243,22 @@ def test_a_model_id_and_unit_name_without_an_at_sign_are_shown() -> None:  # ISS
     assert any("unit=plan" in ln and "model=claude-opus-4-5" in ln for ln in lines)
 
 
+def test_a_model_of_an_agent_run_and_a_word_no_closed_list_holds_are_left_out_and_the_line_is_built() -> None:
+    # LRF-AC9: a `model` is read from a `session_opened` record only; a `result` or `verdict` outside its list is left out
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "session_opened", "unit": "plan", "model": "claude-opus-4-5"},
+           {"kind": "agent_run", "unit": "plan", "model": "onewordmodel", "executor": "claude", "ok": True},
+           {"kind": "check", "unit": "plan", "result": "zq9canary"}, {"kind": "gate", "unit": "plan", "verdict": "zq9canary"}]
+    env = issue_context.environment(rec, ["plan"])
+    assert env["models"] == ["claude-opus-4-5"]
+    lines, _ = issue_context.log_lines(rec, ["plan"])
+    text = "\n".join(lines)
+    assert "onewordmodel" not in text and "zq9canary" not in text
+    assert any(ln.startswith("check") for ln in lines) and any(ln.startswith("agent_run") for ln in lines)
+    assert any("model=claude-opus-4-5" in ln for ln in lines)
+    got = issue_context.answers(rec, [finding(unit="plan", cause="judge_blocked:c1")], ["plan"], declared={"units": ["plan"]})
+    assert "zq9canary" not in "".join(got.values()) and "verdicts not recorded" in got["what_happened"]
+
+
 def test_a_loop_child_files_an_issue_with_the_runs_context(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # ISS-AC8, ISS-AC10: end to end through the loop's child
     from tempergraph.executors.standins import standin

@@ -240,8 +240,10 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
     for m in [*spec.model_profile, *spec.model_profile.values(), *(u.step.model for u in spec.units.values() if u.step)]:
         aliases += [x for x in (m if isinstance(m, tuple | list) else (m,)) if isinstance(x, str)]
     units = [*spec.units, *([flow.OUTCOME_UNIT] if spec.outcome is not None else [])]
+    tools = [t for u in spec.units.values() if u.step for t in u.step.tools]  # LRF-B22: what the workflow grants
     return {"workflow": spec.name, "units": units, "criteria": list(dict.fromkeys(criteria)),
-            "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases))}
+            "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases)),
+            "tools": list(dict.fromkeys(tools))}
 
 
 def started_for(root: Path, workflow: str, task_id: str, thread: str, trigger: str, home: Path | None = None) -> bool:

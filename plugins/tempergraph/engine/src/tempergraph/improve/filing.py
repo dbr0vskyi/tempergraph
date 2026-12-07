@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import bindings, causes, params, prebinding, report_fields
+from tempergraph.improve import bindings, causes, params, prebinding, report_fields, report_sets
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 from tempergraph.improve.loop_text import first_line, place_line
 
@@ -336,9 +336,10 @@ def _id(v: Any, names: frozenset[str]) -> str:
     return str(report_fields.admit("id", v, names) or "")
 
 
-def _kind(v: Any, kind: str) -> str:
-    """The value when the type `kind` admits it, else "" (left out)."""
-    return str(report_fields.admit(kind, v) or "")
+def _kind(v: Any, kind: str, key: str | None = None) -> str:
+    """The value when the type `kind` admits it (an `enum` also when the closed list of `key` holds it), else ""
+    (left out)."""
+    return str(report_fields.admit(kind, v, allowed=report_sets.closed(key) if key else None) or "")
 
 
 def _ds_names(ds: Sequence[Decision]) -> frozenset[str]:
@@ -367,12 +368,15 @@ def _cause_shown(cause: Any, names: frozenset[str] | None = None) -> str:
         return _noat(text)
     if "@" in code:
         return ""
+    kind = causes.cause_of(text).detail
+    words = causes.DETAIL_WORDS.get(code) if kind == "enum" else None
+    tools = report_sets.tool_catalog() if kind == "tool name" else None
     if names is None:
-        shown = report_fields.admit("enum", detail) is not None
+        shown = report_fields.admit("enum", detail, allowed=words if code in causes.CAUSES else None) is not None
     elif code not in causes.CAUSES:
         shown = False  # a code with no entry: its code and the fixed word (LRF-B18)
     else:
-        shown = report_fields.admit(causes.cause_of(text).detail, detail, names) is not None
+        shown = report_fields.admit(kind, detail, names, words if kind == "enum" else tools) is not None
     return f"{code}:{detail if shown else REDACTED}"
 
 
@@ -503,15 +507,15 @@ def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str
     names = _ds_names(ds)
     units = _units(ds, names)
     workflow = _id(f.get("workflow"), names)
-    side = _kind(f.get("side"), "enum")
-    summary = [f"**Cause** `{_cause_shown(f.get('cause'), names)}` ({_kind(f.get('class'), 'enum')}, side `{side}`), "
-               f"lens {d.candidate.lens}.",
+    side = _kind(f.get("side"), "enum", "side")
+    summary = [f"**Cause** `{_cause_shown(f.get('cause'), names)}` ({_kind(f.get('class'), 'enum', 'class')}, "
+               f"side `{side}`), lens {_kind(d.candidate.lens, 'enum', 'lens')}.",
                (f"**Workflow** `{workflow}`; " if workflow else "") + ("unit " if len(units) == 1 else "units ")
                + ", ".join(f"`{u}`" for u in units) + "."]
     for x in ds:
         category = str(x.candidate.finding.get("review") or "").removeprefix("review:")
         if category and category in x.candidate.review_categories and _unit(x.candidate.finding, names) \
-                and _kind(category, "enum"):  # SRV-B7: the category code only, never a note
+                and _kind(category, "enum", "review_category"):  # SRV-B7: the category code only, never a note
             summary.append(f"A session review kept `review:{category}` on unit "
                            f"`{_unit(x.candidate.finding, names)}` in this run.")
     child, parent = _id(f.get("child"), names), _id(f.get("parent"), names)
@@ -532,11 +536,14 @@ def _number(v: Any) -> bool:
     return report_fields.admit("number", v) is not None
 
 
-def _ids(value: Any, names: frozenset[str], kind: str = "id") -> list[str]:
-    """The values of a list that the type `kind` admits (an `id` only when the run declares or records it)."""
+def _ids(value: Any, names: frozenset[str], kind: str = "id", key: str | None = None) -> list[str]:
+    """The values of a list that the type `kind` admits (an `id` only when the run declares or records it; an `enum`
+    only when the closed list of `key` holds it)."""
     if not isinstance(value, list | tuple):
         return []
-    return [str(v) for v in value if isinstance(v, str) and report_fields.admit(kind, v, names) is not None][:20]
+    allowed = report_sets.closed(key) if key else None
+    return [str(v) for v in value if isinstance(v, str)
+            and report_fields.admit(kind, v, names, allowed) is not None][:20]
 
 
 def _session_entries(value: Any, names: frozenset[str]) -> list[str]:
@@ -562,18 +569,18 @@ def _facts(f: Mapping[str, Any], names: frozenset[str]) -> str:
     if fact == "sessions":
         shown = _session_entries(f.get("sessions"), names)
     else:
-        shown = [f"`{v}`" for v in _ids(f.get(fact), names, _FACT_TYPE[fact])]
+        shown = [f"`{v}`" for v in _ids(f.get(fact), names, _FACT_TYPE[fact], "error_class" if fact == "errors" else None)]
     return f"{_FACT_LABEL[fact]} " + (", ".join(shown) if shown else "not recorded")
 
 
 def _repeat(f: Mapping[str, Any]) -> str:
     """LFF-B12: the repeat class and each signal word with its number; nothing when the finding holds no class."""
     cls = f.get("repeat_class")
-    if not (isinstance(cls, str) and _kind(cls, "enum")):
+    if not (isinstance(cls, str) and _kind(cls, "enum", "repeat_class")):
         return ""
     sig = f.get("signals")
     words = [f"`{k}` {n}" for k, n in (sig.items() if isinstance(sig, Mapping) else [])
-             if isinstance(k, str) and _kind(k, "enum") and _number(n)][:20]
+             if isinstance(k, str) and _kind(k, "enum", "signal") and _number(n)][:20]
     return f"repeat class `{cls}`" + (", signals " + ", ".join(words) if words else "")
 
 
@@ -592,18 +599,22 @@ def _figures(ds: Sequence[Decision]) -> list[str]:
         facts = _facts(f, names)
         if facts:
             row += "; " + facts
-        if x.counts:
-            row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(x.counts.items()))
+        shown = {k: v for k, v in x.counts.items() if _kind(k, "enum", "pattern") and _number(v)}
+        if shown:
+            row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(shown.items()))
         rows.append(row + ".")
     return rows
 
 
-def _counts(v: Any, kind: str, names: frozenset[str]) -> str:
-    """The keys of a map of counts through the type `kind` (`not given` is the engine's own word), each with its number."""
+def _counts(v: Any, kind: str, names: frozenset[str], key: str | None = None) -> str:
+    """The keys of a map of counts through the type `kind` and the closed list of `key` (`not given` is the engine's
+    own word), each with its number."""
     if not isinstance(v, Mapping):
         return ""
+    allowed = report_sets.closed(key) if key else None
     return ", ".join(f"`{k}` {n}" for k, n in sorted(v.items(), key=lambda kv: str(kv[0]))
-                     if (report_fields.admit(kind, str(k), names) is not None or k == "not given") and _number(n))
+                     if (report_fields.admit(kind, str(k), names, allowed) is not None or k == "not given")
+                     and _number(n))
 
 
 def _answered(ds: Sequence[Decision]) -> list[str]:
@@ -615,7 +626,7 @@ def _answered(ds: Sequence[Decision]) -> list[str]:
         parts = []
         for label, key, kind in (("decisions", "decisions", "enum"), ("reasons", "reasons", "enum"),
                                  ("criteria", "criteria", "id")):
-            text = _counts(f.get(key), kind, names)
+            text = _counts(f.get(key), kind, names, key if kind == "enum" else None)
             if text:
                 parts.append(f"{label} {text}")
         for label, key in (("items", "items"), ("median wait (s)", "wait_s_median")):
@@ -685,7 +696,7 @@ def fields_of(ds: Sequence[Decision], comment: bool = False, regression_of: int 
     fields: dict[str, list[str]] = {}
     if not comment:
         fields["title"] = [*(["workflow"] if _id(f.get("workflow"), names) else []), *cause, "prefix"]
-        side = _kind(f.get("side"), "enum")
+        side = _kind(f.get("side"), "enum", "side")
         child_labels = f.get("issue_labels") if f.get("child") else ds[0].candidate.issue_labels
         fields["labels"] = ["engine_label", *(["declared_label"] if side == "workflow" and _names(child_labels) else []),
                             "side"]
@@ -694,7 +705,7 @@ def fields_of(ds: Sequence[Decision], comment: bool = False, regression_of: int 
         summary += ["unit"] if units else []
         for x in ds:
             category = str(x.candidate.finding.get("review") or "").removeprefix("review:")
-            if category and category in x.candidate.review_categories and _kind(category, "enum"):
+            if category and category in x.candidate.review_categories and _kind(category, "enum", "review_category"):
                 summary.append("review_category")
                 break
         if _id(f.get("child"), names) and _id(f.get("parent"), names):
@@ -745,7 +756,7 @@ def _labels(f: Mapping[str, Any], declared: Any = None) -> list[str]:
     """ISS-B1: the list of `issue_labels` (a workflow's declared labels are `package text`; the workflow's for its own
     workflow-side finding, the child's for a child's, else the default, which is the engine's own `engine text`),
     `tempergraph-loop` when it omits it, and the side label."""
-    side = _kind(f.get("side"), "enum")
+    side = _kind(f.get("side"), "enum", "side")
     base: list[str] | None = None
     if side == "workflow":
         base = _names(f.get("issue_labels")) if f.get("child") else _names(declared)

@@ -12,7 +12,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from tempergraph.improve import params
+from tempergraph.improve import params, report_sets
 from tempergraph.model import flow
 
 Klass = Literal["fault", "infra", "designed"]
@@ -35,6 +35,9 @@ DETAIL_TYPES: dict[str, str] = {
     "tool_access": "enum", "guard": "enum", "review_repeat": "enum", "executor_error": "enum", "timeout": "enum",
     "slow_host": "enum", "usage_limit": "enum", "grant_missing": "tool name", "grant_unused": "tool name",
 }
+# The words the engine writes after the `:` of a code whose detail is an `enum` (LRF-B4, LRF-B9).
+DETAIL_WORDS: dict[str, frozenset[str]] = {b: report_sets.detail_words(b) for b, t in DETAIL_TYPES.items()
+                                           if t == "enum"}
 
 
 # The base code (before any `:`) decides the class, the side and the fixed remedy text.
