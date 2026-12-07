@@ -93,21 +93,17 @@ def _based(key: str, v: Any, names: frozenset[str]) -> str | None:
 
 
 def record_names(records: Sequence[Mapping[str, Any]]) -> frozenset[str]:
-    """LRF-B3: the names the run's own records give: units, children, items, session keys, threads, the aliases of
-    its attempts, the ids a check failed and the criteria a judgement graded. Nothing else of a record is a name."""
+    """LRF-B3, LRF-B21: the names the engine assigns that the run's records hold: units, children, threads and the
+    session keys of records that hold no item. An item, a thread alias, a failed id, a blocker and the session name of
+    a map unit are names only a user or a run chose, so they are never names here."""
     out: set[str] = set()
     for r in records:
-        for k in ("unit", "child", "session_key", "item", "thread", "alias"):
+        for k in ("unit", "child", "thread"):
             if isinstance(r.get(k), str) and r[k]:
                 out.add(r[k])
+        if isinstance(r.get("session_key"), str) and r["session_key"] and not r.get("item"):
+            out.add(r["session_key"])
         out.add(_unit_of(r))
-        kind = r.get("kind")
-        if kind == "check" and isinstance(r.get("failed"), list):
-            out.update(x for x in r["failed"] if isinstance(x, str))
-        if isinstance(r.get("blockers"), list) and kind in ("judgement", "gate"):
-            out.update(x for x in r["blockers"] if isinstance(x, str))
-        if "statuses" in r:  # the criteria a judge graded: the engine writes them from the declared criteria
-            out.update(i for i, _ in _graded(r.get("statuses"), None))
     out.discard("")
     return frozenset(out)
 
@@ -337,6 +333,10 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
         for k in LOG_KEYS:
             if k not in r or (k == "model" and kind != "session_opened"):  # LRF-B5: a model an executor reported
                 continue
+            if k == "alias" and kind == "run_started":  # LRF-B21: the thread alias is a user's name, written nowhere
+                continue
+            if k == "session_key" and r.get("item"):  # LRF-B21: the session name of a map unit holds its item
+                continue
             if k in ("failed", "blockers") and isinstance(r[k], list | tuple):
                 v: Any = _ids(r[k], names)
             elif k in ("entered_from", "counter"):
@@ -480,7 +480,9 @@ def _facts_line(facts: Mapping[str, str], names: frozenset[str] = frozenset()) -
     """The facts of the segment's pause (SIL-B37) as `key=id` words; a value that is not an id or enum is left out."""
     parts = []
     for name, key in FACT_KEYS:
-        v = _fact_value(facts.get(key), key if key not in ("unit", "item") else None, names)
+        if key == "item":  # LRF-B3: the item of a pause is a name only a run's records hold
+            continue
+        v = _fact_value(facts.get(key), key if key != "unit" else None, names)
         if v:
             parts.append(f"{name}={v}")
     return " ".join(parts) or None
@@ -540,8 +542,8 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
     happened = f"cause `{filing._cause_shown(code, names)}` (class `{klass}`); verdicts {verdicts}"
 
     def place(u: str) -> str:
-        item = _latest(seg, u, "item", "id", names)
-        return (f"`{u}` item {nr if item == nr else f'`{item}`'}, attempt {_latest(seg, u, 'attempt', 'number', names)}, "
+        # LRF-B3: an item is a name only a run's records hold, so the item part never shows one
+        return (f"`{u}` item {nr}, attempt {_latest(seg, u, 'attempt', 'number', names)}, "
                 f"visit {_latest(seg, u, 'visit', 'number', names)}")
 
     where = "; ".join(place(u) for u in units) or nr

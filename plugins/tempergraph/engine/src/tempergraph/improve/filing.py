@@ -462,8 +462,11 @@ def _run_rows(ctx: Mapping[str, Any]) -> list[str]:
 def _steps(ds: Sequence[Decision]) -> list[str]:
     """ISS-B8: what a person runs, on the machine that made the run, to see and repeat it."""
     f = ds[0].candidate.finding
+    from tempergraph.improve import issue_context
+
     names = _ds_names(ds)
-    thread = _id(f.get("thread") or "", names)
+    # LRF-B21: the thread by its id, which the finding holds from the engine; never a name a user gave it
+    thread = _id(f.get("thread") or "", issue_context.finding_names(f))
     wf = _id(f.get("parent") or f.get("workflow") or "", names)
     unit = _id(f.get("unit") or "", names)
     rows = ["On the machine that ran it (machine id above), in the repository the run worked in:", "",
@@ -553,8 +556,8 @@ def _session_entries(value: Any, names: frozenset[str]) -> list[str]:
         if not isinstance(e, Mapping):
             continue
         key = e.get("session")
-        if not (isinstance(key, str) and report_fields.admit("id", key, names) is not None):
-            continue
+        if not (isinstance(key, str) and key in names and report_fields.admit("id", key, names) is not None):
+            continue  # LRF-B21: the session of a map unit is no name (its name holds the item)
         nums = [f"{k} {e[k]}" for k in _FIGURES if _number(e.get(k))]
         out.append(f"`{key}`" + (" " + ", ".join(nums) if nums else ""))
     return out[:20]

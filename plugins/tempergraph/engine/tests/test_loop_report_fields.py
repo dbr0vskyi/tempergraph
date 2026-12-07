@@ -285,7 +285,9 @@ def test_lrf_ac6_the_answers_come_from_the_fixtures_records(tmp_path: Path) -> N
     assert issue == comment
     happened, where, req, cond, cost, answered = issue
     assert "judge_blocked:c1" in happened and "fault" in happened and "RETRY, RETRY, ESCALATE" in happened
-    assert "`draft`" in where and "item-4" in where and "attempt 3" in where and "visit 1" in where
+    # LRF-B3: the item is a name only the run's records hold, so the item part reads `not recorded`
+    assert "`draft`" in where and "item-4" not in where and f"item {NR}" in where
+    assert "attempt 3" in where and "visit 1" in where
     assert "`c1`" in req
     for word in ("1.4.0", "2.0.1", "claude", "3.2.0", "model-one"):
         assert word in cond
@@ -387,7 +389,8 @@ def test_lrf_ac7_a_cause_code_with_no_entry_is_a_fault_of_the_engine_and_is_file
     assert got is not None
     happened, where, req, cond, cost, answered = _issue_six(got[0])
     assert "never_seen_code:redacted" in happened and "fault" in happened and "abc" not in got[0]
-    assert "RETRY, RETRY, ESCALATE" in happened and "item-4" in where and "model-one" in cond and "1.25" in cost
+    assert "RETRY, RETRY, ESCALATE" in happened and "item-4" not in where and f"item {NR}" in where
+    assert "model-one" in cond and "1.25" in cost
     assert answered.count(NR) == 3
     assert _comment_six(got[1]) == _issue_six(got[0])
 
