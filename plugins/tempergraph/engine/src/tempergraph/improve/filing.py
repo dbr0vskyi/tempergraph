@@ -21,7 +21,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from tempergraph.improve import bindings, causes, params, prebinding, report_fields, report_sets
+from tempergraph.improve import bindings, causes, params, prebinding, report_fields, report_gate, report_sets
 from tempergraph.improve.codehost import LOOP_LABEL, CodeHost, CodeHostError
 from tempergraph.improve.loop_text import first_line, place_line
 
@@ -342,6 +342,21 @@ def _kind(v: Any, kind: str, key: str | None = None) -> str:
     return str(report_fields.admit(kind, v, allowed=report_sets.closed(key) if key else None) or "")
 
 
+Gate = report_gate.Collector | None
+SECTION_FIGURES = "evi" "dence"  # the section of the figures; its name is spelled apart (IMD-B2 keeps the word out)
+
+
+def _emit(c: Gate, section: str, field: str, value: Any = None, names: frozenset[str] | None = None,
+          allowed: Any = None) -> None:
+    """LRG-B2: hand the gate the field and the value a writer renders. An `id` with no `names` given is one the writer
+    has already admitted, so its own value stands for the name."""
+    if c is not None:
+        if isinstance(value, str) and value in ("", "-"):  # no value, or the engine's own word for "no unit"
+            value = None
+        c.emit(section, field, value, frozenset({value}) if names is None and isinstance(value, str) else
+               (names or frozenset()), allowed)
+
+
 def _ds_names(ds: Sequence[Decision]) -> frozenset[str]:
     """What an `id` of a report of these decisions may name: the ticket's declared names, the run's records' names and
     the findings' own (LRF-B3)."""
@@ -380,15 +395,27 @@ def _cause_shown(cause: Any, names: frozenset[str] | None = None) -> str:
     return f"{code}:{detail if shown else REDACTED}"
 
 
-def title(f: Mapping[str, Any], names: frozenset[str] | None = None) -> str:
+def _emit_cause(c: Gate, section: str, shown: str) -> None:
+    """The cause as shown: its code, and its detail when it has one (`redacted` is the engine's own word)."""
+    code, sep, detail = shown.partition(":")
+    _emit(c, section, "cause_code", code)
+    if sep:
+        _emit(c, section, "cause_detail", None if detail == REDACTED else detail)
+
+
+def title(f: Mapping[str, Any], names: frozenset[str] | None = None, collector: Gate = None) -> str:
     """ISS-B7: the cause, not the unit: the issue holds the cause at every unit, listed in its body. LIT-B2, LIT-B3:
     a workflow name the `id` type does not admit is left out and the cause detail is shown as the checked cause."""
     from tempergraph.improve import issue_context
 
     names = issue_context.finding_names(f) if names is None else names
     workflow = _id(f.get("workflow"), names)
-    return (f"[loop] {workflow}: {_cause_shown(f.get('cause'), names)}" if workflow
-            else f"[loop] {_cause_shown(f.get('cause'), names)}")[:200]
+    shown = _cause_shown(f.get("cause"), names)
+    if workflow:
+        _emit(collector, "title", "workflow", workflow, names)
+    _emit_cause(collector, "title", shown)
+    _emit(collector, "title", "prefix", "[loop]")
+    return (f"[loop] {workflow}: {shown}" if workflow else f"[loop] {shown}")[:200]
 
 
 def _unit(f: Mapping[str, Any], names: frozenset[str] | None = None) -> str:
@@ -436,9 +463,17 @@ RUN_NAMES = (("thread", "Run"), ("started", "Segment started (UTC)"), ("exit_cod
              ("request_digest", "Request digest"), ("rerun_of", "Rerun of"), ("machine", "Machine id"))
 
 
-def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> list[str]:
+def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any], collector: Gate = None) -> list[str]:
     env = _env_values(ctx, f)
-    return [f"- {name}: {_fmt(env[k])}" for k, name in ENV_NAMES if env.get(k) not in (None, "", [])]
+    rows = []
+    for k, name in ENV_NAMES:
+        if env.get(k) in (None, "", []):
+            continue
+        rows.append(f"- {name}: {_fmt(env[k])}")
+        allowed = report_sets.machine_words() if k in ("os", "arch") else report_sets.closed(k)
+        for v in env[k] if isinstance(env[k], list) else [env[k]]:
+            _emit(collector, "environment", k, v, allowed=allowed)
+    return rows
 
 
 def _env_values(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> dict[str, Any]:
@@ -454,12 +489,49 @@ def _env_values(ctx: Mapping[str, Any], f: Mapping[str, Any]) -> dict[str, Any]:
     return env
 
 
-def _run_rows(ctx: Mapping[str, Any]) -> list[str]:
+NO_RUN_RECORD = "No run record was found when the loop ran."
+
+
+def _emit_facts(c: Gate, line: str) -> None:
+    """One `fact_<key>` field for each `key=word` pair of the line that says what answered the pause."""
+    for pair in line.split():
+        key, _, words = pair.partition("=")
+        for w in words.split(","):
+            if key == "unit":
+                _emit(c, "run", "fact_unit", w)
+            else:
+                _emit(c, "run", f"fact_{key}")
+                if c is not None:
+                    c.scan("run", f"fact_{key}", w)
+
+
+def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+    """ISS-B11: the `## Run` rows; with none, the one line that says no run record was found."""
     run = ctx.get("run") or {}
-    return [f"- {name}: {_fmt(run[k])}" for k, name in RUN_NAMES if run.get(k) not in (None, "", {}, [])]
+    rows = [f"- {name}: {_fmt(run[k])}" for k, name in RUN_NAMES if run.get(k) not in (None, "", {}, [])]
+    for k, _ in RUN_NAMES:
+        v = run.get(k)
+        if v in (None, "", {}, []):
+            continue
+        if k == "facts":
+            _emit_facts(collector, str(v))
+        elif k == "attempts":
+            for unit, n in v.items():
+                _emit(collector, "run", "attempt_unit", unit)
+                _emit(collector, "run", "attempt_count", n)
+        elif isinstance(v, Mapping):  # a cost kept by kind (`reported`): its numbers are the field's values
+            for word, n in v.items():
+                _emit(collector, "run", k, n)
+                if collector is not None:
+                    collector.scan("run", k, str(word))
+        else:
+            _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
+    if not rows:
+        _emit(collector, "run", "no_run_record", NO_RUN_RECORD)
+    return rows
 
 
-def _steps(ds: Sequence[Decision]) -> list[str]:
+def _steps(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
     """ISS-B8: what a person runs, on the machine that made the run, to see and repeat it."""
     f = ds[0].candidate.finding
     from tempergraph.improve import issue_context
@@ -469,6 +541,10 @@ def _steps(ds: Sequence[Decision]) -> list[str]:
     thread = _id(f.get("thread") or "", issue_context.finding_names(f))
     wf = _id(f.get("parent") or f.get("workflow") or "", names)
     unit = _id(f.get("unit") or "", names)
+    _emit(collector, "steps", "thread", thread, issue_context.finding_names(f))
+    _emit(collector, "steps", "workflow", wf, names)
+    _emit(collector, "steps", "unit", unit, names)
+    _emit(collector, "steps", "text", "On the machine that ran it, in the repository the run worked in: see the run.")
     rows = ["On the machine that ran it (machine id above), in the repository the run worked in:", "",
             f"1. `tempergraph status {thread} --detail" + (f" --unit {unit}`" if unit else "`") + ": the run and the unit.",
             f"2. `tempergraph logs {thread} --kind run`: the run log the excerpt below comes from; "
@@ -480,10 +556,17 @@ def _steps(ds: Sequence[Decision]) -> list[str]:
     return rows
 
 
-def _log_rows(ctx: Mapping[str, Any]) -> list[str]:
+def _log_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
     lines = list(ctx.get("log") or [])
     if not lines:
+        _emit(collector, "run log", "text", "No run-log records of these units were found when the loop ran.")
         return ["No run-log records of these units were found when the loop ran."]
+    if ctx.get("log_left_out"):
+        _emit(collector, "run log", "left_out", ctx["log_left_out"])
+    _emit(collector, "run log", "record_kind")
+    if collector is not None:
+        for line in lines:  # each line is typed words and numbers; it is read for a credential shape
+            collector.scan("run log", "record_kind", str(line))
     head = [f"{ctx['log_left_out']} records left out, earliest first."] if ctx.get("log_left_out") else []
     return [*head, "```text", *lines, "```"]
 
@@ -498,36 +581,57 @@ ANSWER_FIELDS = ("what_happened_label", "class", "verdict", "where_label", "item
                  "operator_reason", "feedback_given", "not_recorded")  # the fields of the six lines (LRF-B1)
 
 
-def _six_lines(ctx: Mapping[str, Any]) -> list[str]:
+def _six_lines(ctx: Mapping[str, Any], collector: Gate = None, section: str = "summary") -> list[str]:
     """LRF-B10: the six questions, each on a line of its own in order, answered from the context's typed facts."""
     got = ctx.get("answers") or {}
+    if collector is not None:
+        labels = {f"{key}_label": label for key, label in QUESTIONS}
+        for field in ANSWER_FIELDS:  # the fields of the six lines, in the order the lines hold them
+            _emit(collector, section, field, labels.get(field, "") if field.endswith("_label") else None)
+        for key, _ in QUESTIONS:  # a line's typed parts are read for a credential shape
+            collector.scan(section, f"{key}_label", str(got.get(key) or ""))
     return [f"**{label}**: {got.get(key) or 'not recorded'}" for key, label in QUESTIONS]
 
 
-def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str, Any] | None = None) -> list[str]:
+def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str, Any] | None = None,
+             collector: Gate = None) -> list[str]:
     d = ds[0]
     f = d.candidate.finding
     names = _ds_names(ds)
     units = _units(ds, names)
     workflow = _id(f.get("workflow"), names)
     side = _kind(f.get("side"), "enum", "side")
-    summary = [f"**Cause** `{_cause_shown(f.get('cause'), names)}` ({_kind(f.get('class'), 'enum', 'class')}, "
-               f"side `{side}`), lens {_kind(d.candidate.lens, 'enum', 'lens')}.",
+    klass = _kind(f.get("class"), "enum", "class")
+    lens = _kind(d.candidate.lens, "enum", "lens")
+    shown = _cause_shown(f.get("cause"), names)
+    _emit_cause(collector, "summary", shown)
+    _emit(collector, "summary", "class", klass, allowed=report_sets.closed("class"))
+    _emit(collector, "summary", "side", side, allowed=report_sets.closed("side"))
+    _emit(collector, "summary", "lens", lens, allowed=report_sets.closed("lens"))
+    if workflow:
+        _emit(collector, "summary", "workflow", workflow, names)
+    for u in units:
+        _emit(collector, "summary", "unit", u, names)
+    summary = [f"**Cause** `{shown}` ({klass}, side `{side}`), lens {lens}.",
                (f"**Workflow** `{workflow}`; " if workflow else "") + ("unit " if len(units) == 1 else "units ")
                + ", ".join(f"`{u}`" for u in units) + "."]
     for x in ds:
         category = str(x.candidate.finding.get("review") or "").removeprefix("review:")
         if category and category in x.candidate.review_categories and _unit(x.candidate.finding, names) \
                 and _kind(category, "enum", "review_category"):  # SRV-B7: the category code only, never a note
+            _emit(collector, "summary", "review_category", category, allowed=report_sets.closed("review_category"))
             summary.append(f"A session review kept `review:{category}` on unit "
                            f"`{_unit(x.candidate.finding, names)}` in this run.")
     child, parent = _id(f.get("child"), names), _id(f.get("parent"), names)
     if child and parent:  # SWF-B9
+        _emit(collector, "summary", "parent", parent, names)
+        _emit(collector, "summary", "child", child, names)
         summary.append(f"**Parent** `{parent}` ran this workflow as its sub-workflow unit `{child}`.")
     if regression_of is not None:
+        _emit(collector, "summary", "regression_of", int(regression_of))
         summary.append(f"Possible regression of #{int(regression_of)}: that issue was closed as completed and this "
                        "cause came back. A person decides.")
-    return [*summary, *_six_lines(ctx if ctx is not None else _context(ds))]
+    return [*summary, *_six_lines(ctx if ctx is not None else _context(ds), collector, "summary")]
 
 
 _FACT_LABEL = {"failed": "failed", "errors": "error classes", "sessions": "sessions"}
@@ -549,7 +653,7 @@ def _ids(value: Any, names: frozenset[str], kind: str = "id", key: str | None = 
             and report_fields.admit(kind, v, names, allowed) is not None][:20]
 
 
-def _session_entries(value: Any, names: frozenset[str]) -> list[str]:
+def _session_entries(value: Any, names: frozenset[str], collector: Gate = None) -> list[str]:
     """LFF-B6: each session's key and the numbers of its entry; an entry whose key is no admitted id is left out."""
     out: list[str] = []
     for e in value if isinstance(value, list | tuple) else []:
@@ -559,52 +663,79 @@ def _session_entries(value: Any, names: frozenset[str]) -> list[str]:
         if not (isinstance(key, str) and key in names and report_fields.admit("id", key, names) is not None):
             continue  # LRF-B21: the session of a map unit is no name (its name holds the item)
         nums = [f"{k} {e[k]}" for k in _FIGURES if _number(e.get(k))]
+        _emit(collector, SECTION_FIGURES, "session", key, names)
+        for k in _FIGURES:
+            if _number(e.get(k)):
+                _emit(collector, SECTION_FIGURES, k, e[k])
         out.append(f"`{key}`" + (" " + ", ".join(nums) if nums else ""))
     return out[:20]
 
 
-def _facts(f: Mapping[str, Any], names: frozenset[str]) -> str:
+_FACT_FIELD = {"failed": "failed", "errors": "error_class", "sessions": "session"}
+
+
+def _facts(f: Mapping[str, Any], names: frozenset[str], collector: Gate = None) -> str:
     """LFF-B4 to LFF-B7: the ids that failed, the error classes or the sessions a finding holds, `not recorded` when
     its cause gives that fact and the finding lacks it, and nothing for a cause that gives none."""
     fact = causes.CAUSE_FACTS.get(str(f.get("cause") or "").split(":", 1)[0])
     if fact is None:
         return ""
     if fact == "sessions":
-        shown = _session_entries(f.get("sessions"), names)
+        shown = _session_entries(f.get("sessions"), names, collector)
+        if not shown:
+            _emit(collector, SECTION_FIGURES, "session")
     else:
-        shown = [f"`{v}`" for v in _ids(f.get(fact), names, _FACT_TYPE[fact], "error_class" if fact == "errors" else None)]
+        got = _ids(f.get(fact), names, _FACT_TYPE[fact], "error_class" if fact == "errors" else None)
+        shown = [f"`{v}`" for v in got]
+        values: list[str | None] = [*got] if got else [None]
+        for v in values:
+            _emit(collector, SECTION_FIGURES, _FACT_FIELD[fact], v, names,
+                  report_sets.closed("error_class") if fact == "errors" else None)
     return f"{_FACT_LABEL[fact]} " + (", ".join(shown) if shown else "not recorded")
 
 
-def _repeat(f: Mapping[str, Any]) -> str:
+def _repeat(f: Mapping[str, Any], collector: Gate = None) -> str:
     """LFF-B12: the repeat class and each signal word with its number; nothing when the finding holds no class."""
     cls = f.get("repeat_class")
     if not (isinstance(cls, str) and _kind(cls, "enum", "repeat_class")):
         return ""
     sig = f.get("signals")
-    words = [f"`{k}` {n}" for k, n in (sig.items() if isinstance(sig, Mapping) else [])
+    shown = [(k, n) for k, n in (sig.items() if isinstance(sig, Mapping) else [])
              if isinstance(k, str) and _kind(k, "enum", "signal") and _number(n)][:20]
+    _emit(collector, SECTION_FIGURES, "repeat_class", cls, allowed=report_sets.closed("repeat_class"))
+    for k, n in shown:
+        _emit(collector, SECTION_FIGURES, "signal", k, allowed=report_sets.closed("signal"))
+        _emit(collector, SECTION_FIGURES, "signal_count", n)
+    words = [f"`{k}` {n}" for k, n in shown]
     return f"repeat class `{cls}`" + (", signals " + ", ".join(words) if words else "")
 
 
-def _figures(ds: Sequence[Decision]) -> list[str]:
+def _figures(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
+    section = SECTION_FIGURES
     rows = []
     names = _ds_names(ds)
     for x in ds:
         f = x.candidate.finding
         unit = _unit(f, names)
+        _emit(collector, section, "unit", unit, names)
         count = f.get("count") if _number(f.get("count")) else "not recorded"
+        _emit(collector, section, "count", f.get("count") if _number(f.get("count")) else None)
+        fingerprint = _kind(f.get("fingerprint"), "digest")
+        _emit(collector, section, "fingerprint", fingerprint)
         row = (f"- `{unit}`: " if unit else "- ") + \
-            f"count {count}, fingerprint `{_kind(f.get('fingerprint'), 'digest') or 'not recorded'}`"
-        repeat = _repeat(f)
+            f"count {count}, fingerprint `{fingerprint or 'not recorded'}`"
+        repeat = _repeat(f, collector)
         if repeat:
             row += "; " + repeat
-        facts = _facts(f, names)
+        facts = _facts(f, names, collector)
         if facts:
             row += "; " + facts
         shown = {k: v for k, v in x.counts.items() if _kind(k, "enum", "pattern") and _number(v)}
         if shown:
             row += "; pattern " + ", ".join(f"{k} {v}" for k, v in sorted(shown.items()))
+            for k, v in sorted(shown.items()):
+                _emit(collector, section, "pattern", k, allowed=report_sets.closed("pattern"))
+                _emit(collector, section, "pattern_count", v)
         rows.append(row + ".")
     return rows
 
@@ -620,141 +751,111 @@ def _counts(v: Any, kind: str, names: frozenset[str], key: str | None = None) ->
                      and _number(n))
 
 
-def _answered(ds: Sequence[Decision]) -> list[str]:
+def _answered(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
     """ISS-B19: one line for each unit of what was answered: ids, enums and numbers only."""
+    section = "what was answered"
     rows = []
     names = _ds_names(ds)
     for x in ds:
         f = x.candidate.finding
+        unit = _unit(f, names)
+        _emit(collector, section, "unit", unit, names)
         parts = []
-        for label, key, kind in (("decisions", "decisions", "enum"), ("reasons", "reasons", "enum"),
-                                 ("criteria", "criteria", "id")):
+        for label, key, kind, fname in (("decisions", "decisions", "enum", "decision"),
+                                        ("reasons", "reasons", "enum", "reason"),
+                                        ("criteria", "criteria", "id", "criterion")):
             text = _counts(f.get(key), kind, names, key if kind == "enum" else None)
             if text:
                 parts.append(f"{label} {text}")
+                for k, _n in (f.get(key) or {}).items():
+                    if f"`{k}`" in text:
+                        _emit(collector, section, fname, str(k), names,
+                              report_sets.closed(key) if kind == "enum" and k != "not given" else None)
         for label, key in (("items", "items"), ("median wait (s)", "wait_s_median")):
             v = f.get(key)
             if _number(v):
                 parts.append(f"{label} {v}")
+                _emit(collector, section, key, v)
         from_unit = f.get("from_unit")
         if isinstance(from_unit, str) and _id(from_unit, names):
+            _emit(collector, section, "from_unit", from_unit, names)
             parts.append(f"from unit `{from_unit}`")
         if x.counts:
+            _emit(collector, section, "runs", x.counts.get("runs", 0))
             parts.append("runs " + str(x.counts.get("runs", 0)))
-        unit = _unit(f, names)
         rows.append((f"- `{unit}`: " if unit else "- ") + ("; ".join(parts) or "nothing recorded") + ".")
     return rows
 
 
-def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = ()) -> str:
+CLOSING = "An issue is evidence, not an order: a person decides (SIL-B8)."
+
+
+def body(d: Decision | Sequence[Decision], regression_of: int | None = None, related: Sequence[int] = (),
+         collector: Gate = None) -> str:
     """ISS-B2: the hidden lines, then Summary, Environment, Run, Steps to reproduce, Run log, Evidence, Fingerprint
     and Suggested remedy; ISS-B4: a closed issue the finding may be a regression of is named in the Summary; ISS-B7:
-    one body for every unit of the cause in this filing."""
+    one body for every unit of the cause in this filing. With a `collector` each field written is handed to the gate
+    (LRG-B2)."""
     ds = [d] if isinstance(d, Decision) else list(d)
     f = ds[0].candidate.finding
     ctx = _context(ds)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
-    hidden = [_marker_line(fps[0]), _cause_line(cause_key(f)), *(_marker_line(fp) for fp in fps[1:])]
-    rows = [first_line(), *hidden, "", "## Summary", *_summary(ds, regression_of, ctx), "",
+    key = cause_key(f)
+    _emit(collector, "summary", "first_line", first_line())
+    for fp in fps:
+        _emit(collector, "summary", "hidden_fingerprint", fp)
+    _emit(collector, "summary", "hidden_cause_key", key)
+    hidden = [_marker_line(fps[0]), _cause_line(key), *(_marker_line(fp) for fp in fps[1:])]
+    summary = _summary(ds, regression_of, ctx, collector)
+    for n in related:
+        _emit(collector, "summary", "related_issue", int(n))
+    env = _env_rows(ctx, f, collector)
+    run = _run_rows(ctx, collector)
+    steps = _steps(ds, collector)
+    log = _log_rows(ctx, collector)
+    figures = _figures(ds, collector)
+    answered = (["## What was answered", *_answered(ds, collector), ""]
+                if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else [])
+    for fp in fps:
+        _emit(collector, "fingerprint", "fingerprint", fp)
+    _emit(collector, "fingerprint", "cause_key", key)
+    remedy = _noat(f.get("remedy"))
+    _emit(collector, "remedy", "remedy", remedy)
+    _emit(collector, "remedy", "closing", CLOSING)
+    rows = [first_line(), *hidden, "", "## Summary", *summary, "",
             *([*prebinding.related_section(related), ""] if related else []),  # PBD-B7: numbers only
-            "## Environment", *_env_rows(ctx, f), "",
-            "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
-            "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
-            *_figures(ds), "",
-            *(["## What was answered", *_answered(ds), ""]
-              if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else []),
-            "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{cause_key(f)}`.", "",
-            "## Suggested remedy", _noat(f.get("remedy")), "",
-            "An issue is evidence, not an order: a person decides (SIL-B8)."]
+            "## Environment", *env, "",
+            "## Run", *(run or ["- " + NO_RUN_RECORD]), "",
+            "## Steps to reproduce", *steps, "", "## Run log", *log, "", "## Evidence",
+            *figures, "", *answered,
+            "## Fingerprint", *(f"`{fp}`" for fp in fps), f"Cause key `{key}`.", "",
+            "## Suggested remedy", remedy, "", CLOSING]
     return "\n".join(rows)
 
 
-def comment_body(ds: Sequence[Decision]) -> str:
+def comment_body(ds: Sequence[Decision], collector: Gate = None) -> str:
     """SIL-B2, ISS-B7: a "seen again" comment with the same context as a new issue (ISS-B8 to ISS-B10)."""
     f = ds[0].candidate.finding
     ctx = _context(ds)
     names = _ds_names(ds)
-    units = ", ".join(f"`{u}`" for u in _units(ds, names))
+    unit_names = _units(ds, names)
+    units = ", ".join(f"`{u}`" for u in unit_names)
     fps = list(dict.fromkeys(str(x.candidate.finding.get("fingerprint")) for x in ds))
+    _emit(collector, "comment", "first_line", first_line())
+    for fp in fps:
+        _emit(collector, "comment", "marker", fp)
+    shown = _cause_shown(f.get("cause"), names)
+    _emit_cause(collector, "comment", shown)
+    for u in unit_names:
+        _emit(collector, "comment", "unit", u, names)
+    six = _six_lines(ctx, collector, "comment")
     rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
-            f"**Seen again**: `{_cause_shown(f.get('cause'), names)}`" + (f" at {units}" if units else "") + ".",
-            *_six_lines(ctx), "", "## Environment", *_env_rows(ctx, f), "",
-            "## Run", *(_run_rows(ctx) or ["- No run record was found when the loop ran."]), "",
-            "## Steps to reproduce", *_steps(ds), "", "## Run log", *_log_rows(ctx), "", "## Evidence",
-            *_figures(ds)]
+            f"**Seen again**: `{shown}`" + (f" at {units}" if units else "") + ".",
+            *six, "", "## Environment", *_env_rows(ctx, f, collector), "",
+            "## Run", *(_run_rows(ctx, collector) or ["- " + NO_RUN_RECORD]), "",
+            "## Steps to reproduce", *_steps(ds, collector), "", "## Run log", *_log_rows(ctx, collector), "",
+            "## Evidence", *_figures(ds, collector)]
     return "\n".join(rows)
-
-
-def fields_of(ds: Sequence[Decision], comment: bool = False, regression_of: int | None = None,
-              related: Sequence[int] = ()) -> dict[str, list[str]]:
-    """LRF-B8: the fields of the report these decisions build, by section in report order: a new issue's title,
-    labels and body sections, or a "seen again" comment's lines and sections. Built from the same values the
-    writers (`body`, `comment_body`, `title`, `_labels`) read, so a field a writer puts in is named here."""
-    f = ds[0].candidate.finding
-    ctx = _context(ds)
-    names = _ds_names(ds)
-    units = _units(ds, names)
-    detail = ":" in str(f.get("cause") or "")
-    cause = ["cause_code", *(["cause_detail"] if detail else [])]
-    fields: dict[str, list[str]] = {}
-    if not comment:
-        fields["title"] = [*(["workflow"] if _id(f.get("workflow"), names) else []), *cause, "prefix"]
-        side = _kind(f.get("side"), "enum", "side")
-        child_labels = f.get("issue_labels") if f.get("child") else ds[0].candidate.issue_labels
-        fields["labels"] = ["engine_label", *(["declared_label"] if side == "workflow" and _names(child_labels) else []),
-                            "side"]
-        summary = ["first_line", "hidden_fingerprint", "hidden_cause_key", *cause, "class", "side", "lens"]
-        summary += ["workflow"] if _id(f.get("workflow"), names) else []
-        summary += ["unit"] if units else []
-        for x in ds:
-            category = str(x.candidate.finding.get("review") or "").removeprefix("review:")
-            if category and category in x.candidate.review_categories and _kind(category, "enum", "review_category"):
-                summary.append("review_category")
-                break
-        if _id(f.get("child"), names) and _id(f.get("parent"), names):
-            summary += ["parent", "child"]
-        summary += ["regression_of"] if regression_of is not None else []
-        summary += ["related_issue"] if related else []
-        fields["summary"] = [*summary, *ANSWER_FIELDS]
-    else:
-        fields["comment"] = ["first_line", "marker", *cause, *(["unit"] if units else []), *ANSWER_FIELDS]
-    env = _env_values(ctx, f)
-    fields["environment"] = [k for k, _ in ENV_NAMES if env.get(k) not in (None, "", [])]
-    run = ctx.get("run") or {}
-    shown_run: list[str] = []
-    for k, _ in RUN_NAMES:
-        if run.get(k) in (None, "", {}, []):
-            continue
-        if k == "facts":  # one field for each fact of the pause (LRF-B1: the type of the value it holds)
-            shown_run += [f"fact_{w.split('=', 1)[0]}" for w in str(run[k]).split()]
-        elif k == "attempts":
-            shown_run += ["attempt_unit", "attempt_count"]
-        else:
-            shown_run.append(k)
-    fields["run"] = shown_run or ["no_run_record"]
-    fields["steps"] = ["thread", "workflow", "unit", "text"]
-    log = ["text"] if not ctx.get("log") else [*(["left_out"] if ctx.get("log_left_out") else []), "record_kind"]
-    fields["run log"] = log
-    shown: list[str] = []  # the section of the figures; its name is spelled apart (IMD-B2 keeps the word out of this file)
-    for x in ds:
-        g = x.candidate.finding
-        shown += ["unit"] if _unit(g, names) else []
-        shown += ["count", "fingerprint"]
-        if isinstance(g.get("repeat_class"), str):
-            shown += ["repeat_class", *(["signal", "signal_count"] if g.get("signals") else [])]
-        fact = causes.CAUSE_FACTS.get(str(g.get("cause") or "").split(":", 1)[0])
-        if fact is not None:
-            shown.append({"failed": "failed", "errors": "error_class", "sessions": "session"}[fact])
-        if x.counts:
-            shown += ["pattern", "pattern_count"]
-    fields["evi" "dence"] = list(dict.fromkeys(shown))
-    if not comment:
-        if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE}:
-            fields["what was answered"] = ["unit", "decision", "reason", "criterion", "items", "wait_s_median",
-                                           "from_unit", "runs"]
-        fields["fingerprint"] = ["fingerprint", "cause_key"]
-        fields["remedy"] = ["remedy", "closing"]
-    return fields
 
 
 def _names(value: Any) -> list[str] | None:
@@ -765,7 +866,7 @@ def _names(value: Any) -> list[str] | None:
     return None
 
 
-def _labels(f: Mapping[str, Any], declared: Any = None) -> list[str]:
+def _labels(f: Mapping[str, Any], declared: Any = None, collector: Gate = None) -> list[str]:
     """ISS-B1: the list of `issue_labels` (a workflow's declared labels are `package text`; the workflow's for its own
     workflow-side finding, the child's for a child's, else the default, which is the engine's own `engine text`),
     `tempergraph-loop` when it omits it, and the side label."""
@@ -777,6 +878,15 @@ def _labels(f: Mapping[str, Any], declared: Any = None) -> list[str]:
     for name in [*(base or DEFAULT_LABELS), LOOP_LABEL, MACHINE_LABEL, side if side.startswith("executor:") else f"side:{side}"]:
         if name not in out:
             out.append(name)
+    if collector is not None:
+        for name in out:
+            if base and name in base:
+                continue
+            if name != (side if side.startswith("executor:") else f"side:{side}"):
+                _emit(collector, "labels", "engine_label", name)
+        for name in base or []:
+            _emit(collector, "labels", "declared_label", name)
+        _emit(collector, "labels", "side", side, allowed=report_sets.closed("side"))
     return out
 
 
@@ -1346,11 +1456,12 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
                 params.value("seen_again.max_per_issue_per_day")):
             results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
             return _Verdict("stop")
-        bad = report_fields.first_undeclared(fields_of(ds, comment=True))  # LRF-B8: no comment is built
-        if bad is not None:
-            results.append({"op": "undeclared_field", "field": bad[0], "section": bad[1], "fingerprint": fps[0]})
+        gate = report_gate.Collector()  # LRG-B2: the gate reads what the writers emit, before any payload is made
+        text = comment_body(ds, collector=gate)
+        problem = report_gate.check(gate)
+        if problem is not None:
+            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
             return _Verdict("stop")
-        text = comment_body(ds)
         names = _ds_names(ds)
         units = _units(ds, names)
         sentence: str | None = None
@@ -1365,15 +1476,19 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             text = line + "\n" + sentence + "\n" + rest
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
     else:
-        bad = report_fields.first_undeclared(fields_of(ds, regression_of=regression, related=related)) \
-            or report_fields.first_undeclared(fields_of(ds, comment=True))  # the create carries a comment (ISS-B16)
-        if bad is not None:  # LRF-B8: no issue is built, queued or drafted
-            results.append({"op": "undeclared_field", "field": bad[0], "section": bad[1], "fingerprint": fps[0]})
-            return _Verdict("stop")
         names = _ds_names(ds)
-        p = {"op": "create", "repo": repo, "title": title(f, names), "body": body(ds, regression, related),
-             "labels": _labels(f, ds[0].candidate.issue_labels), "fingerprint": fps[0],
-             "comment": comment_body(ds),  # ISS-B16: a later send as a comment carries the same context
+        gate = report_gate.Collector()  # the title, the labels and the body, then the comment the create carries
+        issue_title = title(f, names, collector=gate)
+        issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
+        issue_body = body(ds, regression, related, collector=gate)
+        issue_comment = comment_body(ds, collector=gate)  # ISS-B16: the comment's fields are read too
+        problem = report_gate.check(gate)
+        if problem is not None:  # LRG-B2: no issue is built, queued or drafted
+            results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
+            return _Verdict("stop")
+        p = {"op": "create", "repo": repo, "title": issue_title, "body": issue_body,
+             "labels": issue_labels, "fingerprint": fps[0],
+             "comment": issue_comment,  # ISS-B16: a later send as a comment carries the same context
              "workflow": _id(f.get("workflow"), names), "cause": _cause_shown(f.get("cause"), names),  # BND-B11
              "units": _units(ds, names)}
     return _Verdict("send", p=p, note=note, related=related, prebound=prebound)

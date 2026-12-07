@@ -164,3 +164,33 @@ def test_an_undeclared_field_report_is_withheld_once_in_a_filing_and_a_dry_run(
     reports.record_filing(tmp_path / "d", [a, b], dry, [], NOW, held=False, dry_run=True)
     assert [r["reason"] for r in withheld(tmp_path / "d")] == ["undeclared_field"]
     assert not any(r["reason"] == "dry_run" for r in reports.ledger_rows(tmp_path / "d"))
+
+
+def test_a_report_with_a_refused_value_is_withheld_once_in_a_filing_and_a_dry_run(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC17
+    assert "refused_value" in reports.REASONS and reports.REASONS[-1] == "undeclared_field"
+    real = filing.body
+
+    def refusing(*args: Any, collector: Any = None, **kw: Any) -> str:
+        out = real(*args, collector=collector, **kw)
+        if collector is not None:
+            collector.emit("run log", "record_kind", "two words")
+        return out
+
+    monkeypatch.setattr(filing, "body", refusing)
+    a = decision(unit="a", fingerprint="aaaa000000000001")
+    b = decision(unit="b", fingerprint="aaaa000000000002")  # one cause, two units: one report
+    host = MemoryCodeHost(clock=lambda: NOW)
+    results = filing.file([a, b], host, Outbox.at(tmp_path / "f"), now=NOW, home=tmp_path / "home")
+    assert [r["op"] for r in results] == ["refused_value"]
+    reports.record_filing(tmp_path / "f", [a, b], results, [], NOW, held=False, dry_run=False)
+    assert [(r["reason"], r["kind"], r["repo"], r["cause"]) for r in withheld(tmp_path / "f")] == \
+        [("refused_value", "new issue", REPO, "retry_burst")]
+    assert [r["state"] for r in reports.ledger_rows(tmp_path / "f")] == ["withheld"]
+
+    drafts = filing.Drafts(tmp_path / "run", "stem")
+    dry = filing.file([a, b], host, Outbox.at(tmp_path / "d"), dry_run=True, now=NOW, drafts=drafts)
+    assert [r["op"] for r in dry] == ["refused_value"]
+    reports.record_filing(tmp_path / "d", [a, b], dry, [], NOW, held=False, dry_run=True)
+    assert [r["reason"] for r in withheld(tmp_path / "d")] == ["refused_value"]
+    assert not any(r["reason"] == "dry_run" for r in reports.ledger_rows(tmp_path / "d"))

@@ -47,11 +47,29 @@ def _fixed_words(value: Any, names: frozenset[str]) -> bool:
     return not any(tok in names for tok in _TEXT_TOKEN.findall(value))
 
 
+_RUN = re.compile(r"[A-Za-z0-9]{20,}")
+_PREFIXES = ("sk-", "ghp_", "xox", "AKIA", "eyJ")
+_CREDENTIAL_TYPES = ("id", "enum", "model name", "tool name", "engine text", "package text")
+
+
+def credential_shaped(value: Any) -> bool:
+    """LRG-B1: a run of 20 or more letters and digits with a letter and a digit in it, or a word that starts with
+    `sk-`, `ghp_`, `xox`, `AKIA` or `eyJ`."""
+    if not isinstance(value, str):
+        return False
+    if any(run.group().isalpha() is False and not run.group().isdigit() for run in _RUN.finditer(value)):
+        return True
+    return any(word.startswith(_PREFIXES) for word in value.split())
+
+
 def admit(kind: str, value: Any, names: frozenset[str] = frozenset(),
           allowed: Collection[str] | None = None) -> Any | None:
     """The value as written when `kind` admits it, else None. `names` is what the run declares or records for an
     `id`, and the values of the run that fixed text must not hold. For `enum`, `model name` and `tool name` the value
-    must also be a word of `allowed` when it is given (LRF-B4, LRF-B5, LRF-B22); None keeps the form alone."""
+    must also be a word of `allowed` when it is given (LRF-B4, LRF-B5, LRF-B22); None keeps the form alone. A value
+    shaped like a credential is refused for the string types and for no other (LRG-B1, LRG-B3)."""
+    if kind in _CREDENTIAL_TYPES and credential_shaped(value):
+        return None
     if kind == "id":
         return value if _id(value, names) else None
     if kind in ("enum", "model name", "tool name"):

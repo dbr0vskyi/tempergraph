@@ -83,6 +83,8 @@ def build(root: Path, workflow: str, task_id: str, results: Sequence[Mapping[str
     if unread:  # SIL-B53: the creates kept because an issue list could not be read (LFS-B18), held only when any
         out["list_unreadable"] = unread
     undeclared = sum(1 for r in results if r.get("op") == "undeclared_field")
+    # a report withheld for a refused value (LRG-B2) counts in `withheld` only: the child counts it from the ledger
+    # rows, and the summary holds no member of its own for it
     if undeclared:  # LRF-B20: the reports withheld for a field the list does not declare, held only when any
         out["undeclared_field"] = undeclared
     if notice:
