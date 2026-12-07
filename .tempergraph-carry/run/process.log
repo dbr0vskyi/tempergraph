@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/l1b2",
+  "message": "temperspec/l1b2 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--l1b2",
+    "resume": "tempergraph resume temperspec l1b2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g1",
+        "text": "G1: Criterion 3 says a name found only in a run's records (an item, a failed entry, a blocker) is not published as it is. LRF-B3, LRF-B12, LRF-B13 and FFD-B20 admit such names. Which wins? a) follow the criterion and change LRF-B3, LRF-B12, LRF-B13 and FFD-B20 in the same run (record-only names show `not recorded` or a digest) b) keep the behaviours and stop for a changed request c) follow the criterion but keep failed ids that match a criterion or check the workflow declares",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "b",
+        "answered": false
+      },
+      {
+        "name": "g4",
+        "text": "G4: What is a \"value shaped like a credential\"? a) a run of 20 or more letters and digits that mixes letters and digits, or a known prefix (`sk-`, `ghp_`, `xox`, `AKIA`, `eyJ`) b) known prefixes only c) any word of 32 or more characters",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u4",
+        "text": "U4: When the gate finds an undeclared field or a credential-shaped value in the built body, what happens? a) the report is withheld with the reason `undeclared_field` for a field and a new reason for a value b) the value is replaced by `not recorded` and the report goes out c) the report is withheld with the reason `undeclared_field` for both",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "c",
+        "answered": false
+      },
+      {
+        "name": "u5",
+        "text": "U5: A value outside its closed set shows what? a) `not recorded` b) a stable digest of the value",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u8",
+        "text": "U8: Which branch tests may change when criterion 3 narrows the ids? a) none changes; a conflicting test stops the run b) a test may change only where it asserts a record-only id as published, and each such change is listed in the code report",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-08T21:40:44+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/l1b2 --detail --unit ask_owner",
+    "tempergraph attention"
+  ]
+}
+temperspec/l1b2: temperspec/l1b2 is waiting for a person
+  tempergraph resume temperspec l1b2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/l1b2 --detail --unit ask_owner
+        tempergraph attention

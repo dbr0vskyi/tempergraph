@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "unit": "ask_owner",
+  "complete": true,
+  "answers": {
+    "g1": "c",
+    "g4": "a",
+    "u4": "a",
+    "u5": "a",
+    "u8": "b"
+  }
+}
