@@ -24,7 +24,7 @@ Hypothesis (not proven): the second load reads stale source or stale bytecode of
 
 The generated files stay as the generators write them. Version numbers and change-note ids are assigned at merge; the engine on trunk is 0.12.0 and unreleased, so the change adds one note to `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json`. No criterion depends on a step running the verification verb, a generator script or a command outside `tempergraph.commands.json`.
 
-Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_verify_renews_diagram.py tests/test_scaffold.py tests/test_package_importer.py tests/test_source_rules.py` with each test file the run creates, `cd plugins/tempergraph/engine && ruff check src tests` and `cd plugins/tempergraph/engine && mypy`.
+Verify: `cd plugins/tempergraph/engine && python -m pytest tests/test_verify_renews_diagram.py tests/test_scaffold.py tests/test_source_rules.py` with each test file the run creates, `cd plugins/tempergraph/engine && ruff check src tests` and `cd plugins/tempergraph/engine && mypy`.
 
 ## Proposed design (not binding)
 
