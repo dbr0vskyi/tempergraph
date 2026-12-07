@@ -126,6 +126,7 @@ WHEN `load(package_path) -> WorkflowSpec` runs THE engine SHALL first read `plug
 WHEN a package's Python half is imported THE engine SHALL run the dependency gate (PKG-B18) and a source scan first, refusing an import of any `tempergraph` module but `tempergraph.api` (`private-engine-import`) and an absolute import of the entry folder's name (`own-module-absolute-import`) as `not_loaded` with code, file and line, and warning `undeclared-import` on any import outside the standard library, the `pyproject.toml` requirements and the package's own modules; import the entry module from `workflow/` under the private name `tgwf_<name>` (`-` as `_`), its modules importing each other relatively; never install the Python half as a distribution, so a cache repoint after a plugin update is enough to run new code ([UPD-B20](engine-update.spec.md)); import afresh on every load; record each callable as `tgwf_<name>.<module>:<qualname>`; give a child process the map of private names to folders in its context document ([CHK-B16](check-contract-and-command-runs.spec.md)); and report an exception in import as `not_loaded: import` with its type only ([WFM](workflow-model.spec.md)).
 
 - GIVEN a declaration that writes `from release_notes import checks` WHEN it loads THEN it is `not_loaded: own-module-absolute-import` with file and line
+- GIVEN a package whose declaration was rewritten after a load, with the same number of bytes and in the same second as its last modification WHEN the package loads a second time THEN the workflow it yields is built from the rewritten declaration
 
 ### PKG-B17 Build, outcome and validation
 
@@ -207,6 +208,7 @@ WHEN a package holds `changes/<version>.json`, the change notes of that version,
 - PKG-AC9 (PKG-B26): A fixture package whose template is above its `text_budgets` glob's budget fails `validate` with `text-over-budget` and passes under a larger budget, and a negative budget stops the manifest
 - PKG-AC8 (PKG-B10, PKG-B14): A package whose plugin name lacks the `-tgraph` suffix (or carries `.tgflow`, `-tg-graph`) fails to load with `plugin-name-suffix`; each workflow name rule has a fixture; `run <workflow>-tgraph` starts the same workflow as `run <workflow>`; the scaffold writes `<name>-tgraph`
 - PKG-AC10 (PKG-B27): A fixture package whose `changes/` file names another version than its `version` fails `validate` with `changes-version` naming the file, and passes with the two equal
+- PKG-AC11 (PKG-B16): An engine fixture package that was loaded and whose gate check then ran in a child process, with its declaration then rewritten with the same number of bytes and in the same second as its last modification, builds the rewritten workflow when it loads a second time in one process
 
 ## Open questions
 
