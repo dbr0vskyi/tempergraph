@@ -44,7 +44,7 @@
 - U5 data: criterion 4 says "the declared type of each field describes what is written (the `os` value)". Which type should the `os` field carry, and does an enum word the machine reports belong to a closed list? Shapes LRF-B4. Route: code
 - U6 goal: criterion 1 offers two proofs (a comparison of trunk and branch records, or byte-identical existing tests); which one counts, and may a test file edit by `l1` stay if it only adds? Detail of how the criterion is proved. Route: plan
 - U7 limits: the cost ceiling (25 USD for this run) against a large task over about 15 test files; what is dropped first at the ceiling? Detail of ordering. Route: plan
-- U8 existing behaviour: `_emit` gives an id its own value as its names (`frozenset({value})`), and the thread alias path (`record_names`) shows aliases; do these remain after the fix, and where is the one place? Shapes LRF-B3 and LRF-B21 only as to where, which the plan can settle once U1 is answered. Route: plan
+- U8 existing behaviour: `_emit` gives an id its own value as its names (`frozenset({value})`), and the thread alias path (`record_names`) shows aliases; do these remain after the fix, and where is the one place? Detail of where the restriction sits; the plan can settle it once U1 is answered. Route: plan
 
 ## Gaps
 
