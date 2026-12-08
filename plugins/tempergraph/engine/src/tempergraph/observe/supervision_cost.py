@@ -314,12 +314,15 @@ def _engine_words(command: str) -> list[str] | None:
 
 
 def _names(prompt: str, root: Path | None) -> list[str]:
-    """PRV-B15: the decision words of open pauses that occur as whole words in the prompt; no text kept."""
-    if root is None or not prompt:
+    """PRV-B15, PRV-B24: the decision words of open pauses, and the pair `evals` `confirm`, that occur as whole
+    words in the prompt; no text kept."""
+    if not prompt:
         return []
     words: set[str] = set()
-    runs = root / "runs"
-    for log in sorted(runs.glob("*/*/run.jsonl")) if runs.is_dir() else []:
+    if all(re.search(rf"(?<![\w-]){w}(?![\w-])", prompt.lower()) for w in ("evals", "confirm")):
+        words.update(("evals", "confirm"))
+    runs = root / "runs" if root is not None else None
+    for log in sorted(runs.glob("*/*/run.jsonl")) if runs is not None and runs.is_dir() else []:
         with contextlib.suppress(Exception):
             exit_ = json.loads((log.parent / "exit.json").read_text(encoding="utf-8"))
             if exit_.get("exit_code") != 3:

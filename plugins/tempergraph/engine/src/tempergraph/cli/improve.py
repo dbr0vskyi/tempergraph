@@ -1,4 +1,4 @@
-"""`evals score|bar|label` (JCL-B14, JCL-B18), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
+"""`evals score|bar|label` (JCL-B14, JCL-B18; `label` by a caller that is no person records a proposal, LPC-B1), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
 
 Only `evals score`, `improve propose` (without `--patch`), `improve analyse` (one read-only session, CAN-B1),
 `improve trial` and `improve aa` start sessions;
@@ -35,7 +35,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                     help="the decision is a person's, carried by an agent; checked against the person's last turn")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
     ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
-                                     "reach, label")
+                                     "reach, label, sheet, confirm")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -98,7 +98,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rpl.add_argument("--cap", type=float, default=None, metavar="USD",
                      help="the most the replay may spend, in USD")
     rpl.add_argument("--json", action="store_true", help="print the comparison as JSON")
-    la = esub.add_parser("label", help="write or confirm one gold label as a reviewer")
+    la = esub.add_parser("label", help="write or confirm one gold label as a reviewer; a caller that is no person "
+                              "records a proposed label apart from the labels")
     la.add_argument("case", metavar="WORKFLOW/GATE/CASE",
                     help="the calibration case, as <workflow>/<gate>/<case>")
     la.add_argument("--criterion", required=True, help="the criterion id")
@@ -108,6 +109,23 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     la.add_argument("--reviewer", help="the reviewer's handle (default the caller)")
     la.add_argument("--json", action="store_true", help="print the label as JSON")
     _caller(la)
+    sh_ = esub.add_parser("sheet", help="print a gate's proposed labels that wait for a person, under one digest "
+                                        "(no model call, nothing written into the package)")
+    sh_.add_argument("workflow", help="the workflow")
+    sh_.add_argument("gate", help="the gate whose proposed labels are printed")
+    sh_.add_argument("--json", action="store_true", help="print the sheet as JSON")
+    cf = esub.add_parser("confirm", help="a person writes the proposed labels of a printed sheet as their own "
+                                         "labels, in bulk (no model call)")
+    cf.add_argument("workflow", help="the workflow")
+    cf.add_argument("gate", help="the gate whose sheet is confirmed")
+    cf.add_argument("--digest", required=True, help="the digest `evals sheet` printed; only that sheet is confirmed")
+    cf.add_argument("--case", action="append", default=[], metavar="C[:ID]",
+                    help="confirm only this case, or this criterion of it (repeatable)")
+    cf.add_argument("--except", dest="excepts", action="append", default=[], metavar="C:ID",
+                    help="leave this entry waiting (repeatable)")
+    cf.add_argument("--reviewer", help="the reviewer's handle (default the caller)")
+    cf.add_argument("--json", action="store_true", help="print the confirmation as JSON")
+    _caller(cf)
     lq = sub.add_parser("labels", help="the labelling queue and judge reliability grades")
     lsub = lq.add_subparsers(dest="action", parser_class=parser_class)
     qu = lsub.add_parser("queue", help="the gate judgements a person should label next, most useful first")
@@ -185,6 +203,13 @@ def _usage(msg: str) -> Exception:
     from tempergraph.cli.main import UsageError
 
     return UsageError(msg)
+
+
+def _label_counts(figures: Any) -> str:
+    """JCL-B24: how many labels a score read and how many of them a person confirmed in bulk."""
+    if not isinstance(figures, dict) or "labels_read" not in figures:
+        return ""
+    return f"; labels read {figures['labels_read']}, {figures.get('labels_bulk_confirmed', 0)} bulk-confirmed"
 
 
 def _suites(env: Any, a: argparse.Namespace) -> int:
@@ -286,7 +311,8 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
                     env.out.write(f"{w['workflow']} {g['gate']}" + (f" level {g['level']}" if g.get("level") else "")
                                   + f": {g['state']}"
                                   + (f" ({'; '.join(g['failing'])})" if g["failing"] else "")
-                                  + (f"; needs {', '.join(g['needed'])}" if g["needed"] else "") + "\n")
+                                  + (f"; needs {', '.join(g['needed'])}" if g["needed"] else "")
+                                  + _label_counts(g.get("figures")) + "\n")
         return 0
     if a.action == "label":
         parts = a.case.split("/")
@@ -296,19 +322,79 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         from tempergraph.provenance import decide
         from tempergraph.store.layout import home_path
 
-        decided = decide(env.caller(a), relayed=bool(a.relayed), words=("evals", "label"), home=home_path())
+        caller = env.caller(a)
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "label"), home=home_path())
+        by_person = decided.get("decided_by") == "person"
         reviewer = a.reviewer or os.environ.get("USER") or "unknown"
         try:
             case = cal.write_label(spec, parts[1], parts[2], a.criterion, a.expected, a.reason, reviewer,
-                                   person=decided.get("decided_by") == "person")
+                                   person=by_person, caller=caller)
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
         doc = {"case": case.case_id, "gate": case.gate, "state": case.state, "split": case.split,
-               "criterion": a.criterion, "expected": a.expected, "by_person": decided.get("decided_by") == "person"}
+               "criterion": a.criterion, "expected": a.expected, "by_person": by_person, "proposed": not by_person}
         if a.json:
             _emit(env, doc)
-        else:
+        elif by_person:
             env.out.write(f"label {a.expected} on {a.case} {a.criterion} written; case is {case.state}\n")
+        else:
+            env.out.write(f"proposed label {a.expected} on {a.case} {a.criterion} recorded; case is {case.state}\n")
+        return 0
+    if a.action == "sheet":
+        from tempergraph.improve import label_proposals as lp
+
+        spec = _spec(env, a.workflow)
+        try:
+            doc = lp.sheet(spec, a.gate)
+        except cal.CalibrationError as exc:
+            raise _usage(str(exc)) from exc
+        lp.record_sheet(_root_or_none(env), doc)
+        if a.json:
+            _emit(env, doc)
+            return 0
+        lines = [f"{e['case']} {e['criterion']} {e['expected']}: {e['reason']} (proposed by "
+                 f"{e['proposer'].get('kind') or 'unknown'}, host {e['proposer'].get('host') or 'unknown'}, "
+                 f"app {e['proposer'].get('caller_app') or 'none'})"
+                 for e in doc["entries"]] or [f"{a.workflow} {a.gate}: no proposed label waits for a person"]
+        if doc["stale"]:
+            lines.append("stale, not on the sheet:")
+            lines += [f"  {e['case']} {e['criterion']}" for e in doc["stale"]]
+        lines += [f"digest {doc['digest']}", doc["line"]]
+        env.out.write("\n".join(lines) + "\n")
+        return 0
+    if a.action == "confirm":
+        from tempergraph.improve import label_proposals as lp
+        from tempergraph.provenance import decide
+        from tempergraph.store.layout import home_path
+
+        spec = _spec(env, a.workflow)
+        caller = env.caller(a)
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "confirm"), all_words=True,
+                         home=home_path())
+        if decided.get("decided_by") != "person":
+            if a.relayed and decided.get("relay") == "claimed":
+                raise _usage("evals confirm: no label was written; a message of the person that names `evals confirm` "
+                             "is needed. Ask the person to say \"run evals confirm\", or to run `tempergraph evals "
+                             "sheet` and `tempergraph evals confirm` in their own terminal")
+            raise _usage("evals confirm: only a person confirms proposed labels; nothing was written")
+        if decided.get("relay") == "turn_only":
+            raise _usage("evals confirm: no label was written; the last message of the person does not name "
+                         "`evals confirm`. Ask the person to say \"run evals confirm\", or to run `tempergraph evals "
+                         "sheet` and `tempergraph evals confirm` in their own terminal")
+        reviewer = a.reviewer or os.environ.get("USER") or "unknown"
+        try:
+            doc = lp.confirm(spec, a.gate, a.digest, a.case, a.excepts, reviewer,
+                             {k: v for k, v in decided.items()
+                              if k not in ("host_session", "trace_id", "call_id", "person_turn_at")},
+                             _root_or_none(env))
+        except cal.CalibrationError as exc:
+            raise _usage(str(exc)) from exc
+        if a.json:
+            _emit(env, doc)
+            return 0
+        lines = [f"{c['case']}: {len(c['written'])} labels written; case is {c['state']}"
+                 + (f"; still lacks {', '.join(c['lacking'])}" if c["lacking"] else "") for c in doc["cases"]]
+        env.out.write("\n".join(lines) + "\n")
         return 0
     if a.action == "score":
         spec = _spec(env, a.workflow)
@@ -330,11 +416,11 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         else:
             env.out.write(f"scored {a.workflow} {a.gate}: {st.state}, {rec['usage']['sessions']} sessions, "
                           f"${rec['usage']['cost_usd']:.2f}" + (" (partial: cap reached)" if rec["partial"] else "")
-                          + "\n")
+                          + _label_counts(rec["figures"]) + "\n")
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay or label")
+    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay, label, sheet or confirm")
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:

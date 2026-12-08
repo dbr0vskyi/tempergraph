@@ -272,11 +272,21 @@ def read_for_edit(root: Path, gate: str, by: str) -> list[Case]:
     return cases(root, gate)
 
 
+_PROPOSER_DROPPED = ("host_session", "trace_id", "call_id")
+
+
+def proposals(case: Case) -> list[dict[str, Any]]:
+    """The proposed labels a caller that is no person stored in the case, apart from its labels (LPC-B1)."""
+    return [dict(x) for x in (case.doc.get("proposals") or []) if isinstance(x, dict)]
+
+
 def write_label(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, expected: str, reason: str,
-                reviewer: str, *, person: bool) -> Case:
+                reviewer: str, *, person: bool, caller: Mapping[str, Any] | None = None,
+                confirmed: str | None = None, prepared_by: Mapping[str, Any] | None = None) -> Case:
     """`evals label`: writes or confirms one label as a reviewer. A case is `reviewed` once every criterion of
-    the gate has a label from a person; a label from anyone else keeps it a `candidate` (a judge never writes a
-    gold label, JCL-B9). The reason is one sentence the reviewer wrote; it stays in the package."""
+    the gate has a label from a person; a label from anyone else is stored as a proposal apart from the labels
+    (LPC-B1, LPC-B2) and changes neither state nor split (a judge never writes a gold label, JCL-B9). The reason
+    is one sentence the reviewer wrote; it stays in the package. One atomic write of the case file."""
     if expected not in STATUSES:
         raise CalibrationError(f"--expected must be one of {', '.join(STATUSES)}")
     g, _, _ = gate_spec(spec, gate)
@@ -291,8 +301,19 @@ def write_label(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, exp
         raise CalibrationError(f"no case {gate}/{case_id} (expected {folder / 'case.json'})")
     c = load_case(folder, gate)
     reason = " ".join(reason.split())[:300]
+    if not person:
+        proposer = {k: v for k, v in dict(caller or {}).items() if k not in _PROPOSER_DROPPED}
+        entry = {"criterion_id": criterion, "expected": expected, "reason": reason, "proposer": proposer,
+                 "criterion_digest": criterion_digest(ids[criterion]), "fixture_digest": tree_digest(c.fixture),
+                 "at": now_iso()}
+        c.doc["proposals"] = [x for x in proposals(c) if x.get("criterion_id") != criterion] + [entry]
+        c.save()
+        return c
     lab = {"criterion_id": criterion, "expected": expected, "reason": reason, "reviewer": reviewer,
            "by_person": person, "criterion_digest": criterion_digest(ids[criterion]), "at": now_iso()}
+    if confirmed:  # LPC-B10: a proposal a person confirmed in bulk keeps who prepared it and who confirmed it
+        lab.update({"confirmed": confirmed, "prepared_by": dict(prepared_by or {}),
+                    "caller": {k: v for k, v in dict(caller or {}).items() if k not in _PROPOSER_DROPPED}})
     c.labels = [x for x in c.labels if x.get("criterion_id") != criterion] + [lab]
     c.criteria_digest = _sha([[x.id, x.text, x.check_method] for x in g.criteria])
     c.fixture_digest = tree_digest(c.fixture)
@@ -718,6 +739,7 @@ def figures(rec: Mapping[str, Any], spec: WorkflowSpec) -> dict[str, Any]:
     syn = sum(1 for r in first for cid, e in by_case[r["case"]].labels.items()
               if cid in blockers and e in ("PARTIAL", "UNMET") and by_case[r["case"]].case.provenance == "synthetic")
     reviews = [x.case.second_review for x in by_case.values() if x.case.second_review]
+    read_labels = [lab for x in by_case.values() for lab in x.case.labels if lab.get("criterion_id") in x.labels]
     catch_rate = caught / kb if kb else None
     clean_rate = clean / kg if kg else None
     return {
@@ -736,6 +758,8 @@ def figures(rec: Mapping[str, Any], spec: WorkflowSpec) -> dict[str, Any]:
         "synthetic_share": syn / kb if kb else None,
         "review_agreement": (sum(1 for x in reviews if x.get("agrees")) / len(reviews)) if reviews else None,
         "misses": misses,
+        "labels_read": len(read_labels),
+        "labels_bulk_confirmed": sum(1 for lab in read_labels if lab.get("confirmed") == "bulk"),
         "tune": _tune_figures(results, by_case, blockers),
     }
 

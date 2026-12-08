@@ -135,3 +135,4 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [calibration-case-comparison.spec.md](calibration-case-comparison.spec.md) CCI: the comparison that keeps the thread's own text out of a case.
 - [run-statistics-charts.spec.md](run-statistics-charts.spec.md) RSC: the charts of the run statistics page.
 - [author-verify-report.spec.md](author-verify-report.spec.md) AVR: what the report of `author verify` names on a rung after a failed one: the failed rung and the codes of its findings, in the `--json` document and in the person's text.
+- [label-proposals-and-bulk-confirmation.spec.md](label-proposals-and-bulk-confirmation.spec.md) LPC: labels proposed by a caller that is no person, the review sheet of a gate and the confirmation of a sheet in bulk.

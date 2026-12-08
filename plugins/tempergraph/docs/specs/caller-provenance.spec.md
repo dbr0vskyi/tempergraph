@@ -116,7 +116,7 @@ WHEN a call decides something a person may be needed for (a decision at a pause,
 
 ### PRV-B15 Person turns
 
-WHEN a person submits a prompt in a host with person-turn hooks THE plugin's `UserPromptSubmit` hook SHALL append a person turn to the host's supervision journal ([SCO](supervision-cost.spec.md)) with the host session id, the time and `names` (the decision words of the thread's open pauses that occur as whole words in the prompt, matched locally against the attention list), never storing the prompt text, a decision sent from the monitor ([monitor MAC](../../../tempergraph-monitor/docs/specs/actions-and-safety.spec.md)) being a person turn too; and THE engine SHALL count a relay backed when the journal holds a person turn of the same host session after the `pause` record's time (or after the approval node or ask failure became due) and before the call, `turn_named` needing the decision word or the answer value's key among `names`, and an unreadable journal giving `relay: claimed` with evidence `journal_unreadable` while the call goes on.
+WHEN a person submits a prompt in a host with person-turn hooks THE plugin's `UserPromptSubmit` hook SHALL append a person turn to the host's supervision journal ([SCO](supervision-cost.spec.md)) with the host session id, the time and `names` (the decision words of the thread's open pauses and the words of PRV-B24 that occur as whole words in the prompt, matched locally against the attention list), never storing the prompt text, a decision sent from the monitor ([monitor MAC](../../../tempergraph-monitor/docs/specs/actions-and-safety.spec.md)) being a person turn too; and THE engine SHALL count a relay backed when the journal holds a person turn of the same host session after the `pause` record's time (or after the approval node or ask failure became due) and before the call, `turn_named` needing the decision word or the answer value's key among `names`, and an unreadable journal giving `relay: claimed` with evidence `journal_unreadable` while the call goes on.
 
 - GIVEN an unreadable journal WHEN a relayed decision is checked THEN `relay` is `claimed`, the evidence lists `journal_unreadable` and the decision is applied
 
@@ -162,6 +162,14 @@ WHEN provenance is used elsewhere THE engine SHALL record, never refuse, a decis
 
 - GIVEN an agent's own decision at an undesigned pause WHEN it is applied THEN it is recorded with `decided_by: agent` and not refused
 
+### PRV-B24 A relayed confirmation needs both of its words
+
+WHEN an agent runs `evals confirm` with `--relayed` THE engine SHALL take a person turn of the same host session before the call as naming the decision (`relay: turn_named`, PRV-B4) only when its `names` hold both `evals` and `confirm`, which the plugin's hook writes for a prompt that holds both as whole words (PRV-B15).
+
+- GIVEN a person turn whose `names` hold `evals` and `confirm` WHEN the agent runs `evals confirm --relayed` THEN `relay` is `turn_named`
+- GIVEN only a person turn whose `names` hold `confirm` alone WHEN the same call runs THEN `relay` is `turn_only`
+- GIVEN a prompt "run evals confirm for the review gate" submitted by a person with no open pause WHEN the hook writes the turn THEN its `names` hold `evals` and `confirm`
+
 ## Acceptance criteria
 
 - PRV-AC1 (PRV-B1, PRV-B2, PRV-B3, PRV-B4, PRV-B6, PRV-B7, PRV-B8, PRV-B10, PRV-B11, PRV-B13, PRV-B14, PRV-B15): Every row of the classification and every relay case of PRV-B4 is reproduced by a fixture test over a stubbed environment, terminal and journal
@@ -170,6 +178,7 @@ WHEN provenance is used elsewhere THE engine SHALL record, never refuse, a decis
 - PRV-AC4 (PRV-B5, PRV-B18): A call with a host marker can never produce `kind: person`, whatever it declares (property test over all combinations of S2 to S6)
 - PRV-AC5 (PRV-B9, PRV-B21, PRV-B22): A widening on a resume is applied only when `decided_by` is `person` and, for an agent caller, `relay` is `turn_named`
 - PRV-AC6 (PRV-B20): P-SUP-1 (`CLAUDE_CODE_SESSION_ID` is in the Bash tool environment on the CLI, IDE, desktop and cloud surfaces and equals the hook input's `session_id`), P-SUP-2 (`UserPromptSubmit` input carries the prompt text to the hook; without it relays are `turn_only` at best) and P-SUP-4 (Bash children of an Agent SDK session carry the Claude Code markers) each have a recorded result with date, machine and Claude Code version before the Claude Code and Agent SDK host profiles leave `projected`; P-SUP-5 (Antigravity marks its tool children or exposes hooks with a session id) before the Antigravity profile does
+- PRV-AC8 (PRV-B15, PRV-B24): The hook, given a prompt that holds `evals` and `confirm` as whole words, writes a person turn with both among its `names`, and a relayed `evals confirm` over a fixture host-session journal records `relay` `turn_named` for a turn whose `names` hold both, `turn_only` for a turn whose `names` hold `confirm` alone and `claimed` for no turn
 
 ## Open questions
 

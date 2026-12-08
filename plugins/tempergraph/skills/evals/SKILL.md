@@ -1,6 +1,6 @@
 ---
 name: evals
-description: Check that a tempergraph workflow's checks, steps, judges and whole runs still do what they should. Use when someone asks to run evals, score or calibrate a judge, see whether a workflow is ready for stable mode, grade an eval result, or turn a judge's mistake into a test case. Never grades for the person and never writes a gold label itself.
+description: Check that a tempergraph workflow's checks, steps, judges and whole runs still do what they should. Use when someone asks to run evals, score or calibrate a judge, see whether a workflow is ready for stable mode, grade an eval result, or turn a judge's mistake into a test case. Never grades for the person and prepares proposed labels only when a person asks, never confirms them and never writes a gold label.
 ---
 
 # Evaluate a tempergraph workflow
@@ -19,8 +19,13 @@ workflow: read the catalog with `tempergraph list`.
 - **A person grades what no grader could.** A `needs_person` result waits for
   `tempergraph evals grade <result> --pass --reason '…'` or `--fail`. Show the person the case and ask; pass
   their words as the reason. Never choose pass or fail yourself.
-- **A person writes gold labels.** `tempergraph evals label` records who reviewed a case. Ask for each
-  expected status and its reason; a label you invent keeps the case a candidate and teaches the judge nothing.
+- **A person writes gold labels.** Ask for each expected status and its reason. Only when a person asks you to
+  prepare labels, record each with `tempergraph evals label`; run by you it writes a *proposed label*, not a
+  gold label, and the case stays a candidate. Say to the person that it is a proposal. Never run
+  `tempergraph evals confirm`, whoever asks: the person runs `tempergraph evals sheet <workflow> <gate>` and
+  `tempergraph evals confirm <workflow> <gate> --digest <digest>` in their own terminal to make the proposals
+  their labels. To have an agent relay the confirmation, the person's own message must name `evals confirm`
+  (for example "run evals confirm"); a message that names nothing of the kind is refused with exit 2.
 - **Rates carry the judge's state.** When you quote a pass rate graded by a judge, say the judge's state from
   `evals bar` with it. An `unscored`, `stale` or `below_bar` judge makes the rate a raw count, not a result.
 
@@ -35,7 +40,11 @@ workflow: read the catalog with `tempergraph list`.
 3. **Judges.** For a gate that is `unscored` or `stale`: `tempergraph evals score <workflow> <gate> --cap <usd>`,
    and `--level <name>` for each risk level `evals bar` lists. A judge needs reviewed cases first; when
    `evals bar` asks for more known-bad or known-good cases, help the person write them and label them with
-   `tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'`.
+   `tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'`
+   (a proposal when you run it, and only when the person asked). When proposals are ready, tell the person to
+   run `tempergraph evals sheet <workflow> <gate>` and then `tempergraph evals confirm <workflow> <gate>
+   --digest <digest>` themselves in their own terminal, or to say "run evals confirm" in their own message if
+   they want an agent to relay it; `evals score` and `evals bar` show `labels_read` and `labels_bulk_confirmed`.
    `tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key>` declares the
    reference a judged blocker depends on; `evals bar` names the cases that still lack one.
 4. **Steps and whole runs.** `tempergraph evals run <workflow> --kind step --cap <usd>` and
@@ -49,7 +58,7 @@ workflow: read the catalog with `tempergraph list`.
    judge was given; the person or you rewrite the fixture in their own words (no line of the thread's text may
    stay in any form: another letter case, spacing, a list marker, punctuation, a broken line, or a string of a
    JSON file); `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` adds it only
-   as a rewrite, as a candidate; then a person labels it with `evals label`. Never write the label yourself.
+   as a rewrite, as a candidate; then a person labels it with `evals label`. Never write the gold label yourself; a proposal only when asked, and never `evals confirm`: the person confirms in their own terminal or by a message of their own that names it.
    A refusal names a file and a line, or a folder, and never the text; `evals add` also names a reach it left
    out. The comparison is a net for copied text and no proof that a rewrite is neutral: it compares no line
    under 20 characters of plain form (an email address or a token among them) and no record outside the
