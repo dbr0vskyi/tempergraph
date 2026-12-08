@@ -2,15 +2,15 @@
 
 ## Purpose
 
-A command that a gate's check runs can take longer than the gate's limit without being wrong, because the code it verifies grows. This spec owns the seconds a gate's check gives a command beyond the gate's limit, read from the durations that the engine recorded for the same command in runs that had the machine to themselves: the figure it reads, the margin, the ceiling an operator lowers, the move of the check's limit that those seconds need, the numbers and the source that the command's row and the check's record keep, and the reading, before a run, of how close each gate's commands are to the limit. The gate's limit is the value that `check_timeout_s` resolves to ([CLIM-B1](check-time-limit.spec.md), [CLIM-B7](check-time-limit.spec.md)); it is the floor of every command's seconds and stays as it is. The seconds given beyond it are on the settable side of [ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md), as the limit they follow is: a bound on time that the engine reads from its own rows, which no check, session or file sets, and which changes no criterion, check or verdict (CLRD-B8). The reasons for the design are in [ADR `a-gate-limit-follows-the-recorded-durations-of-its-commands`](../adr/a-gate-limit-follows-the-recorded-durations-of-its-commands.adr.md). Workflow authors, operators and the people who answer a pause for a killed command depend on it.
+A command that a gate's check runs can take longer than the gate's limit without being wrong, because the code it verifies grows. This spec owns the seconds a gate's check gives a command beyond the gate's limit, read from the durations that the engine recorded for the same command in runs that had the machine to themselves: the figure it reads, the margin, the ceiling an operator lowers, the move of the check's limit that those seconds need, the numbers and the source that the command's row, the check's record and the pause for a killed command keep, and the reading, before a run, of how close each gate's commands are to the limit. The gate's limit is the value that `check_timeout_s` resolves to ([CLIM-B1](check-time-limit.spec.md), [CLIM-B7](check-time-limit.spec.md)); it is the floor of every command's seconds and stays as it is. The seconds given beyond it are on the settable side of [ADR `overrides-never-change-what-verifies-the-work`](../adr/overrides-never-change-what-verifies-the-work.adr.md), as the limit they follow is: a bound on time that the engine reads from its own rows, which no check, session or file sets, and which changes no criterion, check or verdict (CLRD-B8). The reasons for the design are in [ADR `a-gate-limit-follows-the-recorded-durations-of-its-commands`](../adr/a-gate-limit-follows-the-recorded-durations-of-its-commands.adr.md). Workflow authors, operators and the people who answer a pause for a killed command depend on it.
 
 ## Depends on
 
 - `check-contract-and-command-runs.spec.md`: a command's limit and minimum start (CHK-B12); the check worker's end (CHK-B16); the check preview (CHK-B17); a run at the base (CHK-B18)
 - `check-time-limit.spec.md`: the gate's limit, its layers and the limit a check, a preview and a run alone run under (CLIM-B1, CLIM-B7)
-- `command-turns.spec.md`: a command is long for the turn (TRN-B25)
+- `command-turns.spec.md`: a command is long for the turn (TRN-B25); a wait counts against no limit (TRN-B5)
 - `commands-left-to-the-gate.spec.md`: what a preview leaves to the gate (LTG-B3); the share (LTG-B4); a command is heavy (LTG-B8)
-- `killed-commands.spec.md`: the row of a command (KIL-B2, KIL-B22); the same command (KIL-B7); a killed command pauses the gate (KIL-B4); the check record's reason (KIL-B5); the run alone (KIL-B9); the seconds waited and the overlap (KIL-B18, KIL-B19)
+- `killed-commands.spec.md`: the row of a command (KIL-B2, KIL-B22); the same command (KIL-B7); a killed command pauses the gate (KIL-B4); the check record's reason (KIL-B5); the run alone (KIL-B9); the entries of the pause (KIL-B6); the seconds waited and the overlap (KIL-B18, KIL-B19)
 - `run-events.spec.md`: the `check` record (EVT-B12)
 - `run-settings-and-overrides.spec.md`: layers (RST-B22); the config verb (RST-B31); refusals before spend (RST-B32)
 
@@ -20,7 +20,7 @@ A command that a gate's check runs can take longer than the gate's limit without
 - How a command is limited, how its process tree is ended and how the check worker ends: `check-contract-and-command-runs.spec.md`
 - When a command is heavy and what a preview leaves to the gate: `commands-left-to-the-gate.spec.md`
 - When a command is long for the turn and the wait for it: `command-turns.spec.md`
-- The pause for a command killed at its limit, its facts and `retry`: `killed-commands.spec.md`
+- The pause for a command killed at its limit, its facts other than the limit and its source (CLRD-B11), and `retry`: `killed-commands.spec.md`
 - The order of the layers, the config verb and the refusals before spend: `run-settings-and-overrides.spec.md`
 
 ## Behaviours
@@ -103,6 +103,14 @@ WHEN `run --check` or `config show` is given for a workflow THE engine SHALL pri
 - GIVEN the same gate whose recorded runs are 70 s only WHEN `run --check` runs THEN it prints 100 s and 70 s and no notice
 - GIVEN a gate whose check ran no command that a row records WHEN `config show` runs THEN it prints nothing for the gate
 
+### CLRD-B11 The pause for a killed command names the gate's limit and where the seconds came from
+
+WHEN a gate pauses with reason `command_killed` THE gate SHALL give each entry of the pause's `command_killed` (KIL-B6) `gate_limit_s`, the gate's limit that the command's row holds (CLRD-B6), and `limit_read_from`, the word `learned` when the command's `limit_s` was read from a recorded duration (CLRD-B1), which is when its `limit_read_from_s` (CLRD-B6) is a number, and the word `configured` when it was not.
+
+- GIVEN a gate limit of 100 s set by `--set code.check_timeout_s=100` and a command recorded at 90 s that runs past the seconds it is given WHEN the gate pauses THEN the entry holds `gate_limit_s` 100, `limit_s` 112.5 and `limit_read_from` `learned`
+- GIVEN that limit and a command recorded at 70 s, or with no recorded run, that runs past the seconds it is given WHEN the gate pauses THEN the entry holds `gate_limit_s` 100, a `limit_s` of at most 100 and `limit_read_from` `configured`
+- GIVEN a gate limit of 100 s and a command recorded at 90 s that waited 60 s for the machine's turn ([TRN-B5](command-turns.spec.md)) and was then killed at the seconds it was given WHEN the gate pauses THEN the entry holds `gate_limit_s` 100, `limit_read_from` `learned`, a `waited_s` of at least 60, a `limit_s` above 100 and an `elapsed_s` that holds none of the wait
+
 ## Acceptance criteria
 
 - CLRD-AC1 (CLRD-B1): A fixture command whose rows hold finished runs recorded alone at 0.9 and at 1.1 of its gate's limit finishes without being ended when it next runs alone for 1.2 times its recorded duration, and the gate decides on its exit code; a series of fixture runs that each take a tenth longer than the one before, with no file and no setting changed between them, ends none at a limit; a command recorded at 0.7 of the limit, or with no recorded run, is given the seconds that remain of the limit (CHK-B12); and the run alone that a `retry` makes of a killed fixture command is given the seconds the gate's check gives it (KIL-B9)
@@ -114,3 +122,4 @@ WHEN `run --check` or `config show` is given for a workflow THE engine SHALL pri
 - CLRD-AC7 (CLRD-B8): A fixture command given 1.125 times the gate's limit that exits 1 fails the gate of a fixture check that fails that exit, as under the gate's limit, and a fixture command that hangs pauses the gate with reason `command_killed` whatever the check returns (KIL-B4)
 - CLRD-AC8 (CLRD-B9): A fixture command recorded at 0.9 of the gate's limit is heavy under `self_check_defer_share` 0.8 and long under `command_turn_short_share` 0.25, one recorded at 0.7 is long and not heavy, and under the share 0.9 a command recorded at 0.95 of the limit is heavy and its preview leaves it to the gate, each share read against the gate's limit and not against the seconds the command is given (LTG-B8, TRN-B25, LTG-B3)
 - CLRD-AC9 (CLRD-B10): `config show` and `run --check` of a fixture workflow whose other threads hold finished runs recorded alone at 0.9 of a gate's limit print the gate, its limit in force, the longest recorded duration and a notice that names the gate before any thread of the new run exists, print no notice for a gate whose longest is 0.7 of its limit, print nothing for a gate whose check ran no recorded command, create no file under the state root and keep their exit code (RST-B31, LTG-B4)
+- CLRD-AC10 (CLRD-B11): The pause of a fixture gate whose `check_timeout_s` is set to 100 s by `--set`, with a command recorded at 90 s that runs past its seconds, holds an entry with `gate_limit_s` 100, `limit_s` 112.5 and `limit_read_from` `learned`; the entry of a command recorded at 70 s, or with no recorded run, holds `limit_read_from` `configured` and a `limit_s` of at most 100; the entry of a fixture command recorded at 90 s that waited for the machine's turn ([TRN-B5](command-turns.spec.md)) holds `learned`, a `waited_s` of its wait, a `limit_s` above 100 and an `elapsed_s` without the wait; and no entry holds the command's arguments (KIL-B6)

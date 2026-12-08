@@ -57,9 +57,10 @@ WHEN rows hold the same machine, thread id and segment number and differ in a fa
 
 ### PRR-B6 A schema version the aggregator does not know is refused
 
-WHEN a row's schema version is not one the aggregator knows, which is 1, THE aggregator SHALL refuse the build, whatever else the row holds.
+WHEN a row's schema version is not the number 1 written without a fraction or an exponent, the one version the aggregator knows, THE aggregator SHALL refuse the build, whatever else the row holds.
 
 - GIVEN a row of schema version 2 WHEN the aggregator is given it THEN it refuses and names the row and the schema version
+- GIVEN a row whose schema version is `1.0`, `true` or the text `1` WHEN the aggregator is given it THEN it refuses and names the row and the schema version, as it does for 2
 - GIVEN rows of schema version 1 WHEN the aggregator is given them THEN it reads them
 
 ### PRR-B7 A row without a fact is refused
@@ -131,7 +132,7 @@ WHEN a row's start or end time carries no offset THE aggregator SHALL read it as
 - PRR-AC1 (PRR-B1): A fixture rows file and a fixture folder whose `accumulated/runs.jsonl` holds the same lines give the aggregator the same rows, and a fixture whose rows name two machines is read whole
 - PRR-AC2 (PRR-B2, PRR-B3): A row with an extra field holding a marker value gives the same file as the row without it, and the marker is in no string of the file
 - PRR-AC3 (PRR-B4, PRR-B5): A fixture with a segment published twice counts one segment, and the same fixture with the two copies differing in their end time is refused with the line and the fact named
-- PRR-AC4 (PRR-B6): A row of schema version 2 is refused, naming the row and the schema version
+- PRR-AC4 (PRR-B6): A row of schema version 2, a row whose schema version is `1.0`, a row whose schema version is `true` and a row whose schema version is the text `1` are each refused, naming the row and the schema version, and a row of schema version 1 is read
 - PRR-AC5 (PRR-B7, PRR-B8): A row with no end time, a row with a null thread id and a row that ended with exit code 4 and gives no exit reason are each refused, naming the fact; a row that ended with exit code 0 and gives no exit reason is read; a row with a null cost is read with its cost unmeasured, and a row of no model session with null costs is read with a measured cost of 0
 - PRR-AC6 (PRR-B9): A step name of 81 characters and a step name beginning with a slash are each refused, naming the row and the step, and a version with a plus sign is read
 - PRR-AC7 (PRR-B10, PRR-B11): Two refused rows are both reported on the error stream, a row with no thread id is reported by its line, a blank line above a refused row is counted in its line, the exit code is 2, standard output holds nothing, and a file already at the output path keeps its bytes

@@ -9,7 +9,7 @@ A command that a gate's check runs can pass its time limit and be killed at it. 
 - `budgets-and-failures.spec.md`: the visit a counter belongs to (BUD-B3); counters (BUD-B8); a check FAIL marked environmental escalates at once (BUD-B11)
 - `check-contract-and-command-runs.spec.md`: command runs and their limit (CHK-B12); reuse of runs by key (CHK-B13, CHK-B20); what a check returns (CHK-B14); the check worker's limit (CHK-B16); the check preview (CHK-B17); a run at the base (CHK-B18)
 - `check-time-limit.spec.md`: the limit a run alone runs under (CLIM-B7)
-- `command-limit-from-recorded-durations.spec.md`: the seconds a run alone is given beyond that limit (CLRD-B1)
+- `command-limit-from-recorded-durations.spec.md`: the seconds a run alone is given beyond that limit (CLRD-B1); the gate's limit and the source of the seconds that an entry names (CLRD-B11)
 - `commands-left-to-the-gate.spec.md`: what the check preview prints for a command it killed at its limit (LTG-B5)
 - `gate-and-human.spec.md`: the payload of a pause (HUM-B2); decisions (HUM-B12); refused decisions (HUM-B13); the blockers of an environmental escalation (HUM-B21)
 - `run-detail-document.spec.md`: the pause block and its lines (RDD-B22, RDD-B24)
@@ -67,7 +67,7 @@ WHEN the engine writes the `check` record of a check whose result holds a comman
 
 ### KIL-B6 The pause names each killed command
 
-WHEN a gate pauses with reason `command_killed` THE gate SHALL give the pause payload and the run log's `pause` record `command_killed`, one entry for each command killed at its limit in the order the check ran them, holding `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s` (the seconds it ran), `last_finished_s`, `output_path` (its output file), `waited_s`, `overlapped` and `reported_failure` (KIL-B18, KIL-B19, KIL-B20), and no argument text of the command.
+WHEN a gate pauses with reason `command_killed` THE gate SHALL give the pause payload and the run log's `pause` record `command_killed`, one entry for each command killed at its limit in the order the check ran them, holding `prefix`, `cwd`, `at_base`, `limit_s`, `elapsed_s` (the seconds it ran), `last_finished_s`, `output_path` (its output file), `waited_s`, `overlapped`, `reported_failure`, `gate_limit_s` and `limit_read_from` (KIL-B18 to KIL-B20, CLRD-B11), and no argument text.
 
 - GIVEN a command run as `cd sub && make test -j 4` under the declared prefix `make test` and killed after 100 s of a limit of 100 s WHEN the gate pauses THEN its entry holds `prefix` `make test`, `cwd` `sub`, `at_base` false, `limit_s` 100 and an `elapsed_s` of at least 100, and no entry holds `-j 4`
 - GIVEN a check whose two commands were both killed WHEN the gate pauses THEN `command_killed` holds two entries in the order the check ran them
