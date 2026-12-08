@@ -68,7 +68,7 @@ def old_records() -> list[dict[str, Any]]:
 def test_rpc_ac6_rpc_ac7_the_live_causes_file_the_repeated_blocks_and_record_the_undecided_check(
         tmp_path: Path) -> None:
     # RPC-AC6, RPC-AC7, FFD-AC20, FFD-AC21 (AC 5)
-    found, got, host = run_records_through_the_loop(tmp_path, old_records())
+    found, got, host = run_records_through_the_loop(tmp_path, old_records(), declares=["k-c1", "k-c2"])
     assert set(found) >= {ISSUE_382, ISSUE_383, ISSUE_384}
     for cause in (ISSUE_382, ISSUE_384):  # the next judgement blocks again on a part of the items: a kind of cause
         blocks, cleared = BLOCKS[cause], CLEARED[cause]
@@ -77,8 +77,7 @@ def test_rpc_ac6_rpc_ac7_the_live_causes_file_the_repeated_blocks_and_record_the
         assert sig["repeated"] == blocks - cleared, cause  # blocks the next judgement did not clear
         assert sig["unrecorded"] == cleared, cause  # cleared with no `marks` in the records: not decided
         assert got[cause]["op"] == "filed", cause
-    # `["k-c1", "k-c2"]` was asserted as published: no declaration names them, so the finding holds no failed id (FFD-B20)
-    assert "failed" not in found[ISSUE_383]
+    assert found[ISSUE_383]["failed"] == ["k-c1", "k-c2"]  # both ids of the check stay in the one finding
     assert found[ISSUE_383]["repeat_class"] == "undecided"  # the next check passed, no record says the step changed files
     assert found[ISSUE_383]["signals"] == {"unrecorded": 1}
     assert (got[ISSUE_383]["op"], got[ISSUE_383]["reason"]) == ("recorded", "undecided")
@@ -151,7 +150,7 @@ def recorded_segment(n: int) -> list[dict[str, Any]]:
 
 def test_rpc_ac6_rpc_ac7_the_recorded_thread_files_the_block_that_came_again_and_holds_back_the_other_two(
         tmp_path: Path) -> None:  # RPC-AC6, RPC-AC7, RPC-AC4, FFD-AC20 (AC 5)
-    found, got, host = run_records_through_the_loop(tmp_path, recorded_segment(0))
+    found, got, host = run_records_through_the_loop(tmp_path, recorded_segment(0), declares=["k51", "k53"])
     # #384: the next judgement blocked again, then the item paused on its spent retry budget: two kinds of cause
     assert found[REC_384]["count"] == 2 and found[REC_384]["repeat_class"] == "avoidable"
     assert found[REC_384]["signals"] == {"paused": 1, "repeated": 1}
@@ -161,8 +160,7 @@ def test_rpc_ac6_rpc_ac7_the_recorded_thread_files_the_block_that_came_again_and
     assert found[REC_382]["signals"] == {"unrecorded": 1}
     assert (got[REC_382]["op"], got[REC_382]["reason"]) == ("recorded", "undecided")
     # #383: both failures were followed by an attempt the gate let through; one finding still holds both ids
-    # `["k51", "k53"]` was asserted as published: no declaration names them, so the finding holds no failed id (FFD-B20)
-    assert found[REC_383]["count"] == 2 and "failed" not in found[REC_383]
+    assert found[REC_383]["count"] == 2 and found[REC_383]["failed"] == ["k51", "k53"]
     assert (found[REC_383]["repeat_class"], found[REC_383]["signals"]) == ("undecided", {"unrecorded": 2})
     assert (got[REC_383]["op"], got[REC_383]["reason"]) == ("recorded", "undecided")
     assert not any(REC_382 in str(i) or REC_383 in str(i) for i in host.issues)

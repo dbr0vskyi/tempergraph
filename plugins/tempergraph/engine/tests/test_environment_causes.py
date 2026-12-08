@@ -16,7 +16,7 @@ from tempergraph.improve.filing import Candidate, Outbox, decide
 from tempergraph.improve.record import read_findings
 from tempergraph.store.layout import state_root_path
 
-from .test_answered_records import pause_env, run_s
+from .test_answered_records import pause_env
 from .test_gate_back import A_DONE, _state_file, fail, finding, fixture, plan  # noqa: F401  (the autouse state file)
 from .test_run import go, judge
 
@@ -41,11 +41,12 @@ def earlier(*machines: str, **kw: Any) -> list[dict[str, Any]]:
 
 def test_enc_ac1_a_check_marked_environmental_leaves_a_finding_of_the_workflows_side(repo: Path) -> None:
     # ENC-AC1
-    pause_env(finding("c-a", "no git"), finding("b", "no net"))  # `c-a` is a criterion the fixture workflow declares
-    run_s(repo)
+    pause_env(finding("a", "no git"), finding("b", "no net"))
+    out = go(repo, standin("claude", steps=[A_DONE], judges=[judge()]), fixture(declares=["a", "b"]))
+    assert out.exit_code is ExitCode.PAUSED, out.message  # (`run_s`, with a workflow that declares `a` and `b`)
     (f,) = [x for x in read_findings(state_root_path(repo), "demo", "T-1") if x["cause"] == "environmental"]
     assert (f["class"], f["side"], f["unit"]) == ("infra", "workflow", "s")
-    assert f["failed"] == ["c-a"]  # `["a", "b"]` was asserted as published: `b` is named by no declaration (FFD-B20)
+    assert f["failed"] == ["a", "b"]
     text = f["remedy"].lower()
     assert "check" in text and "environment" in text and "prompt" not in text and "step" not in text
 

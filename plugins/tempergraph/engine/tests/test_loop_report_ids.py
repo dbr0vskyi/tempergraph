@@ -115,6 +115,18 @@ def test_lrf_ac2_the_ticket_holds_the_units_of_a_sub_workflow_as_child_slash_uni
     assert {f"setup/{u}" for u in kid.spec.units} <= set(held) and kid.spec.units
 
 
+def test_a_finding_about_a_sub_workflow_unit_keeps_the_criteria_the_child_declares(  # FFD-AC21, FFD-B20, SWF-B9
+        tmp_path: Path) -> None:
+    from tempergraph.improve import record
+
+    register_workflow(home_dir(), tmp_path / "pkgs", "child", version="0.3.1", produces=["overview"])
+    names = child.declared_names(parent())
+    assert "c-work" in names["criteria"]  # the child's own criterion is a name its parent's ticket holds
+    declared = issue_context.declared_set(names)
+    found = [{"cause": "check_fail:work", "child": "setup", "failed": ["c-work", FAILED]}]
+    assert record.cut_to_declared(found, declared) == [{**found[0], "failed": ["c-work"]}]
+
+
 def test_lrf_ac2_a_child_that_cannot_be_read_adds_no_unit(monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC2
     monkeypatch.setattr(subworkflow, "read_child", lambda name, home=None: subworkflow.ChildUnknown(name, "gone"))
     held = child.declared_names(parent())["units"]

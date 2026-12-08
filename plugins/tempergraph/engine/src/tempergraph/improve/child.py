@@ -228,14 +228,18 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
 
 def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
     """LRF-B3: the names the run's workflow declares, for the ticket: its name, units, criterion ids (a unit's and the
-    outcome's final ones), check ids and model aliases. The loop child reads an `id` of a report against them."""
+    outcome's final ones), check ids and model aliases, with the units, criteria and checks of each sub-workflow it runs
+    (SWF-B9). The loop child reads an `id` of a report against them."""
     from tempergraph.improve.record import unit_decls
     from tempergraph.model import flow, subworkflow
 
-    criteria = [str(c["id"]) for d in unit_decls(spec).values() for c in d["criteria"]]
-    if spec.outcome is not None:
-        criteria += [str(c.id) for c in spec.outcome.final]
-    checks = [u.gate.check.qualname for u in spec.units.values() if u.gate.check is not None]
+    def own(s: WorkflowSpec) -> tuple[list[str], list[str]]:
+        found = [str(c["id"]) for d in unit_decls(s).values() for c in d["criteria"]]
+        if s.outcome is not None:
+            found += [str(c.id) for c in s.outcome.final]
+        return found, [u.gate.check.qualname for u in s.units.values() if u.gate.check is not None]
+
+    criteria, checks = own(spec)
     aliases: list[str] = []
     for m in [*spec.model_profile, *spec.model_profile.values(), *(u.step.model for u in spec.units.values() if u.step)]:
         aliases += [x for x in (m if isinstance(m, tuple | list) else (m,)) if isinstance(x, str)]
@@ -245,6 +249,9 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
         kid = subworkflow.read_child(rec.workflow) if rec is not None else None
         if isinstance(kid, subworkflow.Child):
             units += [f"{name}/{u}" for u in kid.spec.units]
+            kid_criteria, kid_checks = own(kid.spec)  # SWF-B9: a finding about the child's unit names the child's ids
+            criteria += kid_criteria
+            checks += kid_checks
     tools = [t for u in spec.units.values() if u.step for t in u.step.tools]  # LRF-B22: what the workflow grants
     return {"workflow": spec.name, "units": units, "criteria": list(dict.fromkeys(criteria)),
             "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases)),
