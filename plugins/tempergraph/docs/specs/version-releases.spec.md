@@ -2,12 +2,13 @@
 
 ## Purpose
 
-Each plugin version that CI tags on the main branch also has a release on the repository's code host, with the version's change notes as its body, so that a released version can be found and read without opening its tag. This spec owns that release: when it exists, its title, its body, its kind, the Latest mark, and what the tag job does when it cannot give a tag its release. In this spec a version tag is a tag of the remote named `<name>--v<version>` ([VTG-B1](version-tags.spec.md)), where `<name>` is the name of a plugin at the head and `<version>` is `MAJOR.MINOR.PATCH` ([VER-B22](version-metadata.spec.md)); the head, its history and the tag job are as that spec has them. An engine version tag is the version tag of the engine plugin ([VER-B19](version-metadata.spec.md)), and the highest engine version tag is the one whose version is highest when its parts are compared as numbers. A release is the code host's release of one tag, and the Latest mark is the code host's mark on the one release it shows as the repository's latest. The tag job fails a tag when it cannot give the tag its release.
+Each plugin version that CI tags on the main branch also has a release on the repository's code host, with a body made from the version's release content ([RLC](release-content.spec.md)) or, when it has none, from its change notes, so that a released version can be found and read without opening its tag. This spec owns that release: when it exists, its title, its body, its kind, the Latest mark, what the tag job does when it cannot give a tag its release, and the rewrite command, the one command that a person runs with the name of a version tag to change the body of that tag's release. In this spec a version tag is a tag of the remote named `<name>--v<version>` ([VTG-B1](version-tags.spec.md)), where `<name>` is the name of a plugin at the head and `<version>` is `MAJOR.MINOR.PATCH` ([VER-B22](version-metadata.spec.md)); the head, its history and the tag job are as that spec has them. An engine version tag is the version tag of the engine plugin ([VER-B19](version-metadata.spec.md)), and the highest engine version tag is the one whose version is highest when its parts are compared as numbers. A release is the code host's release of one tag, and the Latest mark is the code host's mark on the one release it shows as the repository's latest. The tag job fails a tag when it cannot give the tag its release.
 
 ## Depends on
 
 - `version-tags.spec.md`: the version tag (VTG-B1), the head and its history, the tag script and the tag job (VTG-B7, VTG-B25)
 - `version-metadata.spec.md`: the engine plugin (VER-B19), where change notes live (VER-B21), semantic versions (VER-B22), what makes change notes empty (VER-B29)
+- `release-content.spec.md`: the release content of a version and when it is consistent
 - Outside: the repository's code host, which holds the releases, shows at most one of them as Latest, gives that mark to a release created with it and may refuse a request
 - Outside: git, which holds the tags and the files of each commit
 
@@ -15,6 +16,7 @@ Each plugin version that CI tags on the main branch also has a release on the re
 
 - The tag, its message, the tag script and the tag job's access to the repository: `version-tags.spec.md`
 - Where change notes live and what makes them empty: `version-metadata.spec.md`
+- Where release content is written, when it is consistent and the check that holds it before a version is raised: `release-content.spec.md`
 - The publication of the engine to PyPI: `engine-pypi-publication.spec.md`
 
 ## Behaviours
@@ -41,14 +43,14 @@ WHEN the tag job creates the release of a version tag THE tag job SHALL begin it
 
 ### VRL-B4 The sections of a release's body
 
-WHEN the tag job creates the release of a version tag THE tag job SHALL follow the first line with one section for each of the kinds `added`, `behaviour`, `changed`, `tightened` and `executor` that the entries of its change notes hold, in that order, each headed by `###`, a space and the kind with a capital first letter.
+WHEN the tag job makes the body of a release from the change notes alone (VRL-B18, VRL-B19) THE tag job SHALL follow the first line with one section for each of the kinds `added`, `behaviour`, `changed`, `tightened` and `executor` that the entries of its change notes hold, in that order, each headed by `###`, a space and the kind with a capital first letter.
 
 - GIVEN notes with an entry of kind `changed` before one of kind `added` WHEN the release is created THEN the section `### Added` comes before the section `### Changed`
 - GIVEN notes with no entry of kind `executor` WHEN the release is created THEN the body has no section `### Executor`
 
 ### VRL-B5 The entries of a release's body
 
-WHEN the tag job creates the release of a version tag THE tag job SHALL list each entry of its change notes under the section of its kind as a line made of a dash, the entry's `id` in bold, its `subject`, a colon and its `note`, the entries of a kind in the order of the notes file.
+WHEN the tag job makes the body of a release from the change notes alone (VRL-B18, VRL-B19) THE tag job SHALL list each entry of its change notes under the section of its kind as a line made of a dash, the entry's `id` in bold, its `subject`, a colon and its `note`, the entries of a kind in the order of the notes file.
 
 - GIVEN an entry with the `id` `E1-1`, the `subject` `x` and the `note` `y` WHEN the release is created THEN its section holds the line `- **E1-1** x: y`
 - GIVEN two entries of one kind whose ids are not in order in the notes file WHEN the release is created THEN the section lists them in the file's order
@@ -117,13 +119,64 @@ WHEN the tag job has failed a tag THE tag job SHALL end as failed.
 - GIVEN three version tags of which one fails WHEN the job ends THEN it has ended as failed
 - GIVEN every version tag has its release WHEN the job ends THEN it has ended as passed
 
-### VRL-B15 A release body from written release content
+### VRL-B15 A release body from release content
 
-WHEN the tag job creates the release of an engine version whose tagged commit holds the written content `site/blog/releases/<version>.json` that names each note id in exactly one line, names no unknown id and has a summary THE tag job SHALL make the body of the first line of VRL-B3, the summary, the terms line when present, `## Highlights` as bullets, `## Things to do when you upgrade` as a numbered list whose items end with their ids in parentheses (the line `Nothing to do when you upgrade.` instead when there is none), `## All changes` with one `###` group per topic and one bullet per line ending with its id in parentheses, and the line `Full notes: ` and the link to the change notes file at the tag in `GITHUB_REPOSITORY`; otherwise, and for every other plugin, THE tag job SHALL make the body of VRL-B4 and VRL-B5, and for a content file that fails these rules also write one warning line to the error output naming the reason, and SHALL NOT fail the tag.
+WHEN the tag job creates the release of a version tag whose release content at the tagged commit is consistent ([RLC](release-content.spec.md)) THE tag job SHALL make the body of the first line of VRL-B3, the summary, the terms line when present, `## Highlights`, the steps to take when upgrading, `## All changes` and the line `Full notes: ` with the link to the change notes file at the tag in `GITHUB_REPOSITORY`, in that order.
 
-- GIVEN content with two upgrade items and two lines WHEN the release is created THEN the sections come in the order above, each id is once under `## All changes` and the last line is the link
-- GIVEN content with `upgrade` empty WHEN the release is created THEN the body has the line `Nothing to do when you upgrade.` and no upgrade section
-- GIVEN no content file, or a content file that names an id twice WHEN the release is created THEN the body is that of VRL-B4 and VRL-B5, and in the second case a warning line is written and the release is created
+- GIVEN the notes of an engine version with consistent release content, two steps and two lines WHEN the release is created THEN the sections come in the order above and the last line is the link
+- GIVEN an engine version whose notes hold no `release` and a consistent written content file WHEN the release is created THEN the body is made from the file in the same order
+- GIVEN the notes of a plugin other than the engine plugin with consistent release content WHEN the release is created THEN its body has the same sections in the same order
+
+### VRL-B16 The highlights and the steps of a body
+
+WHEN the tag job makes a body from release content THE tag job SHALL list each highlight as a bullet and the steps under `## Things to do when you upgrade` as a numbered list whose items end with the ids they name in parentheses, and SHALL write the line `Nothing to do when you upgrade.` in place of that section when there is no step.
+
+- GIVEN content with two steps, the second naming two ids WHEN the release is created THEN the steps are numbered 1 and 2 and the second ends with both ids in parentheses
+- GIVEN content with no step WHEN the release is created THEN the body has the line `Nothing to do when you upgrade.` and no section of steps
+
+### VRL-B17 The lines of a body
+
+WHEN the tag job makes the part `## All changes` of a body from release content THE tag job SHALL list each line as a bullet that ends with its note's id in parentheses, under a `###` heading of its topic, the topics in the order in which their lines first appear in the content, and every note once.
+
+- GIVEN content with two topics and a line for each of three notes WHEN the release is created THEN the part holds two headings and each of the three ids once
+- GIVEN notes whose entries of one topic are not next to each other WHEN the release is created THEN the entries of that topic are under one heading
+
+### VRL-B18 A release with no release content has the body of its change notes
+
+WHEN the tag job creates the release of a version tag whose notes at the tagged commit give no release content THE tag job SHALL make the body of VRL-B4 and VRL-B5 and write no warning.
+
+- GIVEN the notes of an engine version that hold entries only and no content file WHEN the release is created THEN the body is that of VRL-B4 and VRL-B5 and no warning is written
+- GIVEN a plugin other than the engine plugin whose notes hold no `release` and a file `site/blog/releases/<version>.json` of its version WHEN the release is created THEN the body is that of VRL-B4 and VRL-B5
+
+### VRL-B19 Release content that is not consistent
+
+WHEN the release content of a version tag at the tagged commit is not consistent, or is a written content file that is not valid JSON, THE tag job SHALL create the release with the body of VRL-B4 and VRL-B5 and one warning line on the error output that names the reason, and SHALL NOT fail the tag.
+
+- GIVEN content in which a note has no line WHEN the release is created THEN the release exists with the body of VRL-B4 and VRL-B5 and one warning line names the reason
+- GIVEN content whose `highlights` is not a list of texts WHEN the release is created THEN the release exists with that body and one warning line
+- GIVEN a written content file that is not valid JSON WHEN the release is created THEN the release exists with that body and one warning line
+
+### VRL-B20 A release is rewritten on a person's command
+
+WHEN a person runs the rewrite command with the name of a version tag that has a release THE command SHALL change the body of that release to the body the tag job would make for the tag, and change nothing else of that release or of any other.
+
+- GIVEN a release whose body a person wrote and a tag whose notes hold consistent release content WHEN the command is run with the tag's name THEN the body is that of VRL-B15 and the title, the kind and the Latest mark are as they were
+- GIVEN two tags that have releases WHEN the command is run with the name of one THEN the release of the other is unchanged
+- GIVEN a release the command has rewritten WHEN the command is run again with the same name THEN the release is as the first run left it
+
+### VRL-B21 The rewrite command names one release
+
+WHEN the rewrite command is run with no name, or with a name that is not that of a version tag that has a release, THE command SHALL change no release and exit with a failure that names what it was given.
+
+- GIVEN the command run with no name WHEN it ends THEN it has exited with a failure and no release differs
+- GIVEN the name of a tag that has no release WHEN the command runs THEN it exits with a failure that names the tag and creates no release
+
+### VRL-B22 No job of CI rewrites a release
+
+WHEN a job of the repository's CI runs THE job SHALL send the code host no request that edits or deletes a release.
+
+- GIVEN every workflow of the repository's CI WHEN read THEN none runs the rewrite command
+- GIVEN a release that a person wrote WHEN the repository's CI jobs have run THEN its title, body and marks are unchanged
 
 ## Acceptance criteria
 
@@ -140,6 +193,9 @@ WHEN the tag job creates the release of an engine version whose tagged commit ho
 - VRL-AC11 (VRL-B11, VRL-B12): A refusal by the stand-in for the code host fails the tag with a line that names the tag and the refusal, and the tag has no release afterwards
 - VRL-AC12 (VRL-B13): With one plugin whose raised version has no notes and two whose versions have, the two have their tags and their releases, and with the code host refusing the release of one of two tags, the other has its release
 - VRL-AC13 (VRL-B14): A run in which a tag failed ends as failed, and a run in which no tag failed ends as passed
-- VRL-AC14 (VRL-B15): The body of an engine release with consistent written content has the sections in the order of VRL-B15, each note id once under `## All changes`, the numbered upgrade list, the link, and with `upgrade` empty the line `Nothing to do when you upgrade.`
-- VRL-AC15 (VRL-B15): With no content file, or with one that is not valid JSON, has no summary or names an id twice, the body is the dense form, and the invalid file adds one warning line and does not fail the tag
-- VRL-AC16 (VRL-B15): The release of another plugin has the dense form though a content file of its version exists
+- VRL-AC14 (VRL-B15, VRL-B16, VRL-B17): The body of a release with consistent release content, whether in the notes or in a written content file, has the sections in the order of VRL-B15, each note id once under `## All changes`, the numbered steps with their ids, the link, and with no step the line `Nothing to do when you upgrade.`
+- VRL-AC15 (VRL-B18, VRL-B19): With no release content the body is that of VRL-B4 and VRL-B5 and no warning is written, and with release content that is inconsistent, or a written content file that is not valid JSON, the body is that of VRL-B4 and VRL-B5, one warning line is written and the tag does not fail
+- VRL-AC16 (VRL-B15, VRL-B18): The release of a plugin other than the engine plugin has the body of VRL-B15 when its notes hold consistent release content, and the body of VRL-B4 and VRL-B5 when they hold none though a file `site/blog/releases/<version>.json` of its version exists
+- VRL-AC17 (VRL-B20): Run with the name of a tag whose release a person wrote, the rewrite command changes that release's body to the body of VRL-B15 and leaves its title, its kind, its Latest mark and every other release as they were
+- VRL-AC18 (VRL-B21): Run with no name or with the name of a tag that has no release, the rewrite command exits with a failure that names what it was given and changes no release
+- VRL-AC19 (VRL-B22): No workflow of the repository's CI runs the rewrite command, and the stand-in for the code host records no request that edits or deletes a release during the runs of the CI jobs
