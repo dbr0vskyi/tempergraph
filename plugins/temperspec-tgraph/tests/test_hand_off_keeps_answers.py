@@ -148,7 +148,7 @@ def _failed(res: Any) -> list[str]:
     return sorted(f.place for f in _mine(res) if f.status == "fail")
 
 
-def test_records_as_a_run_writes_them_pass(tmp_path: Path) -> None:  # OWQ-AC12, OWQ-AC13
+def test_records_as_a_run_writes_them_pass(tmp_path: Path) -> None:  # AC 1, OWQ-AC12, OWQ-AC13
     for preview in (False, True):
         res = _work(tmp_path / str(preview), CLOSED_OK, DECISIONS_OK, preview=preview)
         assert [f.status for f in _mine(res)] == ["pass"], _mine(res)
@@ -162,7 +162,7 @@ def test_a_line_with_the_owners_option_or_answered_with_a_colon_passes(tmp_path:
     assert _failed(res) == []
 
 
-def test_an_assumed_line_for_an_answered_question_fails_and_names_it(tmp_path: Path) -> None:  # OWQ-AC12
+def test_an_assumed_line_for_an_answered_question_fails_and_names_it(tmp_path: Path) -> None:  # AC 1, OWQ-AC12
     for preview in (False, True):
         closed = "- U1: Assumed: three attempts. If wrong: the limit changes"
         res = _work(tmp_path / str(preview), closed, DECISIONS_OK, preview=preview)
@@ -203,7 +203,7 @@ def test_an_answer_in_words_is_held_to_assumed_and_default_taken_only(tmp_path: 
     assert _failed(bad) == ["U1"]
 
 
-def test_a_question_with_no_answer_may_be_assumed_or_default_taken(tmp_path: Path) -> None:  # OWQ-AC13
+def test_a_question_with_no_answer_may_be_assumed_or_default_taken(tmp_path: Path) -> None:  # AC 1, OWQ-AC13
     # g4 took its default at the deadline; U1 and G2 are not in the file (left out of a pause of 20 questions)
     answers = {"answers": {"g1": "b", "g3": "a", "g4": "a"}, "defaulted": ["g4"]}
     decisions = "- G1: answered b\n- G2: default taken a\n- G3: answered a\n- G4: default taken a"
