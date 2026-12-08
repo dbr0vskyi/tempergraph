@@ -1,5 +1,7 @@
 # Order of the next runs
 
+- 2026-12-09, new requests, all ready, written for the night (no run started): `e5` (`tasks/e5-labels-and-cases-refuse-what-an-agent-cannot-decide.md`, #520 and #500, ENGINE, cost class: standard; shares no file with `q1` to `q6`, `o1b`, `o2`; not beside a run that edits `cli/improve.py`, `improve/calibration.py`, `evals/intake.py`); `f11` (`tasks/f11-small-follow-ups-of-the-aggregate-and-the-limit.md`, #487 and #502, ENGINE, cost class: light; shares `run/checks.py` with `q2`); `b253` (`tasks/b253-stop-now-reaches-the-open-session.md`, #253, P1 bug, ENGINE, cost class: standard; shares `run/nodes.py` with `q3` and `run/checks.py`/`run/check_worker.py` with `q2`; shares nothing with `q1`, `q4` to `q6`, `o1b`, `o2`). #165 and #308 stay open without a request: #165 is five separate points, #308 needs a design decision.
+
 ## State and order on 2026-12-04 and 2026-12-05 (holds over the sections below)
 
 - 2026-12-07: slot 1 starts with `t1` (`tasks/t1-diagram-renewal-tests-pass-on-every-shard.md`, #503, ENGINE, cost class: light) and then `g5` (`tasks/g5-the-turn-goes-to-the-longest-waiter.md`, #440, ENGINE, cost class: standard), ahead of the other slot 1 requests; `l1b` stays live.
