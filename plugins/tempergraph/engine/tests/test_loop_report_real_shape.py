@@ -43,7 +43,7 @@ def _real_records(verdicts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{"kind": "run_started", "segment": 0}, *_unit_records("draft"), *verdicts]
 
 
-def test_lrf_ac6_the_verdicts_of_gate_records_show_in_log_order_from_a_real_shaped_log(tmp_path: Path) -> None:  # LRF-AC6
+def test_lrf_ac6_the_verdicts_of_gate_records_show_in_log_order_from_a_real_shaped_log(tmp_path: Path) -> None:  # LRF-AC6, AC 5
     gates = [_gate("draft", "RETRY"), _gate("draft", "BACK", target="plan.step"), _gate("draft", "PROCEED")]
     f = _finding_for("judge_blocked:c1", failed=[])
     got = _file_twice(tmp_path, _candidate(f, records=_real_records(gates)), [])

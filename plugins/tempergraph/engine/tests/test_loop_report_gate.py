@@ -74,7 +74,7 @@ def _refused(results: list[dict[str, Any]], op: str, field: str, section: str, v
 @pytest.mark.parametrize("value", CREDENTIALS)
 @pytest.mark.parametrize("kind", list(SLOTS))
 def test_lrg_ac1_a_credential_shape_in_a_field_of_each_type_is_in_no_report(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, value: str, dry_run: bool) -> None:  # LRG-AC1
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, value: str, dry_run: bool) -> None:  # LRG-AC1, AC 4
     section, field = SLOTS[kind]
     inject(monkeypatch, "body", section, field, value, names=(value,))
     host = MemoryCodeHost(clock=lambda: NOW)
