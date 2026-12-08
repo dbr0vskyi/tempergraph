@@ -54,20 +54,57 @@ specs: [plugins/tempergraph/docs/specs/stop-document.spec.md, plugins/tempergrap
 Goal: a stopped thread names the unit its checkpoint recorded, and `why` on an unreadable checkpoint prints one `unreadable` line and exits 0 with no traceback (AC 4); each case has a test, the unit case on a thread a real run stopped while a parallel unit wrote a later record.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 1.1 | test | R9, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | STD-AC4 | New file. Builds, in the file, a workflow with a parallel block whose second unit writes a record after the unit that ends the thread; a real run through the stand-in executors stops the thread (retry budget spent); `build` names the unit the checkpoint's stop recorded, not the unit of the last record, and `fit` leaves the model with that unit |
+| 1.2 | test | R10, R13 | `plugins/tempergraph/engine/tests/test_why_verb.py` | STD-AC18 | A paused thread whose checkpoint file is made unreadable (the checkpoint read patched to raise, as the file's other tests patch `stop_document` names): `why` exits 0, prints one line holding `unreadable` and the error class name, no traceback; `--json` holds `schema_version`, `thread_id`, `workflow`, `state` `unreadable` and `error` only; an unknown thread still exits 2; no existing test of the file pins a changed signature |
+| 1.3 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_unit_item`: for a `stopped` thread the unit is `run.stopped.unit` of the snapshot, else the last of `run.path.units` (as `resume` falls back), else none; the item stays none; the fold's last unit is no longer used for a stopped thread |
+| 1.4 | code | R10, R11 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `build` catches the error of the status-row and snapshot reads and returns `thread_id`, `workflow`, state `unreadable` and `error` (the class name only); `_lines` prints one line for it; `fit` returns an `unreadable` model as it is, like a running one; `to_json` keeps `schema_version` first |
+| 1.5 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/cli/main.py` | | `cmd_why`: an `unreadable` model is written in both forms and the verb exits 0; a `none` state still raises the usage error (exit 2); an error raised after both reads succeeded is not caught (exit 1) |
+
 ### Phase 2: Lists with no noise and no dead end
 
 Goal: `N/A` criteria leave `unmet` and are counted in `not_applicable`; a gate with no step gives its full-output command; a child's pause gives the child's output command or `not recorded` (AC 3), proved on real runs for the gate with no step and for the pause inside a child.
 Weight: medium
 
-### Phase 3: The run facts and the attempt history
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 2.1 | test | R6, R11, R13 | `plugins/tempergraph/engine/tests/test_stop_document.py` | STD-AC7 | A judgement with an `N/A` criterion: `unmet` omits it and `judge.not_applicable` counts it, in both forms and the text line; update the two tests that compare `attempt.judge` as a whole dict (the ones giving `{"met": 1, "total": 3, ...}` and `{"met": 1, "total": 1, "unmet": []}`) to hold `not_applicable` 0 |
+| 2.2 | test | R7, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | STD-AC15 | A real run pauses at a gate with no step whose check ran a command: the document's `check.output` is `tempergraph logs <thread> --kind check --session <unit>.1`, running that command through the `logs` verb prints the check folder's output, and a gate whose check ran no command keeps `output` null |
+| 2.3 | test | R8, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | STD-AC19 | A real run pauses inside a sub-workflow's child (child workflow built in the file): `output` is the command that prints the child's check output and its output equals the child folder's; when another check record of another scope names the same unit, `output` is null, the text says `output: not recorded`, and no other check's output is named |
+| 2.4 | code | R6 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_attempt`: `judge.unmet` lists the criteria whose status is neither `MET` nor `N/A`; `judge.not_applicable` counts those graded `N/A`; `_lines` prints the count on the judged line |
+| 2.5 | code | R7 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_gate_check`: when the check folder `checks/<unit>/1` holds output, `output` is `tempergraph logs <thread> --kind check --session <unit>.1` (the folder test the newest-attempt path uses), else null; it takes the thread id and the state root |
+| 2.6 | code | R8 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_attempt` for a child's unit: `output` is the logs command of the child's folder under the parent thread, and null when a check record of another scope (the parent's own, or another child's) names the same unit; the text line `output: not recorded` appears for a child's check with a null `output` |
+: The run facts and the attempt history
 
 Goal: the model holds `budgets`, `units`, `cost.sessions`, `run`, `events`, `events_command`, `last_pause`, `attempt.gate`, `attempt.repeat_cause` and `attempt.earlier`, in both forms, with each fact not recorded shown as such (AC 1, AC 2), proved on threads a real run stopped, among them one stopped on its fourth attempt and one stopped after a resume and after a pause answered with `retry`.
 Weight: heavy (many-tests)
+
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 3.1 | test | R1, R2, R3, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | SDR-AC1 | A real run stopped on its fourth attempt (retry budget): `budgets` names each counter once with limit and cause, `units` lists the four costliest largest first with the left-out count, `cost.sessions` is the status row's session count, in both forms |
+| 3.2 | test | R2, R3, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | SDR-AC3 | A real run stopped after a resume: `run` holds the engine version, the newest segment and the sequence number of the newest record; `events` holds the last six records newest first, scrubbed and clipped; `events_command` is the exact `events --since` command and printing it shows the oldest listed record first (SDR-AC4) |
+| 3.3 | test | R4, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | SDH-AC1 | A real run stopped on its fourth attempt: `attempt.gate` holds the verdict with its route target, `attempt.repeat_cause` the cause, `attempt.earlier` the two earlier attempts of the visit one line each, older ones counted; a gate with no attempt gives null, null, empty and the text `no gate verdict recorded` (SDH-AC2) |
+| 3.4 | test | R5, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | SDR-AC5 | A real run paused, answered with `retry` and stopped again: `last_pause` holds the unit, item, kind and reason of the answered pause; a thread with no answered pause reads `last answered pause: none recorded`; a thread with no counter, log or pause reads each fact as not recorded (SDR-AC2) |
+| 3.5 | test | R1, R4, R11, R13 | `plugins/tempergraph/engine/tests/test_stop_document.py` | STD-AC8 | Assemble-level tests with hand-built records for each new key and for each fact missing; update the three tests that compare a whole dict the change widens: `cost` (adds `sessions`, null when the row lacks it), the whole `attempt` of a gate with no attempt (adds `gate`, `repeat_cause`, `earlier`) and the cost-none case; `check_same_facts` still holds for each |
+| 3.6 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `assemble` adds `budgets` (each counter once as `<unit>.retries` and `<unit>.loops.<target>`, limit and cause from the `budget` record, other recorded counters under `<unit>.<counter>`) and `cost.sessions` from `cost.counters.sessions` of the row |
+| 3.7 | code | R1 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `assemble` adds `units`: the four costliest units largest first from the folded log, and the count left out |
+| 3.8 | code | R2, R3 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `assemble` adds `run` (engine version, newest segment, newest sequence number), `events` (last six records of the detail document's kinds, newest first, scrubbed, clipped) and `events_command` (`tempergraph events <thread> --since <seq>` that prints the oldest of them first) |
+| 3.9 | code | R4 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_attempt` adds `gate`, `repeat_cause` and `earlier` (the two entries before the newest in the visit, a contest's own slot, a skipped one left out, with the older count); a gate with no attempt gives null, null and an empty list |
+| 3.10 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `assemble` adds `last_pause` for a thread that is not paused: the newest `pause` record before a `human` record, paired by `unit` and `child`, a child's unit as `<child>/<unit>`, a map's item from the pause; none when none |
+| 3.11 | code | R11 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_lines` prints each new fact with the words `not recorded`, `none recorded`, `no gate verdict recorded` and `last answered pause: none recorded`, so the text and JSON hold the same facts |
 
 ### Phase 4: The bound, the two forms and the read-only contract
 
 Goal: `fit` counts and leaves out the four new lists in the order STD-B21 gives, the text form of every stop kind stays within 4,000 characters in the worst case of STD-AC12, the two forms hold the same facts, and the read-only and no-process checks run over threads whose documents hold the new facts (AC 5).
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 4.1 | test | R11, R12 | `plugins/tempergraph/engine/tests/test_stop_document.py` | STD-AC12 | The worst case of every stop kind (300 failed criteria, full budgets, units, events, earlier attempts, last pause) stays at most 4,000 characters; the left-out counts of `budgets`, `earlier`, `units` and `events` are in both forms and in the order of STD-B21 (STD-AC13); `schema_version` stays 1 and the two forms hold the same facts (STD-AC9) |
+| 4.2 | test | R13 | `plugins/tempergraph/engine/tests/test_why_verb.py` | STD-AC2 | `why` in both forms on real threads whose documents hold the new facts (stopped after retries, paused after an answer): no file of the state root or the home changes, no executor call, no process started |
+| 4.3 | test | R13 | `plugins/tempergraph/engine/tests/test_read_only_contract.py` | OVR-AC5 | The read-only verb run of the test adds `why` for the finished and the paused thread to its verbs and keeps its checks (no session, no loop child, no tree change) |
+| 4.4 | code | R12 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `LISTS`, `_holder` and `_item` gain `budgets`, `earlier`, `units` and `events`, in that order after the six old ones; `fit` leaves each out from its end and counts it in `left_out`; `_lines` prints the new counts on the last line |
 
 ## 3. Verification
 
@@ -75,6 +112,14 @@ Weight: medium
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_stop_document.py tests/test_why_verb.py tests/test_why_run_facts.py tests/test_spec_budget.py tests/test_contract_tables.py tests/test_read_only_contract.py` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_stop_document.py tests/test_why_verb.py tests/test_why_run_facts.py tests/test_spec_budget.py tests/test_contract_tables.py tests/test_read_only_contract.py` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_stop_document.py tests/test_why_verb.py tests/test_why_run_facts.py tests/test_spec_budget.py tests/test_contract_tables.py tests/test_read_only_contract.py` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_why_verb.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_stop_document.py tests/test_why_verb.py tests/test_why_run_facts.py tests/test_spec_budget.py tests/test_contract_tables.py tests/test_read_only_contract.py` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_stop_document.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_stop_document.py tests/test_why_verb.py tests/test_why_run_facts.py tests/test_spec_budget.py tests/test_contract_tables.py tests/test_read_only_contract.py` |
 
 ## 4. Docs to update
 
