@@ -69,6 +69,34 @@
         "TRQ-AC6"
       ],
       "note": "When the machine's turn is free and several runs wait for it, it goes to the run whose wait began first, not to the one whose poll came first. `status`, `wait` and `why` show the waiting command's place, the number of runs ahead, the holder of the turn and the holder's prefix, and the run writes a `moved` record when the place changes. `run.command_turn_wait_s` now counts the seconds in which the turn passed to no other run, from the ask or from the last time it passed, so a run that moves up the queue is not paused `machine_busy` while a hung holder still ends every wait. A run that stops waiting, whose check worker ended, that was stopped or whose runner was killed leaves the queue within 5 seconds."
+    },
+    {
+      "id": "E0.12.0-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "Labels an agent prepares wait for you: `evals sheet` lists them and `evals confirm` makes them yours, only by you.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs `evals sheet` and `evals confirm`, a `proposals` list in a case file and new label fields; `evals label` run by an agent now records a proposal instead of a label; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "LPC-AC1",
+        "LPC-AC2",
+        "LPC-AC3",
+        "LPC-AC4",
+        "LPC-AC5",
+        "LPC-AC6",
+        "LPC-AC7",
+        "LPC-AC8",
+        "LPC-AC9",
+        "LPC-AC10",
+        "LPC-AC11",
+        "LPC-AC12"
+      ],
+      "note": "An agent that runs `evals label` now records a proposed label, kept apart from the gold labels, and the case stays a candidate. `tempergraph evals sheet <workflow> <gate>` prints the waiting proposals under one digest; `tempergraph evals confirm <workflow> <gate> --digest <digest>` writes them as your labels in bulk, with `--case` and `--except` to pick. It is yours to run in your own terminal. An agent may run it with `--relayed` only when your own message names `evals confirm`; a message about anything else is refused with exit 2 and nothing is written. Each confirmed label records who prepared it and by which relay level it was confirmed, and `evals score` and `evals bar` show how many labels were read and how many were confirmed in bulk."
     }
   ]
 }
