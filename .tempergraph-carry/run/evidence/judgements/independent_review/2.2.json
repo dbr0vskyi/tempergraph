@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: One finding is marked blocking. Finding 1, `plugins/tempergraph/engine/src/tempergraph/improve/pause_facts.py:73`, blocking: `pause_reason` no longer strips the pause record's `reason` to the safe alphabet (the `re.sub` is gone), and `child._segment_section` (`child.py:419-421`) still writes its result raw into the friction judge's prompt header (\"reason <why>\"). A pause `reason` with spac…",
+      "fix": "Restore the safe-alphabet strip of the pause `reason` in pause_facts.py:73, or apply the closed list on the prompt path in child.py:419-421.",
+      "status": "UNMET",
+      "place": ".tempergraph/review/findings.md:3",
+      "marks": {
+        "defect_in": "code_report"
+      },
+      "clipped": true
+    }
+  ]
+}

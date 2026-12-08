@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p4",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: 4.1: test_loop_report_types.py:61 'def test_lrf_ac1_the_machine_is_two_fields_each_of_its_declared_type'. 4.2: report_fields.py:103 '\"os\": \"enum\", \"os_release\": \"version\"' and :106 '\"fact_pause\": \"enum\", \"fact_unit\": \"id\"' and :109 '\"attempt_unit\": \"id\", \"attempt_count\": \"number\"'; :96 and :122 type the cause keys as digest. 4.3: issue_context.py:403 'system = typed(\"enum\", platform.syst…",
+      "fix": "Make run_facts keep facts as a mapping of fact key to word. Update test_loop_issue_context.py line 170 to match, or amend row 4.3 in the plan.",
+      "status": "PARTIAL",
+      "place": "issue_context.py:449",
+      "marks": {
+        "defect_in": "phases"
+      },
+      "clipped": true
+    }
+  ]
+}

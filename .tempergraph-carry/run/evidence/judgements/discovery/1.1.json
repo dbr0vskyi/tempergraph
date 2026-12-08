@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: loop-report-fields.spec.md:121 LRF-B12 scenario uses the fixture value `item-4`, which the hand-off places in test_loop_report_fields.py. LRF-B21 (line 183) restates what LRF-B3 and FFD-B20 say about record-only items, failed ids and blockers. LRF-B3 (line 50) admits 'a session that the engine named' while LRF-B21 refuses a session whose name holds an item.",
+      "fix": "Replace `item-4` with an illustrative word. Make LRF-B3 and LRF-B21 not overlap, and state which session names are admitted.",
+      "status": "PARTIAL",
+      "place": "loop-report-fields.spec.md LRF-B3, LRF-B12, LRF-B21",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}

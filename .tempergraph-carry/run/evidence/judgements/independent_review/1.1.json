@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Blocking findings, in document order: (1) `plugins/tempergraph/engine/src/tempergraph/improve/record.py:287` blocking: `cut_to_declared` cuts each finding's `failed` against `child.declared_names(spec)` of the parent spec. That set holds the parent's own criteria and the child's units (`<child>/<unit>`), but not the criteria or checks of a sub-workflow child. A `check_fail` finding about a…",
+      "fix": "Return to the code step: fix cut_to_declared for sub-workflow children's criteria (record.py:287), and restore the weakened test assertions.",
+      "status": "UNMET",
+      "place": ".tempergraph/review/findings.md:3-4",
+      "marks": {
+        "defect_in": "code_report"
+      },
+      "clipped": true
+    }
+  ]
+}
