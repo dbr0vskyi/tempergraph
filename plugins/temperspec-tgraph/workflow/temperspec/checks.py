@@ -1402,7 +1402,17 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
 
 
 ASSUMED_LINE = re.compile(r"\bAssumed\s*:|\bdefault\s+taken\b", re.I)
-ANSWERED_OPTION = re.compile(r"\banswered\s+[`'\"(]?([A-Za-z0-9]+)\b", re.I)
+ANSWERED_OPTION = re.compile(r"\banswered\s+[`'\"(]?([A-Za-z0-9]+)\b(?=\s*(?:$|[`'\").,;:(—–-]))", re.I)
+LINE_LEAD = re.compile(r":|\bdefault\s+taken\b|\banswered\b", re.I)
+
+
+def _line_is_about(line: str, name: str) -> bool:
+    """Whether the line is about the question `name`: the question ids stand in its lead, the words before its first
+    colon or its `default taken` or `answered`; a line with no id there is about every id it holds. A line that
+    leads with one question and only mentions another (`G3: default taken a, as G2 settles`) is about the first."""
+    pattern = rf"(?<![\w-]){re.escape(name)}(?![\w-])"
+    lead = LINE_LEAD.split(line, maxsplit=1)[0]
+    return bool(re.search(pattern, lead if re.search(r"(?<![\w-])[A-Za-z]\d+(?![\w-])", lead) else line, re.I))
 
 
 def _answered(ctx: Any, text: str, path: str) -> list[CheckFinding]:
@@ -1425,7 +1435,7 @@ def _answered(ctx: Any, text: str, path: str) -> list[CheckFinding]:
     found: list[CheckFinding] = []
     for name, value in answers.items():
         qid = name.upper()
-        mine = [ln for ln in lines if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", ln, re.I)]
+        mine = [ln for ln in lines if _line_is_about(ln, name)]
         entry = entries.get(name.lower())
         labels = {lab.lower() for lab, _ in entry.options if lab} if entry else set()
         chosen = str(value).strip().lower()

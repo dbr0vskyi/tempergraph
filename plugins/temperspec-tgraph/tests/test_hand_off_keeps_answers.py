@@ -111,7 +111,13 @@ The tool crashes.
 """
 
 # The owner answered g1 `b`, g2 `b`, g3 `a` and u1 in words; g4 took its default at the deadline; g5 was never asked.
-ANSWERS = {"answers": {"g1": "b", "g2": "b", "g3": "a", "g4": "a", "u1": "three attempts"}, "defaulted": ["g4"]}
+def _file(answers: dict[str, Any], defaulted: list[str]) -> dict[str, Any]:
+    """The answers file as the engine writes it (`asking.store`): schema version, unit, completeness, the answers and,
+    after a deadline, the names that took their default."""
+    return {"schema_version": 1, "unit": "discovery", "complete": True, "answers": answers, "defaulted": defaulted}
+
+
+ANSWERS = _file({"g1": "b", "g2": "b", "g3": "a", "g4": "a", "u1": "three attempts"}, ["g4"])
 CLOSED_OK = "- U1: Owner: three attempts"
 DECISIONS_OK = ("- G1: answered b (standard output)\n- G2: answered b\n- G3: answered a\n"
                 "- G4: default taken a")
@@ -205,10 +211,33 @@ def test_an_answer_in_words_is_held_to_assumed_and_default_taken_only(tmp_path: 
 
 def test_a_question_with_no_answer_may_be_assumed_or_default_taken(tmp_path: Path) -> None:  # AC 1, OWQ-AC13
     # g4 took its default at the deadline; U1 and G2 are not in the file (left out of a pause of 20 questions)
-    answers = {"answers": {"g1": "b", "g3": "a", "g4": "a"}, "defaulted": ["g4"]}
+    answers = _file({"g1": "b", "g3": "a", "g4": "a"}, ["g4"])
     decisions = "- G1: answered b\n- G2: default taken a\n- G3: answered a\n- G4: default taken a"
     closed = "- U1: Assumed: three attempts. If wrong: the limit is one constant to change"
     res = _work(tmp_path, closed, decisions, answers=answers)
+    assert _failed(res) == []
+
+
+def test_a_line_for_an_unanswered_question_that_names_an_answered_one_passes(tmp_path: Path) -> None:
+    # AC 1, OWQ-AC13: the line is about the question it leads with; G2 is answered but G3 is not
+    answers = _file({"g1": "b", "g2": "b", "g4": "a", "u1": "three attempts"}, ["g4"])
+    decisions = ("- G1: answered b\n- G2: answered b\n- G3: default taken a, as G2 settles\n"
+                 "- G4: default taken a, same as G2")
+    res = _work(tmp_path, CLOSED_OK, decisions, answers=answers)
+    assert _failed(res) == []
+
+
+def test_a_line_for_an_answered_question_that_names_another_fails_for_the_first_only(tmp_path: Path) -> None:
+    # AC 1, OWQ-AC12: G3 is answered, so its line fails and names G3, not the G2 it mentions
+    decisions = DECISIONS_OK.replace("- G3: answered a", "- G3: default taken a, as G2 settles")
+    res = _work(tmp_path, CLOSED_OK, decisions)
+    assert _failed(res) == ["G3"]
+
+
+def test_prose_after_answered_is_not_read_as_an_option(tmp_path: Path) -> None:  # OWQ-AC12
+    decisions = DECISIONS_OK.replace("- G3: answered a", "- G3: answered a follow-up question with the owner")
+    decisions = decisions.replace("- G1: answered b (standard output)", "- G1: answered a follow-up question")
+    res = _work(tmp_path, CLOSED_OK, decisions)
     assert _failed(res) == []
 
 
