@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from tempergraph.api import Routing, Workflow
 from tempergraph.constants import SCHEMA, ExitCode
 from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.executors.standins import standin
@@ -21,9 +22,10 @@ from tempergraph.observe import stop_document
 from tempergraph.observe.stop_document import assemble, build
 from tempergraph.store.layout import run_dir, state_root_path
 
-from .fixtures.workflows import two_step
+from .fixtures.workflows import named, two_step
 from .test_detail import CANARY
 from .test_detail_pause_block import FINDINGS, RESUME, interrupt, payload
+from .test_parallel import step
 from .test_run import DRAFT, REVIEW, go, judge, verdict_block
 from .test_stop_at_pause import paused_on_retries, stop
 from .test_stop_resume import stopped_run
@@ -410,8 +412,9 @@ def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_
             rec("check", 5, unit="review", result="FAIL", environmental=True, failed=["c1", "c2"], evidence="c1: no"),
             rec("pause", 6, unit="review", pause_kind="escalation", reason="environmental"), exited(3, "escalation")]
     doc = made(status_row(gate()), recs=recs)
-    assert doc["attempt"] == {"number": None, "judge": None, "check": {
-        "result": "FAIL", "environmental": True, "failed": ["c1", "c2"], "evidence": "c1: no", "output": None}}
+    assert doc["attempt"] == {"number": None, "judge": None, "gate": None, "repeat_cause": None, "earlier": [],
+                              "check": {"result": "FAIL", "environmental": True, "failed": ["c1", "c2"],
+                                        "evidence": "c1: no", "output": None}}
     assert "failed criteria:\n  c1\n  c2" in stop_document.to_text(doc)
     bare = [started(), rec("unit_entered", 2, unit="review", visit=1), exited(3, "escalation")]
     assert made(status_row(gate()), recs=bare)["attempt"] is None
@@ -421,9 +424,10 @@ def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_
 
 
 def test_std_ac8_cost_holds_the_reported_and_estimated_figures_and_the_incomplete_flag_of_the_row() -> None:  # STD-AC8
-    row = status_row(state="stopped", cost={"reported": 0.42, "estimated": 0.5, "incomplete": True})
+    row = status_row(state="stopped", cost={"reported": 0.42, "estimated": 0.5, "incomplete": True,
+                                            "counters": {"sessions": 5}})
     doc = made(row, None, [started(), exited(4, "person")])
-    assert doc["cost"] == {"reported": 0.42, "estimated": 0.5, "incomplete": True}
+    assert doc["cost"] == {"reported": 0.42, "estimated": 0.5, "incomplete": True, "sessions": 5}
 
 
 def test_std_ac8_a_row_with_no_cost_figure_and_no_exit_record_shows_none_and_never_zero() -> None:  # STD-AC8
@@ -432,7 +436,7 @@ def test_std_ac8_a_row_with_no_cost_figure_and_no_exit_record_shows_none_and_nev
     assert doc["cost"]["reported"] is None and doc["cost"]["estimated"] is None
     assert doc["exit_code"] is None and doc["exit_reason"] is None
     bare = made(status_row(state="stopped"), None, [started()])
-    assert bare["cost"] == {"reported": None, "estimated": None, "incomplete": None}
+    assert bare["cost"] == {"reported": None, "estimated": None, "incomplete": None, "sessions": None}
 
 
 def test_std_ac8_a_real_run_gives_the_cost_of_its_status_row(repo: Path) -> None:  # STD-AC8
@@ -688,3 +692,199 @@ def test_std_ac9_a_fact_that_is_not_recorded_reads_not_recorded_and_an_attempt_w
                            session_kind="step")]
     text = stop_document.to_text(stop_document.fit(made(status_row(state="stopped"), stopped_snap(), recs)))
     assert "not recorded" in text and "no check recorded" in text and "nothing was judged" in text
+
+
+# -- the run facts and the attempt history, from hand-built records (AC 1, AC 2) -----------------------------------
+
+
+def counters_snap(**counters: Any) -> Snapshot:
+    return Snapshot(exists=True, values={"counters": counters, "run": {"stopped": {"unit": "review"}}})
+
+
+def budget_rec(seq: int, unit: str, counter: str, used: int, limit: int, cause: str) -> dict[str, Any]:
+    return rec("budget", seq, unit=unit, counter=counter, used=used, limit=limit, cause=cause)
+
+
+def stopped(snap: Snapshot | None = None, recs: list[dict[str, Any]] | None = None, **row: Any) -> dict[str, Any]:
+    return made(status_row(state="stopped", **row), snap or stopped_snap(), [started(), *(recs or []), exited(5, "x")])
+
+
+def test_std_ac8_budgets_name_each_counter_once_with_used_limit_and_cause_in_the_order_of_the_units() -> None:  # SDR-AC1
+    snap = counters_snap(review={"retries": 2, "loops": {"draft": 1}}, draft={"retries": 1})
+    recs = [budget_rec(5, "review", "retries", 2, 2, "retry_budget"), budget_rec(6, "review", "loops:draft", 1, 1, "loop_budget"),
+            budget_rec(7, "review", "command_killed", 1, 3, "command_killed")]
+    doc = stopped(snap, recs)
+    assert doc["budgets"] == [
+        {"name": "draft.retries", "used": 1, "limit": 2, "cause": None},  # no `budget` record: the cause is not recorded
+        {"name": "review.retries", "used": 2, "limit": 2, "cause": "retry_budget"},
+        {"name": "review.loops.draft", "used": 1, "limit": 1, "cause": "loop_budget"},
+        {"name": "review.command_killed", "used": 1, "limit": 3, "cause": "command_killed"}]
+    text = stop_document.to_text(doc)
+    assert "review.retries: used 2 of 2, cause retry_budget" in text and "draft.retries: used 1 of 2, cause not recorded" in text
+    check_same_facts(doc)
+
+
+def test_std_ac8_a_counter_at_zero_and_a_thread_with_no_counter_give_no_budget() -> None:  # SDR-AC1
+    assert stopped(counters_snap(draft={"retries": 0}))["budgets"] == []
+    bare = stopped()
+    assert bare["budgets"] == [] and "budgets: none charged" in stop_document.to_text(bare)
+
+
+def six_units() -> Any:
+    names = [f"u{i}" for i in range(1, 7)]
+    return named(Workflow(order=names, units={n: step(f"Do {n} for {{request}}") for n in names},
+                          issue_repository="acme/x", routing=Routing(description="Six steps in a row")))
+
+
+def session_recs(unit: str, n: int, cost: float | None) -> list[dict[str, Any]]:
+    key = f"{unit}.{n}.step"
+    return [rec("attempt_start", 100 + n, unit=unit, attempt=n, session_key=key, session_kind="step"),
+            rec("agent_run", 200 + n, unit=unit, attempt=n, session_key=key,
+                usage={"reported_cost_usd": cost} if cost is not None else None)]
+
+
+def test_std_ac8_units_hold_the_four_costliest_largest_first_equal_figures_in_declared_order() -> None:  # SDR-AC2
+    figures = {"u1": 0.5, "u2": 0.1, "u3": 0.9, "u4": 0.1, "u5": 0.3}  # u6 ran no session
+    recs = [r for i, (u, c) in enumerate(figures.items(), 1) for r in session_recs(u, i, c)]
+    doc = made(status_row(state="stopped"), stopped_snap("u5"), [started(), *recs, exited(5, "x")], spec=six_units())
+    assert doc["units"] == [{"name": "u3", "figure": 0.9, "completeness": "complete"},
+                            {"name": "u1", "figure": 0.5, "completeness": "complete"},
+                            {"name": "u5", "figure": 0.3, "completeness": "complete"},
+                            {"name": "u2", "figure": 0.1, "completeness": "complete"}]
+    assert doc["left_out"] == {"units": 1}
+    text = stop_document.to_text(doc)
+    assert "u3: 0.9 (complete)" in text and "u6" not in text and "units 1" in text.splitlines()[-1]
+    check_same_facts(doc)
+
+
+def test_std_ac8_an_unread_run_log_gives_units_run_events_and_the_command_as_not_recorded() -> None:  # SDR-AC2, SDR-AC3
+    snap = counters_snap(draft={"retries": 1})
+    doc = assemble(Path("/nonexistent-state-root"), two_step(), "demo/T-1", status_row(state="stopped", engine="1.2.3"),
+                   snap, None, NOW)  # type: ignore[arg-type]
+    assert doc["units"] is None and doc["events"] is None and doc["events_command"] is None
+    assert doc["run"] == {"engine": "1.2.3", "segment": None, "last_seq": None}
+    assert doc["budgets"][0]["name"] == "draft.retries" and doc["last_pause"] is None
+    text = stop_document.to_text(doc)
+    assert "units by cost: not recorded" in text and "last records: not recorded" in text
+    check_same_facts(doc)
+
+
+def test_std_ac8_the_session_count_is_the_status_rows_and_not_recorded_when_the_row_has_none() -> None:  # SDR-AC2
+    assert stopped(cost={"counters": {"sessions": 5}})["cost"]["sessions"] == 5
+    doc = stopped(cost={"reported": 1.0})
+    assert doc["cost"]["sessions"] is None and "sessions not recorded" in stop_document.to_text(doc)
+
+
+def test_std_ac8_run_holds_the_engine_of_the_row_the_newest_segment_and_the_newest_sequence_number() -> None:  # SDR-AC3
+    recs = [rec("run_started", 1, segment=0), rec("run_started", 40, segment=2), exited(5, "x", seq=77)]
+    doc = made(status_row(state="stopped", engine="9.8.7"), stopped_snap(), recs)
+    assert doc["run"] == {"engine": "9.8.7", "segment": 2, "last_seq": 77}
+    assert "run: engine 9.8.7, segment 2, last seq 77" in stop_document.to_text(doc)
+    bare = made(status_row(state="stopped"), stopped_snap(), [])
+    assert bare["run"] == {"engine": None, "segment": None, "last_seq": None}
+    assert "run: engine not recorded, segment not recorded, last seq not recorded" in stop_document.to_text(bare)
+
+
+def test_std_ac8_events_hold_the_last_six_narrated_records_newest_first_clipped_with_the_command_that_reads_on() -> None:  # SDR-AC4
+    recs = [rec("unit_entered", 10 + i, unit="review", visit=i, entered_from="resume") for i in range(30)]
+    recs.insert(5, rec("agent_run", 50, unit="review"))  # not a record of the detail document's last records
+    recs.append(rec("stop_requested", 200, mode=f"{CANARY} " + "m" * 300))
+    doc = made(status_row(state="stopped"), stopped_snap(), recs)
+    assert len(doc["events"]) == 6 and doc["events"][1].startswith("39 ") and doc["events"][5].startswith("35 ")
+    assert doc["events"][0].startswith("200 ") and len(doc["events"][0]) == 200 and doc["events"][0].endswith("…")
+    assert "CANARY" not in doc["events"][0]
+    assert doc["events_command"] == "tempergraph events demo/T-1 --since 34"
+    text = stop_document.to_text(doc)
+    assert "read on with: tempergraph events demo/T-1 --since 34" in text
+    check_same_facts(doc)
+
+
+def test_std_ac8_three_narrated_records_give_three_and_none_gives_no_command() -> None:  # SDR-AC4
+    recs = [rec("unit_entered", 10 + i, unit="review", visit=i, entered_from="resume") for i in range(3)]
+    doc = made(status_row(state="stopped"), stopped_snap(), recs)
+    assert len(doc["events"]) == 3 and doc["events_command"] == "tempergraph events demo/T-1 --since 9"
+    none = made(status_row(state="stopped"), stopped_snap(), [started()])
+    assert none["events"] == [] and none["events_command"] is None
+    assert "last records: none recorded" in stop_document.to_text(none)
+
+
+def test_std_ac8_last_pause_pairs_a_decision_with_the_newest_earlier_pause_of_its_unit() -> None:  # SDR-AC5
+    recs = [rec("pause", 2, unit="a", pause_kind="escalation", reason="environmental"),
+            rec("pause", 3, unit="b", pause_kind="approval", reason="approval"),
+            rec("human", 4, unit="a", decision="retry")]
+    doc = stopped(recs=recs)
+    assert doc["last_pause"] == {"unit": "a", "item": None, "kind": "escalation", "reason": "environmental"}
+    assert "last answered pause: a, escalation, reason environmental" in stop_document.to_text(doc)
+    check_same_facts(doc)
+
+
+def test_std_ac8_last_pause_names_the_item_of_a_map_and_the_child_of_a_sub_workflow() -> None:  # SDR-AC5
+    mapped = stopped(recs=[rec("pause", 2, unit="m", item="i2", pause_kind="escalation", reason="r"),
+                           rec("human", 3, unit="m", decision="retry")])
+    assert mapped["last_pause"]["unit"] == "m" and mapped["last_pause"]["item"] == "i2"
+    assert "last answered pause: m item i2, escalation" in stop_document.to_text(mapped)
+    nested = stopped(recs=[rec("pause", 2, unit="work", child="setup", pause_kind="approval", reason="approval"),
+                           rec("human", 3, unit="work", child="setup", decision="proceed")])
+    assert nested["last_pause"]["unit"] == "setup/work"
+
+
+def test_std_ac8_a_thread_with_no_answered_pause_says_none_recorded_and_a_paused_one_holds_none() -> None:  # SDR-AC5
+    unanswered = stopped(recs=[rec("pause", 2, unit="a", pause_kind="escalation", reason="r")])
+    assert unanswered["last_pause"] is None
+    assert "last answered pause: none recorded" in stop_document.to_text(unanswered)
+    answered = [rec("pause", 2, unit="review", pause_kind="escalation", reason="r"), rec("human", 3, unit="review",
+                                                                                         decision="retry"),
+                rec("pause", 4, unit="review", pause_kind="escalation", reason="r")]
+    paused_doc = made(status_row(gate()), recs=[started(), *answered, exited(3, "paused")])
+    assert paused_doc["last_pause"] is None and "last answered pause" not in stop_document.to_text(paused_doc)
+
+
+def visit_records(newest_gate: dict[str, Any] | None, newest_blockers: list[str] | None = None) -> list[dict[str, Any]]:
+    """Four attempts of `review` in one visit: 1 whole, 2 ended before its check, 3 whole, 4 the newest."""
+    def whole(n: int, failed: list[str], met: int, total: int, verdict: str, target: str = "review.step") -> list[Any]:
+        rows = [{"n": i, "id": f"c{i}", "status": "MET" if i <= met else "UNMET"} for i in range(1, total + 1)]
+        return [*attempt_records(n=n, failed=failed), judged(n=n, statuses=rows),
+                rec("gate", 40 + n, unit="review", attempt=n, verdict=verdict, route_target=target)]
+
+    newest = [*attempt_records(n=4, failed=["c9"]),
+              rec("judgement", 34, unit="review", attempt=4, statuses=[{"n": 1, "id": "c1", "status": "UNMET"}],
+                  blockers=newest_blockers or [], confidence=0.8, confidence_source="judge", guard="ok")]
+    if newest_gate is not None:
+        newest.append(rec("gate", 44, unit="review", attempt=4, **newest_gate))
+    return [rec("unit_entered", 9, unit="review", visit=1, entered_from="resume"), *whole(1, ["c1"], 1, 2, "RETRY"),
+            rec("attempt_start", 12, unit="review", attempt=2, session_key="review.2.step", session_kind="step"),
+            *whole(3, ["c1"], 3, 5, "RETRY"), *newest]
+
+
+def test_sdh_ac1_the_newest_attempt_gives_its_gate_verdict_its_route_target_and_its_repeat_cause() -> None:  # SDH-AC1
+    doc = stopped(recs=visit_records({"verdict": "RETRY", "route_target": "review.step"}))
+    assert doc["attempt"]["number"] == 4
+    assert doc["attempt"]["gate"] == {"verdict": "RETRY", "route_target": "review"}
+    assert doc["attempt"]["repeat_cause"] == "check:FAIL"
+    text = stop_document.to_text(doc)
+    assert "gate: RETRY -> review" in text and "repeat cause: check:FAIL" in text
+    check_same_facts(doc)
+    blocked = stopped(recs=visit_records({"verdict": "RETRY", "route_target": "review.step"}, ["c3", "c5"]))
+    assert blocked["attempt"]["repeat_cause"] == "blocker:c3"
+
+
+def test_sdh_ac1_an_escalated_gate_has_no_repeat_cause_and_no_gate_record_gives_no_verdict() -> None:  # SDH-AC1, SDH-AC2
+    escalated = stopped(recs=visit_records({"verdict": "ESCALATE", "route_target": "human"}))
+    assert escalated["attempt"]["gate"]["verdict"] == "ESCALATE" and escalated["attempt"]["repeat_cause"] is None
+    bare = stopped(recs=visit_records(None))
+    assert bare["attempt"]["gate"] is None and bare["attempt"]["repeat_cause"] is None
+    assert "no gate verdict recorded" in stop_document.to_text(bare)
+    check_same_facts(bare)
+
+
+def test_sdh_ac2_the_two_attempts_before_the_newest_give_one_entry_each_and_the_older_one_is_counted() -> None:  # SDH-AC2
+    doc = stopped(recs=visit_records({"verdict": "RETRY", "route_target": "review.step"}))
+    assert doc["attempt"]["earlier"] == [
+        {"number": 3, "check": "FAIL", "failed": ["c1"], "met": 3, "total": 5, "gate": "RETRY"},
+        {"number": 2, "check": None, "failed": None, "met": None, "total": None, "gate": None}]
+    assert doc["left_out"] == {"earlier": 1}
+    text = stop_document.to_text(doc)
+    assert "attempt 3: check FAIL, failed c1, 3 of 5 met, gate RETRY" in text
+    assert "attempt 2: check not recorded, failed not recorded, judged not recorded, gate not recorded" in text
+    assert "earlier 1" in text.splitlines()[-1]
+    check_same_facts(doc)
