@@ -136,6 +136,7 @@ def _real_asker(home: Path, lock: RunLock, name: str, order: list[str]) -> threa
     return threading.Thread(target=run, daemon=True)
 
 
+# Proves TRQ-AC1.
 def test_trq_ac1_three_runs_take_the_free_turn_in_the_order_they_asked(tmp_path: Path, locks: list[RunLock]) -> None:
     home, order = tmp_path / "home", []
     token = _holder(tmp_path, locks, home)
@@ -152,6 +153,7 @@ def test_trq_ac1_three_runs_take_the_free_turn_in_the_order_they_asked(tmp_path:
     assert not _queue_path(home).exists()
 
 
+# Proves TRQ-AC1.
 def test_trq_ac1_a_free_turn_with_no_waiting_run_is_taken_with_no_wait_and_no_queue_file(tmp_path: Path) -> None:
     home, fake, calls = tmp_path / "home", FakeClock(), []
     t = command_turn.acquire(home, "wf/me", tmp_path / "me.lock", "make test", 60, on_wait=calls.append,
