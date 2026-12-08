@@ -153,11 +153,11 @@ WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine
 
 ### LOS-B20 Files every thread's runs share in the home folder
 
-WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine SHALL write in the home folder only `manifest.json` and `machine.json` on first use, `request_key` when it makes its first request digest, `index.json`, files in `stats/`, `supervision/`, `improve/tickets/` and `hooks/tickets/`, files in `outbox/` and `fleet/` when a sink is configured, files in `locks/command-turn/` when a run takes the machine's turn, and the lock and temporary files beside them.
+WHEN a thread runs, with the hook, sink and loop processes it starts, THE engine SHALL write in the home folder only `manifest.json` and `machine.json` on first use, `request_key` when it makes its first request digest, `index.json`, files in `stats/`, `supervision/`, `improve/tickets/` and `hooks/tickets/`, files in `outbox/` and `fleet/` when a sink is configured, files in `locks/command-turn/` when a run asks for the machine's turn, and the lock and temporary files beside them.
 
-- GIVEN an existing home folder that holds `request_key` and a thread that ends with the loop off, no sink configured and the machine's turn not taken WHEN the home folder is compared before and after THEN only `index.json` and files in `stats/` differ
-- GIVEN a first run on a machine with the loop off, no sink configured and the machine's turn not taken WHEN it ends THEN `manifest.json`, `machine.json`, `request_key`, `index.json` and files in `stats/` are the only files of the home folder it wrote
-- GIVEN an existing home folder that holds `request_key` and a thread that takes the machine's turn ([TRN-B1](command-turns.spec.md)) and ends with the loop off and no sink configured WHEN the home folder is compared before and after THEN only `index.json`, files in `stats/` and files in `locks/command-turn/` differ
+- GIVEN an existing home folder that holds `request_key` and a thread that ends with the loop off, no sink configured and no ask for the machine's turn WHEN the home folder is compared before and after THEN only `index.json` and files in `stats/` differ
+- GIVEN a first run on a machine with the loop off, no sink configured and no ask for the machine's turn WHEN it ends THEN `manifest.json`, `machine.json`, `request_key`, `index.json` and files in `stats/` are the only files of the home folder it wrote
+- GIVEN an existing home folder that holds `request_key` and a thread that asks for the machine's turn ([TRN-B1](command-turns.spec.md)), whether it takes the turn or its wait is spent, and ends with the loop off and no sink configured WHEN the home folder is compared before and after THEN only `index.json`, files in `stats/` and files in `locks/command-turn/` differ
 
 ### LOS-B21 The output of a detached run's processes is read with the logs verb
 
