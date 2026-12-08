@@ -1,0 +1,18 @@
+{
+  "summary": "The `judge-executor-unrestricted` preflight refusal now names the missing capability `restricts_judge_tools`, making it clear which executor capability needs to be set. This is the one change in this patch release, and nothing needs doing on upgrade.",
+  "highlights": [
+    "The `judge-executor-unrestricted` preflight refusal message now names `restricts_judge_tools`."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Preflight",
+      "lines": [
+        {
+          "text": "Name `restricts_judge_tools` in the `judge-executor-unrestricted` preflight refusal message",
+          "id": "E0.11.2-1"
+        }
+      ]
+    }
+  ]
+}

@@ -62,5 +62,10 @@
     "date": "2026-12-06",
     "title": "cost counted for every run",
     "intro": "tempergraph aggregate counts a run segment that called no model as costing nothing, instead of leaving the whole run out of the cost figures."
+  },
+  "0.11.2": {
+    "date": "2026-12-08",
+    "title": "judge-executor-unrestricted names the missing capability",
+    "intro": "The preflight refusal for a judge executor that cannot restrict its tools now names the capability restricts_judge_tools, making it clear which capability to set."
   }
 }
