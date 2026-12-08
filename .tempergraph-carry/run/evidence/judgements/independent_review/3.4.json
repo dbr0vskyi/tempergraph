@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 3,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Blocking findings, in the document's order. (1) plugins/tempergraph/engine/src/tempergraph/improve/report_sets.py:72 blocking: `EXIT_REASONS` is `PAUSE_REASONS`, and neither holds `stopped_by_request` or `workspace_refused`. The engine raises `Drain` with both (`run/runner.py:329`, `run/nodes.py:328`) and writes them as the `reason` of `run_exit` (`run/runner.py:477-479`, `run/runner.py:50…",
+      "fix": "Go back to the code step: add stopped_by_request and workspace_refused to EXIT_REASONS, and fix the inverted closed-list test at issue_context.py:345.",
+      "status": "UNMET",
+      "place": ".tempergraph/review/findings.md:3-4",
+      "marks": {
+        "defect_in": "code_report"
+      },
+      "clipped": true
+    }
+  ]
+}
