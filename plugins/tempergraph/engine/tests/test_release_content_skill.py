@@ -57,6 +57,14 @@ def test_the_skill_commits_after_a_yes_then_runs_the_check_and_ends_by_mending_o
     assert "mend" in body.split("python .github/check-versions.py", 1)[1]
 
 
+def test_the_skill_runs_the_check_only_where_its_script_exists_and_otherwise_says_it_did_not_run() -> None:
+    # RLC-AC13, RLC-AC12, AC 5
+    body = flat()
+    assert "only in a repository that holds `.github/check-versions.py`" in body
+    assert "the check cannot run in that repository and the content has not been checked" in body
+    assert "never that it passed" in body
+
+
 def test_a_code_span_no_note_states_fails_the_check_and_one_whose_spans_all_occur_passes(repo: Path) -> None:
     # RLC-AC11, AC 4
     code, out, rel = raised(repo, "oth", set_line("Adds `--nowhere` to the command."))

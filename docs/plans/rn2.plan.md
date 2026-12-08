@@ -98,8 +98,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 4.1 | test | R9 | `plugins/tempergraph/engine/tests/test_release_content_skill.py` | RLC-AC13 | Add a test (comment `# RLC-AC13, RLC-AC12, AC 5`) that reads the skill and asserts it says the check runs only in a repository that holds `.github/check-versions.py`, and that where none exists the skill ends by saying the check cannot run there and the content has not been checked, and never that it passed. The existing test of RLC-AC12 (the check after the commit, `could not mend`) stays as it is | |
-| 4.2 | docs | R9 | `plugins/tempergraph/skills/release-content/SKILL.md` | | In steps 6 to 8 say that the check runs only where `.github/check-versions.py` exists; where it does not, step 6 is skipped, step 7 has nothing to mend, and step 8 says that the check cannot run in that repository and that the content has not been checked, and never says it passed | |
+| 4.1 | test | R9 | `plugins/tempergraph/engine/tests/test_release_content_skill.py` | RLC-AC13 | Add a test (comment `# RLC-AC13, RLC-AC12, AC 5`) that reads the skill and asserts it says the check runs only in a repository that holds `.github/check-versions.py`, and that where none exists the skill ends by saying the check cannot run there and the content has not been checked, and never that it passed. The existing test of RLC-AC12 (the check after the commit, `could not mend`) stays as it is | ✓ 2026-12-08 |
+| 4.2 | docs | R9 | `plugins/tempergraph/skills/release-content/SKILL.md` | | In steps 6 to 8 say that the check runs only where `.github/check-versions.py` exists; where it does not, step 6 is skipped, step 7 has nothing to mend, and step 8 says that the check cannot run in that repository and that the content has not been checked, and never says it passed | ✓ 2026-12-08 |
 
 ## 3. Verification
 
