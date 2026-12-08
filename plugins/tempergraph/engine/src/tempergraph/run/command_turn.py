@@ -13,10 +13,12 @@ import contextlib
 import json
 import os
 import secrets
+import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from tempergraph.durability import lock
 
@@ -50,16 +52,20 @@ def _runner_pid(run_lock: Path) -> int | None:
     return pid if isinstance(pid, int) else None
 
 
-def _held(state: dict[str, object] | None) -> bool:
-    """TRN-B4: the turn is held only while the runner that took it holds its run lock. A thread resumed after its
-    runner was lost holds the same lock file with another process, so the old file does not hold the turn."""
-    if state is None or not isinstance(state.get("run_lock"), str):
-        return False
-    run_lock = Path(str(state["run_lock"]))
+def _run_alive(run_lock: Path, runner_pid: object) -> bool:
+    """TRN-B4: a run is alive while the runner that wrote its entry holds its run lock. A thread resumed after its
+    runner was lost holds the same lock file with another process, so the old entry names a run that is gone."""
     if not lock.is_held(run_lock):
         return False
-    then, now = state.get("runner_pid"), _runner_pid(run_lock)
-    return not (isinstance(then, int) and now is not None and then != now)
+    now = _runner_pid(run_lock)
+    return not (isinstance(runner_pid, int) and now is not None and runner_pid != now)
+
+
+def _held(state: dict[str, object] | None) -> bool:
+    """TRN-B4: the turn is held only while the runner that took it holds its run lock."""
+    if state is None or not isinstance(state.get("run_lock"), str):
+        return False
+    return _run_alive(Path(str(state["run_lock"])), state.get("runner_pid"))
 
 
 def _tokens(state: dict[str, object]) -> list[str]:
@@ -94,45 +100,186 @@ def _write(path: Path, doc: dict[str, object]) -> None:
 def try_acquire(home: Path, thread: str, run_lock: Path, prefix: str, token: str | None = None) -> Turn | None:
     """Take the turn only if it is free (TRN-B16). None when it is held; a home folder that cannot be written
     gives a taken turn with no token (TRN-B17). `token` is the one the caller will release it by, when it has one."""
-    path, lock_file = _paths(home)
     try:
-        with lock.exclusive(lock_file, timeout_s=10.0):
-            state = _read(path)
-            token = token or secrets.token_hex(8)
-            if state is not None and _held(state):
-                if not _own(state, thread, run_lock):
-                    return None
-                tokens = [*_tokens(state), token]  # another item of the holding run joins: the turn is shared
-                _write(path, {**state, "token": tokens[0], "tokens": tokens})
-                return Turn("taken", token)
-            _write(path, {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock),
-                          "token": token, "tokens": [token], "prefix": prefix, "since": time.time()})
-            return Turn("taken", token)
+        return _step(home, thread, run_lock, prefix, token or secrets.token_hex(8), wait=False)[0]
     except lock.LockHeld:
         return None
     except OSError:
         return Turn("taken", None)
 
 
+@dataclass(frozen=True)
+class _Find:
+    """What a waiter learns at one poll: its place, who holds the turn, and how often the turn has passed."""
+    place: int
+    ahead: int
+    holder: str | None
+    holder_prefix: str | None
+    passes: int
+
+
+def _queue_path(home: Path) -> Path:
+    return home.joinpath(*_DIR) / "queue.json"
+
+
+def _load_queue(path: Path) -> dict[str, Any]:
+    """The queue file as `{seq, passes, runs}`; a file that is missing, unreadable or not JSON is an empty queue."""
+    raw: dict[str, Any] = _read(path) or {}
+    listed = raw.get("runs")
+    runs = [r for r in listed if isinstance(r, dict) and isinstance(r.get("waiters"), list)
+            and isinstance(r.get("thread"), str) and isinstance(r.get("run_lock"), str)] \
+        if isinstance(listed, list) else []
+    seq, passes = raw.get("seq"), raw.get("passes")
+    return {"seq": seq if isinstance(seq, int) else 0, "passes": passes if isinstance(passes, int) else 0,
+            "runs": runs}
+
+
+def _pid_alive(pid: object) -> bool:
+    if not isinstance(pid, int) or pid <= 0 or sys.platform == "win32":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def _prune(queue: dict[str, Any], mine: tuple[str, str], token: str) -> None:
+    """TRQ-B6: drop every run other than the caller's whose run lock is not held, and every waiter whose process is
+    gone; the caller's own waiter is alive by being here."""
+    runs = []
+    for run in queue["runs"]:
+        if (run["thread"], run["run_lock"]) != mine and not _run_alive(Path(run["run_lock"]), run.get("runner_pid")):
+            continue
+        run["waiters"] = [w for w in run["waiters"] if isinstance(w, dict) and isinstance(w.get("seq"), int)
+                          and (w.get("token") == token or _pid_alive(w.get("pid")))]
+        if run["waiters"]:
+            runs.append(run)
+    queue["runs"] = runs
+
+
+def _ordered(queue: dict[str, Any]) -> list[dict[str, Any]]:
+    """TRQ-B1, TRQ-B2: the runs by the lowest sequence number of their live waiters."""
+    return sorted(queue["runs"], key=lambda r: min(w["seq"] for w in r["waiters"]))
+
+
+def _save_queue(path: Path, queue: dict[str, Any], before: str) -> None:
+    if queue["runs"]:
+        if json.dumps(queue, sort_keys=True) != before:
+            _write(path, queue)
+    elif path.exists():
+        path.unlink()
+
+
+def _step(home: Path, thread: str, run_lock: Path, prefix: str, token: str, wait: bool) -> tuple[Turn | None, _Find | None]:
+    """One look at the turn under its lock. A run takes a free turn only as the first of the queue; a waiter that
+    does not get it is entered in the queue (`wait`), and what it learns is returned."""
+    path, lock_file = _paths(home)
+    qpath = _queue_path(home)
+    mine = (thread, str(run_lock))
+    with lock.exclusive(lock_file, timeout_s=10.0):
+        state, queue = _read(path), _load_queue(qpath)
+        before = json.dumps(queue, sort_keys=True)
+        _prune(queue, mine, token)
+        held = state is not None and _held(state)
+        own = state is not None and held and _own(state, thread, run_lock)
+        order = _ordered(queue)
+        others = [r for r in order if (r["thread"], r["run_lock"]) != mine]
+        if own or (not held and (not others or (order[0]["thread"], order[0]["run_lock"]) == mine)):
+            if state is not None and own:
+                tokens = [*_tokens(state), token]  # another item of the holding run joins: the turn is shared
+                _write(path, {**state, "token": tokens[0], "tokens": tokens})
+            else:
+                _write(path, {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock),
+                              "token": token, "tokens": [token], "prefix": prefix, "since": time.time()})
+                if others:
+                    queue["passes"] += 1
+            for run in queue["runs"]:
+                run["waiters"] = [w for w in run["waiters"] if w.get("token") != token]
+            queue["runs"] = [r for r in queue["runs"] if r["waiters"]]
+            _save_queue(qpath, queue, before)
+            return Turn("taken", token), None
+        if not wait:
+            _save_queue(qpath, queue, before)
+            return None, None
+        entry = next((r for r in queue["runs"] if (r["thread"], r["run_lock"]) == mine), None)
+        if entry is None:
+            entry = {"thread": thread, "run_lock": str(run_lock), "runner_pid": _runner_pid(run_lock), "waiters": []}
+            queue["runs"].append(entry)
+        if not any(w.get("token") == token for w in entry["waiters"]):
+            queue["seq"] += 1
+            entry["waiters"].append({"token": token, "pid": os.getpid(), "seq": queue["seq"]})
+        place = next(i for i, r in enumerate(_ordered(queue)) if (r["thread"], r["run_lock"]) == mine) + 1
+        _save_queue(qpath, queue, before)
+        h_thread = state.get("thread") if held and state is not None else None
+        h_prefix = state.get("prefix") if held and state is not None else None
+        return None, _Find(place, place - 1, h_thread if isinstance(h_thread, str) else None,
+                           h_prefix if isinstance(h_prefix, str) else None, queue["passes"])
+
+
+def release_wait(home: Path, token: str | None) -> None:
+    """TRQ-B5: take a waiter out of the queue by its token; the file goes with its last waiter. Writes nothing when
+    no queue exists."""
+    qpath = _queue_path(home)
+    if not token or not qpath.exists():
+        return
+    with contextlib.suppress(OSError, lock.LockHeld), lock.exclusive(_paths(home)[1], timeout_s=10.0):
+        queue = _load_queue(qpath)
+        before = json.dumps(queue, sort_keys=True)
+        for run in queue["runs"]:
+            run["waiters"] = [w for w in run["waiters"] if w.get("token") != token]
+        queue["runs"] = [r for r in queue["runs"] if r["waiters"]]
+        _save_queue(qpath, queue, before)
+
+
 def acquire(home: Path, thread: str, run_lock: Path, prefix: str, wait_s: float,
             on_wait: Callable[[str], None] | None = None, clock: Callable[[], float] = time.monotonic,
-            sleep: Callable[[float], None] = time.sleep, token: str | None = None) -> Turn:
-    """Take the turn, polling every half second for at most `wait_s` seconds (TRN-B6). `on_wait("waiting")` is
-    called once, when the turn is first found held. A wait that reaches its bound returns `spent` and takes nothing."""
-    t0 = clock()
-    announced = False
-    while True:
-        got = try_acquire(home, thread, run_lock, prefix, token)
-        if got is not None:
-            return Turn("taken", got.token, clock() - t0 if announced else 0.0)
-        if not announced:
-            announced = True
-            if on_wait is not None:
-                on_wait("waiting")
-        left = wait_s - (clock() - t0)
-        if left <= 0:
-            return Turn("spent", None, clock() - t0)
-        sleep(min(POLL_S, left))
+            sleep: Callable[[float], None] = time.sleep, token: str | None = None, *,
+            on_place: Callable[[int, int, str | None, str | None], None] | None = None) -> Turn:
+    """Take the turn in the order of the asks, polling every half second (TRQ-B1). A wait ends after `wait_s`
+    seconds in which the turn passed to no other run, counted from the ask or from the last time it passed (TRN-B7),
+    and returns `spent`, taking nothing. `on_wait("waiting")` is called once, when the turn is first found held or
+    asked for by an earlier run; `on_place(place, ahead, holder, holder_prefix)` when the place is first known and
+    whenever it changes."""
+    token = token or secrets.token_hex(8)
+    t0 = bound_from = clock()
+    announced, taken = False, False
+    last_passes: int | None = None
+    last_place: tuple[int, int, str | None, str | None] | None = None
+    try:
+        while True:
+            try:
+                got, find = _step(home, thread, run_lock, prefix, token, wait=True)
+            except lock.LockHeld:
+                got, find = None, None
+            except OSError:
+                taken = True
+                return Turn("taken", None)
+            if got is not None:
+                taken = True
+                return Turn("taken", got.token, clock() - t0 if announced else 0.0)
+            if find is not None:
+                if last_passes is not None and find.passes != last_passes:
+                    bound_from = clock()  # the turn passed to another run: the bound counts from now
+                last_passes = find.passes
+                here = (find.place, find.ahead, find.holder, find.holder_prefix)
+                if here != last_place:
+                    last_place = here
+                    if on_place is not None:
+                        on_place(*here)
+            if not announced:
+                announced = True
+                if on_wait is not None:
+                    on_wait("waiting")
+            left = wait_s - (clock() - bound_from)
+            if left <= 0:
+                return Turn("spent", None, clock() - t0)
+            sleep(min(POLL_S, left))
+    finally:
+        if not taken:
+            release_wait(home, token)
 
 
 TAIL_BYTES = 262_144

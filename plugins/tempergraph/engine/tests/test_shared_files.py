@@ -176,6 +176,28 @@ def test_taking_and_giving_up_the_turn_changes_only_listed_home_files(tmp_path: 
     assert any(rel.startswith("locks/command-turn/") for rel in touched)
 
 
+def test_the_matchers_name_the_queue_file_of_the_machines_turn_and_a_wait_changes_only_listed_files(
+        tmp_path: Path) -> None:  # LOS-AC6
+    from tempergraph.durability.lock import RunLock
+    from tempergraph.run import command_turn
+
+    for rel in ("locks/command-turn/queue.json", "locks/command-turn/queue.tmp"):
+        assert shared_file_in_home(rel), rel
+    assert not shared_file_in_home("locks/other/queue.json")
+    home = ensure_home(tmp_path / "home")
+    holder = RunLock(tmp_path / "holder.lock").acquire()
+    try:
+        held = command_turn.try_acquire(home, "demo/T-0", holder.path, "make test")
+        assert held is not None
+        before = hash_tree(home)
+        spent = command_turn.acquire(home, "demo/T-1", tmp_path / "run.lock", "make test", 1)
+        assert spent.state == "spent"
+        touched = changed(before, hash_tree(home))
+        assert [rel for rel in touched if not shared_file_in_home(rel)] == []
+    finally:
+        holder.release()
+
+
 def written_entries(heading: str) -> set[str]:
     """The code-span paths of the `WHEN` sentence of one behaviour of the observability store spec."""
     text = (DOCS / "specs" / "local-observability-store.spec.md").read_text(encoding="utf-8")
