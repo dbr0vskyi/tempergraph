@@ -9,11 +9,20 @@ import threading
 import time
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from tempergraph.durability.lock import RunLock
+from tempergraph.executors import launcher
 from tempergraph.run import command_turn
+from tempergraph.run.check_worker import run_in_worker
+
+from .test_check_at_base import make
+from .test_command_killed import limit
+from .test_command_turn_checks import Fake, _long_store
+from .test_command_turn_worker import Seen, _gate, _setup
+from .test_commands_left_to_the_gate import base_repo  # noqa: F401
 
 
 class FakeClock:
@@ -334,3 +343,153 @@ def test_trn_ac11_an_unwritable_home_gives_a_taken_turn_with_no_token_and_no_que
     t = command_turn.acquire(home, "wf/me", tmp_path / "me.lock", "make test", 60, sleep=lambda s: None)
     assert t.state == "taken" and t.token is None and t.waited_s == 0
     assert home.is_file() and home.read_text() == "x"
+
+
+# --- Phase 2: the records of a wait tell its place (TRQ-B3, TRQ-B4, TRN-B15, TRN-B16, TRN-B24) ---
+
+def _asker_ctx(repo: Path, tmp_path: Path, base: str, name: str, lock: RunLock, store: Path, wait_s: float = 60
+               ) -> tuple[Any, list[dict[str, Any]]]:
+    ctx = make(repo, tmp_path, base, store=store, base_dir=tmp_path / f"bases-{name}", tag=name)
+    ctx.allow = (*ctx.allow, "sleep")
+    calls: list[dict[str, Any]] = []
+    ctx.turn_wait_s, ctx.turn_thread, ctx.turn_home = wait_s, f"wf/{name}", tmp_path / "home"
+    ctx.turn_lock = lock.path
+    ctx.turn_record = calls.append
+    return ctx, calls
+
+
+def test_trq_ac3_the_waiting_records_hold_place_ahead_and_holder_and_a_move_writes_moved(
+        base_repo: tuple[Path, str], tmp_path: Path, locks: list[RunLock]) -> None:  # noqa: F811
+    # TRQ-AC3, TRQ-AC4 (TRQ-B3, TRQ-B4, TRN-B15)
+    repo, base = base_repo
+    home = tmp_path / "home"
+    token = _holder(tmp_path, locks, home)
+    store = _long_store(tmp_path, ("sleep", "2"))
+    ctxs = {n: _asker_ctx(repo, tmp_path, base, n, _lock(tmp_path, locks, n), store) for n in ("a", "b", "c")}
+    threads = []
+    for i, n in enumerate(("a", "b", "c")):
+        t = threading.Thread(target=lambda c=ctxs[n][0]: c.run("sleep 2", timeout_s=100), daemon=True)
+        t.start()
+        threads.append(t)
+        assert _until(lambda i=i: _waiters(home) == i + 1)  # type: ignore[misc]
+    command_turn.release(home, token)
+    for t in threads:
+        t.join(30)
+    for i, n in enumerate(("a", "b", "c")):
+        first = ctxs[n][1][0]
+        assert first["state"] == "waiting" and (first["place"], first["ahead"]) == (i + 1, i)
+        assert first["holder"] == "wf/holder" and first["holder_prefix"] == "make test"
+        assert "sleep 2" not in json.dumps(ctxs[n][1])
+    moved_c = [r for r in ctxs["c"][1] if r["state"] == "moved"]
+    assert moved_c and moved_c[0]["place"] == 2 and moved_c[0]["ahead"] == 1 and moved_c[0]["holder"] == "wf/a"
+    moved_b = [r for r in ctxs["b"][1] if r["state"] == "moved"]
+    assert moved_b and moved_b[0]["place"] == 1
+    for n in ("a", "b", "c"):  # a place that does not change writes none
+        places = [(r["place"], r["ahead"], r.get("holder")) for r in ctxs[n][1] if r["state"] in ("waiting", "moved")]
+        assert len(places) == len(set(places))
+
+
+def test_trq_ac3_a_free_turn_that_a_waiting_run_takes_first_has_no_holder_in_the_record(
+        base_repo: tuple[Path, str], tmp_path: Path, locks: list[RunLock]) -> None:  # noqa: F811
+    repo, base = base_repo
+    home = tmp_path / "home"
+    token = _holder(tmp_path, locks, home)
+    first = Waiter(home, tmp_path, locks, "first").start()
+    command_turn.release(home, token)  # free, and `first` waits for it
+    store = _long_store(tmp_path, ("sleep", "0.2"))
+    ctx, calls = _asker_ctx(repo, tmp_path, base, "b", _lock(tmp_path, locks, "b"), store)
+    t = threading.Thread(target=lambda: ctx.run("sleep 0.2", timeout_s=100), daemon=True)
+    t.start()
+    assert _until(lambda: bool(calls))
+    assert calls[0]["state"] == "waiting" and (calls[0]["place"], calls[0]["ahead"]) == (2, 1)
+    assert "holder" not in calls[0] and "holder_prefix" not in calls[0]
+    first.step()
+    assert first.result is not None and first.result.token
+    command_turn.release(home, first.result.token)
+    t.join(30)
+
+
+def test_trn_ac10_the_preview_leaves_a_long_command_to_the_gate_while_a_run_waits(
+        base_repo: tuple[Path, str], tmp_path: Path, locks: list[RunLock]) -> None:  # noqa: F811
+    repo, base = base_repo
+    home = tmp_path / "home"
+    token = _holder(tmp_path, locks, home)
+    waiter = Waiter(home, tmp_path, locks, "w").start()
+    command_turn.release(home, token)  # free, and `w` waits for it
+    store = _long_store(tmp_path, ("sleep", "0.2"))
+    ctx, calls = _asker_ctx(repo, tmp_path, base, "p", _lock(tmp_path, locks, "p"), store)
+    ctx.preview = True
+    r = ctx.run("sleep 0.2", timeout_s=100)
+    assert r.left_to_gate and r.not_started and calls == []
+    waiter.step()
+    assert waiter.result is not None and waiter.result.token
+    command_turn.release(home, waiter.result.token)
+    ctx.cleanup()
+
+
+def test_trn_ac9_a_wait_that_reaches_its_bound_ends_with_spent_and_no_cut_short(
+        base_repo: tuple[Path, str], tmp_path: Path, locks: list[RunLock]) -> None:  # noqa: F811
+    repo, base = base_repo
+    _holder(tmp_path, locks, tmp_path / "home")
+    fake = Fake()
+    ctx, calls = _asker_ctx(repo, tmp_path, base, "s", _lock(tmp_path, locks, "s"),
+                            _long_store(tmp_path, ("sleep", "2")), wait_s=2)
+    ctx.turn_clock, ctx.turn_sleep = fake.clock, fake.sleep
+    r = ctx.run("sleep 2", timeout_s=100)
+    assert r.turn_spent
+    assert [c["state"] for c in calls] == ["waiting", "spent"]
+    assert calls[0]["place"] == 1 and "place" not in calls[1] and not calls[1].get("cut_short")
+    assert calls[1]["waited_s"] >= 2
+    ctx.cleanup()
+
+
+def test_trn_ac9_a_wait_cut_short_by_the_end_of_the_worker_says_cut_short_and_leaves_the_queue(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        locks: list[RunLock]) -> None:  # noqa: F811
+    ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 90.0, wait_s=3600, holder=False)
+    _holder(tmp_path, locks, home)
+    seen = Seen()
+    real = launcher.launch
+
+    def clock() -> float:
+        return time.monotonic() + (100_000.0 if seen.records else 0.0)
+
+    def launch(spec: Any, parse_line: Any, sink: Any, **kw: Any) -> Any:
+        return real(spec, parse_line, sink, clock=clock, **kw)
+
+    monkeypatch.setattr(launcher, "launch", launch)
+    res, notes = run_in_worker(_gate(limit(3)), ctx, on_turn=seen)
+    assert notes == ["check_worker_limit"] and res.environmental
+    first, last = seen.records
+    assert first["place"] == 1 and first["ahead"] == 0 and first["holder"] == "wf/holder"
+    assert last["state"] == "spent" and last["cut_short"] is True and last["waiting_seq"] == 101
+    for k in ("place", "ahead", "holder", "holder_prefix"):
+        assert k not in last
+    assert _waiters(home) == 0  # the worker's waiter left the queue by its token
+
+
+def test_trq_ac4_a_moved_record_names_its_wait_and_never_ends_it(
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        locks: list[RunLock]) -> None:  # noqa: F811
+    ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 90.0, wait_s=3600, holder=False)
+    token = _holder(tmp_path, locks, home)
+    ahead = Waiter(home, tmp_path, locks, "ahead", token="tok").start()
+    seen = Seen()
+
+    def on_turn(rec: dict[str, Any]) -> int:
+        n = seen(rec)
+        if rec["state"] == "waiting":
+            threading.Timer(1.0, command_turn.release_wait, args=(home, "tok")).start()
+        if rec["state"] == "moved":
+            threading.Timer(0.5, command_turn.release, args=(home, token)).start()
+        return n
+
+    res, _ = run_in_worker(_gate(limit(3)), ctx, on_turn=on_turn)
+    assert res.result == "PASS"
+    assert [r["state"] for r in seen.records] == ["waiting", "moved", "taken"], seen.records
+    waiting, moved, taken = seen.records
+    assert (waiting["place"], waiting["ahead"]) == (2, 1)
+    assert moved["waiting_seq"] == 101 and (moved["place"], moved["ahead"]) == (1, 0)
+    assert moved["holder"] == "wf/holder" and "cut_short" not in moved
+    assert taken["waiting_seq"] == 101 and taken["waited_s"] >= 1
+    ahead.end()

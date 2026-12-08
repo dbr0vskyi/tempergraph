@@ -1926,7 +1926,8 @@ class EngineNodes:
         """TRN-B15: writes a `turn_wait` record for a wait of the check; `waiting_seq` pairs an end with its start."""
         def write(rec: dict[str, Any]) -> int:
             fields = {k: v for k, v in rec.items() if k in ("state", "prefix", "cwd", "at_base", "waited_s",
-                                                            "waiting_seq")}
+                                                            "waiting_seq", "place", "ahead", "holder",
+                                                            "holder_prefix", "cut_short")}
             return self.ctx.log.write("turn_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
                                       **fields)
         return write

@@ -176,6 +176,7 @@ def _release_turn(doc: dict[str, Any]) -> None:
     c = doc.get("context") or {}
     if c.get("turn_home") and c.get("turn_token"):
         command_turn.release(Path(c["turn_home"]), str(c["turn_token"]))
+        command_turn.release_wait(Path(c["turn_home"]), str(c["turn_token"]))  # TRQ-B5: a worker ended leaves the queue
 
 
 def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, key: str, python: str | None,
@@ -207,6 +208,9 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
                 waited[1] = time.monotonic()
                 begun.clear()
                 begun.append(rec)
+            elif rec.get("state") == "moved":  # TRQ-B4: a move names its wait and never ends it
+                rec.pop("cut_short", None)
+                rec["waiting_seq"] = seq[0]
             else:
                 waited[0] += float(rec.get("waited_s") or 0.0)
                 waited[1] = 0.0
@@ -229,8 +233,9 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
     finally:
         if on_turn is not None and waited[1] and begun:  # TRN-B24, TRN-B15: a wait cut short by the worker's end is closed here
             with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
-                on_turn({**begun[0], "state": "spent", "waited_s": time.monotonic() - waited[1],
-                         "waiting_seq": seq[0]})
+                rec = {k: v for k, v in begun[0].items() if k not in ("place", "ahead", "holder", "holder_prefix")}
+                on_turn({**rec, "state": "spent", "waited_s": time.monotonic() - waited[1],
+                         "waiting_seq": seq[0], "cut_short": True})
     if raw.stop_reason is not None or raw.killed:
         return CheckResult(result="FAIL", evidence=f"check worker ended at its limit of {timeout_s} s",
                            environmental=True), ["check_worker_limit"]

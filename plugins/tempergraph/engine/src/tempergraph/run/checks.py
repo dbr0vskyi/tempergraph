@@ -394,10 +394,20 @@ class CheckContext:
         return latest_record(rows, argv, cmd.cwd) is not None and not is_short(rows, argv, cmd.cwd, limit,
                                                                               self.short_share)
 
-    def _note(self, state: str, cmd: ResolvedCommand, at_base: bool, waited: float) -> None:
+    def _note(self, state: str, cmd: ResolvedCommand, at_base: bool, waited: float,
+              where: tuple[int, int, str | None, str | None] | None = None) -> None:
+        """TRN-B15, TRQ-B3: a wait record; `where` (place, ahead, holder, holder prefix) is given on `waiting` and
+        `moved` only, and holds ids and numbers, never argument text."""
         if self.turn_record is not None:
-            self.turn_record({"state": state, "prefix": cmd.prefix, "cwd": cmd.cwd or None, "at_base": at_base,
-                              "waited_s": round(waited, 3)})
+            rec: dict[str, Any] = {"state": state, "prefix": cmd.prefix, "cwd": cmd.cwd or None, "at_base": at_base,
+                                   "waited_s": round(waited, 3)}
+            if where is not None:
+                rec["place"], rec["ahead"] = where[0], where[1]
+                if where[2] is not None:
+                    rec["holder"] = where[2]
+                if where[3] is not None:
+                    rec["holder_prefix"] = where[3]
+            self.turn_record(rec)
 
     def _other_holds(self) -> bool:
         """KIL-B19: whether another run holds the machine's turn now (a read; False for a context with no turn)."""
@@ -415,8 +425,22 @@ class CheckContext:
         assert self.turn_home is not None and self.turn_lock is not None
         if self.turn_off:
             return None, self._spent(cmd, limit, pp, at_base), limit, 0.0
+        clock = self.turn_clock
+        began = clock()
+        here: list[tuple[int, int, str | None, str | None]] = []
+        announced = [False]
+
+        def on_place(place: int, ahead: int, holder: str | None, holder_prefix: str | None) -> None:
+            here[:] = [(place, ahead, holder, holder_prefix)]
+            if announced[0]:  # TRQ-B4: a change of place writes `moved`, which never ends the wait
+                self._note("moved", cmd, at_base, clock() - began, here[0])
+
+        def on_wait(state: str) -> None:
+            announced[0] = True
+            self._note(state, cmd, at_base, 0.0, here[0] if here else None)
+
         got = command_turn.acquire(self.turn_home, self.turn_thread, self.turn_lock, cmd.prefix, self.turn_wait_s,
-                                   on_wait=lambda s: self._note(s, cmd, at_base, 0.0), clock=self.turn_clock,
+                                   on_wait=on_wait, on_place=on_place, clock=clock,
                                    sleep=self.turn_sleep, token=self.turn_token or None)
         if got.waited_s > 0:
             self.waited_s += got.waited_s
