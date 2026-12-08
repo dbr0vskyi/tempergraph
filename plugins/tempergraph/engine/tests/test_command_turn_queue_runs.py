@@ -244,6 +244,30 @@ def test_trq_ac6_a_killed_or_stopped_run_does_not_block_the_runs_behind_it(
         proc.kill()
 
 
+def test_trn_ac5_ac4_a_run_that_keeps_moving_up_is_not_paused_machine_busy(
+        repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # AC 4 (TRN-B7, TRN-AC5): the third run's bound is 6 s; the turn passes to another run every 4 s, so it waits
+    # longer than 6 s in all and is still not paused `machine_busy`
+    names = ["ma", "mb", "mc"]
+    log = _prepare(repo, tmp_path, monkeypatch, names, nap="4")
+    holder = _holder(tmp_path)
+    runs = _asks_in_order(repo, names[:2])
+    short = dataclasses.replace(NO_SLEEP, flags={"run.command_turn_wait_s": 6})
+    ex = standin("claude", steps=[A_DONE] * 6, judges=[judge()] * 6)
+    spec = _flow(limit(8))
+    th, box = _drive(lambda: start(spec, _task("mc"), {"request": "mc"}, repo, registry(ex), short))
+    th.start()
+    _until(lambda: _waiting(repo, "mc"), 90, "mc asks")
+    runs.append((th, box))
+    holder.release()
+    _finish(runs)
+    assert _started(log) == names
+    states = [r.get("state") for r in _wait_records(repo, "mc")]
+    assert "spent" not in states and states[-1] == "taken", states
+    taken = [r for r in _wait_records(repo, "mc") if r.get("state") == "taken"][0]
+    assert taken["waited_s"] > 6, taken
+
+
 def test_trn_ac1_ac2_a_run_alone_and_short_commands_take_no_turn_and_write_no_queue(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # TRN-AC1, TRN-AC2, AC 5: a long command with a free turn and no waiting run starts with no wait; short commands
