@@ -437,6 +437,22 @@ def test_release_content_in_the_notes_that_is_not_consistent_gives_the_dense_for
     assert out.count("warning: ") == 1
 
 
+def test_notes_with_no_line_no_group_and_no_release_stay_readable_and_give_the_dense_form(
+        repo: Path, remote: Path, host: Host) -> None:
+    # RLC-AC3 (RLC-B3), AC 1
+    entries = [entry("e1", "added"), entry("e2", "changed")]
+    for item in entries:
+        item.pop("line", None)
+        item.pop("group", None)
+    plugin(repo, "a", "1.0.0", entries=entries)
+    head = commit(repo)
+    tag_on_remote(repo, "a--v1.0.0", head)
+    code, out = run_release(repo, head, host)
+    assert code == 0 and "warning" not in out, out
+    text = host.releases()["a--v1.0.0"]["body"]
+    assert "### Added" in text and "- **e1** s: n" in text and "## Highlights" not in text
+
+
 def test_a_package_release_keeps_the_dense_form_though_a_content_file_exists(
         repo: Path, remote: Path, host: Host) -> None:
     # VRL-AC16, AC 1
