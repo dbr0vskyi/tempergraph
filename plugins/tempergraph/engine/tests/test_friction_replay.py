@@ -184,20 +184,21 @@ def test_ffd_ac21_findings_made_from_run_records_file_only_when_they_hold_an_id(
         tmp_path: Path) -> None:  # FFD-AC21, FFD-AC17, AC 1
     recs: list[dict[str, Any]] = [
         {"kind": "unit_entered", "unit": "a"},
-        {"kind": "check", "unit": "a", "result": "FAIL", "environmental": False, "failed": ["c-x", "c-y"]},
+        # the ids are criteria `with_outcome_spec` declares: an id no declaration names is in no finding (FFD-B20)
+        {"kind": "check", "unit": "a", "result": "FAIL", "environmental": False, "failed": ["rn-faithful", "rn-sections"]},
         {"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "check"},  # a check failure that ended
         {"kind": "unit_entered", "unit": "b"},
         {"kind": "check", "unit": "b", "result": "FAIL", "environmental": False, "failed": []},  # no criterion id
         {"kind": "pause", "unit": "b", "pause_kind": "escalation", "reason": "check"},
         {"kind": "unit_entered", "unit": "c"},
-        {"kind": "check", "unit": "c", "result": "FAIL", "environmental": False, "failed": ["c-z"]},
+        {"kind": "check", "unit": "c", "result": "FAIL", "environmental": False, "failed": ["rn-complete"]},
         {"kind": "pause", "unit": "c", "pause_kind": "budget", "reason": "retries"},  # the retry budget is spent
         {"kind": "unit_entered", "unit": "d"},
         {"kind": "pause", "unit": "d", "pause_kind": "escalation", "reason": "gap"},  # a gap names no id
     ]
     found, got, host = run_records_through_the_loop(tmp_path, recs)
-    assert found["check_fail:a"]["failed"] == ["c-x", "c-y"]  # ids only: no message, place or fix of a finding
-    assert found["check_fail:c"]["failed"] == ["c-z"] and found["retries_spent"]["failed"] == ["c-z"]
+    assert found["check_fail:a"]["failed"] == ["rn-faithful", "rn-sections"]  # ids only: no message, place or fix
+    assert found["check_fail:c"]["failed"] == ["rn-complete"] and found["retries_spent"]["failed"] == ["rn-complete"]
     assert "failed" not in found["check_fail:b"] and "failed" not in found["gap_escalation"]
     assert all(got[c]["op"] == "filed" for c in ("check_fail:a", "check_fail:c", "retries_spent"))
     for cause in ("check_fail:b", "gap_escalation", "escalation:check"):
@@ -209,19 +210,19 @@ def test_ffd_ac21_a_spent_retry_budget_holds_the_ids_of_the_last_failed_check(
         tmp_path: Path) -> None:  # FFD-AC21, AC 1
     recs: list[dict[str, Any]] = [
         {"kind": "unit_entered", "unit": "c"},
-        {"kind": "check", "unit": "c", "result": "FAIL", "environmental": False, "failed": ["c-z"]},
-        {"kind": "judgement", "unit": "c", "blockers": ["c-w"]},
+        {"kind": "check", "unit": "c", "result": "FAIL", "environmental": False, "failed": ["rn-complete"]},
+        {"kind": "judgement", "unit": "c", "blockers": ["rn-faithful"]},
         {"kind": "pause", "unit": "c", "pause_kind": "budget", "reason": "retries"},
     ]
     found, got, _ = run_records_through_the_loop(tmp_path, recs)
-    assert found["retries_spent"]["failed"] == ["c-w", "c-z"]
+    assert found["retries_spent"]["failed"] == ["rn-complete", "rn-faithful"]
     assert got["retries_spent"]["op"] == "filed"
 
 
 def test_ffd_ac17_the_dry_run_of_run_records_decides_the_same_way(tmp_path: Path) -> None:  # FFD-AC17, FFD-AC19, AC 3
     recs: list[dict[str, Any]] = [
         {"kind": "unit_entered", "unit": "a"},
-        {"kind": "check", "unit": "a", "result": "FAIL", "environmental": False, "failed": ["c-x"]},
+        {"kind": "check", "unit": "a", "result": "FAIL", "environmental": False, "failed": ["rn-sections"]},
         {"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "gap"},
     ]
     _, got, host = run_records_through_the_loop(tmp_path, recs, dry_run=True)

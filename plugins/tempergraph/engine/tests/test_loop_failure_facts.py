@@ -134,8 +134,16 @@ def _rec(n: int, kind: str, **kw: Any) -> dict[str, Any]:
 
 
 def _declared(*ids: str) -> dict[str, Any]:
-    """LRF-AC2: the names the fixtures' ticket declares: the workflow, the unit `plan` and the ids they assert."""
-    return {"workflow": "demo", "units": ["plan"], "criteria": list(ids), "checks": [], "aliases": []}
+    """LRF-AC2: the names the fixtures' ticket declares: the workflow, the unit `plan`, the model aliases the run-log
+    fixtures mark records with and the ids they assert."""
+    return {"workflow": "demo", "units": ["plan"], "criteria": list(ids), "checks": [],
+            "aliases": ["mark-a", "decoy-a"]}
+
+
+# the criteria and checks the run-log fixtures below name; a failed id, a blocker or a status id that no declaration
+# names is in no report (LRF-B3), so the fixtures declare each id they assert
+_LOG_IDS = ("a", "b", "c-a", "c-b", "c-ok", "c-first", "c-old", "c-decoy", "c1", "c2", "c3", "c4", "c9",
+            *(f"c{n:02d}" for n in range(60)))
 
 
 def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_path: Path | None = None,
@@ -152,7 +160,7 @@ def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_
     assert tmp_path is not None
     for _ in range(2):
         c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                      attributed=True, records=records, declared=_declared("c1", "c-a", "c-b", "c-ok"))
+                      attributed=True, records=records, declared=_declared(*_LOG_IDS))
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     return section(host.issues[0]["body"], "## Run log"), section(host.comments[0]["body"], "## Run log")
 
@@ -160,14 +168,16 @@ def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_
 def _lines(records: list[dict[str, Any]], cause: str = "check_fail:plan", **kw: Any) -> tuple[list[str], int]:
     from .test_filing import finding
 
-    return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause, **kw)])
+    return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause, **kw)],
+                                   declared=_declared(*_LOG_IDS))
 
 
 def test_lff_ac9_failed_error_and_item_are_written_on_the_line(tmp_path: Path) -> None:  # LFF-AC9, AC 1
     rec = [_START, _rec(1, "check", result="FAIL", failed=["c-a", "c-b"], item="i2"),
            _rec(2, "engine_error", error="item_model")]
     for text in _reports(rec, tmp_path=tmp_path):
-        assert "failed=c-a,c-b" in text and "item=i2" in text and "error=item_model" in text
+        # `item=i2` was asserted as published; an item is a name only the run chose and is in no report (LRF-B3)
+        assert "failed=c-a,c-b" in text and "item=" not in text and "error=item_model" in text
 
 
 def test_lff_ac9_failed_is_cut_at_20_ids() -> None:  # LFF-AC9, AC 1
@@ -191,15 +201,18 @@ def test_lff_ac9_item_is_on_the_line_of_its_record_and_on_no_other(tmp_path: Pat
            _rec(1, "check", result="FAIL", failed=["a", "b"], item="i2"),
            _rec(2, "engine_error", error="item_model", item="i2"),
            _rec(3, "attempt_start", item="i3"),
-           _rec(4, "attempt_end", attempt=1)]  # a record of a unit with no items holds no `item`
+           _rec(4, "unit_entered", attempt=1)]  # a record of a unit with no items holds no `item`
+    # (`unit_entered` stands where an `attempt_end` stood: the engine writes no `attempt_end` record, and a record kind
+    # no closed list holds is in no report, LRF-B4)
     for text in _reports(rec, tmp_path=tmp_path):
         rows = {kind: [ln for ln in text.splitlines() if f" {kind} " in f" {ln} "] for kind in
-                ("check", "engine_error", "attempt_start", "attempt_end")}
+                ("check", "engine_error", "attempt_start", "unit_entered")}
         assert all(len(v) == 1 for v in rows.values()), rows
-        assert "failed=a,b" in rows["check"][0] and "item=i2" in rows["check"][0]
-        assert "error=item_model" in rows["engine_error"][0] and "item=i2" in rows["engine_error"][0]
-        assert "item=i3" in rows["attempt_start"][0] and "i2" not in rows["attempt_start"][0]
-        assert "item=" not in rows["attempt_end"][0]
+        # `item=i2` and `item=i3` were asserted on their records' lines; an item is in no report (LRF-B3)
+        assert "failed=a,b" in rows["check"][0] and "item=" not in rows["check"][0]
+        assert "error=item_model" in rows["engine_error"][0] and "item=" not in rows["engine_error"][0]
+        assert "item=" not in rows["attempt_start"][0] and "i2" not in rows["attempt_start"][0]
+        assert "i3" not in rows["attempt_start"][0] and "item=" not in rows["unit_entered"][0]
 
 
 def _judgement(statuses: Any, blockers: list[str] | None = None) -> list[dict[str, Any]]:
@@ -306,10 +319,11 @@ def test_lff_ac13_the_blocking_judgement_line_stays_after_200_records_and_the_cu
     lines, left = _lines(rec, cause="judge_blocked:c1")
     assert len(lines) == 40 and left == 224  # 264 matching records, 40 kept
     (jl,) = [ln for ln in lines if " judgement " in f" {ln} "]
-    for part in ("statuses=c1:UNMET", "attempt=7", "item=i3", "visit=2", "blockers=c1"):
+    for part in ("statuses=c1:UNMET", "attempt=7", "visit=2", "blockers=c1"):
         assert part in jl, part
+    assert "item=" not in jl  # `item=i3` was asserted here; an item is in no report (LRF-B3)
     for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
-        assert "attempt=7" in text and "item=i3" in text and "visit=2" in text and "c1:UNMET" in text
+        assert "attempt=7" in text and "item=" not in text and "visit=2" in text and "c1:UNMET" in text
         assert "224 records left out, earliest first." in text
         assert len([ln for ln in text.splitlines() if ln.startswith("2026-11-25T04:")]) == 40
 
@@ -321,7 +335,7 @@ def test_lff_ac10_a_judgement_line_shows_the_visit_of_the_latest_unit_entered_be
     lines, _ = _lines(rec, cause="judge_blocked:c1")
     first, second = [ln for ln in lines if " judgement " in f" {ln} "]
     assert "visit=1" in first and "visit=3" not in first
-    assert "visit=3" in second and "attempt=2" in second and "item=i1" in second
+    assert "visit=3" in second and "attempt=2" in second and "item=" not in second  # `item=i1` was asserted (LRF-B3)
 
 
 def test_lff_ac13_the_latest_blocking_judgement_stays_among_more_than_40() -> None:  # LFF-AC13, ISS-AC10, AC 5
@@ -337,14 +351,14 @@ def test_lff_ac11_the_blocking_judgement_and_its_gate_are_kept_when_60_others_fo
         tmp_path: Path) -> None:  # LFF-AC11, ISS-AC10, AC 3
     decoy = _rec(1, "judgement", blockers=["c9"], statuses=[{"n": 1, "id": "c9", "status": "UNMET"}])
     blocking = _rec(2, "judgement", blockers=["c1"], statuses=[{"n": 1, "id": "c1", "status": "UNMET"}])
-    gate = _rec(3, "gate", reason="needs_owner")
+    gate = _rec(3, "gate", reason="escalate")  # a pause reason the engine writes (it wrote no `needs_owner`)
     rec = [_START, decoy, blocking, gate, *_others(4)]
     lines, left = _lines(rec, cause="judge_blocked:c1")
     assert len(lines) == 40 and left == 24
-    assert any("statuses=c1:UNMET" in ln for ln in lines) and any("gate" in ln and "needs_owner" in ln for ln in lines)
+    assert any("statuses=c1:UNMET" in ln for ln in lines) and any("gate" in ln and "escalate" in ln for ln in lines)
     assert not any("c9:UNMET" in ln for ln in lines)
     for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
-        assert "statuses=c1:UNMET" in text and "needs_owner" in text and "c9:UNMET" not in text
+        assert "statuses=c1:UNMET" in text and "escalate" in text and "c9:UNMET" not in text
         assert "24" in text and "records left out" in text
 
 
@@ -505,7 +519,8 @@ def test_lff_ac8_a_canary_in_any_new_field_reaches_no_issue_or_comment(tmp_path:
                       ("judge_unread_pass", {"sessions": [{"session": bad}, {"session": at}, {"session": "s.1"}]})):
         for _ in range(2):
             c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                          attributed=True, records=records, declared=_declared("plan", "ok_class", "s.1", "c1"))
+                          attributed=True, records=records,
+                          declared=_declared("plan", "ok_class", "s.1", "c1", "c2", "c-ok"))
             filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     texts = [i["body"] for i in host.issues] + [c["body"] for c in host.comments]
     assert texts

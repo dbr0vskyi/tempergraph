@@ -85,7 +85,8 @@ def test_lrf_ac2_a_ticket_with_no_declared_names_reads_not_recorded_for_a_declar
 
 
 def test_lrf_ac2_a_name_of_64_characters_is_admitted_and_one_of_65_is_not() -> None:  # LRF-AC2
-    ok, too_long = "u" * 63 + "1", "u" * 64 + "1"
+    # digit-free: a name of 20 or more letters and digits holding a digit is credential shaped (LRG-B1)
+    ok, too_long = "u" * 64, "u" * 65
     names = issue_context.declared_set({"units": [ok, too_long]})
     assert report_fields.admit("id", ok, names) == ok
     assert report_fields.admit("id", too_long, names) is None

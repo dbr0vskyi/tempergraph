@@ -769,8 +769,9 @@ def _answered(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
                 parts.append(f"{label} {text}")
                 for k, _n in (f.get(key) or {}).items():
                     if f"`{k}`" in text:
-                        _emit(collector, section, fname, str(k), names,
-                              report_sets.closed(key) if kind == "enum" and k != "not given" else None)
+                        # `not given` is the engine's own word for no answer: written, with no run value to read
+                        _emit(collector, section, fname, None if k == "not given" else str(k), names,
+                              report_sets.closed(key) if kind == "enum" else None)
         for label, key in (("items", "items"), ("median wait (s)", "wait_s_median")):
             v = f.get(key)
             if _number(v):

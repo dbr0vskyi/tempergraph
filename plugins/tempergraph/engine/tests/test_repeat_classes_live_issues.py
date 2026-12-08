@@ -77,7 +77,8 @@ def test_rpc_ac6_rpc_ac7_the_live_causes_file_the_repeated_blocks_and_record_the
         assert sig["repeated"] == blocks - cleared, cause  # blocks the next judgement did not clear
         assert sig["unrecorded"] == cleared, cause  # cleared with no `marks` in the records: not decided
         assert got[cause]["op"] == "filed", cause
-    assert found[ISSUE_383]["failed"] == ["k-c1", "k-c2"]  # both ids of the check stay in the one finding
+    # `["k-c1", "k-c2"]` was asserted as published: no declaration names them, so the finding holds no failed id (FFD-B20)
+    assert "failed" not in found[ISSUE_383]
     assert found[ISSUE_383]["repeat_class"] == "undecided"  # the next check passed, no record says the step changed files
     assert found[ISSUE_383]["signals"] == {"unrecorded": 1}
     assert (got[ISSUE_383]["op"], got[ISSUE_383]["reason"]) == ("recorded", "undecided")
@@ -160,7 +161,8 @@ def test_rpc_ac6_rpc_ac7_the_recorded_thread_files_the_block_that_came_again_and
     assert found[REC_382]["signals"] == {"unrecorded": 1}
     assert (got[REC_382]["op"], got[REC_382]["reason"]) == ("recorded", "undecided")
     # #383: both failures were followed by an attempt the gate let through; one finding still holds both ids
-    assert found[REC_383]["count"] == 2 and found[REC_383]["failed"] == ["k51", "k53"]
+    # `["k51", "k53"]` was asserted as published: no declaration names them, so the finding holds no failed id (FFD-B20)
+    assert found[REC_383]["count"] == 2 and "failed" not in found[REC_383]
     assert (found[REC_383]["repeat_class"], found[REC_383]["signals"]) == ("undecided", {"unrecorded": 2})
     assert (got[REC_383]["op"], got[REC_383]["reason"]) == ("recorded", "undecided")
     assert not any(REC_382 in str(i) or REC_383 in str(i) for i in host.issues)

@@ -66,12 +66,12 @@ PAUSE_REASONS = frozenset({
     "outcome_serves", "outcome_no_serving_unit", "map_fault", "map_empty", "map_items_passed", "step_failed",
     "output_contract", "council_dissent", "quorum", "rule", "tie", "timed_out", "launch_failed", "state", "timeout",
     "verdict", "empty", "judge_mcp", "view_unlisted", "same_session", "workspace_changed", "no_action_report",
-    "attempt_cap", "cost_cap", "finished", "-", "guard:judge_mcp", "guard:view_unlisted", "guard:same_session",
+    "attempt_cap", "cost_cap", "-", "guard:judge_mcp", "guard:view_unlisted", "guard:same_session",
     "guard:workspace_changed", "guard:no_action_report", "guard:discarded", "member_changed_the_workspace",
     "pause", "stop", "error", "local", "host", "dry_run", "trial", "not_given"})
 EXIT_REASONS = PAUSE_REASONS
 ERROR_CLASSES = frozenset({"workspace_refused", "item_model", "child_unknown", "write_failed", "OSError", "ValueError",
-                           "RuntimeError", "KeyError", "TypeError", "OSError", "AttributeError", "IndexError",
+                           "RuntimeError", "KeyError", "TypeError", "AttributeError", "IndexError",
                            "JSONDecodeError", "PermissionError", "FileNotFoundError", "TimeoutError",
                            "UnicodeDecodeError", "unknown", "model", "refused", "denied", "auth"})
 ROUTE_NODES = ROUTE_TARGETS

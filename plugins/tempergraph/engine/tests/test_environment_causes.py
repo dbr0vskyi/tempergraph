@@ -41,11 +41,11 @@ def earlier(*machines: str, **kw: Any) -> list[dict[str, Any]]:
 
 def test_enc_ac1_a_check_marked_environmental_leaves_a_finding_of_the_workflows_side(repo: Path) -> None:
     # ENC-AC1
-    pause_env(finding("a", "no git"), finding("b", "no net"))
+    pause_env(finding("c-a", "no git"), finding("b", "no net"))  # `c-a` is a criterion the fixture workflow declares
     run_s(repo)
     (f,) = [x for x in read_findings(state_root_path(repo), "demo", "T-1") if x["cause"] == "environmental"]
     assert (f["class"], f["side"], f["unit"]) == ("infra", "workflow", "s")
-    assert f["failed"] == ["a", "b"]
+    assert f["failed"] == ["c-a"]  # `["a", "b"]` was asserted as published: `b` is named by no declaration (FFD-B20)
     text = f["remedy"].lower()
     assert "check" in text and "environment" in text and "prompt" not in text and "step" not in text
 

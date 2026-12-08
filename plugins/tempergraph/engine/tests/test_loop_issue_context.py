@@ -40,8 +40,10 @@ RECORDS: list[dict[str, Any]] = [
 
 def cand(unit: str, fp: str, cause: str = "judge_unread_pass", **kw: Any) -> Candidate:
     f = finding(unit=unit, fingerprint=fp, cause=cause, thread="demo/T-9", **kw)
+    names = declared_names(f)  # the blocker c-file of the records is a criterion the workflow declares (LRF-B3)
+    names["criteria"] = [*names.get("criteria", []), "c-file"]
     return Candidate(finding=f, confidence=0.9, attributed=True, records=RECORDS, mode="dev", judge_executor="claude",
-                     declared=declared_names(f))
+                     declared=names)
 
 
 def file_all(host: MemoryCodeHost, tmp_path: Path, *cs: Candidate) -> list[dict[str, Any]]:
@@ -167,7 +169,8 @@ def test_the_context_of_a_paused_segment_is_built_from_that_segment() -> None:  
     bare = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T02:00:00+00:00")
     assert "facts" not in bare["run"] and bare["run"]["exit_reason"] == "retries_spent"  # also with no facts row
     # every fact of SIL-B37, a touch of two classes included (SIL-B43), as ids and enums
-    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan item=- decision=proceed caller=agent "
+    # the `item` fact (asserted as `item=-` before) is a record-only name and is left out (LRF-B3, LRF-B21)
+    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan decision=proceed caller=agent "
                                    "ruling=given feedback=not_given touch=rescue,steer workspace=unchanged "
                                    "next_gate=none")
     odd = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T01:00:00+00:00",
@@ -214,7 +217,8 @@ def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-A
             "statuses": [{"n": 1, "id": value, "status": "UNMET"}, {"n": 2, "id": "c-list", "status": "UNMET"}]},
            {"kind": "session_opened", "unit": "plan", "model": value},
            {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value}]
-    lines, _ = issue_context.log_lines(rec, ["plan"])
+    declared = {"units": ["plan"], "criteria": ["c-ok", "c-two", "c-list"]}  # the ids the workflow declares (LRF-B3)
+    lines, _ = issue_context.log_lines(rec, ["plan"], declared=declared)
     assert lines and not any("@" in ln for ln in lines)
     assert any("reason=ok_one" in ln for ln in lines)  # the element that passes stays
     assert any("c-ok:UNMET" in ln for ln in lines)  # the pair that passes stays
