@@ -352,8 +352,9 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         if a.json:
             _emit(env, doc)
             return 0
-        lines = [f"{e['case']} {e['criterion']} {e['expected']}: {e['reason']} "
-                 f"(proposed by {e['proposer'].get('agent') or e['proposer'].get('kind') or 'unknown'})"
+        lines = [f"{e['case']} {e['criterion']} {e['expected']}: {e['reason']} (proposed by "
+                 f"{e['proposer'].get('kind') or 'unknown'}, host {e['proposer'].get('host') or 'unknown'}, "
+                 f"app {e['proposer'].get('caller_app') or 'none'})"
                  for e in doc["entries"]] or [f"{a.workflow} {a.gate}: no proposed label waits for a person"]
         if doc["stale"]:
             lines.append("stale, not on the sheet:")

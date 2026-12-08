@@ -183,6 +183,17 @@ def test_sheet_orders_judged_first_and_digest_follows_entries(tmp_path: Path, re
     assert all(e["criterion"] != "c1" for e in after["entries"]) and after["digest"] != doc["digest"]
 
 
+def test_text_sheet_shows_the_proposers_kind_host_and_app(tmp_path: Path, repo: Path) -> None:  # LPC-AC5, LPC-B5
+    spec = pkg_spec(tmp_path, "a")
+    assert label_cli(spec, repo, "a", "c1", "UNMET", "Seen.", "--caller", "agent", "--caller-app", "triage-bot",
+                     signals=({}, False))[0] == 0
+    [entry] = json.loads(sheet_cli(spec, repo, "--json")[1])["entries"]
+    assert (entry["proposer"]["kind"], entry["proposer"]["host"], entry["proposer"]["caller_app"]) == (
+        "agent", "messages-api-app", "triage-bot")
+    line = next(x for x in sheet_cli(spec, repo)[1].splitlines() if x.startswith("a c1"))
+    assert "agent" in line and "messages-api-app" in line and "triage-bot" in line
+
+
 def test_sheet_with_no_proposal_prints_a_digest_and_no_entry(tmp_path: Path, repo: Path) -> None:  # LPC-AC5
     spec = sheet_spec(tmp_path / "pkg")
     make_case(spec, "a", True, label=False)
