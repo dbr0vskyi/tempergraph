@@ -1,7 +1,7 @@
 ---
 task: j1b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md, plugins/tempergraph/docs/specs/plugin-shell.spec.md, plugins/tempergraph/docs/specs/caller-provenance.spec.md]
 ---
 

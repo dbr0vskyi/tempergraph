@@ -12,15 +12,19 @@
 
 ## Verification
 
-- `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py`: the phases ran `tests/test_label_proposals.py`, `tests/test_calibration.py`, `tests/test_judge_risk_calibration.py` and `tests/test_contract_tables.py` with `-n 0`, and all passed. The join session runs the whole command once through the check preview.
-- `cd plugins/tempergraph/engine && ruff check src tests`: clean after phase 3.
-- `cd plugins/tempergraph/engine && mypy`: clean after phase 3.
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py tests/test_shell_skills.py`: the phases ran `tests/test_label_proposals.py`, `tests/test_calibration.py` and `tests/test_shell_skills.py` with `-n 0` and saw them pass (phase 3 printed dots and no summary line); `tests/test_judge_risk_calibration.py` and `tests/test_contract_tables.py` were run in earlier visits. The join session runs the whole command once through the check preview.
+- `cd plugins/tempergraph/engine && ruff check src tests`: clean after phase 3; run once more through the preview by the join session.
+- `cd plugins/tempergraph/engine && mypy`: clean after phase 3; run once more through the preview by the join session.
 
 ## Deviations
 
 - Phase 2: each sheet entry also carries an entry `hash` (used by the state-root record of the printed sheet), and the sheet's last key is `line`. The plan named neither.
 - Phase 3: `evals confirm` saves one label per entry through `write_label` (one atomic write each), not one write per case. Before each case it re-reads the case's entries and checks them against the sheet. On a change it stops with exit 2 and names the cases written and not written.
-- Phase 4 (docs only): the rows 4.1 and 4.2 had no Completed cell, so one was added to carry the mark. No test file was run for it.
+- Phase 3: the completed marks of rows 3.1 to 3.11 were written as eleven edits, not one, because `sed` was denied.
+- Phase 4: rows 4.1 and 4.2 already held the planned text from an earlier visit; the phase checked them against SHL-B18 and SHL-B19 and changed neither file. The new test of row 4.3 (`test_evals_skill_proposes_only_on_request_and_never_confirms`, SHL-AC7) passed on its first run, so it was not seen failing.
+- Phase 4 (docs only): rows 4.1 and 4.2 had no Completed cell, so one was added to carry the mark.
+- Phases 1 to 3: rows already had their change from an earlier visit; those visits changed no source or test file and only wrote marks.
 - Step 7, specs read outside the plan's front matter: `lifecycle-and-evals.spec.md` (LIF-B24, a harvest candidate is no label) and `eval-suites.spec.md` (EVS-B5, EVS-B15, rates carry the judge's error). The change makes none of them false. The other specs that matched the search are about run statistics, supervision and cost, which this change does not touch, so I did not read them.
-- Join session: the five tests named in the Rows table now also carry the task's own id (`AC 1` to `AC 5`) in the comment on their `def` line, beside their spec ids, because the gate looks for `AC <n>`. No test body changed.
+- Join session: the five tests named in the Rows table also carry the task's own id (`AC 1` to `AC 5`) in the comment on their `def` line, beside their spec ids, because the gate looks for `AC <n>`. No test body changed.
 - The AC 1 to AC 5 tests named above are the main proof of each criterion. Other tests of the same file and the rewritten closing assertion of `tests/test_calibration.py::test_evals_bar_and_label_make_no_model_call` carry the same criteria.
+- The review note `docs/tasks/j1b.review.md` lists three non-blocking findings (the text sheet shows the proposer's kind only; the judged-first order uses `judged_blockers`; `confirm` is not all-or-nothing across cases). The plan settled the last one (writes one case at a time, stops and names written and unwritten cases); none was changed in this visit.
