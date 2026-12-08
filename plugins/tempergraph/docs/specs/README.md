@@ -123,6 +123,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.
+- [command-turn-queue.spec.md](command-turn-queue.spec.md) TRQ: the order in which runs that wait for the machine's turn take it, and where a waiting run stands.
 - [cause-rates-by-version.spec.md](cause-rates-by-version.spec.md) CRV: a cause's rate on each workflow version: the verb that prints it and the current version's rate in the backlog and the loop report.
 - [check-time-limit.spec.md](check-time-limit.spec.md) CLIM: a gate check's limit.
 - [command-limit-from-recorded-durations.spec.md](command-limit-from-recorded-durations.spec.md) CLRD: the seconds a gate's check gives a command beyond the gate's limit, read from its recorded durations, and the reading before a run of how close a gate's commands are to the limit.

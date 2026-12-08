@@ -1,5 +1,7 @@
 # A command takes the machine's turn only when it is declared long or recorded long
 
+Replaced by [`the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls`](the-turn-goes-to-the-longest-waiter-and-a-wait-ends-when-it-stalls.adr.md), which restates this record's decision, gives the turn to the run that has waited longest and ends a wait when the turn stops passing. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 Runs that share one machine slow each other's long verification commands, and a command slowed past its limit is killed for it (issue 400). A run's own git and gh calls and a script's commands queued behind another run's suite, because a command with no record counted as long and only a call that asked for reuse left a row (issue 437). Whether a first start that nothing shows long may start at once was answered yes by the operator, an agent, at the run's pause (D47); the owner accepted that price on 2026-12-06 (D49).

@@ -18,11 +18,11 @@ Read the JSON the run printed (`payload`). Show, in this order:
      or, when the gate's `check` record holds a `longer_limits` entry for it, 1.25 times its longest recorded run
      alone (`limit_read_from_s`), never above `run.check_timeout_ceiling` (default 2) times the gate's limit;
    - a machine-busy pause (reason `machine_busy`): a long command waited for another run's command on the machine
-     past `command_turn_wait_s` and was not started; show each entry of `payload.turn_spent` and say that nothing
+     for `command_turn_wait_s` seconds in which the turn passed to no other run and was not started; show each entry of `payload.turn_spent` and say that nothing
      was judged;
    - an environmental pause of a script (reason `environmental`, one blocker of criterion `script`): a script's
-     long command waited for the machine's turn past `command_turn_wait_s`; the blocker's place is the command's
-     prefix and its problem the seconds waited; say that the command did not start and nothing was judged;
+     long command waited `command_turn_wait_s` seconds in which the turn passed to no other run; the blocker's
+     place is the command's prefix and its problem those seconds; say that the command did not start and nothing was judged;
    - an answers-undelivered pause (reason `answers_undelivered`): the answers of an ask unit could not be read, no
      session started and nothing was judged; show the blocker's problem word (`missing`, `unreadable` or
      `malformed`) and the ask unit it names;

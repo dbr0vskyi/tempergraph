@@ -47,6 +47,28 @@
         "AVR-AC4"
       ],
       "note": "A workflow package is now built from its source files as they are on every load, even when a file was rewritten with the same number of bytes in the same second as its last change; before, a compiled copy of the older text could be read in that case and the load built the older workflow, which made `author verify` skip the generated-tests rung now and then. The load reads no compiled copy and writes none. When `author verify` stops at a failed rung, the row of every later rung in the `--json` report holds `stopped_by` with that rung's `rung` and `name` and the `codes` of its findings, each once, and is `null` otherwise; the text report ends the line of each later rung with `(stopped by rung <n> <name>: <codes>)`."
+    },
+    {
+      "id": "E0.12.0-3",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "Runs that wait for the machine's turn are now served in the order they asked, and `status` shows each one's place.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the order, the place fields and the bound's counting change inside the engine; no setting, declaration or document of a workflow changes and `run.command_turn_wait_s` keeps its key and default"
+      },
+      "proof": [
+        "TRQ-AC1",
+        "TRQ-AC2",
+        "TRQ-AC3",
+        "TRQ-AC4",
+        "TRQ-AC5",
+        "TRQ-AC6"
+      ],
+      "note": "When the machine's turn is free and several runs wait for it, it goes to the run whose wait began first, not to the one whose poll came first. `status`, `wait` and `why` show the waiting command's place, the number of runs ahead, the holder of the turn and the holder's prefix, and the run writes a `moved` record when the place changes. `run.command_turn_wait_s` now counts the seconds in which the turn passed to no other run, from the ask or from the last time it passed, so a run that moves up the queue is not paused `machine_busy` while a hung holder still ends every wait. A run that stops waiting, whose check worker ended, that was stopped or whose runner was killed leaves the queue within 5 seconds."
     }
   ]
 }

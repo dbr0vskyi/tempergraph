@@ -270,7 +270,9 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     if row.get("state") == "running":  # STD-B2: no pause, check or judgement fact
         waits = row.get("turn_wait")  # STD-B24: a running thread that waits for the machine's turn says so
         if isinstance(waits, Mapping):
-            return {**base, "turn_wait": {k: waits.get(k) for k in ("prefix", "cwd", "since")}}
+            keys = ("prefix", "cwd", "since")
+            extra = tuple(k for k in ("place", "ahead", "holder", "holder_prefix") if k in waits)
+            return {**base, "turn_wait": {k: waits.get(k) for k in (*keys, *extra)}}
         return base
     _, found = _segment(recs)
     ended: Mapping[str, Any] = found or {}
@@ -348,8 +350,17 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         w = model.get("turn_wait")
         if isinstance(w, Mapping):
             where = f" in {w['cwd']}" if w.get("cwd") else ""
+            at = ""
+            if w.get("place") is not None:
+                at = f", place {w['place']}"
+                if w.get("ahead") is not None:
+                    at += f" ({w['ahead']} ahead)"
+            if w.get("holder"):
+                at += f", held by {w['holder']}"
+                if w.get("holder_prefix"):
+                    at += f" ({w['holder_prefix']})"
             return [f"{model['thread_id']} ({model['workflow']}) is running and waits for the machine's turn "
-                    f"for {w.get('prefix')}{where} since {w.get('since')}: no stop document"]
+                    f"for {w.get('prefix')}{where} since {w.get('since')}{at}: no stop document"]
         return [f"{model['thread_id']} ({model['workflow']}) is running: no stop document"]
 
     def listed(title: str, name: str) -> list[str]:

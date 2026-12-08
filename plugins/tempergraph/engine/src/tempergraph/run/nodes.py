@@ -1675,7 +1675,8 @@ class EngineNodes:
             if att.get("script_spent") is not None:  # SCR-B13: the command's prefix, never its arguments; no budget
                 placeholder["blockers"] = [{
                     "criterion": "script", "place": str(att["script_spent"]) or None,
-                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}]
+                    "problem": f"not started: the machine's turn passed to no other run for "
+                               f"{self.ctx.command_turn_wait_s} s"}]
             if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
                                                       and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
@@ -1791,7 +1792,8 @@ class EngineNodes:
         start, with its declared prefix and the seconds of `command_turn_wait_s`, never its argument text."""
         listed = list(blockers) or [{"criterion": "check", "problem": "check FAIL"}]
         listed += [{"criterion": "check", "place": e["prefix"] or None,
-                    "problem": f"not started: waited {self.ctx.command_turn_wait_s} s for the machine's turn"}
+                    "problem": f"not started: the machine's turn passed to no other run for "
+                               f"{self.ctx.command_turn_wait_s} s"}
                    for e in entries]
         return {"verdict": str(Verdict.ESCALATE), "reason": "machine_busy", "blockers": listed}
 
@@ -1926,7 +1928,8 @@ class EngineNodes:
         """TRN-B15: writes a `turn_wait` record for a wait of the check; `waiting_seq` pairs an end with its start."""
         def write(rec: dict[str, Any]) -> int:
             fields = {k: v for k, v in rec.items() if k in ("state", "prefix", "cwd", "at_base", "waited_s",
-                                                            "waiting_seq")}
+                                                            "waiting_seq", "place", "ahead", "holder",
+                                                            "holder_prefix", "cut_short")}
             return self.ctx.log.write("turn_wait", unit=unit, item=att.get("item"), attempt=att.get("attempt"),
                                       **fields)
         return write
