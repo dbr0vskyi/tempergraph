@@ -471,9 +471,10 @@ def child_confirm(mode: str, spec: Any, repo: Path, digest: str, home: Path, *ex
 
 
 def write_journal(home: Path, *turns: dict[str, Any]) -> None:
-    p = home / "supervision" / "claude-code" / "sess-1.jsonl"
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text("".join(json.dumps({"kind": "person_turn", **t}) + "\n" for t in turns))
+    """The host session's journal, written by the producer the hook uses (`append`), not by hand."""
+    from tempergraph.observe.supervision_cost import append
+
+    append(home, "claude-code", "sess-1", [{"entry": "person_turn", **t} for t in turns])
 
 
 def test_a_relayed_confirmation_needs_the_level_and_records_it(
