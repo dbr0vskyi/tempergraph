@@ -36,12 +36,11 @@
 
 ## Uncertainties
 
-- U1 existing behaviour: criterion 2 refuses a rewrite of a hand-written body unless the person names that intent, but VRL-B20 and VRL-AC17 say the command run with the tag's name changes the body of a release a person wrote, and nothing more is asked. The criterion contradicts that behaviour. The spec's stated reason (an explicit named tag is the person's command; VRL-B21) applies only in part, since naming the tag is not naming the intent to replace. Shapes whether VRL-B20 and VRL-AC17 are reworded or the criterion is kept. Route: owner
-- U2 failures: "for every inconsistency the check knows" (criterion 3): the check is `consistency_problems` in `.github/check-versions.py` and its twin in `site/build.py`; the set can grow, and a tester could count either. Shapes which cases the tests must cover. Route: code
-- U3 data: how does the command tell "a body it generated" (marker or digest, A1)? A marker in the body changes what a reader sees or what the tag job writes (VRL-B15 to B17); a digest needs a place to be kept. Shapes the behaviour written for VRL-B15/B20. Route: plan
-- U4 life cycle: the three published bodies from 2026-12-06 hold no marker; after this change the command refuses them unless the flag is given. Whether that is the wanted first-use state is not said. Detail of the refusal message. Route: plan
-- U5 existing behaviour: with the notes moved into 0.12.0, does the engine's suite still pass its version-parity and "version rises" tests (VER-B30, VER-B32) with no 0.13.0 file? Detail settled by running them. Route: plan
-- U6 terms: "its short line and group" and "release content written from what each note says and nothing more" (criterion 4): the limits are in RLC-B5 (25 words, 200 characters) and RLC-B9/B11; the word "nothing more" is measured by the check on code spans only. Detail of wording. Route: plan
+- U1 failures: "for every inconsistency the check knows" (criterion 3): the check is `consistency_problems` in `.github/check-versions.py` and its twin in `site/build.py`; the set can grow, and a tester could count either. Shapes which cases the tests must cover. Route: code
+- U2 data: how does the command tell "a body it generated" (marker or digest, A1)? A marker in the body changes what a reader sees or what the tag job writes (VRL-B15 to B17); a digest needs a place to be kept. Shapes the behaviour written for VRL-B15 and VRL-B20. Route: code
+- U3 life cycle: the three published bodies from 2026-12-06 hold no marker; after this change the command refuses them unless the flag is given. Whether that is the wanted first-use state is not said. Detail of the refusal message. Route: plan
+- U4 existing behaviour: with the notes moved into 0.12.0, does the engine's suite still pass its version-parity and "version rises" tests (VER-B30, VER-B32) with no 0.13.0 file? Detail settled by running them. Route: plan
+- U5 terms: "its short line and group" and "release content written from what each note says and nothing more" (criterion 4): the limits are in RLC-B5 (25 words, 200 characters) and RLC-B9/B11; "nothing more" is measured by the check on code spans only. Detail of wording. Route: plan
 
 ## Gaps
 
@@ -54,14 +53,10 @@
 
 ## Owner decisions
 
-- G1: Criterion 2 makes the rewrite command refuse a hand-written body unless the person names the intent, where VRL-B20 and VRL-AC17 have it replace such a body when run with the tag's name. Which wins?
-  - Options: a) Keep VRL-B20 and VRL-AC17 and stop for a changed request; b) Follow the criterion and reword VRL-B20, VRL-AC17 and add the refusal and the flag in the same run
+- G1: Criterion 2 makes the rewrite command refuse a hand-written body unless the person names the intent, where VRL-B20 and VRL-AC17 have it replace such a body when run with the tag's name. The spec's stated reason (an explicit named tag is the person's command, VRL-B21) applies only in part, since naming the tag is not naming the intent to replace. Which wins?
+  - Options: a) Keep VRL-B20 and VRL-AC17 and stop for a changed request; b) Follow the criterion and reword VRL-B20 and VRL-AC17 and add the refusal and the flag in the same run
   - Default: a
-  - If wrong: the run stops with nothing delivered for criterion 2, and the owner re-issues the request; or (if b is wanted) a delayed run.
-- U1: Same question as G1, seen as a question of intent. It is answered by the answer to G1.
-  - Options: a) Keep VRL-B20 as it is and stop; b) Reword VRL-B20 and VRL-AC17 to the criterion
-  - Default: a
-  - If wrong: as G1.
+  - If wrong: the run stops with nothing delivered for criterion 2 and the owner re-issues the request; or, if b was wanted, the run is delayed.
 
 ## Route
 
