@@ -14,6 +14,8 @@
         "action": "none",
         "reason": "a new run setting and new fields of the command rows, the `check` record and the config reading; with `run.check_timeout_ceiling` at 1 or no recorded run a command is given the seconds it had before, and no setting, declaration or document of a workflow changes"
       },
+      "line": "A command that ran alone for nearly as long as its gate's limit now gets more time, up to `run.check_timeout_ceiling` times the limit.",
+      "group": "Checks",
       "proof": [
         "CLRD-AC1",
         "CLRD-AC2",
@@ -39,6 +41,8 @@
         "action": "none",
         "reason": "a new key `stopped_by` is added to each rung row of the `author verify` report and its text line gains a clause; no setting, declaration or document of a workflow changes"
       },
+      "line": "A package load reads its source as it is, and `author verify` names the rung that stopped the ladder on each rung it skipped.",
+      "group": "Authoring",
       "proof": [
         "PKG-AC11",
         "AVR-AC1",
@@ -47,6 +51,97 @@
         "AVR-AC4"
       ],
       "note": "A workflow package is now built from its source files as they are on every load, even when a file was rewritten with the same number of bytes in the same second as its last change; before, a compiled copy of the older text could be read in that case and the load built the older workflow, which made `author verify` skip the generated-tests rung now and then. The load reads no compiled copy and writes none. When `author verify` stops at a failed rung, the row of every later rung in the `--json` report holds `stopped_by` with that rung's `rung` and `name` and the `codes` of its findings, each once, and is `null` otherwise; the text report ends the line of each later rung with `(stopped by rung <n> <name>: <codes>)`."
+    },
+    {
+      "id": "E0.12.0-4",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The repository's version check refuses a raised version whose change notes lack the readable parts.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a check of this repository's own change notes; no setting, declaration or document of a workflow changes"
+      },
+      "line": "The version check now refuses a raised version whose entries lack a `line` or a `group`, or whose `release` is missing or too long.",
+      "group": "Release notes",
+      "note": "`.github/check-versions.py` reads the change notes of a raised version for the `line` and `group` of each entry and for `release`: a summary, highlights, for the engine a title and an intro, and a step for every breaking note or note with a migrate action. It names the file and the entry id or the code span of each fault. A version that is not raised is not read."
+    },
+    {
+      "id": "E0.12.0-5",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The release of every plugin gets a readable body made from its change notes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the body of a release made by the tag job changes; no setting, declaration or document of a workflow changes"
+      },
+      "line": "The release of every plugin now gets a readable body from its notes: summary, highlights, steps and a link to the notes.",
+      "group": "Release notes",
+      "note": "`.github/release-versions.py` makes one body for every plugin from the `release` of its change notes. A version with no release content keeps the dense body with no warning, and content that is not consistent gets that body with one warning and the tag is not failed."
+    },
+    {
+      "id": "E0.12.0-6",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A command rewrites the body of one existing release, and refuses a body it did not make.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new script; no setting, declaration or document of a workflow changes"
+      },
+      "line": "`.github/rewrite-release.py <tag>` rewrites one release's body, but refuses a body it did not make unless `--replace-hand-written` is given.",
+      "group": "Release notes",
+      "note": "`.github/rewrite-release.py <tag>` changes the body of the release of that tag to the body the tag job would make and nothing else of it or of another release. The body it writes ends with its mark, a line that holds a digest of the body. It refuses, with exit status 1 and nothing changed, a body it did not make or that was changed after it made it, the bodies the tag job makes included, unless `--replace-hand-written` is given. With no name or a tag with no release it changes nothing and exits with a failure. No workflow runs it."
+    },
+    {
+      "id": "E0.12.0-7",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A skill writes the readable parts of a version's change notes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new skill; no setting, declaration or document of a workflow changes"
+      },
+      "line": "The new `release-content` skill writes the `line`, the `group` and `release` of a version's notes and runs the check.",
+      "group": "Skills",
+      "note": "The `release-content` skill changes only the `line`, the `group` and `release` of a version's change notes, shows them to the person, commits the file locally after a yes, runs the repository check and mends each fault or names the ones it could not mend."
+    },
+    {
+      "id": "E0.12.0-8",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "An engine version with change notes and no date is left out of the blog with no problem.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the site build only; no setting, declaration or document of a workflow changes"
+      },
+      "line": "An engine version with notes and no date no longer fails the site build; it stays off the blog until it is released.",
+      "group": "Site",
+      "note": "The site build leaves an engine version that has change notes and no date out of the blog and reports no problem about it, and it takes a release post's title and intro from the `release` of the notes."
     }
-  ]
+  ],
+  "release": {
+    "title": "Release notes a person can read, and longer limits for checks",
+    "intro": "This version makes the release of every plugin readable: the notes carry a summary, highlights and steps, a check refuses a version without them, and a skill writes them. A command that ran alone for long also gets more time.",
+    "summary": "Every plugin's release now gets a readable body made from its change notes. The repository check refuses a raised version whose notes lack the parts, a skill writes them, and one command rewrites a published release and refuses a body it did not make unless `--replace-hand-written` is given.",
+    "highlights": [
+      "The version check reads the `line`, the `group` and `release` of a raised version.",
+      "The `release-content` skill writes them and runs the check.",
+      "`.github/rewrite-release.py` rewrites one published release and refuses a body it did not make unless `--replace-hand-written` is given.",
+      "A command that ran alone for nearly as long as its gate's limit gets more time, up to `run.check_timeout_ceiling` times the limit."
+    ]
+  }
 }
