@@ -376,7 +376,8 @@ def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_
             rec("pause", 6, unit="review", pause_kind="escalation", reason="environmental"), exited(3, "escalation")]
     doc = made(status_row(gate()), recs=recs)
     assert doc["attempt"] == {"number": None, "judge": None, "check": {
-        "result": "FAIL", "environmental": True, "failed": ["c1", "c2"], "evidence": "c1: no", "output": None}}
+        "result": "FAIL", "environmental": True, "failed": ["c1", "c2"], "evidence": "c1: no", "output": None},
+        "gate": None, "repeat_cause": None, "earlier": []}
     assert "failed criteria:\n  c1\n  c2" in stop_document.to_text(doc)
     bare = [started(), rec("unit_entered", 2, unit="review", visit=1), exited(3, "escalation")]
     assert made(status_row(gate()), recs=bare)["attempt"] is None
@@ -388,7 +389,7 @@ def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_
 def test_std_ac8_cost_holds_the_reported_and_estimated_figures_and_the_incomplete_flag_of_the_row() -> None:  # STD-AC8
     row = status_row(state="stopped", cost={"reported": 0.42, "estimated": 0.5, "incomplete": True})
     doc = made(row, None, [started(), exited(4, "person")])
-    assert doc["cost"] == {"reported": 0.42, "estimated": 0.5, "incomplete": True}
+    assert doc["cost"] == {"reported": 0.42, "estimated": 0.5, "incomplete": True, "sessions": None}
 
 
 def test_std_ac8_a_row_with_no_cost_figure_and_no_exit_record_shows_none_and_never_zero() -> None:  # STD-AC8
@@ -397,7 +398,7 @@ def test_std_ac8_a_row_with_no_cost_figure_and_no_exit_record_shows_none_and_nev
     assert doc["cost"]["reported"] is None and doc["cost"]["estimated"] is None
     assert doc["exit_code"] is None and doc["exit_reason"] is None
     bare = made(status_row(state="stopped"), None, [started()])
-    assert bare["cost"] == {"reported": None, "estimated": None, "incomplete": None}
+    assert bare["cost"] == {"reported": None, "estimated": None, "incomplete": None, "sessions": None}
 
 
 def test_std_ac8_a_real_run_gives_the_cost_of_its_status_row(repo: Path) -> None:  # STD-AC8

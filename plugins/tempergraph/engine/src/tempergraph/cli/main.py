@@ -1106,7 +1106,8 @@ def cmd_facts(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_why(env: Env, a: argparse.Namespace) -> int:
-    """STD-B1 to STD-B5: the stop document of one thread; writes nothing and never hands a lost runner over."""
+    """STD-B1 to STD-B5, STD-B32: the stop document of one thread; writes nothing and never hands a lost runner over.
+    A thread whose checkpoint cannot be read is reported as `status` reports it, and the verb exits 1."""
     from tempergraph.observe import stop_document
 
     spec, tid = _one(env, a.selector)
@@ -1115,7 +1116,7 @@ def cmd_why(env: Env, a: argparse.Namespace) -> int:
         raise UsageError(_no_thread(env, a.selector))
     text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
     env.out.write(text if text.endswith("\n") else text + "\n")
-    return 0
+    return ExitCode.INTERNAL if model.get("state") == "unreadable" else 0
 
 
 def cmd_graph(env: Env, a: argparse.Namespace) -> int:
