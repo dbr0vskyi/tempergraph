@@ -76,6 +76,23 @@ if args[:2] == ["release", "create"]:
     with open(os.environ["GH_STATE"], "w", encoding="utf-8") as handle:
         json.dump(state, handle)
     sys.exit(0)
+if args[:2] == ["release", "view"]:
+    record = load().get(args[2])
+    if record is None:
+        refuse("release not found")
+    print(json.dumps({"tagName": args[2], "name": record["title"], "body": record["body"],
+                      "isDraft": record["draft"], "isPrerelease": record["prerelease"]}))
+    sys.exit(0)
+if args[:2] == ["release", "edit"]:
+    if args[3:] != ["--notes-file", "-"]:
+        refuse("the stand-in edits only the body: " + " ".join(args[3:]))
+    state = load()
+    if args[2] not in state:
+        refuse("release not found")
+    state[args[2]]["body"] = sys.stdin.read()
+    with open(os.environ["GH_STATE"], "w", encoding="utf-8") as handle:
+        json.dump(state, handle)
+    sys.exit(0)
 if args[:2] == ["workflow", "run"]:
     if os.environ.get("GH_REFUSE_WORKFLOW"):
         refuse("HTTP 422: the workflow cannot be started")
