@@ -15,6 +15,7 @@ from typing import Any
 import pytest
 
 from tests.test_repository_versions import (
+    bump,
     check,
     commit,
     manifest,
@@ -268,6 +269,22 @@ def test_a_line_whose_code_span_is_in_its_own_entrys_note_passes(repo: Path) -> 
         entry(notes)["line"] = "Adds `--here`."
 
     code, out, _ = raised(repo, "oth", mutate)
+    assert code == 0, out
+
+
+# -- RLC-AC1: this repository's own engine notes ---------------------------------------------------------------------
+
+
+def test_the_engine_notes_of_the_current_version_pass_the_check(repo: Path) -> None:
+    # RLC-AC1, AC 2
+    from tempergraph.constants import ENGINE_VERSION
+    from tests.conftest import SRC
+
+    own = json.loads((SRC / "data" / "changelog" / f"{ENGINE_VERSION}.json").read_text(encoding="utf-8"))
+    base = scratch(repo, "eng", eng="0.0.1")
+    bump(repo, "eng", ENGINE_VERSION, notes=False)
+    put(repo, f"plugins/eng/{notes_file('eng').format(v=ENGINE_VERSION)}", own)
+    code, out = check(repo, base, commit(repo))
     assert code == 0, out
 
 
