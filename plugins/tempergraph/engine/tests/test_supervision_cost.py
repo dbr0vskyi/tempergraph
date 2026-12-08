@@ -200,6 +200,33 @@ def test_hooks_keep_no_text(repo: Path, tmp_path: Path, monkeypatch: Any) -> Non
     assert crossed == []
 
 
+@pytest.mark.parametrize("with_root", [True, False])
+def test_hook_names_a_confirmation_pair(repo: Path, tmp_path: Path, monkeypatch: Any, with_root: bool) -> None:  # PRV-AC8
+    monkeypatch.setenv("TEMPERGRAPH_FLUSHER", "off")
+    if with_root:
+        go(repo, standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge()]), task="T-1")
+        cwd = repo
+    else:
+        cwd = tmp_path / "bare"
+        cwd.mkdir()
+    prompts = {"S1": f"please run evals confirm now, {CANARY}", "S2": f"confirm {CANARY}",
+               "S3": "reconfirm evals", "S4": "evals-confirm"}
+    for session, prompt in prompts.items():
+        payload = {"session_id": session, "cwd": str(cwd), "prompt": prompt}
+        monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
+        code, _, _ = cli(repo, None, "supervision", "hook", "UserPromptSubmit", signals=({}, False))
+        assert code == 0
+    names = {}
+    for session in prompts:
+        entries = sco.read(sco.journal_path(home_path(), "claude-code", session))
+        names[session] = next(e for e in entries if e["entry"] == "person_turn")["names"]
+    assert names["S1"] == ["confirm", "evals"]
+    assert "evals" not in names["S2"] and "evals" not in names["S3"] and "confirm" not in names["S3"]
+    assert names["S4"] == []
+    journals = [p for p in sorted(home_path().rglob("*")) if p.is_file()]
+    assert all(CANARY not in p.read_text(errors="replace") for p in journals)
+
+
 def test_engine_sessions_write_nothing(repo: Path, tmp_path: Path, monkeypatch: Any) -> None:  # SCO-B6, AC-5
     transcript = tmp_path / "t.jsonl"
     _transcript(transcript)
