@@ -101,6 +101,11 @@ def test_std_ac2_why_changes_no_file_adds_no_record_and_starts_no_process(
             assert cli(repo, ex, "why", f"demo/{task}", *extra)[0] == 0
     with held(repo, "T-2"):
         assert cli(repo, ex, "why", "demo/T-2")[0] == 0
+    code, doc, _ = cli(repo, ex, "why", "demo/T-3", "--json")  # a thread whose document holds the new facts
+    assert code == 0 and doc["state"] == "stopped" and doc["budgets"] and doc["events"] and doc["events_command"]
+    assert doc["run"]["last_seq"] and "events demo/T-3 --since" in doc["events_command"]
+    code, text, _ = cli(repo, ex, "why", "demo/T-3")
+    assert code == 0 and "budgets:" in text and "last records:" in text and "read on with:" in text
     assert (hash_tree(root), hash_tree(home_path())) == before
     assert ex.calls == [] and started_ == []
 

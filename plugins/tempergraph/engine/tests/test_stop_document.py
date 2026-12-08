@@ -543,6 +543,51 @@ def test_std_ac12_a_thread_stopped_on_each_stop_kind_fits_4000_characters() -> N
         assert len(text_of(stopped_doc(reason, code, state, **extra))) <= BOUND, reason
 
 
+def worst_case(reason: str, code: int, state: str, **row: Any) -> dict[str, Any]:
+    """STD-AC12: the stopped document with 12 used budgets, six units, three attempts before the newest and last
+    records of 300 characters each, over the 300 failed criteria of `stopped_doc`."""
+    model = stopped_doc(reason, code, state, **row)
+    model["budgets"] = [{"name": f"u{i}.retries", "used": 3, "limit": 3, "cause": "retry_budget" * 4}
+                        for i in range(12)]
+    model["units"] = [{"name": f"unit-{i}", "figure": 1.5, "completeness": "complete"} for i in range(4)]
+    model["events"] = [f"{100 + i} " + "e" * 296 for i in range(6)]
+    model["events_command"] = "tempergraph events demo/T-1 --since 99"
+    if model.get("attempt"):
+        model["attempt"]["earlier"] = [{"number": n, "check": "FAIL", "failed": [f"c{i}" for i in range(300)],
+                                        "met": 1, "total": 3, "gate": "RETRY"} for n in (3, 2)]
+    model["left_out"] = {**model.get("left_out", {}), "units": 2, "earlier": 1}
+    return model
+
+
+def test_std_ac12_the_worst_case_of_each_stop_kind_with_the_run_facts_fits_4000_characters() -> None:  # STD-AC12
+    cases = [("person", 4, "stopped"), ("retry_budget", 5, "stopped"), ("loop_budget", 5, "stopped"),
+             ("infrastructure", 5, "stopped"), ("attempt_cap", 5, "stopped"), ("cost_cap", 5, "stopped"),
+             ("stopped_by_request", 4, "unfinished"), ("paused", 0, "finished")]
+    for reason, code, state in cases:
+        extra = {"next": ["review"], "resume": "tempergraph resume demo T-1"} if state == "unfinished" else {}
+        fitted = stop_document.fit(worst_case(reason, code, state, **extra))
+        assert len(stop_document.to_text(fitted)) <= BOUND, reason
+        check_same_facts(worst_case(reason, code, state, **extra))
+
+
+def test_std_ac13_the_new_lists_are_counted_and_left_out_from_their_end_events_first_among_equals() -> None:  # STD-AC13
+    model = worst_case("retry_budget", 5, "stopped")
+    shown = {"budgets": 12, "units": 4, "events": 6, "earlier": 2}
+    fitted = stop_document.fit(model)
+    out = fitted["left_out"]
+    assert out.get("events", 0) >= 1 and out["events"] + len(fitted["events"]) == 6
+    assert out.get("budgets", 0) + len(fitted["budgets"]) == 12
+    assert out.get("earlier", 0) + len(fitted["attempt"]["earlier"]) == 2 + 1  # 1 older one counted by `assemble`
+    assert out.get("units", 0) + len(fitted["units"]) == 4 + 2
+    assert fitted["events"] == model["events"][: len(fitted["events"])]  # left out from the end
+    assert fitted["budgets"] == model["budgets"][: len(fitted["budgets"])]
+    last = stop_document.to_text(fitted).splitlines()[-1]
+    for name, n in out.items():
+        assert f"{name} {n}" in last
+    assert shown["events"] == 6
+    assert stop_document.fit(fitted) == fitted
+
+
 def test_std_ac12_a_lost_runner_fits_4000_characters() -> None:  # STD-AC12
     recs = [started(), *attempt_records(failed=[f"c{i}" for i in range(400)])]
     doc = made(status_row(state="unfinished", next=["review"], resume="tempergraph resume demo T-1"), None, recs)

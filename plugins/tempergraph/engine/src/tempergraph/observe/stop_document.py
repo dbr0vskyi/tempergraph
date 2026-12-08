@@ -454,17 +454,19 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
 # -- the two forms and the size bound (STD-B18, STD-B21, STD-B22) ------------------------------------------------------
 
 BOUND = 4000
-LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions")  # the order of STD-B21
-COUNTED = (*LISTS, "budgets", "earlier", "units", "events")  # every name `left_out` may hold, in that order
+LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions",
+         "budgets", "earlier", "units", "events")  # the order of STD-B21
+COUNTED = LISTS  # every name `left_out` may hold, in that order
 NOT_RECORDED = "not recorded"
 
 
 def _holder(model: Mapping[str, Any], name: str) -> dict[str, Any] | None:
     """The dict that holds the list `name` in the model, or None when the model has no such place."""
-    if name == "resume":
+    if name in ("resume", "budgets", "units", "events"):
         return model if isinstance(model, dict) else None
     attempt = model.get("attempt") or {}
-    place = {"failed": attempt.get("check"), "unmet": attempt.get("judge")}.get(name, model.get("pause"))
+    place = {"failed": attempt.get("check"), "unmet": attempt.get("judge"),
+             "earlier": attempt}.get(name, model.get("pause"))
     return place if isinstance(place, dict) else None
 
 
@@ -477,6 +479,15 @@ def _item(name: str, item: Any) -> str:
     """One item of a list as the text form prints it (one line)."""
     if name == "unmet":
         return f"{item['id']} {item['status']}"
+    if name == "budgets":
+        return f"{item['name']}: used {_shown(item['used'])} of {_shown(item['limit'])}, cause {_shown(item['cause'])}"
+    if name == "units":
+        return f"{item['name']}: {_shown(item['figure'])} ({_shown(item['completeness'])})"
+    if name == "earlier":
+        failed = (f"{', '.join(item['failed']) or 'none'}" if item.get("failed") is not None else NOT_RECORDED)
+        judged = f"{item['met']} of {item['total']} met" if item.get("met") is not None else "judged not recorded"
+        return (f"attempt {_shown(item.get('number'))}: check {_shown(item.get('check'))}, failed {failed}, "
+                f"{judged}, gate {_shown(item.get('gate'))}")
     if name == "tool_access":
         return " ".join(f"{k}={v}" for k, v in item.items())
     if name == "questions":
