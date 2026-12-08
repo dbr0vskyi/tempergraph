@@ -267,7 +267,9 @@ def cmd_author(env: Any, a: argparse.Namespace) -> int:
         _emit(env, {**rep.to_json(), **identity(env.cwd)})
     else:
         for r in rep.rungs:
-            env.out.write(f"{r.n:>2} {r.name:<16} {r.state:<8} {r.note}\n")
+            by = r.stopped_by
+            stopped = "" if by is None else f" (stopped by rung {by['rung']} {by['name']}: {', '.join(by['codes'])})"
+            env.out.write(f"{r.n:>2} {r.name:<16} {r.state:<8} {r.note}{stopped}\n")
             for f in r.findings:
                 env.out.write(f"     {f['code']}: {f['message']}" + (f" ({f['remedy']})" if f["remedy"] else "") + "\n")
         for w in rep.warnings:
