@@ -155,6 +155,28 @@ def test_the_running_engine_versions_change_note_exists_and_its_rise_is_right() 
     assert rise_problems(changelog.releases()) == []
 
 
+def test_no_changelog_file_is_above_the_engine_version() -> None:  # VER-AC18, VER-AC16, AC 4
+    from tempergraph.constants import ENGINE_VERSION
+
+    running = tuple(int(p) for p in ENGINE_VERSION.split("."))
+    files = changelog.releases()
+    assert all(version <= running for version, _ in files)
+    assert files[-1][0] == running and files[-1][1].stem == ENGINE_VERSION
+
+
+def test_the_engine_change_notes_hold_their_release_content() -> None:  # RLC-AC1, AC 4
+    import importlib.util
+
+    from tempergraph.constants import ENGINE_VERSION
+
+    spec = importlib.util.spec_from_file_location("check_versions", REPO_ROOT / ".github" / "check-versions.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    note = ENGINE_PLUGIN / "engine" / "src" / "tempergraph" / "data" / "changelog" / f"{ENGINE_VERSION}.json"
+    assert module.content_problems(json.loads(note.read_text()), True) == []
+
+
 def test_a_change_note_adds_the_command_killed_pause_with_a_minor_rise() -> None:  # AC 9, VER-B32
     found = []
     for version, path in changelog.releases():

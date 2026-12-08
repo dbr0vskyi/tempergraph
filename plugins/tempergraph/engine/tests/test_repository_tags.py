@@ -52,15 +52,18 @@ def notes_rel(folder: str, version: str, engine: bool) -> str:
 
 
 def plugin(root: Path, folder: str, version: str, *, name: str | None = None, engine: bool = False,
-           entries: list[Any] | None = None) -> None:
-    """Write a plugin's manifest and the change notes of its version."""
+           entries: list[Any] | None = None, release: dict[str, Any] | None = None) -> None:
+    """Write a plugin's manifest and the change notes of its version; `release` is written as the notes' `release`."""
     base = f"plugins/{folder}"
     put(root, f"{base}/.claude-plugin/plugin.json", {"name": name or folder, "version": version})
     if engine:
         put(root, f"{base}/engine/src/tempergraph/data/release.json", {"schema_version": 1, "engine_version": version})
     if entries is None:
         entries = [{"id": f"{folder}-{version}-1", "subject": f"Change of {folder}"}]
-    put(root, notes_rel(folder, version, engine), {"schema_version": 1, "entries": entries})
+    notes: dict[str, Any] = {"schema_version": 1, "entries": entries}
+    if release is not None:
+        notes["release"] = release
+    put(root, notes_rel(folder, version, engine), notes)
 
 
 @pytest.fixture
@@ -318,6 +321,19 @@ def test_the_message_of_another_plugin_is_read_from_its_changes_folder(repo: Pat
     code, out = run_tags(repo, head)
     assert code == 0, out
     assert message(remote, "oth--v0.4.0") == ["oth 0.4.0", "O1 only change"]
+
+
+def test_notes_that_hold_release_content_still_give_the_tag_message_from_their_entries(
+        repo: Path, remote: Path) -> None:
+    # VRL-AC14 (the notes the release body is made from stay readable by the tag job), AC 1
+    release = {"summary": "A summary.", "highlights": ["One thing."], "upgrade": []}
+    plugin(repo, "oth", "0.5.0", release=release,
+           entries=[{"id": "O1", "subject": "only change", "line": "A line.", "group": "First"}])
+    head = commit(repo)
+    git(repo, "push", "-q", "origin", "main")
+    code, out = run_tags(repo, head)
+    assert code == 0, out
+    assert message(remote, "oth--v0.5.0") == ["oth 0.5.0", "O1 only change"]
 
 
 # -- VTG-AC9: notes or a manifest that cannot be read ----------------------------------------------------------

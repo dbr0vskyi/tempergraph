@@ -25,6 +25,8 @@
         "CLRD-AC8",
         "CLRD-AC9"
       ],
+      "line": "A command that ran alone for nearly as long as its gate's limit now gets more time, up to `run.check_timeout_ceiling` times the limit.",
+      "group": "Checks",
       "note": "A gate's check now gives a command more than the gate's limit when the command is recorded as taking nearly that long when it ran alone: 1.25 times the longest such run in any thread of the workflow, never more than `run.check_timeout_ceiling` times the gate's limit. The key `run.check_timeout_ceiling` is a number from 1 to 4, default 2; 1 gives every command exactly the gate's limit, which stays the floor and is still set by `<unit>.check_timeout_s`. A run ended at its limit, a run that waited for the machine's turn and a run another run's hold of the turn overlapped never raise a later limit; a command that hangs is still ended with its process tree, at the ceiling at the latest, and a command that fails still fails the gate. The check's limit and the end of its worker move by the seconds given beyond what remained, so a check as a whole can take longer than the gate's limit. Each command's row now holds its gate (`unit`), `gate_limit_s` and `limit_read_from_s`, and a `check` record holds `longer_limits` for the commands given more than the gate's limit. `run --check` and `config show` print `command_limits`: for each gate with a recorded command, its limit, the longest recorded duration and a notice when that is above `run.self_check_defer_share` of the limit. A preview gives no seconds beyond the gate's limit. A `retry` of a killed command runs it alone under the seconds the gate's check gives it."
     },
     {
@@ -46,6 +48,8 @@
         "AVR-AC3",
         "AVR-AC4"
       ],
+      "line": "A package load reads its source as it is, and `author verify` names the rung that stopped the ladder on each rung it skipped.",
+      "group": "Authoring",
       "note": "A workflow package is now built from its source files as they are on every load, even when a file was rewritten with the same number of bytes in the same second as its last change; before, a compiled copy of the older text could be read in that case and the load built the older workflow, which made `author verify` skip the generated-tests rung now and then. The load reads no compiled copy and writes none. When `author verify` stops at a failed rung, the row of every later rung in the `--json` report holds `stopped_by` with that rung's `rung` and `name` and the `codes` of its findings, each once, and is `null` otherwise; the text report ends the line of each later rung with `(stopped by rung <n> <name>: <codes>)`."
     },
     {
@@ -68,6 +72,8 @@
         "TRQ-AC5",
         "TRQ-AC6"
       ],
+      "line": "Runs waiting for the machine's turn now go to the one that has waited longest, and `status` shows each one's place.",
+      "group": "Run queue",
       "note": "When the machine's turn is free and several runs wait for it, it goes to the run whose wait began first, not to the one whose poll came first. `status`, `wait` and `why` show the waiting command's place, the number of runs ahead, the holder of the turn and the holder's prefix, and the run writes a `moved` record when the place changes. `run.command_turn_wait_s` now counts the seconds in which the turn passed to no other run, from the ask or from the last time it passed, so a run that moves up the queue is not paused `machine_busy` while a hung holder still ends every wait. A run that stops waiting, whose check worker ended, that was stopped or whose runner was killed leaves the queue within 5 seconds."
     },
     {
@@ -96,7 +102,102 @@
         "LPC-AC11",
         "LPC-AC12"
       ],
+      "line": "Labels an agent prepares wait for you: `evals sheet` lists them, `evals confirm` confirms them in bulk, and a relayed confirmation must name that decision.",
+      "group": "Evals",
       "note": "An agent that runs `evals label` now records a proposed label, kept apart from the gold labels, and the case stays a candidate. `tempergraph evals sheet <workflow> <gate>` prints the waiting proposals under one digest; `tempergraph evals confirm <workflow> <gate> --digest <digest>` writes them as your labels in bulk, with `--case` and `--except` to pick. It is yours to run in your own terminal. An agent may run it with `--relayed` only when your own message names `evals confirm`; a message about anything else is refused with exit 2 and nothing is written. Each confirmed label records who prepared it and by which relay level it was confirmed, and `evals score` and `evals bar` show how many labels were read and how many were confirmed in bulk."
+    },
+    {
+      "id": "E0.12.0-5",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The repository's version check refuses a raised version whose change notes lack the readable parts.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a check of this repository's own change notes; no setting, declaration or document of a workflow changes"
+      },
+      "line": "The version check now refuses a raised version whose entries lack a `line` or a `group`, or whose `release` is missing or too long.",
+      "group": "Release notes",
+      "note": "`.github/check-versions.py` reads the change notes of a raised version for the `line` and `group` of each entry and for `release`: a summary, highlights, for the engine a title and an intro, and a step for every breaking note or note with a migrate action. It names the file and the entry id or the code span of each fault. A version that is not raised is not read."
+    },
+    {
+      "id": "E0.12.0-6",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The release of every plugin gets a readable body made from its change notes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the body of a release made by the tag job changes; no setting, declaration or document of a workflow changes"
+      },
+      "line": "The release of every plugin now gets a readable body from its notes: summary, highlights, steps and a link to the notes.",
+      "group": "Release notes",
+      "note": "`.github/release-versions.py` makes one body for every plugin from the `release` of its change notes. A version with no release content keeps the dense body with no warning, and content that is not consistent gets that body with one warning and the tag is not failed."
+    },
+    {
+      "id": "E0.12.0-7",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A command rewrites the body of one existing release, and refuses a body it did not make.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new script; no setting, declaration or document of a workflow changes"
+      },
+      "line": "`.github/rewrite-release.py <tag>` rewrites one release's body, but refuses a body it did not make unless `--replace-hand-written` is given.",
+      "group": "Release notes",
+      "note": "`.github/rewrite-release.py <tag>` changes the body of the release of that tag to the body the tag job would make and nothing else of it or of another release. The body it writes ends with its mark, a line that holds a digest of the body. It refuses, with exit status 1 and nothing changed, a body it did not make or that was changed after it made it, the bodies the tag job makes included, unless `--replace-hand-written` is given. With no name or a tag with no release it changes nothing and exits with a failure. No workflow runs it."
+    },
+    {
+      "id": "E0.12.0-8",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A skill writes the readable parts of a version's change notes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new skill; no setting, declaration or document of a workflow changes"
+      },
+      "line": "The new `release-content` skill writes the `line`, the `group` and `release` of a version's notes and runs the check.",
+      "group": "Skills",
+      "note": "The `release-content` skill changes only the `line`, the `group` and `release` of a version's change notes, shows them to the person, commits the file locally after a yes, runs the repository check and mends each fault or names the ones it could not mend."
+    },
+    {
+      "id": "E0.12.0-9",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "An engine version with change notes and no date is left out of the blog with no problem.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the site build only; no setting, declaration or document of a workflow changes"
+      },
+      "line": "An engine version with notes and no date no longer fails the site build; it stays off the blog until it is released.",
+      "group": "Site",
+      "note": "The site build leaves an engine version that has change notes and no date out of the blog and reports no problem about it, and it takes a release post's title and intro from the `release` of the notes."
     }
-  ]
+  ],
+  "release": {
+    "title": "Release notes a person can read, fairer run turns, bulk label confirmation",
+    "intro": "This version makes the release of every plugin readable: the notes carry a summary, highlights and steps, a check refuses a version without them, and a skill writes them. Runs waiting for the machine are served longest waiter first, and labels an agent prepares are confirmed in bulk by you.",
+    "summary": "Every plugin's release now gets a readable body made from its change notes. The version check refuses a raised version without the parts, a skill writes them, and one command rewrites a published release but refuses a body it did not make. A command that ran alone for long gets more time, waiting runs go to the longest waiter, and you confirm agent-prepared labels in bulk.",
+    "highlights": [
+      "The version check reads the `line`, the `group` and `release` of a raised version.",
+      "The `release-content` skill writes them and runs the check.",
+      "`.github/rewrite-release.py` rewrites one published release and refuses a body it did not make unless `--replace-hand-written` is given.",
+      "A command that ran alone for nearly as long as its gate's limit gets more time, up to `run.check_timeout_ceiling` times the limit.",
+      "The machine's turn goes to the run that has waited longest, and `status` shows each run's place.",
+      "`evals sheet` lists the labels an agent prepared and `evals confirm` confirms them in bulk; a relayed confirmation must name `evals confirm`."
+    ]
+  }
 }

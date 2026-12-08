@@ -56,6 +56,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [version-metadata.spec.md](version-metadata.spec.md) VER: release record, changelog, transforms, stamps, compatibility states.
 - [version-tags.spec.md](version-tags.spec.md) VTG: the tag that marks each plugin version and the CI job that creates it.
 - [version-releases.spec.md](version-releases.spec.md) VRL: the release on the code host that follows each version tag.
+- [release-content.spec.md](release-content.spec.md) RLC: the line, summary, highlights and upgrade steps a version's notes carry for its release, the check that holds them and the skill that writes them.
 - [engine-pypi-publication.spec.md](engine-pypi-publication.spec.md) EPP: the engine's publish to PyPI, started by its tag.
 - [state-and-run-migration.spec.md](state-and-run-migration.spec.md) MIG: store layout migration and threads across releases.
 - [workflow-upgrade.spec.md](workflow-upgrade.spec.md) WUP: the `upgrade` verb from baseline to stamp.

@@ -27,6 +27,7 @@ The engine and its workflows are released apart, so they drift. This spec owns t
 
 - Which part of a workflow package's version a change raises: `workflow-upgrade.spec.md`
 - The Git tag that marks each released plugin version, and the CI job that creates it: `version-tags.spec.md`
+- The line and the topic of each note, the summary, highlights, upgrade steps, title and intro of a version, the check that holds them and the skill that writes them: `release-content.spec.md`
 
 ## Behaviours
 
@@ -79,7 +80,7 @@ WHEN the change notes that VER-B20 asks for exist but have no content, are not v
 
 - GIVEN the engine plugin raised to a version whose changelog file has an empty `entries` list WHEN the repository check runs THEN it exits non-zero and names the file, though the release check of VER-B28 passes that file
 - GIVEN any other plugin raised with change notes that have no content or are not valid JSON WHEN the repository check runs THEN it exits non-zero and names the file
-- GIVEN change notes whose `entries` list holds one object WHEN the repository check runs THEN the plugin passes
+- GIVEN change notes whose `entries` list holds one object WHEN the repository check runs THEN the plugin is not failed for lacking an entry
 
 ### VER-B22 Versions are semantic and never fall
 
@@ -264,7 +265,7 @@ WHEN `release.json` is missing or unreadable in an installed engine THE engine S
 - VER-AC12 (VER-B25, VER-B26): The repository's CI workflow runs the check in a job of its own on a pull request into the main branch against its merge base, and on a push to the main branch against the commit the branch pointed to before the push
 - VER-AC13 (VER-B27): A revision the repository does not hold fails the check, naming it
 - VER-AC14 (VER-B28): An engine version with no changelog file fails the release check
-- VER-AC15 (VER-B29): A raised version whose change notes have no content, are not valid JSON or hold no entry fails the repository check naming the file, and the same notes with one entry pass
+- VER-AC15 (VER-B29): A raised version whose change notes have no content, are not valid JSON or hold no entry fails the repository check naming the file, and notes with one entry are not failed for lacking one
 - VER-AC16 (VER-B30): The engine's suite holds a test that fails naming each of the constants, `pyproject.toml` and `release.json` whose version differs from the manifest's, with both versions, and passes when all four agree
 - VER-AC17 (VER-B31): No entry of the repository's `.claude-plugin/marketplace.json` states a version, and the engine's suite fails naming the plugin for an entry that does
 - VER-AC18 (VER-B32): Each engine changelog file's version rises over the previous file's by at least the part its entries call for

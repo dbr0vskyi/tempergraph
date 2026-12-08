@@ -4,6 +4,10 @@
 
 How the project site is built from its sources into a static site, and what the build refuses to publish: a page that holds a placeholder nobody filled, a link or a fragment that leads nowhere, a resource loaded from another host, a page without the metadata that search engines and AI agents read, or a page that `llms.txt` does not list. Every page passes the same checks, and any problem fails the build.
 
+## Depends on
+
+- `release-content.spec.md`: the release content of a version and when it is consistent (RLC)
+
 ## Behaviours
 
 ### SBD-B1 A placeholder left unfilled
@@ -56,12 +60,48 @@ WHEN the build finds a problem THE build SHALL print it on its error stream and 
 - GIVEN a site with one problem WHEN it is built THEN the problem is printed on the error stream and the exit status is 1
 - GIVEN a site with no problem WHEN it is built THEN the exit status is 0
 
-### SBD-B8 A release post with written content
+### SBD-B8 A release post from release content
 
-WHEN a release has a file `site/blog/releases/<version>.json` THE build SHALL render its post as the written summary, highlights, upgrade steps and one line per note, with each full note folded in a `<details>` the lines link to, and SHALL report as a problem a note in no or in several lines, an id no note has, a breaking note or a note that needs an action that no upgrade step names, no summary, no highlight, or a line over 200 characters; WHEN a release from 0.11.1 on has no such file THE build SHALL report it as a problem; a release before 0.11.1 without the file renders as before.
+WHEN a release has a date in `site/blog/releases.json` and release content ([RLC](release-content.spec.md)) THE build SHALL render its post as the summary, the highlights, the steps to take when upgrading and one line per note, with each full note folded in a `<details>` the lines link to.
 
-- GIVEN a written file in which a note has no line WHEN the build runs THEN it reports that note
-- GIVEN a release before 0.11.1 with no written file WHEN the build runs THEN it reports nothing for it and renders it as before
+- GIVEN a release with a date and consistent release content in its notes WHEN the build runs THEN its post leads with the summary and holds one folded full note for each note
+- GIVEN a release with a date, notes that hold no `release` and a consistent written content file WHEN the build runs THEN its post is made from the file in the same way
+
+### SBD-B9 A problem in the release content of a release
+
+WHEN a release that has a date has release content that is not consistent ([RLC](release-content.spec.md)), has release content in its notes with no `title` or no `intro`, or is from 0.11.1 on and has no release content, THE build SHALL report a problem that names the version and the fault.
+
+- GIVEN release content in which a note has no line WHEN the build runs THEN it reports that note
+- GIVEN a release from 0.11.1 on with a date and no release content WHEN the build runs THEN it reports the version and the missing content
+- GIVEN release content in the notes of a release with no `title` WHEN the build runs THEN it reports the missing title
+
+### SBD-B10 The title and the intro of a release post
+
+WHEN a release that has a date has release content THE build SHALL take the title and the intro of its post from the `title` and the `intro` of the content or, when the content is a written content file, which holds neither, from the release's record in `site/blog/releases.json`.
+
+- GIVEN release content in the notes with a `title` and an `intro` and a record in `site/blog/releases.json` that holds other ones WHEN the build runs THEN the post has the title and the intro of the notes
+- GIVEN a written content file and a record that holds a `title` and an `intro` WHEN the build runs THEN the post has those of the record
+
+### SBD-B11 An older release without release content
+
+WHEN a release before 0.11.1 that has a date has no release content THE build SHALL render its post from its change notes, with the title, the intro and the summary of its record in `site/blog/releases.json`.
+
+- GIVEN a release before 0.11.1 with a record and no release content WHEN the build runs THEN its post is made from its notes and its record and the build reports no problem for it
+
+### SBD-B12 A version without a date
+
+WHEN an engine version has change notes and `site/blog/releases.json` holds no date for it THE build SHALL leave the version out of the blog and report no problem about it.
+
+- GIVEN an engine version with change notes and no record in `site/blog/releases.json` WHEN the build runs THEN the blog holds no post for it and the build reports no problem about it
+- GIVEN an engine version with change notes and a record in `site/blog/releases.json` that holds a date WHEN the build runs THEN the blog holds its post
+
+### SBD-B13 A fault of any shape in release content is a problem
+
+WHEN the release content of a release that has a date, in its notes or in a written content file, is not consistent ([RLC](release-content.spec.md)), whichever part is at fault and whatever shape that part has, THE build SHALL end by reporting each fault as a problem that names the version and the fault, never by a stack trace.
+
+- GIVEN release content in the notes whose `upgrade` holds an item that is not an object WHEN the build runs THEN it prints a problem that names the version and the item, exits with status 1 and prints no stack trace
+- GIVEN a written content file with a step that has no `text` WHEN the build runs THEN it prints a problem that names the version and the step, exits with status 1 and prints no stack trace
+- GIVEN release content whose every part has its shape and that is consistent WHEN the build runs THEN it reports no problem for that release
 
 ## Acceptance criteria
 
@@ -72,4 +112,8 @@ WHEN a release has a file `site/blog/releases/<version>.json` THE build SHALL re
 - SBD-AC5 (SBD-B5): On a site with an indexable page whose canonical link names another address, the build reports the canonical link
 - SBD-AC6 (SBD-B6): On a site with an indexable page that `llms.txt` does not link, the build reports the page
 - SBD-AC7 (SBD-B7): On a site with one problem, the build prints it on its error stream and exits with status 1
-- SBD-AC8 (SBD-B8): On a release with a written file in which a note has no line, the build reports that note; on one from 0.11.1 on with no written file, it reports the missing file
+- SBD-AC8 (SBD-B8, SBD-B9): On a release with release content in which a note has no line, the build reports that note; on one from 0.11.1 on with no release content, it reports the missing content
+- SBD-AC9 (SBD-B10): On a release whose notes hold a `title` and an `intro`, the post holds them, and on one with a written content file, the post holds the title and the intro of its record
+- SBD-AC10 (SBD-B11): A release before 0.11.1 with no release content is rendered from its change notes and its record, and the build reports no problem for it
+- SBD-AC11 (SBD-B12): On a site with an engine version that has change notes and no date, the build writes no post for it and reports no problem about it
+- SBD-AC12 (SBD-B13): For each fault that makes release content not consistent in the definition of `release-content.spec.md`, among them a step that is not an object, a step with no `text` and a release with no summary, in the notes and in a written content file, the build prints a problem that names the version and the fault, exits with status 1 and prints no stack trace
