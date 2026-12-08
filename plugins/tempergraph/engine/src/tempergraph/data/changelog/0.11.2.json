@@ -7,7 +7,7 @@
       "audience": "operator",
       "kind": "behaviour",
       "breaking": false,
-      "surface": "workflow",
+      "surface": "cli",
       "subject": "the `judge-executor-unrestricted` preflight refusal names the missing capability `restricts_judge_tools`",
       "detect": [],
       "migrate": {"action": "none", "reason": "the refusal message text changes; no setting, declaration or workflow definition changes"},
