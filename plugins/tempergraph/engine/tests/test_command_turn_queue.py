@@ -444,8 +444,8 @@ def test_trn_ac9_a_wait_that_reaches_its_bound_ends_with_spent_and_no_cut_short(
 
 
 def test_trn_ac9_a_wait_cut_short_by_the_end_of_the_worker_says_cut_short_and_leaves_the_queue(
-        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-        locks: list[RunLock]) -> None:  # noqa: F811
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+        locks: list[RunLock]) -> None:
     ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 90.0, wait_s=3600, holder=False)
     _holder(tmp_path, locks, home)
     seen = Seen()
@@ -469,8 +469,8 @@ def test_trn_ac9_a_wait_cut_short_by_the_end_of_the_worker_says_cut_short_and_le
 
 
 def test_trq_ac4_a_moved_record_names_its_wait_and_never_ends_it(
-        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-        locks: list[RunLock]) -> None:  # noqa: F811
+        base_repo: tuple[Path, str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+        locks: list[RunLock]) -> None:
     ctx, home, _ = _setup(base_repo, tmp_path, monkeypatch, "sleep 1", 90.0, wait_s=3600, holder=False)
     token = _holder(tmp_path, locks, home)
     ahead = Waiter(home, tmp_path, locks, "ahead", token="tok").start()
