@@ -4,7 +4,7 @@
 
 | Row | Status | Note |
 |---|---|---|
-| AC 1 | done | `plugins/tempergraph/engine/tests/test_calibration.py::test_evals_bar_and_label_make_no_model_call` |
+| AC 1 | done | `plugins/tempergraph/engine/tests/test_label_proposals.py::test_proposals_count_nowhere` |
 | AC 2 | done | `plugins/tempergraph/engine/tests/test_label_proposals.py::test_sheet_orders_judged_first_and_digest_follows_entries` |
 | AC 3 | done | `plugins/tempergraph/engine/tests/test_label_proposals.py::test_one_confirmation_makes_both_cases_reviewed` |
 | AC 4 | done | `plugins/tempergraph/engine/tests/test_label_proposals.py::test_a_digest_that_is_not_the_current_sheet_is_refused` |
@@ -26,6 +26,7 @@
 - Phases 1 to 3: rows already had their change from an earlier visit; those visits changed no source or test file and only wrote marks.
 - Step 7, specs read outside the plan's front matter: `lifecycle-and-evals.spec.md` (LIF-B24, a harvest candidate is no label) and `eval-suites.spec.md` (EVS-B5, EVS-B15, rates carry the judge's error). The change makes none of them false. The other specs that matched the search are about run statistics, supervision and cost, which this change does not touch, so I did not read them.
 - Join session: the five tests named in the Rows table also carry the task's own id (`AC 1` to `AC 5`) in the comment on their `def` line, beside their spec ids, because the gate looks for `AC <n>`. No test body changed.
+- Join session, after the finding `ts-code-named`: the AC 1 row named `tests/test_calibration.py::test_evals_bar_and_label_make_no_model_call`, which does not carry the id `AC 1`. The row now names `test_proposals_count_nowhere`, which carries `AC 1` in the comment on its `def` line and starts at `main(["evals", "label" | "bar" | "score", …])`. No test or source file changed in this visit.
 - The AC 1 to AC 5 tests named above are the main proof of each criterion. Other tests of the same file and the rewritten closing assertion of `tests/test_calibration.py::test_evals_bar_and_label_make_no_model_call` carry the same criteria.
 - Join session, after the finding on the public entry point: `test_a_later_proposal_replaces_an_earlier_one` (LPC-AC2), `test_proposals_count_nowhere` (LPC-AC3) and `test_classification_of_waiting_answered_and_stale` (LPC-AC4) in `tests/test_label_proposals.py` now start at `main(["evals", "label" | "sheet" | "bar" | "score", …])` through the new helper `label_cli`, not at `cal.write_label`, `cal.usable`, `cal.state` or `lp.classify`. The unused `AGENT2` constant is gone. The file's 14 tests pass with `-n 0`; `ruff check src tests` and `mypy` were clean after the edit. `test_proposal_leaves_everything_but_proposals_as_it_was` still calls `cal.write_label` and is not the only proof of LPC-AC1 or LPC-AC2.
 - The review note `docs/tasks/j1b.review.md` lists three non-blocking findings (the text sheet shows the proposer's kind only; the judged-first order uses `judged_blockers`; `confirm` is not all-or-nothing across cases). The plan settled the last one (writes one case at a time, stops and names written and unwritten cases); none was changed in this visit.
