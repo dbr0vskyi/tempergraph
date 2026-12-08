@@ -350,6 +350,25 @@ def test_cnl_ac7_the_chair_and_the_judge_resolve_on_their_own_layers() -> None: 
     assert rep.judges["decide"] == "messages-api"
 
 
+def test_eag_ac5_judge_on_antigravity_refused_at_preflight() -> None:  # EAG-AC5; AC 1, AC 2
+    base = two_step()
+    draft = base.units["draft"]
+    new_judge = dataclasses.replace(draft.gate.judge, executor="antigravity")
+    new_gate = dataclasses.replace(draft.gate, judge=new_judge)
+    spec = dataclasses.replace(base, units={**base.units, "draft": dataclasses.replace(draft, gate=new_gate)})
+    rep = preflight_of(spec, reg("claude", "antigravity"))
+    assert not rep.ok
+    assert "judge-executor-unrestricted" in codes(rep)
+    assert rep.first() is not None and "restricts_judge_tools" in rep.first().message
+
+
+def test_eag_ac10_step_on_antigravity_uses_claude_as_judge() -> None:  # EAG-AC10; AC 3
+    spec = two_step(default_executor="antigravity")
+    rep = preflight_of(spec, reg("claude", "antigravity"))
+    assert rep.ok, rep.refusals
+    assert rep.judges == {"draft": "claude", "review": "claude"}
+
+
 def test_missing_observers_are_preflight_warnings() -> None:  # EVT-AC5 (EVT-B23): one warning per missing name
     from tempergraph.executors.preflight import observer_warnings
 
