@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Each plugin version that CI tags on the main branch also has a release on the repository's code host, with a body made from the version's release content ([RLC](release-content.spec.md)) or, when it has none, from its change notes, so that a released version can be found and read without opening its tag. This spec owns that release: when it exists, its title, its body, its kind, the Latest mark, what the tag job does when it cannot give a tag its release, and the rewrite command, the one command that a person runs with the name of a version tag to change the body of that tag's release. In this spec a version tag is a tag of the remote named `<name>--v<version>` ([VTG-B1](version-tags.spec.md)), where `<name>` is the name of a plugin at the head and `<version>` is `MAJOR.MINOR.PATCH` ([VER-B22](version-metadata.spec.md)); the head, its history and the tag job are as that spec has them. An engine version tag is the version tag of the engine plugin ([VER-B19](version-metadata.spec.md)), and the highest engine version tag is the one whose version is highest when its parts are compared as numbers. A release is the code host's release of one tag, and the Latest mark is the code host's mark on the one release it shows as the repository's latest. The tag job fails a tag when it cannot give the tag its release.
+Each plugin version that CI tags on the main branch also has a release on the repository's code host, with a body made from the version's release content ([RLC](release-content.spec.md)) or, when it has none, from its change notes, so that a released version can be found and read without opening its tag. This spec owns that release: when it exists, its title, its body, its kind, the Latest mark, what the tag job does when it cannot give a tag its release, and the rewrite command, the one command that a person runs with the name of a version tag to change the body of that tag's release. In this spec a version tag is a tag of the remote named `<name>--v<version>` ([VTG-B1](version-tags.spec.md)), where `<name>` is the name of a plugin at the head and `<version>` is `MAJOR.MINOR.PATCH` ([VER-B22](version-metadata.spec.md)); the head, its history and the tag job are as that spec has them. An engine version tag is the version tag of the engine plugin ([VER-B19](version-metadata.spec.md)), and the highest engine version tag is the one whose version is highest when its parts are compared as numbers. A release is the code host's release of one tag, and the Latest mark is the code host's mark on the one release it shows as the repository's latest. A marked body is a body whose last line is the mark of VRL-B24 and holds the digest of the lines before it: a body that the rewrite command made and that nobody has changed since. The tag job fails a tag when it cannot give the tag its release.
 
 ## Depends on
 
 - `version-tags.spec.md`: the version tag (VTG-B1), the head and its history, the tag script and the tag job (VTG-B7, VTG-B25)
 - `version-metadata.spec.md`: the engine plugin (VER-B19), where change notes live (VER-B21), semantic versions (VER-B22), what makes change notes empty (VER-B29)
 - `release-content.spec.md`: the release content of a version and when it is consistent
-- Outside: the repository's code host, which holds the releases, shows at most one of them as Latest, gives that mark to a release created with it and may refuse a request
+- Outside: the repository's code host, which holds the releases, shows at most one of them as Latest, gives that mark to a release created with it, may refuse a request and does not show an HTML comment when it shows a body
 - Outside: git, which holds the tags and the files of each commit
 
 ## Does not own
@@ -158,11 +158,11 @@ WHEN the release content of a version tag at the tagged commit is not consistent
 
 ### VRL-B20 A release is rewritten on a person's command
 
-WHEN a person runs the rewrite command with the name of a version tag that has a release THE command SHALL change the body of that release to the body the tag job would make for the tag, and change nothing else of that release or of any other.
+WHEN a person runs the rewrite command with the name of a version tag that has a release, and the body of that release is a marked body or the person adds the option `--replace-hand-written`, THE command SHALL change the body of that release to the body the tag job would make for the tag, followed by the mark of VRL-B24, and change nothing else of that release or of any other.
 
-- GIVEN a release whose body a person wrote and a tag whose notes hold consistent release content WHEN the command is run with the tag's name THEN the body is that of VRL-B15 and the title, the kind and the Latest mark are as they were
-- GIVEN two tags that have releases WHEN the command is run with the name of one THEN the release of the other is unchanged
-- GIVEN a release the command has rewritten WHEN the command is run again with the same name THEN the release is as the first run left it
+- GIVEN a release with a marked body and a tag whose notes hold consistent release content WHEN the command is run with the tag's name THEN the body is that of VRL-B15 followed by the mark and the title, the kind and the Latest mark are as they were
+- GIVEN a release whose body a person wrote WHEN the command is run with the tag's name and the option THEN the body is that of VRL-B15 followed by the mark and the release has no other difference
+- GIVEN a release with a marked body and a tag whose release content is not consistent WHEN the command is run with the tag's name THEN the body is that of VRL-B4 and VRL-B5 followed by the mark and one warning line on the error output names the reason
 
 ### VRL-B21 The rewrite command names one release
 
@@ -177,6 +177,21 @@ WHEN a job of the repository's CI runs THE job SHALL send the code host no reque
 
 - GIVEN every workflow of the repository's CI WHEN read THEN none runs the rewrite command
 - GIVEN a release that a person wrote WHEN the repository's CI jobs have run THEN its title, body and marks are unchanged
+
+### VRL-B23 A body that is not marked is not replaced unasked
+
+WHEN a person runs the rewrite command with the name of a version tag that has a release whose body is not a marked body, and without the option `--replace-hand-written`, THE command SHALL change no release and exit with a failure that names the tag and says that the body was not made by the command or was changed after the command made it.
+
+- GIVEN a release whose body a person wrote WHEN the command is run with the tag's name and no option THEN no release differs and the command has exited with a failure that names the tag and says why
+- GIVEN a release whose marked body a person has edited WHEN the command is run with the tag's name and no option THEN no release differs and the command has exited with a failure that names the tag and says why
+- GIVEN a release whose body the tag job made WHEN the command is run with the tag's name and no option THEN no release differs and the command has exited with a failure that names the tag and says why
+
+### VRL-B24 The body a rewrite makes is marked
+
+WHEN the rewrite command changes the body of a release THE command SHALL end the new body with the mark: one line that is an HTML comment and holds a digest of every line before it.
+
+- GIVEN a release the command has rewritten WHEN its body is read THEN its last line is an HTML comment and the lines before it are the body the tag job would make
+- GIVEN a release the command has rewritten WHEN the command is run a second time with the same name and no option THEN the release is as the first run left it
 
 ## Acceptance criteria
 
@@ -196,6 +211,9 @@ WHEN a job of the repository's CI runs THE job SHALL send the code host no reque
 - VRL-AC14 (VRL-B15, VRL-B16, VRL-B17): The body of a release with consistent release content, whether in the notes or in a written content file, has the sections in the order of VRL-B15, each note id once under `## All changes`, the numbered steps with their ids, the link, and with no step the line `Nothing to do when you upgrade.`
 - VRL-AC15 (VRL-B18, VRL-B19): With no release content the body is that of VRL-B4 and VRL-B5 and no warning is written, and with release content that is inconsistent, or a written content file that is not valid JSON, the body is that of VRL-B4 and VRL-B5, one warning line is written and the tag does not fail
 - VRL-AC16 (VRL-B15, VRL-B18): The release of a plugin other than the engine plugin has the body of VRL-B15 when its notes hold consistent release content, and the body of VRL-B4 and VRL-B5 when they hold none though a file `site/blog/releases/<version>.json` of its version exists
-- VRL-AC17 (VRL-B20): Run with the name of a tag whose release a person wrote, the rewrite command changes that release's body to the body of VRL-B15 and leaves its title, its kind, its Latest mark and every other release as they were
+- VRL-AC17 (VRL-B20): Run with the name of a tag whose release has a marked body, the rewrite command changes that release's body to the body of VRL-B15 followed by the mark, or, when the tag's release content is not consistent, to the body of VRL-B4 and VRL-B5 followed by the mark with one warning line on the error output, and leaves the release's title, its kind, its Latest mark and every other release as they were
 - VRL-AC18 (VRL-B21): Run with no name or with the name of a tag that has no release, the rewrite command exits with a failure that names what it was given and changes no release
 - VRL-AC19 (VRL-B22): No workflow of the repository's CI runs the rewrite command, and the stand-in for the code host records no request that edits or deletes a release during the runs of the CI jobs
+- VRL-AC20 (VRL-B20): Run with the name of a tag whose release has a body a person wrote and with the option `--replace-hand-written`, the rewrite command changes that release's body to the body of VRL-B15 followed by the mark and leaves its title, its kind, its Latest mark and every other release as they were
+- VRL-AC21 (VRL-B23): Run without the option and with the name of a tag whose release has a body a person wrote, a marked body that a person edited, or a body the tag job made, the rewrite command changes no release and exits with a failure that names the tag and says that the body was not made by the command or was changed after the command made it
+- VRL-AC22 (VRL-B24): The body the rewrite command writes ends with one HTML comment line that holds a digest of the lines before it, and a second run with the same name and no option leaves the release as the first run left it

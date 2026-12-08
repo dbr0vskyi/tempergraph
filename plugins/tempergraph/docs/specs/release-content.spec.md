@@ -100,10 +100,17 @@ WHEN the skill writes a line, the summary, a highlight, a step, the terms, the t
 
 ### RLC-B12 The skill ends with the check
 
-WHEN the skill has written release content THE skill SHALL run the repository check on the version and mend what it reports until the check passes, or tell the person each fault it could not mend.
+WHEN the skill has written release content in a repository that holds `.github/check-versions.py` THE skill SHALL run the repository check on the version and mend what it reports until the check passes, or tell the person each fault it could not mend.
 
 - GIVEN a written line of 30 words WHEN the skill runs the check THEN it shortens the line and runs the check again
 - GIVEN a fault that the skill cannot mend WHEN the skill ends THEN it names that fault to the person and does not call the content written
+
+### RLC-B13 A repository without the check
+
+WHEN the skill has written release content in a repository that holds no `.github/check-versions.py` THE skill SHALL end by telling the person that the repository check cannot run there and that the content has not been checked.
+
+- GIVEN a repository with no `.github/check-versions.py` WHEN the skill has written the content THEN its last message says that the check cannot run there and that the content has not been checked, and does not say that the check passed
+- GIVEN a repository that holds `.github/check-versions.py` WHEN the skill has written the content THEN it runs the check as RLC-B12 says
 
 ## Acceptance criteria
 
@@ -119,3 +126,4 @@ WHEN the skill has written release content THE skill SHALL run the repository ch
 - RLC-AC10 (RLC-B10): On a fixture version whose notes hold no release content, the live check of the skill leaves each entry with a `line` and a `group`, adds `release` and changes no other field of the notes
 - RLC-AC11 (RLC-B11): In that live check each code span of the written content occurs in the texts of the notes, and the skill's file tells the skill to name only such code spans
 - RLC-AC12 (RLC-B12): In that live check the repository check passes the written content, and the skill's file ends its procedure with the run of that check and the naming of each fault the skill could not mend
+- RLC-AC13 (RLC-B13): The skill's file tells the skill that, in a repository with no `.github/check-versions.py`, it ends by saying that the repository check cannot run there and that the content has not been checked, and never that the check passed

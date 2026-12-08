@@ -95,6 +95,14 @@ WHEN an engine version has change notes and `site/blog/releases.json` holds no d
 - GIVEN an engine version with change notes and no record in `site/blog/releases.json` WHEN the build runs THEN the blog holds no post for it and the build reports no problem about it
 - GIVEN an engine version with change notes and a record in `site/blog/releases.json` that holds a date WHEN the build runs THEN the blog holds its post
 
+### SBD-B13 A fault of any shape in release content is a problem
+
+WHEN the release content of a release that has a date, in its notes or in a written content file, is not consistent ([RLC](release-content.spec.md)), whichever part is at fault and whatever shape that part has, THE build SHALL end by reporting each fault as a problem that names the version and the fault, never by a stack trace.
+
+- GIVEN release content in the notes whose `upgrade` holds an item that is not an object WHEN the build runs THEN it prints a problem that names the version and the item, exits with status 1 and prints no stack trace
+- GIVEN a written content file with a step that has no `text` WHEN the build runs THEN it prints a problem that names the version and the step, exits with status 1 and prints no stack trace
+- GIVEN release content whose every part has its shape and that is consistent WHEN the build runs THEN it reports no problem for that release
+
 ## Acceptance criteria
 
 - SBD-AC1 (SBD-B1): On a site with a page that still holds `{site}` after the build, the build reports that page and `{site}`
@@ -108,3 +116,4 @@ WHEN an engine version has change notes and `site/blog/releases.json` holds no d
 - SBD-AC9 (SBD-B10): On a release whose notes hold a `title` and an `intro`, the post holds them, and on one with a written content file, the post holds the title and the intro of its record
 - SBD-AC10 (SBD-B11): A release before 0.11.1 with no release content is rendered from its change notes and its record, and the build reports no problem for it
 - SBD-AC11 (SBD-B12): On a site with an engine version that has change notes and no date, the build writes no post for it and reports no problem about it
+- SBD-AC12 (SBD-B13): For each fault that makes release content not consistent in the definition of `release-content.spec.md`, among them a step that is not an object, a step with no `text` and a release with no summary, in the notes and in a written content file, the build prints a problem that names the version and the fault, exits with status 1 and prints no stack trace
