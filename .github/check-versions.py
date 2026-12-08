@@ -97,6 +97,8 @@ def consistency_problems(entries: list[Any], release: Any) -> list[str]:
             out.append("a step in `release.upgrade` holds no list of `ids`")
             continue
         has_text = isinstance(step.get("text"), str) and bool(step["text"].strip())
+        if not has_text:
+            out.append(f"a step in `release.upgrade` has no `text` (ids: {', '.join(step_ids)})")
         for i in step_ids:
             if i not in ids:
                 out.append(f"step names {i}, which no entry has")

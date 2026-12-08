@@ -69,6 +69,7 @@ def fixtures() -> dict[str, tuple[list[Any], Any]]:
         "an action note named by a step with no text": (
             [entry("E1", migrate={"action": "owner", "reason": "do"}), entry("E2")],
             release(upgrade=[{"ids": ["E1"]}])),
+        "a step with no text naming a plain note": (two, release(upgrade=[{"ids": ["E1"]}])),
         "an action note named by a step": (
             [entry("E1", migrate={"action": "owner", "reason": "do"}), entry("E2")],
             release(upgrade=[{"text": "Do it.", "ids": ["E1"]}])),
@@ -92,3 +93,12 @@ def test_the_three_scripts_judge_a_fixture_alike(name: str) -> None:
     reported = {who: sorted(i for p in problems for i in ids_in(p)) for who, problems in verdicts.items()}
     assert len({tuple(v) for v in reported.values()}) == 1, verdicts
     assert consistent["check"] == (name in ("consistent", "an action note named by a step", "a note in two lines"))
+
+
+@pytest.mark.parametrize("who", ["check", "release", "site"])
+def test_a_step_with_no_text_is_a_problem_not_an_error(who: str) -> None:
+    # RLC-AC1, SBD-AC8, VRL-AC15, AC 2, AC 3: a step with no `text` would raise in the site's post body and leave an
+    # empty item in the release body, so every judge reports it.
+    for step in ({"ids": ["E1"]}, {"text": "  ", "ids": ["E1"]}, {"text": 3, "ids": ["E1"]}):
+        problems = judges()[who]([entry("E1"), entry("E2")], release(upgrade=[step]))
+        assert any("no `text`" in p for p in problems), problems
