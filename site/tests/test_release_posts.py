@@ -1,4 +1,5 @@
-"""Tests of the blog's release posts (`site/build.py`): written content, folded full notes, build checks (SBD-B8, SBD-AC8)."""
+"""Tests of the blog's release posts (`site/build.py`): release content, written content, folded full notes, build
+checks (SBD-B8 to SBD-B12, SBD-AC8 to SBD-AC11)."""
 
 from __future__ import annotations
 
@@ -137,3 +138,121 @@ def test_written_content_is_required_from_0_11_1_on(broken, tmp_path: Path) -> N
     build.release_posts(problems)
     assert any("engine 0.11.1 has no written content" in p for p in problems)
     assert not any("engine 0.10.0" in p for p in problems)
+
+
+# Release content in the notes (a scratch folder with notes files and a records file) ------------------------------
+
+
+def entry(ident: str, **extra) -> dict:
+    base = {"id": ident, "kind": "added", "subject": "a `thing`", "note": "The `thing` is new.",
+            "migrate": {"action": "none", "reason": "nothing"}, "line": "A new `thing`.", "group": "Things"}
+    base.update(extra)
+    return base
+
+
+def content(**extra) -> dict:
+    base = {"summary": "A summary of the `thing`.", "highlights": ["The `thing`."], "title": "the thing",
+            "intro": "An intro for the `thing`."}
+    base.update(extra)
+    return base
+
+
+@pytest.fixture
+def scratch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """A scratch repository folder; `put(version, entries, release=None, record=None, written=None)` writes a version."""
+    changelog = tmp_path / "changelog"
+    written = tmp_path / "releases"
+    changelog.mkdir()
+    written.mkdir()
+    records: dict[str, dict] = {}
+    monkeypatch.setattr(build, "REPO", tmp_path)
+    monkeypatch.setattr(build, "CHANGELOG", changelog)
+    monkeypatch.setattr(build, "RELEASES", tmp_path / "releases.json")
+    monkeypatch.setattr(build, "WRITTEN", written)
+
+    def put(version: str, entries: list[dict], release: dict | None = None, record: dict | None = None,
+            written_file: dict | None = None) -> None:
+        doc: dict = {"engine_version": version, "entries": entries}
+        if release is not None:
+            doc["release"] = release
+        (changelog / f"{version}.json").write_text(json.dumps(doc), encoding="utf-8")
+        if record is not None:
+            records[version] = record
+        (tmp_path / "releases.json").write_text(json.dumps(records), encoding="utf-8")
+        if written_file is not None:
+            (written / f"{version}.json").write_text(json.dumps(written_file), encoding="utf-8")
+
+    put.run = lambda: _run()  # type: ignore[attr-defined]
+
+    def _run() -> tuple[list[build.Post], list[str]]:
+        problems: list[str] = []
+        return build.release_posts(problems), problems
+
+    (tmp_path / "releases.json").write_text("{}", encoding="utf-8")
+    return put
+
+
+def test_a_note_with_no_line_in_release_content_is_reported(scratch) -> None:
+    # SBD-AC8, AC 3
+    scratch("0.12.0", [entry("E1"), entry("E2", line="")], content(), {"date": "2026-01-02"})
+    _, problems = scratch.run()
+    assert any("0.12.0" in p and "E2" in p for p in problems)
+
+
+def test_a_version_from_0_11_1_on_with_no_content_is_reported(scratch) -> None:
+    # SBD-AC8, AC 3
+    scratch("0.12.0", [entry("E1")], None, {"date": "2026-01-02"})
+    _, problems = scratch.run()
+    assert any("0.12.0" in p for p in problems)
+
+
+def test_content_with_no_title_or_no_intro_is_reported(scratch) -> None:
+    # SBD-AC8, AC 3
+    scratch("0.12.0", [entry("E1")], {"summary": "S.", "highlights": ["H."], "intro": "I."}, {"date": "2026-01-02"})
+    scratch("0.12.1", [entry("E1")], {"summary": "S.", "highlights": ["H."], "title": "t"}, {"date": "2026-01-03"})
+    _, problems = scratch.run()
+    assert any("0.12.0" in p and "title" in p for p in problems)
+    assert any("0.12.1" in p and "intro" in p for p in problems)
+
+
+def test_the_post_takes_title_and_intro_from_the_notes_not_the_record(scratch) -> None:
+    # SBD-AC9, AC 3
+    scratch("0.12.0", [entry("E1")], content(), {"date": "2026-01-02", "title": "record title", "intro": "record intro"})
+    posts, problems = scratch.run()
+    assert problems == []
+    assert posts[0].title == "tempergraph 0.12.0: The thing"
+    assert posts[0].summary == "An intro for the `thing`."
+
+
+def test_a_written_file_gives_the_title_and_intro_of_its_record(scratch) -> None:
+    # SBD-AC9, AC 3
+    written = {"summary": "S.", "highlights": ["H."], "groups": [{"title": "T", "lines": [{"id": "E1", "text": "L."}]}]}
+    scratch("0.12.0", [entry("E1", line="", group="")], None,
+            {"date": "2026-01-02", "title": "record title", "intro": "record intro", "summary": "record summary"}, written)
+    posts, problems = scratch.run()
+    assert problems == []
+    assert posts[0].title == "tempergraph 0.12.0: Record title"
+    assert posts[0].summary == "record summary"
+
+
+def test_an_older_version_with_a_record_and_no_content_reports_nothing(scratch) -> None:
+    # SBD-AC10, AC 3
+    scratch("0.10.0", [entry("E1")], None, {"date": "2025-01-02", "title": "old", "intro": "i", "summary": "s"})
+    posts, problems = scratch.run()
+    assert problems == []
+    assert posts[0].title == "tempergraph 0.10.0: Old"
+
+
+def test_a_version_with_no_record_leaves_no_post_and_no_problem(scratch) -> None:
+    # SBD-AC11, AC 3
+    scratch("0.12.0", [entry("E1")], content())
+    posts, problems = scratch.run()
+    assert posts == [] and problems == []
+
+
+@pytest.mark.parametrize("date", ["", None, 5])
+def test_a_date_that_is_not_a_text_counts_as_no_date(scratch, date) -> None:
+    # SBD-AC11, AC 3
+    scratch("0.12.0", [entry("E1")], content(), {"date": date})
+    posts, problems = scratch.run()
+    assert posts == [] and problems == []

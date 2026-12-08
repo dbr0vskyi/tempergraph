@@ -11,7 +11,10 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - copies `site/assets/` and the shared images from the repository's `assets/` (logo, social preview, the flow
   diagram the README also shows), so the site and the README never carry two copies;
 - writes the blog: one post per engine release, generated from the engine's change notes
-  (`plugins/tempergraph/engine/src/tempergraph/data/changelog/*.json`) and dated in `site/blog/releases.json`,
+  (`plugins/tempergraph/engine/src/tempergraph/data/changelog/*.json`, whose `release` gives the post's title, intro,
+  summary and highlights; a written file `site/blog/releases/<version>.json` and the record's title and intro only for
+  a version whose notes hold none) and dated in `site/blog/releases.json` (a version with notes and no date is left
+  out, with no problem),
   one post per article in `site/_posts/`, the index `blog/index.html` and the full-text feed `blog/rss.xml`, all
   laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts; every post names its
   author from `site/blog/authors.json` (release posts the automated release-notes author) and
@@ -25,7 +28,7 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
 - writes `robots.txt`, `llms.txt`, `sitemap.xml` and `.nojekyll`;
 - then checks the result and exits 1 on any problem: a local link or image that resolves to no file, a `#fragment`
   with no matching id, a placeholder left unfilled, a stylesheet, script or image loaded from another host, an
-  engine release with change notes and no date in `site/blog/releases.json`, or a page whose search and agent
+  release whose content is not consistent or lacks a title or an intro, or a page whose search and agent
   metadata has fallen behind (see `seo()`).
 
 Standard library only. Preview with: python site/build.py && python -m http.server -d _site
@@ -177,8 +180,72 @@ def written_problems(version: str, entries: list[dict], w: dict) -> list[str]:
     return out
 
 
-def written_body(entries: list[dict], w: dict, on_pypi: bool, pypi: str) -> list[str]:
-    """A release post that leads with its written content and folds the full notes."""
+def consistency_problems(entries: list, release: object) -> list[str]:
+    """The consistency of release content (release-content spec, Purpose): shapes, a summary, a highlight, one line of
+    at most 200 characters for every note, no step naming an unknown id, every `breaking` or action note named by a
+    step that has a text. The same rules and verdict as `consistency_problems` of .github/check-versions.py."""
+    out: list[str] = []
+    notes = [e for e in entries if isinstance(e, dict)]
+    ids = {str(e.get("id")) for e in notes}
+    if not isinstance(release, dict):
+        return ["holds no `release` object"]
+    summary = release.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        out.append("`release` has no summary")
+    highlights = release.get("highlights")
+    if not isinstance(highlights, list) or not highlights or not all(isinstance(h, str) and h.strip() for h in highlights):
+        out.append("`release` has no highlight (a list of texts)")
+    for key in ("terms", "title", "intro"):
+        if key in release and not isinstance(release[key], str):
+            out.append(f"`release.{key}` is not a text")
+    upgrade = release.get("upgrade", [])
+    named: set[str] = set()
+    if not isinstance(upgrade, list):
+        out.append("`release.upgrade` is not a list of steps")
+        upgrade = []
+    for step in upgrade:
+        step_ids = step.get("ids") if isinstance(step, dict) else None
+        if not isinstance(step, dict) or not isinstance(step_ids, list) or not all(isinstance(i, str) for i in step_ids):
+            out.append("a step in `release.upgrade` holds no list of `ids`")
+            continue
+        has_text = isinstance(step.get("text"), str) and bool(step["text"].strip())
+        for i in step_ids:
+            if i not in ids:
+                out.append(f"step names {i}, which no entry has")
+            elif has_text:
+                named.add(i)
+    for e in notes:
+        eid = str(e.get("id"))
+        line = e.get("line")
+        if not isinstance(line, str) or not line.strip():
+            out.append(f"entry {eid} has no `line`")
+        elif len(line) > MAX_LINE:
+            out.append(f"entry {eid} has a `line` of more than {MAX_LINE} characters")
+        migrate = e.get("migrate")
+        action = migrate.get("action") if isinstance(migrate, dict) else None
+        if (e.get("breaking") is True or action not in (None, "none")) and eid not in named:
+            out.append(f"entry {eid} is breaking or has a migrate action and no step with a text names it")
+    return out
+
+
+def note_groups(entries: list[dict]) -> list[tuple[str, list[tuple[str, str]]]]:
+    """The topics of release content in the notes: (group, [(id, line)]), topics in order of first appearance."""
+    topics: dict[str, list[tuple[str, str]]] = {}
+    for e in entries:
+        topics.setdefault(str(e.get("group") or "Changes"), []).append((e["id"], str(e.get("line") or e["subject"])))
+    return list(topics.items())
+
+
+def written_groups(w: dict) -> list[tuple[str, list[tuple[str, str]]]]:
+    return [(g["title"], [(ln["id"], ln["text"]) for ln in g["lines"]]) for g in w.get("groups", [])]
+
+
+def written_body(entries: list[dict], w: dict, on_pypi: bool, pypi: str,
+                 groups: list[tuple[str, list[tuple[str, str]]]] | None = None) -> list[str]:
+    """A release post that leads with its release content (the notes' `release` or a written file) and folds the full
+    notes."""
+    if groups is None:
+        groups = written_groups(w)
     body = [f"<p>{rich(w['summary'])}</p>"]
     if w.get("terms"):
         body.append(f'<p class="note">{rich(w["terms"])}</p>')
@@ -192,10 +259,10 @@ def written_body(entries: list[dict], w: dict, on_pypi: bool, pypi: str) -> list
         body.append('<h2>Things to do when you upgrade</h2><ol class="steps">' + "".join(
             f"<li>{rich(u['text'])} ({note_links(u.get('ids', []))})</li>" for u in w["upgrade"]) + "</ol>")
     body.append("<h2>All changes</h2>")
-    for g in w.get("groups", []):
-        body.append(f"<h3>{inline(g['title'])}</h3><ul>" + "".join(
-            f'<li>{rich(ln["text"])} (<a href="#{html.escape(ln["id"])}">{html.escape(ln["id"])}</a>)</li>'
-            for ln in g["lines"]) + "</ul>")
+    for title, lines in groups:
+        body.append(f"<h3>{inline(title)}</h3><ul>" + "".join(
+            f'<li>{rich(text)} (<a href="#{html.escape(ident)}">{html.escape(ident)}</a>)</li>'
+            for ident, text in lines) + "</ul>")
     body.append("<h2>Full notes</h2>")
     for kind in KINDS:
         for e in (e for e in entries if e["kind"] == kind):
@@ -224,15 +291,32 @@ def release_posts(problems: list[str]) -> list[Post]:
         if not entries:
             continue
         info = meta.get(version)
-        if not info or "date" not in info:
-            problems.append(f"blog: engine {version} has change notes and no date in {RELEASES.relative_to(REPO)}")
-            continue
+        if not info or not isinstance(info.get("date"), str) or not info["date"]:
+            continue  # SBD-B12: an unreleased version is left out of the blog, with no problem
         counts = []
+        release = notes.get("release")
+        title_text, intro_text = info.get("title"), info.get("intro")
         on_pypi = tuple(int(x) for x in version.split(".")) >= PYPI_FROM
         pypi = (f' The engine alone: <a href="https://pypi.org/project/tempergraph/{version}/">tempergraph {version} on '
                 f"PyPI</a>.") if on_pypi else ""
         written = WRITTEN / f"{version}.json"
-        if written.exists():
+        if release is not None:
+            tag = f"blog: engine {version}"
+            problems += [f"{tag}: {p}" for p in consistency_problems(entries, release)]
+            rel = release if isinstance(release, dict) else {}
+            for key in ("title", "intro"):
+                if not isinstance(rel.get(key), str) or not rel[key].strip():
+                    problems.append(f"{tag}: release content has no {key}")
+            title_text = rel.get("title") if isinstance(rel.get("title"), str) else None
+            intro_text = rel.get("intro") if isinstance(rel.get("intro"), str) else None
+            info = {**info, "summary": intro_text}
+            body = written_body(entries, {"summary": str(rel.get("summary") or ""), "terms": rel.get("terms"),
+                                          "highlights": rel.get("highlights") if isinstance(rel.get("highlights"), list) else [],
+                                          "upgrade": rel.get("upgrade") if isinstance(rel.get("upgrade"), list) else []},
+                                on_pypi, pypi, note_groups(entries))
+            counts = [f"{sum(e['kind'] == k for e in entries)} {h.lower()}" for k, h in KINDS.items()
+                      if any(e["kind"] == k for e in entries)]
+        elif written.exists():
             w = json.loads(written.read_text(encoding="utf-8"))
             problems += written_problems(version, entries, w)
             body = written_body(entries, w, on_pypi, pypi)
@@ -275,8 +359,8 @@ def release_posts(problems: list[str]) -> list[Post]:
             f'reads itself. Source: <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/'
             f'{path.relative_to(REPO).as_posix()}">{path.name}</a>.</p>'
         )
-        title = f"tempergraph {version}" + (f": {info['title'][0].upper()}{info['title'][1:]}" if info.get("title") else "")
-        summary = info.get("summary") or info.get("intro") or f"Engine {version}: " + ", ".join(counts) + "."
+        title = f"tempergraph {version}" + (f": {title_text[0].upper()}{title_text[1:]}" if title_text else "")
+        summary = info.get("summary") or intro_text or f"Engine {version}: " + ", ".join(counts) + "."
         posts.append(Post(f"release-{version.replace('.', '-')}", title, dt.date.fromisoformat(info["date"]),
                           summary, "\n".join(body), "Release", RELEASE_AUTHOR, ["release"]))
     return posts
