@@ -35,7 +35,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                     help="the decision is a person's, carried by an agent; checked against the person's last turn")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
     ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
-                                     "reach, label")
+                                     "reach, label, sheet")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -109,6 +109,11 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     la.add_argument("--reviewer", help="the reviewer's handle (default the caller)")
     la.add_argument("--json", action="store_true", help="print the label as JSON")
     _caller(la)
+    sh_ = esub.add_parser("sheet", help="print a gate's proposed labels that wait for a person, under one digest "
+                                        "(no model call, nothing written into the package)")
+    sh_.add_argument("workflow", help="the workflow")
+    sh_.add_argument("gate", help="the gate whose proposed labels are printed")
+    sh_.add_argument("--json", action="store_true", help="print the sheet as JSON")
     lq = sub.add_parser("labels", help="the labelling queue and judge reliability grades")
     lsub = lq.add_subparsers(dest="action", parser_class=parser_class)
     qu = lsub.add_parser("queue", help="the gate judgements a person should label next, most useful first")
@@ -315,6 +320,27 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         else:
             env.out.write(f"proposed label {a.expected} on {a.case} {a.criterion} recorded; case is {case.state}\n")
         return 0
+    if a.action == "sheet":
+        from tempergraph.improve import label_proposals as lp
+
+        spec = _spec(env, a.workflow)
+        try:
+            doc = lp.sheet(spec, a.gate)
+        except cal.CalibrationError as exc:
+            raise _usage(str(exc)) from exc
+        lp.record_sheet(_root_or_none(env), doc)
+        if a.json:
+            _emit(env, doc)
+            return 0
+        lines = [f"{e['case']} {e['criterion']} {e['expected']}: {e['reason']} "
+                 f"(proposed by {e['proposer'].get('agent') or e['proposer'].get('kind') or 'unknown'})"
+                 for e in doc["entries"]] or [f"{a.workflow} {a.gate}: no proposed label waits for a person"]
+        if doc["stale"]:
+            lines.append("stale, not on the sheet:")
+            lines += [f"  {e['case']} {e['criterion']}" for e in doc["stale"]]
+        lines += [f"digest {doc['digest']}", doc["line"]]
+        env.out.write("\n".join(lines) + "\n")
+        return 0
     if a.action == "score":
         spec = _spec(env, a.workflow)
         kinds = [] if a.variants in ("none", "") else [k.strip() for k in a.variants.split(",") if k.strip()]
@@ -339,7 +365,7 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay or label")
+    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay, label or sheet")
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:
