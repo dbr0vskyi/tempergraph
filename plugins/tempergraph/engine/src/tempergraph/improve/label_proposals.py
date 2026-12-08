@@ -55,15 +55,19 @@ def classify(spec: WorkflowSpec, gate: str) -> Classified:
         for p in cal.proposals(c):
             e = _entry(c.case_id, p)
             crit = ids.get(e["criterion"])
-            if crit is None or p.get("criterion_digest") != cal.criterion_digest(crit) \
-                    or p.get("fixture_digest") != fixture_now:
+            if crit is None:
                 out.stale.append(e)
                 continue
             answered = fixture_ok and any(
                 x.get("criterion_id") == e["criterion"] and x.get("by_person")
                 and (not x.get("criterion_digest") or x["criterion_digest"] == cal.criterion_digest(crit))
                 for x in c.labels)
-            (out.answered if answered else out.entries).append(e)
+            if answered:  # answered before stale: a person's label that is not stale answers the criterion
+                out.answered.append(e)
+            elif p.get("criterion_digest") != cal.criterion_digest(crit) or p.get("fixture_digest") != fixture_now:
+                out.stale.append(e)
+            else:
+                out.entries.append(e)
     key = lambda e: (e["criterion"] not in judged, e["case"], e["criterion"])  # noqa: E731
     out.entries.sort(key=key)
     out.stale.sort(key=key)

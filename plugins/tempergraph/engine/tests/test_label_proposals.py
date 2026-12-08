@@ -147,6 +147,28 @@ def test_classification_of_waiting_answered_and_stale(tmp_path: Path, repo: Path
     assert ("a", "c1") not in [pair(x) for x in doc["entries"] + doc["stale"]]  # answered: on no list
 
 
+def test_a_persons_label_written_after_a_rewording_or_a_fixture_change_answers_the_proposal(
+        tmp_path: Path, repo: Path) -> None:  # LPC-AC4, LPC-B4, LPC-B12
+    spec = pkg_spec(tmp_path, "ab")
+    label_cli(spec, repo, "a", "c1")  # proposed before the criterion was reworded
+    label_cli(spec, repo, "b", "c2")  # proposed before the fixture changed
+    label_cli(spec, repo, "b", "c3")  # stays waiting-then-stale: no person's label for it
+    digest = sheet_digest(spec, repo)
+    (cal.calibration_dir(spec.package_root, "review") / "b" / "fixture" / "request.md").write_text("changed")
+    spec2 = sheet_spec(tmp_path / "pkg", reword=("c1",))
+    # a person labels after the rewording (a:c1) and after the fixture change (b:c2)
+    assert label_cli(spec2, repo, "a", "c1", "UNMET", "Seen.", "--reviewer", "dana", signals=PERSON)[0] == 0
+    assert label_cli(spec2, repo, "b", "c2", "UNMET", "Seen.", "--reviewer", "dana", signals=PERSON)[0] == 0
+    code, text, _ = sheet_cli(spec2, repo, "--json")
+    assert code == 0
+    doc = json.loads(text)
+    pair = lambda x: (x["case"], x["criterion"])  # noqa: E731
+    assert [pair(x) for x in doc["entries"]] == []
+    assert [pair(x) for x in doc["stale"]] == [("b", "c3")]  # answered ones are on neither list
+    code, text, _ = confirm_cli(spec2, repo, digest)  # and the confirmation names them answered, not made stale
+    assert code == 2 and "a:c1 answered" in text and "b:c2 answered" in text and "made stale" in text
+
+
 def test_sheet_orders_judged_first_and_digest_follows_entries(tmp_path: Path, repo: Path) -> None:  # AC 2, LPC-AC5
     spec = sheet_spec(tmp_path / "pkg", check=("c3",))
     for cid in "ab":
