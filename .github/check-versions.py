@@ -148,7 +148,8 @@ def content_problems(doc: Any, engine: bool) -> list[str]:
                 out.append(f"entry {e.get('id')} has a `line` with the code span `{span}` that its texts do not hold")
     parts = [("summary", release.get("summary")), ("terms", release.get("terms")), ("title", release.get("title")),
              ("intro", release.get("intro"))]
-    parts += [("highlight", h) for h in release.get("highlights", []) if isinstance(release.get("highlights"), list)]
+    highlights = release.get("highlights")
+    parts += [("highlight", h) for h in highlights] if isinstance(highlights, list) else []
     upgrade = release.get("upgrade")
     parts += [("step", s.get("text")) for s in upgrade if isinstance(s, dict)] if isinstance(upgrade, list) else []
     for label, text in parts:

@@ -146,6 +146,15 @@ def test_a_missing_release_summary_or_highlight_or_a_long_summary_fails_naming_t
     assert code == 1 and rel in out, out
 
 
+@pytest.mark.parametrize("highlights", [None, 3, True, "one text", {"a": "b"}], ids=["null", "number", "boolean", "text", "object"])
+def test_a_highlights_value_that_is_not_a_list_fails_naming_the_file_and_no_traceback(
+        repo: Path, highlights: Any) -> None:
+    # RLC-AC6, AC 2
+    code, out, rel = raised(repo, "oth", release_of(lambda r: r.update(highlights=highlights)))
+    assert code == 1 and rel in out and "no highlight" in out, out
+    assert "Traceback" not in out, out
+
+
 def test_a_summary_of_80_words_passes(repo: Path) -> None:
     # RLC-AC6, AC 2
     code, out, _ = raised(repo, "oth", release_of(lambda r: r.update(summary=words(80))))
