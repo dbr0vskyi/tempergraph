@@ -183,6 +183,20 @@ def test_sheet_orders_judged_first_and_digest_follows_entries(tmp_path: Path, re
     assert all(e["criterion"] != "c1" for e in after["entries"]) and after["digest"] != doc["digest"]
 
 
+def test_sheet_lists_a_judged_criterion_of_any_severity_before_a_checked_one(tmp_path: Path, repo: Path) -> None:
+    # AC 2, LPC-AC5, LPC-B5: c1 is verified by a check, c2 is judged and is no blocker
+    spec = sheet_spec(tmp_path / "pkg", check=("c1",))
+    u = spec.units["review"]
+    crits = tuple(dataclasses.replace(c, severity="major") if c.id == "c2" else c for c in u.gate.criteria)
+    spec = dataclasses.replace(spec, units={**spec.units, "review": dataclasses.replace(
+        u, gate=dataclasses.replace(u.gate, criteria=crits))})
+    make_case(spec, "a", True, label=False)
+    for crit_id in ("c1", "c2"):
+        propose(spec, "a", crit_id)
+    doc = json.loads(sheet_cli(spec, repo, "--json")[1])
+    assert [(e["case"], e["criterion"]) for e in doc["entries"]] == [("a", "c2"), ("a", "c1")]
+
+
 def test_text_sheet_shows_the_proposers_kind_host_and_app(tmp_path: Path, repo: Path) -> None:  # LPC-AC5, LPC-B5
     spec = pkg_spec(tmp_path, "a")
     assert label_cli(spec, repo, "a", "c1", "UNMET", "Seen.", "--caller", "agent", "--caller-app", "triage-bot",

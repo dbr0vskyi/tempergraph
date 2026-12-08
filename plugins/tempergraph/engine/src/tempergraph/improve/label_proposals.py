@@ -43,10 +43,11 @@ def entry_hash(e: dict[str, Any]) -> str:
 
 def classify(spec: WorkflowSpec, gate: str) -> Classified:
     """LPC-B4: answered (a person's label that is not stale), stale (criterion text or check method, or the case's
-    fixture, differs from the proposal's), and the rest waiting, in judged-first order (LPC-B5)."""
+    fixture, differs from the proposal's), and the rest waiting, in judged-first order (LPC-B5): a criterion the
+    gate's judge grades, of any severity, comes ahead of one a check, a person or nothing verifies."""
     g, _, _ = cal.gate_spec(spec, gate)
     ids = {c.id: c for c in g.criteria if c.id}
-    judged = cal.judged_blockers(g)
+    judged = {i for i, c in ids.items() if not c.mechanical and c.verified_by not in ("check", "person", "none")}
     out = Classified()
     for c in cal.cases(spec.package_root or Path("."), gate):
         fixture_now = cal.tree_digest(c.fixture)
