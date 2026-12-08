@@ -312,9 +312,16 @@ def release_posts(problems: list[str]) -> list[Post]:
             title_text = rel.get("title") if isinstance(rel.get("title"), str) else None
             intro_text = rel.get("intro") if isinstance(rel.get("intro"), str) else None
             info = {**info, "summary": intro_text}
-            body = post_body(entries, {"summary": str(rel.get("summary") or ""), "terms": rel.get("terms"),
-                                          "highlights": rel.get("highlights") if isinstance(rel.get("highlights"), list) else [],
-                                          "upgrade": rel.get("upgrade") if isinstance(rel.get("upgrade"), list) else []},
+            # A malformed highlight or step is already a problem above; the post shows only the well-formed ones, so
+            # the build prints the problems and exits 1 instead of dying on a traceback (SBD-B7, SBD-B9).
+            highlights = rel.get("highlights") if isinstance(rel.get("highlights"), list) else []
+            upgrade = rel.get("upgrade") if isinstance(rel.get("upgrade"), list) else []
+            steps = [s for s in upgrade if isinstance(s, dict) and isinstance(s.get("text"), str)
+                     and isinstance(s.get("ids"), list) and all(isinstance(i, str) for i in s["ids"])]
+            body = post_body(entries, {"summary": str(rel.get("summary") or ""),
+                                          "terms": rel.get("terms") if isinstance(rel.get("terms"), str) else None,
+                                          "highlights": [h for h in highlights if isinstance(h, str)],
+                                          "upgrade": steps},
                                 on_pypi, pypi, note_groups(entries))
             counts = [f"{sum(e['kind'] == k for e in entries)} {h.lower()}" for k, h in KINDS.items()
                       if any(e["kind"] == k for e in entries)]

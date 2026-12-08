@@ -253,6 +253,28 @@ def test_a_version_with_no_record_leaves_no_post_and_no_problem(scratch) -> None
     assert posts == [] and problems == []
 
 
+@pytest.mark.parametrize("upgrade", [
+    [{"ids": ["E1"]}],
+    [{"ids": ["E1"], "text": 5}],
+    ["a step that is not an object"],
+    [{"text": "Do it.", "ids": "E1"}],
+])
+def test_an_upgrade_step_with_no_text_is_a_problem_and_not_a_crash(scratch, upgrade) -> None:
+    # SBD-AC8, SBD-AC9, AC 3
+    scratch("0.12.0", [entry("E1")], content(upgrade=upgrade), {"date": "2026-01-02"})
+    posts, problems = scratch.run()
+    assert any("0.12.0" in p and "release.upgrade" in p for p in problems)
+    assert len(posts) == 1
+
+
+def test_a_highlight_that_is_not_a_text_is_a_problem_and_not_a_crash(scratch) -> None:
+    # SBD-AC8, SBD-AC9, AC 3
+    scratch("0.12.0", [entry("E1")], content(highlights=["Fine.", 5, None]), {"date": "2026-01-02"})
+    posts, problems = scratch.run()
+    assert any("0.12.0" in p and "highlight" in p for p in problems)
+    assert len(posts) == 1
+
+
 @pytest.mark.parametrize("date", ["", None, 5])
 def test_a_date_that_is_not_a_text_counts_as_no_date(scratch, date) -> None:
     # SBD-AC11, AC 3
