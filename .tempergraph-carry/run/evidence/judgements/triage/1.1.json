@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "triage",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-tri-gaps",
+      "evidence": "UNMET: The five gaps G1-G5 (q5.triage.md:60-64) leave out criterion 4's table (consumer, fires, attributed escapes, what guards the fact after) and the rule that no criterion with an attributed escape is lowered. They also leave out G6, that a measured demotion is not a weakening (task line 3). My grep of the package's docs/specs/*.md for 'escape', 'demot' and 'consumer' found no spec for them (o…",
+      "fix": "Add gap rows for the criterion 4 table and the escape guard, and for the measured-demotion rule, each naming the search that found nothing.",
+      "status": "UNMET",
+      "place": "docs/tasks/q5.triage.md:58-64",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
