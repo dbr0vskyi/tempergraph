@@ -272,11 +272,20 @@ def read_for_edit(root: Path, gate: str, by: str) -> list[Case]:
     return cases(root, gate)
 
 
+_PROPOSER_DROPPED = ("host_session", "trace_id", "call_id")
+
+
+def proposals(case: Case) -> list[dict[str, Any]]:
+    """The proposed labels a caller that is no person stored in the case, apart from its labels (LPC-B1)."""
+    return [dict(x) for x in (case.doc.get("proposals") or []) if isinstance(x, dict)]
+
+
 def write_label(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, expected: str, reason: str,
-                reviewer: str, *, person: bool) -> Case:
+                reviewer: str, *, person: bool, caller: Mapping[str, Any] | None = None) -> Case:
     """`evals label`: writes or confirms one label as a reviewer. A case is `reviewed` once every criterion of
-    the gate has a label from a person; a label from anyone else keeps it a `candidate` (a judge never writes a
-    gold label, JCL-B9). The reason is one sentence the reviewer wrote; it stays in the package."""
+    the gate has a label from a person; a label from anyone else is stored as a proposal apart from the labels
+    (LPC-B1, LPC-B2) and changes neither state nor split (a judge never writes a gold label, JCL-B9). The reason
+    is one sentence the reviewer wrote; it stays in the package. One atomic write of the case file."""
     if expected not in STATUSES:
         raise CalibrationError(f"--expected must be one of {', '.join(STATUSES)}")
     g, _, _ = gate_spec(spec, gate)
@@ -291,6 +300,14 @@ def write_label(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, exp
         raise CalibrationError(f"no case {gate}/{case_id} (expected {folder / 'case.json'})")
     c = load_case(folder, gate)
     reason = " ".join(reason.split())[:300]
+    if not person:
+        proposer = {k: v for k, v in dict(caller or {}).items() if k not in _PROPOSER_DROPPED}
+        entry = {"criterion_id": criterion, "expected": expected, "reason": reason, "proposer": proposer,
+                 "criterion_digest": criterion_digest(ids[criterion]), "fixture_digest": tree_digest(c.fixture),
+                 "at": now_iso()}
+        c.doc["proposals"] = [x for x in proposals(c) if x.get("criterion_id") != criterion] + [entry]
+        c.save()
+        return c
     lab = {"criterion_id": criterion, "expected": expected, "reason": reason, "reviewer": reviewer,
            "by_person": person, "criterion_digest": criterion_digest(ids[criterion]), "at": now_iso()}
     c.labels = [x for x in c.labels if x.get("criterion_id") != criterion] + [lab]

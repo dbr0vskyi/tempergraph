@@ -1,4 +1,4 @@
-"""`evals score|bar|label` (JCL-B14, JCL-B18), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
+"""`evals score|bar|label` (JCL-B14, JCL-B18; `label` by a caller that is no person records a proposal, LPC-B1), `labels queue|grades` (FBK-B11, FBK-B12, FBK-B13) and the `improve` verbs (PRP-B4, PRP-B12, PRP-B18, PRP-B21, PRP-B8, PRP-B22).
 
 Only `evals score`, `improve propose` (without `--patch`), `improve analyse` (one read-only session, CAN-B1),
 `improve trial` and `improve aa` start sessions;
@@ -98,7 +98,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     rpl.add_argument("--cap", type=float, default=None, metavar="USD",
                      help="the most the replay may spend, in USD")
     rpl.add_argument("--json", action="store_true", help="print the comparison as JSON")
-    la = esub.add_parser("label", help="write or confirm one gold label as a reviewer")
+    la = esub.add_parser("label", help="write or confirm one gold label as a reviewer; a caller that is no person "
+                              "records a proposed label apart from the labels")
     la.add_argument("case", metavar="WORKFLOW/GATE/CASE",
                     help="the calibration case, as <workflow>/<gate>/<case>")
     la.add_argument("--criterion", required=True, help="the criterion id")
@@ -296,19 +297,23 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         from tempergraph.provenance import decide
         from tempergraph.store.layout import home_path
 
-        decided = decide(env.caller(a), relayed=bool(a.relayed), words=("evals", "label"), home=home_path())
+        caller = env.caller(a)
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "label"), home=home_path())
+        by_person = decided.get("decided_by") == "person"
         reviewer = a.reviewer or os.environ.get("USER") or "unknown"
         try:
             case = cal.write_label(spec, parts[1], parts[2], a.criterion, a.expected, a.reason, reviewer,
-                                   person=decided.get("decided_by") == "person")
+                                   person=by_person, caller=caller)
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
         doc = {"case": case.case_id, "gate": case.gate, "state": case.state, "split": case.split,
-               "criterion": a.criterion, "expected": a.expected, "by_person": decided.get("decided_by") == "person"}
+               "criterion": a.criterion, "expected": a.expected, "by_person": by_person, "proposed": not by_person}
         if a.json:
             _emit(env, doc)
-        else:
+        elif by_person:
             env.out.write(f"label {a.expected} on {a.case} {a.criterion} written; case is {case.state}\n")
+        else:
+            env.out.write(f"proposed label {a.expected} on {a.case} {a.criterion} recorded; case is {case.state}\n")
         return 0
     if a.action == "score":
         spec = _spec(env, a.workflow)

@@ -423,4 +423,12 @@ def test_evals_bar_and_label_make_no_model_call(tmp_path: Path, repo: Path) -> N
     main(["evals", "label", "demo/review/bad-0", "--criterion", "c2", "--expected", "UNMET", "--reason", "x",
           "--json"], catalog=cat, registry=reg, cwd=repo, out=agent, err=io.StringIO(),
          signals=({"CLAUDECODE": "1"}, False))
-    assert json.loads(agent.getvalue())["by_person"] is False  # an agent's gold label keeps the case a candidate
+    # LPC-AC1: an agent's label is a proposal kept apart from the labels; the case stays a candidate
+    adoc = json.loads(agent.getvalue())
+    assert adoc["proposed"] is True
+    case_doc = json.loads((cal.calibration_dir(spec.package_root, "review") / "bad-0" / "case.json").read_text())
+    prop = [p for p in case_doc["proposals"] if p["criterion_id"] == "c2"]
+    assert len(prop) == 1 and prop[0]["expected"] == "UNMET" and prop[0]["reason"] == "x"
+    assert isinstance(prop[0]["proposer"], dict)
+    assert [x["criterion_id"] for x in case_doc["labels"]] == ["c1"] and case_doc["labels"][0]["by_person"] is True
+    assert "proposals" not in json.loads(out.getvalue()) and case_doc["state"] == "candidate"
