@@ -20,12 +20,13 @@ from tempergraph.run import runner
 from tempergraph.store.layout import home_path, lock_path, state_root_path
 
 from .conftest import hash_tree
+from .fixtures.workflows import two_step
 from .test_cli import cli, happy
 from .test_detail import CANARY
 from .test_detail_pause_block import interrupt, payload
 from .test_reports import paused_run
-from .test_run import DRAFT, go
-from .test_stop_at_pause import paused_on_retries, stop
+from .test_run import DRAFT, go, judge, registry
+from .test_stop_at_pause import FAIL, NO_SLEEP, paused_on_retries, stop
 from .test_stop_document import attempt_records, exited, gate, started, status_row
 from .test_stop_resume import stopped_run
 
@@ -92,11 +93,15 @@ def test_std_ac2_why_changes_no_file_adds_no_record_and_starts_no_process(
     paused_on_retries(repo, "T-3")
     assert stop(repo, "T-3", standin("claude", steps=[], judges=[])).exit_code is ExitCode.STOPPED
     killed(repo, "T-4")
+    again = paused_on_retries(repo, "T-5")  # paused, answered with `retry`, paused again at its spent budget
+    again.steps, again.judges = [DRAFT] * 3, [judge(FAIL)] * 3
+    back = runner.resume(two_step(), "T-5", repo, registry(again), decision="retry", settings=NO_SLEEP)
+    assert back.exit_code is ExitCode.PAUSED, back.message
     started_.clear()
     root = state_root_path(repo)
     before = (hash_tree(root), hash_tree(home_path()))
     ex = standin("claude", steps=[], judges=[])
-    for task in ("T-1", "T-2", "T-3", "T-4"):
+    for task in ("T-1", "T-2", "T-3", "T-4", "T-5"):
         for extra in ((), ("--json",)):
             assert cli(repo, ex, "why", f"demo/{task}", *extra)[0] == 0
     with held(repo, "T-2"):
@@ -105,6 +110,10 @@ def test_std_ac2_why_changes_no_file_adds_no_record_and_starts_no_process(
     assert code == 0 and doc["state"] == "stopped" and doc["budgets"] and doc["events"] and doc["events_command"]
     assert doc["run"]["last_seq"] and "events demo/T-3 --since" in doc["events_command"]
     code, text, _ = cli(repo, ex, "why", "demo/T-3")
+    assert code == 0 and "budgets:" in text and "last records:" in text and "read on with:" in text
+    code, doc, _ = cli(repo, ex, "why", "demo/T-5", "--json")  # paused after an answer, with the new facts
+    assert code == 0 and doc["state"] == "paused" and doc["budgets"] and doc["events"] and doc["events_command"]
+    code, text, _ = cli(repo, ex, "why", "demo/T-5")
     assert code == 0 and "budgets:" in text and "last records:" in text and "read on with:" in text
     assert (hash_tree(root), hash_tree(home_path())) == before
     assert ex.calls == [] and started_ == []

@@ -544,19 +544,28 @@ def test_std_ac12_a_thread_stopped_on_each_stop_kind_fits_4000_characters() -> N
 
 
 def worst_case(reason: str, code: int, state: str, **row: Any) -> dict[str, Any]:
-    """STD-AC12: the stopped document with 12 used budgets, six units, three attempts before the newest and last
-    records of 300 characters each, over the 300 failed criteria of `stopped_doc`."""
-    model = stopped_doc(reason, code, state, **row)
-    model["budgets"] = [{"name": f"u{i}.retries", "used": 3, "limit": 3, "cause": "retry_budget" * 4}
-                        for i in range(12)]
-    model["units"] = [{"name": f"unit-{i}", "figure": 1.5, "completeness": "complete"} for i in range(4)]
-    model["events"] = [f"{100 + i} " + "e" * 296 for i in range(6)]
-    model["events_command"] = "tempergraph events demo/T-1 --since 99"
-    if model.get("attempt"):
-        model["attempt"]["earlier"] = [{"number": n, "check": "FAIL", "failed": [f"c{i}" for i in range(300)],
-                                        "met": 1, "total": 3, "gate": "RETRY"} for n in (3, 2)]
-    model["left_out"] = {**model.get("left_out", {}), "units": 2, "earlier": 1}
-    return model
+    """STD-AC12: the stopped document built from records: 12 charged budgets of 200-character causes, seven units that
+    ran a session, four attempts of `review` (two listed before the newest, one counted), six last records of 200
+    characters, over the 300 failed criteria of the newest attempt."""
+    failed = [f"c{i}" for i in range(300)]
+    recs = [started()]
+    for i in range(12):
+        recs.append(rec("budget", 100 + i, unit=f"u{i}", counter="retries", used=3, limit=3, cause="retry_budget" * 30))
+    for i in range(6):
+        unit = f"x{i}"
+        recs += attempt_records(unit=unit, failed=failed[:5])
+        recs.append(rec("agent_run", 150 + i, unit=unit, session_key=f"{unit}.1.step",
+                        usage={"reported_cost_usd": 1.0 + i}, tools=[]))
+    for n in (1, 2, 3):
+        recs += attempt_records(n=n, failed=failed)
+        recs.append(rec("gate", 40 + n, unit="review", attempt=n, verdict="RETRY"))
+    recs += attempt_records(n=4, failed=failed)
+    recs.append(judged(n=4, statuses=[{"n": i, "id": f"c{i}", "status": "UNMET"} for i in range(300)]))
+    for i in range(6):
+        recs.append(rec("pause", 200 + i, unit="review", pause_kind="budget", resume="r" * 300))
+    recs.append(exited(code, reason))
+    return made(status_row(state=state, cost={"reported": 1.5, "estimated": 2.0, "incomplete": False}, **row),
+                stopped_snap() if state == "stopped" else None, recs)
 
 
 def test_std_ac12_the_worst_case_of_each_stop_kind_with_the_run_facts_fits_4000_characters() -> None:  # STD-AC12
@@ -572,20 +581,48 @@ def test_std_ac12_the_worst_case_of_each_stop_kind_with_the_run_facts_fits_4000_
 
 def test_std_ac13_the_new_lists_are_counted_and_left_out_from_their_end_events_first_among_equals() -> None:  # STD-AC13
     model = worst_case("retry_budget", 5, "stopped")
-    shown = {"budgets": 12, "units": 4, "events": 6, "earlier": 2}
+    assert (len(model["budgets"]), len(model["units"]), len(model["events"]), len(model["attempt"]["earlier"])) == (
+        12, 4, 6, 2) and model["left_out"] == {"earlier": 1, "units": 3}  # `assemble` read them from the records
     fitted = stop_document.fit(model)
     out = fitted["left_out"]
     assert out.get("events", 0) >= 1 and out["events"] + len(fitted["events"]) == 6
     assert out.get("budgets", 0) + len(fitted["budgets"]) == 12
     assert out.get("earlier", 0) + len(fitted["attempt"]["earlier"]) == 2 + 1  # 1 older one counted by `assemble`
-    assert out.get("units", 0) + len(fitted["units"]) == 4 + 2
+    assert out.get("units", 0) + len(fitted["units"]) == 4 + 3
     assert fitted["events"] == model["events"][: len(fitted["events"])]  # left out from the end
     assert fitted["budgets"] == model["budgets"][: len(fitted["budgets"])]
     last = stop_document.to_text(fitted).splitlines()[-1]
     for name, n in out.items():
         assert f"{name} {n}" in last
-    assert shown["events"] == 6
+    assert json.loads(stop_document.to_json(fitted))["schema_version"] == 1  # STD-AC9
     assert stop_document.fit(fitted) == fitted
+
+
+def test_std_ac13_lists_of_equal_size_are_left_out_in_the_order_of_std_b21_events_first() -> None:  # STD-AC13
+    """STD-B21 names budgets, earlier, units, events (after the six old ones); among lists of equal size the one named
+    last loses an item first, so with all four equal the counts fall in the order events, units, earlier, budgets."""
+    size = 300
+
+    def sized(name: str, make: Any) -> Any:
+        return make(size - len(stop_document._item(name, make(0))))
+
+    def many(name: str, make: Any) -> list[Any]:
+        return [sized(name, make) for _ in range(5)]
+
+    model = {"thread_id": "demo/T-1", "workflow": "demo", "state": "stopped", "unit": "review",
+             "attempt": {"number": 1, "check": None, "judge": None, "gate": None, "repeat_cause": None,
+                         "earlier": many("earlier", lambda p: {"number": 1, "check": "FAIL", "failed": ["f" * p],
+                                                               "met": 1, "total": 2, "gate": "RETRY"})},
+             "budgets": many("budgets", lambda p: {"name": "b", "used": 1, "limit": 1, "cause": "c" * p}),
+             "units": many("units", lambda p: {"name": "u" + "x" * p, "figure": 1, "completeness": "complete"}),
+             "events": many("events", lambda p: "e" * p), "events_command": "tempergraph events demo/T-1 --since 1",
+             "left_out": {}}
+    assert len(stop_document.to_text(model)) > BOUND
+    out = stop_document.fit(model)["left_out"]
+    assert out["events"] >= out["units"] >= out["earlier"] >= out["budgets"] and out["events"] - out["budgets"] <= 1
+    assert stop_document.COUNTED[-4:] == ("budgets", "earlier", "units", "events")
+    last = stop_document.to_text(stop_document.fit(model)).splitlines()[-1]
+    assert last.index("budgets") < last.index("earlier") < last.index("units") < last.index("events")
 
 
 def test_std_ac12_a_lost_runner_fits_4000_characters() -> None:  # STD-AC12
