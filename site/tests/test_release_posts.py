@@ -71,8 +71,11 @@ def test_no_full_note_text_shows_outside_the_folded_notes(tmp_path: Path) -> Non
 def test_an_older_release_renders_as_before(tmp_path: Path) -> None:
     """The page as the build wrote it before written content existed (digest of the stylesheet left out)."""
     out, _ = render(tmp_path)
-    now = re.sub(r"\?v=[0-9a-f]+", "", page(out, "0.10.0"))
-    assert now == (SITE / "tests" / "fixtures" / "release-0-10-0.page").read_text(encoding="utf-8")
+    def unlinked(text: str) -> str:  # the Newer neighbour changes whenever a later post is added
+        return re.sub(r'<a href="[^"]*"><span>Newer</span>.*?</a>', "", re.sub(r"\?v=[0-9a-f]+", "", text))
+
+    fixture = (SITE / "tests" / "fixtures" / "release-0-10-0.page").read_text(encoding="utf-8")
+    assert unlinked(page(out, "0.10.0")) == unlinked(fixture)
 
 
 @pytest.fixture

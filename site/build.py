@@ -240,7 +240,7 @@ def written_groups(w: dict) -> list[tuple[str, list[tuple[str, str]]]]:
     return [(g["title"], [(ln["id"], ln["text"]) for ln in g["lines"]]) for g in w.get("groups", [])]
 
 
-def written_body(entries: list[dict], w: dict, on_pypi: bool, pypi: str,
+def post_body(entries: list[dict], w: dict, on_pypi: bool, pypi: str,
                  groups: list[tuple[str, list[tuple[str, str]]]] | None = None) -> list[str]:
     """A release post that leads with its release content (the notes' `release` or a written file) and folds the full
     notes."""
@@ -310,7 +310,7 @@ def release_posts(problems: list[str]) -> list[Post]:
             title_text = rel.get("title") if isinstance(rel.get("title"), str) else None
             intro_text = rel.get("intro") if isinstance(rel.get("intro"), str) else None
             info = {**info, "summary": intro_text}
-            body = written_body(entries, {"summary": str(rel.get("summary") or ""), "terms": rel.get("terms"),
+            body = post_body(entries, {"summary": str(rel.get("summary") or ""), "terms": rel.get("terms"),
                                           "highlights": rel.get("highlights") if isinstance(rel.get("highlights"), list) else [],
                                           "upgrade": rel.get("upgrade") if isinstance(rel.get("upgrade"), list) else []},
                                 on_pypi, pypi, note_groups(entries))
@@ -319,7 +319,7 @@ def release_posts(problems: list[str]) -> list[Post]:
         elif written.exists():
             w = json.loads(written.read_text(encoding="utf-8"))
             problems += written_problems(version, entries, w)
-            body = written_body(entries, w, on_pypi, pypi)
+            body = post_body(entries, w, on_pypi, pypi)
             counts = [f"{sum(e['kind'] == k for e in entries)} {h.lower()}" for k, h in KINDS.items()
                       if any(e["kind"] == k for e in entries)]
         else:
