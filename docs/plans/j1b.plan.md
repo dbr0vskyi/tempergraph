@@ -1,7 +1,7 @@
 ---
 task: j1b
 complexity: complex
-status: completed
+status: planned
 specs: [plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md, plugins/tempergraph/docs/specs/plugin-shell.spec.md, plugins/tempergraph/docs/specs/caller-provenance.spec.md]
 ---
 
@@ -13,7 +13,8 @@ specs: [plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spe
 - Hand-off: `docs/tasks/j1b.handoff.md`
 - Specs read: `plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md` (LPC-B1 to LPC-B15, LPC-AC1 to LPC-AC11), `plugins/tempergraph/docs/specs/judge-calibration.spec.md` (JCL-B9, JCL-B11, JCL-B12, JCL-B18, JCL-B23, JCL-B24, JCL-AC14, JCL-AC15), `plugins/tempergraph/docs/specs/plugin-shell.spec.md` (SHL-B18, SHL-B19), `plugins/tempergraph/docs/specs/engine-cli.spec.md` (CLI-B14), `plugins/tempergraph/docs/specs/caller-provenance.spec.md` (PRV-B14, PRV-B16). Discovery already wrote and changed these specs, so no spec row is planned.
 - Code read from the reading list: `improve/calibration.py`, `cli/improve.py`, `provenance.py` (`decide`), `tests/test_calibration.py`, `tests/test_contract_tables.py`, `skills/evals/SKILL.md`, the guide `improving-workflows.guide.md`.
-- Extra files opened, each for one answer the list lacked: `cli/main.py` (lines 411-430 and 857-880: `Env.caller`, `_emit`, `_root`, `_root_or_none`, and that a `UsageError` ends with exit 2); `docs.py` (lines 29-41: `write_json` is an atomic write); `tests/fixtures/workflows.py` (`crit`, the fixture criterion); `tempergraph.commands.json` and `tempergraph.regenerations.json` (declared commands; none of the planned files is a regeneration output); `tests/test_shell_skills.py` (no test reads the evals skill text).
+- Extra files opened, each for one answer the list lacked: `cli/main.py` (lines 411-430 and 857-880: `Env.caller`, `_emit`, `_root`, `_root_or_none`, and that a `UsageError` ends with exit 2); `docs.py` (lines 29-41: `write_json` is an atomic write); `tests/fixtures/workflows.py` (`crit`, the fixture criterion); `tempergraph.commands.json` and `tempergraph.regenerations.json` (declared commands; none of the planned files is a regeneration output); `tests/test_shell_skills.py` (read whole on the trip back: no test reads the evals skill text and no test carries SHL-AC7; its structure tests already run on every skill, and it holds the `PLUGIN` path and the `CALL` pattern the new test reuses); `plugin-shell.spec.md` (lines 108-126 and 147-156: SHL-B13, SHL-B18, SHL-B19 and SHL-AC7).
+- Sent back by `outcome` because SHL-AC7 was named by no test: row 4.3 adds a test in `tests/test_shell_skills.py` that carries SHL-AC7 and reads the evals skill text for the two rules this task adds, SHL-B18 and SHL-B19. SHL-AC7 also lists SHL-B4, SHL-B6, SHL-B9, SHL-B10, SHL-B11, SHL-B13 and SHL-B16; this task changes the skill text of none of them, so the row covers the rules the task changes. The verification command gains `tests/test_shell_skills.py` so that the gate runs the test.
 - Why this design: the sheet and the confirmation are two new verbs of `evals` (CLI-B14), and their logic lives in a new module `improve/label_proposals.py` (the name `improve/proposals.py` belongs to improvement proposals). `calibration.py` keeps the case, the label write, the state rule and the figures. A proposed label is a `proposals` entry in the case's `case.json`: `Case.save` keeps a key it does not know (`**self.doc`), and the fixture digest covers `fixture/` only, so no digest changes. The plan is `complex`: four phases, more than 12 task rows and more than 6 test rows.
 
 Settled for the rows, each line of the hand-off's `Left to the plan` and the triage note's U8:
@@ -40,7 +41,7 @@ Settled for the rows, each line of the hand-off's `Left to the plan` and the tri
 | R4 | AC 4 | A confirmation covers only what the person was shown: a digest that is not the current sheet's, a caller that is no person, a name that matches no entry and an empty set each end with exit 2, no label written and no case state changed, and the digest refusal names each pair added, changed, made stale, answered or removed since the sheet was printed, or says that no sheet of that digest was printed | LPC-B12, LPC-B13, LPC-B14, LPC-AC10, LPC-AC11 |
 | R5 | AC 5 | Recording, printing and confirming make no case `tune`, change no split and record no second review, so `review_agreement` stays empty; a case shown to an authoring edit or the proposer stays `tune` as JCL-B11 has it | LPC-B8, JCL-B11, LPC-AC7, JCL-AC4 |
 | R6 | AC 5 | Each score and `evals bar` show for a gate, in their text and `--json`, `labels_read` and `labels_bulk_confirmed`, counting only labels of the reviewed cases a score reads that are not stale, and not counting a label a person rewrote singly | JCL-B24, JCL-AC15 |
-| R7 | AC 1, AC 4 | The evals skill and the guide say that the skill prepares proposed labels only when a person asks and says they are proposals, never runs `evals confirm`, and never writes a gold label; the person runs `evals sheet` and `evals confirm` | SHL-B18, SHL-B19, SHL-AC7 |
+| R7 | AC 1, AC 4 | The evals skill and the guide say that the skill prepares proposed labels only when a person asks and says they are proposals, never runs `evals confirm`, and never writes a gold label; the person runs `evals sheet` and `evals confirm`; a test of the skill text carries SHL-AC7 and holds these rules | SHL-B18, SHL-B19, SHL-AC7 |
 
 ## 2. Phases
 
@@ -98,22 +99,23 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
+| 4.3 | test | R7 | `plugins/tempergraph/engine/tests/test_shell_skills.py` | SHL-AC7 | New test `test_evals_skill_proposes_only_on_request_and_never_confirms`, named for SHL-AC7 (SHL-B18, SHL-B19) in its docstring: it reads `skills/evals/SKILL.md` and its references and asserts that the text says a label the skill records with `tempergraph evals label` is a proposal and that it is recorded only when a person asks, that the text holds the words "Never run" beside `tempergraph evals confirm`, that every `tempergraph evals confirm` or `evals confirm` the text names sits in a sentence that tells the person to run it or forbids the skill to (no call of it is written as a step the skill runs: the text of step 3 gives the command to the person), and that it names `evals sheet` as the person's command. Every `tempergraph evals` call it names still passes `test_every_engine_call_exists`, so `sheet` and `confirm` and their options must be built (rows 2.5 and 3.9). No test pins the skill text today (searched `tests/`), so no other test changes | |
 | 4.1 | docs | R7 | `plugins/tempergraph/skills/evals/SKILL.md` | | Rewrite the description ("never writes a gold label itself"), the rule "A person writes gold labels" (line 22), and the sentence "Never write the label yourself" (line 52): the skill prepares proposed labels with `evals label` only when a person asks, says they are proposals, never runs `evals confirm`, and never writes a gold label; the person runs `evals sheet` and `evals confirm`; add the sheet and confirm to step 3 | ✓ 2026-12-08 |
 | 4.2 | docs | R7, R6 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In section 2 and the label line of section 6, show a proposed label by an agent, `evals sheet <workflow> <gate>`, `evals confirm … --digest … [--case] [--except]`, what a refusal names, and the two counts `labels_read` and `labels_bulk_confirmed` of `evals score` and `evals bar`; keep `evals label` as the person's single command | ✓ 2026-12-08 |
 
 ## 3. Verification
 
-- `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py`
+- `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py tests/test_shell_skills.py`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
 
 | Criterion | Test | Command |
 |---|---|---|
-| AC 1 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py` |
-| AC 2 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py` |
-| AC 3 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py` |
-| AC 4 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py` |
-| AC 5 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py` |
+| AC 1 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py tests/test_shell_skills.py` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py tests/test_shell_skills.py` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py tests/test_shell_skills.py` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py tests/test_shell_skills.py` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_label_proposals.py` | `cd plugins/tempergraph/engine && python -m pytest tests/test_calibration.py tests/test_judge_risk_calibration.py tests/test_label_proposals.py tests/test_contract_tables.py tests/test_shell_skills.py` |
 
 ## 4. Docs to update
 
