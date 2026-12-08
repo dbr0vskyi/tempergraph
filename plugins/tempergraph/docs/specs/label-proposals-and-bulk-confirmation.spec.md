@@ -6,13 +6,13 @@ A gold label is a person's, never a judge's ([judge-calibration.spec.md](judge-c
 
 ## Depends on
 
-- `caller-provenance.spec.md`: who counts as a person (PRV-B14)
+- `caller-provenance.spec.md`: who counts as a person (PRV-B14); when a relayed call is backed by a person turn that names a confirmation (PRV-B24)
 - `judge-calibration.spec.md`: the case set and its labels (JCL-B9); `tune` (JCL-B11); stale labels (JCL-B12); a case is `reviewed` (JCL-B23); the figures (JCL-B24)
 
 ## Does not own
 
 - What a label, a case's state, a stale label and a figure are: `judge-calibration.spec.md`
-- Who counts as a person and what a caller block holds: `caller-provenance.spec.md`
+- Who counts as a person, which person turn names a confirmation and what a caller block holds: `caller-provenance.spec.md`
 
 ## Behaviours
 
@@ -84,9 +84,9 @@ WHEN `evals sheet` ends THE engine SHALL have left every file of the workflow's 
 
 ### LPC-B10 A confirmation writes a person's labels
 
-WHEN a person runs `evals confirm <workflow> <gate> --digest <digest> [--json]` and `<digest>` is the digest of the sheet that `evals sheet` would print at that moment THE engine SHALL write, with no model call, a label for each proposed label of the set (LPC-B11) that waits, with the proposed status and reason, the person as `reviewer`, the confirmation's caller block, the proposed label's caller block as `prepared_by` and `confirmed` as `bulk`.
+WHEN a person runs `evals confirm <workflow> <gate> --digest <digest> [--json]` and `<digest>` is the digest of the sheet that `evals sheet` would print at that moment THE engine SHALL write, with no model call, a label for each proposed label of the set (LPC-B11) that waits, with the proposed status and reason, the person as `reviewer`, the confirmation's caller block holding the `relay` that let it through, the proposed label's caller block as `prepared_by` and `confirmed` as `bulk`.
 
-- GIVEN a sheet with an entry for every criterion of two cases WHEN a person confirms its digest THEN each case holds a label of that person for every criterion, each with its proposer beside it and marked as confirmed in bulk, and the next sheet lists none of them
+- GIVEN a sheet with an entry for every criterion of two cases WHEN a person confirms its digest at a terminal THEN each case holds a label of that person for every criterion, each with its proposer beside it, marked as confirmed in bulk and holding `relay` `direct`, and the next sheet lists none of them
 - GIVEN a person who labelled one entry's criterion with `evals label` after a sheet was printed WHEN the sheet is printed a second time and its digest is confirmed THEN that label is as the person wrote it, is not marked as confirmed in bulk, and every other entry is written
 - GIVEN a criterion whose only label of a person is stale and that has a proposed label WHEN it is confirmed THEN the criterion holds the confirmed label only
 
@@ -108,10 +108,11 @@ WHEN the digest `evals confirm` is given is not the digest of the sheet that `ev
 
 ### LPC-B13 Only a person confirms
 
-WHEN a caller that is no person ([PRV-B14](caller-provenance.spec.md)) runs `evals confirm` THE engine SHALL exit 2, write no label and leave every case's state as it was, whatever digest it names.
+WHEN `evals confirm` is run with a decider that is no person ([PRV-B14](caller-provenance.spec.md)), or as an agent's `--relayed` call whose `relay` is `turn_only` ([PRV-B24](caller-provenance.spec.md)), THE engine SHALL exit 2, write no label, leave every case's state as it was, whatever digest it names, and say why.
 
-- GIVEN an agent that names the digest of the current sheet WHEN it runs `evals confirm` THEN the command exits 2, no label is written and every case's state is as it was
-- GIVEN a person who names the same digest WHEN the command runs THEN the labels are written
+- GIVEN an agent that names the digest of the current sheet and passes no `--relayed` WHEN it runs `evals confirm` THEN the command exits 2, no label is written and every case's state is as it was
+- GIVEN an agent with `--relayed` whose host session holds a person turn that names the confirmation WHEN it names the digest of the current sheet THEN the labels are written and each holds `relay` `turn_named`
+- GIVEN an agent with `--relayed` whose host session holds only a person turn that names no confirmation WHEN it names the same digest THEN the command exits 2, writes no label and says that a message of the person that names the confirmation is needed
 
 ### LPC-B14 A name that matches nothing is refused
 
@@ -137,7 +138,8 @@ WHEN a sheet is printed THE engine SHALL end it, in text and in `--json`, with o
 - LPC-AC5 (LPC-B5, LPC-B6): `evals sheet` on a fixture gate prints the entries for the criteria its judge grades before those for the criteria a check verifies, one digest on two prints with nothing recorded between them and another after an entry is added, removed or changed, and its `--json` holds the same entries, stale list and digest
 - LPC-AC6 (LPC-B9, LPC-B15): `evals sheet` on a fixture gate leaves every file of the package byte-equal and ends its text and its `--json` with the fixed line
 - LPC-AC7 (LPC-B8): After proposed labels were recorded, the sheet printed and its digest confirmed on a fixture gate of `holdout` cases, no case is `tune`, no case's split differs, no case holds a second review and `review_agreement` is empty
-- LPC-AC8 (LPC-B10): One confirmation by a person of a fixture gate's sheet with an entry for every criterion of two cases makes both cases `reviewed` ([JCL-B23](judge-calibration.spec.md)) and puts both among the cases a score reads, each label holding the person as reviewer, the confirmation's caller block, the proposer and the bulk mark, shown with no model call, and a case with no entry for one criterion stays `candidate`
+- LPC-AC8 (LPC-B10): One confirmation by a person of a fixture gate's sheet with an entry for every criterion of two cases makes both cases `reviewed` ([JCL-B23](judge-calibration.spec.md)) and puts both among the cases a score reads, each label holding the person as reviewer, the confirmation's caller block with its `relay`, the proposer and the bulk mark, shown with no model call, and a case with no entry for one criterion stays `candidate`
 - LPC-AC9 (LPC-B11): `evals confirm` with `--case` and with `--except` on a fixture gate writes only the entries they leave in the set and leaves every other entry waiting
 - LPC-AC10 (LPC-B12): A confirmation of a digest that a proposed label recorded, changed, made stale or answered since the print, of a digest no sheet had, and of a digest already confirmed each exits 2 with every case file byte-equal and names the pairs or says that no such sheet was printed
 - LPC-AC11 (LPC-B13, LPC-B14): `evals confirm` by an agent, with a name that matches no entry, and on a sheet with no entry each exits 2 with every case file byte-equal
+- LPC-AC12 (LPC-B10, LPC-B13): `evals confirm` of a fixture gate's sheet writes labels holding `relay` `direct` for a person's own call and `relay` `turn_named` for an agent's `--relayed` call, run as a subprocess over a fixture host-session journal that holds a person turn naming the confirmation, and for the same call over a journal that holds only a person turn naming none it exits 2, leaves every case file byte-equal and says why
