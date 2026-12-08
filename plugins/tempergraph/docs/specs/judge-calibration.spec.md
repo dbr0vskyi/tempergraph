@@ -11,10 +11,15 @@ Every gate rests on an LLM judge, and public work shows judges pass bad work far
 - `eval-suites.spec.md`: eval suites for checks, steps and workflows
 - `executor-interface.spec.md`: executor interface
 - `judge-model-by-risk.spec.md`: judge model by risk
+- `label-proposals-and-bulk-confirmation.spec.md`: a proposed label (LPC-B1); a confirmation in bulk (LPC-B10)
 - `lifecycle-and-evals.spec.md`: live judge scoring (LIF-B15)
 - `security.spec.md`: security posture
 - `self-improvement.spec.md`: uncalibrated stays local (SIL-B7)
 - `session-contract.spec.md`: session contract
+
+## Does not own
+
+- Proposed labels, the review sheet and the confirmation of a sheet in bulk: `label-proposals-and-bulk-confirmation.spec.md`
 
 ## Behaviours
 
@@ -125,9 +130,10 @@ WHEN `evals bar` runs for the self-improvement outcome judge with four synthetic
 
 ### JCL-B18 Bar and label verbs
 
-WHEN `evals bar [<workflow>] [--json]` or `evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason <text>` runs THE engine SHALL show, with no model call, each gate's state, figures, failing rules and the cases still needed, or write or confirm one label with the caller block, a label by a non-person caller being a `candidate`, not gold.
+WHEN `evals bar [<workflow>] [--json]` or `evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason <text>` runs THE engine SHALL show, with no model call, each gate's state, figures, failing rules and the cases still needed, or write or confirm one label with the caller block, a call by a caller that is no person recording a proposed label and no label ([LPC-B1](label-proposals-and-bulk-confirmation.spec.md)).
 
-- GIVEN `evals label` run by an agent WHEN written THEN the label is a `candidate`
+- GIVEN `evals label` run by an agent WHEN it ends THEN the case holds a proposed label for the criterion and no label for it
+- GIVEN `evals label` run by a person WHEN it ends THEN the case holds that person's label for the criterion
 
 ### JCL-B19 The out-of-reach variant removes a declared reference
 
@@ -160,6 +166,22 @@ WHEN `evals bar` runs for a gate whose judge declares no reference and that is `
 - GIVEN a scored gate whose judge declares no reference WHEN `evals bar` runs THEN the cases still needed say that the gate declares none
 - GIVEN an `unscored` gate whose judge declares no reference WHEN `evals bar` runs THEN the cases still needed say that the gate declares none
 
+### JCL-B23 A case is reviewed when a person labelled every criterion
+
+WHEN `evals label` or a confirmation ([LPC-B10](label-proposals-and-bulk-confirmation.spec.md)) writes a person's label for a case THE engine SHALL set the case `reviewed` when every criterion the gate declares holds a person's label, whatever its status and whoever verifies the criterion, and `candidate` while any criterion holds none.
+
+- GIVEN a gate of two criteria and a case with a person's label for one WHEN the label is written THEN the case is `candidate`
+- GIVEN that case WHEN a person labels the other criterion `N/A` THEN the case is `reviewed`
+- GIVEN a gate with a criterion that a check verifies WHEN a person labels every other criterion of a case THEN the case is `candidate`
+
+### JCL-B24 The figures show how many labels were confirmed in bulk
+
+WHEN the figures of a gate are computed, for a score or for `evals bar`, THE engine SHALL show for the gate, in the text and in the `--json` of `evals score` and of `evals bar`, `labels_read` (the labels of the reviewed cases a score reads that are not stale) and `labels_bulk_confirmed` (those of them confirmed in bulk, [LPC-B10](label-proposals-and-bulk-confirmation.spec.md)), counted on the labels the cases hold when the figures are computed.
+
+- GIVEN a gate whose two reviewed cases hold three labels each, four of them confirmed in bulk WHEN it is scored THEN `labels_read` is 6 and `labels_bulk_confirmed` is 4
+- GIVEN one of those four rewritten by a person with `evals label` to the same status WHEN `evals bar` runs THEN `labels_bulk_confirmed` is 3
+- GIVEN a label confirmed in bulk whose criterion was reworded WHEN the figures are computed THEN neither count holds it
+
 ## Acceptance criteria
 
 - JCL-AC1 (JCL-B2, JCL-B15, JCL-B16): Every scenario of JCL-B2 is reproduced by the bar function, including the Wilson bounds to two decimals
@@ -175,6 +197,8 @@ WHEN `evals bar` runs for a gate whose judge declares no reference and that is `
 - JCL-AC11 (JCL-B20, JCL-B21, JCL-B22): A fixture gate none of whose reviewed holdout cases carries a reach is `below_bar` with the failing rule `variant out_of_reach scored` and `evals bar` names its cases without a reach, a fixture gate whose judge declares no reference is `below_bar` and `evals bar` says that it declares none, and once a reach is declared and the gate is scored again the rule is not listed
 - JCL-AC12 (JCL-B21): `evals bar` for a fixture gate with reviewed holdout cases and no score names each case that carries no reach naming a judged blocker and a key of its own references and no other case, and names none of them once a reach is declared for a labelled blocker of a holdout case and the gate is scored again with the default variants
 - JCL-AC13 (JCL-B22): `evals bar` for a fixture gate with no score whose judge declares no reference says that the gate declares none
+- JCL-AC14 (JCL-B23): A fixture gate of two criteria, one verified by a check, gives a case with a person's label for the judged criterion alone the state `candidate`, and the state `reviewed` once a person labels the other criterion `N/A`
+- JCL-AC15 (JCL-B24): A fixture gate whose reviewed cases hold labels confirmed in bulk and labels a person wrote singly shows `labels_read` and `labels_bulk_confirmed` in `evals score --json` and in `evals bar --json`, counts a label that a person rewrote singly as not confirmed in bulk, and counts no label that a score does not read
 
 ## Open questions
 
