@@ -6,7 +6,12 @@ The one pause a run makes for the owner. When the conversation value is `blockin
 
 ## Depends on
 
-- `../../../tempergraph/docs/specs/ask-unit.spec.md`: answering (ASK-B8); defaults at a deadline (ASK-B10)
+- `../../../tempergraph/docs/specs/ask-unit.spec.md`: answering (ASK-B8); defaults at a deadline (ASK-B10); the answers a session is given as text (ASK-B3); the names that took their default (ASK-B12)
+
+## Does not own
+
+- How answers reach a session's prompt, and the file that holds them: `../../../tempergraph/docs/specs/ask-unit.spec.md`
+- The form of each line under `Uncertainties closed` and the rest of the discovery check: `discovery.spec.md`
 
 ## Behaviours
 
@@ -100,6 +105,30 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - GIVEN a row that says `Shapes` whose reading session reported `Not answered` WHEN the reading sessions end THEN the pause holds no question for it
 - GIVEN `never` and a `Blocks` row reported `Not answered` WHEN the reading sessions end THEN the run makes no pause
 
+### OWQ-B12 The hand-off keeps the owner's answers
+
+WHEN a line under `Decisions` or `Uncertainties closed` of the hand-off says `Assumed:` or `default taken` for a question the owner answered, or says `answered` with an option other than the owner's, THE discovery check SHALL fail the hand-off and name the question.
+
+- GIVEN U4 answered `b` and the line `- U4: Assumed: option a. If wrong: the limit changes` under `Uncertainties closed` WHEN the discovery check runs THEN it fails and its finding names U4
+- GIVEN G2 answered `b` and the line `- G2: default taken a` under `Decisions` WHEN the discovery check runs THEN it fails and its finding names G2
+- GIVEN G2 answered `b` and G3 answered `a`, and the lines `- G2: answered b` and `- G3: answered b` under `Decisions` WHEN the discovery check runs THEN its finding names G3 and not G2
+
+### OWQ-B13 A question with no answer may be recorded as assumed or as a default taken
+
+WHEN a question has no answer of the owner, because the deadline took its default ([ASK-B12](../../../tempergraph/docs/specs/ask-unit.spec.md)), because the pause held only 20 questions or because the run made no pause, THE discovery check SHALL not fail the hand-off for a line under `Decisions` or `Uncertainties closed` that says `Assumed:` or `default taken` for it.
+
+- GIVEN G3 left to its default at the deadline and the line `- G3: default taken a` under `Decisions` WHEN the discovery check runs THEN no finding names G3
+- GIVEN G21 left out of a pause of 20 questions and the line `- G21: default taken a` under `Decisions` WHEN the discovery check runs THEN no finding names G21
+- GIVEN a run that made no pause and the line `- U2: Assumed: three attempts. If wrong: the limit is one constant to change` under `Uncertainties closed` WHEN the discovery check runs THEN no finding names U2
+
+### OWQ-B14 The briefs say that the owner's answers are given in them
+
+WHEN the discovery step or the judge of its gate is briefed THE workflow SHALL say in the brief that the owner's answers are given in it ([ASK-B3](../../../tempergraph/docs/specs/ask-unit.spec.md)) as each question's name with its answer and the names that took their default, and not as a file to open.
+
+- GIVEN the brief of the discovery step WHEN a person reads the sentence that introduces the answers THEN it says they are given in the brief as each question's name with its answer and the names that took their default, and it names no file to open for them
+- GIVEN the brief of the judge of the discovery gate WHEN a person reads it THEN it says the same of the answers that its references hold
+- GIVEN a pause answered `b` for `g2` whose deadline gave `g3` its default WHEN the brief of the discovery step and the brief of its judge are rendered THEN each holds `g2` with `b`, lists `g3` among the names that took their default, and names no path of a file that holds the answers
+
 ## Acceptance criteria
 
 - OWQ-AC1 (OWQ-B1): A run on `blocking` whose triage note holds three owner decisions pauses once with three questions, after its reading sessions have ended and before any writing session of discovery starts; a run on `always` whose note holds no owner decision and two findable gaps that no spec answers pauses once with two questions; after two of three questions are answered by decision words the run is still in that pause, open for the third
@@ -113,3 +142,6 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
 - OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`
+- OWQ-AC12 (OWQ-B12): A hand-off whose line under `Decisions` or `Uncertainties closed` for a question the owner answered says `Assumed:` or `default taken`, or says `answered` with an option other than the owner's, fails the discovery check with a finding that names the question, and a line that says `answered` with the owner's option does not
+- OWQ-AC13 (OWQ-B13): A hand-off whose line for a question says `Assumed:` or `default taken` passes the discovery check for that question when the deadline took the question's default, when the pause held only 20 questions and when the run made no pause
+- OWQ-AC14 (OWQ-B14): The brief of the discovery step and the brief of its judge, each rendered after a pause the owner answered in which one question took its default at the deadline, hold the owner's answer, list the question that took its default, say that the answers are given in the brief and not as a file to open, and name no path of a file that holds them
