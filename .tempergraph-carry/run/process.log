@@ -102,3 +102,80 @@ temperspec/l1b2: temperspec/l1b2 is waiting for a person
   tempergraph resume temperspec l1b2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/l1b2 --detail --unit ask_owner
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/l1b2",
+  "message": "temperspec/l1b2 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "independent_review",
+    "item": null,
+    "reason": "loop_budget",
+    "artifacts": [
+      "findings"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rev-form",
+        "text": "Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rev-session",
+        "text": "The reader opened no hand-over document of the run and wrote no file but its draft",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-rev-commit",
+        "text": "Every file the step left is committed, with nothing uncommitted in the workspace",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-rev-step",
+        "text": "In the quick lane every blocking finding sends the run to the code step, in any other lane a blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-rev-blockers",
+        "text": "No finding the reader marked blocking remains",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rev-blockers",
+        "place": ".tempergraph/review/findings.md:3",
+        "problem": "UNMET: One finding is marked blocking. Finding 1, `plugins/tempergraph/engine/src/tempergraph/improve/pause_facts.py:73`, blocking: `pause_reason` no longer strips the pause record's `reason` to the safe alphabet (the `re.sub` is gone), and `child._segment_section` (`child.py:419-421`) still writes its result raw into the friction judge's prompt header (\"reason <why>\"). A pause `reason` with spaces, newlines or `@` now reaches the judge prompt. SIL-B45 and SIL-AC55 keep the text of a record out of that prompt, and the closed list the comment points to is applied only on the report path (`issue_context.run_facts`), not on this one. This breaks earlier behaviour for the prompt path. (findings.md:3). The check evidence names the `code` step.",
+        "fix": "Restore the safe-alphabet strip of the pause `reason` in pause_facts.py:73, or apply the closed list on the prompt path in child.py:419-421.",
+        "defect_in": "code_report"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:code",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--l1b2",
+    "resume": "tempergraph resume temperspec l1b2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/l1b2 --detail --unit independent_review",
+    "tempergraph attention"
+  ]
+}
+temperspec/l1b2: temperspec/l1b2 is waiting for a person
+  tempergraph resume temperspec l1b2 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/l1b2 --detail --unit independent_review
+        tempergraph attention
