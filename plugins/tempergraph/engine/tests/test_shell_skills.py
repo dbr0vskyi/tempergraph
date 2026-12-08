@@ -122,7 +122,7 @@ def test_evals_skill_proposes_only_on_request_and_never_confirms() -> None:
 
 
 def test_evals_skill_tells_a_person_how_to_confirm_and_what_to_say_to_a_relay() -> None:
-    """SHL-AC9 (SHL-B20): the evals skill names the two commands for the person's own terminal and says that, for
+    """AC 4, SHL-AC9 (SHL-B20): the evals skill names the two commands for the person's own terminal and says that, for
     an agent to relay the confirmation, the person's own message must name `evals confirm`."""
     skill = PLUGIN / "skills" / "evals" / "SKILL.md"
     text = " ".join(" ".join(f.read_text(encoding="utf-8") for f in _files(skill)).split())
