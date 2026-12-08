@@ -186,6 +186,7 @@ def test_trq_b1_two_asks_in_one_instant_take_the_order_the_lock_gives(tmp_path: 
     assert order == expected
 
 
+# Proves TRQ-AC2.
 def test_trq_ac2_a_run_with_two_waiting_commands_counts_once_and_keeps_its_later_place(
         tmp_path: Path, locks: list[RunLock]) -> None:
     home = tmp_path / "home"
@@ -226,6 +227,7 @@ def test_trn_ac10_the_preview_takes_a_free_turn_only_when_no_run_waits(tmp_path:
     command_turn.release(home, got.token)
 
 
+# Proves TRQ-AC5.
 def test_trq_ac5_a_spent_wait_and_release_wait_leave_no_entry_and_the_file_goes_with_the_last(
         tmp_path: Path, locks: list[RunLock]) -> None:
     home, fake = tmp_path / "home", FakeClock()
@@ -241,6 +243,7 @@ def test_trq_ac5_a_spent_wait_and_release_wait_leave_no_entry_and_the_file_goes_
     assert w.error is not None and not _queue_path(home).exists()
 
 
+# Proves TRQ-AC5.
 def test_trq_ac5_a_retried_run_asks_behind_the_runs_that_waited_meanwhile(tmp_path: Path, locks: list[RunLock]) -> None:
     home, fake = tmp_path / "home", FakeClock()
     _holder(tmp_path, locks, home)
@@ -255,6 +258,7 @@ def test_trq_ac5_a_retried_run_asks_behind_the_runs_that_waited_meanwhile(tmp_pa
         w.end()
 
 
+# Proves TRQ-AC6.
 def test_trq_ac6_a_waiter_whose_run_lock_is_not_held_leaves_and_the_next_takes_the_free_turn(
         tmp_path: Path, locks: list[RunLock]) -> None:
     home = tmp_path / "home"
@@ -270,6 +274,7 @@ def test_trq_ac6_a_waiter_whose_run_lock_is_not_held_leaves_and_the_next_takes_t
     a.end()
 
 
+# Proves TRQ-AC6.
 def test_trq_ac6_a_waiter_whose_process_is_gone_leaves_within_one_poll(tmp_path: Path, locks: list[RunLock]) -> None:
     home = tmp_path / "home"
     token = _holder(tmp_path, locks, home)
