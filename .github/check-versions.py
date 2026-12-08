@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The repository check of plugin versions (version-metadata spec: VER-B6, VER-B19 to VER-B27, VER-B29).
+"""The repository check of plugin versions (version-metadata spec: VER-B6, VER-B19 to VER-B27, VER-B29; release-content
+spec: RLC-B4 to RLC-B9).
 
     python .github/check-versions.py --base <revision> --head <revision>
 
@@ -9,6 +10,12 @@ no change notes, or change notes that are empty, not valid JSON or without an en
 failure names the file), when its version is not `MAJOR.MINOR.PATCH` or falls, or when a version stated for it elsewhere
 (the engine's constants, `pyproject.toml` and `release.json`, a package's `stamp.json`, the catalog) differs from its
 manifest's.
+
+For a raised version (and only then, RLC-B4) it also reads the readable parts of the notes: in each entry a `line`
+(at most 25 words and 200 characters) and a `group`; a `release` with a summary (at most 80 words), a highlight, for the
+engine a title (at most 12 words) and an intro (at most 60); a step with a text for each breaking note or note with a
+migrate action; and no code span that the notes' texts do not hold. A fault names the notes file and the entry's `id`
+or the span.
 
 It reads the two revisions through git only, never the working tree, and needs nothing beyond the standard library.
 Exit status: 0 every plugin passes, 1 at least one plugin fails, 2 a revision is missing or git cannot answer.
@@ -38,6 +45,117 @@ MANIFEST = ".claude-plugin/plugin.json"
 CATALOG = ".claude-plugin/marketplace.json"
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 CONSTANT = re.compile(r"^ENGINE_VERSION\s*=\s*[\"']([^\"']*)[\"']", re.MULTILINE)
+
+
+MAX_LINE_WORDS, MAX_LINE_CHARS = 25, 200
+MAX_SUMMARY_WORDS, MAX_TITLE_WORDS, MAX_INTRO_WORDS = 80, 12, 60
+SPAN = re.compile(r"`([^`]+)`")
+
+
+def strings(value: Any) -> list[str]:
+    """Every string inside a JSON value."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in strings(v)]
+    return []
+
+
+def entry_texts(entry: dict[str, Any]) -> str:
+    """The `subject`, `note` and `migrate` strings of one entry (RLC-B9)."""
+    return "\n".join([*strings(entry.get("subject")), *strings(entry.get("note")), *strings(entry.get("migrate"))])
+
+
+def consistency_problems(entries: list[Any], release: Any) -> list[str]:
+    """The consistency of release content (release-content spec, Purpose): shapes, a summary, a highlight, one line of
+    at most 200 characters for every note, no step naming an unknown id, every `breaking` or action note named by a
+    step that has a text. Each fault is one line naming the entry's `id` where there is one."""
+    out: list[str] = []
+    notes = [e for e in entries if isinstance(e, dict)]
+    ids = {str(e.get("id")) for e in notes}
+    if not isinstance(release, dict):
+        return ["holds no `release` object"]
+    summary = release.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        out.append("`release` has no summary")
+    highlights = release.get("highlights")
+    if not isinstance(highlights, list) or not highlights or not all(isinstance(h, str) and h.strip() for h in highlights):
+        out.append("`release` has no highlight (a list of texts)")
+    for key in ("terms", "title", "intro"):
+        if key in release and not isinstance(release[key], str):
+            out.append(f"`release.{key}` is not a text")
+    upgrade = release.get("upgrade", [])
+    named: set[str] = set()
+    if not isinstance(upgrade, list):
+        out.append("`release.upgrade` is not a list of steps")
+        upgrade = []
+    for step in upgrade:
+        step_ids = step.get("ids") if isinstance(step, dict) else None
+        if not isinstance(step, dict) or not isinstance(step_ids, list) or not all(isinstance(i, str) for i in step_ids):
+            out.append("a step in `release.upgrade` holds no list of `ids`")
+            continue
+        has_text = isinstance(step.get("text"), str) and bool(step["text"].strip())
+        for i in step_ids:
+            if i not in ids:
+                out.append(f"step names {i}, which no entry has")
+            elif has_text:
+                named.add(i)
+    for e in notes:
+        eid = str(e.get("id"))
+        line = e.get("line")
+        if not isinstance(line, str) or not line.strip():
+            out.append(f"entry {eid} has no `line`")
+        elif len(line) > MAX_LINE_CHARS:
+            out.append(f"entry {eid} has a `line` of more than {MAX_LINE_CHARS} characters")
+        migrate = e.get("migrate")
+        action = migrate.get("action") if isinstance(migrate, dict) else None
+        if (e.get("breaking") is True or action not in (None, "none")) and eid not in named:
+            out.append(f"entry {eid} is breaking or has a migrate action and no step with a text names it")
+    return out
+
+
+def content_problems(doc: Any, engine: bool) -> list[str]:
+    """What is wrong with the readable parts of a raised version's notes (RLC-B5 to RLC-B9), one line each."""
+    entries = doc.get("entries") if isinstance(doc, dict) else None
+    notes = [e for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+    release = doc.get("release") if isinstance(doc, dict) else None
+    out = consistency_problems(notes, release)
+    for e in notes:
+        eid = str(e.get("id"))
+        line = e.get("line")
+        if isinstance(line, str) and len(line.split()) > MAX_LINE_WORDS:
+            out.append(f"entry {eid} has a `line` of more than {MAX_LINE_WORDS} words")
+        group = e.get("group")
+        if not isinstance(group, str) or not group.strip():
+            out.append(f"entry {eid} has no `group`")
+    if not isinstance(release, dict):
+        return out
+    limits = [("summary", MAX_SUMMARY_WORDS)] + ([("title", MAX_TITLE_WORDS), ("intro", MAX_INTRO_WORDS)] if engine else [])
+    for key, limit in limits:
+        value = release.get(key)
+        if engine and key != "summary" and (not isinstance(value, str) or not value.strip()):
+            out.append(f"`release` has no {key}")
+        elif isinstance(value, str) and len(value.split()) > limit:
+            out.append(f"`release.{key}` has more than {limit} words")
+    everything = "\n".join(entry_texts(e) for e in notes)
+    for e in notes:
+        line = e.get("line")
+        own = entry_texts(e)
+        for span in SPAN.findall(line) if isinstance(line, str) else []:
+            if span not in own:
+                out.append(f"entry {e.get('id')} has a `line` with the code span `{span}` that its texts do not hold")
+    parts = [("summary", release.get("summary")), ("terms", release.get("terms")), ("title", release.get("title")),
+             ("intro", release.get("intro"))]
+    parts += [("highlight", h) for h in release.get("highlights", []) if isinstance(release.get("highlights"), list)]
+    upgrade = release.get("upgrade")
+    parts += [("step", s.get("text")) for s in upgrade if isinstance(s, dict)] if isinstance(upgrade, list) else []
+    for label, text in parts:
+        for span in SPAN.findall(text) if isinstance(text, str) else []:
+            if span not in everything:
+                out.append(f"the {label} has the code span `{span}` that no entry's texts hold")
+    return out
 
 
 class GitError(Exception):
@@ -314,6 +432,9 @@ class Plugin:
                 out.append(f"version {version} (base: {base_label}) has no change notes: looked for {notes}")
             elif (why := self.notes_problem(notes)) is not None:
                 out.append(f"version {version} (base: {base_label}) has change notes with no entry: {notes} {why}")
+            else:
+                doc_notes = json.loads(self.head.read(notes) or "{}")
+                out += [f"change notes {notes}: {fault}" for fault in content_problems(doc_notes, self.kind == "engine")]
         else:
             paths = self.shipped()
             if paths:
