@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 39,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -198,6 +198,34 @@
     "read_component": {
       "statement": "The findings of the reading of one component folder say what the folder holds, or state what was searched, and name the files they rest on",
       "criteria": [
+        {
+          "id": "ts-rdc-paths",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each path named in the `component_finding` artifact exists in the workspace",
+          "source": "created",
+          "check_method": "Check each path named by `component_finding` in the workspace",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:read_component_check"
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        },
+        {
+          "id": "ts-rdc-ruleread",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "Each existing rule file named by the `read_component` prompt has a read-tool call in the session record",
+          "source": "created",
+          "check_method": "Read the session record and confirm a read-tool call for each rule file named by the prompt",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:read_component_check"
+          },
+          "serves": [
+            "ts-accepted"
+          ]
+        },
         {
           "id": "ts-rdc-answers",
           "severity": "blocker",
@@ -2526,6 +2554,12 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-07T12:31:58.056Z",
+      "note": "issue 136: the read_component gate also checks that each file named by its finding exists and each rule file named by its prompt was opened with the read tool (ts-rdc-paths, ts-rdc-ruleread; spec read-component)"
     }
   ]
 }
