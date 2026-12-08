@@ -27,11 +27,11 @@ Decisions the rows follow (the hand-off's "Left to the plan", each settled):
 - The window between the command's read of a release and its edit, the empty, draft and other-plugin bodies, the exit status 2 of the command and the failure of the read of the release: no requirement; the hand-off says no behaviour closes or states them.
 - Generated files: the stamps (`stamp.json`) of the three packages say engine 0.13.0 and `test_a_package_is_stamped_on_the_new_engine` in `test_version_places.py` compares them with the engine version, so that one test passes only after the regeneration the operator runs at merge writes the stamps again. No row edits a stamp, `authoring.json`, a diagram or a rules copy.
 
-**A person makes this change, which no row may (the plan rule bars a row on a file under `.claude/`, and a session cannot write there; the file has no copy outside `.claude/`, and a search of the repository for its sentence finds it only there, at line 49).** Until it is made, the half of criterion 5 about the site's rule text is not met, and the code step cannot meet it. In `.claude/rules/site.md`, section "When the engine is released", first bullet (lines 47-49), the person replaces
+**A person made this change, which no row may (the plan rule bars a row on a file under `.claude/`, and a session cannot write there; the file has no copy outside `.claude/`).** The operator made it in a commit of this branch, and `.claude/rules/site.md` lines 47-50 now hold the replacement below, so the half of criterion 5 about the site's rule text is met. In `.claude/rules/site.md`, section "When the engine is released", first bullet, the person replaced
 
 > Add its date (and, if useful, a `title` and `intro` in plain words) to `site/blog/releases.json`; the build fails while the date is missing. The Pages workflow runs on change notes, so the post goes live with the release.
 
-with
+with (now in the file)
 
 > Add its date (and, if useful, a `title` and `intro` in plain words) to `site/blog/releases.json`; a version with no date there is left out of the blog, with no problem and no failure, until its date is added (SBD-B12). The Pages workflow runs on change notes, so the post goes live once the date is there.
 
@@ -49,7 +49,7 @@ The review's second finding (`written_problems` and `note_groups` read `id` and 
 | R6 | AC 3 | For each such fault in a written content file (a file that is not valid JSON or not an object, a step that is not an object or has no `text`, no summary, a part that has not its shape), the build prints a problem that names the version and the fault, exits with status 1 and prints no stack trace, and a consistent file gives no problem | SBD-B13, SBD-AC12, SBD-B9 |
 | R7 | AC 4 | The changes of this branch are notes of the unreleased engine 0.12.0: its five entries are in `0.12.0.json` and `0.13.0.json` is gone, and the engine version is 0.12.0 in `constants.py`, `pyproject.toml`, `release.json` and the plugin manifest | VER-B30, VER-AC16, VER-B32, VER-AC18, VER-B21 |
 | R8 | AC 4 | The notes of the engine 0.12.0 (E0.12.0-1 to E0.12.0-3 included) and of temperspec-tgraph 0.9.0 each hold a `line` and a `group` on every entry and a `release`, written from what the notes say and nothing more, so that the repository check finds no fault in either | RLC-B1, RLC-B5, RLC-B6, RLC-B7, RLC-B9, RLC-B11, RLC-AC1 |
-| R9 | AC 5 | The `release-content` skill runs the repository check only in a repository that holds `.github/check-versions.py` and, in one that holds none, ends by saying that the check cannot run there and that the content has not been checked, never that it passed; the rule text of the site (`.claude/rules/site.md`, line 49) says that a missing release date skips the version with no problem; that edit is a person's, with its exact text in section 0, because no row may name a file under `.claude/` | RLC-B12, RLC-B13, RLC-AC12, RLC-AC13, SBD-B12, SBD-AC11 |
+| R9 | AC 5 | The `release-content` skill runs the repository check only in a repository that holds `.github/check-versions.py` and, in one that holds none, ends by saying that the check cannot run there and that the content has not been checked, never that it passed; the rule text of the site (`.claude/rules/site.md`, lines 47-50) says that a missing release date skips the version with no problem; that edit was a person's, made on this branch with the text in section 0, because no row may name a file under `.claude/` | RLC-B12, RLC-B13, RLC-AC12, RLC-AC13, SBD-B12, SBD-AC11 |
 
 ## 2. Phases
 
@@ -131,4 +131,4 @@ The new `plugins/temperspec-tgraph/tests/test_change_notes_content.py` (row 3.3)
 
 - `CONTRIBUTING.md`: the paragraph on the release (line 218) says a person changes a published body only with `python .github/rewrite-release.py <tag>`; it must say that the command refuses a body it did not make or that was changed after it made it unless `--replace-hand-written` is given, and that the bodies the tag job makes are refused the same way.
 - `plugins/tempergraph/skills/release-content/SKILL.md`: steps 6 to 8 run the check and say whether it passed; they must say that the check runs only where `.github/check-versions.py` exists and what the skill says where it does not.
-- A person edits the rule text of the site under `.claude/`, which no row of this plan may name; the sentence it holds now is false (SBD-B12) and its replacement is in section 0.
+- A person edited the rule text of the site under `.claude/`, which no row of this plan may name; its false sentence (SBD-B12) is replaced by the text in section 0, so no document is left false by it.
