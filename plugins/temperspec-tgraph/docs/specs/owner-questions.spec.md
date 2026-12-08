@@ -100,6 +100,23 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - GIVEN a row that says `Shapes` whose reading session reported `Not answered` WHEN the reading sessions end THEN the pause holds no question for it
 - GIVEN `never` and a `Blocks` row reported `Not answered` WHEN the reading sessions end THEN the run makes no pause
 
+### OWQ-B12 The discovery check holds the hand-off to the answers
+
+WHEN the discovery check reads the hand-off of a run whose pause the owner answered THE discovery check SHALL fail each line under `Uncertainties closed` or `Decisions` that closes a question the owner answered as an assumption, as a default taken or on another option than the answer, with a finding that names the question, and SHALL pass an assumption or a default for a question a deadline answered with its default or the owner was not asked.
+
+- GIVEN U3 answered `b` and the line `- U3: Assumed: exit code 2. If wrong: scripts miss the failure` under `Uncertainties closed` WHEN the check runs THEN it fails with a finding that names U3
+- GIVEN G2 answered `b` and the line `- G2: default taken a` under `Decisions` WHEN the check runs THEN it fails with a finding that names G2
+- GIVEN G2 answered `b`, of the options a) 30 minutes and b) 15 minutes, and the line `- G2: answered 30 minutes` WHEN the check runs THEN it fails with a finding that names G2
+- GIVEN G1 answered `b` and recorded `answered b`, and G3 taken at the deadline and recorded `default taken a` WHEN the check runs THEN no finding names either
+- GIVEN a run that made no pause and the line `- U2: Assumed: three. If wrong: one constant to change` WHEN the check runs THEN no finding names U2
+
+### OWQ-B13 Discovery and its judge are given the answers as text
+
+WHEN the run paused for the owner and goes on to the writing session of discovery THE workflow SHALL give that session and its judge each question's name and answer, and the names a deadline answered with the default, as text in their briefs, and neither brief SHALL tell its reader to open a file for them.
+
+- GIVEN `g1` answered `b` WHEN the discovery session and its judge start THEN each prompt holds `g1: b` and no path under the run's state folder
+- GIVEN `g2` answered and `g1` and `g3` taken at the deadline WHEN the discovery session starts THEN its prompt names `g1` and `g3` as the names that took their default
+
 ## Acceptance criteria
 
 - OWQ-AC1 (OWQ-B1): A run on `blocking` whose triage note holds three owner decisions pauses once with three questions, after its reading sessions have ended and before any writing session of discovery starts; a run on `always` whose note holds no owner decision and two findable gaps that no spec answers pauses once with two questions; after two of three questions are answered by decision words the run is still in that pause, open for the third
@@ -113,3 +130,5 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
 - OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`
+- OWQ-AC12 (OWQ-B12): The discovery check fails a hand-off whose `Uncertainties closed` assumes an answered question, or whose `Decisions` takes the default of an answered question or names another option, with a finding that names the question, and passes a hand-off that closes the answered questions on their answers and assumes or takes the default of the others
+- OWQ-AC13 (OWQ-B13): After an answered pause the prompt of the discovery session and that of its judge hold each answer with its question's name and no path under the state folder, and neither brief tells its reader to open an answers file

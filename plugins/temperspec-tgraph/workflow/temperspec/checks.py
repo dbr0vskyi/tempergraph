@@ -17,7 +17,7 @@ from typing import Any
 
 from tempergraph.api import CheckFinding, checks
 
-from . import regeneration, removal, review, routing
+from . import regeneration, removal, review, routing, summary
 from . import specfmt as fmt
 
 SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv", "__pycache__", "evals", "fixtures", "dist",
@@ -1376,9 +1376,11 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
     read, `Owner:` with the answer, or `Assumed:` with the assumption taken and `If wrong:`."""
     crit = "ts-dis-uncertain"
     note_text, note_path = _read(ctx, "triage_note")
+    against = _against_answers(ctx, text, note_text or "")
     working = fmt.parse_triage(note_text or "").working
     if not working:
-        return [_find("n_a", crit, path, "the triage note has no open question that blocks or shapes the change")]
+        return against or [_find("n_a", crit, path, "the triage note has no open question that blocks or shapes the "
+                                 "change")]
     lines = {k.lower(): v for k, v in fmt.sections(text).items()}.get(CLOSED_HEADING.lower())
     if lines is None:
         return [_find("fail", crit, path, f"hand-off section `## {CLOSED_HEADING}` is missing",
@@ -1397,7 +1399,68 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
         elif end.group(1).lower() == "assumed" and not fmt.IF_WRONG.search(mine[0]):
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
-    return found or [_ok(crit, path)]
+    return found + against or [_ok(crit, path)]
+
+
+# A hand-off line that says a question took its default, and the words after `answered` or `Owner:` that name a value.
+DEFAULT_TAKEN = re.compile(r"\bdefault\s+taken\b|\btook\s+(?:its|the)\s+default\b", re.I)
+ANSWERED_AS = re.compile(r"\banswered\b[\s:`*\"']*(.*)$", re.I)
+OWNER_AS = re.compile(r"\bOwner\b\s*:\s*(.*)$", re.I)
+# A row's id at the head of a hand-off line (`- G2: …`, `- **U3**: …`).
+LINE_ID = re.compile(r"^[\s>*+-]*[`*]*([A-Za-z]+\d+[a-z]?)\b")
+# An option named by its label alone: `b`, `b)`, "b" or `b` followed by punctuation or the end of the line.
+LABEL_NAMED = re.compile(r"^[`*\"'(]*([A-Za-z])(?:\)|[`*\"']|\s*$|\s*[,.;:(])")
+
+
+def _named_options(rest: str, options: list[tuple[str, str]]) -> set[str]:
+    """The labels of `options` that the words `rest` name: by the label at their head, else by an option's words."""
+    m = LABEL_NAMED.match(rest.strip())
+    labels = {lab.lower() for lab, _ in options if lab}
+    if m and m.group(1).lower() in labels:
+        return {m.group(1).lower()}
+    return {lab.lower() for lab, words in options
+            if lab and words.strip() and re.search(rf"(?<!\w){re.escape(words.strip())}(?!\w)", rest, re.I)}
+
+
+def _against_answers(ctx: Any, text: str, note_text: str) -> list[CheckFinding]:
+    """ts-dis-uncertain, the answered questions: a line of the hand-off's `Uncertainties closed` or `Decisions` that
+    ends a question the owner answered at the pause as an assumption, as a default taken or on another option than the
+    answer fails, naming the question. A question a deadline answered with its default (`defaulted`) is no answer, and
+    one the owner was not asked may still be assumed. Nothing is compared when the run made no pause or its answers
+    file cannot be read."""
+    crit = "ts-dis-uncertain"
+    given = summary._answers(ctx)
+    if not given:
+        return []
+    options = {e.gap.lower(): e.options for e in fmt.parse_triage(note_text).owners if e.options}
+    secs = {k.lower(): v for k, v in fmt.sections(text).items()}
+    found: list[CheckFinding] = []
+    for heading in (CLOSED_HEADING, "Decisions"):
+        for line in secs.get(heading.lower(), []):
+            lead = LINE_ID.match(line)
+            name = lead.group(1).lower() if lead else ""
+            if name not in given:
+                continue
+            qid, value = lead.group(1).upper(), str(given[name]).strip()  # type: ignore[union-attr]
+            told = f"question `{name}` ({qid}), which the owner answered `{value}`"
+            fix = f"close {qid} on the owner's answer `{value}`: `- {qid}: " + (
+                "Owner: …`" if heading == CLOSED_HEADING else f"answered {value}`")
+            closed = CLOSED_ROW.search(line)
+            if closed and closed.group(1).lower() == "assumed":
+                found.append(_find("fail", crit, qid, f"`## {heading}` states an assumption for {told}", fix))
+                continue
+            if DEFAULT_TAKEN.search(line):
+                found.append(_find("fail", crit, qid, f"`## {heading}` states a default taken for {told}", fix))
+                continue
+            said = (OWNER_AS if heading == CLOSED_HEADING else ANSWERED_AS).search(line)
+            opts = options.get(name, [])
+            if said is None or not opts or value.lower() not in {lab.lower() for lab, _ in opts}:
+                continue  # an answer in words, or a line that names no value: nothing to compare
+            named = _named_options(said.group(1), opts)
+            if named and value.lower() not in named:
+                found.append(_find("fail", crit, qid, f"`## {heading}` states option `{sorted(named)[0]}` for {told}",
+                                   fix))
+    return found
 
 
 def _architectural_handoff(ctx: Any, text: str, path: str) -> list[CheckFinding]:

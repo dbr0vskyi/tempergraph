@@ -1124,8 +1124,8 @@
           "id": "ts-dis-uncertain",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or an assumption with what it costs if wrong",
-          "check_method": "Read the uncertainty rows of the triage note that say Blocks or Shapes; find each id under the hand-off's Uncertainties closed with Answered, Owner or Assumed, and If wrong on an assumption",
+          "text": "Every open question of the triage note that blocks or shapes the change has one line under the hand-off's Uncertainties closed that says how it ended: answered with where it was read, the owner's answer, or an assumption with what it costs if wrong, and no line under Uncertainties closed or Decisions closes a question the owner answered at the pause as an assumption, as a default taken or on another option than the answer (OWQ-B12)",
+          "check_method": "Read the uncertainty rows of the triage note that say Blocks or Shapes; find each id under the hand-off's Uncertainties closed with Answered, Owner or Assumed, and If wrong on an assumption; read the answers file of the pause and fail a line of Uncertainties closed or Decisions that leads with an answered question's id and says Assumed, a default taken, or another option's label or words than the answer",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:discovery_check"

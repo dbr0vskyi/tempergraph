@@ -14,7 +14,7 @@ Findings of the reading sessions, one line for each gap row and each open questi
 
 {gap_finding}
 
-The owner's answers to the questions of the pause (an answers file with each question's name and answer, and the names a deadline answered with the default under `defaulted`), or `none` when the run made no pause:
+The owner's answers to the questions of the pause, given here as text and not as a file: one `name: answer` line for each question, named by the lower-case id of its row, then, when a deadline answered some of them, a line `Names that took their default:` with their names. When the run made no pause, no answer stands below. There is no answers file for you to open; everything the owner said is here:
 
 {answers}
 
@@ -45,6 +45,7 @@ You do not own:
    - `Answered:` when a finding, or your own reading, shows the answer in a file. Confirm it in that file and name the path and lines.
    - `Owner:` when the owner's answers hold it, with the answer.
    - `Assumed:` when neither does and the Limits let the run go on: the reading that changes the least of what exists, with `If wrong:` and what it costs. An assumption is visible; a behaviour that silently picks one reading is not.
+   A question the owner answered is closed on that answer, everywhere: never `Assumed:`, never its default, never another option, in the hand-off and in every document you write. The check fails a line of `Uncertainties closed` or `Decisions` that does otherwise and names the question. A question a deadline answered with its default, or one the owner was not asked, is closed as the Limits say.
 4. Close each gap with the document its kind asks for:
    - `spec gap`: a new spec, or new behaviours in the spec that owns the capability.
    - `spec update`: an edit to the behaviours and criteria that are wrong or missing, in place.
