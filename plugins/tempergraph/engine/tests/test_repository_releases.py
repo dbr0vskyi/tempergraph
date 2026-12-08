@@ -568,6 +568,26 @@ def test_a_second_run_and_a_release_a_person_wrote_cause_no_create_edit_or_delet
     assert host.calls() and all(call.startswith("release list") for call in host.calls())
 
 
+def test_the_stand_in_edits_only_the_body_of_the_release_it_is_given(host: Host, tmp_path: Path) -> None:
+    # VRL-AC17, AC 5: the stand-in the rewrite tests rest on views a release and replaces its body and nothing else
+    host.seed("a--v1.0.0", latest=True)
+    host.seed("b--v1.0.0")
+
+    def gh(*args: str, text: str = "") -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["gh", *args], input=text, capture_output=True, text=True, check=False, timeout=60,
+                              cwd=tmp_path, env=host.env())
+
+    viewed = gh("release", "view", "a--v1.0.0", "--json", "tagName,name,body,isDraft,isPrerelease")
+    assert viewed.returncode == 0 and json.loads(viewed.stdout)["body"] == "by a person\n"
+    assert gh("release", "view", "none--v1.0.0").returncode == 1
+    assert gh("release", "edit", "a--v1.0.0", "--title", "x", text="new\n").returncode == 1
+    assert gh("release", "edit", "a--v1.0.0", "--notes-file", "-", text="new\n").returncode == 0
+    after = host.releases()
+    assert after["a--v1.0.0"] == {"tag": "a--v1.0.0", "title": "by a person", "body": "new\n", "draft": False,
+                                  "prerelease": False, "latest": True}
+    assert after["b--v1.0.0"]["body"] == "by a person\n"
+
+
 def test_the_script_never_edits_deletes_or_pushes() -> None:
     # VRL-AC9, AC 3
     text = SCRIPT.read_text(encoding="utf-8")
