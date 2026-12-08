@@ -32,7 +32,7 @@ def propose(spec: Any, case_id: str, criterion: str, expected: str = "UNMET", re
                            caller=caller or AGENT)
 
 
-def test_proposal_leaves_everything_but_proposals_as_it_was(tmp_path: Path) -> None:  # LPC-AC1, LPC-AC2
+def test_proposal_leaves_everything_but_proposals_as_it_was(tmp_path: Path) -> None:  # AC 1, LPC-AC1, LPC-AC2
     spec = spec_at(tmp_path)
     make_case(spec, "a", True)
     before = case_doc(spec, "a")
@@ -138,7 +138,7 @@ def test_classification_of_waiting_answered_and_stale(tmp_path: Path) -> None:  
     assert [pair(x) for x in got.answered] == [("a", "c1")]
 
 
-def test_sheet_orders_judged_first_and_digest_follows_entries(tmp_path: Path, repo: Path) -> None:  # LPC-AC5
+def test_sheet_orders_judged_first_and_digest_follows_entries(tmp_path: Path, repo: Path) -> None:  # AC 2, LPC-AC5
     spec = sheet_spec(tmp_path / "pkg", check=("c3",))
     for cid in "ab":
         make_case(spec, cid, True, label=False)
@@ -261,7 +261,7 @@ def test_confirmation_makes_no_case_tune_and_no_second_review(tmp_path: Path, re
     assert {c.split for c in cal.cases(root, "review")} == {"tune"}
 
 
-def test_one_confirmation_makes_both_cases_reviewed(tmp_path: Path, repo: Path) -> None:  # LPC-AC8, JCL-AC14
+def test_one_confirmation_makes_both_cases_reviewed(tmp_path: Path, repo: Path) -> None:  # AC 3, LPC-AC8, JCL-AC14
     spec = pkg_spec(tmp_path, "abz")
     propose_all(spec, "ab")
     propose(spec, "z", "c1")
@@ -311,7 +311,7 @@ def test_case_and_except_pick_the_set(tmp_path: Path, repo: Path) -> None:  # LP
     assert lab["expected"] == "UNMET" and lab["reason"] == "Mine." and "confirmed" not in lab
 
 
-def test_a_digest_that_is_not_the_current_sheet_is_refused(tmp_path: Path, repo: Path) -> None:  # LPC-AC10
+def test_a_digest_that_is_not_the_current_sheet_is_refused(tmp_path: Path, repo: Path) -> None:  # AC 4, LPC-AC10
     def setup(name: str) -> tuple[Any, str]:
         spec = pkg_spec(tmp_path / name, "ab")
         propose(spec, "a", "c1", "UNMET")
@@ -374,7 +374,7 @@ def test_a_caller_that_is_no_person_and_names_that_match_nothing_are_refused(
     assert code == 2 and tree_hash(empty.package_root) == before
 
 
-def test_score_and_bar_show_the_label_counts(tmp_path: Path, repo: Path) -> None:  # JCL-AC15
+def test_score_and_bar_show_the_label_counts(tmp_path: Path, repo: Path) -> None:  # AC 5, JCL-AC15
     from .test_calibration import judge_ex
 
     spec = pkg_spec(tmp_path, "")
