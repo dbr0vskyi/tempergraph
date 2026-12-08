@@ -285,7 +285,7 @@ def test_std_ac7_a_failed_check_after_a_command_gives_its_ids_clipped_evidence_a
     assert chk["result"] == "FAIL" and chk["environmental"] is False and chk["failed"] == ["c1", "c2"]
     assert chk["evidence"] == "e" * 199 + "…"
     assert chk["output"] == "tempergraph logs demo/T-1 --kind check --session review.1"
-    assert doc["attempt"]["judge"] == {"met": 1, "total": 3, "unmet": [
+    assert doc["attempt"]["judge"] == {"met": 1, "total": 3, "not_applicable": 0, "unmet": [
         {"id": "c2", "status": "UNMET"}, {"id": 3, "status": "UNVERIFIABLE"}]}
 
 
@@ -298,7 +298,19 @@ def test_std_ac7_a_check_that_ran_no_command_has_no_output_command(tmp_path: Pat
 def test_std_ac7_a_spent_retry_budget_after_a_judged_attempt_keeps_the_judgement() -> None:  # STD-AC7
     recs = [started(), *attempt_records(), judged(), exited(5, "retry_budget")]
     doc = made(status_row(state="stopped"), stopped_snap(), recs)
-    assert doc["attempt"]["judge"] == {"met": 1, "total": 1, "unmet": []}
+    assert doc["attempt"]["judge"] == {"met": 1, "total": 1, "not_applicable": 0, "unmet": []}
+
+
+def test_std_ac7_a_criterion_graded_na_is_not_unmet_and_is_counted_apart_in_both_forms() -> None:  # STD-AC7, AC 3
+    statuses = [{"n": 1, "id": "c1", "status": "MET"}, {"n": 2, "id": "c2", "status": "N/A"},
+                {"n": 3, "id": "c3", "status": "N/A"}, {"n": 4, "id": "c4", "status": "UNMET"}]
+    recs = [started(), *attempt_records(), judged(statuses=statuses), exited(5, "retry_budget")]
+    doc = made(status_row(state="stopped"), stopped_snap(), recs)
+    judge_ = doc["attempt"]["judge"]
+    assert judge_["unmet"] == [{"id": "c4", "status": "UNMET"}] and judge_["not_applicable"] == 2
+    text = stop_document.to_text(doc)
+    assert "c2" not in text and "c3" not in text and "2 not applicable" in text
+    assert json.loads(stop_document.to_json(doc))["attempt"]["judge"]["not_applicable"] == 2
 
 
 def test_std_ac4_a_stopped_thread_names_the_unit_its_checkpoint_recorded_not_the_last_record_s() -> None:  # STD-AC4

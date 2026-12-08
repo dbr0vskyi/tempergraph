@@ -175,9 +175,26 @@ def _gap_statement(recs: list[dict[str, Any]], unit: str, item: Any, number: Any
     return None
 
 
-def _gate_check(scoped: list[dict[str, Any]], unit: str, item: str | None) -> dict[str, Any] | None:
+def _check_output(root: Path, tid: str, recs: list[dict[str, Any]], unit: str, number: Any, child: str | None
+                  ) -> str | None:
+    """STD-B14, STD-B23, STD-B27: the `logs` command that prints the check folder `checks/<unit>/<number>`, when the
+    check ran a command. A child's folder is the parent thread's, shared by name: when a check record of another scope
+    (the parent's own, or another child's) names the same unit, whose output the folder holds is not known: None."""
+    _, task = split_thread(tid)
+    folder = run_dir(root, tid.partition("/")[0], task) / "checks" / unit / str(number)
+    if not (folder.is_dir() and any(folder.iterdir())):
+        return None
+    if child is not None and any(r.get("kind") == "check" and r.get("unit") == unit and r.get("child") != child
+                                 for r in recs):
+        return None
+    return f"tempergraph logs {tid} --kind check --session {unit}.{number}"
+
+
+def _gate_check(root: Path, tid: str, recs: list[dict[str, Any]], scoped: list[dict[str, Any]], unit: str,
+                item: str | None, child: str | None) -> dict[str, Any] | None:
     """STD-B23: the check of the unit's last visit when that visit has no attempt (a gate with no step, whose check
-    record names no attempt); the attempt's number and the logs command are not recorded."""
+    record names no attempt); the attempt's number is not recorded, and the logs command is that of the check's first
+    folder when the check ran a command."""
     entered = max((i for i, r in enumerate(scoped) if r.get("kind") == "unit_entered" and r.get("unit") == unit),
                   default=0)
     for r in reversed(scoped[entered:]):
@@ -185,7 +202,8 @@ def _gate_check(scoped: list[dict[str, Any]], unit: str, item: str | None) -> di
             return {"number": None, "judge": None,
                     "check": {"result": r.get("result"), "environmental": r.get("environmental"),
                               "failed": [str(i) for i in r.get("failed") or []],
-                              "evidence": _text(r.get("evidence")), "output": None}}
+                              "evidence": _text(r.get("evidence")),
+                              "output": _check_output(root, tid, recs, unit, 1, child)}}
     return None
 
 
@@ -203,23 +221,22 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
         fold.feed(r)
     att = _newest(fold, unit, item)
     if att is None:
-        return _gate_check(scoped, unit, item)
+        return _gate_check(root, tid, recs, scoped, unit, item, child)
     number = att.get("attempt")
     out: dict[str, Any] = {"number": number, "check": None, "judge": None}
     chk = att.get("check")
     if chk:
-        _, task = split_thread(tid)
-        folder = run_dir(root, tid.partition("/")[0], task) / "checks" / unit / str(number)
-        ran = folder.is_dir() and any(folder.iterdir())
         out["check"] = {"result": chk.get("result"), "environmental": chk.get("environmental"),
                         "failed": _failed_ids(recs, unit, att.get("item"), number, child),
                         "evidence": _text(chk.get("evidence")),
-                        "output": f"tempergraph logs {tid} --kind check --session {unit}.{number}" if ran else None}
+                        "output": _check_output(root, tid, recs, unit, number, child)}
     jdg = att.get("judge")
     if jdg and "met" in jdg:
-        out["judge"] = {"met": jdg["met"], "total": jdg["total"],
+        graded = jdg.get("criteria") or []
+        out["judge"] = {"met": jdg["met"], "total": jdg["total"],  # STD-B15: N/A is counted apart, never listed
+                        "not_applicable": sum(1 for c in graded if c.get("status") == "N/A"),
                         "unmet": [{"id": c.get("id") if c.get("id") else c.get("n"), "status": c.get("status")}
-                                  for c in jdg.get("criteria") or [] if c.get("status") != "MET"]}
+                                  for c in graded if c.get("status") not in ("MET", "N/A")]}
         if jdg.get("gap") is True and jdg.get("confidence_source") != "engine_placeholder":
             out["judge"]["gap_statement"] = _text(_gap_statement(recs, unit, att.get("item"), number, child))
     return out
@@ -408,11 +425,14 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
                     out.append(f"evidence: {check['evidence']}")
                 if check.get("output"):
                     out.append(f"output: {check['output']}")
+                elif "/" in str(model.get("unit")):  # STD-B27: a child's check with no command to name
+                    out.append(f"output: {NOT_RECORDED}")
             judge = attempt.get("judge")
             if judge is None:
                 out.append("nothing was judged")
             else:
-                out.append(f"judged: {judge['met']} of {judge['total']} met")
+                out.append(f"judged: {judge['met']} of {judge['total']} met, "
+                           f"{judge.get('not_applicable', 0)} not applicable")
                 out += listed("unmet criteria:", "unmet")
                 if "gap_statement" in judge:
                     out.append(f"gap statement: {_shown(judge['gap_statement'])}")
