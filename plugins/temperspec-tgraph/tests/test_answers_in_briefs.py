@@ -11,7 +11,6 @@ from tempergraph.constants import ExitCode
 from tempergraph.contracts import SessionRequest, SessionResult
 from tempergraph.run import asking
 from tempergraph.store.layout import run_dir, state_root_path
-
 from test_owner_pause import NAME, TASK, THREE, Stand, _again, _begin, _expire, _repo
 
 ROOT = Path(__file__).resolve().parents[1]
