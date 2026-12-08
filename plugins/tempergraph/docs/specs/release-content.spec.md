@@ -39,7 +39,7 @@ WHEN the notes of a version hold no `line`, no `group` or no `release` THE engin
 
 ### RLC-B4 Only a raised version is read
 
-WHEN the repository check reads a plugin whose version is not raised ([VER-B20](version-metadata.spec.md)) THE repository check SHALL NOT read the `line`, the `group` or the `release` of its notes.
+WHEN the repository check reads a plugin whose version is not raised ([VER-B20](version-metadata.spec.md)) THE repository check SHALL leave the `line`, the `group` and the `release` of its notes unread.
 
 - GIVEN a plugin whose version is the same at the head and at the base and whose notes hold no `line` and no `release` WHEN checked THEN the check finds nothing wrong with the notes
 - GIVEN a plugin with no manifest at the base and notes that hold no `line` WHEN checked THEN the check reads its notes as those of a raised version
