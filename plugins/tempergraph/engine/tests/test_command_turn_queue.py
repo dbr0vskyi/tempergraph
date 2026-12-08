@@ -311,6 +311,7 @@ def test_trq_b3_the_place_callback_tells_place_ahead_holder_and_changes(tmp_path
 
 def test_trn_ac5_a_wait_ends_after_wait_s_seconds_in_which_the_turn_passed_to_no_other_run(
         tmp_path: Path, locks: list[RunLock]) -> None:
+    # Proves TRN-AC5, AC 4: a run that moves up the queue is not paused by the clock alone.
     home, fake = tmp_path / "home", FakeClock()
     _holder(tmp_path, locks, home)
     bumped: list[bool] = []
@@ -429,6 +430,7 @@ def test_trn_ac10_the_preview_leaves_a_long_command_to_the_gate_while_a_run_wait
 
 def test_trn_ac9_a_wait_that_reaches_its_bound_ends_with_spent_and_no_cut_short(
         base_repo: tuple[Path, str], tmp_path: Path, locks: list[RunLock]) -> None:  # noqa: F811
+    # Proves TRN-AC9, AC 4: a hung holder still ends the wait at its bound.
     repo, base = base_repo
     _holder(tmp_path, locks, tmp_path / "home")
     fake = Fake()
