@@ -248,9 +248,8 @@ def _unit_item(row: Mapping[str, Any], snap: Snapshot, recs: list[dict[str, Any]
         if not unit:
             path = (run.get("path") or {}).get("units") or []
             unit = path[-1] if path else None
-        if unit:
-            return str(unit), None
-    fold = _Fold(spec.units)  # a checkpoint that holds neither the stop nor a path: the log's last unit
+        return (str(unit), None) if unit else (None, None)
+    fold = _Fold(spec.units)  # the other states (a paused thread with no pending gate): the log's last unit
     for r in recs:
         if not r.get("child"):
             fold.feed(r)

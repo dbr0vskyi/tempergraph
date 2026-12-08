@@ -56,6 +56,11 @@ def made(row: dict[str, Any], snap: Snapshot | None = None, recs: list[dict[str,
                     snap or Snapshot(exists=True), recs or [], NOW)
 
 
+def stopped_snap(unit: str = "review") -> Snapshot:
+    """A checkpoint that holds the stop the thread recorded (STD-B7)."""
+    return Snapshot(exists=True, values={"run": {"stopped": {"unit": unit}}})
+
+
 def started(seq: int = 1) -> dict[str, Any]:
     return rec("run_started", seq, segment=0)
 
@@ -260,7 +265,7 @@ def test_std_ac7_an_infrastructure_failure_after_a_judged_attempt_gives_attempt_
     recs = [started(), *attempt_records(n=1), judged(n=1),
             rec("attempt_start", 50, unit="review", attempt=2, session_key="review.2.step", session_kind="step"),
             exited(5, "infrastructure")]
-    doc = made(status_row(state="stopped"), None, recs)
+    doc = made(status_row(state="stopped"), stopped_snap(), recs)
     assert doc["unit"] == "review"
     assert doc["attempt"]["number"] == 2
     assert doc["attempt"]["check"] is None and doc["attempt"]["judge"] is None
@@ -275,7 +280,7 @@ def test_std_ac7_a_failed_check_after_a_command_gives_its_ids_clipped_evidence_a
         {"n": 1, "id": "c1", "status": "MET"}, {"n": 2, "id": "c2", "status": "UNMET"},
         {"n": 3, "id": None, "status": "UNVERIFIABLE"}])]
     recs[2]["evidence"] = "e" * 300
-    doc = made(status_row(state="stopped"), None, [*recs, exited(5, "retry_budget")], root=tmp_path)
+    doc = made(status_row(state="stopped"), stopped_snap(), [*recs, exited(5, "retry_budget")], root=tmp_path)
     chk = doc["attempt"]["check"]
     assert chk["result"] == "FAIL" and chk["environmental"] is False and chk["failed"] == ["c1", "c2"]
     assert chk["evidence"] == "e" * 199 + "…"
@@ -285,15 +290,33 @@ def test_std_ac7_a_failed_check_after_a_command_gives_its_ids_clipped_evidence_a
 
 
 def test_std_ac7_a_check_that_ran_no_command_has_no_output_command(tmp_path: Path) -> None:  # STD-AC7
-    doc = made(status_row(state="stopped"), None, [started(), *attempt_records(failed=["c1"]), exited(5, "x")],
+    doc = made(status_row(state="stopped"), stopped_snap(), [started(), *attempt_records(failed=["c1"]), exited(5, "x")],
                root=tmp_path)
     assert doc["attempt"]["check"]["output"] is None and doc["attempt"]["check"]["failed"] == ["c1"]
 
 
 def test_std_ac7_a_spent_retry_budget_after_a_judged_attempt_keeps_the_judgement() -> None:  # STD-AC7
     recs = [started(), *attempt_records(), judged(), exited(5, "retry_budget")]
-    doc = made(status_row(state="stopped"), None, recs)
+    doc = made(status_row(state="stopped"), stopped_snap(), recs)
     assert doc["attempt"]["judge"] == {"met": 1, "total": 1, "unmet": []}
+
+
+def test_std_ac4_a_stopped_thread_names_the_unit_its_checkpoint_recorded_not_the_last_record_s() -> None:  # STD-AC4
+    recs = [started(), rec("attempt_start", 2, unit="b", attempt=1, session_key="b.1.step", session_kind="step")]
+    doc = made(status_row(state="stopped"), stopped_snap("a"), recs)
+    assert doc["unit"] == "a" and doc["item"] is None
+
+
+def test_std_ac4_a_stopped_thread_with_no_stop_falls_back_to_the_last_unit_of_the_path() -> None:  # STD-AC4
+    snap = Snapshot(exists=True, values={"run": {"path": {"units": ["a", "b"]}}})
+    doc = made(status_row(state="stopped"), snap, [started()])
+    assert doc["unit"] == "b"
+
+
+def test_std_ac4_a_stopped_thread_with_neither_stop_nor_path_has_no_unit_whatever_the_log_holds() -> None:  # STD-AC4
+    recs = [started(), rec("attempt_start", 2, unit="b", attempt=1, session_key="b.1.step", session_kind="step")]
+    doc = made(status_row(state="stopped"), None, recs)
+    assert doc["unit"] is None
 
 
 # -- STD-AC14: which attempt ---------------------------------------------------------------------------------------
@@ -491,8 +514,8 @@ def stopped_doc(reason: str, code: int, state: str = "stopped", **row: Any) -> d
     recs = [started(), *attempt_records(failed=[f"c{i}" for i in range(300)]),
             judged(statuses=[{"n": i, "id": f"c{i}", "status": "UNMET"} for i in range(300)]), exited(code, reason)]
     recs[2]["evidence"] = "e" * 1000
-    return made(status_row(state=state, cost={"reported": 1.5, "estimated": 2.0, "incomplete": False}, **row), None,
-                recs)
+    return made(status_row(state=state, cost={"reported": 1.5, "estimated": 2.0, "incomplete": False}, **row),
+                stopped_snap() if state == "stopped" else None, recs)
 
 
 def test_std_ac12_a_thread_stopped_on_each_stop_kind_fits_4000_characters() -> None:  # STD-AC12
@@ -601,7 +624,7 @@ UNVERIFIABLE_ROWS = [{"n": 1, "id": "c1", "status": "MET"}, {"n": 2, "id": "c2",
 
 def gap_doc(**more: Any) -> dict[str, Any]:
     recs = [started(), *attempt_records(), judged(statuses=UNVERIFIABLE_ROWS, **more), exited(5, "retry_budget")]
-    return made(status_row(state="stopped"), None, recs)
+    return made(status_row(state="stopped"), stopped_snap(), recs)
 
 
 def test_std_ac17_a_flagged_judgement_gives_the_clipped_statement_beside_the_unmet_criterion() -> None:  # STD-AC17, AC 4
@@ -651,5 +674,5 @@ def test_std_ac9_a_running_thread_has_a_one_line_text_and_a_json_of_four_keys() 
 def test_std_ac9_a_fact_that_is_not_recorded_reads_not_recorded_and_an_attempt_without_records_says_so() -> None:  # STD-AC9
     recs = [started(), rec("attempt_start", 5, unit="review", attempt=2, session_key="review.2.step",
                            session_kind="step")]
-    text = stop_document.to_text(stop_document.fit(made(status_row(state="stopped"), None, recs)))
+    text = stop_document.to_text(stop_document.fit(made(status_row(state="stopped"), stopped_snap(), recs)))
     assert "not recorded" in text and "no check recorded" in text and "nothing was judged" in text
