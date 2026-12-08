@@ -121,6 +121,18 @@ def test_evals_skill_proposes_only_on_request_and_never_confirms() -> None:
         assert re.search(r"[Nn]ever|person|themselves", s), f"the skill may run `evals confirm`: {s}"
 
 
+def test_evals_skill_tells_a_person_how_to_confirm_and_what_to_say_to_a_relay() -> None:
+    """SHL-AC9 (SHL-B20): the evals skill names the two commands for the person's own terminal and says that, for
+    an agent to relay the confirmation, the person's own message must name `evals confirm`."""
+    skill = PLUGIN / "skills" / "evals" / "SKILL.md"
+    text = " ".join(" ".join(f.read_text(encoding="utf-8") for f in _files(skill)).split())
+    assert "`tempergraph evals sheet" in text
+    assert "`tempergraph evals confirm" in text
+    assert "own terminal" in text
+    assert re.search(r"own message[^.]*names? `evals confirm`", text)
+    assert "run evals confirm" in text
+
+
 def test_operator_marks_its_answers_and_waits_once() -> None:
     """SHL-AC8 (SHL-B17): every `run` and `resume` the operator skill names carries `--as-agent`, and it waits on
     several threads with `wait --any`; the troubleshooter reads `events`, `logs` and `attention`."""

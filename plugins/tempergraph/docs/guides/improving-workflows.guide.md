@@ -93,14 +93,19 @@ prepares proposals only when you ask, and never confirms them. To confirm many a
 
 ```sh
 tempergraph evals sheet <workflow> <gate>                 # no model call; lists each waiting proposal, one digest
-tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]]… [--except C:ID]…   # you, not an agent
+tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]]… [--except C:ID]…   # in your own terminal, or relayed
 ```
 
+Run in your own terminal, `evals confirm` is your call. An agent's relayed call is accepted only when your own
+message names `evals confirm` (say "run evals confirm"); when your last message names nothing of the kind, or no
+message is found, it is refused with exit 2 and no label is written.
+
 `evals confirm` writes each proposal of the set as your label, marked as bulk-confirmed, and a case becomes
-`reviewed` once your label holds for every criterion the gate declares. It covers only what the sheet showed:
+`reviewed` once your label holds for every criterion the gate declares; each label records `relay` `direct` (your
+own call) or `turn_named` (relayed). It covers only what the sheet showed:
 a digest that is no longer the sheet's (a proposal added, changed, made stale or answered since) is refused with
-exit 2 and the refusal names each such pair; so is an agent caller, a name that matches no entry and an empty
-set. `evals score` and `evals bar` show `labels_read` (your labels of the cases a score reads) and
+exit 2 and the refusal names each such pair; so is a relayed call your message did not name, a name that matches
+no entry and an empty set. `evals score` and `evals bar` show `labels_read` (your labels of the cases a score reads) and
 `labels_bulk_confirmed` (those you confirmed in bulk), so you can see how much of a score rests on single reviews.
 
 A workflow should move to `stable` mode only once its judges clear the bar. That move is always the owner's decision.
@@ -183,7 +188,7 @@ tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder
 tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key> # the reference a judged blocker depends on
 tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'   # a person's label; an agent's call is only a proposal
 tempergraph evals sheet <workflow> <gate>                                           # the proposals that wait, one digest
-tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]] [--except C:ID]   # a person only
+tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]] [--except C:ID]   # a person; relayed only when their message names it
 ```
 
 `evals add` refuses a fixture that still holds a line of the thread's text, also in another presentation
