@@ -228,7 +228,7 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
 # -- the document ---------------------------------------------------------------------------------------------
 
 
-def _unit_item(row: Mapping[str, Any], recs: list[dict[str, Any]], spec: WorkflowSpec
+def _unit_item(row: Mapping[str, Any], snap: Snapshot, recs: list[dict[str, Any]], spec: WorkflowSpec
                ) -> tuple[str | None, str | None]:
     """STD-B7: the unit (and the map's item) the thread stopped at."""
     state = row.get("state")
@@ -242,7 +242,15 @@ def _unit_item(row: Mapping[str, Any], recs: list[dict[str, Any]], spec: Workflo
     if state == "unfinished":
         nxt = (row.get("next") or [None])[0]
         return (str(nxt).split(".", 1)[0] if nxt else None), None
-    fold = _Fold(spec.units)
+    if state == "stopped":  # the checkpoint's stop, then the last unit of the path as `resume` falls back
+        run = (snap.values or {}).get("run") or {}
+        unit = (run.get("stopped") or {}).get("unit")
+        if not unit:
+            path = (run.get("path") or {}).get("units") or []
+            unit = path[-1] if path else None
+        if unit:
+            return str(unit), None
+    fold = _Fold(spec.units)  # a checkpoint that holds neither the stop nor a path: the log's last unit
     for r in recs:
         if not r.get("child"):
             fold.feed(r)
@@ -277,7 +285,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     _, found = _segment(recs)
     ended: Mapping[str, Any] = found or {}
     lost = _lost(recs, bool(row.get("alive")))
-    unit, item = _unit_item(row, recs, spec)
+    unit, item = _unit_item(row, snap, recs, spec)
     pause_rec = None
     for r in recs:
         if r.get("kind") == "pause":
@@ -363,6 +371,9 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
                     f"for {w.get('prefix')}{where} since {w.get('since')}{at}: no stop document"]
         return [f"{model['thread_id']} ({model['workflow']}) is running: no stop document"]
 
+    if model.get("state") == "unreadable":
+        return [f"{model['thread_id']} ({model['workflow']}) is unreadable: {model.get('error')}"]
+
     def listed(title: str, name: str) -> list[str]:
         return [title, *(f"  {_item(name, i)}" for i in _items(model, name))] if _items(model, name) else []
 
@@ -433,7 +444,7 @@ def fit(model: Mapping[str, Any]) -> dict[str, Any]:
     """STD-B22: leave items out, one at a time from the end of the list that takes most characters in the text form
     (the one named last in STD-B21 among equals), until the text form has at most 4,000 characters; count them."""
     out: dict[str, Any] = copy.deepcopy(dict(model))
-    if out.get("state") == "running":
+    if out.get("state") in ("running", "unreadable"):
         return out
     out["left_out"] = dict(out.get("left_out") or {})
     while len(to_text(out)) > BOUND:
@@ -449,8 +460,11 @@ def fit(model: Mapping[str, Any]) -> dict[str, Any]:
 
 def build(root: Path, spec: WorkflowSpec, tid: str, *, now: datetime | None = None) -> dict[str, Any]:
     """STD-B1: the stop document model of one thread; read-only (STD-B3)."""
-    row = status_row(root, spec, tid)
-    snap = _snapshot(root, spec, tid)
+    try:
+        row = status_row(root, spec, tid)
+        snap = _snapshot(root, spec, tid)
+    except Exception as exc:  # noqa: BLE001 - STD-B26: a checkpoint that cannot be read is a state, not a crash
+        return {"thread_id": tid, "workflow": spec.name, "state": "unreadable", "error": type(exc).__name__}
     log = run_dir(root, spec.name, split_thread(tid)[1]) / "run.jsonl"
     try:
         recs = records(log) if log.exists() else []

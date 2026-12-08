@@ -105,6 +105,26 @@ def test_std_ac2_why_changes_no_file_adds_no_record_and_starts_no_process(
     assert ex.calls == [] and started_ == []
 
 
+def test_std_ac18_an_unreadable_checkpoint_prints_one_unreadable_line_and_exits_0(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # STD-AC18, AC 4
+    paused_run(repo, "T-1")
+
+    def broken(*a: Any, **k: Any) -> Any:
+        raise OSError("checkpoint is not readable")
+
+    monkeypatch.setattr(stop_document, "_snapshot", broken)
+    code, text, err = cli(repo, None, "why", "demo/T-1")
+    assert code == 0, err
+    assert isinstance(text, str) and len(text.strip().splitlines()) == 1
+    assert "unreadable" in text and "OSError" in text and "Traceback" not in text + str(err)
+    code, doc, _ = cli(repo, None, "why", "demo/T-1", "--json")
+    assert code == 0
+    assert list(doc) == ["schema_version", "thread_id", "workflow", "state", "error"]
+    assert doc["state"] == "unreadable" and doc["error"] == "OSError" and doc["thread_id"] == "demo/T-1"
+    monkeypatch.undo()
+    assert cli(repo, None, "why", "demo/T-9")[0] == ExitCode.USAGE
+
+
 class Clock(datetime):
     at: datetime
 

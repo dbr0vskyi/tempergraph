@@ -1,7 +1,7 @@
 ---
 task: x-o1b
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/stop-document.spec.md, plugins/tempergraph/docs/specs/stop-document-bound.spec.md, plugins/tempergraph/docs/specs/stop-document-run-facts.spec.md, plugins/tempergraph/docs/specs/stop-document-attempt-history.spec.md, plugins/tempergraph/docs/specs/run-detail-document.spec.md, plugins/tempergraph/docs/specs/local-observability-store.spec.md, plugins/tempergraph/docs/specs/durability-and-resume.spec.md, plugins/tempergraph/docs/specs/subworkflow-unit.spec.md, plugins/tempergraph/docs/specs/contracts.spec.md]
 ---
 
@@ -56,11 +56,11 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 1.1 | test | R9, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | STD-AC4 | New file. Builds, in the file, a workflow with a parallel block whose second unit writes a record after the unit that ends the thread; a real run through the stand-in executors stops the thread (retry budget spent); `build` names the unit the checkpoint's stop recorded, not the unit of the last record, and `fit` leaves the model with that unit | |
-| 1.2 | test | R10, R13 | `plugins/tempergraph/engine/tests/test_why_verb.py` | STD-AC18 | A paused thread whose checkpoint read fails: the test patches `stop_document._snapshot` to raise (as `test_std_ac10` patches `stop_document.status_row`, `_snapshot` and `records`); `why` exits 0, prints one line holding `unreadable` and the error class name, no traceback; `--json` holds `schema_version`, `thread_id`, `workflow`, `state` `unreadable` and `error` only; an unknown thread still exits 2; no existing test of the file pins a changed signature | |
-| 1.3 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_unit_item`: for a `stopped` thread the unit is `run.stopped.unit` of the snapshot, else the last of `run.path.units` (as `resume` falls back), else none; the item stays none; the fold's last unit is no longer used for a stopped thread; it takes the snapshot as a new argument and `assemble` passes it (the only caller; no test calls `_unit_item`) | |
-| 1.4 | code | R10, R11 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `build` catches the error of the status-row and snapshot reads and returns `thread_id`, `workflow`, state `unreadable` and `error` (the class name only); `_lines` prints one line for it; `fit` returns an `unreadable` model as it is, like a running one; `to_json` keeps `schema_version` first | |
-| 1.5 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/cli/main.py` | | `cmd_why`: an `unreadable` model is written in both forms and the verb exits 0; a `none` state still raises the usage error (exit 2); an error raised after both reads succeeded is not caught (exit 1) | |
+| 1.1 | test | R9, R13 | `plugins/tempergraph/engine/tests/test_why_run_facts.py` | STD-AC4 | New file. Builds, in the file, a workflow with a parallel block whose second unit writes a record after the unit that ends the thread; a real run through the stand-in executors stops the thread (retry budget spent); `build` names the unit the checkpoint's stop recorded, not the unit of the last record, and `fit` leaves the model with that unit | ✓ 2026-12-08 |
+| 1.2 | test | R10, R13 | `plugins/tempergraph/engine/tests/test_why_verb.py` | STD-AC18 | A paused thread whose checkpoint read fails: the test patches `stop_document._snapshot` to raise (as `test_std_ac10` patches `stop_document.status_row`, `_snapshot` and `records`); `why` exits 0, prints one line holding `unreadable` and the error class name, no traceback; `--json` holds `schema_version`, `thread_id`, `workflow`, `state` `unreadable` and `error` only; an unknown thread still exits 2; no existing test of the file pins a changed signature | ✓ 2026-12-08 |
+| 1.3 | code | R9 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `_unit_item`: for a `stopped` thread the unit is `run.stopped.unit` of the snapshot, else the last of `run.path.units` (as `resume` falls back), else none; the item stays none; the fold's last unit is no longer used for a stopped thread; it takes the snapshot as a new argument and `assemble` passes it (the only caller; no test calls `_unit_item`) | ✓ 2026-12-08 |
+| 1.4 | code | R10, R11 | `plugins/tempergraph/engine/src/tempergraph/observe/stop_document.py` | | `build` catches the error of the status-row and snapshot reads and returns `thread_id`, `workflow`, state `unreadable` and `error` (the class name only); `_lines` prints one line for it; `fit` returns an `unreadable` model as it is, like a running one; `to_json` keeps `schema_version` first | ✓ 2026-12-08 |
+| 1.5 | code | R10 | `plugins/tempergraph/engine/src/tempergraph/cli/main.py` | | `cmd_why`: an `unreadable` model is written in both forms and the verb exits 0; a `none` state still raises the usage error (exit 2); an error raised after both reads succeeded is not caught (exit 1) | ✓ 2026-12-08 |
 
 ### Phase 2: Lists with no noise and no dead end
 
