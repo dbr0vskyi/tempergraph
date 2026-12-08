@@ -416,8 +416,8 @@ def _segment_section(seg_records: Sequence[Mapping[str, Any]], findings: Sequenc
     done = next((r for r in reversed(seg_records) if r.get("kind") == "run_exit"), None)
     head = ""
     if done is not None and isinstance(done.get("exit_code"), int):
-        why = pause_facts.pause_reason(seg_records, findings) if done["exit_code"] == 3 else \
-            re.sub(r"[^A-Za-z0-9_.:-]", "", str(done.get("reason") or "-"))
+        raw = pause_facts.pause_reason(seg_records, findings) if done["exit_code"] == 3 else str(done.get("reason") or "-")
+        why = re.sub(r"[^A-Za-z0-9_.:-]", "", raw) or "-"  # SIL-B45: a record's text never reaches the judge's prompt
         head = f" (exit code {done['exit_code']}, reason {why})"
     seg = [f"- `{u}`: " + ", ".join(f"{k} {n}" for k, n in sorted(c.items()))
            + (f"; blocked on {', '.join(sorted(blockers[u]))}" if u in blockers else "") for u, c in counts.items()]

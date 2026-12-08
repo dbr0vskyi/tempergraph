@@ -500,6 +500,20 @@ def test_each_paused_segment_with_a_listed_finding_has_a_section_of_its_own(
             assert "class " in ln and "side " in ln, ln  # only finding rows
 
 
+def test_a_pause_reason_with_spaces_a_newline_and_an_at_sign_does_not_reach_the_prompt() -> None:  # SIL-AC55, SIL-B45
+    started = "2026-12-08T10:00:00+00:00"
+    records = [{"kind": "run_started", "ts": started},
+               {"kind": "pause", "unit": "draft", "reason": "needs a look\n@alice please", "ts": started},
+               {"kind": "run_exit", "exit_code": 3, "reason": "paused", "ts": started}]
+    finding = {"fingerprint": "fp1", "cause": "gap_escalation", "class": "defect", "side": "engine", "unit": "draft",
+               "count": 1, "segment_started": started, "segment_exit": 3}
+    text = child.prompt([finding], records)
+    head = next(ln for ln in text.splitlines() if ln.startswith("## The segment's records"))
+    assert "exit code 3" in head and head.endswith(")"), head
+    assert "@" not in head and "needs a look" not in text and "@alice" not in text, head  # no text of the record
+    assert "reason needsalookaliceplease)" in head, head  # only the safe alphabet is kept
+
+
 @pytest.mark.parametrize("how", ["stopped_by_request", "attempt_cap", "cost_cap"])
 def test_a_final_exit_that_is_not_a_finish_carries_the_earlier_pause_fingerprint(
         repo: Path, monkeypatch: pytest.MonkeyPatch, how: str) -> None:  # SIL-AC48, AC 9
