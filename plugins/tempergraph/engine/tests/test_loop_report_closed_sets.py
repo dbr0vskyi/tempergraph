@@ -140,6 +140,32 @@ def test_lrf_ac9_a_word_its_closed_list_holds_is_written() -> None:  # LRF-AC9
     assert "RETRY, RETRY, ESCALATE" in got["what_happened"] and "`retry`" in got["answered"]
 
 
+@pytest.mark.parametrize("word", ["stopped_by_request", "workspace_refused", "attempt_cap", "cost_cap", "person"])
+def test_lrf_ac9_an_exit_reason_the_engine_writes_is_shown_in_the_run_rows_and_the_log_line(word: str) -> None:
+    recs = [{"kind": "run_started", "ts": "2026-11-24T10:00:00+00:00"},
+            {"kind": "run_exit", "exit_code": 4, "reason": word}]  # `Drain` words of run/runner.py and run/nodes.py
+    f = friction_finding("judge_blocked:c1", "fault", "workflow")
+    assert issue_context.run_facts(recs, f, ["draft"])["exit_reason"] == word  # LRF-AC9, AC 2
+    lines, _ = issue_context.log_lines(recs, ["draft"])
+    assert any("run_exit" in ln.split() and f"reason={word}" in ln.split() for ln in lines), lines
+
+
+@pytest.mark.parametrize("kind", sorted(report_sets.RECORD_KINDS - issue_context.REASON_KINDS))
+@pytest.mark.parametrize("word", [C, "budget", "retry"])
+def test_lrf_ac9_a_reason_of_a_record_that_the_engine_writes_none_on_is_in_no_log_line(kind: str, word: str) -> None:
+    recs = [{"kind": "run_started", "ts": "t"}, _at(kind=kind, reason=word)]  # LRF-AC9: one safe word, any record kind
+    lines, _ = issue_context.log_lines(recs, ["draft"])
+    assert not any(f"reason={word}" in ln.split() for ln in lines), lines
+
+
+def test_lrf_ac9_a_reason_of_a_record_that_carries_one_is_checked_against_its_list() -> None:
+    recs = [{"kind": "run_started", "ts": "t"}, _at(kind="pause", pause_kind="budget", reason="budget"),
+            _at(kind="gate", reason=C)]
+    lines, _ = issue_context.log_lines(recs, ["draft"])
+    text = " ".join(lines)
+    assert "reason=budget" in text and C not in text  # LRF-AC9
+
+
 def test_lrf_ac9_a_model_that_a_session_opened_is_written_up_to_64_characters_and_no_other_model_is() -> None:
     recs = [{"kind": "run_started", "ts": "t"}, {"kind": "session_opened", "unit": "draft", "model": "m" * 64},
             {"kind": "session_opened", "unit": "draft", "model": "n" * 65},

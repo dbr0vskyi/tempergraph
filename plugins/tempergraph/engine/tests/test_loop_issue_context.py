@@ -211,8 +211,9 @@ def test_a_value_that_is_not_an_id_enum_or_number_is_left_out(value: Any) -> Non
 @pytest.mark.parametrize("value", ["claude-opus@x", "@someone", "a@b.c"])
 def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-AC10
     rec = [{"kind": "run_started", "ts": "t"},
-           {"kind": "agent_run", "unit": "plan", "model": value, "executor": value, "reason": [value, "ok_one"],
+           {"kind": "agent_run", "unit": "plan", "model": value, "executor": value,
             "statuses": {value: "UNMET", "c-ok": "UNMET", "c-two": value}},
+           {"kind": "gate", "unit": "plan", "reason": [value, "escalate"]},  # a record the engine writes `reason` on
            {"kind": "judgement", "unit": "plan",
             "statuses": [{"n": 1, "id": value, "status": "UNMET"}, {"n": 2, "id": "c-list", "status": "UNMET"}]},
            {"kind": "session_opened", "unit": "plan", "model": value},
@@ -220,7 +221,7 @@ def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-A
     declared = {"units": ["plan"], "criteria": ["c-ok", "c-two", "c-list"]}  # the ids the workflow declares (LRF-B3)
     lines, _ = issue_context.log_lines(rec, ["plan"], declared=declared)
     assert lines and not any("@" in ln for ln in lines)
-    assert any("reason=ok_one" in ln for ln in lines)  # the element that passes stays
+    assert any("reason=escalate" in ln for ln in lines)  # the element that passes stays
     assert any("c-ok:UNMET" in ln for ln in lines)  # the pair that passes stays
     assert any("statuses=c-list:UNMET" in ln for ln in lines)  # the same for the list shape
     env = issue_context.environment(rec, ["plan"], mode=value, judge_executor=value)
@@ -344,10 +345,10 @@ def test_a_unit_of_64_characters_is_written_and_one_of_65_is_left_out() -> None:
 
 def test_an_enum_is_written_and_a_two_word_reason_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC2
     monkeypatch.setattr(issue_context.platform, "machine", lambda: "x86_64")
-    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "agent_run", "unit": "plan", "reason": "RETRY"},
-           {"kind": "agent_run", "unit": "plan", "reason": "two words"}]
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "pause", "unit": "plan", "reason": "escalate"},
+           {"kind": "pause", "unit": "plan", "reason": "two words"}]
     lines, _ = issue_context.log_lines(rec, ["plan"])
-    assert any("reason=RETRY" in ln for ln in lines) and not any("two words" in ln or "two_words" in ln for ln in lines)
+    assert any("reason=escalate" in ln for ln in lines) and not any("two words" in ln or "two_words" in ln for ln in lines)
     assert issue_context.environment(rec, ["plan"])["arch"] == "x86_64"
 
 

@@ -337,14 +337,15 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
                 continue
             if k == "session_key" and r.get("item"):  # LRF-B21: the session name of a map unit holds its item
                 continue
+            if k == "reason" and kind not in REASON_KINDS:  # the engine writes `reason` on these records only
+                continue
             if k in ("failed", "blockers") and isinstance(r[k], list | tuple):
                 v: Any = _ids(r[k], names)
             elif k in ("entered_from", "counter"):
                 v = _based(k, r[k], names)
             else:
-                closed = k == "reason" and kind not in REASON_KINDS  # the engine writes `reason` on these records only
-                v = _typed(LOG_TYPES[k], r[k], names, _allowed(k, names, declared) if not closed and LOG_TYPES[k] in
-                           ("enum", "tool name") else None)
+                v = _typed(LOG_TYPES[k], r[k], names,
+                           _allowed(k, names, declared) if LOG_TYPES[k] in ("enum", "tool name") else None)
             if v is None or v == [] or v == {}:
                 continue
             if isinstance(v, list):

@@ -69,7 +69,9 @@ PAUSE_REASONS = frozenset({
     "attempt_cap", "cost_cap", "-", "guard:judge_mcp", "guard:view_unlisted", "guard:same_session",
     "guard:workspace_changed", "guard:no_action_report", "guard:discarded", "member_changed_the_workspace",
     "pause", "stop", "error", "local", "host", "dry_run", "trial", "not_given"})
-EXIT_REASONS = PAUSE_REASONS
+# the reasons of a `run_exit` record that no pause carries: a `Drain` the engine raises (`run/runner.py` `drain`,
+# `run/nodes.py`) and the outcome of a run that has no finalizer or whose finalizer failed (`run/finalize.py`)
+EXIT_REASONS = PAUSE_REASONS | frozenset({"stopped_by_request", "workspace_refused", "none", "invalid"})
 ERROR_CLASSES = frozenset({"workspace_refused", "item_model", "child_unknown", "write_failed", "OSError", "ValueError",
                            "RuntimeError", "KeyError", "TypeError", "AttributeError", "IndexError",
                            "JSONDecodeError", "PermissionError", "FileNotFoundError", "TimeoutError",
@@ -105,7 +107,7 @@ def closed(key: str) -> frozenset[str] | None:
     if key == "signal":
         return frozenset(causes.SIGNALS)
     if key in ("reason", "exit_reason", "pause"):  # a pause's reason may be the base of the cause it makes
-        return PAUSE_REASONS | frozenset(causes.CAUSES)
+        return EXIT_REASONS | frozenset(causes.CAUSES)
     return _BY_KEY.get(key)
 
 
