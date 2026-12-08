@@ -35,7 +35,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                     help="the decision is a person's, carried by an agent; checked against the person's last turn")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
     ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
-                                     "reach, label, sheet")
+                                     "reach, label, sheet, confirm")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -114,6 +114,18 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     sh_.add_argument("workflow", help="the workflow")
     sh_.add_argument("gate", help="the gate whose proposed labels are printed")
     sh_.add_argument("--json", action="store_true", help="print the sheet as JSON")
+    cf = esub.add_parser("confirm", help="a person writes the proposed labels of a printed sheet as their own "
+                                         "labels, in bulk (no model call)")
+    cf.add_argument("workflow", help="the workflow")
+    cf.add_argument("gate", help="the gate whose sheet is confirmed")
+    cf.add_argument("--digest", required=True, help="the digest `evals sheet` printed; only that sheet is confirmed")
+    cf.add_argument("--case", action="append", default=[], metavar="C[:ID]",
+                    help="confirm only this case, or this criterion of it (repeatable)")
+    cf.add_argument("--except", dest="excepts", action="append", default=[], metavar="C:ID",
+                    help="leave this entry waiting (repeatable)")
+    cf.add_argument("--reviewer", help="the reviewer's handle (default the caller)")
+    cf.add_argument("--json", action="store_true", help="print the confirmation as JSON")
+    _caller(cf)
     lq = sub.add_parser("labels", help="the labelling queue and judge reliability grades")
     lsub = lq.add_subparsers(dest="action", parser_class=parser_class)
     qu = lsub.add_parser("queue", help="the gate judgements a person should label next, most useful first")
@@ -191,6 +203,13 @@ def _usage(msg: str) -> Exception:
     from tempergraph.cli.main import UsageError
 
     return UsageError(msg)
+
+
+def _label_counts(figures: Any) -> str:
+    """JCL-B24: how many labels a score read and how many of them a person confirmed in bulk."""
+    if not isinstance(figures, dict) or "labels_read" not in figures:
+        return ""
+    return f"; labels read {figures['labels_read']}, {figures.get('labels_bulk_confirmed', 0)} bulk-confirmed"
 
 
 def _suites(env: Any, a: argparse.Namespace) -> int:
@@ -292,7 +311,8 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
                     env.out.write(f"{w['workflow']} {g['gate']}" + (f" level {g['level']}" if g.get("level") else "")
                                   + f": {g['state']}"
                                   + (f" ({'; '.join(g['failing'])})" if g["failing"] else "")
-                                  + (f"; needs {', '.join(g['needed'])}" if g["needed"] else "") + "\n")
+                                  + (f"; needs {', '.join(g['needed'])}" if g["needed"] else "")
+                                  + _label_counts(g.get("figures")) + "\n")
         return 0
     if a.action == "label":
         parts = a.case.split("/")
@@ -341,6 +361,30 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         lines += [f"digest {doc['digest']}", doc["line"]]
         env.out.write("\n".join(lines) + "\n")
         return 0
+    if a.action == "confirm":
+        from tempergraph.improve import label_proposals as lp
+        from tempergraph.provenance import decide
+        from tempergraph.store.layout import home_path
+
+        spec = _spec(env, a.workflow)
+        caller = env.caller(a)
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "confirm"), home=home_path())
+        if decided.get("decided_by") != "person":
+            raise _usage("evals confirm: only a person confirms proposed labels; nothing was written")
+        reviewer = a.reviewer or os.environ.get("USER") or "unknown"
+        try:
+            doc = lp.confirm(spec, a.gate, a.digest, a.case, a.excepts, reviewer,
+                             {k: v for k, v in dict(caller).items() if k not in ("host_session", "trace_id", "call_id")},
+                             _root_or_none(env))
+        except cal.CalibrationError as exc:
+            raise _usage(str(exc)) from exc
+        if a.json:
+            _emit(env, doc)
+            return 0
+        lines = [f"{c['case']}: {len(c['written'])} labels written; case is {c['state']}"
+                 + (f"; still lacks {', '.join(c['lacking'])}" if c["lacking"] else "") for c in doc["cases"]]
+        env.out.write("\n".join(lines) + "\n")
+        return 0
     if a.action == "score":
         spec = _spec(env, a.workflow)
         kinds = [] if a.variants in ("none", "") else [k.strip() for k in a.variants.split(",") if k.strip()]
@@ -361,11 +405,11 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         else:
             env.out.write(f"scored {a.workflow} {a.gate}: {st.state}, {rec['usage']['sessions']} sessions, "
                           f"${rec['usage']['cost_usd']:.2f}" + (" (partial: cap reached)" if rec["partial"] else "")
-                          + "\n")
+                          + _label_counts(rec["figures"]) + "\n")
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay, label or sheet")
+    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay, label, sheet or confirm")
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:

@@ -204,3 +204,204 @@ def test_sheet_writes_nothing_into_the_package_and_ends_with_the_fixed_line(
     empty = sheet_spec(tmp_path / "pkg2")
     make_case(empty, "a", True, label=False)
     assert sheet_cli(empty, repo)[1].rstrip("\n").splitlines()[-1] == lp.FIXED_LINE
+
+
+# -- the confirmation in bulk and the figures (phase 3) -----------------------------------------------------------
+
+PERSON = ({}, True)
+AGENT_SIGNALS = ({"CLAUDECODE": "1"}, False)
+
+
+def run_cli(spec: Any, repo: Path, argv: list[str], signals: Any = PERSON, executor: Any = None) -> tuple[int, str, Any]:
+    ex = executor or standin("claude")
+    reg = Registry()
+    reg.register(ex)
+    out, err = io.StringIO(), io.StringIO()
+    code = main(argv, catalog=Catalog(specs={"demo": spec}), registry=reg, cwd=repo, out=out, err=err,
+                signals=signals)
+    return code, out.getvalue() + err.getvalue(), ex
+
+
+def sheet_digest(spec: Any, repo: Path) -> str:
+    return str(json.loads(sheet_cli(spec, repo, "--json")[1])["digest"])
+
+
+def confirm_cli(spec: Any, repo: Path, digest: str, *extra: str, signals: Any = PERSON) -> tuple[int, str, Any]:
+    return run_cli(spec, repo, ["evals", "confirm", "demo", "review", "--digest", digest, *extra], signals)
+
+
+def propose_all(spec: Any, cases: str = "ab", crits: tuple[str, ...] = IDS) -> None:
+    for cid in cases:
+        for crit_id in crits:
+            propose(spec, cid, crit_id, "UNMET" if cid == "a" else "MET")
+
+
+def pkg_spec(root: Path, cases: str = "ab", **kw: Any) -> Any:
+    spec = sheet_spec(root / "pkg", **kw)
+    for cid in cases:
+        make_case(spec, cid, cid == "a", label=False)
+    return spec
+
+
+def test_confirmation_makes_no_case_tune_and_no_second_review(tmp_path: Path, repo: Path) -> None:  # LPC-AC7, JCL-AC4
+    spec = pkg_spec(tmp_path, "abc")
+    root = spec.package_root
+    cal.mark_tune(root, "review", ["c"], "someone")
+    propose_all(spec, "abc")
+    before = {c.case_id: c.split for c in cal.cases(root, "review")}
+    code, _, ex = confirm_cli(spec, repo, sheet_digest(spec, repo))
+    assert code == 0 and ex.calls == []
+    after = cal.cases(root, "review")
+    assert {c.case_id: c.split for c in after} == before == {"a": "holdout", "b": "holdout", "c": "tune"}
+    assert all(c.state == "reviewed" and c.second_review is None for c in after)
+    assert [c.case_id for c in after if "tuned" in c.doc] == ["c"]
+    assert cal.figures({"gate": "review", "results": []}, spec)["review_agreement"] is None
+    # a case read through an authoring edit becomes tune as before
+    cal.read_for_edit(root, "review", "author")
+    assert {c.split for c in cal.cases(root, "review")} == {"tune"}
+
+
+def test_one_confirmation_makes_both_cases_reviewed(tmp_path: Path, repo: Path) -> None:  # LPC-AC8, JCL-AC14
+    spec = pkg_spec(tmp_path, "abz")
+    propose_all(spec, "ab")
+    propose(spec, "z", "c1")
+    propose(spec, "z", "c2")  # no proposal for c3
+    code, text, ex = confirm_cli(spec, repo, sheet_digest(spec, repo))
+    assert code == 0 and ex.calls == []
+    assert "z" in text and "c3" in text  # the criteria it still lacks a label for
+    ok, skipped = cal.usable(spec, "review")
+    assert sorted(u.case.case_id for u in ok) == ["a", "b"]
+    assert [(s["case"], s["why"]) for s in skipped] == [("z", "candidate")]
+    for cid in "ab":
+        doc = case_doc(spec, cid)
+        assert doc["state"] == "reviewed" and len(doc["labels"]) == 3
+        for lab in doc["labels"]:
+            assert lab["by_person"] is True and lab["confirmed"] == "bulk" and lab["reviewer"]
+            assert lab["prepared_by"]["agent"] == "claude" and isinstance(lab["caller"], dict)
+            for dropped in ("host_session", "trace_id", "call_id"):
+                assert dropped not in lab["caller"]
+    assert case_doc(spec, "z")["state"] == "candidate"
+    assert json.loads(sheet_cli(spec, repo, "--json")[1])["entries"] == []
+
+
+def test_case_and_except_pick_the_set(tmp_path: Path, repo: Path) -> None:  # LPC-AC9
+    spec = pkg_spec(tmp_path, "ab")
+    propose_all(spec, "ab")
+
+    def waiting() -> set[tuple[str, str]]:
+        return {(e["case"], e["criterion"]) for e in json.loads(sheet_cli(spec, repo, "--json")[1])["entries"]}
+
+    def written() -> set[tuple[str, str]]:
+        return {(c.case_id, x["criterion_id"]) for c in cal.cases(spec.package_root, "review") for x in c.labels}
+
+    everything = waiting()
+    assert len(everything) == 6
+    assert confirm_cli(spec, repo, sheet_digest(spec, repo), "--case", "a:c1")[0] == 0
+    assert written() == {("a", "c1")} and waiting() == everything - {("a", "c1")}
+    assert confirm_cli(spec, repo, sheet_digest(spec, repo), "--case", "a")[0] == 0
+    assert written() == {("a", "c1"), ("a", "c2"), ("a", "c3")}
+    assert confirm_cli(spec, repo, sheet_digest(spec, repo), "--except", "b:c1")[0] == 0
+    assert written() == everything - {("b", "c1")} and waiting() == {("b", "c1")}
+    # a label a person wrote singly after the print is kept as written and unmarked
+    d = sheet_digest(spec, repo)
+    cal.write_label(spec, "review", "b", "c1", "UNMET", "Mine.", "dana", person=True)
+    assert confirm_cli(spec, repo, d)[0] == 2
+    assert waiting() == set()
+    [lab] = [x for x in case_doc(spec, "b")["labels"] if x["criterion_id"] == "c1"]
+    assert lab["expected"] == "UNMET" and lab["reason"] == "Mine." and "confirmed" not in lab
+
+
+def test_a_digest_that_is_not_the_current_sheet_is_refused(tmp_path: Path, repo: Path) -> None:  # LPC-AC10
+    def setup(name: str) -> tuple[Any, str]:
+        spec = pkg_spec(tmp_path / name, "ab")
+        propose(spec, "a", "c1", "UNMET")
+        propose(spec, "a", "c2", "UNMET")
+        propose(spec, "b", "c1", "MET")
+        return spec, sheet_digest(spec, repo)
+
+    def refused(spec: Any, d: str, *words: str) -> None:
+        before = tree_hash(spec.package_root)
+        code, text, ex = confirm_cli(spec, repo, d)
+        assert code == 2 and ex.calls == [] and tree_hash(spec.package_root) == before, text
+        for w in words:
+            assert w in text, text
+
+    spec, d = setup("added")
+    propose(spec, "a", "c3")
+    refused(spec, d, "a:c3", "added")
+    spec, d = setup("changed")
+    propose(spec, "a", "c1", reason="A new reason.")
+    refused(spec, d, "a:c1", "changed")
+    spec, d = setup("stale")
+    refused(sheet_spec(tmp_path / "stale" / "pkg", reword=("c2",)), d, "a:c2", "stale")
+    spec, d = setup("answered")
+    cal.write_label(spec, "review", "a", "c1", "UNMET", "Mine.", "dana", person=True)
+    refused(spec, d, "a:c1", "answered")
+    spec, d = setup("removed")
+    path = cal.calibration_dir(spec.package_root, "review") / "b" / "case.json"
+    held = json.loads(path.read_text())
+    held["proposals"] = []
+    path.write_text(json.dumps(held))
+    refused(spec, d, "b:c1", "removed")
+    spec, _ = setup("unknown")
+    refused(spec, "0" * 16, "no sheet of that digest was printed")
+    spec, d = setup("twice")
+    assert confirm_cli(spec, repo, d)[0] == 0
+    refused(spec, d, "a:c1", "answered")
+
+
+def test_a_caller_that_is_no_person_and_names_that_match_nothing_are_refused(
+        tmp_path: Path, repo: Path) -> None:  # LPC-AC11
+    spec = pkg_spec(tmp_path, "ab")
+    propose(spec, "a", "c1")
+    propose(spec, "a", "c2")
+    d = sheet_digest(spec, repo)
+    before = tree_hash(spec.package_root)
+    code, text, ex = confirm_cli(spec, repo, d, signals=AGENT_SIGNALS)
+    assert code == 2 and tree_hash(spec.package_root) == before and ex.calls == []
+    for extra, name in ((("--except", "a:c3"), "a:c3"), (("--case", "zz"), "zz"), (("--case", "a:c3"), "a:c3"),
+                        (("--case", "b"), "b"), (("--case", "a:c1", "--except", "a:c1"), "a:c1")):
+        code, text, _ = confirm_cli(spec, repo, d, *extra)
+        assert code == 2 and name in text and tree_hash(spec.package_root) == before, (extra, text)
+    # a case whose proposals are all stale
+    reworded = sheet_spec(tmp_path / "pkg", reword=("c1", "c2"))
+    code, text, _ = confirm_cli(reworded, repo, sheet_digest(reworded, repo), "--case", "a")
+    assert code == 2 and tree_hash(spec.package_root) == before
+    # a sheet with no entry
+    empty = pkg_spec(tmp_path / "e", "a")
+    before = tree_hash(empty.package_root)
+    code, _, _ = confirm_cli(empty, repo, sheet_digest(empty, repo))
+    assert code == 2 and tree_hash(empty.package_root) == before
+
+
+def test_score_and_bar_show_the_label_counts(tmp_path: Path, repo: Path) -> None:  # JCL-AC15
+    from .test_calibration import judge_ex
+
+    spec = pkg_spec(tmp_path, "")
+    for i in range(3):
+        make_case(spec, f"bad-{i}", True, label=False)
+        make_case(spec, f"good-{i}", False, label=False)
+    make_case(spec, "open", True, label=False)
+    cal.write_label(spec, "review", "open", "c1", "UNMET", "Mine.", "dana", person=True)  # a case no score reads
+    for cid in [f"bad-{i}" for i in range(3)] + [f"good-{i}" for i in range(3)]:
+        for crit_id in IDS:
+            propose(spec, cid, crit_id, "UNMET" if cid.startswith("bad") else "MET")
+    assert confirm_cli(spec, repo, sheet_digest(spec, repo))[0] == 0
+    cal.write_label(spec, "review", "bad-0", "c1", "UNMET", "Rewritten.", "dana", person=True)  # singly
+    code, text, _ = run_cli(spec, repo, ["evals", "score", "demo", "review", "--repeat", "1", "--variants", "none",
+                                         "--json"], executor=judge_ex())
+    assert code == 0, text
+    figs = json.loads(text)["figures"]
+    assert figs["labels_read"] == 18 and figs["labels_bulk_confirmed"] == 17
+    code, text, _ = run_cli(spec, repo, ["evals", "bar", "demo", "--json"])
+    gate = {g["gate"]: g for g in json.loads(text)["workflows"][0]["gates"]}["review"]
+    assert gate["figures"]["labels_read"] == 18 and gate["figures"]["labels_bulk_confirmed"] == 17
+    plain = run_cli(spec, repo, ["evals", "bar", "demo"])[1]
+    assert "labels read 18" in plain and "17 bulk-confirmed" in plain
+    code, text, _ = run_cli(spec, repo, ["evals", "score", "demo", "review", "--repeat", "1", "--variants", "none"],
+                            executor=judge_ex())
+    assert "labels read 18" in text and "17 bulk-confirmed" in text
+    # a stale label counts in neither
+    rec = cal.scores(spec.package_root, "review")[-1]
+    fig = cal.figures(rec, sheet_spec(tmp_path / "pkg", reword=("c3",)))
+    assert fig["labels_read"] == 12 and fig["labels_bulk_confirmed"] == 11

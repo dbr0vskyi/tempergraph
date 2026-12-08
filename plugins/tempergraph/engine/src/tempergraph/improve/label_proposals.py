@@ -7,6 +7,8 @@ person reads and its digest, and keeps a record of each printed sheet under the 
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -77,6 +79,99 @@ def sheet(spec: WorkflowSpec, gate: str) -> dict[str, Any]:
             "entries": [{**show(e), "hash": entry_hash(e)} for e in got.entries],
             "stale": [{k: e[k] for k in ("case", "criterion", "proposer")} for e in got.stale],
             "digest": cal._sha([entry_hash(e) for e in got.entries]), "line": FIXED_LINE}
+
+
+def _recorded(state_root: Path | None, workflow: str, gate: str, digest: str) -> dict[str, Any] | None:
+    if state_root is None:
+        return None
+    path = state_root / "evals" / "sheets" / workflow / gate / f"{digest}.json"
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None
+
+
+def _why_not_current(spec: WorkflowSpec, gate: str, digest: str, got: Classified, state_root: Path | None) -> str:
+    """LPC-B12: each pair added, changed, made stale, answered or removed since the sheet of `digest` was printed."""
+    rec = _recorded(state_root, spec.name, gate, digest)
+    if rec is None:
+        return f"no sheet of that digest was printed in this state root ({digest})"
+    then = {(str(e["case"]), str(e["criterion"])): e.get("hash") for e in rec.get("entries") or []}
+    now = {(e["case"], e["criterion"]): entry_hash(e) for e in got.entries}
+    answered = {(e["case"], e["criterion"]) for e in got.answered}
+    stale = {(e["case"], e["criterion"]) for e in got.stale}
+    named: list[str] = []
+    for pair, h in sorted(then.items()):
+        if pair in now:
+            if now[pair] != h:
+                named.append(f"{pair[0]}:{pair[1]} changed")
+        elif pair in answered:
+            named.append(f"{pair[0]}:{pair[1]} answered")
+        elif pair in stale:
+            named.append(f"{pair[0]}:{pair[1]} made stale")
+        else:
+            named.append(f"{pair[0]}:{pair[1]} removed")
+    named += [f"{p[0]}:{p[1]} added" for p in sorted(now) if p not in then]
+    return (f"the sheet is not the one of digest {digest}; since it was printed: " + "; ".join(named)
+            if named else f"the sheet is not the one of digest {digest}")
+
+
+def _names(values: Sequence[str], entries: Sequence[dict[str, Any]], what: str) -> set[tuple[str, str]]:
+    """The pairs of the entries that each value names (`case` or `case:criterion`); a value no entry holds is refused."""
+    out: set[tuple[str, str]] = set()
+    for v in values:
+        case, _, crit = v.partition(":")
+        hit = {(e["case"], e["criterion"]) for e in entries if e["case"] == case and (not crit or e["criterion"] == crit)}
+        if not hit:
+            raise cal.CalibrationError(f"{what} {v!r} matches no entry of the sheet")
+        out |= hit
+    return out
+
+
+def confirm(spec: WorkflowSpec, gate: str, digest: str, cases: Sequence[str], excepts: Sequence[str], reviewer: str,
+            caller: Mapping[str, Any], state_root: Path | None) -> dict[str, Any]:
+    """LPC-B10 to LPC-B14: writes each waiting proposal of the set as the person's label, `confirmed` `bulk`, and
+    nothing at all when the digest is not the current sheet's or a name matches no entry. The split and the
+    reviews are never touched; the state rule is `write_label`'s."""
+    got = classify(spec, gate)
+    now = sheet(spec, gate)
+    if digest != now["digest"]:
+        raise cal.CalibrationError(_why_not_current(spec, gate, digest, got, state_root))
+    entries = got.entries
+    chosen = _names(cases, entries, "--case") if cases else {(e["case"], e["criterion"]) for e in entries}
+    chosen -= _names(excepts, entries, "--except")
+    if not chosen:
+        named = [f"--case {v}" for v in cases] + [f"--except {v}" for v in excepts]
+        raise cal.CalibrationError("no entry is left to confirm"
+                                   + (f" with {' '.join(named)}" if named else ": the sheet holds none"))
+    root = spec.package_root or Path(".")
+    by_case: dict[str, list[dict[str, Any]]] = {}
+    for e in entries:
+        if (e["case"], e["criterion"]) in chosen:
+            by_case.setdefault(e["case"], []).append(e)
+    written: list[str] = []
+    for case_id, es in sorted(by_case.items()):
+        fresh = {(e["case"], e["criterion"]): entry_hash(e) for e in classify(spec, gate).entries}
+        if any(fresh.get((e["case"], e["criterion"])) != entry_hash(e) for e in es):
+            left = [c for c in sorted(by_case) if c not in written]
+            raise cal.CalibrationError(
+                f"case {case_id} changed while confirming; cases written: {', '.join(written) or 'none'}; "
+                f"cases not written: {', '.join(left)}")
+        for e in es:
+            cal.write_label(spec, gate, case_id, e["criterion"], str(e["expected"]), str(e["reason"]), reviewer,
+                            person=True, caller=caller, confirmed="bulk", prepared_by=e["proposer"])
+        written.append(case_id)
+    g, _, _ = cal.gate_spec(spec, gate)
+    declared = [c.id for c in g.criteria if c.id]
+    out = []
+    for c in cal.cases(root, gate):
+        if c.case_id not in by_case:
+            continue
+        held = {x.get("criterion_id") for x in c.labels if x.get("by_person")}
+        out.append({"case": c.case_id, "state": c.state, "written": sorted(e["criterion"] for e in by_case[c.case_id]),
+                    "lacking": [i for i in declared if i not in held]})
+    return {"schema_version": 1, "workflow": spec.name, "gate": gate, "digest": digest, "cases": out}
 
 
 def record_sheet(state_root: Path | None, doc: dict[str, Any]) -> Path | None:
