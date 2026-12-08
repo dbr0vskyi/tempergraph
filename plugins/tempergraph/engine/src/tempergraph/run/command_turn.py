@@ -299,6 +299,7 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
         return None
     waiting: dict[int, dict[str, object]] = {}
     ended: set[int] = set()
+    latest: dict[int, dict[str, object]] = {}
     for line in raw.splitlines():
         try:
             rec = json.loads(line)
@@ -307,17 +308,23 @@ def open_wait(run_log: Path) -> dict[str, object] | None:
         if isinstance(rec, dict) and rec.get("kind") == "run_started":
             waiting.clear()  # a runner that started after the wait began is not the one that waited: its wait is over
             ended.clear()
+            latest.clear()
             continue
         if not isinstance(rec, dict) or rec.get("kind") != "turn_wait":
             continue
         if rec.get("state") == "waiting" and isinstance(rec.get("seq"), int):
             waiting[rec["seq"]] = rec
-        elif isinstance(rec.get("waiting_seq"), int):
+        elif rec.get("state") == "moved" and isinstance(rec.get("waiting_seq"), int):
+            latest[rec["waiting_seq"]] = rec  # a move names its wait and never ends it
+        elif isinstance(rec.get("waiting_seq"), int) and rec.get("state") in ("taken", "spent"):
             ended.add(rec["waiting_seq"])
     for seq in sorted(waiting):
         if seq not in ended:
             w = waiting[seq]
-            return {"prefix": w.get("prefix"), "cwd": w.get("cwd"), "since": w.get("ts")}
+            out: dict[str, object] = {"prefix": w.get("prefix"), "cwd": w.get("cwd"), "since": w.get("ts")}
+            place = latest.get(seq, w)
+            out.update({k: place[k] for k in ("place", "ahead", "holder", "holder_prefix") if k in place})
+            return out
     return None
 
 
