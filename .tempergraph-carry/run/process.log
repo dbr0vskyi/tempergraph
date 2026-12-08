@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/q5",
+  "message": "temperspec/q5 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--q5",
+    "resume": "tempergraph resume temperspec q5 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g5",
+        "text": "G5: May `ts-code-ruleread` and `ts-exp-opened` stop retrying their step (lowered to a warning or made to pass on a note) although the accepted record `a-step-check-confirms-that-each-rule-file-its-prompt-names-was-opened.adr.md` and SRC-B1 say a step that skipped a rule file fails its gate? a) keep both criteria as the record says and handle their form-only fires by tolerant parsing o\u2026 b) \u2026 c) lower both and write a new record that stands beside the old one, each with a pointer line to the other",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u1",
+        "text": "U1: Does this run build all five criteria, or one slice (`q5a`: criteria 1 and 2; `q5b`: criteria 3 and 4, criterion 5 for both)? a) all five criteria in this run, as the task's acceptance criteria state them b) `q5a` only (criteria 1, 2 and 5) c) `q5b` only (criteria 3, 4 and 5)",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-09T23:32:25+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/q5 --detail --unit ask_owner",
+    "tempergraph attention"
+  ]
+}
+temperspec/q5: temperspec/q5 is waiting for a person
+  tempergraph resume temperspec q5 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/q5 --detail --unit ask_owner
+        tempergraph attention
