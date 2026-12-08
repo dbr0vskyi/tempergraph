@@ -18,7 +18,6 @@ from .test_calibration import IDS, make_case, spec_at
 
 AGENT = {"kind": "agent", "decided_by": "agent", "host_session": "s1", "trace_id": "t1", "call_id": "k1",
          "agent": "claude"}
-AGENT2 = {**AGENT, "agent": "other"}
 
 
 def case_doc(spec: Any, case_id: str) -> dict[str, Any]:
@@ -57,35 +56,47 @@ def test_person_label_writes_a_label_and_no_proposal(tmp_path: Path) -> None:  #
     assert "proposals" not in doc
 
 
-def test_a_later_proposal_replaces_an_earlier_one(tmp_path: Path) -> None:  # LPC-AC2
-    spec = spec_at(tmp_path)
-    make_case(spec, "a", True, label=False)
-    propose(spec, "a", "c1", "UNMET", "first")
-    propose(spec, "a", "c1", "MET", "second", caller=AGENT2)
+def test_a_later_proposal_replaces_an_earlier_one(tmp_path: Path, repo: Path) -> None:  # AC 1, LPC-AC2
+    spec = pkg_spec(tmp_path, "a")
+    code, text, ex = label_cli(spec, repo, "a", "c1", "UNMET", "first")
+    assert code == 0 and "proposed label" in text
+    code, _, _ = label_cli(spec, repo, "a", "c1", "MET", "second", "--caller-app", "other")
+    assert code == 0 and ex.calls == []
     [p] = case_doc(spec, "a")["proposals"]
-    assert (p["expected"], p["reason"], p["proposer"]["agent"]) == ("MET", "second", "other")
-    propose(spec, "a", "c2")
-    assert sorted(x["criterion_id"] for x in case_doc(spec, "a")["proposals"]) == ["c1", "c2"]
+    assert (p["expected"], p["reason"], p["proposer"]["caller_app"]) == ("MET", "second", "other")
+    [e] = json.loads(sheet_cli(spec, repo, "--json")[1])["entries"]  # the sheet shows the later one only
+    assert (e["case"], e["criterion"], e["expected"], e["reason"]) == ("a", "c1", "MET", "second")
+    assert label_cli(spec, repo, "a", "c2")[0] == 0
+    entries = json.loads(sheet_cli(spec, repo, "--json")[1])["entries"]
+    assert sorted(x["criterion"] for x in entries) == ["c1", "c2"]
 
 
-def test_proposals_count_nowhere(tmp_path: Path) -> None:  # LPC-AC3
-    spec = spec_at(tmp_path)
-    ex = standin("claude")
-    for cid in ("a", "b"):
-        make_case(spec, cid, True, label=False)
+def test_proposals_count_nowhere(tmp_path: Path, repo: Path) -> None:  # AC 1, LPC-AC3
+    spec = pkg_spec(tmp_path, "ab")
+    executor = standin("claude")
+    for cid in "ab":
         for crit_id in IDS:
-            propose(spec, cid, crit_id)
-    ok, skipped = cal.usable(spec, "review")
-    assert ok == [] and {s["case"]: s["why"] for s in skipped} == {"a": "candidate", "b": "candidate"}
-    assert all(case_doc(spec, c)["state"] == "candidate" for c in ("a", "b"))
-    st = cal.state(spec, "review")
-    assert st.state == "unscored" and st.score is None
-    # a reviewed case whose proposal differs from the person's label is read with the person's label
+            assert label_cli(spec, repo, cid, crit_id, executor=executor)[0] == 0
+
+    def gate_row() -> dict[str, Any]:
+        code, text, _ = run_cli(spec, repo, ["evals", "bar", "demo", "--json"], executor=executor)
+        assert code == 0
+        return {g["gate"]: g for g in json.loads(text)["workflows"][0]["gates"]}["review"]
+
+    row = gate_row()
+    assert row["state"] == "unscored" and not (row["figures"] or {}).get("known_bad")
+    assert all(case_doc(spec, c)["state"] == "candidate" for c in "ab")
+    # a reviewed case whose proposal differs from the person's label is scored with the person's label
     make_case(spec, "r", True)
-    propose(spec, "r", "c1", "MET", "disagrees")
-    ok, _ = cal.usable(spec, "review")
-    assert [u.case.case_id for u in ok] == ["r"] and ok[0].labels["c1"] == "UNMET"
-    assert ex.calls == []
+    assert label_cli(spec, repo, "r", "c1", "MET", "disagrees", executor=executor)[0] == 0
+    assert executor.calls == []
+    from .test_calibration import judge_ex
+
+    code, text, _ = run_cli(spec, repo, ["evals", "score", "demo", "review", "--repeat", "1", "--variants", "none",
+                                         "--json"], executor=judge_ex())
+    assert code == 0, text
+    figs = json.loads(text)["figures"]
+    assert figs["labels_read"] == 3 and figs["known_bad"] == 3 and figs["labels_bulk_confirmed"] == 0
 
 
 # -- the review sheet (phase 2) ---------------------------------------------------------------------------------
@@ -116,26 +127,24 @@ def sheet_cli(spec: Any, repo: Path, *extra: str) -> tuple[int, str, Any]:
     return code, out.getvalue(), ex
 
 
-def test_classification_of_waiting_answered_and_stale(tmp_path: Path) -> None:  # LPC-AC4
-    from tempergraph.improve import label_proposals as lp
-
-    spec = sheet_spec(tmp_path / "pkg")
-    for cid in "abcd":
-        make_case(spec, cid, True, label=False)
-    cal.write_label(spec, "review", "a", "c1", "UNMET", "Seen.", "dana", person=True)
-    cal.write_label(spec, "review", "d", "c3", "UNMET", "Seen.", "dana", person=True)
-    propose(spec, "a", "c1")  # answered by a person's label that is not stale
-    propose(spec, "b", "c1")  # waiting
-    propose(spec, "b", "c2")  # made stale by a reworded criterion
-    propose(spec, "c", "c1")  # made stale by a changed fixture file
+def test_classification_of_waiting_answered_and_stale(tmp_path: Path, repo: Path) -> None:  # AC 2, LPC-AC4
+    spec = pkg_spec(tmp_path, "abcd")
+    for cid, crit_id in (("a", "c1"), ("d", "c3")):  # a person's labels, written singly
+        assert label_cli(spec, repo, cid, crit_id, "UNMET", "Seen.", "--reviewer", "dana", signals=PERSON)[0] == 0
+    label_cli(spec, repo, "a", "c1")  # answered by a person's label that is not stale
+    label_cli(spec, repo, "b", "c1")  # waiting
+    label_cli(spec, repo, "b", "c2")  # made stale by a reworded criterion
+    label_cli(spec, repo, "c", "c1")  # made stale by a changed fixture file
     (cal.calibration_dir(spec.package_root, "review") / "c" / "fixture" / "request.md").write_text("changed")
     spec2 = sheet_spec(tmp_path / "pkg", reword=("c2", "c3"))
-    propose(spec2, "d", "c3")  # its only person's label is stale, so it waits
-    got = lp.classify(spec2, "review")
+    assert label_cli(spec2, repo, "d", "c3")[0] == 0  # its only person's label is stale, so it waits
+    code, text, _ = sheet_cli(spec2, repo, "--json")
+    assert code == 0
+    doc = json.loads(text)
     pair = lambda x: (x["case"], x["criterion"])  # noqa: E731
-    assert sorted(pair(x) for x in got.entries) == [("b", "c1"), ("d", "c3")]
-    assert sorted(pair(x) for x in got.stale) == [("b", "c2"), ("c", "c1")]
-    assert [pair(x) for x in got.answered] == [("a", "c1")]
+    assert sorted(pair(x) for x in doc["entries"]) == [("b", "c1"), ("d", "c3")]
+    assert sorted(pair(x) for x in doc["stale"]) == [("b", "c2"), ("c", "c1")]
+    assert ("a", "c1") not in [pair(x) for x in doc["entries"] + doc["stale"]]  # answered: on no list
 
 
 def test_sheet_orders_judged_first_and_digest_follows_entries(tmp_path: Path, repo: Path) -> None:  # AC 2, LPC-AC5
@@ -220,6 +229,13 @@ def run_cli(spec: Any, repo: Path, argv: list[str], signals: Any = PERSON, execu
     code = main(argv, catalog=Catalog(specs={"demo": spec}), registry=reg, cwd=repo, out=out, err=err,
                 signals=signals)
     return code, out.getvalue() + err.getvalue(), ex
+
+
+def label_cli(spec: Any, repo: Path, case: str, criterion: str, expected: str = "UNMET", reason: str = "Looks planted.",
+              *extra: str, signals: Any = AGENT_SIGNALS, executor: Any = None) -> tuple[int, str, Any]:
+    """`evals label` of a case of the `review` gate; by default run by an agent, so it proposes."""
+    return run_cli(spec, repo, ["evals", "label", f"demo/review/{case}", "--criterion", criterion, "--expected",
+                                expected, "--reason", reason, *extra], signals, executor)
 
 
 def sheet_digest(spec: Any, repo: Path) -> str:
