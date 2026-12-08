@@ -87,6 +87,22 @@ tempergraph evals score <workflow> <gate> --cap 2     # spends, capped
 tempergraph evals bar <workflow>                      # each gate: accepted or not, and why
 ```
 
+`evals label` run by you is your single command: it writes your gold label. Run by an agent it writes a
+*proposed label*, kept apart from the case's labels, that counts nowhere (the case stays a candidate). An agent
+prepares proposals only when you ask, and never confirms them. To confirm many at once:
+
+```sh
+tempergraph evals sheet <workflow> <gate>                 # no model call; lists each waiting proposal, one digest
+tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]]… [--except C:ID]…   # you, not an agent
+```
+
+`evals confirm` writes each proposal of the set as your label, marked as bulk-confirmed, and a case becomes
+`reviewed` once your label holds for every criterion the gate declares. It covers only what the sheet showed:
+a digest that is no longer the sheet's (a proposal added, changed, made stale or answered since) is refused with
+exit 2 and the refusal names each such pair; so is an agent caller, a name that matches no entry and an empty
+set. `evals score` and `evals bar` show `labels_read` (your labels of the cases a score reads) and
+`labels_bulk_confirmed` (those you confirmed in bulk), so you can see how much of a score rests on single reviews.
+
 A workflow should move to `stable` mode only once its judges clear the bar. That move is always the owner's decision.
 
 ## 3. Review proposals
@@ -165,7 +181,9 @@ tempergraph evals draft <thread> <gate> --attempt <n>                  # rebuild
 # rewrite the draft's fixture in your own words; no line of the thread's text may stay in any form
 tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>   # a candidate holdout case
 tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key> # the reference a judged blocker depends on
-tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'   # a person
+tempergraph evals label <workflow>/<gate>/<case> --criterion <id> --expected <status> --reason '…'   # a person's label; an agent's call is only a proposal
+tempergraph evals sheet <workflow> <gate>                                           # the proposals that wait, one digest
+tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]] [--except C:ID]   # a person only
 ```
 
 `evals add` refuses a fixture that still holds a line of the thread's text, also in another presentation

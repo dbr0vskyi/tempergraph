@@ -1,7 +1,7 @@
 ---
 task: j1b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/label-proposals-and-bulk-confirmation.spec.md, plugins/tempergraph/docs/specs/judge-calibration.spec.md, plugins/tempergraph/docs/specs/engine-cli.spec.md, plugins/tempergraph/docs/specs/plugin-shell.spec.md, plugins/tempergraph/docs/specs/caller-provenance.spec.md]
 ---
 
@@ -98,8 +98,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 4.1 | docs | R7 | `plugins/tempergraph/skills/evals/SKILL.md` | | Rewrite the description ("never writes a gold label itself"), the rule "A person writes gold labels" (line 22), and the sentence "Never write the label yourself" (line 52): the skill prepares proposed labels with `evals label` only when a person asks, says they are proposals, never runs `evals confirm`, and never writes a gold label; the person runs `evals sheet` and `evals confirm`; add the sheet and confirm to step 3 |
-| 4.2 | docs | R7, R6 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In section 2 and the label line of section 6, show a proposed label by an agent, `evals sheet <workflow> <gate>`, `evals confirm … --digest … [--case] [--except]`, what a refusal names, and the two counts `labels_read` and `labels_bulk_confirmed` of `evals score` and `evals bar`; keep `evals label` as the person's single command |
+| 4.1 | docs | R7 | `plugins/tempergraph/skills/evals/SKILL.md` | | Rewrite the description ("never writes a gold label itself"), the rule "A person writes gold labels" (line 22), and the sentence "Never write the label yourself" (line 52): the skill prepares proposed labels with `evals label` only when a person asks, says they are proposals, never runs `evals confirm`, and never writes a gold label; the person runs `evals sheet` and `evals confirm`; add the sheet and confirm to step 3 | ✓ 2026-12-08 |
+| 4.2 | docs | R7, R6 | `plugins/tempergraph/docs/guides/improving-workflows.guide.md` | | In section 2 and the label line of section 6, show a proposed label by an agent, `evals sheet <workflow> <gate>`, `evals confirm … --digest … [--case] [--except]`, what a refusal names, and the two counts `labels_read` and `labels_bulk_confirmed` of `evals score` and `evals bar`; keep `evals label` as the person's single command | ✓ 2026-12-08 |
 
 ## 3. Verification
 
