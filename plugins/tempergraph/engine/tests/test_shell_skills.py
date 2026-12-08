@@ -104,6 +104,23 @@ def test_install_skill_runs_only_its_fixed_commands() -> None:
             assert set(re.findall(r"--[a-z-]+", c)) <= known, c
 
 
+def test_evals_skill_proposes_only_on_request_and_never_confirms() -> None:
+    """SHL-AC7 (SHL-B18, SHL-B19): the evals skill records a label only as a proposal and only when a person asks,
+    never runs `evals confirm`, and names `evals sheet` and `evals confirm` as the person's commands."""
+    skill = PLUGIN / "skills" / "evals" / "SKILL.md"
+    text = " ".join(" ".join(f.read_text(encoding="utf-8") for f in _files(skill)).split())
+    assert re.search(r"only when a person asks", text)
+    assert re.search(r"proposed label|proposal", text)
+    assert "Never run `tempergraph evals confirm`" in text
+    assert re.search(r"never writes a gold label", text)
+    assert "`tempergraph evals sheet" in text
+    sentences = re.split(r"(?<=[.;:])\s+(?=[A-Z])", text)
+    mentions = [s for s in sentences if "evals confirm" in s]
+    assert mentions
+    for s in mentions:
+        assert re.search(r"[Nn]ever|person|themselves", s), f"the skill may run `evals confirm`: {s}"
+
+
 def test_operator_marks_its_answers_and_waits_once() -> None:
     """SHL-AC8 (SHL-B17): every `run` and `resume` the operator skill names carries `--as-agent`, and it waits on
     several threads with `wait --any`; the troubleshooter reads `events`, `logs` and `attention`."""
