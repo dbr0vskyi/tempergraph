@@ -1,7 +1,7 @@
 ---
 task: rn2
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/version-releases.spec.md, plugins/tempergraph/docs/specs/site-build.spec.md, plugins/tempergraph/docs/specs/release-content.spec.md, plugins/tempergraph/docs/specs/version-metadata.spec.md]
 ---
 

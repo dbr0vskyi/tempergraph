@@ -104,7 +104,7 @@ def assert_refused(repo: Path, host: Host, before: dict) -> None:  # noqa: F811
 def test_a_body_that_is_not_a_marked_body_is_refused_without_the_option(
         repo: Path, remote: Path, host: Host) -> None:  # noqa: F811
     # VRL-AC21, AC 2
-    head = one_release(repo, host)
+    one_release(repo, host)
     # a hand-written body
     host.seed("a--v1.0.0")
     assert_refused(repo, host, host.releases())
