@@ -24,18 +24,18 @@ from tests.test_repository_tags import commit, plugin, tag_on_remote
 REWRITE = REPO_ROOT / ".github" / "rewrite-release.py"
 
 
-def run_rewrite(root: Path, host: Host, *args: str, **env: str) -> tuple[int, str]:
+def run_rewrite(root: Path, host: Host, *args: str, **env: str) -> tuple[int, str]:  # noqa: F811
     got = subprocess.run([sys.executable, str(REWRITE), *args], cwd=root, capture_output=True, text=True, check=False,
                          timeout=60, env=host.env(**env))
     return got.returncode, got.stdout + got.stderr
 
 
-def edits(host: Host) -> list[str]:
+def edits(host: Host) -> list[str]:  # noqa: F811
     return [call for call in host.calls() if call.startswith("release edit")]
 
 
 def test_the_rewrite_changes_only_the_body_of_the_named_release_to_the_body_the_tag_job_makes(
-        repo: Path, remote: Path, host: Host) -> None:
+        repo: Path, remote: Path, host: Host) -> None:  # noqa: F811
     # VRL-AC17, AC 5
     plugin(repo, "a", "1.0.0", entries=[entry("e1", "added")], release=notes_release())
     plugin(repo, "b", "1.0.0", entries=[entry("f1", "added")], release=notes_release())
@@ -68,14 +68,14 @@ def test_the_rewrite_changes_only_the_body_of_the_named_release_to_the_body_the_
             assert word not in call
 
 
-def rewrite_ok(repo: Path, host: Host, tag: str) -> tuple[int, str]:
+def rewrite_ok(repo: Path, host: Host, tag: str) -> tuple[int, str]:  # noqa: F811
     code, out = run_rewrite(repo, host, tag)
     assert code == 0, out
     return code, out
 
 
 def test_no_name_and_a_tag_with_no_release_change_nothing_and_name_what_was_given(
-        repo: Path, remote: Path, host: Host) -> None:
+        repo: Path, remote: Path, host: Host) -> None:  # noqa: F811
     # VRL-AC18, AC 5
     plugin(repo, "a", "1.0.0", entries=[entry("e1", "added")], release=notes_release())
     head = commit(repo)
@@ -92,7 +92,8 @@ def test_no_name_and_a_tag_with_no_release_change_nothing_and_name_what_was_give
     assert code != 0 and "a--v0.9.0" in out and edits(host) == [] and host.releases() == before, out
 
 
-def test_no_workflow_runs_the_rewrite_or_edits_or_deletes_a_release(repo: Path, remote: Path, host: Host) -> None:
+def test_no_workflow_runs_the_rewrite_or_edits_or_deletes_a_release(
+        repo: Path, remote: Path, host: Host) -> None:  # noqa: F811
     # VRL-AC19, VRL-AC9, AC 5
     for path in sorted((REPO_ROOT / ".github" / "workflows").iterdir()):
         text = path.read_text(encoding="utf-8")
