@@ -14,7 +14,8 @@ Writes a static site from `site/` into `--out` (default `_site` at the repositor
   (`plugins/tempergraph/engine/src/tempergraph/data/changelog/*.json`, whose `release` gives the post's title, intro,
   summary and highlights; a written file `site/blog/releases/<version>.json` and the record's title and intro only for
   a version whose notes hold none) and dated in `site/blog/releases.json` (a version with notes and no date is left
-  out, with no problem),
+  out, with no problem; a written file of any wrong shape is a problem that names the version and the fault, and
+  the post shows only its well-formed parts),
   one post per article in `site/_posts/`, the index `blog/index.html` and the full-text feed `blog/rss.xml`, all
   laid out by `site/_layouts/`; `<!-- blog: latest -->` on a page lists the newest posts; every post names its
   author from `site/blog/authors.json` (release posts the automated release-notes author) and
@@ -150,28 +151,99 @@ def note_links(ids: list[str]) -> str:
     return ", ".join(f'<a href="#{html.escape(i)}">{html.escape(i)}</a>' for i in ids)
 
 
+EMPTY_WRITTEN: dict = {"summary": "", "terms": None, "highlights": [], "groups": [], "upgrade": []}
+
+
+def written_content(version: str, entries: list[dict], path: Path) -> tuple[list[str], dict]:
+    """Read the written file `path` of a release: (problems, the well-formed parts of its content). A fault of any
+    shape is a problem naming the version and the fault, never an exception (SBD-B9, SBD-B13)."""
+    tag = f"blog: engine {version}"
+    try:
+        w = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as error:
+        return [f"{tag}: written content is not valid JSON ({error})"], EMPTY_WRITTEN
+    if not isinstance(w, dict):
+        return [f"{tag}: written content is not a JSON object"], EMPTY_WRITTEN
+    out = written_problems(version, entries, w)
+    summary = w.get("summary")
+    highlights = w.get("highlights")
+    groups = []
+    for g in w["groups"] if isinstance(w.get("groups"), list) else []:
+        if isinstance(g, dict) and isinstance(g.get("title"), str) and isinstance(g.get("lines"), list):
+            lines = [ln for ln in g["lines"] if isinstance(ln, dict) and isinstance(ln.get("id"), str)
+                     and isinstance(ln.get("text"), str)]
+            groups.append({"title": g["title"], "lines": lines})
+    upgrade = [u for u in w["upgrade"] if isinstance(u, dict) and isinstance(u.get("text"), str)
+               and isinstance(u.get("ids"), list) and all(isinstance(i, str) for i in u["ids"])] \
+        if isinstance(w.get("upgrade"), list) else []
+    return out, {"summary": summary if isinstance(summary, str) else "",
+                 "terms": w.get("terms") if isinstance(w.get("terms"), str) else None,
+                 "highlights": [h for h in highlights if isinstance(h, str)] if isinstance(highlights, list) else [],
+                 "groups": groups, "upgrade": upgrade}
+
+
 def written_problems(version: str, entries: list[dict], w: dict) -> list[str]:
-    """What is wrong with the written content `w` of a release against its change notes."""
+    """What is wrong with the written content `w` (a JSON object) of a release against its change notes."""
     out, known = [], {e["id"] for e in entries}
     tag = f"blog: engine {version}"
-    if not str(w.get("summary", "")).strip():
+    if not isinstance(w.get("summary"), str) or not w["summary"].strip():
         out.append(f"{tag}: written content has no summary")
-    if len(w.get("highlights") or []) < MIN_HIGHLIGHTS:
+    highlights = w.get("highlights")
+    if not isinstance(highlights, list):
+        out.append(f"{tag}: written `highlights` is not a list")
+    elif len(highlights) < MIN_HIGHLIGHTS or not all(isinstance(h, str) and h.strip() for h in highlights):
         out.append(f"{tag}: written content has fewer than {MIN_HIGHLIGHTS} highlights")
-    lines = [(g.get("title", ""), ln) for g in w.get("groups", []) for ln in g.get("lines", [])]
+    groups = w.get("groups", [])
+    lines: list[tuple[str, dict]] = []
+    if not isinstance(groups, list):
+        out.append(f"{tag}: written `groups` is not a list")
+        groups = []
+    for g in groups:
+        if not isinstance(g, dict):
+            out.append(f"{tag}: a group of written content is not an object")
+            continue
+        title = g.get("title")
+        if not isinstance(title, str):
+            out.append(f"{tag}: a group of written content has no `title`")
+        if not isinstance(g.get("lines"), list):
+            out.append(f"{tag}: group {title!r} of written content has no list of `lines`")
+            continue
+        for ln in g["lines"]:
+            if not isinstance(ln, dict):
+                out.append(f"{tag}: a line in group {title!r} is not an object")
+                continue
+            if not isinstance(ln.get("id"), str):
+                out.append(f"{tag}: a line in group {title!r} has no `id`")
+            if not isinstance(ln.get("text"), str):
+                out.append(f"{tag}: a line of {ln.get('id')} in group {title!r} has no `text`")
+            lines.append((str(title), ln))
     for title, ln in lines:
-        if len(ln.get("text", "")) > MAX_LINE:
+        if len(ln.get("text") or "") > MAX_LINE:
             out.append(f"{tag}: line of {ln.get('id')} in {title!r} is over {MAX_LINE} characters")
-        if ln.get("id") not in known:
+        if isinstance(ln.get("id"), str) and ln["id"] not in known:
             out.append(f"{tag}: line names unknown note id {ln.get('id')!r}")
     seen = [ln.get("id") for _, ln in lines]
     for i in sorted(known):
         if seen.count(i) != 1:
             out.append(f"{tag}: note {i} appears in {seen.count(i)} group lines, not exactly one")
     named = set()
-    for item in w.get("upgrade", []):
-        for i in item.get("ids", []):
-            named.add(i)
+    upgrade = w.get("upgrade", [])
+    if not isinstance(upgrade, list):
+        out.append(f"{tag}: written `upgrade` is not a list")
+        upgrade = []
+    for item in upgrade:
+        if not isinstance(item, dict):
+            out.append(f"{tag}: an upgrade item is not an object")
+            continue
+        ids = item.get("ids")
+        if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
+            out.append(f"{tag}: an upgrade item has no list of `ids`")
+            ids = []
+        if not isinstance(item.get("text"), str) or not item["text"].strip():
+            out.append(f"{tag}: an upgrade item has no `text` (ids: {', '.join(ids)})")
+        else:
+            named.update(ids)
+        for i in ids:
             if i not in known:
                 out.append(f"{tag}: upgrade item names unknown note id {i!r}")
     for e in entries:
@@ -326,8 +398,8 @@ def release_posts(problems: list[str]) -> list[Post]:
             counts = [f"{sum(e['kind'] == k for e in entries)} {h.lower()}" for k, h in KINDS.items()
                       if any(e["kind"] == k for e in entries)]
         elif written.exists():
-            w = json.loads(written.read_text(encoding="utf-8"))
-            problems += written_problems(version, entries, w)
+            found, w = written_content(version, entries, written)
+            problems += found
             body = post_body(entries, w, on_pypi, pypi)
             counts = [f"{sum(e['kind'] == k for e in entries)} {h.lower()}" for k, h in KINDS.items()
                       if any(e["kind"] == k for e in entries)]

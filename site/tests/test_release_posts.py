@@ -281,3 +281,96 @@ def test_a_date_that_is_not_a_text_counts_as_no_date(scratch, date) -> None:
     scratch("0.12.0", [entry("E1")], content(), {"date": date})
     posts, problems = scratch.run()
     assert posts == [] and problems == []
+
+
+# Every fault of release content is a problem, never a traceback ----------------------------------------------------
+
+GOOD_LINES = [{"id": "E1", "text": "L."}]
+GOOD_GROUPS = [{"title": "T", "lines": GOOD_LINES}]
+
+
+def written_file(**extra) -> dict:
+    base = {"summary": "S.", "highlights": ["H."], "groups": GOOD_GROUPS}
+    base.update(extra)
+    return base
+
+
+@pytest.mark.parametrize(("release", "entries", "fragment"), [
+    (5, [entry("E1")], "release"),
+    (content(summary=""), [entry("E1")], "summary"),
+    (content(highlights=[]), [entry("E1")], "highlight"),
+    (content(highlights=["ok", 3]), [entry("E1")], "highlight"),
+    (content(terms=5), [entry("E1")], "terms"),
+    (content(title=5), [entry("E1")], "title"),
+    (content(intro=5), [entry("E1")], "intro"),
+    (content(upgrade="x"), [entry("E1")], "upgrade"),
+    (content(upgrade=["x"]), [entry("E1")], "release.upgrade"),
+    (content(upgrade=[{"text": "Do.", "ids": "E1"}]), [entry("E1")], "ids"),
+    (content(upgrade=[{"text": "Do.", "ids": [3]}]), [entry("E1")], "ids"),
+    (content(upgrade=[{"text": "Do."}]), [entry("E1")], "ids"),
+    (content(upgrade=[{"ids": ["E1"]}]), [entry("E1")], "text"),
+    (content(upgrade=[{"ids": ["E9"], "text": "Do."}]), [entry("E1")], "E9"),
+    (content(), [entry("E1", line="")], "E1"),
+    (content(), [entry("E1", line="x" * 201)], "E1"),
+    (content(), [entry("E1", breaking=True)], "E1"),
+    (content(), [entry("E1", migrate={"action": "edit", "reason": "r"})], "E1"),
+    (content(upgrade=[{"ids": ["E1"], "text": ""}]), [entry("E1", breaking=True)], "E1"),
+])
+def test_each_fault_of_release_content_in_the_notes_is_a_problem_and_not_a_crash(scratch, release, entries,
+                                                                                 fragment) -> None:
+    # SBD-AC12, SBD-AC9, AC 3
+    scratch("0.12.0", entries, release, {"date": "2026-01-02"})
+    posts, problems = scratch.run()
+    assert any("0.12.0" in p and fragment in p for p in problems), problems
+    assert len(posts) == 1
+
+
+@pytest.mark.parametrize(("text", "fragment"), [
+    ("{not json", "JSON"),
+    ("[1]", "object"),
+    (json.dumps(written_file(groups="x")), "groups"),
+    (json.dumps(written_file(groups=["x"])), "group"),
+    (json.dumps(written_file(groups=[{"lines": GOOD_LINES}])), "title"),
+    (json.dumps(written_file(groups=[{"title": "T"}])), "lines"),
+    (json.dumps(written_file(groups=[{"title": "T", "lines": ["x"]}])), "line"),
+    (json.dumps(written_file(groups=[{"title": "T", "lines": [{"text": "L."}]}])), "id"),
+    (json.dumps(written_file(groups=[{"title": "T", "lines": [{"id": "E1"}]}])), "text"),
+    (json.dumps(written_file(upgrade="x")), "upgrade"),
+    (json.dumps(written_file(upgrade=["x"])), "upgrade"),
+    (json.dumps(written_file(upgrade=[{"ids": "E1", "text": "Do."}])), "ids"),
+    (json.dumps(written_file(upgrade=[{"ids": ["E1"]}])), "text"),
+    (json.dumps(written_file(summary="")), "summary"),
+    (json.dumps({k: v for k, v in written_file().items() if k != "summary"}), "summary"),
+    (json.dumps(written_file(highlights="x")), "highlights"),
+])
+def test_each_fault_in_a_written_file_is_a_problem_and_not_a_crash(scratch, text, fragment) -> None:
+    # SBD-AC12, SBD-AC9, AC 3
+    scratch("0.12.0", [entry("E1", line="", group="")], None, {"date": "2026-01-02"})
+    (build.WRITTEN / "0.12.0.json").write_text(text, encoding="utf-8")
+    posts, problems = scratch.run()
+    assert any("0.12.0" in p and fragment in p for p in problems), problems
+    assert len(posts) == 1
+
+
+def test_a_consistent_written_file_gives_no_problem(scratch) -> None:
+    # SBD-AC12, SBD-AC9, AC 3
+    scratch("0.12.0", [entry("E1", line="", group="")], None, {"date": "2026-01-02"},
+            written_file(upgrade=[{"ids": ["E1"], "text": "Do."}]))
+    posts, problems = scratch.run()
+    assert problems == [] and len(posts) == 1
+
+
+def test_the_build_exits_1_and_prints_each_problem_with_no_traceback(scratch, tmp_path: Path, monkeypatch,
+                                                                     capsys) -> None:
+    # SBD-AC12, SBD-B7, AC 3
+    scratch("0.12.0", [entry("E1")], content(upgrade=[{"ids": ["E1"]}]), {"date": "2026-01-02"})
+    scratch("0.12.1", [entry("E1", line="", group="")], None, {"date": "2026-01-03"})
+    (build.WRITTEN / "0.12.1.json").write_text("[1]", encoding="utf-8")
+    out = tmp_path / "site-out"
+    monkeypatch.setattr("sys.argv", ["build.py", "--out", str(out)])
+    monkeypatch.setattr(build, "build", lambda out, url: build.blog(out, url)[1])
+    assert build.main() == 1
+    err = capsys.readouterr().err
+    assert "Traceback" not in err
+    assert any(line.startswith("site: ") and "0.12.0" in line and "text" in line for line in err.splitlines())
+    assert any(line.startswith("site: ") and "0.12.1" in line and "object" in line for line in err.splitlines())
