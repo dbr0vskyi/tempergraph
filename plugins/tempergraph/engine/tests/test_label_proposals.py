@@ -437,6 +437,100 @@ def test_a_caller_that_is_no_person_and_names_that_match_nothing_are_refused(
     assert code == 2 and tree_hash(empty.package_root) == before
 
 
+CHILD = """
+import sys
+from pathlib import Path
+from tempergraph.catalog import Catalog
+from tempergraph.cli.main import main
+from tempergraph.executors.registry import Registry
+from tempergraph.executors.standins import standin
+from tests.test_label_proposals import sheet_spec
+
+mode, pkg, repo, digest, *extra = sys.argv[1:]
+spec = sheet_spec(Path(pkg))
+reg = Registry()
+reg.register(standin("claude"))
+signals = ({}, True) if mode == "direct" else None
+sys.exit(main(["evals", "confirm", "demo", "review", "--digest", digest, *extra],
+              catalog=Catalog(specs={"demo": spec}), registry=reg, cwd=Path(repo), signals=signals))
+"""
+
+
+def child_confirm(mode: str, spec: Any, repo: Path, digest: str, home: Path, *extra: str) -> Any:
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "TEMPERGRAPH"))}
+    env["TEMPERGRAPH_HOME"] = str(home)
+    if mode != "direct":
+        env.update(CLAUDE_CODE_CHILD_SESSION="1", CLAUDE_CODE_SESSION_ID="sess-1")
+    engine = Path(__file__).resolve().parents[1]
+    return subprocess.run([sys.executable, "-c", CHILD, mode, str(spec.package_root), str(repo), digest, *extra],
+                          cwd=engine, env=env, capture_output=True, text=True, check=False)
+
+
+def write_journal(home: Path, *turns: dict[str, Any]) -> None:
+    p = home / "supervision" / "claude-code" / "sess-1.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("".join(json.dumps({"kind": "person_turn", **t}) + "\n" for t in turns))
+
+
+def test_a_relayed_confirmation_needs_the_level_and_records_it(
+        tmp_path: Path, repo: Path) -> None:  # LPC-AC12, LPC-B13, AC 2, AC 3
+    at = "2026-11-20T10:05:00+00:00"
+    runs = {
+        "direct": ((), "direct"),
+        "turn_named": (({"at": at, "names": ["confirm", "evals"]},), "turn_named"),
+    }
+    for mode, (turns, level) in runs.items():
+        spec = pkg_spec(tmp_path / mode, "ab")
+        propose_all(spec, "ab")
+        home = tmp_path / f"home-{mode}"
+        write_journal(home, *turns)
+        done = child_confirm(mode, spec, repo, sheet_digest(spec, repo), home, *(("--relayed",) if mode != "direct" else ()))
+        assert done.returncode == 0, done.stderr + done.stdout
+        for cid in "ab":
+            labels = case_doc(spec, cid)["labels"]
+            assert len(labels) == 3
+            for lab in labels:
+                assert lab["caller"]["relay"] == level and lab["caller"]["decided_by"] == "person"
+                for dropped in ("host_session", "trace_id", "call_id", "person_turn_at"):
+                    assert dropped not in lab["caller"]
+    # turn_only: a turn that names nothing, or `confirm` alone; and claimed: no journal
+    for name, turns in (("none", ({"at": at, "names": []},)), ("alone", ({"at": at, "names": ["confirm"]},)),
+                        ("claimed", None)):
+        spec = pkg_spec(tmp_path / f"only-{name}", "ab")
+        propose_all(spec, "ab")
+        home = tmp_path / f"home-{name}"
+        if turns is not None:
+            write_journal(home, *turns)
+        d = sheet_digest(spec, repo)
+        before = tree_hash(spec.package_root)
+        for digest in (d, "0" * 16):
+            done = child_confirm("turn_only", spec, repo, digest, home, "--relayed")
+            text = done.stderr + done.stdout
+            assert done.returncode == 2 and tree_hash(spec.package_root) == before, text
+            assert "no label was written" in text and "evals confirm" in text, text
+
+
+def test_a_persons_confirmation_stores_its_level_and_an_agent_without_relay_is_refused(
+        tmp_path: Path, repo: Path) -> None:  # LPC-AC8, LPC-AC11
+    spec = pkg_spec(tmp_path, "ab")
+    propose_all(spec, "ab")
+    d = sheet_digest(spec, repo)
+    before = tree_hash(spec.package_root)
+    code, text, _ = confirm_cli(spec, repo, d, signals=AGENT_SIGNALS)
+    assert code == 2 and "only a person confirms proposed labels; nothing was written" in text
+    assert tree_hash(spec.package_root) == before
+    assert confirm_cli(spec, repo, d)[0] == 0
+    for cid in "ab":
+        for lab in case_doc(spec, cid)["labels"]:
+            assert lab["caller"]["decided_by"] == "person" and lab["caller"]["relay"] == "direct"
+            for dropped in ("host_session", "trace_id", "call_id", "person_turn_at"):
+                assert dropped not in lab["caller"]
+
+
 def test_score_and_bar_show_the_label_counts(tmp_path: Path, repo: Path) -> None:  # AC 5, JCL-AC15
     from .test_calibration import judge_ex
 

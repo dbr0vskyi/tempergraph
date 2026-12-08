@@ -369,13 +369,23 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
 
         spec = _spec(env, a.workflow)
         caller = env.caller(a)
-        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "confirm"), home=home_path())
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "confirm"), all_words=True,
+                         home=home_path())
         if decided.get("decided_by") != "person":
+            if a.relayed and decided.get("relay") == "claimed":
+                raise _usage("evals confirm: no label was written; a message of the person that names `evals confirm` "
+                             "is needed. Ask the person to say \"run evals confirm\", or to run `tempergraph evals "
+                             "sheet` and `tempergraph evals confirm` in their own terminal")
             raise _usage("evals confirm: only a person confirms proposed labels; nothing was written")
+        if decided.get("relay") == "turn_only":
+            raise _usage("evals confirm: no label was written; the last message of the person does not name "
+                         "`evals confirm`. Ask the person to say \"run evals confirm\", or to run `tempergraph evals "
+                         "sheet` and `tempergraph evals confirm` in their own terminal")
         reviewer = a.reviewer or os.environ.get("USER") or "unknown"
         try:
             doc = lp.confirm(spec, a.gate, a.digest, a.case, a.excepts, reviewer,
-                             {k: v for k, v in dict(caller).items() if k not in ("host_session", "trace_id", "call_id")},
+                             {k: v for k, v in decided.items()
+                              if k not in ("host_session", "trace_id", "call_id", "person_turn_at")},
                              _root_or_none(env))
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
