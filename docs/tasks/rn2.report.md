@@ -16,9 +16,9 @@ The phases ran their own test files as plain commands; the plan's five commands 
 
 - Phase 1, `tests/test_release_rewrite.py`: 8 passed (`-n 0`).
 - Phase 2, `site/tests/test_release_posts.py`: 63 passed; the written-file cases failed before the `site/build.py` change.
-- Phase 3, `tests/test_version_places.py`: 23 passed and 3 `test_a_package_is_stamped_on_the_new_engine` cases failed, only because the three `stamp.json` files still said engine 0.13.0; after the stamp edit named under Deviations the file passes. `plugins/temperspec-tgraph/tests/test_change_notes_content.py` passed.
-- Phase 4, `tests/test_release_content_skill.py`: the new test failed first, then passed; `tests/test_shell_skills.py` passed.
-- The result of the preview run is the gate's evidence; see the end of the session.
+- Phase 3, `tests/test_version_places.py`: 27 passed (`-n 0`) after the stamp edit named under Deviations; before it, 3 `test_a_package_is_stamped_on_the_new_engine` cases failed only because the three `stamp.json` files still said engine 0.13.0. `plugins/temperspec-tgraph/tests/test_change_notes_content.py`: 1 passed.
+- Phase 4, `tests/test_release_content_skill.py`: 7 passed; the new test failed first, then passed; `tests/test_shell_skills.py` passed.
+- The join (this visit): every row of the plan already carried its mark, so no file was built; the plan's status was set to `completed`. The result of the preview run is the gate's evidence.
 
 ## Deviations
 
