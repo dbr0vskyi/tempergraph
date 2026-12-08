@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.2",
+  "entries": [
+    {
+      "id": "E0.11.2-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "workflow",
+      "subject": "the `judge-executor-unrestricted` preflight refusal names the missing capability `restricts_judge_tools`",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the refusal message text changes; no setting, declaration or workflow definition changes"},
+      "proof": ["EAG-AC5"],
+      "note": "Preflight refused a judge executor whose `restricts_judge_tools` capability is `False` with a message that did not name the capability, making it hard to identify which one to set. The message now names `restricts_judge_tools` (EAG-B3)."
+    }
+  ]
+}
