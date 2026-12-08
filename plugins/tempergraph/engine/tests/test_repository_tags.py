@@ -52,15 +52,18 @@ def notes_rel(folder: str, version: str, engine: bool) -> str:
 
 
 def plugin(root: Path, folder: str, version: str, *, name: str | None = None, engine: bool = False,
-           entries: list[Any] | None = None) -> None:
-    """Write a plugin's manifest and the change notes of its version."""
+           entries: list[Any] | None = None, release: dict[str, Any] | None = None) -> None:
+    """Write a plugin's manifest and the change notes of its version; `release` is written as the notes' `release`."""
     base = f"plugins/{folder}"
     put(root, f"{base}/.claude-plugin/plugin.json", {"name": name or folder, "version": version})
     if engine:
         put(root, f"{base}/engine/src/tempergraph/data/release.json", {"schema_version": 1, "engine_version": version})
     if entries is None:
         entries = [{"id": f"{folder}-{version}-1", "subject": f"Change of {folder}"}]
-    put(root, notes_rel(folder, version, engine), {"schema_version": 1, "entries": entries})
+    notes: dict[str, Any] = {"schema_version": 1, "entries": entries}
+    if release is not None:
+        notes["release"] = release
+    put(root, notes_rel(folder, version, engine), notes)
 
 
 @pytest.fixture

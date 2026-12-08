@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""The releases of plugin versions and the engine publish (releases spec: VRL-B1 to VRL-B14; publish spec: EPP-B1).
+"""The releases of plugin versions and the engine publish (releases spec: VRL-B1 to VRL-B22; publish spec: EPP-B1).
 
     python .github/release-versions.py --head <revision> --remote <name> [--tagged <file>]
 
 For each plugin at the head, each version tag `<name>--v<MAJOR>.<MINOR>.<PATCH>` of the remote that is in the head's
 history and has no release gets a release on the code host (the `gh` command, authenticated by `GH_TOKEN`): titled
-`<name> <version>`, neither draft nor prerelease, with a body made from the change notes at the tagged commit (for an engine version whose written release content
-`site/blog/releases/<version>.json` is at that commit and consistent with its notes, from that content), and marked
-Latest if and only if its tag is the highest engine version tag of the remote. A tag that has a release (a draft counts)
-is left alone, and a release is never changed or removed. A tag whose notes cannot be read, or whose release the code
-host refuses, fails alone and the others still get theirs.
+`<name> <version>`, neither draft nor prerelease, and marked Latest if and only if its tag is the highest engine version
+tag of the remote. The body is made from the release content of the change notes at the tagged commit, for every
+plugin alike (VRL-B15 to VRL-B17; for an engine version whose notes hold none, from its written file
+`site/blog/releases/<version>.json`); with no release content it is the dense body of the change notes and no warning
+(VRL-B18); with content that is not consistent it is that body with one warning and the tag does not fail (VRL-B19).
+A tag that has a release (a draft counts) is left alone: this script never edits or removes a release (VRL-B9; the
+rewrite command is a script of its own, VRL-B20 to VRL-B22). A tag whose notes cannot be read, or whose release the
+code host refuses, fails alone and the others still get theirs.
 
 `--tagged <file>` holds the output of `tag-versions.py`; when a line `tagged <tag> <commit>` names the engine plugin's tag,
 the script starts one run of the publish workflow (`publish-pypi.yml`) for that tag. The start comes first, does not
@@ -39,7 +42,7 @@ _spec.loader.exec_module(tags)
 KINDS = ("added", "behaviour", "changed", "tightened", "executor")
 PUBLISH_WORKFLOW = "publish-pypi.yml"
 WRITTEN = "site/blog/releases/{version}.json"  # the written release content of an engine version (VRL-B15)
-MAX_LINE = 200  # the same rules as `written_problems` of site/build.py, repeated so this script stays self-contained
+MAX_LINE = 200  # the same rules as `consistency_problems` of check-versions.py and site/build.py, kept in each script
 
 
 def host(*args: str, data: str | None = None) -> tuple[int, str]:
@@ -91,89 +94,151 @@ def dense_body(commit: str, path: str, entries: list[Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def written_problems(entries: list[Any], w: Any) -> list[str]:
-    """What is wrong with the written content `w` against the change notes (the rules of site/build.py)."""
-    if not isinstance(w, dict):
-        return ["it is not an object"]
+def consistency_problems(entries: list[Any], release: Any) -> list[str]:
+    """The consistency of release content (release-content spec, Purpose): shapes, a summary, a highlight, one line of
+    at most 200 characters for every note, no step naming an unknown id, every `breaking` or action note named by a
+    step that has a text. The same rules and verdict as `consistency_problems` of check-versions.py."""
     out: list[str] = []
-    known = {e.get("id") for e in entries if isinstance(e, dict)}
-    if not str(w.get("summary", "")).strip():
-        out.append("it has no summary")
-    if not w.get("highlights"):
-        out.append("it has no highlights")
-    lines = [ln for g in w.get("groups") or [] if isinstance(g, dict) for ln in g.get("lines") or []
-             if isinstance(ln, dict)]
-    for ln in lines:
-        if len(str(ln.get("text", ""))) > MAX_LINE:
-            out.append(f"the line of {ln.get('id')} is over {MAX_LINE} characters")
-        if ln.get("id") not in known:
-            out.append(f"a line names the unknown note id {ln.get('id')!r}")
-    seen = [ln.get("id") for ln in lines]
-    out += [f"note {i} is in {seen.count(i)} lines, not one" for i in sorted(map(str, known)) if seen.count(i) != 1]
-    named: set[Any] = set()
-    for item in w.get("upgrade") or []:
-        for i in item.get("ids", []) if isinstance(item, dict) else []:
-            named.add(i)
-            if i not in known:
-                out.append(f"an upgrade item names the unknown note id {i!r}")
-    for e in entries:
-        if not isinstance(e, dict):
+    notes = [e for e in entries if isinstance(e, dict)]
+    ids = {str(e.get("id")) for e in notes}
+    if not isinstance(release, dict):
+        return ["holds no `release` object"]
+    summary = release.get("summary")
+    if not isinstance(summary, str) or not summary.strip():
+        out.append("`release` has no summary")
+    highlights = release.get("highlights")
+    if not isinstance(highlights, list) or not highlights or not all(isinstance(h, str) and h.strip() for h in highlights):
+        out.append("`release` has no highlight (a list of texts)")
+    for key in ("terms", "title", "intro"):
+        if key in release and not isinstance(release[key], str):
+            out.append(f"`release.{key}` is not a text")
+    upgrade = release.get("upgrade", [])
+    named: set[str] = set()
+    if not isinstance(upgrade, list):
+        out.append("`release.upgrade` is not a list of steps")
+        upgrade = []
+    for step in upgrade:
+        step_ids = step.get("ids") if isinstance(step, dict) else None
+        if not isinstance(step, dict) or not isinstance(step_ids, list) or not all(isinstance(i, str) for i in step_ids):
+            out.append("a step in `release.upgrade` holds no list of `ids`")
             continue
+        has_text = isinstance(step.get("text"), str) and bool(step["text"].strip())
+        for i in step_ids:
+            if i not in ids:
+                out.append(f"step names {i}, which no entry has")
+            elif has_text:
+                named.add(i)
+    for e in notes:
+        eid = str(e.get("id"))
+        line = e.get("line")
+        if not isinstance(line, str) or not line.strip():
+            out.append(f"entry {eid} has no `line`")
+        elif len(line) > MAX_LINE:
+            out.append(f"entry {eid} has a `line` of more than {MAX_LINE} characters")
         migrate = e.get("migrate")
-        action = migrate.get("action", "none") if isinstance(migrate, dict) else "none"
-        if (e.get("breaking") or action != "none") and e.get("id") not in named:
-            out.append(f"note {e.get('id')} needs action or is breaking and no upgrade item names it")
+        action = migrate.get("action") if isinstance(migrate, dict) else None
+        if (e.get("breaking") is True or action not in (None, "none")) and eid not in named:
+            out.append(f"entry {eid} is breaking or has a migrate action and no step with a text names it")
     return out
 
 
-def written_body(commit: str, path: str, w: dict[str, Any], tag: str, slug: str) -> str:
-    """The release body made from written content: summary, highlights, upgrade steps, all changes, the link."""
-    lines = [f"Commit `{commit[:8]}`. Change notes from `{path}`.", "", str(w["summary"]).strip()]
-    if w.get("terms"):
-        lines += ["", str(w["terms"]).strip()]
-    lines += ["", "## Highlights", ""] + [f"- {h}" for h in w["highlights"]]
-    upgrade = w.get("upgrade") or []
+def written_as_notes(entries: list[Any], w: Any) -> tuple[list[Any], dict[str, Any]]:
+    """A written content file as entries that hold a `line` and a `group` and a `release` (RLC-B2). A note that the file
+    puts in two lines, or in none, or a line of an unknown note makes the content not consistent."""
+    if not isinstance(w, dict):
+        raise tags.Failure("it is not an object")
+    seen: dict[str, tuple[str, str]] = {}
+    extra: list[str] = []
+    for group in w.get("groups") or []:
+        if not isinstance(group, dict):
+            continue
+        for ln in group.get("lines") or []:
+            if not isinstance(ln, dict):
+                continue
+            ident = str(ln.get("id"))
+            if ident in seen:
+                extra.append(f"note {ident} is in more than one line")
+            seen[ident] = (str(group.get("title", "")), str(ln.get("text", "")))
+    known = {str(e.get("id")) for e in entries if isinstance(e, dict)}
+    extra += [f"a line names the unknown note id {i!r}" for i in sorted(seen) if i not in known]
+    pseudo: list[Any] = []
+    for e in entries:
+        if not isinstance(e, dict):
+            continue
+        item = dict(e)
+        item.pop("line", None)
+        item.pop("group", None)
+        if str(e.get("id")) in seen:
+            item["group"], item["line"] = seen[str(e.get("id"))]
+        pseudo.append(item)
+    release = {k: w[k] for k in ("summary", "terms", "highlights", "upgrade") if k in w}
+    problems = extra + consistency_problems(pseudo, release)
+    if problems:
+        raise tags.Failure("; ".join(problems[:3]))
+    return pseudo, release
+
+
+def release_body(commit: str, path: str, entries: list[Any], release: dict[str, Any], tag: str, slug: str) -> str:
+    """The body of VRL-B15 to VRL-B17: summary, terms, highlights, steps or the nothing-to-do line, every note once under
+    its topic (topics in order of first appearance), and the link to the notes at the tag."""
+    lines = [f"Commit `{commit[:8]}`. Change notes from `{path}`.", "", str(release["summary"]).strip()]
+    if str(release.get("terms") or "").strip():
+        lines += ["", str(release["terms"]).strip()]
+    lines += ["", "## Highlights", ""] + [f"- {h}" for h in release["highlights"]]
+    upgrade = release.get("upgrade") or []
     if upgrade:
         lines += ["", "## Things to do when you upgrade", ""]
-        for number, item in enumerate(upgrade, 1):
-            lines.append(f"{number}. {item['text']} ({', '.join(item.get('ids', []))})")
+        for number, step in enumerate(upgrade, 1):
+            lines.append(f"{number}. {str(step.get('text', '')).strip()} ({', '.join(step['ids'])})")
     else:
         lines += ["", "Nothing to do when you upgrade."]
+    topics: dict[str, list[dict[str, Any]]] = {}
+    for e in entries:
+        if isinstance(e, dict):
+            topics.setdefault(str(e.get("group") or "Changes"), []).append(e)
     lines += ["", "## All changes"]
-    for group in w.get("groups") or []:
-        lines += ["", f"### {group['title']}", ""]
-        lines += [f"- {ln['text']} ({ln['id']})" for ln in group.get("lines") or []]
+    for topic, notes in topics.items():
+        lines += ["", f"### {topic}", ""] + [f"- {e['line']} ({e.get('id')})" for e in notes]
     if slug:
         lines += ["", f"Full notes: https://github.com/{slug}/blob/{tag}/{path}"]
     return "\n".join(lines) + "\n"
 
 
-def body(commit: str, path: str, entries: list[Any], content: str | None = None, tag: str = "") -> str:
-    """The release body: from the written content of the version when `content` (its path at the commit) names a file
-    that is consistent with the notes, else the dense form. An inconsistent file is warned about, never fatal."""
-    if content is not None:
-        try:
-            if subprocess.run(["git", "cat-file", "-e", f"{commit}:{content}"], capture_output=True,
-                              check=False).returncode != 0:
-                return dense_body(commit, path, entries)
-            written = tags.read_json(commit, content)
-            problems = written_problems(entries, written)
+def body(commit: str, path: str, doc: Any, written: str | None = None, tag: str = "") -> str:
+    """The release body of any plugin. Release content is the `release` of the notes document; for the engine's version
+    whose notes hold none (`written` is the path of its content file) it is that file. No content gives the dense form
+    and no warning; content that is not consistent, or a file that is not valid JSON, gives the dense form and one
+    warning. The tag never fails for it."""
+    entries = doc.get("entries") if isinstance(doc, dict) else []
+    release = doc.get("release") if isinstance(doc, dict) else None
+    source = path
+    try:
+        if release is not None:
+            problems = consistency_problems(entries, release)
             if not problems:
-                return written_body(commit, path, written, tag, os.environ.get("GITHUB_REPOSITORY", ""))
+                return release_body(commit, path, entries, release, tag, os.environ.get("GITHUB_REPOSITORY", ""))
             reason = "; ".join(problems[:3])
-        except tags.Failure as exc:
-            reason = str(exc)
-        print(f"warning: {tag or content}: {content} is not used for the release body: {reason}", file=sys.stderr)
+        elif written is not None and subprocess.run(["git", "cat-file", "-e", f"{commit}:{written}"],
+                                                     capture_output=True, check=False).returncode == 0:
+            source = written
+            pseudo, content = written_as_notes(entries, tags.read_json(commit, written))
+            return release_body(commit, path, pseudo, content, tag, os.environ.get("GITHUB_REPOSITORY", ""))
+        else:
+            return dense_body(commit, path, entries)
+    except tags.Failure as exc:
+        reason = str(exc)
+    print(f"warning: {tag or source}: {source} is not used for the release body: {reason}", file=sys.stderr)
     return dense_body(commit, path, entries)
 
 
-def notes_of(commit: str, folder: str, engine: bool, version: str) -> tuple[str, list[Any]]:
+def notes_of(commit: str, folder: str, engine: bool, version: str) -> tuple[str, Any]:
+    """The notes path and the whole notes document of a version; it fails when the document holds no entry."""
     path = f"plugins/{folder}/{(tags.ENGINE_NOTES if engine else tags.PLUGIN_NOTES).format(version=version)}"
     doc = tags.read_json(commit, path)
     entries = doc.get("entries") if isinstance(doc, dict) else None
     if not isinstance(entries, list) or not any(isinstance(e, dict) for e in entries):
         raise tags.Failure(f"{path} holds no entry (an object in `entries`)")
-    return path, entries
+    return path, doc
 
 
 def run(head_rev: str, remote: str, tagged: str | None) -> int:
@@ -222,8 +287,8 @@ def run(head_rev: str, remote: str, tagged: str | None) -> int:
                 continue
             version = ".".join(str(part) for part in number)
             try:
-                path, entries = notes_of(existing[tag], folder, engine, version)
-                text = body(existing[tag], path, entries, WRITTEN.format(version=version) if engine else None, tag)
+                path, doc = notes_of(existing[tag], folder, engine, version)
+                text = body(existing[tag], path, doc, WRITTEN.format(version=version) if engine else None, tag)
                 latest = "true" if engine and tag == highest else "false"
                 code, reason = host("release", "create", tag, "--verify-tag", "--title", f"{name} {version}",
                                     "--notes-file", "-", f"--latest={latest}", data=text)
