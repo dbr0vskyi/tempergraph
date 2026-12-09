@@ -131,6 +131,12 @@ def test_evals_skill_tells_a_person_how_to_confirm_and_what_to_say_to_a_relay() 
     assert "own terminal" in text
     assert re.search(r"own message[^.]*names? `evals confirm`", text)
     assert "run evals confirm" in text
+    # LPC-AC13: the phrase of a relayed label, the moment and the negation
+    assert re.search(r"`evals label`", text)
+    assert re.search(r"after the sheet was printed", text)
+    assert re.search(r"no negation word before the phrase in its sentence", text)
+    assert re.search(r"`evals add` refuses a line that is only an? (e-?mail )?address, a long mixed token or a known "
+                     r"credential prefix", text)
 
 
 def test_operator_marks_its_answers_and_waits_once() -> None:

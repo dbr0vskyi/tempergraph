@@ -25,7 +25,9 @@ workflow: read the catalog with `tempergraph list`.
   `tempergraph evals confirm`, whoever asks: the person runs `tempergraph evals sheet <workflow> <gate>` and
   `tempergraph evals confirm <workflow> <gate> --digest <digest>` in their own terminal to make the proposals
   their labels. To have an agent relay the confirmation, the person's own message must name `evals confirm`
-  (for example "run evals confirm"); a message that names nothing of the kind is refused with exit 2.
+  (for example "run evals confirm"), or `evals label` for a relayed label, written after the sheet was printed
+  and with no negation word before the phrase in its sentence ("please do not run evals confirm yet" does not
+  count); a message that names nothing of the kind is refused with exit 2.
 - **Rates carry the judge's state.** When you quote a pass rate graded by a judge, say the judge's state from
   `evals bar` with it. An `unscored`, `stale` or `below_bar` judge makes the rate a raw count, not a result.
 
@@ -44,7 +46,8 @@ workflow: read the catalog with `tempergraph list`.
    (a proposal when you run it, and only when the person asked). When proposals are ready, tell the person to
    run `tempergraph evals sheet <workflow> <gate>` and then `tempergraph evals confirm <workflow> <gate>
    --digest <digest>` themselves in their own terminal, or to say "run evals confirm" in their own message if
-   they want an agent to relay it; `evals score` and `evals bar` show `labels_read` and `labels_bulk_confirmed`.
+   they want an agent to relay it (a message written after the sheet was printed, with no negation word
+   before the phrase in its sentence); `evals score` and `evals bar` show `labels_read` and `labels_bulk_confirmed`.
    `tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key>` declares the
    reference a judged blocker depends on; `evals bar` names the cases that still lack one.
 4. **Steps and whole runs.** `tempergraph evals run <workflow> --kind step --cap <usd>` and
@@ -58,11 +61,13 @@ workflow: read the catalog with `tempergraph list`.
    judge was given; the person or you rewrite the fixture in their own words (no line of the thread's text may
    stay in any form: another letter case, spacing, a list marker, punctuation, a broken line, or a string of a
    JSON file); `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` adds it only
-   as a rewrite, as a candidate; then a person labels it with `evals label`. Never write the gold label yourself; a proposal only when asked, and never `evals confirm`: the person confirms in their own terminal or by a message of their own that names it.
+   as a rewrite, as a candidate; then a person labels it with `evals label`. Never write the gold label yourself; a proposal only when asked, and never `evals confirm`: the person confirms in their own terminal or by a message of their own that names it, written after the sheet was printed and with no negation word before the phrase in its sentence.
    A refusal names a file and a line, or a folder, and never the text; `evals add` also names a reach it left
    out. The comparison is a net for copied text and no proof that a rewrite is neutral: it compares no line
-   under 20 characters of plain form (an email address or a token among them) and no record outside the
-   checkpoint history, `evidence/` and `answers/`, so the person who reviews the case remains the control.
+   under 20 characters of plain form and no record outside the checkpoint history, `evidence/` and `answers/`,
+   so the person who reviews the case remains the control. A line broken inside a word at one or two breaks is
+   compared as one line, and `evals add` refuses a line that is only an address, a long mixed token or a known
+   credential prefix, whatever its length.
 6. **Drift.** `tempergraph evals replay <workflow> --cap <usd>` reruns the judges on the kept cases and shows
    where today's statuses differ from the recorded score. A change means the judge moved: re-score it.
 

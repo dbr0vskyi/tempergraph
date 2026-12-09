@@ -97,12 +97,16 @@ tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]]…
 ```
 
 Run in your own terminal, `evals confirm` is your call. An agent's relayed call is accepted only when your own
-message names `evals confirm` (say "run evals confirm"); when your last message names nothing of the kind, or no
-message is found, it is refused with exit 2 and no label is written.
+message names `evals confirm` (say "run evals confirm"), written after the sheet was printed and with no negation
+word (such as "not", "never" or "don't") before the phrase in its sentence; when no message of yours does, or no
+message is found, it is refused with exit 2 and no label is written. A relayed `evals label` is held to the same
+level: it is recorded as your label only when your own message after it names `evals label`, with no negation
+word before the phrase in its sentence, and otherwise it is refused with exit 2 and writes no label and no
+proposal.
 
 `evals confirm` writes each proposal of the set as your label, marked as bulk-confirmed, and a case becomes
-`reviewed` once your label holds for every criterion the gate declares; each label records `relay` `direct` (your
-own call) or `turn_named` (relayed). It covers only what the sheet showed:
+`reviewed` once your label holds for every criterion the gate declares; each label records `decided_by`, `relay` (`direct` for your
+own call, `turn_named` when relayed) and `person_turn_at`, the time of the turn that named it. It covers only what the sheet showed:
 a digest that is no longer the sheet's (a proposal added, changed, made stale or answered since) is refused with
 exit 2 and the refusal names each such pair; so is a relayed call your message did not name, a name that matches
 no entry and an empty set. `evals score` and `evals bar` show `labels_read` (your labels of the cases a score reads) and
