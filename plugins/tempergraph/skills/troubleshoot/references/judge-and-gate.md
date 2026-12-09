@@ -13,7 +13,7 @@ Each gated unit runs in order: the step, then the check (no model), then the jud
 
 - A blocker `PARTIAL` or `UNMET` fails the gate. `MET` without evidence counts as `PARTIAL`.
 - An unmet warning passes, with a note the next step sees.
-- A blocker the judge marked `unread` or `owner_unknown` names no place in the step's artifact, so a retry could not act on it. When every failing blocker is so marked, the gate is not retried: after at most one re-read a person is asked with reason `no_place`, and no retry is spent. An unmarked blocker beside a marked one is still retried; a back target and `no_change` keep their precedence.
+- A blocker the judge marked `owner_unknown` (it could not tell whose artifact holds the defect) names no place in the step's artifact, so a retry could not act on it. When every failing blocker is so marked, the gate is not retried: a person is asked with reason `no_place`, and no retry is spent. An unmarked blocker beside a marked one is still retried; a back target and `no_change` keep their precedence. A `PARTIAL` blocker marked `unread` keeps the one re-read and is retried as before.
 - A blocker `UNVERIFIABLE` goes to a person.
 - The judge's `gap` flag decides no verdict: the grades do. A judgement with nothing unmet goes on, one whose only open point is a `PARTIAL` blocker is retried, and the flag is kept in the `judgement` record (`gap`, `gap_statement`) and counted by `report`. An unreadable or discarded judgement also goes to a person.
 - A failed step never proceeds. A proceed straight after a failed step record is a defect to report, not a fact to explain.

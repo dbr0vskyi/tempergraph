@@ -73,10 +73,8 @@ def test_jdg_ac11_a_marked_blocker_with_an_unmarked_gap_starts_no_reread(repo: P
     first = block([("MET", False, ""), ("PARTIAL", True, "open notes.md")], gap=True, gap_unread=False)
     out, ex = drive(repo, [first], steps=1)
     assert "judge_reread" not in request_kinds(ex)
-    assert out.exit_code is ExitCode.PAUSED  # JBP-B5: the marked blocker names no place; no retry
-    assert request_kinds(ex) == ["step", "judge"]
-    (rec,) = [r for r in records(repo) if r["kind"] == "judgement"]
-    assert rec["blockers"] == ["c-two"]
+    assert out.exit_code is not ExitCode.PAUSED  # JDG-AC13: the flag decides no verdict; the PARTIAL blocker is retried
+    assert request_kinds(ex)[:3] == ["step", "judge", "retry"]
 
 
 def test_jdg_ac12_the_reread_prompt_and_request(repo: Path) -> None:
@@ -124,12 +122,11 @@ def test_jdg_ac13_a_reread_that_marks_its_gap_again_gets_no_third_session(repo: 
     assert out.exit_code is not ExitCode.PAUSED  # all criteria MET: the verdict comes from the grades alone
 
 
-def test_jdg_ac13_a_reread_that_marks_a_partial_blocker_again_pauses_with_no_place(repo: Path) -> None:
+def test_jdg_ac13_a_reread_that_marks_a_partial_blocker_again_retries(repo: Path) -> None:
     first = block([("MET", False, ""), ("PARTIAL", True, "open notes.md")])
-    out, ex = drive(repo, [first, first, CLEAN], steps=2)
-    assert out.exit_code is ExitCode.PAUSED
-    assert request_kinds(ex) == ["step", "judge", "judge_reread"]
-    assert any("no_place" in json.dumps(r) for r in records(repo) if r["kind"] in ("pause", "escalate"))
+    _, ex = drive(repo, [first, first, CLEAN], steps=2)
+    assert request_kinds(ex)[:4] == ["step", "judge", "judge_reread", "retry"]
+    assert request_kinds(ex).count("judge_reread") == 1
 
 
 UNVERIFIABLE_FLAGGED = block([("MET", False, ""), ("UNVERIFIABLE", True, "open notes.md")], gap=True, gap_unread=True)

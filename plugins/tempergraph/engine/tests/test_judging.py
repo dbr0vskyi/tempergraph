@@ -155,8 +155,13 @@ def test_jdg_ac17_a_partial_unread_blocker_beside_an_unmarked_unmet_one_retries(
     assert o.verdict is Verdict.RETRY
 
 
-def test_jdg_ac17_a_partial_unread_blocker_alone_escalates_with_no_place() -> None:  # AC 4
+def test_jdg_ac17_a_partial_unread_blocker_alone_is_retried() -> None:  # AC 5
     o = outcome([row(1, "PARTIAL", unread=True, fix="open notes.md"), row(2, "MET")])
+    assert o.verdict is Verdict.RETRY and o.reason == "blockers"
+
+
+def test_jdg_ac17_an_owner_unknown_blocker_alone_escalates_with_no_place() -> None:  # AC 4
+    o = outcome([row(1, "PARTIAL", owner_unknown=True, fix="open notes.md"), row(2, "MET")])
     assert o.verdict is Verdict.ESCALATE and o.reason == "no_place"
     assert [b["criterion"] for b in o.blockers] == ["c-file"]
 

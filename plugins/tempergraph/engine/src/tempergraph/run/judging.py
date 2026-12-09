@@ -383,7 +383,7 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     if all(f.no_change and c.no_change_policy == "escalate" for c, f, _ in failing):
         out.verdict, out.reason = Verdict.ESCALATE, "no_change"
         return out
-    if all(b.get("unread") or b.get("owner_unknown") for b in out.blockers):  # JBP-B4, JBP-B5
+    if all(b.get("owner_unknown") for b in out.blockers):  # JBP-B4, JBP-B5: `unread` keeps JDG-B15 to JDG-B20
         out.verdict, out.reason = Verdict.ESCALATE, "no_place"
         return out
     out.verdict, out.reason = Verdict.RETRY, "blockers"
