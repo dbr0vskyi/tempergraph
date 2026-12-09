@@ -118,6 +118,29 @@ def test_prm_ac13_a_session_that_did_not_end_ok_still_gives_the_record(repo: Pat
     assert len(_dropped(repo, "B-3")) == 1
 
 
+@pytest.mark.parametrize("tail", ["BLOCKED: none", "`BLOCKED: none`", "BLOCKED: NONE."])
+def test_ac3_prm_ac12_a_run_whose_step_ends_with_a_none_line_is_not_paused(repo: Path, tail: str) -> None:
+    """AC 3, PRM-AC12: the run is not paused for the line and the step's other lines are still read."""
+    ex = standin("claude", steps=[_say(tail)], judges=[judge(MET)])
+    out = go(repo, ex, _wf(), task="B-5")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert not [r for r in records(repo, "B-5") if r["kind"] == "pause"]
+
+
+def test_ac4_prm_ac12_prm_ac13_only_a_none_line_is_dropped_and_the_events_verb_shows_it(repo: Path) -> None:
+    """AC 4, PRM-AC12, PRM-AC13: other text and an empty line stay blockers; a none line is recorded and listed."""
+    for task, tail in (("B-6", "BLOCKED: none needed"), ("B-7", "BLOCKED:")):
+        ex = standin("claude", steps=[_say(tail)], judges=[judge(MET)])
+        assert go(repo, ex, _wf(), task=task).exit_code is ExitCode.PAUSED
+        assert _dropped(repo, task) == []
+    ex = standin("claude", steps=[_say("BLOCKED: none")], judges=[judge(MET)])
+    assert go(repo, ex, _wf(), task="B-8").exit_code is ExitCode.FINISHED
+    code, out, err = cli(repo, None, "events", "demo/B-8", "--json")
+    assert code == 0, err
+    lines = [json.loads(ln) for ln in out.splitlines()] if isinstance(out, str) else [out]
+    assert [r["kind"] for r in lines].count("blocked_line_dropped") == 1
+
+
 def test_prm_ac13_the_events_verb_lists_the_record(repo: Path) -> None:
     """PRM-AC13"""
     ex = standin("claude", steps=[_say("BLOCKED: none")], judges=[judge(MET)])
