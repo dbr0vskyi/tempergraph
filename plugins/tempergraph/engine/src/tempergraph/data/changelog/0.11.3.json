@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.3",
+  "entries": [
+    {
+      "id": "E0.11.3-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "a run records its workflow version as `<version>+<digest>`",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "rows written earlier keep the plain version and still match its id; no setting, declaration or workflow definition changes"},
+      "proof": ["VER-AC5"],
+      "note": "The run start record, the ledger's run segment and intervention rows recorded `workflow_version` as the plain package version, so `stats --by version` and the improvement windows pooled every revision that did not bump its version. They now record the id with the first 12 hex of the content digest (VER-B15); readers that group by version accept both forms."
+    }
+  ]
+}

@@ -27,6 +27,7 @@ from tempergraph.contracts import Criterion, TextRef, WorkflowSpec
 from tempergraph.docs import read_json, write_json
 from tempergraph.improve import lessons as lessonsmod
 from tempergraph.improve import params
+from tempergraph.package.inventory import same_version
 from tempergraph.store.layout import now_iso, run_dir
 
 AUTONOMY = ("record", "file", "propose", "trial")
@@ -137,7 +138,7 @@ def saturation(root: Path, workflow: str, finding: Mapping[str, Any], version: s
     sum of the `review_weight` of its member findings recorded on it."""
     key = cluster_key(finding)
     return sum(int(f.get("review_weight") or 0) for f in _findings(root, workflow)
-               if f.get("class") == "fault" and f.get("workflow_version") == version and cluster_key(f) == key)
+               if f.get("class") == "fault" and same_version(f.get("workflow_version"), version) and cluster_key(f) == key)
 
 
 def _session_cost(r: Mapping[str, Any]) -> float:

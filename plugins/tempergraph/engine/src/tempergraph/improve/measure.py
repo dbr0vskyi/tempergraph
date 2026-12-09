@@ -15,6 +15,7 @@ from typing import Any
 from tempergraph.improve import params
 from tempergraph.improve.codehost import CodeHost
 from tempergraph.improve.loop_text import first_line
+from tempergraph.package.inventory import same_version
 
 QUALITY_DROP = params.value("measure.quality_drop")  # provenance default_no_data (5 points, release 1 default)
 GUARD_COST = params.value("trial.guard_cost")  # PRP-B9: the cost margin of the post-release comparison (15 %)
@@ -43,7 +44,7 @@ def _cost(row: Mapping[str, Any]) -> float:
 
 def figures(root: Path, workflow: str, version: str) -> dict[str, Any]:
     segs = [r for r in _rows(root / "ledger.jsonl") if r.get("kind") == "run_segment"
-            and r.get("workflow") == workflow and r.get("workflow_version") == version]
+            and r.get("workflow") == workflow and same_version(r.get("workflow_version"), version)]
     return window_figures(root, workflow, version, segs)
 
 
