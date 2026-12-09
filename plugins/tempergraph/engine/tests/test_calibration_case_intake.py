@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import gzip
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -802,7 +803,7 @@ def test_a_line_that_is_only_a_secret_is_refused_by_file_and_line_only(repo: Pat
         assert "request.md:3" in message, (secret, message)
         assert "only a secret" in message
         says_what_it_is(message)
-        core = secret.strip(" -*+()1).;")
+        core = re.sub(r"^[\s\-*+()1).;]+|[\s\-*+()1).;]+$", "", secret)
         assert core not in message and core.split("@")[0] not in message
     # a string of a JSON file, whatever the line length
     text = json.dumps({"a": 1, "k": ["Plain words here.", "AKIAABCDEFGH", "a.b@example.org"]}, indent=2) + "\n"
