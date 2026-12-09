@@ -26,14 +26,13 @@ NEW = ("ts-dis-preview", "ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "t
 CHECK = "tgwf_temperspec.checks:discovery_check"
 TRUNK: dict[str, tuple[str, str, str | None]] = {
     "ts-dis-form": ("blocker", "check", CHECK), "ts-dis-budget": ("blocker", "check", CHECK),
-    "ts-dis-over": ("blocker", "check", CHECK), "ts-dis-names": ("blocker", "check", CHECK),
+    "ts-dis-names": ("blocker", "check", CHECK),
     "ts-dis-links": ("blocker", "check", CHECK), "ts-dis-ruleread": ("blocker", "check", CHECK),
     "ts-dis-commit": ("blocker", "check", CHECK), "ts-dis-gaps": ("blocker", "judge", None),
     "ts-dis-behaviour": ("blocker", "judge", None), "ts-dis-named": ("blocker", "check", CHECK),
     "ts-dis-literal": ("warning", "check", CHECK), "ts-dis-wording": ("warning", "check", CHECK),
     "ts-dis-specname": ("blocker", "check", CHECK), "ts-dis-depends": ("warning", "check", CHECK),
     "ts-dis-adrform": ("blocker", "check", CHECK), "ts-dis-adrbody": ("blocker", "check", CHECK),
-    "ts-dis-adrpointer": ("blocker", "check", CHECK),
     "ts-dis-adrlead": ("warning", "check", CHECK),
     "ts-dis-adrspecs": ("blocker", "check", CHECK),
     "ts-dis-adrpair": ("warning", "check", CHECK),
@@ -42,7 +41,6 @@ TRUNK: dict[str, tuple[str, str, str | None]] = {
     "ts-dis-reading": ("blocker", "check", CHECK), "ts-dis-uncertain": ("blocker", "check", CHECK),
     "ts-dis-answered": ("blocker", "check", CHECK),
     "ts-dis-architectural": ("blocker", "check", CHECK), "ts-dis-conflict": ("blocker", "check", CHECK),
-    "ts-dis-narrow": ("warning", "check", CHECK),
 }
 
 
@@ -78,20 +76,6 @@ def test_the_discovery_step_declares_the_preview_and_its_prompt_says_when_to_ask
     assert "no shell except the check preview" in text
     assert "run it with the shell tool" in text
     assert "this step has no shell:" not in text
-    for phrase in checks.PROMPT_SAYS["ts-dis-preview"][1]:
-        assert phrase in text, phrase
-    assert checks.PROMPT_SAYS["ts-dis-preview"][0] == "discovery.md"
-
-
-def test_the_gate_check_fails_when_the_prompt_lacks_a_preview_phrase(tmp_path: Path, monkeypatch: Any) -> None:
-    # AC 4, ts-dis-preview
-    fake = tmp_path / "prompts"
-    fake.mkdir()
-    (fake / "discovery.md").write_text(_prompt().lower().replace("a `maybe` line is a lead and no failure", ""),
-                                       encoding="utf-8")
-    monkeypatch.setattr(checks, "PROMPTS", fake)
-    found = checks._prompt_says("ts-dis-preview")
-    assert [f.criterion for f in found if f.status == "fail"] == ["ts-dis-preview"]
 
 
 def test_the_step_and_the_judge_keep_their_sizing() -> None:
@@ -149,25 +133,24 @@ def _spec_line(cid: str) -> str:
     raise AssertionError(cid)
 
 
-def test_outcome_holds_the_five_new_criteria_with_the_spec_text() -> None:
-    # AC 5, ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended
+def test_the_five_preview_rows_are_package_facts_of_the_spec_and_no_criterion_of_the_gate() -> None:
+    # AC 5, GCR-AC1, ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended
     rows = _rows()
+    section = (ROOT / "docs" / "specs" / "discovery.spec.md").read_text(encoding="utf-8").split("## 7. Package facts")[1]
     for cid in NEW:
-        row = rows[cid]
-        assert row["verified_by"] == "check" and row["verifier"]["check"] == CHECK, cid
-        assert row["text"] == _spec_line(cid), cid
-    ids = list(rows)
-    assert ids.index("ts-dis-narrow") < ids.index("ts-dis-preview")
+        assert cid not in rows, cid
+        assert f"- [ ] {cid} " in section, cid
+    assert "ts-dis-over" not in rows and "ts-dis-narrow" not in rows and "ts-dis-adrpointer" not in rows
 
 
 def test_the_decision_record_rows_hold_the_spec_text_in_order() -> None:
     # AC 4, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead
     rows = _rows()
-    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrpointer", "ts-dis-adrlead"):
+    for cid in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"):
         assert rows[cid]["text"] == _spec_line(cid), cid
     ids = list(rows)
     assert ids.index("ts-dis-adrform") + 1 == ids.index("ts-dis-adrbody")
-    assert ids.index("ts-dis-adrbody") + 1 == ids.index("ts-dis-adrpointer")
+    assert ids.index("ts-dis-adrbody") + 1 == ids.index("ts-dis-adrlead")
 
 
 def test_the_answered_row_follows_the_uncertain_row_and_both_hold_the_spec_text() -> None:
@@ -181,9 +164,9 @@ def test_the_answered_row_follows_the_uncertain_row_and_both_hold_the_spec_text(
 
 
 def test_the_spec_side_and_pair_rows_hold_the_spec_text_and_a_check_method() -> None:
-    # AC 3, AC 4, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-adrpointer
+    # AC 3, AC 4, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread
     rows = _rows()
-    for cid in ("ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread", "ts-dis-adrpointer"):
+    for cid in ("ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread"):
         assert rows[cid]["text"] == _spec_line(cid), cid
         assert rows[cid]["check_method"].strip(), cid
     assert rows["ts-dis-adrspecs"]["severity"] == "blocker"

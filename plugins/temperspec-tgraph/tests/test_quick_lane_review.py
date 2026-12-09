@@ -154,15 +154,15 @@ def test_irv_ac27_ac11_every_blocking_finding_of_a_quick_run_goes_to_the_code_st
     assert review.choose_step([untouched], changed, quick=False) == "plan"
 
 
-def test_irv_ac27_ac11_the_review_check_of_a_quick_run_passes_ts_rev_step_with_code(tmp_path: Path) -> None:
+def test_irv_ac27_ac11_the_review_check_of_a_quick_run_names_the_code_step_in_its_evidence(tmp_path: Path) -> None:
     work = _work(tmp_path)
     blocking = "1. `src/a.py:3` blocking: criterion 2 is not met"
     # a file the change did not touch: a planned run goes to `plan`, a quick run to `code`
-    plain = [f for f in _found(_check_ctx(work, "plan", blocking), "ts-rev-step") if f.status == "pass"]
-    assert [f.place for f in plain] == ["plan"]
-    quick = [f for f in _found(_check_ctx(work, "quick", blocking), "ts-rev-step") if f.status == "pass"]
-    assert [f.place for f in quick] == ["code"]
-    assert "quick" in quick[0].message
+    plain = checks.review_check(_check_ctx(work, "plan", blocking))
+    assert plain.evidence.splitlines()[0] == "Blocking findings, go back to the `plan` step:"
+    quick = checks.review_check(_check_ctx(work, "quick", blocking))
+    assert quick.evidence.splitlines()[0] == "Blocking findings, go back to the `code` step:"
+    assert not [f for f in plain.findings + quick.findings if f.criterion == "ts-rev-step"]  # ts-rev-step
 
 
 def test_irv_ac27_ac11_a_quick_review_without_scope_fails_ts_rev_form(tmp_path: Path) -> None:

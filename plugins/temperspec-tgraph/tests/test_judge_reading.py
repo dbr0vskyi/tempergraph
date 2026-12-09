@@ -201,6 +201,29 @@ def test_the_code_brief_never_marks_a_file_beyond_the_budget_unread() -> None:  
     assert "is never marked unread" in brief
 
 
+UNMET_ONLY_WITH_A_PLACE = ("grade a criterion unmet only when its finding's place names where in the work under review "
+                           "the defect is, as a path with its lines or as a part of a document")
+PARTIAL_WHEN_UNOPENED = ("grade a criterion partial or unverifiable, and never unmet, when it is not met only because "
+                         "you did not open a place you could open or could not tell what a place holds")
+MARK_EACH_OF_MANY = ("when one place you did not open decides the grades of two or more criteria, set unread true on "
+                     "each of those grades and give that place's path and lines as its fix")
+
+
+@pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])
+def test_every_judge_text_grades_unmet_only_with_a_place(name: str) -> None:  # JRD-AC11, AC 2
+    assert UNMET_ONLY_WITH_A_PLACE in _texts()[name]
+
+
+@pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])
+def test_every_judge_text_grades_what_it_did_not_open_partial_never_unmet(name: str) -> None:  # JRD-AC12, AC 2
+    assert PARTIAL_WHEN_UNOPENED in _texts()[name]
+
+
+@pytest.mark.parametrize("name", [*JUDGES, "outcome stance"])
+def test_every_judge_text_marks_each_grade_resting_on_one_unopened_place(name: str) -> None:  # JRD-AC13, AC 2
+    assert MARK_EACH_OF_MANY in _texts()[name]
+
+
 def test_the_outcome_record_takes_revision_30_for_issue_204() -> None:  # AC 9
     outcome = json.loads((ROOT / "outcome.json").read_text())
     entry = next(e for e in outcome["revisions"] if e["revision"] == 30)
