@@ -143,6 +143,14 @@ WHEN a reader meets a document with a newer major schema version THE reader SHAL
 
 - GIVEN a status document of schema version 3 and a reader of version 2 WHEN it is read THEN the reader refuses and the state root is unchanged
 
+### CON-B16 Optional criterion fields
+
+WHEN a criterion is declared THE engine SHALL read, besides the fields of CON-B7, the optional `consumer` (text naming who or what reads the fact the criterion verifies), `check_reads` (`field` when the check reads a structured field of what it checks, `prose` when it matches a pattern in prose) and `about_package` (default false; true when the criterion states something about the package itself and not about a run's result).
+
+- GIVEN a criterion that declares `consumer` as a text WHEN the workflow loads THEN the criterion holds that text
+- GIVEN a criterion that declares none of the three WHEN the workflow loads THEN it holds no `consumer`, no `check_reads` and `about_package` false
+- GIVEN a criterion that declares `check_reads` as a word other than `field` or `prose` WHEN the workflow is validated THEN it fails
+
 ## Acceptance criteria
 
 - CON-AC1 (CON-B4, CON-B5, CON-B6, CON-B7): Every field these behaviours name is accepted by the builders of `tempergraph.api`, and a field outside them is refused at load
@@ -153,3 +161,4 @@ WHEN a reader meets a document with a newer major schema version THE reader SHAL
 - CON-AC6 (CON-B13): The exit codes in CON-B13 equal the engine's constants, checked by a drift test
 - CON-AC7 (CON-B9): A workflow whose input examples do not resolve fails validation, and a `needs` answer carries its questions
 - CON-AC8 (CON-B12): A fresh `run` on a thread not in state `none` exits 2, and every recorded state and decision is one CON-B12 names
+- CON-AC9 (CON-B16): The builders of `tempergraph.api` accept a criterion that declares `consumer`, `check_reads` and `about_package` and the criterion holds the three, a criterion that declares none holds no `consumer`, no `check_reads` and `about_package` false, and a `check_reads` other than `field` or `prose` fails validation

@@ -11,7 +11,7 @@ Every workflow states what a good outcome of one run is, and everything that gra
 - `check-contract-and-command-runs.spec.md`: check failures (CHK-B15)
 - `check-time-limit.spec.md`: the outcome gate's check limit (CLIM-B4)
 - `compiler-and-flow.spec.md`: order and routes (CMP-B10)
-- `contracts.spec.md`: workflow fields (CON-B4)
+- `contracts.spec.md`: workflow fields (CON-B4); optional criterion fields (CON-B16)
 - `eval-suites.spec.md`: check cases (EVS-B9); judge-graded rates carry the judge's error (EVS-B15)
 - `feedback-and-judge-reliability.spec.md`: feedback labels and judge reliability
 - `gate-and-human.spec.md`: gate and human nodes
@@ -171,6 +171,19 @@ WHEN `outcome show` and `outcome candidates` count the escapes of a workflow THE
 - GIVEN a `met` run whose `later[]` holds an entry with one review in state `changes_requested` WHEN `outcome show` runs THEN it is counted as an escape
 - GIVEN a `met_with_open` run whose `later[]` holds an entry with a review in state `changes_requested`, and a `met` run whose `later[]` entries hold approvals and follow-up commits that changed only files the run did not write WHEN `outcome show` runs THEN neither is counted
 
+### OUT-B33 Optional criterion fields in the outcome file
+
+WHEN a criterion of `outcome.json` declares `consumer`, `check_reads` or `about_package` THE engine SHALL read each onto the criterion of the gate that carries it, as [CON-B16](contracts.spec.md) reads them.
+
+- GIVEN an intermediate criterion that declares `consumer` and `about_package: true` WHEN its unit's gate is built THEN the gate's criterion holds both
+- GIVEN a final criterion that declares `check_reads: prose` WHEN the outcome gate is built THEN the gate's criterion holds `check_reads` as `prose`
+
+### OUT-B34 An unknown check source is an invalid criterion
+
+WHEN a criterion of `outcome.json` declares `check_reads` as a word other than `field` or `prose` THE engine SHALL report `outcome-criterion-invalid` for it, as OUT-B22 does for an unknown `verified_by`.
+
+- GIVEN a criterion with `check_reads: robot` WHEN the package validates THEN it reports `outcome-criterion-invalid`
+
 ## Acceptance criteria
 
 - OUT-AC1 (OUT-B8, OUT-B9, OUT-B10, OUT-B12, OUT-B22): Every outcome validation code has a fixture `outcome.json` that fails with its own code
@@ -180,6 +193,7 @@ WHEN `outcome show` and `outcome candidates` count the escapes of a workflow THE
 - OUT-AC5 (OUT-B5, OUT-B6, OUT-B7, OUT-B20, OUT-B21): The revision classifier labels each change kind from parsed files only, and a weakening by any caller but a person is refused
 - OUT-AC6 (OUT-B17): The outcome lens of self-improvement reads the outcome record and starts no judge of its own when the record has a judged verdict
 - OUT-AC10 (OUT-B26): A fixture workflow with a `met` run that was rerun, a `met_with_open` run that was rerun, a `met` run whose `later[]` holds an entry with a review in state `changes_requested`, a `met` run whose `later[]` holds an entry with a follow-up commit that changed a file it wrote, a `met_with_open` run whose `later[]` holds an entry with a review in state `changes_requested`, and a `met` run with none of these shows exactly the first four as escapes in `outcome show` and `outcome candidates`
+- OUT-AC16 (OUT-B33, OUT-B34): An `outcome.json` whose intermediate and final criteria declare `consumer`, `check_reads` and `about_package` gives the gates criteria that hold the three, and one whose `check_reads` is another word than `field` or `prose` is `outcome-criterion-invalid`
 
 ## Open questions
 
