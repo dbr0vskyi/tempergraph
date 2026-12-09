@@ -174,7 +174,9 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
 # `outcome.json` there declared 147 criteria, 111 of them blockers.
 BASE_CRITERIA, BASE_BLOCKERS = 147, 111
 # The count of `oversized-step` findings of the package's audit (`Definition.c1`) that a change may not exceed.
-OVERSIZED_CEILING = 3  # triage, discovery and code; the gates only lost criteria since the base commit, so this holds it
+# At the base commit `outcome.json` gave triage 10, discovery 20 and code 20 blockers (over the limit of 8) and every
+# other unit 8 or fewer; templates and file artifacts are under their limits: three findings.
+OVERSIZED_CEILING = 3
 REMOVED = (  # the 27 criteria about the package itself, in the base outcome document
     "ts-dsh-limit", "ts-dis-over", "ts-dis-adrpointer", "ts-dis-narrow", "ts-dis-preview", "ts-dis-previewed",
     "ts-dis-pending", "ts-dis-gate", "ts-dis-mended", "ts-plan-reading",
@@ -272,6 +274,13 @@ def test_ac_5_a_changed_check_passes_its_must_pass_and_fails_its_must_fail_under
     assert no.result == "FAIL"
     named = {f.criterion for f in no.findings if f.status == "fail"}
     assert named and named <= declared(unit) and not named & set(REMOVED), named
+
+
+def test_ac_5_the_code_check_passes_a_finished_plan_without_a_finding_of_a_removed_criterion(tmp_path: Path) -> None:
+    # AC 5
+    ok = run_fixture("code", EVALS / "code" / "must-pass" / "1-done", tmp_path)
+    assert ok.result == "PASS", ok.evidence
+    assert [f.criterion for f in ok.findings if f.criterion in REMOVED] == []
 
 
 def test_ac_5_the_code_check_fails_an_unfinished_plan_under_a_declared_criterion(tmp_path: Path) -> None:  # AC 5
