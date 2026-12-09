@@ -830,6 +830,7 @@ class Judgement:
     gap_unread: bool = False
     confidence: float = 0.0
     summary: str = ""
+    remarks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

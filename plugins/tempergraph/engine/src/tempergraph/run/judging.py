@@ -13,8 +13,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tempergraph.contracts import CheckResult, Criterion, CriterionFinding, GateSpec, Judgement, Verdict
-from tempergraph.security.scrub import head_tail
+from tempergraph.security.scrub import clip, head_tail
 
+REMARK_COUNT = 10  # RMK-B1
+REMARK_LIMIT = 300
 REQUEST_LIMIT = 32_000
 ACCOUNT_LIMIT = 8_000
 REASK_TAIL = 8_000
@@ -39,8 +41,10 @@ End your answer with one fenced JSON block:
 {"criteria": [{"n": 1, "id": "<id or null>", "status": "MET|PARTIAL|UNMET|N/A|UNVERIFIABLE",
   "evidence": "<what you saw, with file and line>", "place": "<where>", "fix": "<one line>",
   "defect_in": null, "no_change": false, "unread": false}],
- "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>"}
+ "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>", "remarks": []}
 ```
+`remarks` takes one line for each observation that no criterion asks about.
+A remark is not a grade and decides nothing: it changes no verdict, spends no retry and pauses no run.
 Confidence: 1.0 you checked every criterion directly; 0.75 most, with small gaps; 0.5 several criteria rest on
 indirect evidence; 0.25 you could check little.
 Grade UNVERIFIABLE a criterion whose grade rests on something your tools cannot reach.
@@ -242,7 +246,10 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
             defect_in=(where.strip() or None) if isinstance(where, str) else None, no_change=bool(row.get("no_change")),
             unread=bool(row.get("unread"))))
     conf = data.get("confidence")
-    return Judgement(criteria=tuple(findings), gap=bool(data.get("gap")), gap_unread=bool(data.get("gap_unread")),
+    raw = data.get("remarks")
+    remarks = tuple(line for line in (clip(r, REMARK_LIMIT) for r in raw if isinstance(r, str) and r.strip())
+                    if line)[:REMARK_COUNT] if isinstance(raw, list) else ()
+    return Judgement(remarks=remarks,criteria=tuple(findings), gap=bool(data.get("gap")), gap_unread=bool(data.get("gap_unread")),
                      confidence=float(conf) if isinstance(conf, int | float) else 0.0,
                      summary=str(data.get("summary") or "")[:300],
                      coverage=dict(data["coverage"]) if isinstance(data.get("coverage"), dict) else {})
@@ -259,9 +266,11 @@ class Outcome:
     back_to: str | None = None
     reason: str = ""
     statuses: list[dict[str, Any]] = field(default_factory=list)
+    remarks: list[str] = field(default_factory=list)  # RMK-B2: kept apart from `notes`, decides nothing
 
     def to_json(self) -> dict[str, Any]:
         return {"verdict": str(self.verdict), "blockers": self.blockers, "notes": self.notes, "gap": self.gap,
+                "remarks": self.remarks,
                 "confidence": self.confidence, "confidence_source": self.confidence_source,
                 "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses}
 
@@ -340,7 +349,8 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
                        reason="unparsed")
     failing: list[tuple[Criterion, CriterionFinding, str]] = []
     escalate = False
-    out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence)
+    out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence,
+                  remarks=list(judgement.remarks))
     for i, c, f, status in _graded(judgement, gate, check):
         out.statuses.append({"n": i, "id": c.id, "status": status})
         if status in ("MET", "N/A"):

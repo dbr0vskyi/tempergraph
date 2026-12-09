@@ -654,6 +654,8 @@ class EngineNodes:
         prev_unit = self._previous_unit(unit, path_units)
         prev_judged = ((state.get("judgements") or {}).get(prev_unit) or {}) if prev_unit else {}
         notes = tuple(prev_judged.get("notes") or ()) if first else ()
+        # RMK-B4: the remarks of the previous unit's judgement for a first attempt, of this unit's own for a retry
+        remarks = tuple(str(r) for r in ((prev_judged if first else judged).get("remarks") or ()))
         lessons_text = lessonsmod.block(lessonsmod.load(spec, unit))
         prior_check = prev.get("check") if retry else None  # BUD-B16: the previous attempt's failing check, same visit and item
         # what the attempt's prompt is made from; a refused attempt keeps it, because the judge node overwrites the
@@ -664,7 +666,7 @@ class EngineNodes:
             "check_evidence": str(((prev.get("check") or {}).get("evidence")) or "") if retry else "",
             "previous_report": str(prev.get("text") or "") if retry else "",
             "paths_only": retry and bool(prev.get("cut_off")),
-            "notes": [*notes, *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
+            "notes": [*notes, *(remarks if first or retry else ()), *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
             "visit_reason": str(((state.get("visits") or {}).get(unit) or {}).get("reason") or "") if first else "",
             "visit_from": str(((state.get("visits") or {}).get(unit) or {}).get("from") or "") if first else "",
             "feedback": str(fb.get("text") or "") if fb.get("as") == "feedback" else "",
@@ -2300,6 +2302,7 @@ class EngineNodes:
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
             **({"gap_statement": statement} if statement else {}),
+            **({"remarks": list(judgement.remarks)} if judgement is not None and judgement.remarks else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))
