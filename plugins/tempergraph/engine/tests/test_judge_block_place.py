@@ -41,7 +41,7 @@ def test_jbp_ac1_every_judge_prompt_asks_for_place_and_owner() -> None:
 
 
 @pytest.mark.parametrize("value", [["charter"], {"k": "charter"}, 3, True, "  "])
-def test_jbp_ac2_a_defect_in_that_is_no_text_names_no_output(value: Any) -> None:
+def test_jbp_ac2_a_defect_in_that_is_no_text_names_no_output(value: Any) -> None:  # JBP-AC2
     o = outcome([row(1, "UNMET", defect_in=value), row(2, "MET")], back={"charter": "make"})
     assert o.verdict is Verdict.RETRY and all("defect_in" not in b for b in o.blockers)
 
@@ -53,7 +53,7 @@ def test_jbp_ac2_a_padded_defect_in_goes_back_and_an_unknown_one_retries() -> No
     assert o.verdict is Verdict.RETRY
 
 
-def test_jbp_ac3_owner_unknown_marks_a_partial_and_an_unmet_blocker() -> None:
+def test_jbp_ac3_owner_unknown_marks_a_partial_and_an_unmet_blocker() -> None:  # JBP-AC3
     o = outcome([row(1, "PARTIAL", owner_unknown=True), row(2, "UNMET", owner_unknown=True)])
     assert [b.get("owner_unknown") for b in o.blockers] == [True, True]
 
@@ -74,7 +74,7 @@ def test_jbp_ac3_the_judgement_record_holds_the_mark(repo: Path) -> None:
     assert rec["marks"] == {"c-file": {"owner_unknown": True}, "c-two": {"owner_unknown": True}}
 
 
-def test_jbp_ac4_an_empty_or_foreign_place_with_no_mark_is_retried() -> None:
+def test_jbp_ac4_an_empty_or_foreign_place_with_no_mark_is_retried() -> None:  # JBP-AC4
     assert outcome([row(1, "UNMET", place=""), row(2, "MET")]).verdict is Verdict.RETRY
     assert outcome([row(1, "UNMET", place="earlier/charter.md"), row(2, "MET")]).verdict is Verdict.RETRY
 
