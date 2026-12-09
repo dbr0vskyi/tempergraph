@@ -78,7 +78,7 @@
         "action": "none",
         "reason": "the criteria left outcome.json and are package facts of the specs, each proved by a test of the package; no setting, declaration a run reads or stored document of a run changes"
       },
-      "line": "The run gates no longer grade statements about the package itself, and a judge marks a place it did not open instead of failing the step.",
+      "line": "Run gates no longer grade statements about the package itself, and a judge marks a place it did not open instead of failing the step.",
       "group": "Plans",
       "proof": [
         "GCR-AC1",
