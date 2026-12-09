@@ -24,7 +24,7 @@ from tempergraph.executors.standins import standin
 from tempergraph.model.validate import validate
 from tempergraph.package.loader import load_package
 from tempergraph.run.runner import RunSettings, resume, start
-from tempergraph.store.layout import state_root_path
+from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.packages import package_parts, write
 from .test_run import DRAFT, REVIEW, judge, registry, verdict_block
@@ -73,7 +73,8 @@ def workflow():
 CLEAN = HEAD + '''
 
 def workflow():
-    first = Gate(judge=judge(), criteria=[crit("d1", "The notes read well"), crit("d2", "The notes are complete")])
+    first = Gate(check=gate_check, judge=judge(),
+                 criteria=[crit("d1", "The notes read well"), crit("d2", "The notes are complete")])
     review = Gate(judge=judge(), criteria=[crit("r1", "The notes read well")])
     return Workflow(order=["draft", "review"], routing=Routing(description="Write notes"),
                     issue_repository="acme/notes", allow_commands=["git status"],
@@ -132,7 +133,7 @@ def gdr(doc: dict[str, Any]) -> list[dict[str, Any]]:
 
 @pytest.fixture
 def pair(tmp_path: Path) -> tuple[Path, Path]:
-    return (package(tmp_path, "gdr-broken", BREAKING, "c-prose"), package(tmp_path, "gdr-clean", CLEAN, "k1"))
+    return (package(tmp_path, "gdr-broken", BREAKING, "c-prose"), package(tmp_path, "gdr-clean", CLEAN, "d1"))
 
 
 def test_gdr_ac7_the_fixture_pair_leaves_one_finding_of_each_rule_and_none(pair: tuple[Path, Path],
@@ -184,12 +185,9 @@ def test_gdr_ac8_both_workflows_validate_alike_start_resume_and_end_in_one_state
                                                                                repo: Path) -> None:  # GDR-AC8
     specs = {n: dataclasses.replace(spec_of(p), outcome=None) for n, p in zip(("broken", "clean"), pair, strict=True)}
     found = {n: sorted((f.code, f.severity) for f in validate(s, CAPS)) for n, s in specs.items()}
-    # the five findings add no validation finding: the errors are the same (none), and every finding of the clean
-    # one is also the broken one's; the broken one adds only what its check gate and fail-case-less check bring
-    assert [x for x in found["broken"] if x[1] == "error"] == [x for x in found["clean"] if x[1] == "error"] == []
-    assert set(found["clean"]) <= set(found["broken"])
-    assert {c for c, _ in found["broken"]} - {c for c, _ in found["clean"]} <= {
-        "check_without_fail_case", "check_without_pass_case", "docs-drift"}
+    # both have a check gate on the first unit, and the five findings add no validation finding: the same findings
+    assert found["broken"] == found["clean"]
+    assert not [x for x in found["broken"] if x[1] == "error"]
     width = {"broken": 7, "clean": 2}  # the criteria of the first unit's gate
     final = {}
     for name, spec in specs.items():
@@ -201,6 +199,9 @@ def test_gdr_ac8_both_workflows_validate_alike_start_resume_and_end_in_one_state
         back = resume(spec, "T-1", repo, registry(ex), decision="retry", settings=NO_SLEEP)
         assert back.exit_code is ExitCode.FINISHED, back.message
         final[name] = classify(state_root_path(repo), spec, "T-1")
+        log = run_dir(state_root_path(repo), spec.name, "T-1") / "run.jsonl"
+        kinds = [json.loads(ln)["kind"] for ln in log.read_text().splitlines()]
+        assert "check" in kinds, kinds  # the scripted check ran in both
     assert final == {"broken": ThreadState.FINISHED, "clean": ThreadState.FINISHED}
 
 
