@@ -7,8 +7,12 @@
   "task_id": "q5",
   "workflow_version": "0.9.0+f1d4fb3635ba",
   "seq": 511,
-  "lease": null,
-  "pushed_at": "2026-12-09T01:36:55.359Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 2764132,
+    "since": "2026-12-09T01:39:00.876Z"
+  },
+  "pushed_at": "2026-12-09T01:39:04.174Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "5d070b4ca7da27934c1e77ba713c523fbb3d73ce52d9a739c523d30b25db085c",
@@ -27,7 +31,7 @@
     "run/exit.json": "805aef8f5b03f365fbe70f5243b8ef3c49e2f7ccabcd5acd5386abc5d7643f7d",
     "run/findings.json": "b31a21b8005d268ad7dc3702f4e118c0879d4bf77acefc56f50880a4ae4c6e6d",
     "run/pause-workspace.json": "90fb4fe74e298aca4884059f1700c7efde3354d97e2c4bd3d5c3398a7c0f8791",
-    "run/process.log": "0aeaec510efedcad6ca7aa9b24679009d56154cb50ac2c9a2db79f4ed2a9c483",
+    "run/process.log": "9f35affd27098965086ea3bcb8edbd26ca9c558936ff6da2ff36e2f6f782debd",
     "run/run.jsonl": "e62281fdb997ad2ed1bf9d204bcaed1c1e200233d09ba65afb541af4f24aad18",
     "run/sessions/discovery.1.judge/activity.jsonl": "27802edcb24c28303610370c0b7985b871a9f8b4da3b73c98b12f24617a0f01e",
     "run/sessions/discovery.1.judge/digest.json": "f108f59bc0d756384892d5730e11d16ed24dffcbd6c3b0b6110cffdbad90f701",
