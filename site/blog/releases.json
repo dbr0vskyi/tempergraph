@@ -72,5 +72,10 @@
     "date": "2026-12-09",
     "title": "Runs record the workflow version with its digest",
     "intro": "A run now records its workflow version as the version plus the first 12 hex of the content digest, so statistics grouped by version no longer pool revisions of one package."
+  },
+  "0.11.4": {
+    "date": "2026-12-09",
+    "title": "The prompt audit flags dated prompt patterns",
+    "intro": "`audit prompts` now has five info rules for pressure words, verification rituals, scripted reasoning, standing delegation and unenforced output caps, versioned so a package can pin or turn them off."
   }
 }

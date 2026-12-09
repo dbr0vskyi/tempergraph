@@ -1,0 +1,18 @@
+{
+  "summary": "The prompt audit gains five versioned info rules for dated prompt patterns. Nothing needs doing on upgrade.",
+  "highlights": [
+    "Five info rules show under `--all`; `audit.ignore` with a reason silences one, and `audit.prompt_pattern_version` pins or disables the set."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Audit",
+      "lines": [
+        {
+          "text": "Flag dated prompt patterns in the prompt audit with versioned rules",
+          "id": "E0.11.4-1"
+        }
+      ]
+    }
+  ]
+}
