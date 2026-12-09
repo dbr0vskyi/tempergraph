@@ -749,6 +749,8 @@ class EngineNodes:
             for ov in parsed.overflows:
                 self.ctx.log.write("value_overflow", unit=unit, item=iid, attempt=attempt, key=ov["key"],
                                    chars=ov["chars"], max_chars=ov["max_chars"], outcome=ov["outcome"])
+        if parsed.blocked_dropped:  # PRM-B17: one record, whatever the session's outcome, and no text of the output
+            self.ctx.log.write("blocked_line_dropped", unit=unit, item=iid, attempt=attempt)
         after_failed, after_env, after_spent = None, False, None
         if res.ok and st.after:
             after_failed, after_env, after_arts, after_spent = self._scripts(st.after, unit, attempt, "after", state,

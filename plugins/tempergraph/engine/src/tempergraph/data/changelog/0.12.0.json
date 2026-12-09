@@ -185,6 +185,26 @@
       "line": "An engine version with notes and no date no longer fails the site build; it stays off the blog until it is released.",
       "group": "Site",
       "note": "The site build leaves an engine version that has change notes and no date out of the blog and reports no problem about it, and it takes a release post's title and intro from the `release` of the notes."
+    },
+    {
+      "id": "E0.12.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A step's `BLOCKED: none` line is read as no blocker, and the run records that it was dropped.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the output parser reads one more text as no blocker and the run log gains a record kind; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "PRM-AC12",
+        "PRM-AC13"
+      ],
+      "line": "A step that ends with `BLOCKED: none` is no longer paused for a blocker; the run records `blocked_line_dropped`.",
+      "group": "Run",
+      "note": "A `BLOCKED:` line in the last lines of a step's output whose only text is `none` (any letter case, one closing full stop, backticks around the line or the word) is read as if it were not there: the step is not paused for it, and every other last line, above or below it, is still read. `BLOCKED:` with any other text, or with no text, stays a blocker. For each attempt that had such a line the run writes one `blocked_line_dropped` record holding the unit and the attempt and no text of the output, whatever the session's outcome; the `events` verb lists it by its kind."
     }
   ],
   "release": {
