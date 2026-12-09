@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import shutil
+import string
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -213,6 +214,35 @@ _NOT_COMPARED = ("The comparison is a net for copied text and no proof that a re
                  f" {MIN_PLAIN} characters of plain form (an email address or a token among them) and records outside"
                  " the checkpoint history, `evidence/` and `answers/` of the thread are not compared, and the person"
                  " who reviews the case remains the control.")
+
+
+_MARKER = re.compile(r"^\s*(?:[-*+•‣◦▪●]|\d+[.)])\s+")
+_TOKEN = re.compile(r"[A-Za-z0-9_-]+")
+_PREFIXES = ("sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xoxa-", "xoxb-", "xoxp-", "xoxr-", "xoxs-",
+             "AKIA", "AIza")  # CCI-B27, after the single-token shapes of `security/scrub.py`
+_ASCII_PUNCT = string.punctuation
+
+
+def _is_secret(text: str) -> bool:
+    core = _MARKER.sub("", text, count=1).strip().strip(_ASCII_PUNCT + " \t").strip()
+    if not core or any(c.isspace() for c in core):
+        return False
+    if core.count("@") == 1 and not core.startswith("@"):
+        domain = core.split("@")[1]
+        if "." in domain[1:-1]:
+            return True
+    if not _TOKEN.fullmatch(core):
+        return False
+    if len(core) >= 16 and any(c.isalpha() for c in core) and any(c.isdigit() for c in core):
+        return True
+    return any(core.startswith(p) and len(core) >= len(p) + 8 for p in _PREFIXES)
+
+
+def _secret_line(rows: list[tuple[str, int]]) -> int | None:
+    """CCI-B25 to CCI-B27: the first file line whose text is only an e-mail address, a long mixed token or a token of a
+    known credential prefix, once its list marker, white space and punctuation at the ends are taken off."""
+    lines = [n for text, n in rows if _is_secret(text)]
+    return min(lines) if lines else None
 
 
 def plain(text: str) -> str:
@@ -463,6 +493,7 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
         raise CalibrationError(f"{shown(links[0].relative_to(fixture))}: a link in the offered fixture is refused")
     held: list[str] = []
     not_text: list[str] = []
+    secret_files: list[str] = []
     in_folders: list[str] = []
     for p in sorted(files + folders):
         if refused_name(p.name) and shown(p.parent.relative_to(fixture)) not in in_folders:
@@ -482,16 +513,23 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
             continue
         rows = [(raw, n) for n, raw in enumerate(text.splitlines(), 1)]
         hits = [local.first_line(rows), local.fused_line(rows)]
+        secrets = [_secret_line(rows)]
         if p.suffix.lower() in (".json", ".jsonl"):
             json_rows = _json_rows(text, p.suffix.lower())
             hits.append(local.first_line(json_rows))
             hits.append(local.fused_line(json_rows))
+            secrets.append(_secret_line(json_rows))
         found = [n for n in hits if n is not None]
         if found:
             held.append(f"{shown(rel)}:{min(found)}")
-    if held or not_text or in_folders:
+        alone = [n for n in secrets if n is not None]
+        if alone:
+            secret_files.append(f"{shown(rel)}:{min(alone)}")
+    if held or not_text or in_folders or secret_files:
         groups = [f"{what} ({', '.join(places)})" for what, places in (
-            ("files that hold a line of the thread's text", held), ("files that are not UTF-8 text", not_text),
+            ("files that hold a line of the thread's text", held),
+            ("files that hold a line that is only a secret", secret_files),
+            ("files that are not UTF-8 text", not_text),
             ("folders that hold a name of the thread's text", in_folders)) if places]
         raise CalibrationError("the fixture is refused; rewrite it in your own words: " + "; ".join(groups) + ". "
                                + _NOT_COMPARED)

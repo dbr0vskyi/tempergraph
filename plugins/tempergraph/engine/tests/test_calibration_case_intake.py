@@ -790,6 +790,35 @@ def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path
     assert add(spec, repo, did, rewrite(tmp_path, "neutral"), "case-neutral")["files"] > 0
 
 
+def test_a_line_that_is_only_a_secret_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC21
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    secrets = ["a.b@example.org", "release-2026-12-09", "AKIAABCDEFGH", "ghp_abcdefgh", "sk-abcdefgh", "xoxb-12345678",
+               "github_pat_abcdefgh", "AIzaabcdefgh", "- a.b@example.org", "1) release-2026-12-09", "* AKIAABCDEFGH.",
+               "  (ghp_abcdefgh);  ", "Abcdefghij1234567890" * 4]
+    for i, secret in enumerate(secrets):
+        fx = rewrite(tmp_path, f"secret-{i}", request=NEUTRAL_LINES + secret + "\n")
+        message = refusal(spec, repo, tmp_path, did, fx, f"secret-{i}")
+        assert "request.md:3" in message, (secret, message)
+        assert "only a secret" in message
+        says_what_it_is(message)
+        core = secret.strip(" -*+()1).;")
+        assert core not in message and core.split("@")[0] not in message
+    # a string of a JSON file, whatever the line length
+    text = json.dumps({"a": 1, "k": ["Plain words here.", "AKIAABCDEFGH", "a.b@example.org"]}, indent=2) + "\n"
+    fx = rewrite(tmp_path, "secret-json")
+    (fx / "workspace" / "lines.json").write_text(text)
+    message = refusal(spec, repo, tmp_path, did, fx, "secret-json")
+    assert f"workspace/lines.json:{line_of(text, 'AKIA')}" in message
+    says_what_it_is(message)
+    # plain words, a short identifier, a token of letters only, a token a character short, an address inside a line
+    admitted = ["Plain words only on this line.", "short-id7", "qwertyuiopasdfghjklz", "abcdefg12345678",
+                "AKIAABCDEFG", "a@b", "write to a.b@example.org today", "word ghp_abcdefghijkl", "sk-abcdefg"]
+    for i, line in enumerate(admitted):
+        fx = rewrite(tmp_path, f"plain-{i}", request=NEUTRAL_LINES + line + "\n")
+        assert add(spec, repo, did, fx, f"plain-{i}")["files"] > 0, line
+
+
 def test_a_file_that_is_not_utf8_text_is_refused_with_its_name(repo: Path, tmp_path: Path) -> None:  # AC 4, CCI-AC13
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
