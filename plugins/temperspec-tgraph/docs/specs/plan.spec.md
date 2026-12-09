@@ -16,4 +16,7 @@ Part of the [overview](overview.spec.md).
 - [ ] ts-plan-ruleread Each rule file the plan prompt names (plan.rule.md, documents.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session
 - [ ] ts-plan-commit Every file the plan step changed is committed
 - [ ] ts-plan-spec No plan requirement contradicts a behaviour of a spec the plan references
+
+## 7. Package facts
+
 - [ ] ts-plan-reading The plan prompt tells the session to start from the hand-off's reading list and to open another file only for what the list does not answer

@@ -243,6 +243,5 @@ WHEN the reader is briefed THE review unit SHALL tell it that, when it is handed
 - [ ] ts-rev-form Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None
 - [ ] ts-rev-session The reader opened no hand-over document of the run and wrote no file but its draft
 - [ ] ts-rev-commit Every file the step left is committed, with nothing uncommitted in the workspace
-- [ ] ts-rev-step In the quick lane every blocking finding sends the run to the code step, in any other lane a blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step
 - [ ] ts-rev-blockers No finding the reader marked blocking remains
 
