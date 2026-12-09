@@ -13,6 +13,8 @@ At a thread's final exit the loop is in one of three states: it files its findin
 - `local-observability-store.spec.md`: the run folder and the owner-only modes of what it holds (LOS-B7, LOS-B8)
 - `loop-issue-cap.spec.md`: a create the cap keeps, or whose count cannot be read, waits in the outbox (ICAP-B5, ICAP-B7); with no cap, one whose issue list cannot be read waits (ICAP-B21); what a dry run shows for the cap (ICAP-B11); delivery by hand is a filing (ICAP-B13)
 - `loop-issues.spec.md`: the labels, the body and the comment on an open issue that a filing sends (ISS-B1, ISS-B2, ISS-B7); a mute (ISS-B3); the run-log excerpt with no free text (ISS-B10); the day's bound of comments to one issue (ISS-B13); a waiting entry that is too old (ISS-B18)
+- `loop-report-fields.spec.md`: a report that would hold an undeclared field is withheld (LRF-B8)
+- `loop-report-gate.spec.md`: a report that would hold a refused value is withheld (LRG-B2)
 - `loop-summary-and-review-retries.spec.md`: the summary says how the exit filed (SIL-B52)
 - `run-events.spec.md`: settings and workflow changes (EVT-B11)
 - `run-options.spec.md`: dry run and no dry run on start and on resume (ROP-B9, ROP-B14)
@@ -162,10 +164,10 @@ WHEN a filing, at a final exit or by `improve outbox send` ([ICAP-B13](loop-issu
 
 ### LFS-B17 A report that is neither sent nor kept waiting is withheld with its reason
 
-WHEN the filing rules decide that a finding is sent as a report and the loop neither sends the report nor keeps it waiting in the outbox THE loop SHALL withhold it with the one reason that stopped it: `autonomy_record` (the exit is held, LFS-B5), `dry_run`, `muted` ([ISS-B3](loop-issues.spec.md); in a dry run, read from the `muted` its record holds and never from a missing draft), `comment_capped` ([ISS-B13](loop-issues.spec.md)) or `expired` ([ISS-B18](loop-issues.spec.md)).
+WHEN the filing rules decide that a finding is sent as a report and the loop neither sends the report nor keeps it waiting in the outbox THE loop SHALL withhold it with the one reason that stopped it: `autonomy_record` (the exit is held, LFS-B5), `dry_run`, `muted` (ISS-B3; in a dry run, read from the `muted` its record holds and never from a missing draft), `comment_capped` (ISS-B13), `expired` (ISS-B18), `undeclared_field` (LRF-B8) or `refused_value` (LRG-B2).
 
 - GIVEN an exit held at the level `record` and a dry run, each with one finding that meets the filing rules WHEN their loop children end THEN each has one withheld report, with the reason `autonomy_record` and `dry_run` respectively
-- GIVEN a cause that a closed issue mutes, a comment over the day's bound and a waiting entry first queued more than `outbox.max_age_days` days earlier WHEN a filing runs THEN each is withheld, with the reason `muted`, `comment_capped` and `expired` respectively
+- GIVEN a cause that a closed issue mutes, a comment over the day's bound, a waiting entry first queued more than `outbox.max_age_days` days earlier, a report that would hold an undeclared field and a report that would hold a refused value WHEN a filing runs THEN each is withheld, with the reason `muted`, `comment_capped`, `expired`, `undeclared_field` and `refused_value` respectively
 - GIVEN a create that the cap keeps and a finding recorded `below_count` WHEN a filing runs THEN the create is a waiting report, the finding is no report, and neither is withheld
 
 ### LFS-B18 A create kept for an unread issue list is reported as `list_unreadable`
@@ -175,6 +177,13 @@ WHEN a filing keeps a create because an issue list cannot be read with no cap in
 - GIVEN such an entry WHEN `improve outbox list` and `improve reports` run THEN its row holds `list_unreadable` `true` and its report waits with the reason `list_unreadable`
 - GIVEN that entry sent by a later filing WHEN `improve reports` runs THEN it lists the report once, as sent
 - GIVEN a dry run under no cap and a read of the open or closed issues that fails twice WHEN the loop child ends THEN each `would_file` holds `list_unreadable` in its `note` and no `capped`
+
+### LFS-B19 A report withheld for an undeclared field and one withheld for a refused value are listed apart
+
+WHEN a filing withholds reports of one cause in one repository, some for an undeclared field ([LRF-B8](loop-report-fields.spec.md)) and some for a refused value ([LRG-B2](loop-report-gate.spec.md)), THE loop SHALL list one withheld report for each of the two reasons (LFS-B16).
+
+- GIVEN a report of a cause that would hold an undeclared field and another report of that cause in that repository that would hold a refused value WHEN a filing withholds both THEN `improve reports` lists two withheld reports, one with each reason
+- GIVEN two reports of one cause in one repository, each of which would hold an undeclared field WHEN a filing withholds both THEN `improve reports` lists one withheld report with that reason
 
 ## Acceptance criteria
 
@@ -194,5 +203,6 @@ WHEN a filing keeps a create because an issue list cannot be read with no cap in
 - LFS-AC14 (LFS-B14): Against a memory code host, a dry run and a filing of the same fixture findings agree, with the drafts equal to the writes the filing sends, for a cause over the day's bound of comments (one `comment_capped` record in both, no write, no draft), for a cause whose latest closed loop issue is a duplicate of an open issue (the draft is the comment the filing sends to that issue and the dry run leaves no binding record), for a cause whose binding cannot be read (one `binding_unreadable` record in both), for a cause that a closed duplicate target mutes (no draft) and for a second cause that the day's bound stops after a first comment to the same issue; a dry run leaves a write that waits in the outbox where it is and does not count it
 - LFS-AC15 (LFS-B15): Against a stand-in code-host tool signed in as a fixture account, an issue and a comment that the loop writes are written as that account, and with no account signed in each write is refused and its payload is in the outbox
 - LFS-AC16 (LFS-B16): Against a memory code host, a fixture filing that opens an issue, comments on another, keeps a create for the cap and sends a create kept at an earlier exit leaves, for each report, its kind, repository, cause and time and, for each sent one, its number and link, and `improve outbox send` on a fixture outbox leaves the same facts for each report it sends; a fixture trial's result comments leave a sent `result comment` for each issue, and a refused one waits with that kind and is one sent report after a later filing
-- LFS-AC17 (LFS-B17): A fixture exit held at the level `record`, a fixture dry run, a cause that a closed issue mutes, a comment over the day's bound and a waiting entry past `outbox.max_age_days` each leave one withheld report with the reason `autonomy_record`, `dry_run`, `muted`, `comment_capped` and `expired` respectively, a dry run that keeps no draft still withholds only the muted cause as `muted`, and a create kept for the cap leaves a waiting report and no withheld one
+- LFS-AC17 (LFS-B17): A fixture exit held at the level `record`, a fixture dry run, a cause that a closed issue mutes, a comment over the day's bound, a waiting entry past `outbox.max_age_days`, a report with an undeclared field and a report with a refused value each leave one withheld report with the reason `autonomy_record`, `dry_run`, `muted`, `comment_capped`, `expired`, `undeclared_field` and `refused_value` respectively, a dry run that keeps no draft still withholds only the muted cause as `muted`, and a create kept for the cap leaves a waiting report and no withheld one
 - LFS-AC18 (LFS-B18): Against a memory code host whose read of open, or of closed, issues fails twice, each create that a filing under no cap keeps leaves one `list_unreadable` result that holds only the repository, the fingerprint, the title and the list, its outbox entry holds `list_unreadable` `true` and no `capped`, `improve outbox list` shows the mark, `improve reports` lists the report as waiting with that reason and as sent once a later filing has sent it, and a dry run's `would_file` holds `list_unreadable` in its `note` and no `capped`
+- LFS-AC19 (LFS-B19): A fixture list of filing results that holds one `undeclared_field` result and one `refused_value` result for one repository and cause leaves two withheld reports, one with each reason, and a list that holds two `undeclared_field` results for one repository and cause leaves one withheld report

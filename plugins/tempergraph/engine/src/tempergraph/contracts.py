@@ -607,7 +607,8 @@ class InfraCause(StrEnum):
     THROTTLED = "throttled"
 
 
-ErrorKind = Literal["model", "refused", "cap_reached", "turn_cap", "denied", "auth", "unknown"]
+ErrorKind = Literal["model", "refused", "cap_reached", "turn_cap", "denied", "auth", "unknown",
+                    "member_changed_the_workspace", "no_decision"]  # the last two are the council's (`council_run`)
 SessionKind = Literal["step", "retry", "judge", "judge_reask", "judge_reread", "grouping", "member", "member_reask", "chair"]
 
 

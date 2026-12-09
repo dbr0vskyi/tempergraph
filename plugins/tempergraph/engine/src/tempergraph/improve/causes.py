@@ -6,12 +6,13 @@ carry one `:<detail>` part (a refusal class, a criterion id, an infra cause, a p
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from tempergraph.improve import params
+from tempergraph.improve import params, report_sets
 from tempergraph.model import flow
 
 Klass = Literal["fault", "infra", "designed"]
@@ -23,10 +24,24 @@ class Cause:
     side: str  # engine, workflow, executor, host; `executor` becomes `executor:<name>` on the finding
     remedy: str
     rate: bool = False  # FRC-B16: a detector that fires at a fixed rate; its count is held to a share of threads
+    detail: str = "id"  # LRF-B9: the type of what follows the first `:` of the code (a type of `report_fields`)
+
+
+# The type of the detail of a code, by its base (LRF-B9): `id` is the default (a criterion, unit, capability or
+# refusal class the run declares or records); the rest are fixed words of the engine or the executor.
+DETAIL_TYPES: dict[str, str] = {
+    "infra": "enum", "escalation": "enum", "finalizer_undelivered": "enum", "agent_decided": "enum",
+    "unknown_tool_name": "tool name", "answer_overrode": "enum", "retry_passed_unchanged": "enum",
+    "tool_access": "enum", "guard": "enum", "review_repeat": "enum", "executor_error": "enum", "timeout": "enum",
+    "slow_host": "enum", "usage_limit": "enum", "grant_missing": "tool name", "grant_unused": "tool name",
+}
+# The words the engine writes after the `:` of a code whose detail is an `enum` (LRF-B4, LRF-B9).
+DETAIL_WORDS: dict[str, frozenset[str]] = {b: report_sets.detail_words(b) for b, t in DETAIL_TYPES.items()
+                                           if t == "enum"}
 
 
 # The base code (before any `:`) decides the class, the side and the fixed remedy text.
-CAUSES: dict[str, Cause] = {
+_ENTRIES: dict[str, Cause] = {
     "tool_access": Cause(klass="fault", side="workflow",
                          remedy="Declare the tool or command the step needed in the unit's tools or allow-list"),
     "grant_missing": Cause(klass="fault", side="workflow",
@@ -141,24 +156,29 @@ CAUSES: dict[str, Cause] = {
     "person_stop": Cause(klass="designed", side="workflow", remedy="Recorded only: a person stopped the run"),
     "cost_cap": Cause(klass="designed", side="workflow", remedy="Recorded only: the run cost cap drained the run"),
 }
+CAUSES: dict[str, Cause] = {k: dataclasses.replace(v, detail=DETAIL_TYPES.get(k, "id")) for k, v in _ENTRIES.items()}
 
 
 def cause_of(code: str) -> Cause:
+    """The class, side, remedy and detail type of a code; a code with no entry is a `fault` of the `engine` (LRF-B18)."""
     if code == "timeout:slow_host":  # SRV-B12: the slow-host shape joins SIL's host side
-        return Cause(klass="infra", side="host", remedy="Recorded only: the session timed out on a slow host")
+        return Cause(klass="infra", side="host", detail="enum",
+                     remedy="Recorded only: the session timed out on a slow host")
     if code == "review_repeat:environment_fault":  # SRV-B26: an environment fault is the host's, never the workflow's
-        return Cause(klass="infra", side="host", remedy="Recorded only: reviews kept an environment fault")
+        return Cause(klass="infra", side="host", detail="enum", remedy="Recorded only: reviews kept an environment fault")
     if code == "answer_overrode:environment":  # FRC-B14: a proceed over a failure the check marked environmental
-        return Cause(klass="infra", side="workflow",
+        return Cause(klass="infra", side="workflow", detail="enum",
                      remedy="An operator proceeded over a failure the check marked environmental: name the check "
                             "and the environment it needs")
     if code.startswith("infra:") and code != "infra:slow_host":  # ENC-B2, ENC-B3: the remedy names the session cause
-        return Cause(klass="infra", side="engine",
+        return Cause(klass="infra", side="engine", detail="enum",
                      remedy=f"A session failed from its infrastructure ({_id(code[6:]) or 'unknown'}): "
                             "make the engine or its environment survive it")
     if code == "review_repeat:request_ambiguous":
-        return Cause(klass="designed", side="workflow", remedy="Recorded only: reviews kept an ambiguous request")
-    return CAUSES.get(code.split(":", 1)[0], Cause(klass="fault", side="engine", remedy="Unclassified cause"))
+        return Cause(klass="designed", side="workflow", detail="enum",
+                     remedy="Recorded only: reviews kept an ambiguous request")
+    return CAUSES.get(code.split(":", 1)[0], Cause(klass="fault", side="engine", detail="enum",
+                                                   remedy="Unclassified cause"))
 
 
 def _unit(session_key: str) -> str:
