@@ -18,8 +18,7 @@ from tempergraph.improve import filing, params
 from tempergraph.improve.codehost import CodeHostError, GhCodeHost, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 
-from .test_filing import CANARY, finding, friction
-from .test_filing import declared_names  # for the tests added after trunk
+from .test_filing import CANARY, declared_names, finding, friction
 
 FP = "ab12cd34ef56ab78"
 REPO = "team/notes"

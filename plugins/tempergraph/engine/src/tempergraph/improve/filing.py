@@ -346,13 +346,16 @@ Gate = report_gate.Collector | None
 SECTION_FIGURES = "evi" "dence"  # the section of the figures; its name is spelled apart (IMD-B2 keeps the word out)
 
 
-def _emit(c: Gate, section: str, field: str, value: Any = None, allowed: Any = None) -> None:
+def _emit(c: Gate, section: str, field: str, value: Any = None, allowed: Any = None, kind: str | None = None) -> None:
     """LRG-B2: hand the gate the field and the value a writer renders. The gate checks an `id` against its own set of
     names; a writer never names its own value (LRF-B3)."""
     if c is not None:
         if isinstance(value, str) and value in ("", "-"):  # no value, or the engine's own word for "no unit"
             value = None
-        c.emit(section, field, value, allowed)
+        if kind is None:
+            c.emit(section, field, value, allowed)
+        else:
+            c.emit(section, field, value, allowed, kind=kind)
 
 
 def _ds_names(ds: Sequence[Decision]) -> frozenset[str]:
@@ -398,7 +401,10 @@ def _emit_cause(c: Gate, section: str, shown: str) -> None:
     code, sep, detail = shown.partition(":")
     _emit(c, section, "cause_code", code)
     if sep:
-        _emit(c, section, "cause_detail", None if detail == REDACTED else detail)
+        kind = causes.cause_of(shown).detail  # LRF-B9: the detail has the type its code declares
+        words = causes.DETAIL_WORDS.get(code) if kind == "enum" else report_sets.tool_catalog() if kind == "tool name" else None
+        _emit(c, section, "cause_detail", None if detail == REDACTED else detail, words,
+              kind if kind in ("enum", "tool name") else None)
 
 
 def title(f: Mapping[str, Any], names: frozenset[str] | None = None, collector: Gate = None) -> str:

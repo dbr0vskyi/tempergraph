@@ -22,6 +22,7 @@ class _Emission:
     value: Any
     allowed: Collection[str] | None
     scan: bool = False
+    kind: str | None = None  # the type a cause's code declares for its detail, where it is not the table's (LRF-B9)
 
 
 class Collector:
@@ -32,10 +33,12 @@ class Collector:
         self.names = names
         self.emissions: list[_Emission] = []
 
-    def emit(self, section: str, field: str, value: Any = None, allowed: Collection[str] | None = None) -> None:
+    def emit(self, section: str, field: str, value: Any = None, allowed: Collection[str] | None = None,
+             kind: str | None = None) -> None:
         """One field of the report. A `value` of None says the field is written and holds no single value to read (the
-        parts of a line are scanned with `scan`)."""
-        self.emissions.append(_Emission(section, field, value, allowed))
+        parts of a line are scanned with `scan`). A `kind` reads the value as that type in place of the table's: the
+        detail of a cause has the type its code declares (LRF-B9)."""
+        self.emissions.append(_Emission(section, field, value, allowed, kind=kind))
 
     def scan(self, section: str, field: str, text: str) -> None:
         """A line of fixed words that holds typed parts: the line is read for a credential shape."""
@@ -46,6 +49,7 @@ def _problem(e: _Emission, names: frozenset[str]) -> str | None:
     kind = report_fields.FIELDS.get((e.section, e.field))
     if kind is None:
         return "undeclared_field"
+    kind = e.kind or kind
     if e.value is None:
         return None
     if e.scan:
