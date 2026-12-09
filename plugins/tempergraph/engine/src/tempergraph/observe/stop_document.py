@@ -360,7 +360,7 @@ def _unit_costs(spec: WorkflowSpec, fold: _Fold) -> tuple[list[dict[str, Any]], 
 
 def _events(recs: list[dict[str, Any]], tid: str) -> tuple[list[str], str | None]:
     """SDR-B6, SDR-B7: the last six narrated records newest first, and the command that prints the oldest of them first."""
-    last = [r for r in recs if r.get("kind") in NARRATED][-EVENTS_SHOWN:]
+    last = [r for r in recs if r.get("kind") in NARRATED and isinstance(r.get("seq"), int)][-EVENTS_SHOWN:]
     if not last:
         return [], None
     lines = [str(_text(narrate(r))) for r in reversed(last)]

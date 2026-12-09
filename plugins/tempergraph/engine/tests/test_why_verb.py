@@ -17,7 +17,7 @@ from tempergraph.constants import SCHEMA, ExitCode
 from tempergraph.executors.standins import standin
 from tempergraph.observe import stop_document
 from tempergraph.run import runner
-from tempergraph.store.layout import home_path, lock_path, state_root_path
+from tempergraph.store.layout import checkpoint_path, home_path, lock_path, state_root_path
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
@@ -119,23 +119,27 @@ def test_std_ac2_why_changes_no_file_adds_no_record_and_starts_no_process(
     assert ex.calls == [] and started_ == []
 
 
-def test_std_ac18_an_unreadable_checkpoint_prints_one_unreadable_line_and_exits_0(
-        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # STD-AC18, AC 4
+def test_std_ac18_an_unreadable_checkpoint_prints_one_unreadable_line_and_exits_0(repo: Path) -> None:
+    # STD-AC18, AC 4: a really corrupt checkpoint file, read as `status` reads it
     paused_run(repo, "T-1")
-
-    def broken(*a: Any, **k: Any) -> Any:
-        raise OSError("checkpoint is not readable")
-
-    monkeypatch.setattr(stop_document, "_snapshot", broken)
+    root = state_root_path(repo)
+    db = checkpoint_path(root, "demo")
+    assert db.is_file()
+    for side in db.parent.glob(db.name + "-*"):
+        side.unlink()
+    db.write_bytes(b"this is not a database file" * 40)
+    before = hash_tree(root)
+    [row] = cli(repo, None, "status", "demo/T-1")[1]["threads"]
+    assert row["state"] == "unreadable" and row["error"]
     code, text, err = cli(repo, None, "why", "demo/T-1")
     assert code == 0, err
     assert isinstance(text, str) and len(text.strip().splitlines()) == 1
-    assert "unreadable" in text and "OSError" in text and "Traceback" not in text + str(err)
+    assert "unreadable" in text and row["error"] in text and "Traceback" not in text + str(err)
     code, doc, _ = cli(repo, None, "why", "demo/T-1", "--json")
     assert code == 0
     assert list(doc) == ["schema_version", "thread_id", "workflow", "state", "error"]
-    assert doc["state"] == "unreadable" and doc["error"] == "OSError" and doc["thread_id"] == "demo/T-1"
-    monkeypatch.undo()
+    assert doc["state"] == "unreadable" and doc["error"] == row["error"] and doc["thread_id"] == "demo/T-1"
+    assert hash_tree(root) == before
     assert cli(repo, None, "why", "demo/T-9")[0] == ExitCode.USAGE
 
 
