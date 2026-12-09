@@ -11,7 +11,14 @@ import pytest
 from tempergraph.constants import ExitCode
 from tempergraph.contracts import Criterion, GateSpec, Verdict
 from tempergraph.executors.standins import ScriptedExecutor, standin
-from tempergraph.run.judging import JudgeInputs, derive, parse_judgement, reask_prompt, render_judge, reread_prompt
+from tempergraph.run.judging import (
+    JudgeInputs,
+    derive,
+    parse_judgement,
+    reask_prompt,
+    render_judge,
+    reread_prompt,
+)
 
 from .test_judge_reread import CLEAN, request_kinds, two_blockers
 from .test_run import DRAFT, REVIEW, go, judge, records
