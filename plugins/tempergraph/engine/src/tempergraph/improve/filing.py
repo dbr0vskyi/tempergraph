@@ -1476,7 +1476,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         names = _ds_names(ds)
         gate = report_gate.Collector(names=names)  # LRG-B2: the gate reads what the writers emit, before any payload
         text = comment_body(ds, collector=gate)
-        problem = report_gate.check(gate)
+        problem = report_gate.check(gate, {"comment": text})
         if problem is not None:
             results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
             return _Verdict("stop")
@@ -1499,7 +1499,8 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
         issue_body = body(ds, regression, related, collector=gate)
         issue_comment = comment_body(ds, collector=gate)  # ISS-B16: the comment's fields are read too
-        problem = report_gate.check(gate)
+        problem = report_gate.check(gate, {"title": issue_title, "labels": " ".join(map(str, issue_labels)),
+                                           "body": issue_body, "comment": issue_comment})
         if problem is not None:  # LRG-B2: no issue is built, queued or drafted
             results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
             return _Verdict("stop")

@@ -205,6 +205,71 @@ def test_lrg_ac2_the_gate_names_the_first_problem_in_report_order() -> None:  # 
     assert report_gate.check(report_gate.Collector(names=frozenset())) is None
 
 
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_lrg_ac1_an_undeclared_field_with_a_credential_shape_is_withheld_as_undeclared_field(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool) -> None:  # LRG-AC1, LRF-AC4
+    inject(monkeypatch, "body", "summary", "judge_answer", CREDENTIALS[0], names=(CREDENTIALS[0],))
+    host = MemoryCodeHost(clock=lambda: NOW)
+    _refused(_run(tmp_path, host, dry_run=dry_run), "undeclared_field", "judge_answer", "summary", CREDENTIALS[0])
+    _nothing_left(tmp_path, host)
+
+
+@pytest.mark.parametrize("kind", list(SLOTS))
+@pytest.mark.parametrize("value", CREDENTIALS)
+def test_lrg_ac2_a_credential_shape_in_each_string_type_is_refused_by_the_gate(kind: str, value: str) -> None:
+    # LRG-AC2
+    section, field = SLOTS[kind]
+    c = report_gate.Collector(names=frozenset({value}))
+    c.emit(section, field, value)
+    assert report_gate.check(c) == ("refused_value", field, section)
+
+
+def test_lrg_ac3_a_commit_hash_in_a_digest_a_version_and_a_time_is_written() -> None:  # LRG-AC3
+    commit = "0123456789abcdef0123456789abcdef01234567"
+    for section, field, value in (("run", "request_digest", commit), ("environment", "python", commit),
+                                  ("run", "started", "2026-11-24T12:00:00Z")):
+        c = report_gate.Collector(names=frozenset())
+        c.emit(section, field, value)
+        assert report_gate.check(c) is None, field
+
+
+def test_lrg_ac1_the_os_value_is_an_enum_word_and_the_release_a_version() -> None:  # LRG-AC1, LRF-AC1
+    assert report_fields.FIELDS[("environment", "os")] == "enum"
+    assert report_fields.FIELDS[("environment", "os_release")] == "version"
+
+
+@pytest.mark.parametrize("part", ["title", "labels", "body", "comment"])
+def test_lrg_ac1_a_credential_shape_in_built_text_is_refused_with_its_section_and_no_value(part: str) -> None:
+    # LRG-AC1, LRG-AC2
+    text = {"title": "t", "labels": "x", "body": "plain words", "comment": "more words"}
+    c = report_gate.Collector(names=frozenset())
+    ok = report_gate.check(c, text)
+    assert ok is None
+    text[part] = f"words {CREDENTIALS[2]} words"
+    got = report_gate.check(c, text)
+    assert got is not None and got[0] == "refused_value" and got[2] == part
+    assert CREDENTIALS[2] not in json.dumps(got)
+    text[part] = "a commit 0123456789abcdef0123456789abcdef01234567 here"  # a digest-form word is exempt (LRG-B3)
+    assert report_gate.check(c, text) is None
+
+
+@pytest.mark.parametrize("dry_run", [False, True])
+def test_lrg_ac1_a_credential_shape_in_the_built_body_withholds_the_report(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, dry_run: bool) -> None:  # LRG-AC1
+    real = filing.body
+
+    def leaking(*args: Any, **kw: Any) -> str:
+        return real(*args, **kw) + f"\nleak {CREDENTIALS[1]}\n"
+
+    monkeypatch.setattr(filing, "body", leaking)
+    host = MemoryCodeHost(clock=lambda: NOW)
+    results = _run(tmp_path, host, dry_run=dry_run)
+    (rec,) = results
+    assert rec["op"] == "refused_value" and rec["section"] == "body"
+    assert CREDENTIALS[1] not in json.dumps(results)
+    _nothing_left(tmp_path, host)
+
+
 def test_lrg_ac2_an_id_the_set_of_names_lacks_is_refused_and_one_it_names_passes() -> None:  # LRG-AC2, LRF-B3
     c = report_gate.Collector(names=frozenset({"draft"}))
     c.emit("summary", "unit", "draft")

@@ -166,6 +166,18 @@ def test_an_undeclared_field_report_is_withheld_once_in_a_filing_and_a_dry_run(
     assert not any(r["reason"] == "dry_run" for r in reports.ledger_rows(tmp_path / "d"))
 
 
+def test_refused_value_and_undeclared_field_are_two_withheld_rows_of_one_cause(tmp_path: Path) -> None:  # LFS-AC19
+    a = decision(unit="a", fingerprint="aaaa000000000001")
+    b = decision(unit="b", fingerprint="aaaa000000000002")  # one cause and repository
+    fp = lambda d: d.candidate.finding["fingerprint"]  # noqa: E731
+    mixed = [{"op": "refused_value", "fingerprint": fp(a)}, {"op": "undeclared_field", "fingerprint": fp(b)}]
+    reports.record_filing(tmp_path / "m", [a, b], mixed, [], NOW, held=False, dry_run=False)
+    assert sorted(r["reason"] for r in withheld(tmp_path / "m")) == ["refused_value", "undeclared_field"]
+    same = [{"op": "refused_value", "fingerprint": fp(a)}, {"op": "refused_value", "fingerprint": fp(b)}]
+    reports.record_filing(tmp_path / "s", [a, b], same, [], NOW, held=False, dry_run=False)
+    assert [r["reason"] for r in withheld(tmp_path / "s")] == ["refused_value"]
+
+
 def test_a_report_with_a_refused_value_is_withheld_once_in_a_filing_and_a_dry_run(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LFS-AC17
     assert "refused_value" in reports.REASONS and reports.REASONS[-1] == "undeclared_field"

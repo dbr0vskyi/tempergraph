@@ -8,7 +8,7 @@ field and the section, never a part of the value. This module imports `report_fi
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -59,10 +59,21 @@ def _problem(e: _Emission, names: frozenset[str]) -> str | None:
     return None if report_fields.admit(kind, e.value, names, e.allowed) is not None else "refused_value"
 
 
-def check(collector: Collector) -> tuple[str, str, str] | None:
-    """The first problem in report order as `(op, field, section)`, or None when every emission passes."""
+def _text_shaped(text: str) -> bool:
+    """A word of the built text shaped like a credential; a word of the digest form is no credential (LRG-B3)."""
+    words = [w.strip("`,;.()[]<>\"'*|") for w in text.split()]
+    return any(report_fields.credential_shaped(w) and report_fields.admit("digest", w) is None for w in words)
+
+
+def check(collector: Collector, text: Mapping[str, str] | None = None) -> tuple[str, str, str] | None:
+    """The first problem in report order as `(op, field, section)`, or None when every emission passes. `text` is the
+    built title, labels, body and comment as strings, keyed by the part; a credential shape in one is refused with
+    the field `text` and the part as the section, and no part of the value (LRG-B2)."""
     for e in collector.emissions:
         op = _problem(e, collector.names)
         if op is not None:
             return op, e.field, e.section
+    for part, value in (text or {}).items():
+        if _text_shaped(value):
+            return "refused_value", "text", part
     return None

@@ -284,7 +284,7 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
                 withheld("muted", NEW_ISSUE, d.repo, cause_of(fp), f"{d.repo}|{fp}", fingerprint=fp)
         elif op in ("undeclared_field", "refused_value"):  # LRF-B8, LRG-B2: one withheld report for each repository
             d = by_fp.get(str(fp))  # and cause key
-            if d is not None and d.repo and once("undeclared", d.repo, filing.cause_key(d.candidate.finding)):
+            if d is not None and d.repo and once(str(op), d.repo, filing.cause_key(d.candidate.finding)):
                 withheld(str(op), NEW_ISSUE, d.repo, cause_of(fp), f"{d.repo}|{fp}", fingerprint=fp)
         elif op == "comment_capped":
             if once("capped", r.get("repo"), r.get("number"), cause_of(fp)):
