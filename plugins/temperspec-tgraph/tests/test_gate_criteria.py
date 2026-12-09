@@ -177,9 +177,9 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
 
 # -- phase 3: the audit, the kept criteria and the fixtures of the changed checks ------------------------------------
 
-# Figures read from the run's base commit (the parent of its triage commit, 668b2b21a~1):
-# `outcome.json` there declared 147 criteria, 111 of them blockers.
-BASE_CRITERIA, BASE_BLOCKERS = 147, 111
+# Figures of `outcome.json` before the 27 left: the run's base commit declared 147 criteria, 111 of them blockers;
+# trunk added `ts-dis-answered` (a blocker) since, so the figures to take 27 from (8 of them blockers) are 148 and 112.
+BASE_CRITERIA, BASE_BLOCKERS = 148, 112
 # The count of `oversized-step` findings of the package's audit (`Definition.c1`) that a change may not exceed.
 # At the base commit `outcome.json` gave triage 10, discovery 20 and code 20 blockers (over the limit of 8) and every
 # other unit 8 or fewer; templates and file artifacts are under their limits: three findings.
