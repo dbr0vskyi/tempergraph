@@ -1,7 +1,7 @@
 ---
 task: x-o1b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/stop-document.spec.md, plugins/tempergraph/docs/specs/stop-document-bound.spec.md, plugins/tempergraph/docs/specs/stop-document-run-facts.spec.md, plugins/tempergraph/docs/specs/stop-document-attempt-history.spec.md, plugins/tempergraph/docs/specs/run-detail-document.spec.md, plugins/tempergraph/docs/specs/local-observability-store.spec.md, plugins/tempergraph/docs/specs/durability-and-resume.spec.md, plugins/tempergraph/docs/specs/subworkflow-unit.spec.md, plugins/tempergraph/docs/specs/contracts.spec.md]
 ---
 
