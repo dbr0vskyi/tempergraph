@@ -851,6 +851,7 @@ class CheckResult:
     findings: list[CheckFinding] = field(default_factory=list)
     facts: dict[str, str] = field(default_factory=dict)
     runs: list[dict[str, Any]] = field(default_factory=list)
+    reason: str = ""
 
 
 # ---------------------------------------------------------------------------------------------

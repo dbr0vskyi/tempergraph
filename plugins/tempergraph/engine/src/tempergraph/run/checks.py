@@ -863,8 +863,31 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
                              fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind)
                 for f in res.findings]
     out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
-                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs))
+                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
+                      reason=clip(scrub(res.reason), 200))
     return out, notes
+
+
+MAX_NOT_DECIDED = 20
+
+
+def _one_line(text: str, limit: int = 200) -> str:
+    return clip(" ".join(scrub(str(text or "")).split()), limit)
+
+
+def not_decided(res: CheckResult) -> list[dict[str, str]]:
+    """NDC-B1: what a `MAYBE` result did not decide: one entry for each `maybe` finding (criterion, `check` when it
+    names none, and the reason, `no reason given` when blank), plus one for the result when it has a reason or no
+    finding has that status; at most 20; empty for any other result."""
+    if res.result != "MAYBE":
+        return []
+    out: list[dict[str, str]] = []
+    maybes = [f for f in res.findings if f.status == "maybe"]
+    for f in maybes:
+        out.append({"criterion": str(f.criterion or "check"), "reason": _one_line(f.message) or "no reason given"})
+    if res.reason.strip() or not maybes:
+        out.append({"criterion": "check", "reason": _one_line(res.reason) or "no reason given"})
+    return out[:MAX_NOT_DECIDED]
 
 
 def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]]:
@@ -920,4 +943,4 @@ def to_json(res: CheckResult) -> dict[str, Any]:
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],
-            "facts": res.facts, "runs": res.runs}
+            "facts": res.facts, "runs": res.runs, "reason": res.reason}
