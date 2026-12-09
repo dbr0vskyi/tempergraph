@@ -259,10 +259,12 @@ def test_a_missing_or_malformed_answers_file_gives_n_a_with_its_path(tmp_path: P
 
 def test_an_owner_line_with_another_option_fails_and_the_owners_option_passes(tmp_path: Path) -> None:
     # AC 1, OWQ-AC12: the `Owner:` form and `answered:` with a colon are held to the owner's option too
-    bad = _work(tmp_path / "a", "- U1: Owner: a", DECISIONS_OK)
+    by_label = _file({"g1": "b", "g2": "b", "g3": "a", "g4": "a", "u1": "b"}, ["g4"])
+    bad = _work(tmp_path / "a", "- U1: Owner: a", DECISIONS_OK, answers=by_label)
     assert _failed(bad) == ["U1"]
     decisions = DECISIONS_OK.replace("- G2: answered b", "- G2: Answered: a")
     bad = _work(tmp_path / "b", CLOSED_OK, decisions)
     assert _failed(bad) == ["G2"]
-    ok = _work(tmp_path / "c", "- U1: Owner: b", DECISIONS_OK.replace("- G2: answered b", "- G2: Answered: b"))
+    ok = _work(tmp_path / "c", "- U1: Owner: b", DECISIONS_OK.replace("- G2: answered b", "- G2: Answered: b"),
+               answers=by_label)
     assert _failed(ok) == []
