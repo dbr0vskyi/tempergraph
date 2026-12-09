@@ -367,6 +367,22 @@
       "line": "`why` now states budgets, cost by unit, engine, last records, gate verdict and earlier attempts, and reports an unreadable thread as one line.",
       "group": "Run state",
       "note": "The stop document of `why` adds `last_pause`, `budgets`, `units`, `run`, `events` and `events_command`, and in `attempt` the `gate`, `repeat_cause` and `earlier` attempts of the visit. A criterion graded `N/A` is counted in `not_applicable`, not listed as unmet. A gate with no step gives a command that prints its check output, and a pause inside a child never names another check's output. For a stopped thread the unit is the one the stop recorded. A thread whose checkpoint cannot be read prints one `unreadable` line, as `status` marks it, and exits 0. Proof: STD-AC1 to STD-AC19, SDR-AC1 to SDR-AC5, SDH-AC1 and SDH-AC2."
+    },
+    {
+      "id": "E0.12.0-18",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`wait` prints why each named thread stopped and which still run, and `wait --help` states its default timeout and exit codes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the `wait` document gains keys and `schema_version` stays 1; no setting, record or document of a workflow changes"
+      },
+      "line": "`wait` now prints the stop document of each thread that is not running and which threads still run, with `--text` for a text form, and its help states the default timeout and exit codes.",
+      "group": "Run state",
+      "note": "The `wait` document gains `stops` (the `why` document of each named thread that is not running) and `threads` (one entry per named thread, with `stopped_before_wait` on each thread that is not running), in the single-thread form too; `--text` prints the reason first, then the running threads, then each stop document. `wait --any` reads every named thread at its first poll. `wait --help` states the default of `--timeout` and the exit codes 0, 2, 3, 4 and 5. Proof: WTV-AC1 to WTV-AC7, CLI-AC24."
     }
   ],
   "release": {
