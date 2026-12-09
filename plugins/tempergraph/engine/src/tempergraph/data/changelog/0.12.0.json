@@ -208,6 +208,26 @@
       "line": "`stop --now` now ends the open session and the gate's check worker, is recorded when taken, and keeps the ended session's cost.",
       "group": "Run queue",
       "note": "A `now` stop request now reaches every session the run launches (step, retry, judge, re-ask, re-read) and the worker of a gate's check, and ends its process group within 15 seconds; the attempt it cut off leaves no outcome, no retry is charged, and a resume runs it under its number. `stop_requested` is written when the engine takes a `now` request, not at the next boundary; a `drain` request is still recorded where the run stops. The usage a session reported before it was ended is counted in the thread's cost, in the `run_exit` cost and in the ledger row, or the cost reads incomplete when it reported none, and a resume adds the replacing session to it once."
+    },
+    {
+      "id": "E0.12.0-11",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A step's `BLOCKED: none` line is read as no blocker, and the run records that it was dropped.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the output parser reads one more text as no blocker and the run log gains a record kind; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "PRM-AC12",
+        "PRM-AC13"
+      ],
+      "line": "A step that ends with `BLOCKED: none` is no longer paused for a blocker; the run records `blocked_line_dropped`.",
+      "group": "Run queue",
+      "note": "A `BLOCKED:` line in the last lines of a step's output whose only text is `none` (any letter case, one closing full stop, backticks around the line or the word) is read as if it were not there: the step is not paused for it, and every other last line, above or below it, is still read. `BLOCKED:` with any other text, or with no text, stays a blocker. For each attempt that had such a line the run writes one `blocked_line_dropped` record holding the unit and the attempt and no text of the output, whatever the session's outcome; the `events` verb lists it by its kind."
     }
   ],
   "release": {

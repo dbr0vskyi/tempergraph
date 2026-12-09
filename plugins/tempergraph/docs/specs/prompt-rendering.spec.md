@@ -10,6 +10,7 @@ One renderer builds every step prompt for every executor, so what a step is told
 - `commands-left-to-the-gate.spec.md`: what a preview reports as left to the gate (LTG-B5)
 - `contracts.spec.md`: template grammar (CON-B8)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15)
+- `run-events.spec.md`: the envelope of a run-log record (EVT-B8)
 - `run-settings-and-overrides.spec.md`: tool grants (RST-B28); escalation for tool access (RST-B29); grants are tracked (RST-B30)
 - `step-values-and-template-keys.spec.md`: the value artifact kind (VAL-B5); storing a value (VAL-B6); template keys (VAL-B8)
 - `workflow-lessons.spec.md`: budget enforced (LSN-B2); rendering (LSN-B8)
@@ -90,6 +91,22 @@ WHEN a step ends THE engine SHALL read its last non-blank lines: `ARTIFACT <key>
 - GIVEN a step ending `BLOCKED: need the API key` WHEN its gate runs THEN no judge session starts and the run pauses for a person
 - GIVEN `UPSTREAM deploy: …` where `deploy` is not a listed target on this path WHEN read THEN the claim is read as blocked
 
+### PRM-B16 A blocked line that says none is no blocker
+
+WHEN a step's last non-blank lines include a `BLOCKED:` line whose only text is the word `none`, in any letter case, with or without one closing full stop, and with or without backticks around the line or the word, THE engine SHALL read the step's end as if that line were not there.
+
+- GIVEN a step that declares the artifact `note` and ends with the lines `ARTIFACT note: ready` and `BLOCKED: None.`, the second wrapped in backticks, WHEN the step ends THEN the artifact `note` is read as `ready` and the run does not pause for a person
+- GIVEN a step ending `BLOCKED: none needed` WHEN its gate runs THEN no judge session starts and the run pauses for a person
+- GIVEN a step ending `BLOCKED:` with no text WHEN its gate runs THEN no judge session starts and the run pauses for a person
+
+### PRM-B17 A blocked line read as no blocker is in the run log
+
+WHEN a step ends with a `BLOCKED:` line that PRM-B16 reads as no blocker THE engine SHALL write one `blocked_line_dropped` record for the attempt, on the envelope of [EVT-B8](run-events.spec.md) and holding no text of the step's output, however many such lines the step ends with.
+
+- GIVEN a step ending `BLOCKED: none` WHEN the run log is read THEN one `blocked_line_dropped` record names the step's unit and attempt, and the `events` verb lists it
+- GIVEN a step ending with two `BLOCKED: none` lines WHEN the run log is read THEN one `blocked_line_dropped` record is written for the attempt
+- GIVEN a step ending `BLOCKED: need the API key` WHEN the run log is read THEN no `blocked_line_dropped` record is written
+
 ### PRM-B12 A template that cannot be read
 
 WHEN a template file cannot be read at run time THE engine SHALL fail the attempt with infra cause `prompt_not_delivered`, outside the retry budget.
@@ -129,3 +146,5 @@ WHEN a step prompt holds the section "Check your work before you end" THE render
 - PRM-AC9 (PRM-B12, PRM-B13): An unreadable template fails with `prompt_not_delivered` outside the retry budget, and an over-cap prompt fails before launch
 - PRM-AC10 (PRM-B14): A scan of the engine's prompt text finds no workflow, step or path name
 - PRM-AC11 (PRM-B15): The rendered prompt of a fixture step with `self_check` says in its self-check section that a command reported as left to the gate is run by the gate after the session, is neither waited for nor previewed a second time, and that its failure comes back as the gate's finding; the prompt of a fixture step with no `self_check` holds no such sentence
+- PRM-AC12 (PRM-B16): A fixture step that declares an artifact and ends with that artifact's line and a `BLOCKED:` line whose text is `none`, `None.` or `none` in backticks has the artifact read and no pause for the line, and a fixture step ending `BLOCKED: none needed`, or `BLOCKED:` with no text, starts no judge session and pauses for a person
+- PRM-AC13 (PRM-B17): The run log of a fixture step ending `BLOCKED: none` holds one `blocked_line_dropped` record with the step's unit and attempt and no text of its output, which the `events` verb lists, and the run log of a fixture step ending `BLOCKED: need the API key` holds none

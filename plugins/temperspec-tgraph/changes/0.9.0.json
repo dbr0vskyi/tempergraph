@@ -24,6 +24,26 @@
         "PDL-AC5"
       ],
       "note": "The plan check of a simple plan (`ts-plan-links`) and the expand check (`ts-exp-links`) took the first path in a code span from every line of the section Docs to update, so a correct plan that said in a sentence that a file is not updated failed for that file (thread m2: \"None.\" followed by a sentence naming generated files, 2 fires and 1 pause). They now read a list item that begins with a path, in a code span or as a bare `.md` file name, and no other line: a sentence, a paragraph, a table row or an item that begins with other words lists no document, and `None` in any case, with or without a reason or a sentence, lists none. A listed document with no `docs` row still fails, now with a finding that names the path and says the document would be left as it was although the change makes it false, and its fix says to give it a `docs` row or take the item out. The plan rule, the plan brief and the expand brief state this form and the one way to say that no document is updated. A plan that lists a document by a sentence or a table row is no longer asked for a `docs` row for it (PDL-B1 to PDL-B5)."
+    },
+    {
+      "id": "E0.9.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the rule-file check of a step counts a rule file opened by any session of the same visit",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the check reads the calls of every session of the visit instead of the attempt's own; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A retry that fixes another finding no longer fails the rule-file check for a rule file an earlier session of the visit opened.",
+      "group": "Plans",
+      "proof": [
+        "SRC-AC3",
+        "SRC-AC18"
+      ],
+      "note": "The rule-file criterion of the seven steps (`ts-code-ruleread` and its siblings) reads the calls of every session of the step's visit, so a retry is not failed for a rule file an earlier attempt of the same visit opened; a rule file no session of the visit opened still fails, and a rule attached by the CLI is judged on the attempt's own session alone (SRC-B1, SRC-B13). The decision record that said the check reads only the attempt's own session is replaced."
     }
   ],
   "release": {
