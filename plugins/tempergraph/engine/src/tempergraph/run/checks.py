@@ -890,6 +890,20 @@ def not_decided(res: CheckResult) -> list[dict[str, str]]:
     return out[:MAX_NOT_DECIDED]
 
 
+def environmental_route(res: CheckResult) -> bool:
+    """NDC-B3: a result marked environmental, or one with a command run that did not start or did not finish, takes
+    the route of an environmental result."""
+    return bool(res.environmental) or any(r.get("not_started") or not r.get("finished", True) for r in res.runs)
+
+
+def not_decided_blockers(res: CheckResult) -> list[dict[str, Any]]:
+    """NDC-B5, HUM-B21: a blocker row for each `maybe` finding (criterion, place, the reason as the problem, fix), or one
+    row of criterion `check` with the result's reason when no finding has that status."""
+    rows = [{"criterion": f.criterion or "check", "place": f.place, "problem": _one_line(f.message) or "no reason given",
+             "fix": f.fix} for f in res.findings if f.status == "maybe"]
+    return rows[:MAX_NOT_DECIDED] or [{"criterion": "check", "problem": _one_line(res.reason) or "no reason given"}]
+
+
 def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]]:
     """Call the gate's check; a raising check is an environmental FAIL, never a pass."""
     if gate.check is None:

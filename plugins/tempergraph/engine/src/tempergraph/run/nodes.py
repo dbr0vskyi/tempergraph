@@ -67,6 +67,7 @@ from tempergraph.run.judging import (
     council_inputs,
     criteria_digest,
     derive,
+    judge_grades_not_decided,
     judged,
     marked_reading,
     parse_judgement,
@@ -1244,6 +1245,10 @@ class EngineNodes:
             record.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
         elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
             record["escalate"] = "map_check"
+        elif cres.result == "MAYBE":  # NDC-B8: blocked as a failed one is, no retry, no item, no model session
+            record["escalate"] = "environmental" if checkmod.environmental_route(cres) else "not_decided"
+            record["map_findings"] = checkmod.not_decided_blockers(cres)
+            return
         else:
             return
         record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
@@ -1678,8 +1683,8 @@ class EngineNodes:
                     "criterion": "script", "place": str(att["script_spent"]) or None,
                     "problem": f"not started: the machine's turn passed to no other run for "
                                f"{self.ctx.command_turn_wait_s} s"}]
-            if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
-                                                      and att.get("map_findings")):  # MAP-B13: the joined check's findings
+            if att.get("escalate") == "map_check" or (att.get("escalate") in (
+                    "command_killed", "machine_busy", "not_decided", "environmental") and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
                 if att.get("escalate") == "machine_busy":  # TRN-B11: then one entry for each command that did not start
                     placeholder["blockers"] += self._busy_judgement([], att.get("turn_spent") or [])["blockers"][1:]
@@ -1766,7 +1771,18 @@ class EngineNodes:
                                                   "blockers": blockers or [{"criterion": "check",
                                                                             "problem": "check FAIL"}]}}
             return write
-        if g.judge is None:  # a script unit gated by its check alone
+        if cres.result == "MAYBE":  # NDC-B2: never a pass, never a retry, never a send-back
+            if checkmod.environmental_route(cres):  # NDC-B3
+                att["escalate"] = "environmental"
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
+                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                return write
+            if g.judge is None or not judge_grades_not_decided(g, cres):  # NDC-B5: a person decides
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
+                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                return write
+            # NDC-B4: the judge grades the criterion of each not-decided finding
+        elif g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}

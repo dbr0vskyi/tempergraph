@@ -30,6 +30,7 @@ ENGINE_BRIEF = (
 CHECK_EVIDENCE = ("Check evidence (the engine ran the workflow's deterministic check after the step; it is not "
                   "the step's claim. Take what it lists as given, and do not count it as out of reach):")
 MECHANICAL_SENTENCE = "The deterministic check verified this criterion; take its evidence as given."
+NOT_DECIDED_SENTENCE = "The check could not decide this criterion; judge it yourself and give the reason for your grade."
 OUT_OF_REACH = ("You cannot read {key} with your tools. Report UNVERIFIABLE for criteria that depend on it; "
                 "do not accept the step's word for it.")
 ANSWER_FORMAT = """## How to answer
@@ -117,6 +118,13 @@ def judged(g: Any) -> Any:
     return dataclasses.replace(g, criteria=graded) if graded and len(graded) != len(g.criteria) else g
 
 
+def judge_grades_not_decided(gate: Any, res: CheckResult) -> bool:
+    """NDC-B2: true when at least one `maybe` finding exists and each names a criterion the gate's judge grades."""
+    ids = {c.id for c in judged(gate).criteria if c.id}
+    maybes = [f for f in res.findings if f.status == "maybe"]
+    return bool(maybes) and all(f.criterion in ids for f in maybes)
+
+
 def criteria_digest(criteria: Sequence[Criterion]) -> str:
     """FBK-B8, JCL-B9, JCL-B10 binding field: the criterion texts, check methods and severities a judge grades."""
     import hashlib
@@ -136,7 +144,11 @@ def _criterion_line(i: int, c: Criterion, check: CheckResult | None) -> str:
             if scale.get(word):
                 line += f"\n   {label}: {scale[word]}"
     found = [f for f in (check.findings if check else []) if c.id and f.criterion == c.id]
-    if c.mechanical and found:
+    undecided = [f for f in found if f.status == "maybe"]
+    if undecided:  # NDC-B4: the check could not decide it, so its evidence is not taken as given
+        f = undecided[0]
+        line += f"\n   Check finding: {f.status} {f.place} {f.message}".rstrip() + f"\n   {NOT_DECIDED_SENTENCE}"
+    elif c.mechanical and found:
         f = found[0]
         line += f"\n   Check finding: {f.status} {f.place} {f.message}".rstrip() + f"\n   {MECHANICAL_SENTENCE}"
     elif found and found[0].status == "n_a":
