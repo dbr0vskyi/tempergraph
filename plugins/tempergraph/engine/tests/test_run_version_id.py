@@ -19,7 +19,7 @@ from .test_pr_run_files import MET, MET2, REVIEW, go, judge, records, with_outco
 ID = "0.1.0+aa2fa1bddfdf"
 
 
-def test_a_run_records_the_version_with_its_digest(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # VER-B15
+def test_a_run_records_the_version_with_its_digest(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(runner, "_content_version", lambda spec: ID)
     ex = standin("claude", steps=[writes_and_commits(tool=True), REVIEW],
                  judges=[judge(MET2), judge(MET), judge(MET, sid="o")])
@@ -31,7 +31,7 @@ def test_a_run_records_the_version_with_its_digest(repo: Path, monkeypatch: pyte
     assert started["workflow_version"] == ID and seg["workflow_version"] == ID
 
 
-def test_the_plain_form_still_matches_its_id() -> None:  # VER-B15
+def test_the_plain_form_still_matches_its_id() -> None:
     assert same_version("0.1.0", ID) and same_version(ID, "0.1.0") and same_version(ID, ID)
     assert not same_version("0.1.0+aaaaaaaaaaaa", ID)
     assert not same_version("0.2.0", ID) and not same_version(None, ID)
