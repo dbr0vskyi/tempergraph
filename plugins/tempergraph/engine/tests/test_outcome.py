@@ -68,7 +68,7 @@ def test_file_errors_have_their_own_code(data: dict[str, Any], code: str) -> Non
     assert isinstance(out, list) and code in {f.code for f in out}  # OUT-AC1
 
 
-def test_out_ac16_gate_fields_are_read() -> None:
+def test_out_ac16_gate_fields_are_read() -> None:  # OUT-AC16
     data = copy.deepcopy(MINIMAL)
     fields = {"consumer": "the review step", "check_reads": "field", "about_package": True}
     data["final"][0].update(fields)
@@ -83,7 +83,7 @@ def test_out_ac16_gate_fields_are_read() -> None:
     assert plain.consumer is None and plain.check_reads is None and plain.about_package is False
 
 
-def test_out_ac16_wrong_check_reads_is_refused() -> None:
+def test_out_ac16_wrong_check_reads_is_refused() -> None:  # OUT-AC16
     out = parse_outcome(broken("intermediate.draft.criteria.0.check_reads", "words"))
     assert isinstance(out, list) and "outcome-criterion-invalid" in {f.code for f in out}
     out = parse_outcome(broken("final.0.check_reads", "words"))
