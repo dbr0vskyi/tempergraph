@@ -590,7 +590,7 @@ class ClaudeExecutor:
                 last_limit.update(info if isinstance(info, dict) else {})
             return mapper(line)
 
-        raw = launch(spec, keep_limit, sink, stop=self.stop)
+        raw = launch(spec, keep_limit, sink, stop=req.stop or self.stop)
         s = summarize(raw.events, raw.duration_s)
         infra, kind = classify(raw, s)
         spent, resets_at = _spent_allowance(last_limit)

@@ -185,6 +185,29 @@
       "line": "An engine version with notes and no date no longer fails the site build; it stays off the blog until it is released.",
       "group": "Site",
       "note": "The site build leaves an engine version that has change notes and no date out of the blog and reports no problem about it, and it takes a release post's title and intro from the `release` of the notes."
+    },
+    {
+      "id": "E0.12.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`stop --now` ends the session that is open and the gate's check worker, and the ended session's cost stays in the thread.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the engine now does what the run-control spec already stated; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "RCT-AC13",
+        "RCT-AC14",
+        "RCT-AC15",
+        "RCT-AC16",
+        "OBS-AC7"
+      ],
+      "line": "`stop --now` now ends the open session and the gate's check worker, is recorded when taken, and keeps the ended session's cost.",
+      "group": "Run control",
+      "note": "A `now` stop request now reaches every session the run launches (step, retry, judge, re-ask, re-read) and the worker of a gate's check, and ends its process group within 15 seconds; the attempt it cut off leaves no outcome, no retry is charged, and a resume runs it under its number. `stop_requested` is written when the engine takes a `now` request, not at the next boundary; a `drain` request is still recorded where the run stops. The usage a session reported before it was ended is counted in the thread's cost, in the `run_exit` cost and in the ledger row, or the cost reads incomplete when it reported none, and a resume adds the replacing session to it once."
     }
   ],
   "release": {

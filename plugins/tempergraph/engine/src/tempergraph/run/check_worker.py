@@ -17,15 +17,22 @@ import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from tempergraph.contracts import CheckFinding, CheckResult, EventSink, GateSpec
 from tempergraph.package import importer
 from tempergraph.run import checks as checkmod
 from tempergraph.run import command_turn
 
+if TYPE_CHECKING:
+    from tempergraph.executors.launcher import StopRequest
+
 WORKER_GRACE_S = 30
 _PRINT_LIMIT = 4_000
+
+
+class WorkerStopped(Exception):
+    """A `now` stop ended the check worker (RCT-B2); the caller ends the attempt with no check outcome."""
 
 
 def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
@@ -149,22 +156,25 @@ def main() -> int:
 
 
 def run_in_worker(gate: GateSpec, ctx: checkmod.CheckContext, *, python: str | None = None,
-                  on_turn: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
+                  on_turn: Callable[[dict[str, Any]], int] | None = None,
+                  stop: StopRequest | None = None) -> tuple[CheckResult, list[str]]:
     """Run the gate's check in a check worker; a worker past its limit is an environmental FAIL. `on_turn` gets each
-    wait record of the worker as it comes (TRN-B15) and answers with the seq it was written under."""
+    wait record of the worker as it comes (TRN-B15) and answers with the seq it was written under. `stop` is the
+    run's stop object: a `now` request ends the worker's process group (RCT-B2)."""
     if gate.check is None:
         return CheckResult(result="PASS", evidence=""), []
     extra: dict[str, Any] = {} if on_turn is None else {"on_turn": on_turn}
     return run_doc(context_doc(gate, ctx), ctx.workdir, gate.check_timeout_s, f"check-{ctx.unit}-{ctx.attempt}",
-                   python=python, **extra)
+                   python=python, stop=stop, **extra)
 
 
 def run_doc(doc: dict[str, Any], workdir: Path, timeout_s: int, key: str, *, python: str | None = None,
-            on_turn: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
+            on_turn: Callable[[dict[str, Any]], int] | None = None,
+            stop: StopRequest | None = None) -> tuple[CheckResult, list[str]]:
     """One worker run of a context document; the check preview sends a stored one (CHK-B17)."""
     base_dir = tempfile.mkdtemp(prefix="tempergraph-base-")  # CHK-B21: outside the workspace, removed below
     try:
-        return _run_doc(doc, base_dir, workdir, timeout_s, key, python, on_turn)
+        return _run_doc(doc, base_dir, workdir, timeout_s, key, python, on_turn, stop)
     finally:
         shutil.rmtree(base_dir, ignore_errors=True)  # a worker ended at its limit leaves no checkout
         _release_turn(doc)  # TRN-B3: the turn is free when the worker returned or was ended
@@ -180,7 +190,8 @@ def _release_turn(doc: dict[str, Any]) -> None:
 
 
 def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, key: str, python: str | None,
-             on_turn: Callable[[dict[str, Any]], int] | None = None) -> tuple[CheckResult, list[str]]:
+             on_turn: Callable[[dict[str, Any]], int] | None = None,
+             stop: StopRequest | None = None) -> tuple[CheckResult, list[str]]:
     from tempergraph.executors.launcher import LaunchSpec, launch
 
     doc = {**doc, "context": {**doc["context"], "base_dir": base_dir}}
@@ -229,13 +240,15 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
         return waited[0] + (time.monotonic() - waited[1] if waited[1] else 0.0) + moved[0]
 
     try:
-        raw = launch(spec, keep, EventSink(), extra_s=extra)
+        raw = launch(spec, keep, EventSink(), extra_s=extra, stop=stop)
     finally:
         if on_turn is not None and waited[1] and begun:  # TRN-B24, TRN-B15: a wait cut short by the worker's end is closed here
             with contextlib.suppress(Exception):  # observability never changes the run (OVR-B4)
                 rec = {k: v for k, v in begun[0].items() if k not in ("place", "ahead", "holder", "holder_prefix")}
                 on_turn({**rec, "state": "spent", "waited_s": time.monotonic() - waited[1],
                          "waiting_seq": seq[0], "cut_short": True})
+    if (raw.stop_reason is not None or raw.killed) and stop is not None and stop.is_set():
+        raise WorkerStopped(key)  # RCT-B2, RCT-B12: a `now` stop ended the worker; the attempt has no check outcome
     if raw.stop_reason is not None or raw.killed:
         return CheckResult(result="FAIL", evidence=f"check worker ended at its limit of {timeout_s} s",
                            environmental=True), ["check_worker_limit"]

@@ -53,7 +53,7 @@ from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
-from tempergraph.run.check_worker import run_in_worker
+from tempergraph.run.check_worker import WorkerStopped, run_in_worker
 from tempergraph.run.commands import CommandRun, ResolvedCommand
 from tempergraph.run.commands import expand as expand_commands
 from tempergraph.run.guard import guard, view_set
@@ -115,9 +115,10 @@ def _skip_match(path: str, pattern: str) -> bool:
 class Drain(Exception):
     """End this process's segment at a boundary; the thread stays resumable (CMP-B5, RCT-B1, BUD cost cap)."""
 
-    def __init__(self, reason: str) -> None:
+    def __init__(self, reason: str, *, results: list[SessionResult] | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
+        self.results: list[SessionResult] = list(results or [])  # sessions no state update holds (OBS-B20)
 
 
 @dataclass(kw_only=True)
@@ -420,6 +421,8 @@ class EngineNodes:
         """One session with infra tries and backoff outside the retry budget (BUD-B1, JDG-B5). With `hold`, each
         try takes a reservation first and gives it back, replaced by its real cost, when it ends (BUD-B12)."""
         results: list[SessionResult] = []
+        if req.stop is None:  # RCT-B2: every session kind carries the run's stop object to its launch
+            req = dataclasses.replace(req, stop=self.ctx.stop)
         if req.kind in ("step", "retry"):  # the rendered prompt, kept local for the session review (SRV-B17)
             from tempergraph.improve.record import write_prompt
 
@@ -481,6 +484,9 @@ class EngineNodes:
             finally:
                 if hold is not None:
                     self.ledger.release(key, snapshot=hold["snapshot"], real_usd=0.0)  # a no-op once released
+            if res.partial and not res.ok and self.ctx.stop.is_set():  # RCT-B2, RCT-B12: a `now` stop ended the session
+                raise Drain(self.ctx.drain_requested() or "stopped_by_request",  # before any caller parses its result
+                            results=results)
             if res.infra_cause is None or n + 1 >= self.ctx.infra_tries or (res.usage_limit and not res.ok):
                 break  # a usage-limit refusal is never rerun after a backoff (BUD-B17)
             self.ctx.sleep(min(BACKOFF_S[min(n, len(BACKOFF_S) - 1)], self.ctx.backoff_max_s))
@@ -740,7 +746,7 @@ class EngineNodes:
         if res.partial and not res.ok:  # RCT-B11: a session the stop request ended is no failed attempt; none is recorded,
             reason = self.ctx.drain_requested()  # so no retry is charged and a resume runs the attempt again
             if reason:
-                raise Drain(reason)
+                raise Drain(reason, results=results)
         after = gitmod.fingerprint(workdir)
         _remove_launcher_owned(workdir, caps.launcher_owned_paths, before)  # EXI-B30: clean up paths the launcher created
         foreign = self._foreign_worktrees(unit, iid, key, known, worktrees_before)  # WTR-B26: recorded, never touched
@@ -1917,7 +1923,10 @@ class EngineNodes:
                         session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, k))
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
-        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att))
+        try:
+            got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att), stop=self.ctx.stop)
+        except WorkerStopped:  # RCT-B2, RCT-B12: no `check` record, no judgement, no gate; a resume runs the attempt again
+            raise Drain(self.ctx.drain_requested() or "stopped_by_request") from None
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
             for f in ctx.out_dir.glob("*.out"):
                 with contextlib.suppress(OSError):
@@ -2171,8 +2180,16 @@ class EngineNodes:
             unit, int(((state.get("visits") or {}).get(unit) or {}).get("visit", 1)))
         counted = self._judge_count(unit, state, workdir, base, g)  # the digest's `changed_read` (SRV-B11, SRV-B34)
         hold = self._hold(unit, state)
-        res, results = self._session(ex, req, views, extra=counted, hold=hold)
-        all_results = list(results)
+        all_results: list[SessionResult] = []
+
+        def session(r: SessionRequest, **kw: Any) -> tuple[SessionResult, list[SessionResult]]:
+            try:
+                return self._session(ex, r, views, hold=hold, **kw)
+            except Drain as d:  # OBS-B20: the sessions of this attempt that ran before the stop are still spent
+                raise Drain(d.reason, results=[*all_results, *d.results]) from None
+
+        res, results = session(req, extra=counted)
+        all_results += results
         out: dict[str, Any] = {"judge_executor": judge_name, "alias": alias, "views": list(views.tools)}
         if risk is not None:
             out["risk"] = risk
@@ -2192,7 +2209,7 @@ class EngineNodes:
                                       alias=alias, session_key=rkey, timeout_s=req.timeout_s, idle_s=req.idle_s,
                                       options=req.options, plugin_dir=req.plugin_dir,
                                       session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, rkey))
-                res2, r2 = self._session(ex, rreq, views, hold=hold)
+                res2, r2 = session(rreq)
                 all_results += r2
                 if not res2.ok and res2.usage_limit:
                     return self._judge_limited(out, res2, state, all_results)
@@ -2216,7 +2233,7 @@ class EngineNodes:
                                   idle_s=req.idle_s, options=req.options, plugin_dir=req.plugin_dir,
                                   session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, ckey))
             before3 = gitmod.fingerprint(workdir)  # JDG-B21: the re-read has a guard window of its own
-            res3, r3 = self._session(ex, creq, views, hold=hold)
+            res3, r3 = session(creq)
             all_results += r3
             if not res3.ok and res3.usage_limit:
                 return self._judge_limited(out, res3, state, all_results)
@@ -2238,7 +2255,7 @@ class EngineNodes:
                                            plugin_dir=req.plugin_dir,
                                            session_dir=session_dir(self.ctx.state_root, spec.name,
                                                                    self.ctx.task_id, r3key))
-                    res4, r4 = self._session(ex, r3req, views, hold=hold)
+                    res4, r4 = session(r3req)
                     all_results += r4
                     if not res4.ok and res4.usage_limit:
                         return self._judge_limited(out, res4, state, all_results)

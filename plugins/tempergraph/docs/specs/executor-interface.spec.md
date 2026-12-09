@@ -127,7 +127,7 @@ WHEN no stream line arrives for `idle_s` while no tool call is open, or for the 
 
 ### EXI-B15 Graceful stop
 
-WHEN a stop (timeout, idle, signal or a drain request) runs THE launcher SHALL send a graceful stop to the session's process group, wait the grace period (default 10 s), and only then kill the tree, keeping what the session wrote as partial output and usage.
+WHEN a stop (timeout, idle, signal or a `now` stop request) runs THE launcher SHALL send a graceful stop to the session's process group, wait the grace period (default 10 s), and only then kill the tree, keeping what the session wrote as partial output and usage.
 
 - GIVEN a session that ends by itself within the grace period WHEN the period ends THEN nothing is killed and the result is read normally
 - GIVEN a session still running at the end of the grace period WHEN it ends THEN the tree is killed and the result is `partial`
