@@ -255,3 +255,14 @@ def test_a_missing_or_malformed_answers_file_gives_n_a_with_its_path(tmp_path: P
         found = _mine(res)
         assert [f.status for f in found] == ["n_a"]
         assert "answers.json" in found[0].message
+
+
+def test_an_owner_line_with_another_option_fails_and_the_owners_option_passes(tmp_path: Path) -> None:
+    # AC 1, OWQ-AC12: the `Owner:` form and `answered:` with a colon are held to the owner's option too
+    bad = _work(tmp_path / "a", "- U1: Owner: a", DECISIONS_OK)
+    assert _failed(bad) == ["U1"]
+    decisions = DECISIONS_OK.replace("- G2: answered b", "- G2: Answered: a")
+    bad = _work(tmp_path / "b", CLOSED_OK, decisions)
+    assert _failed(bad) == ["G2"]
+    ok = _work(tmp_path / "c", "- U1: Owner: b", DECISIONS_OK.replace("- G2: answered b", "- G2: Answered: b"))
+    assert _failed(ok) == []

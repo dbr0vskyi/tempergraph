@@ -44,6 +44,27 @@
         "SRC-AC18"
       ],
       "note": "The rule-file criterion of the seven steps (`ts-code-ruleread` and its siblings) reads the calls of every session of the step's visit, so a retry is not failed for a rule file an earlier attempt of the same visit opened; a rule file no session of the visit opened still fails, and a rule attached by the CLI is judged on the attempt's own session alone (SRC-B1, SRC-B13). The decision record that said the check reads only the attempt's own session is replaced."
+    },
+    {
+      "id": "E0.9.0-3",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery check compares the hand-off with the owner's answers, and the discovery briefs give the answers as text",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the check reads the answers file the run already holds and the briefs reword one sentence; no setting, declaration or stored document of a run changes"
+      },
+      "line": "A hand-off that assumes, defaults or names another option for a question the owner answered now fails the discovery check.",
+      "group": "Plans",
+      "proof": [
+        "OWQ-AC12",
+        "OWQ-AC13",
+        "OWQ-AC14"
+      ],
+      "note": "The discovery check (`ts-dis-answered`) fails a line under Decisions or Uncertainties closed that says `Assumed:` or `default taken`, or `answered` or `Owner:` with another option, for a question the owner answered, and names the question; a question with no answer may still be assumed. The discovery brief and its judge's brief say the answers are given as text, not as a file to open (OWQ-B12 to OWQ-B14)."
     }
   ],
   "release": {

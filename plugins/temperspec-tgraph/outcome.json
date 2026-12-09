@@ -1135,7 +1135,7 @@
           "id": "ts-dis-answered",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "A line under `Decisions` or `Uncertainties closed` of the hand-off that says `Assumed:` or `default taken` for a question the owner answered, or says `answered` with an option other than the owner's, fails the discovery check with a finding that names the question, and the same lines for a question the owner did not answer do not fail it (OWQ-B12, OWQ-B13)",
+          "text": "A line under `Decisions` or `Uncertainties closed` of the hand-off that says `Assumed:` or `default taken` for a question the owner answered, or says `answered` or `Owner:` with an option other than the owner's, fails the discovery check with a finding that names the question, and the same lines for a question the owner did not answer do not fail it (OWQ-B12, OWQ-B13)",
           "check_method": "Read the answers file the answers artifact names, without the names under defaulted; for each answered question read the hand-off lines under Decisions and Uncertainties closed that name it, and fail one that says Assumed or default taken, or answered with another option than the owner's",
           "source": "created",
           "verifier": {

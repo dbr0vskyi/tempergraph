@@ -1405,7 +1405,7 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
 
 
 ASSUMED_LINE = re.compile(r"\bAssumed\s*:|\bdefault\s+taken\b", re.I)
-ANSWERED_OPTION = re.compile(r"\banswered\s+[`'\"(]?([A-Za-z0-9]+)\b(?=\s*(?:$|[`'\").,;:(—–-]))", re.I)
+ANSWERED_OPTION = re.compile(r"\b(?:answered\b\s*:?|owner\s*:)\s*[`'\"(]?([A-Za-z0-9]+)\b(?=\s*(?:$|[`'\").,;:(—–-]))", re.I)
 LINE_LEAD = re.compile(r":|\bdefault\s+taken\b|\banswered\b", re.I)
 
 
@@ -1420,7 +1420,7 @@ def _line_is_about(line: str, name: str) -> bool:
 
 def _answered(ctx: Any, text: str, path: str) -> list[CheckFinding]:
     """ts-dis-answered: a line under `Decisions` or `Uncertainties closed` that says `Assumed:` or `default taken` for a
-    question the owner answered, or `answered <option>` with an option other than the owner's, fails and names the
+    question the owner answered, or `answered <option>` or `Owner: <option>` with an option other than the owner's, fails and names the
     question. The answers are read from the file the artifact `answers` names, by its path (it lies under the state
     root, outside the workspace); a name under `defaulted` is no answer. With no answers there is nothing to compare."""
     crit = "ts-dis-answered"

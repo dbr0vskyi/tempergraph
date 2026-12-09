@@ -107,7 +107,7 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 
 ### OWQ-B12 The hand-off keeps the owner's answers
 
-WHEN a line under `Decisions` or `Uncertainties closed` of the hand-off says `Assumed:` or `default taken` for a question the owner answered, or says `answered` with an option other than the owner's, THE discovery check SHALL fail the hand-off and name the question.
+WHEN a line under `Decisions` or `Uncertainties closed` of the hand-off says `Assumed:` or `default taken` for a question the owner answered, or says `answered` or `Owner:` with an option other than the owner's, THE discovery check SHALL fail the hand-off and name the question.
 
 - GIVEN U4 answered `b` and the line `- U4: Assumed: option a. If wrong: the limit changes` under `Uncertainties closed` WHEN the discovery check runs THEN it fails and its finding names U4
 - GIVEN G2 answered `b` and the line `- G2: default taken a` under `Decisions` WHEN the discovery check runs THEN it fails and its finding names G2
@@ -142,6 +142,6 @@ WHEN the discovery step or the judge of its gate is briefed THE workflow SHALL s
 - OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
 - OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`
-- OWQ-AC12 (OWQ-B12): A hand-off whose line under `Decisions` or `Uncertainties closed` for a question the owner answered says `Assumed:` or `default taken`, or says `answered` with an option other than the owner's, fails the discovery check with a finding that names the question, and a line that says `answered` with the owner's option does not
+- OWQ-AC12 (OWQ-B12): A hand-off whose line under `Decisions` or `Uncertainties closed` for a question the owner answered says `Assumed:` or `default taken`, or says `answered` or `Owner:` with an option other than the owner's, fails the discovery check with a finding that names the question, and a line that says `answered` with the owner's option does not
 - OWQ-AC13 (OWQ-B13): A hand-off whose line for a question says `Assumed:` or `default taken` passes the discovery check for that question when the deadline took the question's default, when the pause held only 20 questions and when the run made no pause
 - OWQ-AC14 (OWQ-B14): The brief of the discovery step and the brief of its judge, each rendered after a pause the owner answered in which one question took its default at the deadline, hold the owner's answer, list the question that took its default, say that the answers are given in the brief and not as a file to open, and name no path of a file that holds them
