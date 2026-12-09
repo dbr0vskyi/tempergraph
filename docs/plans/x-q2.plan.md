@@ -1,7 +1,7 @@
 ---
 task: x-q2
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/not-decided-check-results.spec.md, plugins/tempergraph/docs/specs/judge-remarks.spec.md, plugins/tempergraph/docs/specs/judge-block-place.spec.md, plugins/tempergraph/docs/specs/judge-and-verdict.spec.md, plugins/tempergraph/docs/specs/gate-and-human.spec.md, plugins/tempergraph/docs/specs/session-contract.spec.md, plugins/tempergraph/docs/specs/prompt-rendering.spec.md]
 ---
 
