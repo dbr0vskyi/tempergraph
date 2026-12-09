@@ -5,10 +5,14 @@
   "checkpoint_format": 1,
   "workflow": "temperspec",
   "task_id": "q5",
-  "workflow_version": "0.9.0+f1d4fb3635ba",
+  "workflow_version": "0.9.0+c79cce0405c9",
   "seq": 786,
-  "lease": null,
-  "pushed_at": "2026-12-09T18:51:09.577Z",
+  "lease": {
+    "machine": "15f7edd4-bb6f-48aa-bac7-f9aec1a01082",
+    "process": 3249196,
+    "since": "2026-12-09T18:52:16.895Z"
+  },
+  "pushed_at": "2026-12-09T18:52:19.608Z",
   "scrubbed": {},
   "files": {
     "checkpoint.sqlite": "3a613ec04ff3bda0a40e01e5a15240a764bce9700ed957692c67cde828428281",
@@ -32,7 +36,7 @@
     "run/exit.json": "805aef8f5b03f365fbe70f5243b8ef3c49e2f7ccabcd5acd5386abc5d7643f7d",
     "run/findings.json": "66c05ab0056802f2b4cb9129ae74e5d6db45e101c8090c7ca95c7a67d6193bcc",
     "run/pause-workspace.json": "83fc99d0877d7cb4bcd05f6677565b9094312fd958a41200bebe70c50eb3631d",
-    "run/process.log": "35a8115a32705610fe05308796dcc3c9be88beae30e544b3cfbcc71447bfe74e",
+    "run/process.log": "9617d2ce13fb22cdc1aa41ec1a234a938af83e4bfd7646253525c001dfc1349b",
     "run/run.jsonl": "0313a62bd573dcccc47f99de39be4692a517be15ffa97b5d42113e7e28cdb43a",
     "run/sessions/code.1.judge/activity.jsonl": "8134142b7eeafce20fc7a9e3267c47a328c36d80b453ed15191a672bda8087cf",
     "run/sessions/code.1.judge/digest.json": "5fa6dce179c21423222f6f0bdff8695533f1a4a331bbe4c78675badab19543d8",

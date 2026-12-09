@@ -504,3 +504,264 @@ temperspec/q5: temperspec/q5 is waiting for a person
   tempergraph resume temperspec q5 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/q5 --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "escalation",
+  "thread_id": "temperspec/q5",
+  "message": "temperspec/q5 is waiting for a person",
+  "payload": {
+    "kind": "escalation",
+    "unit": "code",
+    "item": null,
+    "reason": "no_change",
+    "artifacts": [
+      "code_report",
+      "tests_passed"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-code-rows",
+        "text": "Every task row of the plan is marked completed with its date in a plan whose status is `completed`, checked before any command runs",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-code-changed",
+        "text": "The file of every task row marked completed changed in the run, whichever visit of the code step changed it (KMK-B8)",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-code-verify",
+        "text": "Every verification command the plan lists exits 0 when the gate runs it, whatever the step reported about its own run",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-code-proof",
+        "text": "Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-code-lane",
+        "text": "A change in the quick lane edits only the files its triage note names, with at most 2 code files, a bookkeeping path not counting as one (RGN-B17), and at most 200 changed lines, the lines of a bookkeeping file counting (RGN-B18), with spec edits that are in at most 2 spec files that the note's `Specs:` line names, add or reword at most 2 behaviour ids and 3 criterion ids, remove no id, change at most 30 spec lines, which do not count toward the 200, add or remove no spec file and change no decision record, where a run over a limit fails naming the number measured and the limit, and goes back to triage",
+        "severity": "blocker"
+      },
+      {
+        "n": 6,
+        "id": "ts-code-ruleread",
+        "text": "Each rule file the code prompt names (task-notes.rule.md, plan.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-code-order",
+        "text": "A phase's source files are not changed before the phase's test files are first written",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-code-commit",
+        "text": "Every file the code step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 9,
+        "id": "ts-code-aligned",
+        "text": "The code change agrees by meaning with every behaviour of each spec the run edited",
+        "severity": "blocker"
+      },
+      {
+        "n": 10,
+        "id": "ts-code-related",
+        "text": "The code change breaks no behaviour of a related spec that the run did not edit",
+        "severity": "blocker"
+      },
+      {
+        "n": 11,
+        "id": "ts-code-change",
+        "text": "Each task row's change is in the file the row names",
+        "severity": "blocker"
+      },
+      {
+        "n": 12,
+        "id": "ts-code-tests",
+        "text": "Each test that carries an acceptance criterion id asserts what that criterion states",
+        "severity": "blocker"
+      },
+      {
+        "n": 13,
+        "id": "ts-code-scope",
+        "text": "No file is changed that no task row names",
+        "severity": "warning"
+      },
+      {
+        "n": 14,
+        "id": "ts-code-once",
+        "text": "The code prompt tells the session to run only the test files a phase's rows name after that phase, and each verification command of the plan once, after the last phase, with the plan marked completed and the code report written, and to change no file after that run (in the quick lane, the note's `Verify` commands once, after the last criterion and the report, with no file changed after that run)",
+        "severity": "warning"
+      },
+      {
+        "n": 15,
+        "id": "ts-code-reuse",
+        "text": "The code gate runs a verification command only when no result of that command is recorded for the same tree, so a retry or a later visit of the code step on an unchanged tree runs nothing again (CHK-B13)",
+        "severity": "warning"
+      },
+      {
+        "n": 16,
+        "id": "ts-code-base",
+        "text": "A verification command that fails at the gate and fails with the same non-zero exit code at the run's base commit makes the code check return an environmental result, so the gate escalates with no retry and no judge (CHK-B18, CHK-B14)",
+        "severity": "blocker"
+      },
+      {
+        "n": 17,
+        "id": "ts-code-touch",
+        "text": "A verification command that fails at the gate and fails with a different non-zero exit code at the run's base commit makes the check environmental when no path the run changed (written from the repository root or from the folder the command ran in) appears in the last lines the command printed at the gate, and fails the check, so the code step retries, when one does",
+        "severity": "blocker"
+      },
+      {
+        "n": 18,
+        "id": "ts-code-passes",
+        "text": "A verification command that exits 0 at the run's base commit and fails at the gate fails the check, so the code step retries",
+        "severity": "blocker"
+      },
+      {
+        "n": 19,
+        "id": "ts-code-nobase",
+        "text": "A verification command that fails at the gate and was not compared with the run's base commit (the run has no base commit, the command could not start there, or the command did not finish at the gate or at the base) fails the check, so the code step retries with evidence saying the command was not compared",
+        "severity": "blocker"
+      },
+      {
+        "n": 20,
+        "id": "ts-code-mixed",
+        "text": "When a verification command is judged environmental and another finding of the code check also fails, the check fails so that the code step retries with only the findings it can fix listed, while its evidence still names the environmental command",
+        "severity": "blocker"
+      },
+      {
+        "n": 21,
+        "id": "ts-code-evidence",
+        "text": "The code check's evidence names each verification command that failed at the gate with its exit code at the gate and at the run's base commit, with the reason it was judged environmental, caused by the change or not compared",
+        "severity": "warning"
+      },
+      {
+        "n": 22,
+        "id": "ts-code-preview",
+        "text": "The engine's check preview is declared on the code step, and the code prompt tells the session to make its one run of each verification command of the plan through that preview",
+        "severity": "warning"
+      },
+      {
+        "n": 23,
+        "id": "ts-code-spend",
+        "text": "A verification command that exits 0 at the gate is never run at the run's base commit, and one that fails is run there at most once per visit of the code step, however many attempts the visit takes (CHK-B20)",
+        "severity": "warning"
+      },
+      {
+        "n": 24,
+        "id": "ts-code-previewed",
+        "text": "A preview of the code gate's check, run after the last phase with the plan marked completed, runs each verification command of the plan (in the quick lane, the note's `Verify` commands) that the engine does not leave to the gate, lists each one that fails with its exit code, lists each one that the engine killed at its limit or left to the gate as not finished and not as failing, and reports no failure for the code report the session has not handed over yet, for the commit that follows the session or for a marked removal row whose file the workflow removes after the session (FRM-B7)",
+        "severity": "warning"
+      },
+      {
+        "n": 25,
+        "id": "ts-code-session",
+        "text": "The code gate does not run a verification command again when the session ran it through the check preview on the same tree content, though the session's files were committed after that run (CHK-B13)",
+        "severity": "warning"
+      },
+      {
+        "n": 26,
+        "id": "ts-code-rerun",
+        "text": "The code gate runs a verification command again when any file of the tree changed after the session's run of it (CHK-B13)",
+        "severity": "warning"
+      },
+      {
+        "n": 27,
+        "id": "ts-code-ran",
+        "text": "The code gate's evidence names each verification command of the plan that the gate ran or reused, with the word `reused` or `run`",
+        "severity": "warning"
+      },
+      {
+        "n": 28,
+        "id": "ts-code-left",
+        "text": "The code prompt tells the session that a verification command the preview reports as left to the gate is run by the gate after the session, that it does not wait for that command or call the preview again for it, that its failure comes back as the gate's finding, and that `tests_passed` is `yes` when every command the preview ran exited 0 and `no` when one of them failed",
+        "severity": "warning"
+      },
+      {
+        "n": 29,
+        "id": "ts-code-leftrun",
+        "text": "A verification command that the preview left to the gate is started by the code gate, once on an unchanged tree, and a failure of it at the gate fails `ts-code-verify`, so that the next attempt of the code step is told it as the gate's finding",
+        "severity": "warning"
+      },
+      {
+        "n": 30,
+        "id": "ts-code-named",
+        "text": "Each acceptance criterion of the task has a test that the code report names, that a test file holds, that carries the criterion's id and that is not skipped, or a reason of one sentence why no test through a public entry point exists (CRT-B3, CRT-B4)",
+        "severity": "blocker"
+      },
+      {
+        "n": 31,
+        "id": "ts-code-leads",
+        "text": "Each test the change adds or edits that replaces a function a source file of the change defines, or that writes by hand a file a source file of the repository writes without calling that source file, is listed as a lead in a finding that fails nothing (CRT-B5, CRT-B6)",
+        "severity": "warning"
+      },
+      {
+        "n": 32,
+        "id": "ts-code-realpath",
+        "text": "No test that is the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about (CRT-B8, CRT-B10, CRT-B11)",
+        "severity": "blocker"
+      },
+      {
+        "n": 33,
+        "id": "ts-code-flagged",
+        "text": "No test that is not the only proof of a criterion builds by hand a record, a state, a finding or an input that the system produces itself, in a shape no producer writes, or replaces the function its criterion is about, where the flag of one that does is an unmet warning in the gate's result and blocks nothing (CRT-B8, CRT-B10, CRT-B12)",
+        "severity": "warning"
+      },
+      {
+        "n": 34,
+        "id": "ts-code-entry",
+        "text": "Each acceptance criterion of the task has a named test that starts at a public entry point, or a reason of one sentence that no public entry point contradicts (CRT-B13, CRT-B14)",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-code-tests",
+        "place": "plugins/temperspec-tgraph/tests/test_gate_criteria.py:223",
+        "problem": "PARTIAL: The AC 1, AC 2, AC 4 and AC 5 tests assert their results, for example test_gate_criteria.py:122 and :279, and test_judge_reread_run.py:172-173. The AC 3 test (test_gate_criteria.py:223-228) only checks that the ten criteria keep their severity, which is weaker than the task's AC 3. The report marks AC 3 open and says so.",
+        "fix": "Owner slice q5b: add tolerance, stated-fix or demotion tests for the ten form-only criteria.",
+        "no_change": true,
+        "defect_in": "plan"
+      },
+      {
+        "criterion": "ts-code-entry",
+        "place": "test_gate_criteria.py:117,223,231",
+        "problem": "PARTIAL: AC 2 starts at runner.start (test_judge_reread_run.py:162) and AC 5 starts at run_check (test_gate_criteria.py:305). The AC 1, AC 3 and AC 4 tests read specs and outcome.json and call load_package (:131, :218). That is the engine's loader, not a command or run entry point. The report gives a reason, but only for the slice's R9 and R10 floor.",
+        "fix": "Cover AC 3 and AC 4 fully in q5b through a run or check entry point.",
+        "no_change": true
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:discovery",
+      "back:triage",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--q5",
+    "resume": "tempergraph resume temperspec q5 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/q5 --detail --unit code",
+    "tempergraph attention"
+  ]
+}
+temperspec/q5: temperspec/q5 is waiting for a person
+  tempergraph resume temperspec q5 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/q5 --detail --unit code
+        tempergraph attention
