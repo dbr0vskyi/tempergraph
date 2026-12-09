@@ -4,6 +4,8 @@ Ready (2026-12-01), to start once `o1b-stop-document-2.md` is merged (`o1-stop-d
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
+Note of 2026-12-09 (start of the run): `o1b-stop-document-2.md` and `o3-detach.md` are merged (trunk `358345e3a`, engine 0.12.0 unreleased), so the order condition holds. The section "Measured" was taken on engine 0.6.1: its line numbers have moved (the `wait` parser is now near `cli/main.py:222-228`) and some of its facts may no longer hold (the stop document, `--detach`, the command turn and the 0.12.0 changes landed since). Discovery measures each fact again on the base and says which no longer hold; a criterion already met on the base is shown met by a test, not built again. The engine on trunk is 0.12.0 and unreleased, so the change adds one note, with a short human `line` and a `group`, to `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json`; its id is assigned at merge.
+
 ## Measured
 
 Engine 0.6.1 (`engine/src/tempergraph/cli/main.py:199-203`, `:970-994`; `durability/status.py:314-395`; DUR-B5, DUR-B16, DUR-B18):
