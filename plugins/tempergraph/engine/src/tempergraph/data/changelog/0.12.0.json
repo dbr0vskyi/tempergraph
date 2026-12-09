@@ -206,7 +206,7 @@
         "OBS-AC7"
       ],
       "line": "`stop --now` now ends the open session and the gate's check worker, is recorded when taken, and keeps the ended session's cost.",
-      "group": "Run control",
+      "group": "Run queue",
       "note": "A `now` stop request now reaches every session the run launches (step, retry, judge, re-ask, re-read) and the worker of a gate's check, and ends its process group within 15 seconds; the attempt it cut off leaves no outcome, no retry is charged, and a resume runs it under its number. `stop_requested` is written when the engine takes a `now` request, not at the next boundary; a `drain` request is still recorded where the run stops. The usage a session reported before it was ended is counted in the thread's cost, in the `run_exit` cost and in the ledger row, or the cost reads incomplete when it reported none, and a resume adds the replacing session to it once."
     }
   ],

@@ -498,7 +498,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                         held.add(ended.usage)
                     if not update_values(cw, cfg, {"run": {"cost": {**held.to_json(), "_base": base}}}):
                         unbooked = held  # several tasks pending: the run's own figures still hold the sessions
-        final =cw.graph.get_state(cfg).values or {}
+        final = cw.graph.get_state(cfg).values or {}
         if outcome.exit_code is ExitCode.FINISHED and (final.get("workspace") or {}).get("state") in (
                 "released", "removed"):
             workspace_record(log, final["workspace"])
