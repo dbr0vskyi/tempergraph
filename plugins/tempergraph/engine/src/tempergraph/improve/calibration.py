@@ -312,8 +312,12 @@ def write_label(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, exp
     lab = {"criterion_id": criterion, "expected": expected, "reason": reason, "reviewer": reviewer,
            "by_person": person, "criterion_digest": criterion_digest(ids[criterion]), "at": now_iso()}
     if confirmed:  # LPC-B10: a proposal a person confirmed in bulk keeps who prepared it and who confirmed it
-        lab.update({"confirmed": confirmed, "prepared_by": dict(prepared_by or {}),
-                    "caller": {k: v for k, v in dict(caller or {}).items() if k not in _PROPOSER_DROPPED}})
+        lab.update({"confirmed": confirmed, "prepared_by": dict(prepared_by or {})})
+    if caller is not None:  # FBK-B16: how it was decided; a call with no caller writes the label as before
+        block = {k: v for k, v in dict(caller).items() if k not in _PROPOSER_DROPPED}
+        for key in ("decided_by", "relay", "person_turn_at"):
+            block.setdefault(key, None)
+        lab["caller"] = block
     c.labels = [x for x in c.labels if x.get("criterion_id") != criterion] + [lab]
     c.criteria_digest = _sha([[x.id, x.text, x.check_method] for x in g.criteria])
     c.fixture_digest = tree_digest(c.fixture)

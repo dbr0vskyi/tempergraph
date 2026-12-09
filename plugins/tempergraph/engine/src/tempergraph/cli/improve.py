@@ -338,7 +338,7 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         reviewer = a.reviewer or os.environ.get("USER") or "unknown"
         try:
             case = cal.write_label(spec, parts[1], parts[2], a.criterion, a.expected, a.reason, reviewer,
-                                   person=by_person, caller=caller)
+                                   person=by_person, caller=decided)
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc
         doc = {"case": case.case_id, "gate": case.gate, "state": case.state, "split": case.split,
@@ -391,7 +391,7 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         try:
             doc = lp.confirm(spec, a.gate, a.digest, a.case, a.excepts, reviewer,
                              {k: v for k, v in decided.items()
-                              if k not in ("host_session", "trace_id", "call_id", "person_turn_at")},
+                              if k not in ("host_session", "trace_id", "call_id")},
                              _root_or_none(env))
         except cal.CalibrationError as exc:
             raise _usage(str(exc)) from exc

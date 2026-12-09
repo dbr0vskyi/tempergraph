@@ -92,4 +92,5 @@ def label(root: Path, thread: str, gate: str, value: str, caller: dict[str, Any]
             "observed_after_s": round(t1 - t0, 1) if t0 is not None and t1 is not None else None,
             "binding": binding(recs, gate, g.get("attempt"), g.get("seq")),
             "confidence": (judged or {}).get("confidence"), "confidence_source": (judged or {}).get("confidence_source"),
-            "caller": {k: decided.get(k) for k in ("kind", "confidence", "decided_by", "relay", "host", "call_id")}}
+            "caller": {k: decided.get(k) for k in ("kind", "confidence", "decided_by", "relay", "host", "call_id",
+                                                              "person_turn_at")}}

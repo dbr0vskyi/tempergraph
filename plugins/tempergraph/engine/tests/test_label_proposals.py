@@ -343,6 +343,8 @@ def test_one_confirmation_makes_both_cases_reviewed(tmp_path: Path, repo: Path) 
             assert lab["prepared_by"]["agent"] == "claude" and isinstance(lab["caller"], dict)
             for dropped in ("host_session", "trace_id", "call_id"):
                 assert dropped not in lab["caller"]
+            for kept in ("decided_by", "relay", "person_turn_at"):  # FBK-AC8
+                assert kept in lab["caller"]
     assert case_doc(spec, "z")["state"] == "candidate"
     assert json.loads(sheet_cli(spec, repo, "--json")[1])["entries"] == []
 
@@ -613,8 +615,9 @@ def test_a_relayed_confirmation_needs_the_level_and_records_it(
             assert len(labels) == 3
             for lab in labels:
                 assert lab["caller"]["relay"] == level and lab["caller"]["decided_by"] == "person"
-                for dropped in ("host_session", "trace_id", "call_id", "person_turn_at"):
+                for dropped in ("host_session", "trace_id", "call_id"):
                     assert dropped not in lab["caller"]
+                assert lab["caller"]["person_turn_at"] == at if names is not None else lab["caller"]["person_turn_at"] is None  # FBK-AC8
     # turn_only: a turn that names nothing, or `confirm` alone; and claimed: no journal
     for name, names in (("none", []), ("alone", ["confirm"]), ("old-pair", ["confirm", "evals"]), ("claimed", None)):
         spec = pkg_spec(tmp_path / f"only-{name}", "ab")
@@ -644,8 +647,41 @@ def test_a_persons_confirmation_stores_its_level_and_an_agent_without_relay_is_r
     for cid in "ab":
         for lab in case_doc(spec, cid)["labels"]:
             assert lab["caller"]["decided_by"] == "person" and lab["caller"]["relay"] == "direct"
-            for dropped in ("host_session", "trace_id", "call_id", "person_turn_at"):
+            for dropped in ("host_session", "trace_id", "call_id"):
                 assert dropped not in lab["caller"]
+            assert "person_turn_at" in lab["caller"] and lab["caller"]["person_turn_at"] is None  # FBK-AC8
+
+
+def test_a_relayed_label_records_how_it_was_decided(tmp_path: Path, repo: Path) -> None:  # FBK-AC8
+    at = "2026-11-20T10:05:00+00:00"
+    spec = pkg_spec(tmp_path, "a")
+    write_journal(tmp_path / "h", {"at": at, "names": ["evals label"]})
+    done = child_label("agent", spec, repo, tmp_path / "h", "--relayed")
+    assert done.returncode == 0, done.stderr + done.stdout
+    [lab] = case_doc(spec, "a")["labels"]
+    assert lab["caller"]["decided_by"] == "person" and lab["caller"]["relay"] == "turn_named"
+    assert lab["caller"]["person_turn_at"] == at
+    for dropped in ("host_session", "trace_id", "call_id"):
+        assert dropped not in lab["caller"]
+
+
+def test_a_label_without_the_decided_fields_is_read_as_before(tmp_path: Path, repo: Path) -> None:  # FBK-AC9
+    spec = pkg_spec(tmp_path, "ab")
+    propose_all(spec, "ab")
+    assert confirm_cli(spec, repo, sheet_digest(spec, repo))[0] == 0
+    # a case whose labels hold none of the three fields, and one whose labels hold only two
+    for cid, keep in (("a", ()), ("b", ("decided_by", "relay"))):
+        p = cal.calibration_dir(spec.package_root, "review") / cid / "case.json"
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        for lab in doc["labels"]:
+            lab["caller"] = {k: v for k, v in lab["caller"].items() if k in keep}
+        p.write_text(json.dumps(doc), encoding="utf-8")
+    ok, skipped = cal.usable(spec, "review")
+    assert sorted(u.case.case_id for u in ok) == ["a", "b"] and not skipped
+    for cid in "ab":
+        assert len(cal.load_case(cal.calibration_dir(spec.package_root, "review") / cid, "review").labels) == 3
+    figs = cal.figures({"gate": "review", "results": []}, spec)
+    assert figs["labels_read"] == 6 and figs["labels_bulk_confirmed"] == 6
 
 
 def test_score_and_bar_show_the_label_counts(tmp_path: Path, repo: Path) -> None:  # AC 5, JCL-AC15
