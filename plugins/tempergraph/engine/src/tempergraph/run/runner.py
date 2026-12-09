@@ -479,6 +479,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
             log.write("grant", unit=g["unit"], capability=g.get("capability"), prefix=g.get("prefix"),
                       action=g["action"], answers=_answers(log.path, g), by=dict(settings.caller), via=settings.origin)
         outcome: RunOutcome
+        unbooked: CostTotals | None = None
         with StopWatcher(root, spec.name, task_id, stop, poll_s=1.0, on_take=box["record"]) as watcher:
             box["w"] = watcher
             try:
@@ -489,7 +490,15 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                 code = ExitCode.BUDGET_OR_INFRA if d.reason == "cost_cap" else ExitCode.STOPPED
                 outcome = RunOutcome(exit_code=code, reason=d.reason, thread_id=tid,
                                      message=f"{tid} stopped at a boundary ({d.reason}); resume continues it")
-        final = cw.graph.get_state(cfg).values or {}
+                if d.results:  # OBS-B20: sessions the stop ended are in no state update; book them before the cost is read
+                    held = CostTotals.from_json(((cw.graph.get_state(cfg).values or {}).get("run") or {})
+                                                .get("cost"))
+                    base = dict(held.to_json()["counters"])
+                    for r in d.results:
+                        held.add(r.usage)
+                    if not update_values(cw, cfg, {"run": {"cost": {**held.to_json(), "_base": base}}}):
+                        unbooked = held  # several tasks pending: the run's own figures still hold the sessions
+        final =cw.graph.get_state(cfg).values or {}
         if outcome.exit_code is ExitCode.FINISHED and (final.get("workspace") or {}).get("state") in (
                 "released", "removed"):
             workspace_record(log, final["workspace"])
@@ -497,6 +506,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         inside = subrun.pending_cost(cw, tid)  # SWF-B4: a child stopped or paused in has not handed its spend back
         if inside is not None and inside.sessions > cost.sessions:
             cost = inside
+        if unbooked is not None and unbooked.sessions > cost.sessions:
+            cost = unbooked
         orec = outcome_record.build(spec, final, log.path)
         if orec is not None and orec["verdict"] != "not_reached":
             log.write("outcome", **orec)  # OUT-B18, OUT-B19; a thread's latest `outcome` record is its record
