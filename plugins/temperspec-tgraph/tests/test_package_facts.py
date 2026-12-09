@@ -72,7 +72,7 @@ def _prove(criterion: str, tmp_path: Path) -> None:
     assert lacking(criterion, empty)
 
 
-def test_ts_dis_narrow_every_discovery_prompt_says_to_read_narrowly(tmp_path: Path) -> None:  # ts-dis-narrow
+def test_ts_dis_narrow_every_discovery_prompt_says_to_read_narrowly(tmp_path: Path) -> None:  # GCR-AC3, ts-dis-narrow
     _prove("ts-dis-narrow", tmp_path)
 
 

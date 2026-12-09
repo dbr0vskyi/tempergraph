@@ -294,6 +294,13 @@ def test_a_prompt_that_names_a_notes_folder_defers_to_the_project_note(name: str
     assert "docs/" in text, name  # the folder written stays as the default
 
 
+def test_the_prompt_phrase_facts_are_proved_by_the_package_facts_tests() -> None:  # GCR-AC3
+    proving = (ROOT / "tests" / "test_package_facts.py").read_text(encoding="utf-8")
+    for cid in ("ts-dis-narrow", "ts-dis-preview", "ts-plan-reading", "ts-code-once", "ts-code-preview",
+                "ts-code-left", "ts-dsh-limit"):
+        assert cid in proving, cid
+
+
 @pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "skills" / "setup" / "SKILL.md"])
 def test_the_readme_and_the_setup_skill_state_what_prepare_does(path: Path) -> None:  # AC 1, AC 2, AC 3
     text = _words(path)

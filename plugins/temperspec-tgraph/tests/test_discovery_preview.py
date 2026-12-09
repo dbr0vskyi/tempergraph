@@ -233,7 +233,7 @@ FOUR = ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended")
 
 
 def test_a_preview_and_the_gate_emit_no_finding_under_the_criteria_only_a_package_test_proves(tmp_path: Path) -> None:
-    # AC 2, ts-dis-pending, ts-dis-previewed, ts-dis-gate, ts-dis-mended
+    # AC 2, GCR-AC1, ts-dis-pending, ts-dis-previewed, ts-dis-gate, ts-dis-mended
     _copy(PASSING, tmp_path)
     for preview in (True, False):
         found = _run(_ctx(tmp_path, preview=preview))

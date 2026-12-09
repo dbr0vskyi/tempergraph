@@ -392,7 +392,7 @@ def test_frm_ac2_the_judges_say_the_change_of_a_removal_row_is_the_files_absence
 
 
 def test_outcome_json_mirrors_the_three_edited_criteria_with_a_new_revision() -> None:
-    # AC 1, AC 2, AC 3
+    # AC 1, AC 2, AC 3, GCR-AC1
     import re
 
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))

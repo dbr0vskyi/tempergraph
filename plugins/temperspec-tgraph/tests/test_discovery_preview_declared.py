@@ -133,7 +133,7 @@ def _spec_line(cid: str) -> str:
 
 
 def test_the_five_preview_rows_are_package_facts_of_the_spec_and_no_criterion_of_the_gate() -> None:
-    # AC 5, ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended
+    # AC 5, GCR-AC1, ts-dis-preview, ts-dis-previewed, ts-dis-pending, ts-dis-gate, ts-dis-mended
     rows = _rows()
     section = (ROOT / "docs" / "specs" / "discovery.spec.md").read_text(encoding="utf-8").split("## 7. Package facts")[1]
     for cid in NEW:

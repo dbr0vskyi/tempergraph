@@ -78,7 +78,7 @@ def _with_spec(work: Path, text: str) -> Any:
     return _discovery(work)
 
 
-def test_a_spec_at_the_budget_passes_discovery(tmp_path: Path) -> None:  # AC 1, ts-dis-budget, ts-dis-over
+def test_a_spec_at_the_budget_passes_discovery(tmp_path: Path) -> None:  # AC 1, GCR-AC1, ts-dis-budget, ts-dis-over
     res = _with_spec(tmp_path, _sized(LINES, BYTES))
     assert (tmp_path / SPEC_PATH).stat().st_size == BYTES
     assert res.result == "PASS", res.evidence

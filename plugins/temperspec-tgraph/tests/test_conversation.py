@@ -305,7 +305,7 @@ def test_the_discovery_prompt_closes_each_owner_decision_on_its_answer_or_defaul
           "end blocked on a question only a person can answer that blocks planning and the triage note does not list")
 
 
-def test_the_discovery_prompt_keeps_what_the_process_criterion_and_the_budget_read() -> None:  # CONV-AC6, AC 2
+def test_the_discovery_prompt_keeps_what_the_process_criterion_and_the_budget_read() -> None:  # CONV-AC6, AC 2, GCR-AC3 (ts-dis-narrow is proved by tests/test_package_facts.py)
     _said(_read("prompts", "discovery.md"), "400 lines", "30,720 bytes", "split by capability")
 
 

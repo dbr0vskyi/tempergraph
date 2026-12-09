@@ -112,7 +112,7 @@ def test_an_accepted_record_that_gained_one_pointer_line_passes(tmp_path: Path) 
 
 
 def test_the_body_criterion_passes_only_a_record_changed_by_the_pointer_line(tmp_path: Path) -> None:
-    # AC 1, ts-dis-adrpointer, ts-dis-adrbody: no finding names the pointer id, the body criterion decides
+    # AC 1, GCR-AC1, ts-dis-adrpointer, ts-dis-adrbody: no finding names the pointer id, the body criterion decides
     base = _repo(tmp_path, {OLD: OLD_TEXT, OTHER: OTHER_TEXT})
     _write(tmp_path, OLD, _under_title(OLD_TEXT, POINTER))
     found = _run(tmp_path, OLD, base=base)

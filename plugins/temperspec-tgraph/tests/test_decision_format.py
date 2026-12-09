@@ -111,7 +111,7 @@ def test_the_rule_template_and_check_name_the_same_sections() -> None:  # ts-dis
 def test_the_criteria_have_their_severities() -> None:
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))["intermediate"]
     crit = {c["id"]: c for u in outcome.values() for c in u["criteria"]}
-    # AC 4
+    # AC 4, GCR-AC1
     assert crit["ts-dis-adrform"]["severity"] == "blocker" and crit["ts-dis-adrlead"]["severity"] == "warning"
     assert crit["ts-dis-adrbody"]["severity"] == "blocker" and "ts-dis-adrpointer" not in crit
     assert all(crit[c]["verified_by"] == "check" for c in ("ts-dis-adrform", "ts-dis-adrbody", "ts-dis-adrlead"))

@@ -224,7 +224,7 @@ def test_a_command_that_passes_is_never_run_at_the_base(tmp_path: Path) -> None:
 
 
 def test_a_failing_command_is_run_at_the_base_once_per_visit(tmp_path: Path) -> None:
-    # ts-code-spend, ts-code-reuse, AC 5: a retry of the visit on the same tree and the same store
+    # GCR-AC3, ts-code-spend, ts-code-reuse, AC 5: a retry of the visit on the same tree and the same store
     root, base = _repo(tmp_path / "repo", ABSENT)
     store = tmp_path / "store" / "command_runs.jsonl"
     answers = []
