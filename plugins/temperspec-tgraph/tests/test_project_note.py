@@ -16,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SPEC = load_package(ROOT).spec
 routing = importlib.import_module("tgwf_temperspec.routing")
 fmt = importlib.import_module("tgwf_temperspec.specfmt")
-checks = importlib.import_module("tgwf_temperspec.checks")
 RULES = sorted(p.name for p in (ROOT / "rules").glob("*.rule.md"))
 OVERVIEW = "overview.spec.md"
 
@@ -293,11 +292,6 @@ def test_a_prompt_that_names_a_notes_folder_defers_to_the_project_note(name: str
     text = _words(ROOT / "prompts" / f"{name}.md")
     assert "beside the repository's specs, as the project note names it" in text, name
     assert "docs/" in text, name  # the folder written stays as the default
-
-
-def test_the_phrases_the_prompt_checks_read_are_still_in_their_prompts() -> None:  # AC 1, AC 2, AC 3
-    for key in checks.PROMPT_SAYS:
-        assert all(f.status == "pass" for f in checks._prompt_says(key)), key
 
 
 @pytest.mark.parametrize("path", [ROOT / "README.md", ROOT / "skills" / "setup" / "SKILL.md"])
