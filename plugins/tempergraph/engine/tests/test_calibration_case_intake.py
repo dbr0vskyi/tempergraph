@@ -791,6 +791,25 @@ def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path
     assert add(spec, repo, did, rewrite(tmp_path, "neutral"), "case-neutral")["files"] > 0
 
 
+def test_a_long_thread_line_and_a_long_file_are_compared_in_bounded_time(repo: Path, tmp_path: Path) -> None:  # CCI-AC20
+    import time
+
+    words = [f"w{i}x" for i in range(4000)]
+    spec = run_with_canaries(repo, tmp_path, request_lines=(" ".join(words),))
+    did = first_draft(spec, repo)
+    filler = "\n".join(["alpha beta gamma"] * 3000) + "\n"
+    started = time.monotonic()
+    # a file of three thousand short lines that holds nothing of the thread is added
+    assert add(spec, repo, did, rewrite(tmp_path, "long-neutral", request=filler), "case-long")["files"] > 0
+    # the long line broken inside one of its words over two lines, at the end of the same file, is refused
+    pieces = [" ".join(words[:2000]) + " w20", "00x " + " ".join(words[2001:])]
+    fx = rewrite(tmp_path, "long-broken", request=filler + "\n".join(pieces) + "\n")
+    message = refusal(spec, repo, tmp_path, did, fx, "long-broken")
+    assert "request.md:3001" in message, message
+    says_what_it_is(message)
+    assert time.monotonic() - started < 30
+
+
 def test_a_line_that_is_only_a_secret_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC21, AC 5
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)

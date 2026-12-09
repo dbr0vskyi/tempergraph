@@ -207,6 +207,7 @@ def export_workspace(homes: list[Path], commit: str, dest: Path) -> int:
 
 MIN_PLAIN = 20  # CCI-B9: a line whose plain form is shorter than this is never compared
 MIN_WORDS = 6  # CCI-B16, CCI-B18: a line is looked for inside longer text, and in a name, from this many words
+MAX_FUSIONS = 2  # CCI-B24: breaks read as nothing in one line of the thread; three are not tried
 REFUSED_NAME = "[refused name]"  # CCI-B8: the place of a refused name in a printed path
 _BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85  ]")  # the breaks of `str.splitlines`
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
@@ -253,12 +254,13 @@ def plain(text: str) -> str:
 
 class _Compared:
     """The plain forms of the thread's lines: those of `MIN_PLAIN` characters, and for a line of `MIN_WORDS` words or
-    more its words, indexed by their first `MIN_WORDS`, so that a file is scanned once and not once for each line."""
+    more its words, indexed by their first `MIN_WORDS` and in a trie (a node maps a word to the node below it, and `""`
+    marks the end of a line), so that a file is scanned once and not once for each line."""
 
     def __init__(self) -> None:
         self.whole: set[str] = set()
         self.index: dict[tuple[str, ...], set[tuple[str, ...]]] = {}
-        self.longest = MIN_WORDS
+        self.trie: dict[str, Any] = {}
 
     def add(self, text: str) -> None:
         for raw in text.splitlines():
@@ -269,7 +271,10 @@ class _Compared:
             words = tuple(form.split())
             if len(words) >= MIN_WORDS:
                 self.index.setdefault(words[:MIN_WORDS], set()).add(words)
-                self.longest = max(self.longest, len(words))
+                node = self.trie
+                for word in words:
+                    node = node.setdefault(word, {})
+                node[""] = {}
 
     def first_line(self, rows: list[tuple[str, int]]) -> int | None:
         """The least line number of `rows` (a text and the file line it stands on) where a line of the thread
@@ -302,49 +307,53 @@ class _Compared:
     def fused_line(self, rows: list[tuple[str, int]]) -> int | None:
         """CCI-B24: the least file line, among the rows, of a line of the thread that stands once one or two breaks
         between two rows are read as nothing (the last word of a row joined to the first word of the next). Three
-        fusions are not tried. The line is that of the first piece."""
-        if not self.index:
+        fusions are not tried. The line is that of the first piece. Each word of the file starts one walk down the
+        trie of the thread's lines, so the work is the words of the file times the words that match, whatever the
+        length of a line or of the file."""
+        if not self.trie:
             return None
         words: list[str] = []
         where: list[int] = []
-        starts: list[int] = []  # the position of the first word of each row that follows a row with words
+        starts: set[int] = set()  # the position of the first word of each row that follows a row with words
         for raw, n in rows:
             found = plain(raw).split()
             if not found:
                 continue
             if words:
-                starts.append(len(words))
+                starts.add(len(words))
             words.extend(found)
             where.extend([n] * len(found))
-        reach = self.longest
         best: int | None = None
-        for a, p in enumerate(starts):
-            for q in [None, *(s for s in starts[a + 1:] if s - p <= reach)]:
-                fusions = [p] if q is None else [p, q]
-                lo, hi = max(0, p - reach), min(len(words), (q if q is not None else p) + reach)
-                built: list[str] = []
-                origin: list[int] = []
-                joined: list[bool] = []
-                for i in range(lo, hi):
-                    if i in fusions and built:
-                        built[-1] += words[i]
-                        joined[-1] = True
-                        continue
-                    built.append(words[i])
-                    origin.append(i)
-                    joined.append(False)
-                at = self._spanning(built, joined)
-                if at is not None:
-                    line = where[origin[at]]
-                    best = line if best is None else min(best, line)
+        for i in range(len(words)):
+            if (best is None or where[i] < best) and self._walk(self.trie, words, starts, i, 0):
+                best = where[i]
         return best
 
-    def _spanning(self, words: list[str], joined: list[bool]) -> int | None:
-        for i in range(len(words) - MIN_WORDS + 1):
-            for line in self.index.get(tuple(words[i:i + MIN_WORDS]), ()):
-                if tuple(words[i:i + len(line)]) == line and any(joined[i:i + len(line)]):
-                    return i
-        return None
+    def _walk(self, node: dict[str, Any], words: list[str], starts: set[int], j: int, used: int) -> bool:
+        """Whether the words from `j` spell a line of the thread below `node` with `used` fusions already made and at
+        most two in all, and at least one: a fusion joins the word at a position of `starts` to the word before it.
+        The depth of the recursion is the number of fusions; a plain word is a step of the loop."""
+        end = len(words)
+        while True:
+            if used and "" in node:
+                return True
+            if j >= end:
+                return False
+            if used < MAX_FUSIONS:
+                joined, k = words[j], j
+                for made in range(used + 1, MAX_FUSIONS + 1):
+                    k += 1
+                    if k not in starts:
+                        break
+                    joined += words[k]
+                    below = node.get(joined)
+                    if below is not None and self._walk(below, words, starts, k + 1, made):
+                        return True
+            plain_below = node.get(words[j])
+            if plain_below is None:
+                return False
+            node = plain_below
+            j += 1
 
     def in_name(self, name: str) -> bool:
         return self.in_words(plain(name).split()) is not None
