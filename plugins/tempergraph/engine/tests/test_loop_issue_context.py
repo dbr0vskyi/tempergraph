@@ -315,7 +315,7 @@ def _one_issue(tmp_path: Path, f: dict[str, Any], records: list[dict[str, Any]],
     return str(host.issues[0]["body"])
 
 
-def test_a_declared_criterion_a_check_names_as_failed_is_written(tmp_path: Path) -> None:  # LRF-AC2
+def test_a_declared_criterion_a_check_names_as_failed_is_written(tmp_path: Path) -> None:  # LRF-AC2, AC 1
     f = finding(cause="check_fail:draft", unit="draft", failed=["cites-sources"], thread="demo/T-9")
     text = _one_issue(tmp_path, f, _check_records(["cites-sources"]), {"criteria": ["cites-sources"]})
     assert "`cites-sources`" in section(text, "## Evidence")
