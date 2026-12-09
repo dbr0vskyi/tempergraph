@@ -791,6 +791,32 @@ def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path
     assert add(spec, repo, did, rewrite(tmp_path, "neutral"), "case-neutral")["files"] > 0
 
 
+def test_a_thin_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC20, AC 4
+    spec = run_with_canaries(repo, tmp_path, request_lines=(FIVE,))  # five words, 30 characters: not in the trie
+    did = first_draft(spec, repo)
+    one = ["Please summarise the op", "en bugs"]
+    two = ["Please summ", "arise the op", "en bugs"]
+    for name, pieces in (("one", one), ("two", two)):
+        fx = rewrite(tmp_path, f"thin-{name}", request=NEUTRAL_LINES + "\n".join(pieces) + "\n")
+        message = refusal(spec, repo, tmp_path, did, fx, f"thin-{name}")
+        assert "request.md:3" in message, (name, message)
+        says_what_it_is(message)
+        assert "summarise" not in message.lower()
+    for name, pieces in (("one", one), ("two", two)):
+        text = json.dumps({"a": 1, "lines": pieces}, indent=2) + "\n"
+        fx = rewrite(tmp_path, f"thin-json-{name}")
+        (fx / "workspace" / "lines.json").write_text(text)
+        message = refusal(spec, repo, tmp_path, did, fx, f"thin-json-{name}")
+        assert f"workspace/lines.json:{line_of(text, 'Please')}" in message, (name, message)
+        says_what_it_is(message)
+    # a break between words stays a space, and three breaks inside words are not tried
+    between = ["Please summarise the", "open bugs"]
+    three = ["Please summ", "arise the op", "en bu", "gs"]
+    for name, pieces in (("between", between), ("three", three)):
+        fx = rewrite(tmp_path, f"thin-{name}", request=NEUTRAL_LINES + "\n".join(pieces) + "\n")
+        assert add(spec, repo, did, fx, f"case-thin-{name}")["files"] > 0, name
+
+
 def test_a_long_thread_line_and_a_long_file_are_compared_in_bounded_time(repo: Path, tmp_path: Path) -> None:  # CCI-AC20
     import time
 
@@ -822,6 +848,9 @@ def test_a_line_that_is_only_a_secret_is_refused_by_file_and_line_only(repo: Pat
         assert "request.md:3" in message, (secret, message)
         assert "only a secret" in message
         says_what_it_is(message)
+        # CCI-AC16: refused only when it is all that a line holds, and no longer listed among the lines not compared
+        assert "only when it is all that a line holds" in message
+        assert "email address" not in message and "a token among them" not in message
         core = re.sub(r"^[\s\-*+()1).;]+|[\s\-*+()1).;]+$", "", secret)
         assert core not in message and core.split("@")[0] not in message
     # a string of a JSON file, whatever the line length

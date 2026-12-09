@@ -212,9 +212,9 @@ REFUSED_NAME = "[refused name]"  # CCI-B8: the place of a refused name in a prin
 _BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85  ]")  # the breaks of `str.splitlines`
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
 _NOT_COMPARED = ("The comparison is a net for copied text and no proof that a rewrite is neutral: lines under"
-                 f" {MIN_PLAIN} characters of plain form (an email address or a token among them) and records outside"
-                 " the checkpoint history, `evidence/` and `answers/` of the thread are not compared, and the person"
-                 " who reviews the case remains the control.")
+                 f" {MIN_PLAIN} characters of plain form and records outside the checkpoint history, `evidence/` and"
+                 " `answers/` of the thread are not compared; an e-mail address or a token is refused only when it is"
+                 " all that a line holds; and the person who reviews the case remains the control.")
 
 
 _MARKER = re.compile(r"^\s*(?:[-*+•‣◦▪●]|\d+[.)])\s+")
@@ -310,20 +310,31 @@ class _Compared:
         fusions are not tried. The line is that of the first piece. Each word of the file starts one walk down the
         trie of the thread's lines, so the work is the words of the file times the words that match, whatever the
         length of a line or of the file."""
-        if not self.trie:
-            return None
         words: list[str] = []
         where: list[int] = []
         starts: set[int] = set()  # the position of the first word of each row that follows a row with words
+        held: list[tuple[str, int]] = []  # the plain form and file line of each row that holds words
         for raw, n in rows:
-            found = plain(raw).split()
+            form = plain(raw)
+            found = form.split()
             if not found:
                 continue
+            held.append((form, n))
             if words:
                 starts.add(len(words))
             words.extend(found)
             where.extend([n] * len(found))
         best: int | None = None
+        # a thin line (20 plain characters or more, fewer than `MIN_WORDS` words) is not in the trie: two or three
+        # consecutive rows joined with no space are a whole line of the thread
+        for i in range(len(held) - 1):
+            for size in range(2, MAX_FUSIONS + 2):
+                if i + size <= len(held) and "".join(f for f, _ in held[i:i + size]) in self.whole:
+                    if best is None or held[i][1] < best:
+                        best = held[i][1]
+                    break
+        if not self.trie:
+            return best
         for i in range(len(words)):
             if (best is None or where[i] < best) and self._walk(self.trie, words, starts, i, 0):
                 best = where[i]
