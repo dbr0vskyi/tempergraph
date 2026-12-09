@@ -19,7 +19,7 @@ from typing import Any
 
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.package.inventory import package_files
-from tempergraph.package.loader import LoadedPackage, PackageNotLoaded, load_package
+from tempergraph.package.loader import LoadedPackage, PackageNotLoaded, full_version, load_package
 from tempergraph.package.manifest import ENGINE_JSON, PLUGIN_JSON, PYPROJECT
 
 CONTENT = "content"
@@ -141,11 +141,14 @@ def on_resume(spec: WorkflowSpec, run_folder: Path) -> tuple[WorkflowSpec, dict[
     paths: dict[str, Path] = {}
     pending: list[tuple[Path, str]] = []
     if spec.package_root is not None:
+        registered = full_version(spec)  # read before the held folder is loaded: a load points the importer at its folder
         loaded = _held_child(run_folder, spec.name)
         if loaded is None:
             root = registered_root(spec)
             if root is not None:
                 pending.append((root, spec.name))
+        elif loaded.workflow_version == registered:  # the same content: the spec the caller gave runs on the held folder
+            spec = dataclasses.replace(spec, package_root=loaded.spec.package_root)
         else:
             spec = loaded.spec
 

@@ -309,6 +309,28 @@ def test_a_thread_keeps_the_content_it_started_on_after_a_registration(repo: Pat
     assert ef.read(state_root_path(repo), NAME, "T-1")["history"][-1]["workflow_version"] == v1.workflow_version
 
 
+def overlay_check(ctx):  # type: ignore[no-untyped-def]
+    from tempergraph.api import CheckFinding, CheckResult
+
+    return CheckResult(result="PASS", evidence="overlay-evidence",
+                       findings=[CheckFinding(status="pass", criterion="rn-review", message="overlay-evidence")])
+
+
+def test_a_resume_on_equal_versions_keeps_the_spec_the_caller_gave(repo: Path, tmp_path: Path) -> None:  # AC 4, TPC-B2
+    from tempergraph.contracts import CallableRef
+
+    root = make_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin(repo, v1.spec)
+    review = v1.spec.units["review"]
+    ref = CallableRef(module=__name__, qualname="overlay_check", func=overlay_check)
+    given = dataclasses.replace(v1.spec, units={**v1.spec.units, "review": dataclasses.replace(
+        review, gate=dataclasses.replace(review.gate, check=ref))})  # the registered content, with one check swapped
+    out, _ = proceed(repo, given)
+    assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)
+    assert b"overlay-evidence" in everything(folder) and "workflow_changed" not in kinds(folder)
+
+
 def test_a_thread_started_after_a_registration_holds_the_new_content(repo: Path, tmp_path: Path) -> None:  # TPC-AC1, AC 1, AC 4
     root = make_package(tmp_path / "pkgs")
     rewrite(root, "v2")
@@ -474,6 +496,19 @@ def test_the_improvement_ticket_names_the_registered_folder(tmp_path: Path) -> N
                                   dry_run=False, judge_executor="claude", home=tmp_path / "home")
     assert path is not None
     assert json.loads(path.read_text())["package_root"] == str(registered.package_root)
+
+
+def test_a_switchs_rules_file_is_read_from_the_registered_folder(tmp_path: Path) -> None:  # AC 4, TPC-B1
+    from tempergraph.run import complexity
+
+    from .test_complexity import RULES, package, wf
+
+    (tmp_path / "registered").mkdir()
+    registered = dataclasses.replace(wf(), package_root=package(tmp_path / "registered", RULES))
+    spec = held_spec_of(registered, tmp_path)  # the held folder holds no `routing/` (it is outside the content)
+    assert not (spec.package_root / "routing").exists()
+    got = complexity.load_rules(spec, "size", None)
+    assert got["error"] is None and got["source"] == "package" and got["rules"] == RULES
 
 
 def test_a_package_registered_once_gives_equal_versions_and_the_same_records(repo: Path, tmp_path: Path) -> None:  # AC 4
