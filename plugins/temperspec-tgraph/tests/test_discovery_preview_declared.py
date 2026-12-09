@@ -40,6 +40,7 @@ TRUNK: dict[str, tuple[str, str, str | None]] = {
     "ts-dis-adrunread": ("warning", "check", CHECK),
     "ts-dis-general": ("blocker", "judge", None), "ts-dis-scope": ("warning", "judge", None),
     "ts-dis-reading": ("blocker", "check", CHECK), "ts-dis-uncertain": ("blocker", "check", CHECK),
+    "ts-dis-answered": ("blocker", "check", CHECK),
     "ts-dis-architectural": ("blocker", "check", CHECK), "ts-dis-conflict": ("blocker", "check", CHECK),
     "ts-dis-narrow": ("warning", "check", CHECK),
 }
@@ -167,6 +168,16 @@ def test_the_decision_record_rows_hold_the_spec_text_in_order() -> None:
     ids = list(rows)
     assert ids.index("ts-dis-adrform") + 1 == ids.index("ts-dis-adrbody")
     assert ids.index("ts-dis-adrbody") + 1 == ids.index("ts-dis-adrpointer")
+
+
+def test_the_answered_row_follows_the_uncertain_row_and_both_hold_the_spec_text() -> None:
+    # AC 3, ts-dis-answered, ts-dis-uncertain
+    rows = _rows()
+    for cid in ("ts-dis-uncertain", "ts-dis-answered"):
+        assert rows[cid]["text"] == _spec_line(cid), cid
+        assert rows[cid]["check_method"].strip(), cid
+    ids = list(rows)
+    assert ids.index("ts-dis-uncertain") + 1 == ids.index("ts-dis-answered")
 
 
 def test_the_spec_side_and_pair_rows_hold_the_spec_text_and_a_check_method() -> None:

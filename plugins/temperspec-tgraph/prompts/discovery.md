@@ -14,7 +14,7 @@ Findings of the reading sessions, one line for each gap row and each open questi
 
 {gap_finding}
 
-The owner's answers to the questions of the pause (an answers file with each question's name and answer, and the names a deadline answered with the default under `defaulted`), or `none` when the run made no pause:
+The owner's answers to the questions of the pause are given here, as text, as each question's name with its answer and, apart, the names that took their default at the deadline, or `none` when the run made no pause. Nothing is to be opened to read them:
 
 {answers}
 

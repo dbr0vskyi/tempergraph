@@ -17,7 +17,7 @@ from typing import Any
 
 from tempergraph.api import CheckFinding, checks
 
-from . import regeneration, removal, review, routing
+from . import regeneration, removal, review, routing, summary
 from . import specfmt as fmt
 
 SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv", "__pycache__", "evals", "fixtures", "dist",
@@ -1028,7 +1028,7 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
     ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain,
-    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
+    ts-dis-answered, ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
     hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
@@ -1051,6 +1051,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _answered(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _prompt_says("ts-dis-preview")
@@ -1400,6 +1401,59 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
         elif end.group(1).lower() == "assumed" and not fmt.IF_WRONG.search(mine[0]):
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
+    return found or [_ok(crit, path)]
+
+
+ASSUMED_LINE = re.compile(r"\bAssumed\s*:|\bdefault\s+taken\b", re.I)
+ANSWERED_OPTION = re.compile(r"\banswered\s+[`'\"(]?([A-Za-z0-9]+)\b(?=\s*(?:$|[`'\").,;:(—–-]))", re.I)
+LINE_LEAD = re.compile(r":|\bdefault\s+taken\b|\banswered\b", re.I)
+
+
+def _line_is_about(line: str, name: str) -> bool:
+    """Whether the line is about the question `name`: the question ids stand in its lead, the words before its first
+    colon or its `default taken` or `answered`; a line with no id there is about every id it holds. A line that
+    leads with one question and only mentions another (`G3: default taken a, as G2 settles`) is about the first."""
+    pattern = rf"(?<![\w-]){re.escape(name)}(?![\w-])"
+    lead = LINE_LEAD.split(line, maxsplit=1)[0]
+    return bool(re.search(pattern, lead if re.search(r"(?<![\w-])[A-Za-z]\d+(?![\w-])", lead) else line, re.I))
+
+
+def _answered(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-answered: a line under `Decisions` or `Uncertainties closed` that says `Assumed:` or `default taken` for a
+    question the owner answered, or `answered <option>` with an option other than the owner's, fails and names the
+    question. The answers are read from the file the artifact `answers` names, by its path (it lies under the state
+    root, outside the workspace); a name under `defaulted` is no answer. With no answers there is nothing to compare."""
+    crit = "ts-dis-answered"
+    where = checks.artifact_path(ctx, "answers")
+    if where is None:
+        return [_find("n_a", crit, path, "the run made no pause, so no question has an answer of the owner")]
+    answers = summary._answers(ctx)
+    if answers is None:
+        return [_find("n_a", crit, where, f"the answers file `{where}` is missing, unreadable or malformed, so "
+                      "nothing is compared")]
+    note_text, _ = _read(ctx, "triage_note")
+    entries = {e.gap.lower(): e for e in fmt.parse_triage(note_text or "").owners}
+    low = {k.lower(): v for k, v in fmt.sections(text).items()}
+    lines = [ln for h in ("decisions", CLOSED_HEADING.lower()) for ln in low.get(h, [])]
+    found: list[CheckFinding] = []
+    for name, value in answers.items():
+        qid = name.upper()
+        mine = [ln for ln in lines if _line_is_about(ln, name)]
+        entry = entries.get(name.lower())
+        labels = {lab.lower() for lab, _ in entry.options if lab} if entry else set()
+        chosen = str(value).strip().lower()
+        for ln in mine:
+            if ASSUMED_LINE.search(ln):
+                why = "says `Assumed:` or `default taken`"
+            else:
+                bad = [m.group(1) for m in ANSWERED_OPTION.finditer(ln)
+                       if m.group(1).lower() in labels and chosen in labels and m.group(1).lower() != chosen]
+                if not bad:
+                    continue
+                why = f"says `answered {bad[0]}`"
+            found.append(_find("fail", crit, qid, f"the owner answered {qid} and the hand-off line for it {why} "
+                               f"(`{ln.strip()[:120]}`)", f"say that {qid} was answered with the owner's answer"))
+            break
     return found or [_ok(crit, path)]
 
 
