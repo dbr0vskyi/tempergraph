@@ -88,6 +88,10 @@ class Criterion:
     verifier: Mapping[str, Any] | None = None
     source: str | None = None
     serves: tuple[str, ...] = ()
+    # Optional gate design fields (CON-B16); none by default.
+    consumer: str | None = None
+    check_reads: Literal["field", "prose"] | None = None
+    about_package: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -45,6 +45,12 @@ def _criterion(raw: Any, where: str, out: list[Finding]) -> Criterion | None:
     if sev not in SEVERITIES:
         out.append(Finding(code="outcome-criterion-invalid", unit=where, message=f"{raw['id']}: severity {sev!r}"))
         return None
+    reads = raw.get("check_reads")
+    if reads not in (None, "field", "prose"):
+        out.append(Finding(code="outcome-criterion-invalid", unit=where,
+                           message=f"{raw['id']}: `check_reads` must be field or prose"))
+        return None
+    consumer = raw.get("consumer")
     verifier: Mapping[str, Any] = raw["verifier"] if isinstance(raw.get("verifier"), Mapping) else {}
     if by == "none" and not str(verifier.get("reason") or "").strip():
         out.append(Finding(code="outcome-none-unexplained", unit=where,
@@ -54,7 +60,9 @@ def _criterion(raw: Any, where: str, out: list[Finding]) -> Criterion | None:
                      severity=sev, no_change_policy=policy if policy in ("escalate", "retry") else "escalate",
                      unverified_system=raw.get("unverified_system"), mechanical=by == "check", verified_by=by,
                      verifier=dict(verifier), source=raw.get("source"),
-                     serves=tuple(str(s) for s in raw.get("serves") or ()))
+                     serves=tuple(str(s) for s in raw.get("serves") or ()),
+                     consumer=str(consumer) if consumer else None, check_reads=reads,
+                     about_package=raw.get("about_package") is True)
 
 
 def parse_outcome(data: Any) -> OutcomeSpec | list[Finding]:
