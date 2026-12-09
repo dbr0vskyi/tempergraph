@@ -239,6 +239,49 @@ def test_ac_4_only_the_27_left_outcome_json_and_the_eight_blockers_among_them_ar
     assert sum(c.severity == "blocker" for c in criteria) == BASE_BLOCKERS - len(REMOVED_BLOCKERS)
 
 
+CONSUMER = "the maintainers of the package and the owner who reads a run's gates"
+FACTS = "test_package_facts.py"
+GUARDS = {  # id -> the test file of the package that proves its fact after the change
+    "ts-dsh-limit": FACTS, "ts-dis-narrow": FACTS, "ts-dis-preview": FACTS, "ts-plan-reading": FACTS,
+    "ts-code-once": FACTS, "ts-code-preview": FACTS, "ts-code-left": FACTS,
+    "ts-dis-over": "test_spec_budget_and_moved_ids.py", "ts-dis-adrpointer": "test_decision_accepted.py",
+    "ts-dis-previewed": "test_discovery_preview.py", "ts-dis-pending": "test_discovery_preview.py",
+    "ts-dis-gate": "test_discovery_preview.py", "ts-dis-mended": "test_discovery_preview.py",
+    "ts-code-reuse": "test_code_base.py", "ts-code-base": "test_code_base.py", "ts-code-touch": "test_code_base.py",
+    "ts-code-passes": "test_code_base.py", "ts-code-nobase": "test_code_base.py", "ts-code-mixed": "test_code_base.py",
+    "ts-code-evidence": "test_code_base.py", "ts-code-spend": "test_code_base.py",
+    "ts-code-previewed": "test_temperspec.py", "ts-code-session": "test_temperspec.py",
+    "ts-code-rerun": "test_temperspec.py", "ts-code-ran": "test_temperspec.py",
+    "ts-code-leftrun": "test_temperspec.py", "ts-rev-step": "test_independent_review.py"}
+
+
+def change_table() -> list[dict[str, str]]:
+    """The table of the 27: each criterion with its severity at the base commit, consumer, fires and form-only fires
+    (none: the task's `Measured` section says no run's artifact can meet or miss them), the escapes attributed to it
+    (none: no file of the checkout attributes an escape to a criterion, hand-off U10) and the guard of its fact."""
+    return [{"id": cid, "severity": "blocker" if cid in REMOVED_BLOCKERS else "warning", "consumer": CONSUMER,
+             "fires": "none", "form_only_fires": "none", "escapes": "none attributed", "guard": GUARDS[cid]}
+            for cid in REMOVED]
+
+
+def unguarded(table: list[dict[str, str]], folder: Path = TESTS) -> list[str]:
+    held = carriers(folder)
+    return sorted(r["id"] for r in table if r["id"] not in held.get(r["guard"], set()))
+
+
+def test_ac_4_the_table_of_the_27_names_a_running_guard_for_each_and_none_is_still_a_criterion() -> None:  # AC 4
+    # The cells rest on the task's `Measured` section and on hand-off U10; the table proves nothing of criterion 3.
+    table = change_table()
+    assert [r["id"] for r in table] == list(REMOVED)
+    assert {r["id"] for r in table if r["severity"] == "blocker"} == set(REMOVED_BLOCKERS)
+    assert all(r["escapes"] == "none attributed" for r in table)
+    assert not {r["id"] for r in table} & set(declared_ids(outcome()))
+    assert unguarded(table) == []
+    broken = [dict(r) for r in table]
+    broken[0]["guard"] = "test_gate_criteria.py"
+    assert unguarded(broken) == [broken[0]["id"]]
+
+
 PACKAGE = load_package(ROOT).spec
 CHECKS = importlib.import_module("tgwf_temperspec.checks")
 EVALS = ROOT / "evals" / "checks"
