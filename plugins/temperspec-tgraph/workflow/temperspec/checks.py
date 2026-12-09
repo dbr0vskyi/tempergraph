@@ -2540,8 +2540,8 @@ def code_check(ctx: Any) -> Any:
                         and not _pending(r) and not _removed(ctx, r)][:10] or [_ok("ts-code-changed", path)]
     verified, lines = _run_commands(ctx, plan, "ts-code-verify", compare=True)
     found += verified
-    reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree, and counted by the line below
-    leads = _leads(ctx)  # its git runs are asked for with reuse, so the line below counts them
+    reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
+    leads = _leads(ctx)  # its git runs are asked for with reuse
     proof, links = _proof(ctx, plan, "ts-code-proof", leads)
     found += _lead_findings(leads, "ts-code-leads")
     found += _test_first(ctx, plan, "ts-code-order")
