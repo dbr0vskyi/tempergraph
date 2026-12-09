@@ -118,7 +118,8 @@ def test_a_failed_id_that_is_no_id_is_left_out_of_the_finding_and_the_report(rep
     assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
     no_canary(repo, "T-1", host)
     if not dry_run:
-        assert "failed `c-ok`." in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
+        # LRF-B3: this ticket declares no `c-ok`, so the report reads `not recorded`, not the id
+        assert "failed `c-ok`." not in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
 
 
 def test_a_check_that_fails_only_values_that_are_no_ids_is_held_back(repo: Path) -> None:  # FFD-AC21, FFD-AC17, #210

@@ -48,3 +48,20 @@ def test_ffd_ac21_a_declared_and_an_undeclared_id_are_both_kept_in_the_record(tm
     # FFD-AC21, AC 1
     found, _, _ = run_records_through_the_loop(tmp_path, _records("c-file", UNDECLARED))
     assert found["check_fail:a"]["failed"] == sorted(["c-file", UNDECLARED])
+
+
+def test_ffd_ac21_a_blocker_no_declaration_names_is_kept_by_a_spent_retry_budget_and_is_in_no_text(
+        tmp_path: Path) -> None:  # FFD-AC21, FFD-AC17, LRF-AC10, AC 1, AC 3
+    blocker = "zq-blocker-9"
+    recs: list[dict[str, Any]] = [
+        {"kind": "unit_entered", "unit": "c"},
+        {"kind": "check", "unit": "c", "result": "FAIL", "environmental": False, "failed": ["c-file"]},
+        {"kind": "judgement", "unit": "c", "blockers": [blocker]},
+        {"kind": "pause", "unit": "c", "pause_kind": "budget", "reason": "retries"},
+    ]
+    found, got, host = run_records_through_the_loop(tmp_path, recs)
+    assert found["retries_spent"]["failed"] == sorted(["c-file", blocker])
+    assert got["retries_spent"]["op"] == "filed"
+    assert host.issues
+    texts = json.dumps([[i["title"], i.get("labels"), i["body"]] for i in host.issues] + [host.comments])
+    assert blocker not in texts

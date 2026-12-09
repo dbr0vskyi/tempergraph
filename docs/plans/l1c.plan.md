@@ -1,7 +1,7 @@
 ---
 task: l1c
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md, plugins/tempergraph/docs/specs/loop-report-fields.spec.md, plugins/tempergraph/docs/specs/loop-report-gate.spec.md, plugins/tempergraph/docs/specs/loop-filing-state.spec.md, plugins/tempergraph/docs/specs/version-metadata.spec.md]
 ---
 
@@ -52,19 +52,19 @@ Weight: heavy (many-tests)
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 1.1 | test | R1, R2 | `plugins/tempergraph/engine/tests/test_loop_record_whole.py` | FFD-AC21, FFD-AC17, LRF-AC10 | The file exists with three tests (an undeclared failed id kept whole and equal to `causes.derive`; filed with the id in no text and `not recorded` in the body; a declared and an undeclared id both kept). Add a fourth: records of a failed check (`failed` a declared id) and a judgement whose `blockers` hold an id no declaration names, then a spent retry budget, run through `run_records_through_the_loop`: the finding `retries_spent` keeps both ids (`sorted([<declared>, <blocker>])`), is filed, and the blocker is in no title, label, body or comment of the issue or the host's comments. The three tests stay as they are |  |
-| 1.3 | test | R1 | `plugins/tempergraph/engine/tests/test_filing_rule_from_runs.py` | AC 1 | Restore the file to the text of `dbr0vskyi/trunk` at `d84d2654` (`git show d84d2654:<path>`): line 106 expects `["c-x", "c-y"]` again and the check at line 126 fails a declared and an undeclared id again. A remaining edit is listed in the code report with its reason, and only when it adds a test or a line and changes no line of trunk |  |
-| 1.4 | test | R1 | `plugins/tempergraph/engine/tests/test_answer_issue_section.py` | AC 1 | Restore to trunk's text at `d84d2654`; keep only an added test or line that changes none of trunk's, and list it in the code report with its reason |  |
-| 1.5 | test | R1 | `plugins/tempergraph/engine/tests/test_environment_causes.py` | AC 1 | Restore to trunk's text at `d84d2654` (the `no_failing_thing` expectations at lines 103 to 106 return to trunk's); list a kept addition with its reason |  |
-| 1.6 | test | R1 | `plugins/tempergraph/engine/tests/test_filing.py` | AC 1 | Restore to trunk's text at `d84d2654` (the failing-thing rule at lines 304 to 343 returns to trunk's); list a kept addition with its reason |  |
-| 1.7 | test | R1 | `plugins/tempergraph/engine/tests/test_friction_replay.py` | AC 1 | Restore to trunk's text at `d84d2654`: the `declares` argument goes, the replay of lines 214 to 261 compares findings with and without ids as on trunk; list a kept addition with its reason |  |
-| 1.8 | test | R1 | `plugins/tempergraph/engine/tests/test_gate_back.py` | AC 1 | Restore to trunk's text at `d84d2654`: the `declares` argument goes; list a kept addition with its reason |  |
-| 1.9 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_child.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason |  |
-| 1.10 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_issue_text.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason. A line that asserts an id, item or alias no declaration names is changed as the ruling in section 0 says and listed |  |
-| 1.11 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_summary.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason |  |
-| 1.12 | test | R1 | `plugins/tempergraph/engine/tests/test_pause_findings_at_final_exit.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason |  |
-| 1.13 | test | R1 | `plugins/tempergraph/engine/tests/test_repeat_classes_live_issues.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason |  |
-| 1.14 | test | R1 | `plugins/tempergraph/engine/tests/test_report_withheld.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason. Row 4.2 adds the ledger test afterwards |  |
+| 1.1 | test | R1, R2 | `plugins/tempergraph/engine/tests/test_loop_record_whole.py` | FFD-AC21, FFD-AC17, LRF-AC10 | The file exists with three tests (an undeclared failed id kept whole and equal to `causes.derive`; filed with the id in no text and `not recorded` in the body; a declared and an undeclared id both kept). Add a fourth: records of a failed check (`failed` a declared id) and a judgement whose `blockers` hold an id no declaration names, then a spent retry budget, run through `run_records_through_the_loop`: the finding `retries_spent` keeps both ids (`sorted([<declared>, <blocker>])`), is filed, and the blocker is in no title, label, body or comment of the issue or the host's comments. The three tests stay as they are | ✓ 2026-12-09 |
+| 1.3 | test | R1 | `plugins/tempergraph/engine/tests/test_filing_rule_from_runs.py` | AC 1 | Restore the file to the text of `dbr0vskyi/trunk` at `d84d2654` (`git show d84d2654:<path>`): line 106 expects `["c-x", "c-y"]` again and the check at line 126 fails a declared and an undeclared id again. A remaining edit is listed in the code report with its reason, and only when it adds a test or a line and changes no line of trunk | ✓ 2026-12-09 |
+| 1.4 | test | R1 | `plugins/tempergraph/engine/tests/test_answer_issue_section.py` | AC 1 | Restore to trunk's text at `d84d2654`; keep only an added test or line that changes none of trunk's, and list it in the code report with its reason | ✓ 2026-12-09 |
+| 1.5 | test | R1 | `plugins/tempergraph/engine/tests/test_environment_causes.py` | AC 1 | Restore to trunk's text at `d84d2654` (the `no_failing_thing` expectations at lines 103 to 106 return to trunk's); list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.6 | test | R1 | `plugins/tempergraph/engine/tests/test_filing.py` | AC 1 | Restore to trunk's text at `d84d2654` (the failing-thing rule at lines 304 to 343 returns to trunk's); list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.7 | test | R1 | `plugins/tempergraph/engine/tests/test_friction_replay.py` | AC 1 | Restore to trunk's text at `d84d2654`: the `declares` argument goes, the replay of lines 214 to 261 compares findings with and without ids as on trunk; list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.8 | test | R1 | `plugins/tempergraph/engine/tests/test_gate_back.py` | AC 1 | Restore to trunk's text at `d84d2654`: the `declares` argument goes; list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.9 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_child.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.10 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_issue_text.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason. A line that asserts an id, item or alias no declaration names is changed as the ruling in section 0 says and listed | ✓ 2026-12-09 |
+| 1.11 | test | R1 | `plugins/tempergraph/engine/tests/test_loop_summary.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.12 | test | R1 | `plugins/tempergraph/engine/tests/test_pause_findings_at_final_exit.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.13 | test | R1 | `plugins/tempergraph/engine/tests/test_repeat_classes_live_issues.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason | ✓ 2026-12-09 |
+| 1.14 | test | R1 | `plugins/tempergraph/engine/tests/test_report_withheld.py` | AC 1 | Restore to trunk's text at `d84d2654`; list a kept addition with its reason. Row 4.2 adds the ledger test afterwards | ✓ 2026-12-09 |
 
 ### Phase 2: Closed lists hold every word the engine writes
 
