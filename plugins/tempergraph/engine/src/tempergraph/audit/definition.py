@@ -123,6 +123,48 @@ class Definition:
                         self.add("single-criterion-gate-judge-only", name, f"criterion {self.cid(c)!r} names a "
                                  "fact a check could compute, and the gate has no check", item=self.cid(c))
 
+    # -- gate design rules (GDR-B8 to GDR-B15) ------------------------------------------------------------
+    @staticmethod
+    def is_check_criterion(c: Criterion) -> bool:
+        return c.mechanical or c.verified_by == "check"
+
+    @staticmethod
+    def is_judge_own(c: Criterion) -> bool:
+        return not c.mechanical and c.verified_by in (None, "judge")
+
+    def gate_design(self) -> None:
+        gates: list[tuple[str, bool, tuple[Criterion, ...] | list[Criterion]]] = [
+            (name, u.gate.judge is not None, u.gate.criteria) for name, u in self.units()]
+        o = self.spec.outcome
+        if o is not None:
+            gates.append(("outcome", any(c.verified_by == "judge" for c in o.final), o.final))
+        limit = int(P["judge_own_criteria"])
+        for unit, has_judge, criteria in gates:
+            own: list[str] = []
+            for c in criteria:
+                cid = self.cid(c)
+                if self.is_check_criterion(c):
+                    if not c.consumer:
+                        self.add("check-criterion-no-consumer", unit, f"check criterion {cid!r} states no consumer",
+                                 item=cid, field=f"units.{unit}.gate.criteria[{cid}].consumer")
+                    if c.check_reads == "prose":
+                        self.add("check-criterion-matches-prose", unit,
+                                 f"check criterion {cid!r} is declared to read prose", item=cid,
+                                 field=f"units.{unit}.gate.criteria[{cid}].check_reads")
+                    if has_judge:
+                        self.add("judge-shown-check-criterion", unit,
+                                 f"the judge of {unit} is shown check criterion {cid!r}, which it cannot decide",
+                                 item=cid)
+                elif has_judge and self.is_judge_own(c):
+                    own.append(cid)
+                if c.about_package:
+                    self.add("criterion-about-the-package", unit,
+                             f"criterion {cid!r} is about the package, which no run can meet or miss", item=cid)
+            if len(own) > limit:
+                self.add("judge-own-criteria-over-limit", unit,
+                         f"the judge of {unit} has {len(own)} criteria of its own (over {limit})",
+                         evidence={"count": len(own), "limit": limit, "criteria": own})
+
     # -- C3 ---------------------------------------------------------------------------------------------
     def c3(self) -> None:
         total_s = 0.0
@@ -372,7 +414,7 @@ class Definition:
             self.add("change-notes-incomplete", None, f"{rel} is still marked draft", file=rel)
 
     def run(self) -> list[AuditFinding]:
-        for part in (self.c1, self.c3, self.c5, self.councils, self.c6, self.prompts, self.change_notes,
+        for part in (self.c1, self.gate_design, self.c3, self.c5, self.councils, self.c6, self.prompts, self.change_notes,
                      self.outcome):
             part()
         return self.found

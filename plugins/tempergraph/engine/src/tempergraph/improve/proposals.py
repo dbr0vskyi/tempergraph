@@ -23,6 +23,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+from tempergraph import gate_design_rules
 from tempergraph.contracts import Criterion, TextRef, WorkflowSpec
 from tempergraph.docs import read_json, write_json
 from tempergraph.improve import lessons as lessonsmod
@@ -565,6 +566,7 @@ def record(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], patch: str, *,
                                "side", "unit", "cause", "runs", "findings", "issues", "threads")},
                            "author": author, "patch": patch, "classes": [], "side": None,
                            "rule": " ".join(rule.split())[:300], "state": "drafted", "refusal": None,
+                           "rules_version": gate_design_rules.load().version,  # PBR-B10
                            "at": now_iso(), **dict(extra or {})}
 
     def refuse(code: str, **why: Any) -> dict[str, Any]:
@@ -776,8 +778,8 @@ def propose(root: Path, spec: WorkflowSpec, cl: Mapping[str, Any], executor: Any
     files_folder = wt.parent / f"improve--{pid}.judgements"  # a folder of its own: no member run's folder is written
     judgements, judgement_folders = cluster_judgements(root, spec.name, cl, _member_runs(root, spec.name, cl),
                                                        files_folder)
-    prompt = (PROPOSER_BRIEF + "\n\n" + _brief(cl) + _observations_block(root, spec.name, cl) + offer.section
-              + judgements)
+    prompt = (PROPOSER_BRIEF + "\n\n" + gate_design_rules.render_shipped() + "\n" + _brief(cl)
+              + _observations_block(root, spec.name, cl) + offer.section + judgements)  # PBR-B9
     roots = ((offer.folder,) if offer.folder is not None else ()) + tuple(judgement_folders)
     req = SessionRequest(kind="step", prompt=prompt, workdir=work_pkg, alias=alias,
                          session_key=f"improve.{pid}.step", tools=("read", "search", "list", "edit", "write"),

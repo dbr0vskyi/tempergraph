@@ -49,6 +49,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [eval-suites.spec.md](eval-suites.spec.md) EVS: suite kinds and roles, grader order, live-suite caps, corrected rates.
 - [workflow-audit.spec.md](workflow-audit.spec.md) AUD: the `audit` verb, its layers, report, views and ignores.
 - [audit-rule-catalog.spec.md](audit-rule-catalog.spec.md) ARC: the audit's rules outside tools, keyed to ranked causes.
+- [gate-design-rules.spec.md](gate-design-rules.spec.md) GDR: the versioned gate design rules, their rendering for the authoring skill and the proposer, and the five that the audit tests at `info`.
 - [tool-surface-audit.spec.md](tool-surface-audit.spec.md) TSA: grant, need and use of each step and judge session.
 - [prompt-audit.spec.md](prompt-audit.spec.md) PRA: model-facing text, its names, agreement with declarations and size.
 - [decision-revisit.spec.md](decision-revisit.spec.md) DRV: decision records whose revisit trigger has fired.

@@ -518,6 +518,8 @@ class _Validator:
         for c in g.criteria:
             if c.severity not in ("blocker", "warning"):
                 self.err("criterion-invalid", name, f"criterion severity {c.severity!r}")
+            if c.check_reads not in (None, "field", "prose"):
+                self.err("criterion-invalid", name, f"criterion check_reads {c.check_reads!r} is not field or prose")
             if not c.check_method.strip():
                 self.warn("criterion-no-check-method", name, f"criterion {c.id or c.text[:30]!r} has no check method")
 
