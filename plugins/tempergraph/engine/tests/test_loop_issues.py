@@ -204,7 +204,7 @@ def section(text: str, name: str) -> str:
 
 def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> None:  # ISS-AC2; AC 1, AC 3
     host = MemoryCodeHost()
-    f = finding(request=CANARY, note=CANARY, executor_version="2.1.0")
+    f = finding(request=CANARY, note=CANARY, executor_version="2.1.0", workflow_version="1.2.0")  # LRF-B2: a version form
     filed(host, tmp_path, Candidate(finding=f, confidence=0.9, attributed=True))
     text = host.issues[0]["body"]
     lines = text.splitlines()
@@ -218,7 +218,7 @@ def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> Non
     assert FP in section(text, "## Fingerprint") and "<!--" not in section(text, "## Fingerprint")
     assert "Three or more retries" in section(text, "## Suggested remedy")
     assert "retry_burst" in section(text, "## Summary") and "draft" in section(text, "## Summary")
-    assert "v1" in section(text, "## Environment") and "2.1.0" in section(text, "## Environment")
+    assert "1.2.0" in section(text, "## Environment") and "2.1.0" in section(text, "## Environment")
     assert "count 3" in section(text, "## Evidence")
     assert CANARY not in text
     filed(host, tmp_path)  # the hidden line is still the exact match of SIL-B2: a second occurrence comments

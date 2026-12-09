@@ -40,7 +40,9 @@ RECORDS: list[dict[str, Any]] = [
 
 def cand(unit: str, fp: str, cause: str = "judge_unread_pass", **kw: Any) -> Candidate:
     return Candidate(finding=finding(unit=unit, fingerprint=fp, cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                     attributed=True, records=RECORDS, mode="dev", judge_executor="claude")
+                     attributed=True, records=RECORDS, mode="dev", judge_executor="claude",
+                     declared={"workflow": "demo", "units": ["plan"], "aliases": ["opus"],  # LRF-B3: the ticket's names
+                               "criteria": ["c-file", "c-fixture"]})
 
 
 def file_all(host: MemoryCodeHost, tmp_path: Path, *cs: Candidate) -> list[dict[str, Any]]:
@@ -104,10 +106,10 @@ def test_the_open_and_closed_lists_are_read_once_per_repository(tmp_path: Path) 
 
 def test_the_body_carries_environment_run_steps_and_log(tmp_path: Path) -> None:  # ISS-AC8, ISS-AC10
     host = MemoryCodeHost()
-    file_all(host, tmp_path, cand("plan", "a" * 16, executor_version="2.1.330"))
+    file_all(host, tmp_path, cand("plan", "a" * 16, executor_version="2.1.330", workflow_version="1.2.0"))  # LRF-B2: a version
     text = host.issues[0]["body"]
     env = section(text, "## Environment")
-    for want in ("0.3.0", ENGINE_VERSION, "v1", "claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
+    for want in ("0.3.0", ENGINE_VERSION, "1.2.0","claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
         assert want in env, want
     run = section(text, "## Run")
     for want in ("demo/T-9", "Exit code: `0`", "finished", "1.25", "plan` 1", "0.42", "m1"):
@@ -166,7 +168,7 @@ def test_the_context_of_a_paused_segment_is_built_from_that_segment() -> None:  
     bare = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T02:00:00+00:00")
     assert "facts" not in bare["run"] and bare["run"]["exit_reason"] == "retries_spent"  # also with no facts row
     # every fact of SIL-B37, a touch of two classes included (SIL-B43), as ids and enums
-    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan item=- decision=proceed caller=agent "
+    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan decision=proceed caller=agent "  # LRF-B21: no item
                                    "ruling=given feedback=not_given touch=rescue,steer workspace=unchanged "
                                    "next_gate=none")
     odd = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T01:00:00+00:00",
@@ -212,10 +214,13 @@ def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-A
            {"kind": "judgement", "unit": "plan",
             "statuses": [{"n": 1, "id": value, "status": "UNMET"}, {"n": 2, "id": "c-list", "status": "UNMET"}]},
            {"kind": "session_opened", "unit": "plan", "model": value},
-           {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value}]
-    lines, _ = issue_context.log_lines(rec, ["plan"])
+           {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value},
+           # LRF-B4: a reason is a word of the closed list and only a pause-like record shows one
+           {"kind": "pause", "unit": "plan", "reason": [value, "blocked"]}]
+    # LRF-B3: an id is shown only when the ticket declares it
+    lines, _ = issue_context.log_lines(rec, ["plan"], declared={"criteria": ["c-ok", "c-list"]})
     assert lines and not any("@" in ln for ln in lines)
-    assert any("reason=ok_one" in ln for ln in lines)  # the element that passes stays
+    assert any("reason=blocked" in ln for ln in lines)  # the element that passes stays
     assert any("c-ok:UNMET" in ln for ln in lines)  # the pair that passes stays
     assert any("statuses=c-list:UNMET" in ln for ln in lines)  # the same for the list shape
     env = issue_context.environment(rec, ["plan"], mode=value, judge_executor=value)
