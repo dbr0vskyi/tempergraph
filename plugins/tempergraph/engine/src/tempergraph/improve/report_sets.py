@@ -11,10 +11,10 @@ from __future__ import annotations
 import platform
 from collections.abc import Iterable
 from functools import cache
-from typing import get_args
+from typing import get_args, get_type_hints
 
 from tempergraph.constants import EXECUTOR_NAMES
-from tempergraph.contracts import EFFORTS, ErrorKind, InfraCause, Verdict
+from tempergraph.contracts import EFFORTS, Decision, ErrorKind, InfraCause, Verdict
 
 NONE_WORD = "-"  # the word for "no pause" and "no unit"
 
@@ -36,8 +36,10 @@ REVIEW_CATEGORIES = frozenset({  # the categories of `review.CATALOG` (a test ho
     "dead_end_repeated", "context_bloat", "environment_fault", "judge_unread", "judge_trusts_report", "judge_shallow",
     "request_ambiguous"})
 REPEAT_CLASSES = frozenset({"avoidable", "undecided", "polish"})
-DECISIONS = frozenset({"proceed", "retry", "back", "stop", "escalate", "rerun", "rewind", "answer", "approve", "reject",
-                       "resume", "rearm", "continue", "skip", "abort", "decline", "ask", "none"})
+DECISIONS = frozenset({*get_args(get_type_hints(Decision)["word"]),  # the words of a decision the engine acts on
+                       "deadline", "usage_limit",  # the words the runner writes for a pause that no person answered
+                       "escalate", "rerun", "approve", "reject", "resume", "rearm", "continue", "skip", "abort",
+                       "decline", "ask", "none"})
 OPERATOR_REASONS = frozenset({"engine_defect", "judge_error", "environment", "plan", "request", "other", "not_given",
                               "not given"})
 CALLERS = frozenset({"person", "agent", "hook", "schedule", "cli", "host", "scheduler", "loop", "engine", "human",
@@ -50,7 +52,8 @@ STATUSES = frozenset({"MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"})
 CONFIDENCE_SOURCES = frozenset({"judge", "engine_placeholder", "calibrated", "engine", "council"})
 ROUTE_TARGETS = frozenset({"start", "end", "-", "stop", "none"})
 ENTERED_FROM = frozenset({"start", "proceed", "resume", "revisit", "back", "rearm", "retry", "rerun", "rewind",
-                          "answer", "approve", "escalate", "continue", "stop", "map", "child"})  # `<word>:<unit>`
+                          "answer", "approve", "escalate", "continue", "stop", "map", "child",
+                          "join"})  # `<word>:<unit>`; `join` is a fan-in unit's entry (`run/nodes.py`)
 COUNTERS = frozenset({"retries", "loops", "command_killed", "attempts", "trips_back", "cost"})  # `loops:<unit>`
 RECORD_KINDS = frozenset({
     "run_started", "run_exit", "task", "unit_entered", "attempt_start", "session_opened", "agent_run", "check",

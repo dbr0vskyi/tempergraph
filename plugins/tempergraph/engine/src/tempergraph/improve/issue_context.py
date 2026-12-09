@@ -73,9 +73,29 @@ def declared_tools(declared: Any) -> frozenset[str]:
     return frozenset(got)
 
 
-def _allowed(key: str, names: frozenset[str], declared: Any = None) -> frozenset[str] | None:
+def reported_models(records: Sequence[Mapping[str, Any]], declared: Any = None) -> frozenset[str]:
+    """LRF-B5: the model names an executor reported in a `session_opened` record of the records given, and the model
+    names the ticket declares; no other record (an `agent_run`, an `attempt_start`) names one."""
+    got = {str(r["model"]) for r in records if r.get("kind") == "session_opened" and isinstance(r.get("model"), str)}
+    if isinstance(declared, Mapping):
+        got |= {s for s in _strings(declared.get("models")) if s}
+    return frozenset(got)
+
+
+def declared_aliases(declared: Any) -> frozenset[str]:
+    """LRF-B3: the model aliases the ticket declares; none for a ticket of an earlier engine."""
+    return frozenset(s for s in _strings(declared.get("aliases")) if s) if isinstance(declared, Mapping) else frozenset()
+
+
+def _allowed(key: str, names: frozenset[str], declared: Any = None,
+             models: frozenset[str] = frozenset()) -> frozenset[str] | None:
     """The closed list of a record key (`report_sets.closed`); a tool name is checked against the tools the view
-    catalog maps and the run grants, and a node a gate routes to may be a name the run declares."""
+    catalog maps and the run grants, a model name against the names the run reported (`models`), and a node a gate
+    routes to may be a name the run declares."""
+    if key in ("model", "models"):
+        return models
+    if key in ("alias", "aliases"):
+        return declared_aliases(declared)
     if key == "unknown_tools":
         return report_sets.tool_catalog() | declared_tools(declared)
     if key == "route_target":
@@ -310,6 +330,7 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
     want = set(units)
     seg = segment(records, segment_started)
     names = names_of(records, declared, findings=findings, units=units)
+    models = reported_models(seg, declared)
     made: set[int] = set()
     for f in findings:
         made |= _made_from(f, seg)
@@ -345,7 +366,8 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
                 v = _based(k, r[k], names)
             else:
                 v = _typed(LOG_TYPES[k], r[k], names,
-                           _allowed(k, names, declared) if LOG_TYPES[k] in ("enum", "tool name") else None)
+                           _allowed(k, names, declared, models)
+                           if LOG_TYPES[k] in ("enum", "model name", "tool name") else None)
             if v is None or v == [] or v == {}:
                 continue
             if isinstance(v, list):
@@ -398,8 +420,11 @@ def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode
 
     executors = sorted({x for r in mine if (x := typed("enum", r.get("executor"), report_sets.closed("executor")))})
     cli = sorted({x for r in mine if r.get("kind") == "agent_run" and (x := typed("version", r.get("cli_version")))})
-    models = sorted({x for r in mine if r.get("kind") == "session_opened" and (x := typed("model name", r.get("model")))})
-    aliases = sorted({x for r in mine if r.get("kind") == "attempt_start" and (x := typed("id", r.get("alias")))})
+    reported = reported_models(seg, declared)
+    models = sorted({x for r in mine if r.get("kind") == "session_opened"
+                     and (x := typed("model name", r.get("model"), reported))})
+    aliases = sorted({x for r in mine if r.get("kind") == "attempt_start" and (x := typed("id", r.get("alias")))
+                      and x in declared_aliases(declared)})
     efforts = sorted({x for r in mine if (x := typed("enum", r.get("effort"), report_sets.closed("effort")))})
     system = typed("enum", platform.system(), report_sets.machine_words())
     release = typed("version", platform.release())
@@ -603,5 +628,8 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
                                        facts=facts, declared=declared),
             "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
             "log": lines, "log_left_out": left,
+            "closed": {"models": reported_models(segment(records, segment_started), declared),
+                       "tools": report_sets.tool_catalog() | declared_tools(declared),
+                       "aliases": declared_aliases(declared)},  # the lists the writers hand the gate (LRF-B5, LRF-B22)
             "answers": answers(records, findings, units, segment_started=segment_started, facts=facts,
                                declared=declared)}

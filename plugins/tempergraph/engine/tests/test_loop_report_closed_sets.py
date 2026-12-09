@@ -187,6 +187,54 @@ def test_lrf_ac9_a_tool_the_catalog_maps_or_a_unit_grants_is_written_and_an_unma
     assert filing._cause_shown("unknown_tool_name:Bash", frozenset()) == "unknown_tool_name:Bash"
 
 
+class _Recorder:
+    """A stand-in for the gate's collector that keeps the closed list each writer hands over with its value."""
+
+    def __init__(self) -> None:
+        self.lists: dict[tuple[str, str], list[Any]] = {}
+
+    def emit(self, section: str, field: str, value: Any = None, *rest: Any, **kw: Any) -> None:
+        allowed = kw.get("allowed", rest[-1] if rest else None)
+        self.lists.setdefault((section, field), []).append(allowed)
+
+    def scan(self, section: str, field: str, text: str) -> None:
+        return None
+
+
+def test_lrf_ac9_each_enum_model_name_and_tool_name_field_of_a_report_is_written_against_a_closed_list(
+        monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC9, AC 2
+    f = friction_finding("judge_blocked:c1", "fault", "workflow", workflow_version="2.0.1", failed=["c1"])
+    records = [*_records()[:-1], _at(kind="agent_run", executor="claude", effort="high", ok=True), _records()[-1]]
+    cand = _candidate(f, records=records)
+    d = Decision(action="file", reason="fault", candidate=cand, repo=filing.ENGINE_REPOSITORY, counts={})
+    rec = _Recorder()
+    filing.body(d, collector=rec)  # type: ignore[arg-type]
+    for name in ("models", "executors", "efforts", "judge_executor", "improvement_mode", "os", "arch"):
+        got = rec.lists.get(("environment", name))
+        if got is None:
+            continue
+        assert all(a is not None for a in got), name  # the writer hands over a list, not the form alone
+    assert "model-one" in rec.lists[("environment", "models")][0]
+    assert C not in rec.lists[("environment", "models")][0]
+
+
+def test_lrf_ac9_the_models_a_run_reported_are_the_names_of_its_session_opened_records() -> None:  # LRF-AC9
+    recs = [{"kind": "run_started", "ts": "t"}, {"kind": "session_opened", "unit": "draft", "model": "model-two"},
+            {"kind": "agent_run", "unit": "draft", "model": C}, {"kind": "attempt_start", "unit": "draft", "model": C},
+            {"kind": "session_opened", "unit": "draft", "model": "m" * 65}]
+    got = issue_context.reported_models(recs)
+    assert "model-two" in got and C not in got
+    assert issue_context.environment(recs, ["draft"])["models"] == ["model-two"]
+    texts = _texts({"rec": [_at(kind="session_opened", model="model-two"), _at(kind="agent_run", model=C)]},
+                   pytest.MonkeyPatch())
+    assert "model-two" in texts[-2] and C not in " ".join(texts)
+
+
+def test_lrf_ac9_a_tool_the_catalog_maps_is_written_in_a_report_and_one_it_does_not_is_not() -> None:  # LRF-AC9
+    texts = _texts({"rec": [_at(kind="agent_run", unknown_tools=["Bash", C])]}, pytest.MonkeyPatch())
+    assert "unknown_tools=Bash" in texts[-2] and C not in " ".join(texts)
+
+
 def test_lrf_ac9_a_64_character_word_is_written_where_the_list_holds_it_and_a_65_character_one_is_not() -> None:
     word = "w" * 64
     assert report_fields.admit("enum", word, allowed=frozenset({word})) == word  # LRF-AC9

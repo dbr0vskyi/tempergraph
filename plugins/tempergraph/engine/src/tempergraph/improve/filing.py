@@ -471,6 +471,8 @@ def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any], collector: Gate = No
             continue
         rows.append(f"- {name}: {_fmt(env[k])}")
         allowed = report_sets.machine_words() if k in ("os", "arch") else report_sets.closed(k)
+        if k == "models":  # LRF-B5: the names an executor reported in this run
+            allowed = (ctx.get("closed") or {}).get("models", frozenset())
         for v in env[k] if isinstance(env[k], list) else [env[k]]:
             _emit(collector, "environment", k, v, allowed=allowed)
     return rows
@@ -565,8 +567,16 @@ def _log_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
         _emit(collector, "run log", "left_out", ctx["log_left_out"])
     _emit(collector, "run log", "record_kind")
     if collector is not None:
+        closed = ctx.get("closed") or {}
         for line in lines:  # each line is typed words and numbers; it is read for a credential shape
             collector.scan("run log", "record_kind", str(line))
+            for token in str(line).split():  # a model name and a tool name of a line, against the lists of the run
+                key, _, value = token.partition("=")
+                if key == "model" and value:
+                    _emit(collector, "run log", "model", value, allowed=closed.get("models", frozenset()))
+                elif key == "unknown_tools" and value:
+                    for tool in value.split(","):
+                        _emit(collector, "run log", "tool", tool, allowed=closed.get("tools", frozenset()))
     head = [f"{ctx['log_left_out']} records left out, earliest first."] if ctx.get("log_left_out") else []
     return [*head, "```text", *lines, "```"]
 
@@ -590,6 +600,14 @@ def _six_lines(ctx: Mapping[str, Any], collector: Gate = None, section: str = "s
             _emit(collector, section, field, labels.get(field, "") if field.endswith("_label") else None)
         for key, _ in QUESTIONS:  # a line's typed parts are read for a credential shape
             collector.scan(section, f"{key}_label", str(got.get(key) or ""))
+        for model in (ctx.get("environment") or {}).get("models") or []:  # LRF-B5: a model the run reported
+            _emit(collector, section, "model", model, allowed=(ctx.get("closed") or {}).get("models", frozenset()))
+        for pair in str((ctx.get("run") or {}).get("facts") or "").split():  # LRF-B4: a decision and its reason
+            key, _, words = pair.partition("=")
+            if key in ("decision", "operator_reason"):
+                for w in (x.partition(":")[0] for x in words.split(",")):
+                    if w in (report_sets.closed(key) or ()):  # `not_recorded` is the engine's own word, no value
+                        _emit(collector, section, key, w, allowed=report_sets.closed(key))
     return [f"**{label}**: {got.get(key) or 'not recorded'}" for key, label in QUESTIONS]
 
 
