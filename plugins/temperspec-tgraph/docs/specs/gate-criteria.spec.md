@@ -17,9 +17,9 @@ WHEN the package declares the criteria of the gate of a step or of the final gat
 - GIVEN a statement of what a step's prompt tells the session WHEN the criteria of every gate are listed THEN the statement is in none of them
 - GIVEN a statement that the hand-off names the document that closes each gap WHEN the criteria of every gate are listed THEN the statement is in the criteria of the discovery gate
 
-### GCR-B2 A package fact is a row of its step's package facts
+### GCR-B2 A package fact is stated apart from the acceptance criteria
 
-WHEN a spec in the earlier layout states a package fact of its step THE spec SHALL state it as one row, holding the fact's id and text, in a section headed `7. Package facts` that is apart from its acceptance criteria.
+WHEN the spec of a step states a package fact of that step THE spec SHALL state it as one row, holding the fact's id and text, in a section headed `7. Package facts` that is apart from its acceptance criteria.
 
 - GIVEN the spec of a step that states two package facts WHEN the spec is read THEN each is a row of its section `7. Package facts` and neither is a row of its acceptance criteria
 - GIVEN the spec of a step that states no package fact WHEN the spec is read THEN it has no section `7. Package facts`
@@ -28,7 +28,7 @@ WHEN a spec in the earlier layout states a package fact of its step THE spec SHA
 
 WHEN the package's tests run THE tests SHALL hold, for each row of a section `7. Package facts` of a spec of the package, a test that carries the row's id and fails when the fact does not hold.
 
-- GIVEN a row that says a prompt tells the session to read at most 10 files WHEN the prompt loses that instruction and the package's tests run THEN a test that carries the row's id fails
+- GIVEN a row that says a prompt tells the session to end with a summary WHEN the prompt loses that instruction and the package's tests run THEN a test that carries the row's id fails
 - GIVEN a row whose id no test that runs carries WHEN the package's tests run THEN the tests fail and name the id
 
 ## Acceptance criteria

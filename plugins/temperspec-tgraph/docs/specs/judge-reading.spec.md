@@ -79,7 +79,8 @@ WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to mar
 WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to grade a criterion UNMET only when the finding's `place` names where in the work under review the defect is, as a path with its lines or as a part of a document.
 
 - GIVEN the brief of each step judge, the judges of reading sessions included, and the stance of the outcome judge WHEN each text is read THEN each tells the judge to grade UNMET only a criterion whose finding names in `place` where in the work under review the defect is
-- GIVEN a judge that opened a hand-off and found no reading list WHEN it grades the criterion UNMET as its brief tells it THEN the finding's `place` names the hand-off and the section where the list belongs
+- GIVEN a judge that opened a document and found that a part it must hold is missing WHEN it grades the criterion UNMET as its brief tells it THEN the finding's `place` names the document and the part where the missing text belongs
+- GIVEN a judge that can name no place of the work under review where a criterion fails WHEN it grades that criterion THEN the grade is not UNMET
 
 ### JRD-B11 A grade that rests on what the judge did not open or could not tell is not UNMET
 
@@ -90,10 +91,11 @@ WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge to gra
 
 ### JRD-B12 One unopened place marks every grade that rests on it
 
-WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge, when one place it did not open decides the grades of several criteria, to mark each of those grades with the path and lines of that place, so that no failing grade that rests on the place is left unmarked.
+WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge, when one place it did not open decides the grades of two or more criteria, to mark each of those grades with the path and lines of that place, so that no failing grade that rests on the place is left unmarked.
 
 - GIVEN the brief of each step judge, the judges of reading sessions included, and the stance of the outcome judge WHEN each text is read THEN each tells the judge to mark every grade that rests on one place it did not open, each with that place's path and lines as its `fix`
-- GIVEN five blocking criteria that rest on one file the judge did not open WHEN the judge follows its brief THEN it marks all five with that file's path and lines, and the engine re-reads the judgement once ([JDG-B17](../../../tempergraph/docs/specs/judge-and-verdict.spec.md))
+- GIVEN two blocking criteria whose grades both rest on one file the judge did not open WHEN the judge follows its brief THEN it marks both grades with that file's path and lines, and the engine re-reads the judgement once ([JDG-B17](../../../tempergraph/docs/specs/judge-and-verdict.spec.md))
+- GIVEN two blocking criteria of which one rests on a file the judge did not open and the other on a file it opened and found a defect in WHEN the judge follows its brief THEN it marks the first grade with the unopened file's path and lines and grades the second UNMET, naming the place of its defect
 
 ## Acceptance criteria
 
@@ -110,4 +112,4 @@ WHEN a judge of the workflow is briefed THE workflow SHALL tell the judge, when 
 - JRD-AC11 (JRD-B10): The brief of each step judge, the judges of reading sessions included, and the stance of the outcome judge tells the judge to grade a criterion UNMET only when the finding's `place` names where in the work under review the defect is, as a path with its lines or as a part of a document
 - JRD-AC12 (JRD-B11): The brief of each step judge, the judges of reading sessions included, and the stance of the outcome judge tells the judge to grade PARTIAL or UNVERIFIABLE, and never UNMET, a criterion that is not MET only because the judge did not open a place it could open or could not tell what a place holds
 - JRD-AC13 (JRD-B12): The brief of each step judge, the judges of reading sessions included, and the stance of the outcome judge tells the judge to mark every grade that rests on one place it did not open, each with that place's path and lines as its `fix`
-- JRD-AC14 (JRD-B12): In a stand-in run of the package whose judge answers five blocking criteria of the code gate PARTIAL, each marked unread with the path and lines of one file, the judgement is re-read once and the run goes on with no retry of the step when the re-read grades the five MET
+- JRD-AC14 (JRD-B12): In a stand-in run of the package whose judge answers two blocking criteria of a gate PARTIAL, each marked `unread` with the path and lines of the same file, the judgement is re-read once and, when the re-read grades both MET, the step is not retried
