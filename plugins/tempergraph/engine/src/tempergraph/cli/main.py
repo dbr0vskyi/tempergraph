@@ -1119,7 +1119,7 @@ def cmd_why(env: Env, a: argparse.Namespace) -> int:
         raise UsageError(_no_thread(env, a.selector))
     text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
     env.out.write(text if text.endswith("\n") else text + "\n")
-    return 0
+    return 0  # STD-B26: an `unreadable` model is a document too (one line, exit 0); an error past the reads is exit 1
 
 
 def cmd_graph(env: Env, a: argparse.Namespace) -> int:
