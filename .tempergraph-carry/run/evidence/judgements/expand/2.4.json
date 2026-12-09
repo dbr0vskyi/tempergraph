@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "expand",
+  "item": null,
+  "visit": 2,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-exp-design",
+      "evidence": "PARTIAL: Every row names a requirement that it implements. Examples: 1.5 implements R1 (line 55), 2.6 implements R1–R4 (line 70), 3.6 implements R4 (line 84) and 4.4 implements R7 (line 99). R6 (line 39) and the hand-off ruling (line 27) now name five assertions. Two goal lines still say two. The Phase 2 goal reads \"the two named tests change\" (line 60). The Phase 4 goal reads \"only the two named…",
+      "fix": "Change \"the two named tests\" and \"only the two named assertions\" in the Phase 2 and Phase 4 goals to the five R6 names.",
+      "status": "PARTIAL",
+      "place": "j2.plan.md:60 and 91",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

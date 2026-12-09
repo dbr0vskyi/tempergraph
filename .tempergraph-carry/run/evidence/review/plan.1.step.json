@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.1.step",
+  "view_chars": 14362,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        70
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The plan was written with a single Write call instead of sections first and then one edit per phase as step 9 asks, although for a complex plan without rows the file may have been under the size limit."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        16,
+        33,
+        36,
+        38,
+        53
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The session searched for no_place five times, with overlapping patterns across turns 33, 35 and 36 and a near-empty result at turn 38, which suggests a few turns of unfocused searching that a hand-off reading list entry could have saved."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Rules to follow (plan.rule.md and documents.rule.md opened with read)",
+      "status": "followed",
+      "turns": [
+        3,
+        4
+      ]
+    },
+    {
+      "item": "Procedure step 1: read triage note, hand-off, specs",
+      "status": "followed",
+      "turns": [
+        5,
+        7,
+        8,
+        10
+      ]
+    },
+    {
+      "item": "Procedure step 3: find the repository's commands",
+      "status": "followed",
+      "turns": [
+        57,
+        62
+      ]
+    },
+    {
+      "item": "Procedure step 9: write the plan in parts (sections, then one edit per phase)",
+      "status": "not_followed",
+      "turns": [
+        70
+      ]
+    },
+    {
+      "item": "Procedure step 2: stop early on spec defect",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Limits: no shell, write only the plan, read inside the working directory",
+      "status": "followed",
+      "turns": [
+        70
+      ]
+    },
+    {
+      "item": "What to end with: ARTIFACT lines",
+      "status": "unclear",
+      "turns": [
+        71
+      ]
+    }
+  ],
+  "none_found": false
+}

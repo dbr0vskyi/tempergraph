@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U3.1.judge",
+  "view_chars": 4563,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        10
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while admitting it never opened JDG-B25 at line 187, a place it could have read, so the brief should say to open every cited place or grade PARTIAL with unread set."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

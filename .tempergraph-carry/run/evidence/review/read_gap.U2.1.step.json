@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U2.1.step",
+  "view_chars": 7180,
+  "observations": [
+    {
+      "category": "tool_thrash",
+      "turns": [
+        2,
+        3,
+        4,
+        6,
+        8
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Overlapping greps for tool_calls and changed_read were repeated with slightly different patterns instead of one scoped search."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        7,
+        12
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Two turns recorded no call and no text, so they added nothing to the reading."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read-only limits: no write, no shell, work inside the working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Start the finding with 'Answered:' or 'Not answered:' for an open question",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Cite files with line ranges for each claim",
+      "status": "followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "End with an ARTIFACT gap_finding line of at most 2,400 characters with no line break",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "End the finding with Reach: files that use or are used by the row",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Use the web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

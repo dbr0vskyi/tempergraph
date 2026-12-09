@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G4.1.step",
+  "view_chars": 7269,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        8,
+        9,
+        11,
+        12
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Four overlapping greps for no_place/unread were run across turns 8-12, where one scoped search would likely have served."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        6,
+        15
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.25,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "judging.py was read twice, at turns 6 and 15, though the second read may have been a narrower range."
+    },
+    {
+      "category": "context_bloat",
+      "turns": [
+        2
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.2,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The first id grep returned 18k chars across many files, though peak context stayed small at about 56k."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read the row in the triage note, then the named specs",
+      "status": "followed",
+      "turns": [
+        1,
+        4,
+        5
+      ]
+    },
+    {
+      "item": "Read the code the row concerns, searching ids and names first",
+      "status": "followed",
+      "turns": [
+        2,
+        6,
+        8,
+        10,
+        14,
+        15
+      ]
+    },
+    {
+      "item": "Read only: no file written, no command run",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        8,
+        9,
+        10,
+        11,
+        12,
+        14,
+        15,
+        16
+      ]
+    },
+    {
+      "item": "Use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Report for a gap row what documents and code say and what is missing, with rule basis",
+      "status": "followed",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "Leave open decisions open rather than choosing an answer",
+      "status": "followed",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "End with Reach: files and directions",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    },
+    {
+      "item": "End with one ARTIFACT gap_finding line of at most 2,400 chars, no line break",
+      "status": "unclear",
+      "turns": [
+        18
+      ]
+    }
+  ],
+  "none_found": false
+}

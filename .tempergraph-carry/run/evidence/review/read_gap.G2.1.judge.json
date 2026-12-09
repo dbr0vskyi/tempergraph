@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.1.judge",
+  "view_chars": 4787,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        7,
+        11
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge's read of git.py failed on a wrong path and it never retried, so its claims about base_problem and judge_changed_paths rest on grep lines instead of a read of the file."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        8,
+        11
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The changed_read claim for filing.py, report_fields.py and review.py rests only on search output, and no changed-path files were opened (changed_read 0)."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

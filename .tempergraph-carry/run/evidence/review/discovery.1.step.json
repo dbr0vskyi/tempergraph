@@ -1,0 +1,173 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.step",
+  "view_chars": 67980,
+  "observations": [
+    {
+      "category": "context_bloat",
+      "turns": [
+        21,
+        22,
+        29,
+        50,
+        67,
+        68,
+        70
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session spent about 375k tokens and 170 turns reading, including whole 12-28 KB specs and repeated reads of judging.py, before its first write, although the findings already gave line ranges and the prompt says to read only the ranges needed."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144
+      ],
+      "remedy_class": "tools",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "About 29 line-length greps tried to measure spec size without a size tool and returned nothing usable, so the author could give the step a way to read file size or rely on the preview."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        25,
+        26,
+        28
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "judging.py was read three times in separate ranges where one grep for the ids followed by one targeted read would have done."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        251,
+        252,
+        273,
+        274
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The agent added words to behaviour sentences that were already over the 500-character limit instead of shortening or splitting them, and left the over-500 leads in place."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Open each rule file named with the read tool",
+      "status": "followed",
+      "turns": [
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    {
+      "item": "Search by ids and names, read narrow line ranges, stop once each gap has its answer",
+      "status": "not_followed",
+      "turns": [
+        21,
+        50,
+        67,
+        68,
+        70
+      ]
+    },
+    {
+      "item": "Write a long spec in parts, one file per write",
+      "status": "followed",
+      "turns": [
+        189,
+        191,
+        193,
+        195,
+        197
+      ]
+    },
+    {
+      "item": "Write the hand-off to docs/tasks/j2.handoff.md",
+      "status": "followed",
+      "turns": [
+        245
+      ]
+    },
+    {
+      "item": "Run the check preview after the last document and hand-off, and mend failures",
+      "status": "followed",
+      "turns": [
+        248,
+        263,
+        289
+      ]
+    },
+    {
+      "item": "Shell only for the check preview",
+      "status": "followed",
+      "turns": [
+        248,
+        263,
+        289
+      ]
+    },
+    {
+      "item": "Do not run git",
+      "status": "followed",
+      "turns": []
+    },
+    {
+      "item": "Behaviour sentences at most 500 characters",
+      "status": "unclear",
+      "turns": [
+        251,
+        252,
+        273,
+        274
+      ]
+    },
+    {
+      "item": "Web tools only for public sources a research note cites",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

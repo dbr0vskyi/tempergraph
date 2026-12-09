@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.judge",
+  "view_chars": 14091,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        5,
+        6,
+        8
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.8,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge graded after reading only one of six changed specs and only grepped the other five, so it left criteria 8, 9 and 22 PARTIAL as unread when the brief should tell it to open every changed document with the read tool before grading."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

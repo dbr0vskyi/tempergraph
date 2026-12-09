@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.2.judge",
+  "view_chars": 4826,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        2,
+        3,
+        7,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.55,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while saying it did not open the SRV-B11, SRV-B34, standins.py and later nodes.py places the findings cite, and part of its support was lines a search printed."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

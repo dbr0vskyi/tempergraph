@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.2.retry",
+  "view_chars": 9307,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Procedure 1: read the row in the triage note, then the documents it names",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Procedure 2: read code narrowly, search ids and names first",
+      "status": "followed",
+      "turns": [
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Procedure 3: web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure 4: report what the documents and code say about the gap and what is missing",
+      "status": "followed",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "Procedure 5: open question answered with Answered/Not answered",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure 6: end with Reach for related files",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "Procedure 7: report unexpected choices found in the code",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "Limits: read only, no file written, no command run, inside the working directory",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding of at most 2,400 characters, ending with the ARTIFACT line",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "If you are blocked: BLOCKED line",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

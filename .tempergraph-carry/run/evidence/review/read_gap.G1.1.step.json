@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G1.1.step",
+  "view_chars": 7247,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Read only: no file written, no command run",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        16,
+        17
+      ]
+    },
+    {
+      "item": "Stay inside the working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        4,
+        6,
+        7,
+        12
+      ]
+    },
+    {
+      "item": "Read narrowly: search for ids and names first, then read line ranges",
+      "status": "followed",
+      "turns": [
+        2,
+        5,
+        8,
+        10,
+        11
+      ]
+    },
+    {
+      "item": "Read the triage note row, then the documents it names",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "item": "Use the web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Report the Reach: files that call or are called by what the row concerns",
+      "status": "unclear",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "Report an unexpected choice in the code with its file and lines",
+      "status": "unclear",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "Hand over gap_finding as one line (max 2,400 characters) naming files and line ranges, ending with the ARTIFACT line",
+      "status": "followed",
+      "turns": [
+        19
+      ]
+    },
+    {
+      "item": "Skills",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Subagents",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": true
+}

@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G5.1.judge",
+  "view_chars": 5013,
+  "observations": [
+    {
+      "category": "judge_shallow",
+      "turns": [
+        3,
+        4,
+        13
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.25,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The first grep named a path that does not exist (engine/ was missing), and the visible verdict does not say whether the findings cited that stale path, so the cited-files check may have missed a citation that does not resolve."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

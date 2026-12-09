@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U2.1.judge",
+  "view_chars": 4950,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        7,
+        14
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while the contracts.py:720 claim rested only on a search result and the file was never opened, so that evidence should have kept the grade at PARTIAL."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

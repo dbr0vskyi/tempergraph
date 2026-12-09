@@ -1,0 +1,97 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G6.1.step",
+  "view_chars": 6818,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        14
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The finding suggests the new fact can follow the gap-statement path, which is a design choice the prompt leaves to the owner rather than something the files show."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read the row in the triage note, then the documents it names",
+      "status": "followed",
+      "turns": [
+        1,
+        4
+      ]
+    },
+    {
+      "item": "Read code narrowly, searching ids and names first",
+      "status": "followed",
+      "turns": [
+        2,
+        5,
+        7,
+        8,
+        9,
+        11,
+        12
+      ]
+    },
+    {
+      "item": "Use the web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Gap row: report what documents and code say and what is missing, with file and lines",
+      "status": "followed",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Existing-behaviour rules tagged with basis (tested/read/stated)",
+      "status": "unclear",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Reach: list unnamed callers/callees with direction",
+      "status": "unclear",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Report a choice a reader would not expect without inventing reasons",
+      "status": "unclear",
+      "turns": [
+        14
+      ]
+    },
+    {
+      "item": "Read only; write no file and run no command",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5,
+        7,
+        8,
+        9,
+        11,
+        12
+      ]
+    },
+    {
+      "item": "gap_finding as one line of at most 2,400 characters ending with the ARTIFACT line",
+      "status": "unclear",
+      "turns": [
+        14
+      ]
+    }
+  ],
+  "none_found": false
+}

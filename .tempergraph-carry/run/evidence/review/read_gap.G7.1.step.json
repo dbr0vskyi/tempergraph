@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G7.1.step",
+  "view_chars": 8537,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        6,
+        13,
+        28,
+        29
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The same no-match search for no_place|not_decided was run at turns 13, 28 and 29 after it had already come back empty, so the prompt could say to record an absence once and move on."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        19,
+        22,
+        24,
+        25
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "issue_context.py was read four times in small slices, which suggests the needed line range was not found in one pass."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Limits: read only, no file written, no command run",
+      "status": "followed",
+      "turns": [
+        1,
+        34
+      ]
+    },
+    {
+      "item": "Procedure step 2: search ids and names first, read narrow ranges",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        8,
+        12,
+        16
+      ]
+    },
+    {
+      "item": "Procedure step 3: web only for a cited public source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure step 6: end with Reach: for unnamed callers or callees",
+      "status": "unclear",
+      "turns": [
+        34
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding of at most 2,400 characters ending with ARTIFACT",
+      "status": "unclear",
+      "turns": [
+        34
+      ]
+    }
+  ],
+  "none_found": false
+}

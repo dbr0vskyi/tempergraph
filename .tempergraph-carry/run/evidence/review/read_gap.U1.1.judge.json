@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.1.judge",
+  "view_chars": 4689,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        8,
+        9,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded both criteria MET while admitting it never opened nodes.py:2218, 2321 and 2456 or the body of executors/summary.py:77, which it saw only as Grep output, so those claims should have been PARTIAL."
+    },
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        12
+      ],
+      "remedy_class": "criterion",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The criterion does not say which file counts as cited when the row's place and fix hold no path, a directory or a glob, so the judge had to choose an interpretation."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

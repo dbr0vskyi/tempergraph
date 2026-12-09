@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.1.step",
+  "view_chars": 6514,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "Procedure 1-2: read the triage row, then the named documents and code, narrowly (search ids first, then read)",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Limits: read-only, no commands, work only on row G3",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Procedure 3: web only for cited public sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure 4: report what the documents and code say about the gap and what is missing, with file and lines",
+      "status": "followed",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "Procedure 6: end with Reach: for files that use or are used by the row's subject",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    },
+    {
+      "item": "What to hand over: one-line gap_finding of at most 2,400 chars ending with ARTIFACT gap_finding",
+      "status": "unclear",
+      "turns": [
+        8
+      ]
+    }
+  ],
+  "none_found": true
+}

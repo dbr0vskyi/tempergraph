@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G3.1.judge",
+  "view_chars": 5010,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        11,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.75,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded ts-rdg-answers MET while admitting it never opened run-events.spec.md:84-89 or m7.handoff.md:9, relying only on grep output for EVT-B12, so it should have read those lines or graded PARTIAL."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

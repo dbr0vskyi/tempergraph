@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G7.1.judge",
+  "view_chars": 5188,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        7,
+        12,
+        13,
+        18
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.7,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded MET while admitting it never opened loop-report-fields.spec.md beyond grep hits, so the brief should require a Read of that spec at the cited lines before any MET."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

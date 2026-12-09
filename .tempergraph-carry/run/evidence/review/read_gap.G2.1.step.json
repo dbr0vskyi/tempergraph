@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.G2.1.step",
+  "view_chars": 7173,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        16
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session did not open any test file, so the required basis labels for existing-behaviour rules could never be `tested`."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        7,
+        9,
+        10
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "SRV-B11 was grepped three times and the third search returned almost nothing, so the spec location was not settled after the first pass."
+    },
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        5,
+        16
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The triage row describes _judge_count as counting opened paths, but the code records changed paths only, so the row's premise needed correcting by the reader."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Limits: read only, no commands, inside working directory",
+      "status": "followed",
+      "turns": [
+        1,
+        14
+      ]
+    },
+    {
+      "item": "Procedure step 4: basis tested/read/stated per rule",
+      "status": "not_followed",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Procedure step 5: open question U<n> format",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure step 3: web use only for cited sources",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Procedure step 6: Reach line for adjacent code",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    },
+    {
+      "item": "Hand over: gap_finding as one line of at most 2,400 characters",
+      "status": "unclear",
+      "turns": [
+        16
+      ]
+    }
+  ],
+  "none_found": false
+}

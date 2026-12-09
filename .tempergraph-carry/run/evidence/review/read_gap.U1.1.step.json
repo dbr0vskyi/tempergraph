@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "session_key": "read_gap.U1.1.step",
+  "view_chars": 8096,
+  "observations": [
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        7,
+        9,
+        14,
+        17,
+        26
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The same opened-file count terms (changed_read, changed_total, opened) were searched five times with small variations before the session located where the count is made."
+    },
+    {
+      "category": "wasted_turns",
+      "turns": [
+        6,
+        11,
+        12,
+        19,
+        22,
+        25,
+        29
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Several turns show neither text nor a tool call, so they add to the turn count without visible progress."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        10,
+        15,
+        23,
+        27
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "judging.py and digest.py were each read twice in separate ranges, which suggests the first read did not target the lines the row needed."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Read narrowly: search for ids and names first, then read line ranges",
+      "status": "followed",
+      "turns": [
+        2,
+        3,
+        5,
+        7,
+        10,
+        15,
+        23,
+        27
+      ]
+    },
+    {
+      "item": "Only read; write no file and run no command",
+      "status": "followed",
+      "turns": [
+        1,
+        31
+      ]
+    },
+    {
+      "item": "Stay in the working directory and on the row",
+      "status": "followed",
+      "turns": [
+        1,
+        31
+      ]
+    },
+    {
+      "item": "Use the web only for a cited public source or Route: source",
+      "status": "not_applicable",
+      "turns": []
+    },
+    {
+      "item": "Start the line with Answered: or Not answered:",
+      "status": "followed",
+      "turns": [
+        31
+      ]
+    },
+    {
+      "item": "Report the code's existing rules with basis (tested, read, stated) and file and lines",
+      "status": "unclear",
+      "turns": [
+        31
+      ]
+    },
+    {
+      "item": "End with Reach: for related files not named in the row",
+      "status": "unclear",
+      "turns": [
+        31
+      ]
+    },
+    {
+      "item": "Report unexpected choices as found, with no invented reasons",
+      "status": "unclear",
+      "turns": [
+        31
+      ]
+    },
+    {
+      "item": "End with ARTIFACT gap_finding: line of at most 2,400 characters",
+      "status": "unclear",
+      "turns": [
+        31
+      ]
+    }
+  ],
+  "none_found": false
+}
