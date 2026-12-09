@@ -265,6 +265,35 @@
       "kind": "behaviour",
       "breaking": false,
       "surface": "cli",
+      "subject": "The improvement loop publishes a report value only from a closed list or a declared name, and keeps what it records as before.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform and nothing to act on: findings and cause records are written as before, and only the text of the loop's new issues and comments is restricted; reports already on the code host are not rewritten, and no setting, verb or declaration changes"
+      },
+      "proof": [
+        "FFD-AC21",
+        "FFD-AC17",
+        "LRF-AC1",
+        "LRF-AC4",
+        "LRF-AC9",
+        "LRF-AC10",
+        "LRF-AC11",
+        "LRG-AC1",
+        "LRG-AC2",
+        "LRG-AC3",
+        "LFS-AC19"
+      ],
+      "line": "The improvement loop keeps every finding whole and publishes a value in a report only from a closed list or a name the workflow declares.",
+      "group": "Improvement loop",
+      "note": "A finding and a cause record hold every id of the id form, whether or not the workflow declares it. A report names an id only when the workflow declares it or the engine assigns it (the thread, the machine, the thread a finding reran); a thread alias, an item, a failed id, a blocker or a name only a record holds is in no title, label, body or comment, and the field reads `not recorded` while the report is still filed. Each field of type enum, model name or tool name writes only a word of its closed list, and the lists of `entered_from` and of decisions hold every word the engine writes (`join`, `deadline`, `usage_limit`). The gate reads the built values and the built title, labels, body and comment text: a credential shape is refused in a field of type id, enum, model name, tool name, engine text or package text and in the built text, and a field the table lacks is withheld as `undeclared_field`. A report withheld for `refused_value` and one withheld for `undeclared_field` for one cause and repository are two withheld reports in `improve reports` (LRF-B3, LRF-B4, LRF-B5, LRF-B21, LRF-B22, LRF-B23, LRG-B1 to LRG-B3, LFS-B19)."
+    },
+    {
+      "id": "E0.12.0-14",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
       "subject": "`aggregate` refuses a rows file with `schema_version` `1.0` and an `--out` it cannot write, and a killed-command pause names the limit's source.",
       "detect": [],
       "migrate": {
@@ -291,7 +320,8 @@
       "`.github/rewrite-release.py` rewrites one published release and refuses a body it did not make unless `--replace-hand-written` is given.",
       "A command that ran alone for nearly as long as its gate's limit gets more time, up to `run.check_timeout_ceiling` times the limit.",
       "The machine's turn goes to the run that has waited longest, and `status` shows each run's place.",
-      "`evals sheet` lists the labels an agent prepared and `evals confirm` confirms them in bulk; a relayed confirmation must name `evals confirm`."
+      "`evals sheet` lists the labels an agent prepared and `evals confirm` confirms them in bulk; a relayed confirmation must name `evals confirm`.",
+      "The improvement loop's issues and comments name only ids the workflow declares or the engine assigns, words of closed lists, numbers and hashes, and refuse a credential shape; what it records is unchanged."
     ]
   }
 }

@@ -51,7 +51,7 @@ def finished_run(repo: Path, task: str) -> None:
     assert go(repo, ex, task=task).exit_code is ExitCode.FINISHED
 
 
-def test_a_summary_counts_findings_and_keeps_three_observations_by_confidence(tmp_path: Path) -> None:  # SIL-AC14
+def test_a_summary_counts_findings_and_keeps_three_observations_by_confidence(tmp_path: Path) -> None:  # SIL-AC14, AC 1
     fake = [{"kind": "finding", "thread": "demo/S-1", "unit": "draft", "cause": f"check_fail:{n}", "class": "fault",
              "fingerprint": f"fp{n}", "side": "workflow"} for n in range(14)]
     append_findings(tmp_path, "demo", "S-1", "demo/S-1", fake)
@@ -474,3 +474,55 @@ def test_the_items_of_paused_threads_are_unchanged_beside_a_summary(repo: Path) 
     assert [e["thread"] for e in doc["loop"]] == ["demo/A-5"]
     text = cli(repo, None, "attention")[1]
     assert text.index("tempergraph resume demo A-5") < text.index("tempergraph improve review show demo/A-5")
+
+
+def test_lrf_ac8_a_summary_counts_the_reports_withheld_for_an_undeclared_field(tmp_path: Path) -> None:  # LRF-AC8
+    results = [{"op": "undeclared_field", "field": "x", "section": "summary", "fingerprint": "ab"},
+               {"op": "undeclared_field", "field": "y", "section": "run", "fingerprint": "cd"},
+               {"op": "muted", "fingerprint": "ef"}]
+    s = loop_summary.build(tmp_path, "demo", "U-1", results, withheld=3)
+    assert s["undeclared_field"] == 2 and s["withheld"] == 3
+    assert "undeclared_field" not in loop_summary.build(tmp_path, "demo", "U-1", [{"op": "muted"}], withheld=1)
+    assert "undeclared_field" not in loop_summary.build(tmp_path, "demo", "U-1", [])
+
+
+def test_lrf_ac8_a_report_withheld_for_a_refused_value_counts_in_withheld_and_has_no_member(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC8
+    results = [{"op": "refused_value", "field": "x", "section": "summary", "fingerprint": "ab"},
+               {"op": "refused_value", "field": "y", "section": "run", "fingerprint": "cd"}]
+    s = loop_summary.build(tmp_path, "demo", "U-1", results, withheld=2)
+    assert s["withheld"] == 2 and "refused_value" not in s and "undeclared_field" not in s
+
+    from tempergraph.improve import filing
+
+    from .test_cause_bindings_run import run_one
+
+    real = filing.body
+
+    def refusing(*args: Any, collector: Any = None, **kw: Any) -> str:
+        out = real(*args, collector=collector, **kw)
+        if collector is not None:
+            collector.emit("run log", "record_kind", "two words")
+        return out
+
+    monkeypatch.setattr(filing, "body", refusing)
+    results, root = run_one(tmp_path, monkeypatch, MemoryCodeHost(), causes=("slow_step",))
+    assert [r["op"] for r in results] == ["refused_value"]
+    (child,) = summaries(root, "F-1")
+    assert child["withheld"] == 1 and "refused_value" not in child and "undeclared_field" not in child
+
+
+def test_lrf_ac8_the_child_writes_the_undeclared_count_and_the_withheld_total(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC8
+    from tempergraph.improve import report_fields
+
+    from .test_cause_bindings_run import run_one
+    from .test_cause_bindings_run import seed as seed_cause
+
+    monkeypatch.delitem(report_fields.FIELDS, ("summary", "lens"))
+    host = MemoryCodeHost()
+    seed_cause(host, [], closed_days_ago=1, reason="not_planned", cause="slow_step")  # muted
+    results, root = run_one(tmp_path, monkeypatch, host, causes=("slow_step", "wasted_step", "retry_burst"))
+    assert sorted(r["op"] for r in results) == ["muted", "undeclared_field", "undeclared_field"]
+    (s,) = summaries(root, "F-1")
+    assert s["undeclared_field"] == 2 and s["withheld"] == 3

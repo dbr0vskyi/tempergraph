@@ -40,7 +40,9 @@ RECORDS: list[dict[str, Any]] = [
 
 def cand(unit: str, fp: str, cause: str = "judge_unread_pass", **kw: Any) -> Candidate:
     return Candidate(finding=finding(unit=unit, fingerprint=fp, cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                     attributed=True, records=RECORDS, mode="dev", judge_executor="claude")
+                     attributed=True, records=RECORDS, mode="dev", judge_executor="claude",
+                     declared={"workflow": "demo", "units": ["plan"], "aliases": ["opus"],  # LRF-B3: the ticket's names
+                               "criteria": ["c-file", "c-fixture"]})
 
 
 def file_all(host: MemoryCodeHost, tmp_path: Path, *cs: Candidate) -> list[dict[str, Any]]:
@@ -104,10 +106,10 @@ def test_the_open_and_closed_lists_are_read_once_per_repository(tmp_path: Path) 
 
 def test_the_body_carries_environment_run_steps_and_log(tmp_path: Path) -> None:  # ISS-AC8, ISS-AC10
     host = MemoryCodeHost()
-    file_all(host, tmp_path, cand("plan", "a" * 16, executor_version="2.1.330"))
+    file_all(host, tmp_path, cand("plan", "a" * 16, executor_version="2.1.330", workflow_version="1.2.0"))  # LRF-B2: a version
     text = host.issues[0]["body"]
     env = section(text, "## Environment")
-    for want in ("0.3.0", ENGINE_VERSION, "v1", "claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
+    for want in ("0.3.0", ENGINE_VERSION, "1.2.0","claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
         assert want in env, want
     run = section(text, "## Run")
     for want in ("demo/T-9", "Exit code: `0`", "finished", "1.25", "plan` 1", "0.42", "m1"):
@@ -166,7 +168,7 @@ def test_the_context_of_a_paused_segment_is_built_from_that_segment() -> None:  
     bare = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T02:00:00+00:00")
     assert "facts" not in bare["run"] and bare["run"]["exit_reason"] == "retries_spent"  # also with no facts row
     # every fact of SIL-B37, a touch of two classes included (SIL-B43), as ids and enums
-    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan item=- decision=proceed caller=agent "
+    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan decision=proceed caller=agent "  # LRF-B21: no item
                                    "ruling=given feedback=not_given touch=rescue,steer workspace=unchanged "
                                    "next_gate=none")
     odd = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T01:00:00+00:00",
@@ -212,10 +214,13 @@ def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-A
            {"kind": "judgement", "unit": "plan",
             "statuses": [{"n": 1, "id": value, "status": "UNMET"}, {"n": 2, "id": "c-list", "status": "UNMET"}]},
            {"kind": "session_opened", "unit": "plan", "model": value},
-           {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value}]
-    lines, _ = issue_context.log_lines(rec, ["plan"])
+           {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value},
+           # LRF-B4: a reason is a word of the closed list and only a pause-like record shows one
+           {"kind": "pause", "unit": "plan", "reason": [value, "blocked"]}]
+    # LRF-B3: an id is shown only when the ticket declares it
+    lines, _ = issue_context.log_lines(rec, ["plan"], declared={"criteria": ["c-ok", "c-list"]})
     assert lines and not any("@" in ln for ln in lines)
-    assert any("reason=ok_one" in ln for ln in lines)  # the element that passes stays
+    assert any("reason=blocked" in ln for ln in lines)  # the element that passes stays
     assert any("c-ok:UNMET" in ln for ln in lines)  # the pair that passes stays
     assert any("statuses=c-list:UNMET" in ln for ln in lines)  # the same for the list shape
     env = issue_context.environment(rec, ["plan"], mode=value, judge_executor=value)
@@ -240,6 +245,22 @@ def test_a_model_id_and_unit_name_without_an_at_sign_are_shown() -> None:  # ISS
     assert env["models"] == ["claude-opus-4-5"]
     lines, _ = issue_context.log_lines(rec, ["plan"])
     assert any("unit=plan" in ln and "model=claude-opus-4-5" in ln for ln in lines)
+
+
+def test_a_model_of_an_agent_run_and_a_word_no_closed_list_holds_are_left_out_and_the_line_is_built() -> None:
+    # LRF-AC9: a `model` is read from a `session_opened` record only; a `result` or `verdict` outside its list is left out
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "session_opened", "unit": "plan", "model": "claude-opus-4-5"},
+           {"kind": "agent_run", "unit": "plan", "model": "onewordmodel", "executor": "claude", "ok": True},
+           {"kind": "check", "unit": "plan", "result": "zq9canary"}, {"kind": "gate", "unit": "plan", "verdict": "zq9canary"}]
+    env = issue_context.environment(rec, ["plan"])
+    assert env["models"] == ["claude-opus-4-5"]
+    lines, _ = issue_context.log_lines(rec, ["plan"])
+    text = "\n".join(lines)
+    assert "onewordmodel" not in text and "zq9canary" not in text
+    assert any(ln.startswith("check") for ln in lines) and any(ln.startswith("agent_run") for ln in lines)
+    assert any("model=claude-opus-4-5" in ln for ln in lines)
+    got = issue_context.answers(rec, [finding(unit="plan", cause="judge_blocked:c1")], ["plan"], declared={"units": ["plan"]})
+    assert "zq9canary" not in "".join(got.values()) and "verdicts not recorded" in got["what_happened"]
 
 
 def test_a_loop_child_files_an_issue_with_the_runs_context(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -279,3 +300,59 @@ def test_the_first_line_of_an_issue_and_a_comment_holds_none_of_the_runs_free_te
     for text in (host.issues[0]["body"], host.comments[0]["body"]):
         assert text.splitlines()[0] == "Written by tempergraph's improvement loop (unconfirmed)."
         assert CANARY not in text.splitlines()[0] and CANARY not in section(text, "## Run log")
+
+
+def _check_records(failed: list[str], *, kind: str = "check") -> list[dict[str, Any]]:
+    return [{"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00"},
+            {"kind": kind, "ts": "2026-11-25T04:00:05+00:00", "unit": "draft", "attempt": 1, "result": "FAIL",
+             "failed": failed}]
+
+
+def _one_issue(tmp_path: Path, f: dict[str, Any], records: list[dict[str, Any]], declared: Any) -> str:
+    host = MemoryCodeHost()
+    c = Candidate(finding=f, confidence=0.9, attributed=True, records=records, declared=declared)
+    filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
+    return str(host.issues[0]["body"])
+
+
+def test_a_declared_criterion_a_check_names_as_failed_is_written(tmp_path: Path) -> None:  # LRF-AC2, AC 1
+    f = finding(cause="check_fail:draft", unit="draft", failed=["cites-sources"], thread="demo/T-9")
+    text = _one_issue(tmp_path, f, _check_records(["cites-sources"]), {"criteria": ["cites-sources"]})
+    assert "`cites-sources`" in section(text, "## Evidence")
+    assert "failed=cites-sources" in section(text, "## Run log")
+
+
+def test_a_word_no_declaration_or_record_names_is_in_no_field(tmp_path: Path) -> None:  # LRF-AC2
+    # the id-shaped canary stands in the finding and in a record that is not a check: no field holds it
+    f = finding(cause="check_fail:draft", unit="draft", failed=["k4w7"], thread="demo/T-9")
+    text = _one_issue(tmp_path, f, _check_records(["k4w7"], kind="agent_run"), {"workflow": "demo"})
+    assert "k4w7" not in text.replace("check_fail:redacted", "")
+    assert "failed not recorded" in section(text, "## Evidence")
+    # a ticket with no declared names reads `not recorded` for an id and raises nothing
+    bare = _one_issue(tmp_path / "b", f, _check_records(["k4w7"], kind="agent_run"), None)
+    assert "k4w7" not in bare and "failed not recorded" in section(bare, "## Evidence")
+
+
+def test_a_unit_of_64_characters_is_written_and_one_of_65_is_left_out() -> None:  # LRF-AC2
+    ok, long = "u" * 64, "u" * 65
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "agent_run", "unit": ok, "ok": True},
+           {"kind": "agent_run", "unit": long, "ok": True}]
+    lines, _ = issue_context.log_lines(rec, [ok, long])
+    assert any(f"unit={ok} " in ln + " " for ln in lines)
+    assert long not in "\n".join(lines)
+
+
+def test_an_enum_is_written_and_a_two_word_reason_is_left_out(monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC2
+    monkeypatch.setattr(issue_context.platform, "machine", lambda: "x86_64")
+    rec = [{"kind": "run_started", "ts": "t"}, {"kind": "pause", "unit": "plan", "reason": "escalate"},
+           {"kind": "pause", "unit": "plan", "reason": "two words"}]
+    lines, _ = issue_context.log_lines(rec, ["plan"])
+    assert any("reason=escalate" in ln for ln in lines) and not any("two words" in ln or "two_words" in ln for ln in lines)
+    assert issue_context.environment(rec, ["plan"])["arch"] == "x86_64"
+
+
+def test_the_names_a_ticket_declares_admit_an_id_the_records_do_not_name() -> None:  # LRF-AC2
+    rec = [{"kind": "run_started", "ts": "t"},
+           {"kind": "judgement", "unit": "plan", "blockers": ["declared-one"], "statuses": {"declared-one": "UNMET"}}]
+    lines, _ = issue_context.log_lines(rec, ["plan"], declared={"criteria": ["declared-one"]})
+    assert any("statuses=declared-one:UNMET" in ln for ln in lines)

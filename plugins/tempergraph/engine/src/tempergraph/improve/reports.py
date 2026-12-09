@@ -28,7 +28,7 @@ NEW_ISSUE = "new issue"
 COMMENT = "comment"
 RESULT = "result comment"  # the result of a trial, left on each issue of the trialled cluster (PRP-B25)
 RESULT_CAUSE = "trial_result"
-REASONS = ("autonomy_record", "dry_run", "muted", "comment_capped", "expired")
+REASONS = ("autonomy_record", "dry_run", "muted", "comment_capped", "expired", "refused_value", "undeclared_field")
 
 _NUMBER = re.compile(r"/(?:issues|pull)/(\d+)")
 _CAUSE_LINE = re.compile(r"^<!-- tempergraph:cause=(\S+) -->$", re.MULTILINE)
@@ -282,6 +282,10 @@ def record_filing(root: Path, decisions: Sequence[filing.Decision], results: Seq
             d = by_fp.get(str(fp))
             if d is not None and d.repo and once("muted", d.repo, filing.cause_key(d.candidate.finding)):
                 withheld("muted", NEW_ISSUE, d.repo, cause_of(fp), f"{d.repo}|{fp}", fingerprint=fp)
+        elif op in ("undeclared_field", "refused_value"):  # LRF-B8, LRG-B2: one withheld report for each repository
+            d = by_fp.get(str(fp))  # and cause key
+            if d is not None and d.repo and once(str(op), d.repo, filing.cause_key(d.candidate.finding)):
+                withheld(str(op), NEW_ISSUE, d.repo, cause_of(fp), f"{d.repo}|{fp}", fingerprint=fp)
         elif op == "comment_capped":
             if once("capped", r.get("repo"), r.get("number"), cause_of(fp)):
                 withheld("comment_capped", COMMENT, r.get("repo"), cause_of(fp), f"{r.get('repo')}|{fp}",

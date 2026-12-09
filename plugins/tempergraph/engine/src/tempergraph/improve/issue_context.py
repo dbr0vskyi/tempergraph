@@ -1,23 +1,22 @@
 """What a loop issue tells its reader about the run behind a finding (ISS-B8 to ISS-B10).
 
 Built by the loop child from the run's own log (`run.jsonl`) and the machine it runs on, never from the evidence
-file. Every value is taken from a fixed list of record keys whose values the engine writes itself: ids, enums,
-numbers, versions and model names. A value that does not look like one of those (any text with a space or an `@`
-in it, a path, a long string) is left out, so no request text, model output, judge note or check output can reach an issue.
+file. Every value is taken from a fixed list of record keys and goes through the type its field declares
+(`report_fields.admit`, LRF-B3 to LRF-B7): an `id` is written only when the run's ticket declares the name or the
+run's own records name it, and a value its type does not admit is left out, so no request text, model output, judge
+note or check output can reach an issue.
 """
 
 from __future__ import annotations
 
 import platform
-import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from tempergraph.constants import ENGINE_VERSION
-from tempergraph.improve import pause_facts
+from tempergraph.improve import pause_facts, report_fields, report_sets
 
 LOG_LINES = 40  # the most run-log lines an issue or comment shows (ISS-B10)
-SAFE = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")  # an id, enum, version or model name: no space, no slash, no `@`
 # The record keys a run-log line may show; anything else (request, notes, evidence, gap, transcript, paths) never.
 LOG_KEYS = ("attempt", "visit", "entered_from", "session_key", "executor", "alias", "model", "effort", "cli_version",
             "ok", "error_kind", "infra_cause", "timed_out", "stalled", "slow_host", "duration_s", "result",
@@ -25,24 +24,147 @@ LOG_KEYS = ("attempt", "visit", "entered_from", "session_key", "executor", "alia
             "cause", "counter", "limit", "used", "exit_code", "reason", "cost", "cost_so_far", "unknown_tools",
             "failed", "error", "item")
 RUN_KINDS = frozenset({"run_started", "run_exit"})  # shown whatever unit they name
+REASON_KINDS = frozenset({"pause", "run_exit", "finalize", "gate", "human", "workspace", "budget"})  # `reason` is listed
+# The type each shown record key declares (LRF-B1): anything not listed is never shown.
+LOG_TYPES: dict[str, str] = {
+    "attempt": "number", "visit": "number", "entered_from": "enum", "session_key": "id", "executor": "enum",
+    "alias": "id", "model": "model name", "effort": "enum", "cli_version": "version", "ok": "flag", "error_kind": "enum",
+    "infra_cause": "enum", "timed_out": "flag", "stalled": "flag", "slow_host": "flag", "duration_s": "number",
+    "result": "enum", "environmental": "flag", "verdict": "enum", "route_target": "enum", "blockers": "id",
+    "confidence": "number", "confidence_source": "enum", "cause": "enum", "counter": "enum", "limit": "number",
+    "used": "number", "exit_code": "number", "reason": "enum", "cost": "number", "cost_so_far": "number",
+    "unknown_tools": "tool name", "failed": "id", "error": "enum", "item": "id"}
 
 
-def _safe(v: Any) -> Any:
-    """The value when it is a number, a bool or an id-like string; lists and maps of those, clipped; else None."""
-    if isinstance(v, bool) or v is None:
+def _strings(v: Any) -> Iterable[str]:
+    """Every string a declared-names value holds: a string, the strings of a list, the values of a map."""
+    if isinstance(v, str):
+        yield v
+    elif isinstance(v, Mapping):
+        for x in v.values():
+            yield from _strings(x)
+    elif isinstance(v, list | tuple | set | frozenset):
+        for x in v:
+            yield from _strings(x)
+
+
+DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases")  # the ticket keys whose strings are ids
+
+
+def declared_set(declared: Any) -> frozenset[str]:
+    """LRF-B3: the names the run's workflow declares (workflow, units, criteria, checks, model aliases) as the ticket
+    holds them; none for a ticket of an earlier engine. The ticket's `tools` are tool names, never ids."""
+    if isinstance(declared, Mapping):
+        return frozenset(s for k in DECLARED_ID_KEYS for s in _strings(declared.get(k)) if s)
+    return frozenset(s for s in _strings(declared) if s)
+
+
+def declared_tools(declared: Any) -> frozenset[str]:
+    """LRF-B22: the capabilities the run's workflow grants to its units, and the tool names the view catalog of the
+    executor gives them; none for a ticket of an earlier engine."""
+    from tempergraph.executors import capabilities
+
+    got = {s for s in _strings(declared.get("tools")) if s} if isinstance(declared, Mapping) else set()
+    for cap in list(got):
+        try:
+            got.update(capabilities.tool_names(capabilities.CLAUDE, cap))
+        except (ValueError, KeyError):
+            continue
+    return frozenset(got)
+
+
+def reported_models(records: Sequence[Mapping[str, Any]], declared: Any = None) -> frozenset[str]:
+    """LRF-B5: the model names an executor reported in a `session_opened` record of the records given, and the model
+    names the ticket declares; no other record (an `agent_run`, an `attempt_start`) names one."""
+    got = {str(r["model"]) for r in records if r.get("kind") == "session_opened" and isinstance(r.get("model"), str)}
+    if isinstance(declared, Mapping):
+        got |= {s for s in _strings(declared.get("models")) if s}
+    return frozenset(got)
+
+
+def declared_aliases(declared: Any) -> frozenset[str]:
+    """LRF-B3: the model aliases the ticket declares; none for a ticket of an earlier engine."""
+    return frozenset(s for s in _strings(declared.get("aliases")) if s) if isinstance(declared, Mapping) else frozenset()
+
+
+def _allowed(key: str, names: frozenset[str], declared: Any = None,
+             models: frozenset[str] = frozenset()) -> frozenset[str] | None:
+    """The closed list of a record key (`report_sets.closed`); a tool name is checked against the tools the view
+    catalog maps and the run grants, a model name against the names the run reported (`models`), and a node a gate
+    routes to may be a name the run declares."""
+    if key in ("model", "models"):
+        return models
+    if key in ("alias", "aliases"):
+        return declared_aliases(declared)
+    if key == "unknown_tools":
+        return report_sets.tool_catalog() | declared_tools(declared)
+    if key == "route_target":
+        return (report_sets.closed("route_target") or frozenset()) | names
+    return report_sets.closed({"cause": "reason"}.get(key, key))
+
+
+def _based(key: str, v: Any, names: frozenset[str]) -> str | None:
+    """`entered_from` and `counter`: a word of the engine's list, then `:` and a unit the run names."""
+    base = report_sets.based(key, v)
+    if base is None:
+        return None
+    detail = str(v).partition(":")[2]
+    return str(v) if not detail or report_fields.admit("id", detail, names) is not None else None
+
+
+def record_names(records: Sequence[Mapping[str, Any]]) -> frozenset[str]:
+    """LRF-B3, LRF-B21: the names the engine assigns that the run's records hold: units, children, threads and the
+    session keys of records that hold no item. An item, a thread alias, a failed id, a blocker and the session name of
+    a map unit are names only a user or a run chose, so they are never names here."""
+    out: set[str] = set()
+    for r in records:
+        for k in ("unit", "child", "thread"):
+            if isinstance(r.get(k), str) and r[k]:
+                out.add(r[k])
+        if isinstance(r.get("session_key"), str) and r["session_key"] and not r.get("item"):
+            out.add(r["session_key"])
+        out.add(_unit_of(r))
+    out.discard("")
+    return frozenset(out)
+
+
+def finding_names(finding: Mapping[str, Any]) -> frozenset[str]:
+    """The names a finding of the loop holds from the engine's own records: workflow, unit, child, parent, thread,
+    the thread it reran and the machine."""
+    out = {str(finding[k]) for k in ("workflow", "unit", "child", "parent", "thread", "rerun_of", "machine")
+           if isinstance(finding.get(k), str) and finding[k]}
+    if finding.get("child"):
+        out.add(_unit_of(finding))
+    return frozenset(out)
+
+
+def names_of(records: Sequence[Mapping[str, Any]], declared: Any = None, *,
+             findings: Sequence[Mapping[str, Any]] = (), units: Iterable[str] = ()) -> frozenset[str]:
+    """What an `id` may name in a report: the declared names, the records' names, the findings' own and the units."""
+    got = declared_set(declared) | record_names(records) | frozenset(units)
+    for f in findings:
+        got |= finding_names(f)
+    return got
+
+
+def _typed(kind: str, v: Any, names: frozenset[str], allowed: frozenset[str] | None = None) -> Any:
+    """The value through its declared type: a number or flag as it is, a string when `kind` admits it (and, for an
+    `enum`, `model name` or `tool name`, `allowed` holds it); lists and maps of those, clipped; else None."""
+    if v is None or isinstance(v, bool):
         return v
     if isinstance(v, int | float):
         return round(v, 4) if isinstance(v, float) else v
     if isinstance(v, str):
-        return v if SAFE.match(v) else None
+        return report_fields.admit(kind, v, names, allowed)
     if isinstance(v, list | tuple):
-        got = [x for x in (_safe(x) for x in list(v)[:10]) if x is not None and not isinstance(x, list | dict)]
+        got = [x for x in (_typed(kind, x, names, allowed) for x in list(v)[:10])
+               if x is not None and not isinstance(x, list | dict)]
         return got or None
     if isinstance(v, Mapping):
         kept: dict[str, Any] = {}
         for k, x in list(v.items())[:12]:
-            y = _safe(x)
-            if SAFE.match(str(k)) and y is not None and not isinstance(y, list | dict):
+            y = _typed(kind, x, names, allowed)
+            if report_fields.admit("enum", str(k)) is not None and y is not None and not isinstance(y, list | dict):
                 kept[str(k)] = y
         return kept or None
     return None
@@ -66,29 +188,31 @@ MAX_IDS = 20  # the most failed ids or graded criteria one line shows (LFF-B9, L
 STATUS_WORDS = frozenset({"MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"})  # the allow-list of a criterion's status
 
 
-def _ids(v: Any) -> list[str]:
-    """The ids of a list that pass the id shape, at most `MAX_IDS`."""
+def _ids(v: Any, names: frozenset[str]) -> list[str]:
+    """The ids of a list that the `id` type admits, at most `MAX_IDS`."""
     if not isinstance(v, list | tuple):
         return []
-    return [x for x in v if isinstance(x, str) and SAFE.match(x)][:MAX_IDS]
+    return [x for x in v if isinstance(x, str) and report_fields.admit("id", x, names) is not None][:MAX_IDS]
 
 
-def _graded(v: Any) -> list[tuple[str, str]]:
-    """The (criterion id, status) pairs of a `statuses` value (a list of `{n, id, status}` or a map) that pass."""
+def _graded(v: Any, names: frozenset[str] | None) -> list[tuple[str, str]]:
+    """The (criterion id, status) pairs of a `statuses` value (a list of `{n, id, status}` or a map) that pass; with
+    `names` None every string id passes (the call that collects the names)."""
     pairs: list[tuple[Any, Any]] = []
     if isinstance(v, Mapping):
         pairs = list(v.items())
     elif isinstance(v, list | tuple):
         pairs = [(x.get("id"), x.get("status")) for x in v if isinstance(x, Mapping)]
-    return [(i, s) for i, s in pairs if isinstance(i, str) and SAFE.match(i) and s in STATUS_WORDS]
+    return [(i, s) for i, s in pairs if isinstance(i, str) and s in STATUS_WORDS
+            and (names is None or report_fields.admit("id", i, names) is not None)]
 
 
-def _statuses(r: Mapping[str, Any]) -> str:
+def _statuses(r: Mapping[str, Any], names: frozenset[str]) -> str:
     """LFF-B10: `statuses=c1:UNMET,c2:MET`, the blockers first, at most `MAX_IDS`, and the number left out."""
-    pairs = _graded(r.get("statuses"))
+    pairs = _graded(r.get("statuses"), names)
     if not pairs:
         return "statuses=not recorded"
-    blockers = set(_ids(list(r.get("blockers") or ())))
+    blockers = set(_ids(list(r.get("blockers") or ()), names))
     pairs = [p for p in pairs if p[0] in blockers] + [p for p in pairs if p[0] not in blockers]
     text = "statuses=" + ",".join(f"{i}:{s}" for i, s in pairs[:MAX_IDS])
     return text + (f" statuses_left_out={len(pairs) - MAX_IDS}" if len(pairs) > MAX_IDS else "")
@@ -196,36 +320,54 @@ def _made_from(finding: Mapping[str, Any], seg: Sequence[Mapping[str, Any]]) -> 
 
 def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
               segment_started: str | None = None, facts: Mapping[str, str] | None = None,
-              findings: Sequence[Mapping[str, Any]] = ()) -> tuple[list[str], int]:
+              findings: Sequence[Mapping[str, Any]] = (), declared: Any = None) -> tuple[list[str], int]:
     """ISS-B10, LFF-B11: the segment's records of the finding's units and its start and exit, one line each, at
     most `LOG_LINES`; returns the lines and how many matching records were left out. Past the limit the records the
-    findings' causes were made from stay first (the latest when they alone exceed it), the latest others fill the
-    rest, and with no such record the last `LOG_LINES` stay. `facts` is accepted for the same call shape as
+    findings' causes were made from stay first (the latest when they alone exceed it, with the latest blocking
+    judgement's line always among them), the latest others fill the rest, and with no such record the last
+    `LOG_LINES` stay; the cut is earliest first. `facts` is accepted for the same call shape as
     `run_facts`; the log lines never show it."""
     want = set(units)
     seg = segment(records, segment_started)
+    names = names_of(records, declared, findings=findings, units=units)
+    models = reported_models(seg, declared)
     made: set[int] = set()
     for f in findings:
         made |= _made_from(f, seg)
     rows: list[tuple[bool, str]] = []
+    blocking: int | None = None
+    in_visit: dict[str, Any] = {}  # the visit of each unit's latest `unit_entered`
     for n, r in enumerate(seg):
         kind = str(r.get("kind") or "")
         if kind not in RUN_KINDS and _unit_of(r) not in want:
             continue
-        if not SAFE.match(kind):
+        if report_fields.admit("enum", kind, allowed=report_sets.closed("kind")) is None:
             continue
-        parts = [str(r.get("ts") or "")[:19], kind]
+        if kind == "unit_entered" and "visit" in r:
+            in_visit[_unit_of(r)] = r["visit"]
+        elif kind == "judgement" and "visit" not in r and _unit_of(r) in in_visit:
+            # the engine writes no `visit` on a judgement: it is the visit its unit was in (LFF-B10)
+            r = {**r, "visit": in_visit[_unit_of(r)]}
+        parts = [report_fields.admit("time", str(r.get("ts") or "")[:19]) or "", kind]
         if r.get("unit") and kind not in RUN_KINDS:
-            parts.append(f"unit={_unit_of(r)}" if SAFE.match(_unit_of(r).replace("/", "-")) else "")
+            parts.append(f"unit={_unit_of(r)}" if report_fields.admit("id", _unit_of(r), names) else "")
         for k in LOG_KEYS:
-            if k not in r:
+            if k not in r or (k == "model" and kind != "session_opened"):  # LRF-B5: a model an executor reported
                 continue
-            if k == "failed":
-                v: Any = _ids(r[k])
-            elif k in ("error", "item"):
-                v = r[k] if isinstance(r[k], str) and SAFE.match(r[k]) else None
+            if k == "alias" and kind == "run_started":  # LRF-B21: the thread alias is a user's name, written nowhere
+                continue
+            if k == "session_key" and r.get("item"):  # LRF-B21: the session name of a map unit holds its item
+                continue
+            if k == "reason" and kind not in REASON_KINDS:  # the engine writes `reason` on these records only
+                continue
+            if k in ("failed", "blockers") and isinstance(r[k], list | tuple):
+                v: Any = _ids(r[k], names)
+            elif k in ("entered_from", "counter"):
+                v = _based(k, r[k], names)
             else:
-                v = _safe(r[k])
+                v = _typed(LOG_TYPES[k], r[k], names,
+                           _allowed(k, names, declared, models)
+                           if LOG_TYPES[k] in ("enum", "model name", "tool name") else None)
             if v is None or v == [] or v == {}:
                 continue
             if isinstance(v, list):
@@ -234,18 +376,26 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
                 v = ",".join(f"{a}:{b}" for a, b in v.items())
             parts.append(f"{k}={v}")
         if kind == "judgement" or "statuses" in r:
-            parts.append(_statuses(r))
+            parts.append(_statuses(r, names))
         if kind == "agent_run":
-            cost = _safe((r.get("usage") or {}).get("reported_cost_usd")) if isinstance(r.get("usage"), Mapping) else None
+            cost = _typed("number", (r.get("usage") or {}).get("reported_cost_usd"), names) \
+                if isinstance(r.get("usage"), Mapping) else None
             if isinstance(cost, int | float):
                 parts.append(f"cost_usd={cost}")
             if isinstance(r.get("changed_paths"), list):
                 parts.append(f"changed_paths={len(r['changed_paths'])}")
+        if kind == "judgement" and any(
+                str(f.get("cause") or "").startswith("judge_blocked:")
+                and str(f["cause"]).partition(":")[2] in [str(x) for x in r.get("blockers") or ()]
+                and _unit_of(f) == _unit_of(r) for f in findings):
+            blocking = len(rows)
         rows.append((n in made, " ".join(p for p in parts if p)))
     left = max(0, len(rows) - LOG_LINES)
     if not left:
         return [t for _, t in rows], 0
     first = [i for i, (m, _) in enumerate(rows) if m][-LOG_LINES:]
+    if blocking is not None and blocking not in first:  # the blocking judgement's line stays (LFF-B13)
+        first = [*first[-(LOG_LINES - 1):], blocking]
     keep = set(first)
     for i in range(len(rows) - 1, -1, -1):  # the latest others fill what the cause's records leave
         if len(keep) >= LOG_LINES:
@@ -256,56 +406,73 @@ def log_lines(records: Sequence[Mapping[str, Any]], units: Sequence[str], *,
 
 def environment(records: Sequence[Mapping[str, Any]], units: Sequence[str], mode: str | None = None,
                 judge_executor: str | None = None, *, segment_started: str | None = None,
-                facts: Mapping[str, str] | None = None) -> dict[str, Any]:
+                facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
     """ISS-B8: the versions and machine behind a finding, as names and numbers. `facts` is accepted for the same
     call shape as `run_facts`; the environment never shows it."""
     seg = segment(records, segment_started)
     started: Mapping[str, Any] = next((r for r in seg if r.get("kind") == "run_started"), {})
     want = set(units)
+    names = names_of(records, declared, units=units)
     mine = [r for r in seg if _unit_of(r) in want]
-    executors = sorted({str(x) for r in mine if (x := _safe(r.get("executor")))})
-    cli = sorted({str(x) for r in mine if r.get("kind") == "agent_run" and (x := _safe(r.get("cli_version")))})
-    models = sorted({str(x) for r in mine if r.get("kind") == "session_opened" and (x := _safe(r.get("model")))})
-    aliases = sorted({str(x) for r in mine if r.get("kind") == "attempt_start" and (x := _safe(r.get("alias")))})
-    efforts = sorted({str(x) for r in mine if (x := _safe(r.get("effort")))})
+
+    def typed(kind: str, v: Any, allowed: frozenset[str] | None = None) -> str | None:
+        return report_fields.admit(kind, v, names, allowed)
+
+    executors = sorted({x for r in mine if (x := typed("enum", r.get("executor"), report_sets.closed("executor")))})
+    cli = sorted({x for r in mine if r.get("kind") == "agent_run" and (x := typed("version", r.get("cli_version")))})
+    reported = reported_models(seg, declared)
+    models = sorted({x for r in mine if r.get("kind") == "session_opened"
+                     and (x := typed("model name", r.get("model"), reported))})
+    aliases = sorted({x for r in mine if r.get("kind") == "attempt_start" and (x := typed("id", r.get("alias")))
+                      and x in declared_aliases(declared)})
+    efforts = sorted({x for r in mine if (x := typed("enum", r.get("effort"), report_sets.closed("effort")))})
+    system = typed("enum", platform.system(), report_sets.machine_words())
+    release = typed("version", platform.release())
     out: dict[str, Any] = {
-        "engine_version": _safe(started.get("engine_version")) or ENGINE_VERSION,
+        "engine_version": typed("version", started.get("engine_version")) or ENGINE_VERSION,
         "loop_engine_version": ENGINE_VERSION,
-        "workflow_version": _safe(started.get("workflow_version")),
+        "workflow_version": typed("version", started.get("workflow_version")),
         "executors": executors, "executor_cli": cli, "models": models, "aliases": aliases, "efforts": efforts,
-        "judge_executor": _safe(judge_executor), "improvement_mode": _safe(mode),
-        "python": platform.python_version(), "os": f"{platform.system()} {platform.release()}".strip(),
-        "arch": platform.machine(),
+        "judge_executor": typed("enum", judge_executor, report_sets.closed("judge_executor")),
+        "improvement_mode": typed("enum", mode, report_sets.closed("improvement_mode")),
+        "python": typed("version", platform.python_version()), "os": system, "os_release": release,
+        "arch": typed("enum", platform.machine(), report_sets.machine_words()),
     }
     return {k: v for k, v in out.items() if v not in (None, "", [])}
 
 
 def run_facts(records: Sequence[Mapping[str, Any]], finding: Mapping[str, Any],
               units: Sequence[str], *, segment_started: str | None = None,
-              facts: Mapping[str, str] | None = None) -> dict[str, Any]:
+              facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
     """ISS-B8: the run's id, how its segment ended, and the units' attempts and cost; with `facts` (SIL-B37) the
     line that says what answered the segment's pause."""
     seg = segment(records, segment_started)
     started: Mapping[str, Any] = next((r for r in seg if r.get("kind") == "run_started"), {})
     ended: Mapping[str, Any] = next((r for r in reversed(seg) if r.get("kind") == "run_exit"), {})
     want = set(units)
+    names = names_of(records, declared, findings=[finding], units=units)
+
+    def typed(kind: str, v: Any, allowed: frozenset[str] | None = None) -> Any:
+        return _typed(kind, v, names, allowed)
+
     attempts = {u: max([int(r.get("attempt") or 1) for r in seg if r.get("kind") == "attempt_start"
-                        and _unit_of(r) == u] or [0]) for u in units if "@" not in u}
+                        and _unit_of(r) == u] or [0]) for u in units if report_fields.admit("id", u, names)}
     cost = sum(float((r.get("usage") or {}).get("reported_cost_usd") or 0.0) for r in seg
                if r.get("kind") == "agent_run" and _unit_of(r) in want and isinstance(r.get("usage"), Mapping))
     reason = pause_facts.pause_reason(seg, [finding]) if ended.get("exit_code") == 3 else ended.get("reason")
     out: dict[str, Any] = {
-        "thread": _safe(str(finding.get("thread") or "").replace("/", ":")) and str(finding.get("thread")),
-        "started": _safe(str(started.get("ts") or "")[:19]),
-        "exit_code": _safe(ended.get("exit_code", finding.get("segment_exit"))),
-        "exit_reason": _safe(reason),
-        "run_cost_usd": _safe(ended.get("cost_so_far") if ended.get("cost_so_far") is not None else ended.get("cost")),
+        "thread": typed("id", finding.get("thread") or ""),
+        "started": typed("time", str(started.get("ts") or "")[:19]),
+        "exit_code": typed("number", ended.get("exit_code", finding.get("segment_exit"))),
+        "exit_reason": typed("enum", reason, report_sets.closed("exit_reason")),
+        "run_cost_usd": typed("number", ended.get("cost_so_far") if ended.get("cost_so_far") is not None
+                              else ended.get("cost")),
         "unit_cost_usd": round(cost, 4) if cost else None,
         "attempts": {u: n for u, n in attempts.items() if n} or None,
-        "request_digest": _safe(finding.get("request_digest")),
-        "rerun_of": _safe(str(finding.get("rerun_of") or "").replace("/", ":")) and finding.get("rerun_of"),
-        "machine": _safe(finding.get("machine")),
-        "facts": _facts_line(facts) if facts else None,
+        "request_digest": typed("digest", finding.get("request_digest")),
+        "rerun_of": typed("id", finding.get("rerun_of") or ""),
+        "machine": typed("id", finding.get("machine")),
+        "facts": _facts_line(facts, names) if facts else None,
     }
     return {k: v for k, v in out.items() if v not in (None, "", {}, [])}
 
@@ -316,32 +483,153 @@ FACT_KEYS = (("pause", "reason"), ("unit", "unit"), ("item", "item"), ("decision
              ("next_gate", "next_gate"))
 
 
-def _fact_value(raw: Any) -> str | None:
-    """A fact as one id-like word, or a list of such words joined by `,` (the classes of a decision's touches, SIL-B43);
-    None when any word of it is not an id or enum."""
-    words = [_safe(w.replace(" ", "_")) for w in str(raw or "").split(",")]
-    return ",".join(words) if words and all(isinstance(w, str) and w for w in words) else None
+def _fact_value(raw: Any, key: str | None = None, names: frozenset[str] = frozenset()) -> str | None:
+    """A fact as one `enum` word (the engine's own words, spaces made `_`), or a list of such words joined by `,` (the
+    classes of a decision's touches, SIL-B43); None when any word of it is not a word of the closed list of its fact
+    (`key`; the paused unit and item have none yet)."""
+    allowed = report_sets.closed("pause" if key == "reason" else key) if key else None
+    words = []
+    for w in str(raw or "").split(","):
+        w = w.replace(" ", "_")
+        base, sep, detail = w.partition(":")
+        if key == "decision" and sep:  # `<decision word>:<unit>`: the unit is a name the run declares or records
+            ok = report_fields.admit("enum", base, allowed=allowed) is not None and \
+                report_fields.admit("id", detail, names) is not None
+            words.append(w if ok else None)
+        else:
+            words.append(report_fields.admit("enum", w, allowed=None if allowed is None else {*allowed, "not_recorded",
+                                                                                              "not_given"}))
+    return ",".join(str(w) for w in words) if words and all(isinstance(w, str) and w for w in words) else None
 
 
-def _facts_line(facts: Mapping[str, str]) -> str | None:
+def _facts_line(facts: Mapping[str, str], names: frozenset[str] = frozenset()) -> str | None:
     """The facts of the segment's pause (SIL-B37) as `key=id` words; a value that is not an id or enum is left out."""
     parts = []
     for name, key in FACT_KEYS:
-        v = _fact_value(facts.get(key))
+        if key == "item":  # LRF-B3: the item of a pause is a name only a run's records hold
+            continue
+        v = _fact_value(facts.get(key), key if key != "unit" else None, names)
         if v:
             parts.append(f"{name}={v}")
     return " ".join(parts) or None
 
 
+NOT_RECORDED = "not recorded"  # LRF-B17: the words for a part the report's records cannot answer
+VERDICTS_SHOWN = 20  # LRF-B11: the most gate verdicts of one unit an answer shows
+
+
+def _quoted(items: Sequence[Any]) -> str:
+    return ", ".join(f"`{x}`" for x in items)
+
+
+def _latest(seg: Sequence[Mapping[str, Any]], unit: str, key: str, kind: str, names: frozenset[str]) -> str:
+    """LRF-B12: the latest value of `key` that the unit's records in the segment hold and `kind` admits."""
+    for r in reversed(seg):
+        if _unit_of(r) == unit and key in r:
+            got = report_fields.admit(kind, r[key], names)
+            if got is not None:
+                return str(got)
+    return NOT_RECORDED
+
+
+def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], units: Sequence[str], *,
+            segment_started: str | None = None, facts: Mapping[str, str] | None = None,
+            declared: Any = None) -> dict[str, str]:
+    """LRF-B10 to LRF-B17: the six answers (`what_happened`, `where`, `requirement`, `conditions`, `cost`, `answered`),
+    each written from typed facts of the report's records or as `not recorded`. They read the same `environment` and
+    `run_facts` that `## Environment` and `## Run` show, so the lines and the sections cannot differ."""
+    from tempergraph.improve import causes, filing
+
+    first = findings[0]
+    seg = segment(records, segment_started)
+    names = names_of(records, declared, findings=findings, units=units)
+    env = environment(records, units, segment_started=segment_started, declared=declared)
+    run = run_facts(records, first, units, segment_started=segment_started, facts=None, declared=declared)
+    units = [u for u in units if report_fields.admit("id", u, names) is not None]  # LRF-B17: a unit the `id` type refuses is not shown
+    started: Mapping[str, Any] = next((r for r in seg if r.get("kind") == "run_started"), {})
+    nr = NOT_RECORDED
+
+    code = str(first.get("cause") or "")
+    klass = report_fields.admit("enum", first.get("class"), allowed=report_sets.closed("class")) \
+        or causes.cause_of(code).klass
+    per_unit: list[tuple[str, list[str]]] = []
+    for u in units:
+        words = [str(v) for r in seg if r.get("kind") == "gate" and _unit_of(r) == u
+                 and (v := report_fields.admit("enum", r.get("verdict"), allowed=report_sets.closed("verdict")))
+                 is not None]
+        if words:
+            per_unit.append((u, words[-VERDICTS_SHOWN:]))
+    if not per_unit:
+        verdicts = nr
+    elif len(units) == 1:
+        verdicts = ", ".join(per_unit[0][1])
+    else:
+        verdicts = "; ".join(f"`{u}` " + ", ".join(w) for u, w in per_unit)
+    happened = f"cause `{filing._cause_shown(code, names)}` (class `{klass}`); verdicts {verdicts}"
+
+    def place(u: str) -> str:
+        # LRF-B3: an item is a name only a run's records hold, so the item part never shows one
+        return (f"`{u}` item {nr}, attempt {_latest(seg, u, 'attempt', 'number', names)}, "
+                f"visit {_latest(seg, u, 'visit', 'number', names)}")
+
+    where = "; ".join(place(u) for u in units) or nr
+
+    base, _, detail = code.partition(":")
+    ids: list[str] = []
+    for f in findings:
+        ids += _ids(f.get("failed"), names)
+    if base == "judge_blocked" and report_fields.admit("id", detail, names) is not None:
+        ids.append(detail)
+    requirement = _quoted(list(dict.fromkeys(ids))) or nr
+
+    def one(v: Any) -> str:
+        return f"`{v}`" if v not in (None, "", [], {}) else nr
+
+    own = report_fields.admit("version", first.get("workflow_version"))
+    executor_cli = [*(env.get("executor_cli") or [])]
+    if (extra := report_fields.admit("version", first.get("executor_version"))) is not None:
+        executor_cli = sorted({*executor_cli, str(extra)})
+    conditions = "; ".join([
+        f"engine {one(report_fields.admit('version', started.get('engine_version')))}",
+        f"workflow {one(own or env.get('workflow_version'))}",
+        f"executor {_quoted(env['executors']) if env.get('executors') else nr}",
+        f"CLI {_quoted(executor_cli) if executor_cli else nr}",
+        f"model {_quoted(env['models']) if env.get('models') else nr}"])
+
+    cost = f"run {one(run.get('run_cost_usd'))} USD; units {one(run.get('unit_cost_usd'))} USD".replace(
+        f"{nr} USD", nr)
+
+    got = facts or {}
+    decision = _fact_value(got.get("decision"), "decision", names) \
+        if got.get("decision") not in (None, "", nr) else None
+    if decision is None:
+        answered = f"decision {nr}; reason {nr}; feedback {nr}"
+    else:
+        reason = _fact_value(got.get("operator_reason"), "operator_reason") \
+            if got.get("operator_reason") not in (None, "", nr) else None
+        feedback = got.get("feedback")
+        answered = (f"decision `{decision}`; reason " + (f"`{reason}`" if reason and reason != "not_given" else "not given")
+                    + "; feedback " + ("given" if feedback == "given" else "not given" if feedback == "not given" else nr))
+    return {"what_happened": happened, "where": where, "requirement": requirement, "conditions": conditions,
+            "cost": cost, "answered": answered}
+
+
 def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], *, mode: str | None = None,
           judge_executor: str | None = None, segment_started: str | None = None,
-          facts: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """The context of one issue or comment: the findings' units, their environment, run facts and log lines."""
+          facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
+    """The context of one issue or comment: the findings' units, their environment, run facts and log lines. `declared`
+    is the ticket's declared names (workflow, units, criteria, checks, model aliases), or none (LRF-B3)."""
     first = findings[0]
     units = [u for u in dict.fromkeys(
         (f"{f['child']}/{f.get('unit') or '-'}" if f.get("child") else str(f.get("unit") or "")) for f in findings) if u]
-    lines, left = log_lines(records, units, segment_started=segment_started, facts=facts, findings=findings)
+    lines, left = log_lines(records, units, segment_started=segment_started, facts=facts, findings=findings,
+                            declared=declared)
     return {"environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
-                                       facts=facts),
-            "run": run_facts(records, first, units, segment_started=segment_started, facts=facts),
-            "log": lines, "log_left_out": left}
+                                       facts=facts, declared=declared),
+            "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
+            "log": lines, "log_left_out": left,
+            "closed": {"models": reported_models(segment(records, segment_started), declared),
+                       "tools": report_sets.tool_catalog() | declared_tools(declared),
+                       "aliases": declared_aliases(declared)},  # the lists the writers hand the gate (LRF-B5, LRF-B22)
+            "answers": answers(records, findings, units, segment_started=segment_started, facts=facts,
+                               declared=declared)}

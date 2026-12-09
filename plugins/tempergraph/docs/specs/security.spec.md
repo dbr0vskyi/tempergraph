@@ -13,6 +13,8 @@ How the engine keeps operator input, model output and secrets away from process 
 - `executor-interface.spec.md`: executor interface
 - `finalizer-contract.spec.md`: how its commands run (FIN-B7)
 - `lifecycle-hooks.spec.md`: lifecycle hooks
+- `loop-report-fields.spec.md`: the declared fields of a loop report (LRF-B1)
+- `loop-report-gate.spec.md`: the check of the values of a built loop report (LRG-B2)
 - `run-events.spec.md`: journal cap (EVT-B7); activity journal (EVT-B17); resource lines (EVT-B18); live progress file (EVT-B19)
 - `schedule-ticks-and-unattended-fires.spec.md`: triggers (TCK-B14); adapters and trigger status (TCK-B15); the tick (TCK-B16)
 - `self-improvement.spec.md`: the loop child (SIL-B17); filing by attribution or by count (SIL-B18)
@@ -57,9 +59,10 @@ WHEN text is persisted or published THE engine SHALL pass it through a pattern s
 
 ### SEC-B9 The publish boundary is a file boundary
 
-WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL keep them in a local evidence file that no filing or publishing code imports or opens, and put in findings, ledger rows, issue bodies and pull-request text only names, counts, hashes and words from fixed lists.
+WHEN a run holds a request, a person's feedback or step outputs THE engine SHALL keep them in a local evidence file that no filing or publishing code imports or opens, and put in findings, ledger rows, issue bodies and pull-request text only names, counts, hashes and words from fixed lists, and in a loop report only fields of a declared type (LRF-B1) whose values the loop checks on the built report before it leaves ([LRG-B2](loop-report-gate.spec.md)).
 
 - GIVEN a filed issue WHEN its body is read THEN it holds no request text
+- GIVEN a built loop report that holds a value shaped like a credential WHEN the loop would send it THEN nothing is sent
 
 ### SEC-B10 Session logs are evidence-class
 
@@ -117,6 +120,7 @@ WHEN a check resolves a relative path or a git ref THE engine SHALL resolve the 
 - SEC-AC8 (SEC-B11): A model reading session content has no tools and reads only the fenced, datamarked view
 - SEC-AC9 (SEC-B3, SEC-B4): Committed project configuration grants a judge no tool, and a path outside the workspace or a malformed ref is refused
 - SEC-AC10 (SEC-B6, SEC-B5): A string planted in the request, the feedback and a `--set` value of a fixture `run --detach` and `resume --detach` ([DTR-B1](detached-runs.spec.md)) is on no command line and in no environment variable of the run's process
+- SEC-AC11 (SEC-B9): A fixture loop report whose built text holds a credential-shaped value is neither sent, kept waiting nor drafted ([LRG-B2](loop-report-gate.spec.md))
 
 ## Open questions
 

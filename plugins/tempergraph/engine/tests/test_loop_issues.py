@@ -18,7 +18,7 @@ from tempergraph.improve import filing, params
 from tempergraph.improve.codehost import CodeHostError, GhCodeHost, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 
-from .test_filing import CANARY, finding, friction
+from .test_filing import CANARY, declared_names, finding, friction
 
 FP = "ab12cd34ef56ab78"
 REPO = "team/notes"
@@ -203,7 +203,7 @@ def section(text: str, name: str) -> str:
 
 def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> None:  # ISS-AC2; AC 1, AC 3
     host = MemoryCodeHost()
-    f = finding(request=CANARY, note=CANARY, executor_version="2.1.0")
+    f = finding(request=CANARY, note=CANARY, executor_version="2.1.0", workflow_version="1.2.0")  # LRF-B2: a version form
     filed(host, tmp_path, Candidate(finding=f, confidence=0.9, attributed=True))
     text = host.issues[0]["body"]
     lines = text.splitlines()
@@ -217,7 +217,7 @@ def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> Non
     assert FP in section(text, "## Fingerprint") and "<!--" not in section(text, "## Fingerprint")
     assert "Three or more retries" in section(text, "## Suggested remedy")
     assert "retry_burst" in section(text, "## Summary") and "draft" in section(text, "## Summary")
-    assert "v1" in section(text, "## Environment") and "2.1.0" in section(text, "## Environment")
+    assert "1.2.0" in section(text, "## Environment") and "2.1.0" in section(text, "## Environment")
     assert "count 3" in section(text, "## Evidence")
     assert CANARY not in text
     filed(host, tmp_path)  # the hidden line is still the exact match of SIL-B2: a second occurrence comments
@@ -273,6 +273,29 @@ def test_a_count_filed_issue_shows_the_pattern_figures(tmp_path: Path) -> None: 
     evidence = section(host.issues[0]["body"], "## Evidence")
     assert "count" in evidence and "fingerprint" in evidence
     assert not any(w in evidence for w in ("runs", "requests", "machines"))
+
+
+def test_a_declared_label_is_package_text_and_the_engines_own_are_engine_text(tmp_path: Path) -> None:  # LRF-AC2
+    host = MemoryCodeHost()
+    f = finding()
+    filed(host, tmp_path, Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f),
+                                    issue_labels=["triage", "bot@x", "two words", "bot"]))
+    labels = host.issues[0]["labels"]
+    assert labels[:3] == ["triage", "two words", "bot"] and "bot@x" not in labels  # package text: no `@`
+    assert labels[3:] == ["tempergraph-loop", "machine-filed", "side:workflow"]  # the engine's own labels
+
+
+def test_a_fixture_report_keeps_the_values_of_the_fields_that_exist_today(tmp_path: Path) -> None:  # LRF-AC2
+    host = MemoryCodeHost()
+    f = finding(request_digest="0a1b2c3d")
+    cand = Candidate(finding=f, confidence=0.9, attributed=True, request_digest="0a1b2c3d", declared=declared_names(f))
+    filed(host, tmp_path, cand)
+    filed(host, tmp_path, cand)  # de-duplication: one issue and one comment
+    assert len(host.issues) == 1 and len(host.comments) == 1
+    lines = host.issues[0]["body"].splitlines()
+    assert lines[1] == f"<!-- {filing.marker(FP)} -->" and lines[2] == f"<!-- tempergraph:cause={filing.cause_key(f)} -->"
+    run = section(host.issues[0]["body"], "## Run")
+    assert "Machine id: `m1`" in run and "Request digest: `0a1b2c3d`" in run
 
 
 # -- phase 3: the loop reads close reasons back ---------------------------------------------------------------
