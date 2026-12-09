@@ -144,6 +144,23 @@ def test_jdg_ac17_the_gap_flag_decides_no_verdict_and_unverifiable_escalates() -
     assert o.verdict is Verdict.ESCALATE and o.reason == "unresolved_gap" and o.gap is True
 
 
+def test_jdg_ac17_a_partial_blocker_with_a_fix_and_an_unmarked_unread_is_retried() -> None:  # AC 5
+    o = outcome([row(1, "PARTIAL", fix="write it", unread=False), row(2, "MET")])
+    assert o.verdict is Verdict.RETRY and o.reason == "blockers"
+
+
+def test_jdg_ac17_a_partial_unread_blocker_beside_an_unmarked_unmet_one_retries() -> None:  # AC 4
+    gate = GateSpec(criteria=(Criterion(text="a", id="c-a"), Criterion(text="b", id="c-b")))
+    o = outcome([row(1, "PARTIAL", unread=True), row(2, "UNMET")], gate=gate)
+    assert o.verdict is Verdict.RETRY
+
+
+def test_jdg_ac17_a_partial_unread_blocker_alone_escalates_with_no_place() -> None:  # AC 4
+    o = outcome([row(1, "PARTIAL", unread=True, fix="open notes.md"), row(2, "MET")])
+    assert o.verdict is Verdict.ESCALATE and o.reason == "no_place"
+    assert [b["criterion"] for b in o.blockers] == ["c-file"]
+
+
 def test_jdg_ac19_the_answer_format_says_what_the_gap_flag_is_for() -> None:  # JDG-AC19, AC 3
     from tempergraph.run.judging import reask_prompt, reread_prompt
 

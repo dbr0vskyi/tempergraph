@@ -73,8 +73,10 @@ def test_jdg_ac11_a_marked_blocker_with_an_unmarked_gap_starts_no_reread(repo: P
     first = block([("MET", False, ""), ("PARTIAL", True, "open notes.md")], gap=True, gap_unread=False)
     out, ex = drive(repo, [first], steps=1)
     assert "judge_reread" not in request_kinds(ex)
-    assert out.exit_code is not ExitCode.PAUSED  # JDG-AC13: the flag decides no verdict; the PARTIAL blocker is retried
-    assert request_kinds(ex)[:3] == ["step", "judge", "retry"]
+    assert out.exit_code is ExitCode.PAUSED  # JBP-B5: the marked blocker names no place; no retry
+    assert request_kinds(ex) == ["step", "judge"]
+    (rec,) = [r for r in records(repo) if r["kind"] == "judgement"]
+    assert rec["blockers"] == ["c-two"]
 
 
 def test_jdg_ac12_the_reread_prompt_and_request(repo: Path) -> None:
@@ -122,11 +124,35 @@ def test_jdg_ac13_a_reread_that_marks_its_gap_again_gets_no_third_session(repo: 
     assert out.exit_code is not ExitCode.PAUSED  # all criteria MET: the verdict comes from the grades alone
 
 
-def test_jdg_ac13_a_reread_that_marks_a_partial_blocker_again_retries(repo: Path) -> None:
+def test_jdg_ac13_a_reread_that_marks_a_partial_blocker_again_pauses_with_no_place(repo: Path) -> None:
     first = block([("MET", False, ""), ("PARTIAL", True, "open notes.md")])
-    _, ex = drive(repo, [first, first, CLEAN], steps=2)
-    assert request_kinds(ex)[:4] == ["step", "judge", "judge_reread", "retry"]
-    assert request_kinds(ex).count("judge_reread") == 1
+    out, ex = drive(repo, [first, first, CLEAN], steps=2)
+    assert out.exit_code is ExitCode.PAUSED
+    assert request_kinds(ex) == ["step", "judge", "judge_reread"]
+    assert any("no_place" in json.dumps(r) for r in records(repo) if r["kind"] in ("pause", "escalate"))
+
+
+UNVERIFIABLE_FLAGGED = block([("MET", False, ""), ("UNVERIFIABLE", True, "open notes.md")], gap=True, gap_unread=True)
+
+
+@pytest.mark.parametrize("answers", [
+    [UNVERIFIABLE_FLAGGED, UNVERIFIABLE_FLAGGED],
+    ["no block", "still none"],
+    [judge(CLEAN, tools=("Read", "Write"))],
+])
+def test_x_q2_ac5_the_other_verdicts_stay_paused(repo: Path, answers: list[Any]) -> None:  # AC 5
+    out, ex = drive(repo, answers, steps=1)
+    assert out.exit_code is ExitCode.PAUSED and "retry" not in request_kinds(ex)
+
+
+def test_x_q2_ac5_the_gap_flag_alone_decides_nothing(repo: Path) -> None:  # AC 5
+    out, _ = drive(repo, [block([("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=False)], steps=2)
+    assert out.exit_code is not ExitCode.PAUSED
+
+
+def test_x_q2_ac5_a_partial_blocker_with_a_fix_is_retried(repo: Path) -> None:  # AC 5
+    _, ex = drive(repo, [block([("MET", False, ""), ("PARTIAL", False, "write it")])], steps=2)
+    assert request_kinds(ex)[:3] == ["step", "judge", "retry"]
 
 
 PARTIAL_FIRST = block([("MET", False, ""), ("PARTIAL", True, "open notes.md lines 1-9")])

@@ -820,6 +820,7 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner_unknown: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)

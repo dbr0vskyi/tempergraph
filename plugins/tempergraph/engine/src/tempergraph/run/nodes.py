@@ -2294,7 +2294,8 @@ class EngineNodes:
                     # a `defect_in` that is no id names no output: a judge's sentence never reaches the record
                     **({"defect_in": b["defect_in"]} if ID_SHAPE.match(str(b.get("defect_in") or "")) else {}),
                     **({"no_change": True} if b.get("no_change") else {}),
-                    **({"unread": True} if b.get("unread") else {})}) for b in outcome.blockers) if m},
+                    **({"unread": True} if b.get("unread") else {}),
+                    **({"owner_unknown": True} if b.get("owner_unknown") else {})}) for b in outcome.blockers) if m},
             confidence=outcome.confidence,
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),

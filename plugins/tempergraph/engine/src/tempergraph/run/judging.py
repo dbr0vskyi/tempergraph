@@ -40,7 +40,7 @@ End your answer with one fenced JSON block:
 ```json
 {"criteria": [{"n": 1, "id": "<id or null>", "status": "MET|PARTIAL|UNMET|N/A|UNVERIFIABLE",
   "evidence": "<what you saw, with file and line>", "place": "<where>", "fix": "<one line>",
-  "defect_in": null, "no_change": false, "unread": false}],
+  "defect_in": null, "owner_unknown": false, "no_change": false, "unread": false}],
  "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>", "remarks": []}
 ```
 `remarks` takes one line for each observation that no criterion asks about.
@@ -50,7 +50,9 @@ indirect evidence; 0.25 you could check little.
 Grade UNVERIFIABLE a criterion whose grade rests on something your tools cannot reach.
 Set `gap` true when anything you needed was out of reach, and say in `summary` what was out of reach.
 `gap` decides no verdict: the grades alone do, and `gap` is kept for the person who reads the run.
-Use `defect_in` with an earlier artifact key when the defect is in that earlier output. Use `no_change` when the
+Give the `place` of the defect for each criterion you grade PARTIAL or UNMET. Use `defect_in` with an earlier
+artifact key when the defect is in that earlier output; set `owner_unknown` true when you cannot tell whether the
+defect is in this step's output or in an earlier one. Use `no_change` when the
 step's own output cannot fix it (a missing source, a person's decision, an outside system).
 Set `unread` true on a PARTIAL or UNVERIFIABLE grade, and `gap_unread` true beside `gap`, when the grade or the gap
 rests on a place your own tools can open and you did not open it. Give the path and lines to open in that
@@ -244,7 +246,7 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
             n=n, status=status, id=rid or None, evidence=str(row.get("evidence") or ""),  # type: ignore[arg-type]
             place=str(row.get("place") or ""), fix=str(row.get("fix") or ""),
             defect_in=(where.strip() or None) if isinstance(where, str) else None, no_change=bool(row.get("no_change")),
-            unread=bool(row.get("unread"))))
+            unread=bool(row.get("unread")), owner_unknown=row.get("owner_unknown") is True))
     conf = data.get("confidence")
     raw = data.get("remarks")
     remarks = tuple(line for line in (clip(r, REMARK_LIMIT) for r in raw if isinstance(r, str) and r.strip())
@@ -364,8 +366,10 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     out.blockers = [{"criterion": c.id or str(f.n), "place": f.place, "problem": f"{status}: {f.evidence}".strip(),
                      "fix": f.fix, **({"no_change": True} if f.no_change else {}),
                      **({"defect_in": f.defect_in} if f.defect_in else {}),
-                     **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {})}
-                    for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only
+                     **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {}),
+                     **({"owner_unknown": True} if f.owner_unknown and not f.defect_in
+                        and status in ("PARTIAL", "UNMET") else {})}
+                    for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only; JBP-B3
     if escalate:
         out.verdict, out.reason = Verdict.ESCALATE, "unresolved_gap"
         return out
@@ -378,6 +382,9 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
         return out
     if all(f.no_change and c.no_change_policy == "escalate" for c, f, _ in failing):
         out.verdict, out.reason = Verdict.ESCALATE, "no_change"
+        return out
+    if all(b.get("unread") or b.get("owner_unknown") for b in out.blockers):  # JBP-B4, JBP-B5
+        out.verdict, out.reason = Verdict.ESCALATE, "no_place"
         return out
     out.verdict, out.reason = Verdict.RETRY, "blockers"
     return out
