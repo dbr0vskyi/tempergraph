@@ -77,6 +77,7 @@ WHEN a gate's check, the check preview of its step ([CHK-B17](check-contract-and
 - GIVEN a gate whose limit is 2 s by `--set` and a check that runs a command that sleeps for 30 s WHEN the gate's check runs THEN the command and its process tree are ended at 2 s and the gate pauses with reason `command_killed` and `limit_s` 2 ([CHK-B12](check-contract-and-command-runs.spec.md))
 - GIVEN that limit WHEN the step's preview runs the same check THEN it prints the command as not finished with 2 s given ([LTG-B5](commands-left-to-the-gate.spec.md))
 - GIVEN a pause for a command killed at 2 s WHEN `resume` answers `retry` with `--set code.check_timeout_s=60` THEN the command runs alone and its row holds `limit_s` 60
+- GIVEN that limit WHEN the prompt of a step with the preview is rendered THEN its limits section states the 2 s ([PRM-B16](prompt-rendering.spec.md))
 
 ## Acceptance criteria
 

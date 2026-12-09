@@ -46,7 +46,7 @@ from tempergraph.improve.causes import ID_SHAPE
 from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
-from tempergraph.render.prompt import AttemptContext, Blocker, render_step
+from tempergraph.render.prompt import AttemptContext, AttemptLimits, Blocker, render_step
 from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, tool_access
 from tempergraph.run import audit as auditmod
 from tempergraph.run import checks as checkmod
@@ -696,6 +696,14 @@ class EngineNodes:
                                     sub="-preview"), thread=self.ctx.thread, limit=self.ctx.self_check_limit,
                 base_branch=str((state.get("workspace") or {}).get("base_branch") or ""))
             ctx = dataclasses.replace(ctx, self_check=selfcheck.command(ticket))
+        timeout_s = ov.get("timeout_s") or st.timeout_s or DEFAULT_TIMEOUT_S
+        idle_s = ov.get("idle_s") or st.idle_s
+        opts = dataclasses.replace(st.session_options or SessionOptions(),
+                                   **({"effort": ov["effort"]} if "effort" in ov else {}))
+        turn_cap = opts.turn_cap
+        ctx = dataclasses.replace(ctx, limits=AttemptLimits(  # PRM-B16: what this attempt is bound by
+            timeout_s=timeout_s, idle_s=idle_s, turn_cap=None if turn_cap is None else int(turn_cap),
+            cost_cap_usd=opts.cost_cap_usd, command_limit_s=u.gate.check_timeout_s if ticket else None))
         rendered = render_step(unit, shown, ctx, caps)
         prompt = rendered.text
         if slot_spec is not None and slot_spec.prompt_variant:  # CTS-B6: appended under its fixed heading
@@ -704,10 +712,7 @@ class EngineNodes:
         req = SessionRequest(
             kind="retry" if retry else "step", prompt=prompt, workdir=workdir, alias=alias, session_key=key,
             tools=tuple(st.tools), commands=(*commands, *([ctx.self_check] if ctx.self_check else [])),
-            timeout_s=ov.get("timeout_s") or st.timeout_s or DEFAULT_TIMEOUT_S,
-            idle_s=ov.get("idle_s") or st.idle_s,
-            options=dataclasses.replace(st.session_options or SessionOptions(),
-                                        **({"effort": ov["effort"]} if "effort" in ov else {})),
+            timeout_s=timeout_s, idle_s=idle_s, options=opts,
             session_dir=session_dir(self.ctx.state_root, spec.name, self.ctx.task_id, key),
             enforce_tools=self.ctx.enforce_tools, in_engine_worktree=self._in_worktree(state),
             plugin_dir=spec.package_root)
