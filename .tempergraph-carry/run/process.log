@@ -64,3 +64,101 @@ temperspec/j2: temperspec/j2 is waiting for a person
   tempergraph resume temperspec j2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/j2 --detail --unit ask_owner
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/j2",
+  "message": "temperspec/j2 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "expand",
+    "item": null,
+    "reason": "retry_budget",
+    "artifacts": [],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-exp-rows",
+        "text": "Every phase of the plan has at least one task row, a completed mark only on a row that kept its mark through a trip back (KMK-B1 to KMK-B4), and the plan's status is still `planned`",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-exp-tests",
+        "text": "Every code row is preceded by a test row that names an acceptance criterion id, every acceptance criterion of the task has a proof row with its test file and command, with every task row passing the row rules of PRW-B1 to PRW-B5",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-exp-links",
+        "text": "Every task row names a requirement of the plan, every requirement is named by a row, and every document that an item under Docs to update begins with is the file of a docs row, so that a document made false by the work is not left as it was (PDL-B1 to PDL-B3)",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-exp-commands",
+        "text": "Every verification command in the plan resolves against the repository's allowed commands",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-exp-scope",
+        "text": "No task row says it does less than asked (a stub, a placeholder, for now, a later task)",
+        "severity": "warning"
+      },
+      {
+        "n": 6,
+        "id": "ts-exp-ruleread",
+        "text": "Each rule file the expand prompt names (plan.rule.md) that the repository holds under .claude/rules/temperspec/ is opened with the read tool in the session",
+        "severity": "blocker"
+      },
+      {
+        "n": 7,
+        "id": "ts-exp-opened",
+        "text": "A task row that names a file that exists in the repository, unless its completed mark is kept (KMK-B1), has that file opened with the read tool in a session of the expand step's visit (SRC-B5, SRC-B12)",
+        "severity": "blocker"
+      },
+      {
+        "n": 8,
+        "id": "ts-exp-commit",
+        "text": "Every file the expand step changed is committed",
+        "severity": "blocker"
+      },
+      {
+        "n": 9,
+        "id": "ts-exp-design",
+        "text": "Every task row implements a requirement of the plan with no change to the plan's design",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "upstream-claim",
+        "place": "plugins/tempergraph/docs/plans/j2.plan.md:38, 53, 68",
+        "problem": "UNMET: The inconsistency exists. j2.plan.md:38 (R6) says 'the only existing assertions that change are the two the task names', but rows 1.4 (line 53) and 2.5 (line 68) change three more tests, and the section 0 hand-off lists no such conflict. The step could still work around it. Rows 1.4 and 2.5 already direct the three changes with reasons, and R6 already requires the code report to list each touched test file. The step's own account says the rows 'can then stay as written'.",
+        "fix": "Optional: restate R6 to name all five changed assertions and add the conflict to the section 0 hand-off. The step does not need this to proceed."
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:discovery",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--j2",
+    "resume": "tempergraph resume temperspec j2 --decision <proceed|retry|back:plan|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/j2 --detail --unit expand",
+    "tempergraph attention"
+  ]
+}
+temperspec/j2: temperspec/j2 is waiting for a person
+  tempergraph resume temperspec j2 --decision <proceed|retry|back:plan|back:discovery|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/j2 --detail --unit expand
+        tempergraph attention
