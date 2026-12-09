@@ -438,7 +438,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                   engine_version=ENGINE_VERSION, shape_digest=shape, **({"moved_from": moved} if moved else {}),
                   **({"children": {u: {k: c[k] for k in ("workflow", "workflow_version", "content_version")}
                                    for u, c in kids.items()}} if kids else {}),
-                  workflow_version=spec.version, content_version=_content_version(spec), plan_digest=shape,
+                  workflow_version=_content_version(spec), content_version=_content_version(spec), plan_digest=shape,
                   executors={"steps": dict(executors or {}), "judges": dict(judges)},
                   settings_digest=settled.resolved.digest, profiles=list(settled.options.profiles),
                   **({"rerun_of": dict(rerun_of)} if rerun_of else {}),
@@ -523,7 +523,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
         except Exception:  # noqa: BLE001
             pr = None
         ledger.append({"kind": "run_segment", "thread_id": tid, "workflow": spec.name,
-                       "workflow_version": spec.version, **join_keys(root, settings),
+                       "workflow_version": _content_version(spec), **join_keys(root, settings),
                        **({"pull_request": pr} if pr else {}),
                        "exit_code": int(outcome.exit_code), "reason": outcome.reason,
                        "cost": cost.to_json(), "origin": settings.origin, "stage": _stage(spec, settings)[0],
@@ -658,7 +658,7 @@ def _record_stop(root: Path, spec: WorkflowSpec, task_id: str, log: RunLog, valu
         cost = CostTotals.from_json((values.get("run") or {}).get("cost"))
         ledger = Ledger(path=root / "ledger.jsonl")
         ledger.append({"kind": "run_segment", "thread_id": tid, "workflow": spec.name,
-                       "workflow_version": spec.version, **join_keys(root, settings),
+                       "workflow_version": _content_version(spec), **join_keys(root, settings),
                        "exit_code": int(ExitCode.STOPPED), "reason": "person",
                        "cost": cost.to_json(), "origin": settings.origin, "stage": _stage(spec, settings)[0],
                        **({"schedule_id": settings.schedule["schedule_id"]} if settings.schedule else {}),
@@ -1531,7 +1531,7 @@ def intervention(root: Path, spec: WorkflowSpec, task_id: str, touch: tuple[str,
             wait_s = round((datetime.now(datetime.fromisoformat(pause["ts"]).tzinfo)
                             - datetime.fromisoformat(pause["ts"])).total_seconds(), 1)
     row = {"kind": "intervention", "id": uuid.uuid4().hex, "thread_id": thread_id(spec.name, task_id),
-           "workflow": spec.name, "workflow_version": spec.version, **join_keys(root, settings), "unit": unit, "caller": dict(settings.caller),
+           "workflow": spec.name, "workflow_version": _content_version(spec), **join_keys(root, settings), "unit": unit, "caller": dict(settings.caller),
            "touches": [{"class": "engine", "action": "reopen"}] if engine
            else [{"class": "designed", "action": "deadline"}] if decision == "deadline"
            else touches(kind, reason if kind == "stopped" else "", d), "pause_kind": kind,

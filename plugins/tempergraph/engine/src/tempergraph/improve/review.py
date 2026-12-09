@@ -25,6 +25,7 @@ from tempergraph.improve import digest as digestmod
 from tempergraph.improve import params, repeat
 from tempergraph.improve.record import read_findings, read_prompt, write_findings
 from tempergraph.model import flow
+from tempergraph.package.inventory import same_version
 from tempergraph.run.log import LiveSink, estimate
 from tempergraph.security.scrub import clip, scrub
 from tempergraph.store.layout import now_iso, run_dir
@@ -91,7 +92,7 @@ def effective(workflow: str | None, operator: str | None, mode: str, probation: 
 def probation(root: Path, workflow: str, version: str | None) -> bool:
     """The first `review.probation_runs` final exits of a workflow version (SRV-B13, SRV-B14, SRV-B15)."""
     finals = [r for r in _jsonl(root / "ledger.jsonl") if r.get("kind") == "run_segment"
-              and r.get("workflow") == workflow and r.get("workflow_version") == version
+              and r.get("workflow") == workflow and same_version(r.get("workflow_version"), version)
               and int(r.get("exit_code") or 0) in (0, 4, 5)]
     return len(finals) <= int(params.value("review.probation_runs"))
 
@@ -889,7 +890,7 @@ def summary(root: Path, workflow: str | None = None, version: str | None = None)
             continue
         for tdir in sorted(wdir.iterdir()):
             started = next((r for r in _jsonl(tdir / "run.jsonl") if r.get("kind") == "run_started"), {})
-            if version and started.get("workflow_version") != version:
+            if version and not same_version(started.get("workflow_version"), version):
                 continue
             pairs = repeat.recorded(root, wdir.name, tdir.name)  # SRV-B27: read with the findings, no record rewritten
             for r in _jsonl(tdir / "loop.jsonl"):

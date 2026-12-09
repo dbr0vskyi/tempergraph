@@ -206,6 +206,7 @@ WHEN a workflow declares its version THE spec SHALL take, appended last to `Work
 WHEN a workflow loads THE engine SHALL compute `content_digest` over the spec's canonical JSON, `outcome.json`, every template, brief, lessons file, skill and agent file, every file the package declares in `step_files` ([PKG-B13](workflow-package.spec.md)), every Python source under `workflow/` and the `dependencies` of its `pyproject.toml`, never `docs/`, `diagram/`, `evals/`, `authoring.json`, `README.md` or `verified_engine` ([PKG](workflow-package.spec.md)); `shape_digest` over the diagram model ([LIF-B11](lifecycle-and-evals.spec.md)); and `workflow_version` as `<version>+<first 12 hex of content_digest>`, the id reports, proposals (`base_version`), lessons (`added_in`) and runs record.
 
 - GIVEN a stamp written WHEN the workflow loads again THEN its `workflow_version` is unchanged
+- GIVEN a run of a package at `0.1.0` WHEN it starts and ends a segment THEN the `run_started` record, the ledger's `run_segment` and `intervention` rows hold `workflow_version` as `0.1.0+<12 hex>`, and a reader that groups by version also matches a row that holds the plain `0.1.0`
 
 ### VER-B1 Content, not the string
 
@@ -268,6 +269,7 @@ WHEN `release.json` is missing or unreadable in an installed engine THE engine S
 - VER-AC16 (VER-B30): The engine's suite holds a test that fails naming each of the constants, `pyproject.toml` and `release.json` whose version differs from the manifest's, with both versions, and passes when all four agree
 - VER-AC17 (VER-B31): No entry of the repository's `.claude-plugin/marketplace.json` states a version, and the engine's suite fails naming the plugin for an entry that does
 - VER-AC18 (VER-B32): Each engine changelog file's version rises over the previous file's by at least the part its entries call for
+- VER-AC19 (VER-B15): A run records `workflow_version` with its content digest in its start record and ledger rows, and a reader that groups by version matches a plain version written before
 
 ## Open questions
 

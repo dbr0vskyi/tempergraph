@@ -17,6 +17,7 @@ from typing import Any
 from tempergraph.improve import filing, measure, params, promotion
 from tempergraph.improve import proposals as prp
 from tempergraph.improve.codehost import CodeHost, CodeHostError
+from tempergraph.package.inventory import same_version
 from tempergraph.store.layout import now_iso
 
 
@@ -74,7 +75,7 @@ def compare_due(root: Path, workflow: str, host: CodeHost, outbox: filing.Outbox
         after = [r for r in exits if (prp._ts(r["ts"]) or merged_at) > merged_at][:need]
         if len(after) < need:
             continue
-        before = [r for r in exits if r.get("workflow_version") == rec.get("base_version")
+        before = [r for r in exits if same_version(r.get("workflow_version"), rec.get("base_version"))
                   and (prp._ts(r["ts"]) or merged_at) <= merged_at]
         cmp = measure.compare_windows(root, workflow, before, after)
         entry = {"before": cmp["before"], "after": cmp["after"], "at": now_iso()}
