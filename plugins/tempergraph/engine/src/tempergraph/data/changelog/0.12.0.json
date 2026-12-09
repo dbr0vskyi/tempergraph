@@ -367,6 +367,22 @@
       "line": "`why` now states budgets, cost by unit, engine, last records, gate verdict and earlier attempts, and reports an unreadable thread as one line.",
       "group": "Run state",
       "note": "The stop document of `why` adds `last_pause`, `budgets`, `units`, `run`, `events` and `events_command`, and in `attempt` the `gate`, `repeat_cause` and `earlier` attempts of the visit. A criterion graded `N/A` is counted in `not_applicable`, not listed as unmet. A gate with no step gives a command that prints its check output, and a pause inside a child never names another check's output. For a stopped thread the unit is the one the stop recorded. A thread whose checkpoint cannot be read prints one `unreadable` line, as `status` marks it, and exits 0. Proof: STD-AC1 to STD-AC19, SDR-AC1 to SDR-AC5, SDH-AC1 and SDH-AC2."
+    },
+    {
+      "id": "E0.12.0-18",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A check result `MAYBE` is not decided at a gate, a judge's remarks decide nothing, and a block of an unknown owner asks a person.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a check that returns `MAYBE` now takes the environmental route, the judge's route or a person's, with reason `not_decided`; no setting, declaration or document of a workflow changes"
+      },
+      "line": "A check result `MAYBE` is never a pass or a retry: it goes to the environmental route, the judge or a person.",
+      "group": "Checks",
+      "note": "A check's `maybe` finding or `MAYBE` result is not decided, with a reason (the finding's message or the result's new `reason`), kept on the `check` record as `not_decided`. The gate takes the environmental route when the result is marked environmental or a command did not start or finish, the judge's route when its judge grades the criterion of each `maybe` finding, and a person's otherwise (pause reason `not_decided`). No retry is spent. A judge's answer may hold `remarks`, kept on the `judgement` record and given to the next attempt or unit as notes; they decide nothing. A judge may mark a criterion `owner_unknown`: when every failing blocker is so marked the run pauses with reason `no_place` and no retry is spent. A blocker marked `unread` still retries after its one re-read. Proof: NDC-AC1 to NDC-AC5, RMK-AC1 to RMK-AC5, JBP-AC1 to JBP-AC5."
     }
   ],
   "release": {
