@@ -165,7 +165,7 @@ def test_kil_ac1_the_row_is_there_after_a_worker_is_ended_at_its_limit(base_repo
         written = store.exists() and store.read_text().endswith("\n")
         return time.monotonic() + (100_000.0 if written else 0.0)
 
-    def launch(spec: Any, parse_line: Any, sink: Any, *, extra_s: Any = None) -> Any:
+    def launch(spec: Any, parse_line: Any, sink: Any, *, extra_s: Any = None, stop: Any = None) -> Any:
         return real(spec, parse_line, sink, clock=clock, extra_s=extra_s)
 
     monkeypatch.setattr(launcher, "launch", launch)
