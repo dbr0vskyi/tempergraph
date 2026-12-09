@@ -275,6 +275,15 @@ def read_for_edit(root: Path, gate: str, by: str) -> list[Case]:
 _PROPOSER_DROPPED = ("host_session", "trace_id", "call_id")
 
 
+def decided_block(caller: Mapping[str, Any]) -> dict[str, Any]:
+    """FBK-B16: the block a label records of how it was decided: the call's block without the identifiers of
+    one session or call, and always with `decided_by`, `relay` and `person_turn_at` (null when none)."""
+    block = {k: v for k, v in dict(caller).items() if k not in _PROPOSER_DROPPED}
+    for key in ("decided_by", "relay", "person_turn_at"):
+        block.setdefault(key, None)
+    return block
+
+
 def proposals(case: Case) -> list[dict[str, Any]]:
     """The proposed labels a caller that is no person stored in the case, apart from its labels (LPC-B1)."""
     return [dict(x) for x in (case.doc.get("proposals") or []) if isinstance(x, dict)]
@@ -314,10 +323,7 @@ def write_label(spec: WorkflowSpec, gate: str, case_id: str, criterion: str, exp
     if confirmed:  # LPC-B10: a proposal a person confirmed in bulk keeps who prepared it and who confirmed it
         lab.update({"confirmed": confirmed, "prepared_by": dict(prepared_by or {})})
     if caller is not None:  # FBK-B16: how it was decided; a call with no caller writes the label as before
-        block = {k: v for k, v in dict(caller).items() if k not in _PROPOSER_DROPPED}
-        for key in ("decided_by", "relay", "person_turn_at"):
-            block.setdefault(key, None)
-        lab["caller"] = block
+        lab["caller"] = decided_block(caller)
     c.labels = [x for x in c.labels if x.get("criterion_id") != criterion] + [lab]
     c.criteria_digest = _sha([[x.id, x.text, x.check_method] for x in g.criteria])
     c.fixture_digest = tree_digest(c.fixture)
