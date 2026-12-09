@@ -346,15 +346,13 @@ Gate = report_gate.Collector | None
 SECTION_FIGURES = "evi" "dence"  # the section of the figures; its name is spelled apart (IMD-B2 keeps the word out)
 
 
-def _emit(c: Gate, section: str, field: str, value: Any = None, names: frozenset[str] | None = None,
-          allowed: Any = None) -> None:
-    """LRG-B2: hand the gate the field and the value a writer renders. An `id` with no `names` given is one the writer
-    has already admitted, so its own value stands for the name."""
+def _emit(c: Gate, section: str, field: str, value: Any = None, allowed: Any = None) -> None:
+    """LRG-B2: hand the gate the field and the value a writer renders. The gate checks an `id` against its own set of
+    names; a writer never names its own value (LRF-B3)."""
     if c is not None:
         if isinstance(value, str) and value in ("", "-"):  # no value, or the engine's own word for "no unit"
             value = None
-        c.emit(section, field, value, frozenset({value}) if names is None and isinstance(value, str) else
-               (names or frozenset()), allowed)
+        c.emit(section, field, value, allowed)
 
 
 def _ds_names(ds: Sequence[Decision]) -> frozenset[str]:
@@ -412,7 +410,7 @@ def title(f: Mapping[str, Any], names: frozenset[str] | None = None, collector: 
     workflow = _id(f.get("workflow"), names)
     shown = _cause_shown(f.get("cause"), names)
     if workflow:
-        _emit(collector, "title", "workflow", workflow, names)
+        _emit(collector, "title", "workflow", workflow)
     _emit_cause(collector, "title", shown)
     _emit(collector, "title", "prefix", "[loop]")
     return (f"[loop] {workflow}: {shown}" if workflow else f"[loop] {shown}")[:200]
@@ -543,9 +541,9 @@ def _steps(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
     thread = _id(f.get("thread") or "", issue_context.finding_names(f))
     wf = _id(f.get("parent") or f.get("workflow") or "", names)
     unit = _id(f.get("unit") or "", names)
-    _emit(collector, "steps", "thread", thread, issue_context.finding_names(f))
-    _emit(collector, "steps", "workflow", wf, names)
-    _emit(collector, "steps", "unit", unit, names)
+    _emit(collector, "steps", "thread", thread)
+    _emit(collector, "steps", "workflow", wf)
+    _emit(collector, "steps", "unit", unit)
     _emit(collector, "steps", "text", "On the machine that ran it, in the repository the run worked in: see the run.")
     rows = ["On the machine that ran it (machine id above), in the repository the run worked in:", "",
             f"1. `tempergraph status {thread} --detail" + (f" --unit {unit}`" if unit else "`") + ": the run and the unit.",
@@ -627,9 +625,9 @@ def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str
     _emit(collector, "summary", "side", side, allowed=report_sets.closed("side"))
     _emit(collector, "summary", "lens", lens, allowed=report_sets.closed("lens"))
     if workflow:
-        _emit(collector, "summary", "workflow", workflow, names)
+        _emit(collector, "summary", "workflow", workflow)
     for u in units:
-        _emit(collector, "summary", "unit", u, names)
+        _emit(collector, "summary", "unit", u)
     summary = [f"**Cause** `{shown}` ({klass}, side `{side}`), lens {lens}.",
                (f"**Workflow** `{workflow}`; " if workflow else "") + ("unit " if len(units) == 1 else "units ")
                + ", ".join(f"`{u}`" for u in units) + "."]
@@ -642,8 +640,8 @@ def _summary(ds: Sequence[Decision], regression_of: int | None, ctx: Mapping[str
                            f"`{_unit(x.candidate.finding, names)}` in this run.")
     child, parent = _id(f.get("child"), names), _id(f.get("parent"), names)
     if child and parent:  # SWF-B9
-        _emit(collector, "summary", "parent", parent, names)
-        _emit(collector, "summary", "child", child, names)
+        _emit(collector, "summary", "parent", parent)
+        _emit(collector, "summary", "child", child)
         summary.append(f"**Parent** `{parent}` ran this workflow as its sub-workflow unit `{child}`.")
     if regression_of is not None:
         _emit(collector, "summary", "regression_of", int(regression_of))
@@ -681,7 +679,7 @@ def _session_entries(value: Any, names: frozenset[str], collector: Gate = None) 
         if not (isinstance(key, str) and key in names and report_fields.admit("id", key, names) is not None):
             continue  # LRF-B21: the session of a map unit is no name (its name holds the item)
         nums = [f"{k} {e[k]}" for k in _FIGURES if _number(e.get(k))]
-        _emit(collector, SECTION_FIGURES, "session", key, names)
+        _emit(collector, SECTION_FIGURES, "session", key)
         for k in _FIGURES:
             if _number(e.get(k)):
                 _emit(collector, SECTION_FIGURES, k, e[k])
@@ -707,7 +705,7 @@ def _facts(f: Mapping[str, Any], names: frozenset[str], collector: Gate = None) 
         shown = [f"`{v}`" for v in got]
         values: list[str | None] = [*got] if got else [None]
         for v in values:
-            _emit(collector, SECTION_FIGURES, _FACT_FIELD[fact], v, names,
+            _emit(collector, SECTION_FIGURES, _FACT_FIELD[fact], v,
                   report_sets.closed("error_class") if fact == "errors" else None)
     return f"{_FACT_LABEL[fact]} " + (", ".join(shown) if shown else "not recorded")
 
@@ -735,8 +733,8 @@ def _figures(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
     for x in ds:
         f = x.candidate.finding
         unit = _unit(f, names)
-        _emit(collector, section, "unit", unit, names)
-        count = f.get("count") if _number(f.get("count")) else "not recorded"
+        _emit(collector, section, "unit", unit)
+        count =f.get("count") if _number(f.get("count")) else "not recorded"
         _emit(collector, section, "count", f.get("count") if _number(f.get("count")) else None)
         fingerprint = _kind(f.get("fingerprint"), "digest")
         _emit(collector, section, "fingerprint", fingerprint)
@@ -777,7 +775,7 @@ def _answered(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
     for x in ds:
         f = x.candidate.finding
         unit = _unit(f, names)
-        _emit(collector, section, "unit", unit, names)
+        _emit(collector, section, "unit", unit)
         parts = []
         for label, key, kind, fname in (("decisions", "decisions", "enum", "decision"),
                                         ("reasons", "reasons", "enum", "reason"),
@@ -788,7 +786,7 @@ def _answered(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
                 for k, _n in (f.get(key) or {}).items():
                     if f"`{k}`" in text:
                         # `not given` is the engine's own word for no answer: written, with no run value to read
-                        _emit(collector, section, fname, None if k == "not given" else str(k), names,
+                        _emit(collector, section, fname, None if k == "not given" else str(k),
                               report_sets.closed(key) if kind == "enum" else None)
         for label, key in (("items", "items"), ("median wait (s)", "wait_s_median")):
             v = f.get(key)
@@ -797,7 +795,7 @@ def _answered(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
                 _emit(collector, section, key, v)
         from_unit = f.get("from_unit")
         if isinstance(from_unit, str) and _id(from_unit, names):
-            _emit(collector, section, "from_unit", from_unit, names)
+            _emit(collector, section, "from_unit", from_unit)
             parts.append(f"from unit `{from_unit}`")
         if x.counts:
             _emit(collector, section, "runs", x.counts.get("runs", 0))
@@ -866,7 +864,7 @@ def comment_body(ds: Sequence[Decision], collector: Gate = None) -> str:
     shown = _cause_shown(f.get("cause"), names)
     _emit_cause(collector, "comment", shown)
     for u in unit_names:
-        _emit(collector, "comment", "unit", u, names)
+        _emit(collector, "comment", "unit", u)
     six = _six_lines(ctx, collector, "comment")
     rows = [first_line(), *(_marker_line(fp) for fp in fps), "",
             f"**Seen again**: `{shown}`" + (f" at {units}" if units else "") + ".",
@@ -1475,13 +1473,13 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
                 params.value("seen_again.max_per_issue_per_day")):
             results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
             return _Verdict("stop")
-        gate = report_gate.Collector()  # LRG-B2: the gate reads what the writers emit, before any payload is made
+        names = _ds_names(ds)
+        gate = report_gate.Collector(names=names)  # LRG-B2: the gate reads what the writers emit, before any payload
         text = comment_body(ds, collector=gate)
         problem = report_gate.check(gate)
         if problem is not None:
             results.append({"op": problem[0], "field": problem[1], "section": problem[2], "fingerprint": fps[0]})
             return _Verdict("stop")
-        names = _ds_names(ds)
         units = _units(ds, names)
         sentence: str | None = None
         if source is not None:  # BND-B4: a comment on a target says where it comes from
@@ -1496,7 +1494,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
     else:
         names = _ds_names(ds)
-        gate = report_gate.Collector()  # the title, the labels and the body, then the comment the create carries
+        gate = report_gate.Collector(names=names)  # the title, the labels and the body, then the comment the create carries
         issue_title = title(f, names, collector=gate)
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
         issue_body = body(ds, regression, related, collector=gate)

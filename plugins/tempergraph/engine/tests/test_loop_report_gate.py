@@ -42,7 +42,8 @@ def inject(monkeypatch: pytest.MonkeyPatch, writer: str, section: str, field: st
     def wrapped(*args: Any, collector: report_gate.Collector | None = None, **kw: Any) -> str:
         out = real(*args, collector=collector, **kw)
         if collector is not None:
-            collector.emit(section, field, value, frozenset(names))
+            collector.names |= frozenset(names)
+            collector.emit(section, field, value)
         return out
 
     monkeypatch.setattr(filing, writer, wrapped)
@@ -127,7 +128,7 @@ def test_lrg_ac3_a_commit_hash_a_version_and_a_time_are_filed(
     assert [r["op"] for r in _run(tmp_path, host, dry_run=dry_run)] == ["would_file" if dry_run else "filed"]
     for field, section, value in (("python", "environment", "3.11.9"), ("started", "run", "2026-11-24T12:00:00Z"),
                                   ("exit_code", "run", 3)):
-        c = report_gate.Collector()
+        c = report_gate.Collector(names=frozenset())
         c.emit(section, field, value)
         assert report_gate.check(c) is None
 
@@ -193,12 +194,21 @@ def test_lrf_ac4_a_report_whose_values_all_pass_is_filed_with_no_refusal_record(
 
 
 def test_lrg_ac2_the_gate_names_the_first_problem_in_report_order() -> None:  # LRG-AC2
-    c = report_gate.Collector()
-    c.emit("summary", "unit", "draft", frozenset({"draft"}))
+    c = report_gate.Collector(names=frozenset({"draft"}))
+    c.emit("summary", "unit", "draft")
     c.emit("summary", "class", "two words")
     c.emit("summary", "judge_answer", "x")
     assert report_gate.check(c) == ("refused_value", "class", "summary")
-    c = report_gate.Collector()
+    c = report_gate.Collector(names=frozenset())
     c.emit("summary", "judge_answer", "x")
     assert report_gate.check(c) == ("undeclared_field", "judge_answer", "summary")
-    assert report_gate.check(report_gate.Collector()) is None
+    assert report_gate.check(report_gate.Collector(names=frozenset())) is None
+
+
+def test_lrg_ac2_an_id_the_set_of_names_lacks_is_refused_and_one_it_names_passes() -> None:  # LRG-AC2, LRF-B3
+    c = report_gate.Collector(names=frozenset({"draft"}))
+    c.emit("summary", "unit", "draft")
+    assert report_gate.check(c) is None
+    c = report_gate.Collector(names=frozenset({"draft"}))
+    c.emit("summary", "unit", "other")  # the writer's own value is no name
+    assert report_gate.check(c) == ("refused_value", "unit", "summary")

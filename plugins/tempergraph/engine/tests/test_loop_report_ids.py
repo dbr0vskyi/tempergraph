@@ -79,6 +79,23 @@ def test_lrf_ac10_the_item_of_where_and_the_requirement_show_only_what_is_declar
     assert "item=" not in body.split("## Run\n", 1)[1].split("\n## ", 1)[0]  # a pause's item fact is left out
 
 
+def test_lrf_ac10_a_model_alias_only_a_record_holds_is_in_no_report_and_the_declared_one_is_written() -> None:
+    # LRF-AC10, LRF-B3: the ticket declares only `fast`
+    only_record = "recordalias7"
+    recs = [*_records(), {"kind": "attempt_start", "unit": "draft", "attempt": 4, "visit": 1, "alias": only_record}]
+    texts = _texts(records=recs)
+    for text in texts:
+        assert only_record not in text
+    assert "alias=fast" in texts[-2]
+
+
+def test_lrf_ac10_the_thread_a_finding_reran_is_written_and_the_alias_of_that_rerun_is_not() -> None:  # LRF-AC10
+    texts = _texts(rerun_of="demo/T-0")
+    assert "demo/T-0" in texts[-2]
+    for text in texts:
+        assert ALIAS not in text
+
+
 def test_lrf_ac2_a_ticket_with_no_declared_names_reads_not_recorded_for_a_declared_id() -> None:  # LRF-AC2
     _, _, req, *_ = _issue_six(_texts(declared=None)[-2])
     assert req.endswith(f": {NR}")

@@ -20,29 +20,29 @@ class _Emission:
     section: str
     field: str
     value: Any
-    names: frozenset[str]
     allowed: Collection[str] | None
     scan: bool = False
 
 
 class Collector:
-    """The fields and values the writers of one report emitted, in report order."""
+    """The fields and values the writers of one report emitted, in report order, and the one set of names an `id` of
+    the report may hold: what the workflow declares plus what the engine assigns (LRF-B3)."""
 
-    def __init__(self) -> None:
+    def __init__(self, names: frozenset[str]) -> None:
+        self.names = names
         self.emissions: list[_Emission] = []
 
-    def emit(self, section: str, field: str, value: Any = None, names: frozenset[str] = frozenset(),
-             allowed: Collection[str] | None = None) -> None:
+    def emit(self, section: str, field: str, value: Any = None, allowed: Collection[str] | None = None) -> None:
         """One field of the report. A `value` of None says the field is written and holds no single value to read (the
         parts of a line are scanned with `scan`)."""
-        self.emissions.append(_Emission(section, field, value, names, allowed))
+        self.emissions.append(_Emission(section, field, value, allowed))
 
     def scan(self, section: str, field: str, text: str) -> None:
         """A line of fixed words that holds typed parts: the line is read for a credential shape."""
-        self.emissions.append(_Emission(section, field, text, frozenset(), None, scan=True))
+        self.emissions.append(_Emission(section, field, text, None, scan=True))
 
 
-def _problem(e: _Emission) -> str | None:
+def _problem(e: _Emission, names: frozenset[str]) -> str | None:
     kind = report_fields.FIELDS.get((e.section, e.field))
     if kind is None:
         return "undeclared_field"
@@ -56,13 +56,13 @@ def _problem(e: _Emission) -> str | None:
     if kind in ("engine text", "package text") and isinstance(e.value, str):
         # fixed words with no value of the run inside; a sentence of the engine's own is read for a credential shape
         return "refused_value" if report_fields.credential_shaped(e.value) or "@" in e.value else None
-    return None if report_fields.admit(kind, e.value, e.names, e.allowed) is not None else "refused_value"
+    return None if report_fields.admit(kind, e.value, names, e.allowed) is not None else "refused_value"
 
 
 def check(collector: Collector) -> tuple[str, str, str] | None:
     """The first problem in report order as `(op, field, section)`, or None when every emission passes."""
     for e in collector.emissions:
-        op = _problem(e)
+        op = _problem(e, collector.names)
         if op is not None:
             return op, e.field, e.section
     return None
