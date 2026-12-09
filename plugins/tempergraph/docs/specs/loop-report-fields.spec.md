@@ -6,7 +6,7 @@ A report of the loop is made of fields: the parts of an issue's title, its label
 
 ## Depends on
 
-- `contracts.spec.md`: a missing key is read as not recorded (CON-B1)
+- `contracts.spec.md`: a missing key is read as not recorded (CON-B1); the decisions of a person (CON-B12)
 - `durability-and-resume.spec.md`: the alias a person gives a thread (DUR-B8)
 - `friction-filing-decisions.spec.md`: the ids a finding holds as failed (FFD-B20)
 - `loop-failure-facts.spec.md`: a fact that is not held is shown as not recorded (LFF-B7)
@@ -26,6 +26,7 @@ A report of the loop is made of fields: the parts of an issue's title, its label
 - The list of reasons a report is withheld: `loop-filing-state.spec.md`
 - What the loop refuses in a value, a credential shape included, and the report it withholds for it: `loop-report-gate.spec.md`
 - What a trial's result comment holds: `improvement-proposals.spec.md`
+- Which decisions a person can give at a pause: `contracts.spec.md`
 
 ## Behaviours
 
@@ -47,10 +48,10 @@ WHEN the list of report fields gives a field its type THE loop SHALL give it one
 
 ### LRF-B3 An id names what the workflow declares or the engine assigns
 
-WHEN the loop writes a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, a criterion or a check that the run's workflow declares, a model alias that the run's workflow or settings name, or the run's thread, the thread it reran, the machine or a session by the name that LRF-B21 gives it, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a unit of a sub-workflow also hold one `/`).
+WHEN the loop builds a report that shows a value of type `id` THE loop SHALL write it only when it names the workflow, a unit, a criterion or a check that the run's workflow declares, a model alias that the run's workflow or settings name, or the run's thread, the thread it reran, the machine or a session by the name that LRF-B21 gives it, in at most 64 characters of letters, digits and `_ . : + -` (a thread and a unit of a sub-workflow also hold one `/`).
 
 - GIVEN a criterion that a gate declares and a check record that names it as failed WHEN the report is built THEN the criterion's id is written
-- GIVEN an item, a failed id, a blocker or another word of letters and digits that only a record, a request, a step output or a judge's answer holds, and that no declaration of the workflow and no assignment of the engine names WHEN the report is built THEN the word is in no field
+- GIVEN an item, a failed id, a blocker or another word of letters and digits that only a record, a request, a step output or a judge's answer holds, and that no declaration of the workflow and no assignment of the engine names WHEN the report is built THEN the word is in no field of the report, and a finding that holds it as a failed id keeps it ([FFD-B20](friction-filing-decisions.spec.md))
 - GIVEN a unit that the workflow declares with a name of 64 characters and one with a name of 65 WHEN the report is built THEN the first name is written and the second is left out
 
 ### LRF-B4 An enum is a word of a closed list of the engine
@@ -87,7 +88,7 @@ WHEN the loop writes a value of type `engine text` or `package text` THE loop SH
 
 WHEN the loop has built a report THE loop SHALL read the fields that the built report holds, whichever code wrote them, before it sends the report, keeps it waiting or keeps a draft, and for a field that the list of report fields does not declare in its section withhold it with the reason `undeclared_field` (LFS-B17) and record one `loop_result` record with op `undeclared_field` that holds the field's name, its section and the report's fingerprint and no text.
 
-- GIVEN a built report that holds a field the list does not declare, put there by any writer WHEN the loop files it THEN no issue or comment is sent, nothing waits in the outbox, one `loop_result` record names the field and its section, and `improve reports` lists the report as withheld with the reason `undeclared_field`
+- GIVEN a built report that holds a field the list does not declare, put there by any writer, whatever its value (a credential-shaped word included) WHEN the loop files it THEN no issue or comment is sent, nothing waits in the outbox, one `loop_result` record names the field and its section, and `improve reports` lists the report as withheld with the reason `undeclared_field`
 - GIVEN such a report in a dry run WHEN the loop child ends THEN no draft is kept, no `would_file` record is written and the `loop_result` record names the field
 - GIVEN a report whose every field the list declares WHEN it is built THEN it is built and no `undeclared_field` record is written
 
@@ -127,7 +128,7 @@ WHEN the loop answers against which requirement THE loop SHALL write the id of e
 
 - GIVEN a `check_fail` finding that holds `failed` `cites-sources` and `states-limits`, two criteria that the workflow declares WHEN the answer is written THEN it shows `cites-sources` and `states-limits`
 - GIVEN a `judge_blocked:cites-sources` finding that holds no `failed` WHEN the answer is written THEN it shows `cites-sources`
-- GIVEN a `judge_blocked` finding whose cause names a word of letters and digits that is no criterion of the workflow, and that holds no `failed` WHEN the answer is written THEN the requirement reads `not recorded`
+- GIVEN a `judge_blocked` finding whose cause names a word of letters and digits that is no criterion of the workflow and holds no `failed`, or a `check_fail` finding whose `failed` ids no declaration names WHEN the answer is written THEN the requirement reads `not recorded`
 
 ### LRF-B14 Under which conditions
 
@@ -194,18 +195,27 @@ WHEN the loop writes a value of type `tool name` THE loop SHALL write it only wh
 - GIVEN a cause `unknown_tool_name` whose tool a session called and no view catalog maps and no unit grants WHEN its title and `## Summary` are written THEN the fixed word of LIT-B3 stands where the name would
 - GIVEN a tool name of 65 characters WHEN it is written THEN it is left out
 
+### LRF-B23 A word that the engine writes is in the closed list of its field
+
+WHEN a record of a run holds, in a field of type `enum`, a word that the engine itself writes there, such as a way a unit was entered or a decision ([CON-B12](contracts.spec.md)), THE loop SHALL write that word in a report, followed by `:` and a unit that LRF-B3 admits when the engine writes one.
+
+- GIVEN a unit that a join entered and a unit entered by a trip back from the declared unit `a` WHEN the lines of the run log are written THEN they show `entered_from` `join` and `entered_from` `back:a`
+- GIVEN a pause that an `event` decision answered WHEN what answered it is written THEN the decision reads `event`
+- GIVEN a word that the engine does not write there, followed by `:` and a declared unit WHEN the line is written THEN the word is in no report
+
 ## Acceptance criteria
 
 - LRF-AC1 (LRF-B1, LRF-B2): A fixture lists every field of the title, the labels and each section of a filed issue body and of a "seen again" comment with its type from the closed list, the fields of a fixture filing are exactly those listed, each value that it writes is admitted by the type of its field (the operating system's name and its release being two fields), and a field that would hold the text of a judge's answer fits no type
 - LRF-AC2 (LRF-B3, LRF-B4, LRF-B5, LRF-B6, LRF-B7): A fixture value of each type that the type does not admit (a word of letters and digits that no declaration of the workflow and no assignment of the engine names, a word with a space, a name of 65 characters, a model name with `@`, a version with a space, a time given as words, a digest with a letter after `f`, a text with a value of a run inside it) is in no report, and a value that the type admits is written
 - LRF-AC3 (LRF-B3, LRF-B4, LRF-B5, LRF-B6, LRF-B7, LRF-B9): A fixture run whose request, prompts, step outputs, judge answers and review remarks carry canary strings, some of them a word of letters and digits, leaves no canary in any title, label, body or comment of the reports of each cause that files, with no model session, as [SEC-B2](security.spec.md) requires
-- LRF-AC4 (LRF-B8): A fixture finding whose built report holds a field the list does not declare, put there by a writer of the fixture, and one whose built report shows a declared field under another heading, each leave no issue, no comment, no outbox entry and no draft, one `loop_result` record with op `undeclared_field` that holds the field's name, its section and the fingerprint, and a withheld report with the reason `undeclared_field`, in a filing and in a dry run, and a finding whose report holds only declared fields is filed
+- LRF-AC4 (LRF-B8): A fixture finding whose built report holds a field the list does not declare, put there by a writer of the fixture, once with a credential-shaped word as its value, and one whose built report shows a declared field under another heading, each leave no issue, no comment, no outbox entry and no draft, one `loop_result` record with op `undeclared_field` that holds the field's name, its section and the fingerprint, and a withheld report with the reason `undeclared_field`, in a filing and in a dry run, and a finding whose report holds only declared fields is filed
 - LRF-AC5 (LRF-B9): Against a fake code host, the title and `## Summary` of a fixture `judge_blocked` finding show a criterion that the workflow declares, show the fixed word of LIT-B3 for an undeclared word of letters and digits, and show the fixed word for the detail of a code that the list of causes lacks
 - LRF-AC6 (LRF-B10, LRF-B11, LRF-B12, LRF-B13, LRF-B14, LRF-B15, LRF-B16, LRF-B17): Against a fake code host, a fixture run log written in the keys an engine run writes (a check with its result, a judgement with its statuses, a gate with its verdict), for each cause that files, leaves in its issue and in its "seen again" comment six lines in the order of LRF-B10, each answered from the fixture's records or reading `not recorded`: the cause, class and the verdicts of the unit's `gate` records, the unit with its attempt and visit and `not recorded` for an item no declaration names, the declared criterion ids, the versions, executor and model, the two costs, and the decision, reason and feedback; a unit with a check and a judgement and no `gate` record reads `not recorded` for its verdicts; no zero and no empty list stands for a missing fact
 - LRF-AC7 (LRF-B18, LRF-B19): A fixture finding of a cause code that no entry lists is classed `fault` of the `engine` side, and its issue and its comment answer each question that its fixture records allow and read `not recorded` for each part that those records cannot answer
 - LRF-AC8 (LRF-B20): A fixture loop child that withholds two reports for an undeclared field and one as `muted` leaves a `loop_summary` with `undeclared_field` 2 and `withheld` 3, and one that withholds none leaves no `undeclared_field`
-- LRF-AC9 (LRF-B4, LRF-B5, LRF-B22): For each `enum`, `model name` and `tool name` field of the list, a fixture whose records hold in that field's position a single word of letters and digits that no closed list holds leaves the word in no report and still builds the report, and a word that its closed list holds, or that an executor reported for a model, is written there
-- LRF-AC10 (LRF-B3, LRF-B21): A fixture run whose records hold a canary word as an item, as a failed id and as a blocker that no declaration names, in the name of a session of a map unit that holds the item and as the alias of its thread leaves each canary in no report, and a criterion that the workflow declares, the thread's id and the name of a session of a unit that is no map unit are written
+- LRF-AC9 (LRF-B4, LRF-B5, LRF-B22): For each `enum`, `model name` and `tool name` field of the list, a fixture whose records hold in that field's position a single word of letters and digits that no closed list holds leaves the word in no report and still files the report, and a word that its closed list holds, or that an executor reported for a model, is written there
+- LRF-AC10 (LRF-B3, LRF-B21): A fixture run whose records hold a canary word as an item, as a failed id and as a blocker that no declaration names, in the name of a session of a map unit that holds the item and as the alias of its thread leaves each canary in no report and the failed id in the findings the run leaves, and a criterion that the workflow declares, the thread's id and the name of a session of a unit that is no map unit are written
+- LRF-AC11 (LRF-B23): A check that reads the engine's own definition of each word it writes for the way a unit is entered and for a decision finds each word in the closed list of its field and fails for a word that the list lacks; a fixture run log in which a unit was entered by a join, by a rerun and by a trip back from a declared unit, and a fixture ledger in which pauses were answered by an `event`, an `answer` and an applied deadline, show each of those words in the report
 
 ## Open questions
 
