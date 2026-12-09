@@ -6,7 +6,7 @@ What the final gate of the temperspec workflow requires of the documents a run l
 
 ## Depends on
 
-- `code.spec.md`: how the code gate compares a verification command that fails with the run's base commit, judges it environmental or caused by the change and names it in its evidence (the rows `ts-code-base`, `ts-code-touch`, `ts-code-passes`, `ts-code-nobase` and `ts-code-evidence`)
+- `code.spec.md`: how the code gate compares a verification command that fails with the run's base commit, judges it environmental or caused by the change and names it in its evidence (the package facts `ts-code-base`, `ts-code-touch`, `ts-code-passes`, `ts-code-nobase` and `ts-code-evidence`, rows of its section 7 that a test of the package proves; no gate grades them)
 - `../../../tempergraph/docs/specs/check-contract-and-command-runs.spec.md`: what a check returns and what an environmental result does (CHK-B14); a failed mechanical criterion starts no judge (CHK-B1); a run at the base is reused within a visit (CHK-B20)
 - `../../../tempergraph/docs/specs/gate-and-human.spec.md`: a check result that no step can change pauses with kind `escalation` (HUM-B7); the decision `retry` (HUM-B12)
 - `../../../tempergraph/docs/specs/run-outcome.spec.md`: a failing final criterion sends the run back to the earliest step that serves it (OUT-B16)
