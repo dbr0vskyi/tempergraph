@@ -6,13 +6,13 @@ A gold label is a person's, never a judge's ([judge-calibration.spec.md](judge-c
 
 ## Depends on
 
-- `caller-provenance.spec.md`: who counts as a person (PRV-B14); when a relayed call is backed by a person turn that names a confirmation (PRV-B24)
+- `caller-provenance.spec.md`: who counts as a person (PRV-B14); when a relayed call is backed by a person turn that names a confirmation or a label (PRV-B24); which person turns a relayed call counts (PRV-B27)
 - `judge-calibration.spec.md`: the case set and its labels (JCL-B9); `tune` (JCL-B11); stale labels (JCL-B12); a case is `reviewed` (JCL-B23); the figures (JCL-B24)
 
 ## Does not own
 
 - What a label, a case's state, a stale label and a figure are: `judge-calibration.spec.md`
-- Who counts as a person, which person turn names a confirmation and what a caller block holds: `caller-provenance.spec.md`
+- Who counts as a person, which person turn names a confirmation or a label and what a caller block holds: `caller-provenance.spec.md`
 
 ## Behaviours
 
@@ -129,6 +129,22 @@ WHEN a sheet is printed THE engine SHALL end it, in text and in `--json`, with o
 - GIVEN any sheet WHEN it is printed as text or as `--json` THEN its last line is that line
 - GIVEN a sheet with no entry WHEN it is printed THEN the line is still printed
 
+### LPC-B16 A relayed label needs a person turn that names it
+
+WHEN `evals label` is run as an agent's `--relayed` call whose `relay` is `turn_only` ([PRV-B24](caller-provenance.spec.md)) THE engine SHALL exit 2, write no label and no proposed label, leave every case as it was, and say that a message of the person that names `evals label` is needed.
+
+- GIVEN an agent with `--relayed` whose host session holds a person turn that names `evals label` WHEN it labels a criterion THEN the case holds that person's label for the criterion
+- GIVEN an agent with `--relayed` whose host session holds only a person turn that does not name `evals label` WHEN it runs the same call THEN the command exits 2, every case file is byte-equal and the message says that a message of the person that names `evals label` is needed
+- GIVEN an agent with `--relayed` whose host session holds no person turn WHEN it runs the same call THEN the case holds a proposed label for the criterion and no label
+
+### LPC-B17 A relayed confirmation counts the turns after the sheet was printed
+
+WHEN `evals confirm` is run as an agent's `--relayed` call THE engine SHALL count only the person turns of the host session after the last print of the sheet whose digest the call names in this state root, and every turn before the call when this state root holds no print of that sheet.
+
+- GIVEN a sheet printed at 10:00 and a person turn that names `evals confirm` at 09:50 WHEN the agent confirms the sheet's digest with `--relayed` THEN the command exits 2, writes no label and says that a message of the person that names `evals confirm` is needed
+- GIVEN the same sheet and a person turn that names `evals confirm` at 10:05 WHEN the agent confirms the digest THEN the labels are written and each holds `relay` `turn_named`
+- GIVEN the same sheet printed a second time at 10:20 and no later person turn WHEN the agent confirms the digest THEN the command exits 2 and writes no label
+
 ## Acceptance criteria
 
 - LPC-AC1 (LPC-B1): An agent's `evals label` on a fixture case records a proposed label for its criterion and no label, leaves a person's label for that criterion, the case's state and its other labels byte-equal, and a person's call for the same criterion writes that person's label and no proposed label
@@ -143,3 +159,5 @@ WHEN a sheet is printed THE engine SHALL end it, in text and in `--json`, with o
 - LPC-AC10 (LPC-B12): A confirmation of a digest that a proposed label recorded, changed, made stale or answered since the print, of a digest no sheet had, and of a digest already confirmed each exits 2 with every case file byte-equal and names the pairs or says that no such sheet was printed
 - LPC-AC11 (LPC-B13, LPC-B14): `evals confirm` by an agent, with a name that matches no entry, and on a sheet with no entry each exits 2 with every case file byte-equal
 - LPC-AC12 (LPC-B10, LPC-B13): `evals confirm` of a fixture gate's sheet writes labels holding `relay` `direct` for a person's own call and `relay` `turn_named` for an agent's `--relayed` call, run as a subprocess over a fixture host-session journal that holds a person turn naming the confirmation, and for the same call over a journal that holds only a person turn naming none it exits 2, leaves every case file byte-equal and says why
+- LPC-AC13 (LPC-B16): `evals label` as an agent's `--relayed` call on a fixture case, run as a subprocess over a fixture host-session journal, exits 0 and writes that person's label for a journal with a person turn that names `evals label`, exits 2 with every case file byte-equal and says what to ask the person for a journal with only a person turn that names none, and records a proposed label and no label for a journal with no person turn
+- LPC-AC14 (LPC-B17): `evals confirm --relayed` of a fixture gate's sheet, run as a subprocess over a fixture host-session journal and a sheet printed at a known time, exits 2 with every case file byte-equal for a person turn before the print and for a print repeated after the turn, and writes the labels with `relay` `turn_named` for a person turn after the print

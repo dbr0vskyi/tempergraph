@@ -2,7 +2,7 @@
 
 ## Purpose
 
-How `evals add` decides that an offered fixture holds none of the thread's own text, so that a case from a real run enters a workflow package only as a rewrite. The behaviours CCI-B7 to CCI-B9 are split from [calibration-case-intake](calibration-case-intake.spec.md) by capability, keeping their ids. The **local evidence of a thread** is its request and inputs, the account and the produced values and artifacts of each step attempt, each answer and feedback text a person gave it and each review read for it ([FBK-B15](feedback-and-judge-reliability.spec.md)). The **plain form** of a text is the text in Unicode normalisation form NFKC with its letters case folded, in which each run of characters that are neither letters nor digits is one space and no space stands at either end. The comparison looks for the lines of the thread's local evidence in each file of the fixture and in each name of a file or a folder in it. It sees the same text only: a zero-width character, a look-alike letter of another script, words in another order and a paraphrase make other text, and none is refused. It is a net for copied text and no proof that a rewrite is neutral: the person who reviews the case before it is committed remains the control. People who calibrate a judge depend on it.
+How `evals add` decides that an offered fixture holds none of the thread's own text, so that a case from a real run enters a workflow package only as a rewrite. The behaviours CCI-B7 to CCI-B9 are split from [calibration-case-intake](calibration-case-intake.spec.md) by capability, keeping their ids. The **local evidence of a thread** is its request and inputs, the account and the produced values and artifacts of each step attempt, each answer and feedback text a person gave it and each review read for it ([FBK-B15](feedback-and-judge-reliability.spec.md)). The **plain form** of a text is the text in Unicode normalisation form NFKC with its letters case folded, in which each run of characters that are neither letters nor digits is one space and no space stands at either end. The comparison looks for the lines of the thread's local evidence in each file of the fixture and in each name of a file or a folder in it. It sees the same text only: a zero-width character, a look-alike letter of another script, words in another order and a paraphrase make other text, and none is refused. It reads a line break as a space and also, for one or two breaks of a file, as nothing, so that a line broken inside a word is found. Besides the comparison, the engine refuses a line that is nothing but an e-mail address or a token of a known secret shape, whatever its length and whether or not the thread holds it. It is a net for copied text and no proof that a rewrite is neutral: a refusal costs the author a rewrite of the lines it names, a neutral line that spells a line of the thread once breaks are read as nothing, or that is only an identifier shaped like a token, is refused like a copy, and the person who reviews the case before it is committed remains the control. People who calibrate a judge depend on it.
 
 ## Depends on
 
@@ -22,7 +22,7 @@ How `evals add` decides that an offered fixture holds none of the thread's own t
 
 ### CCI-B7 A fixture that holds a line of the thread's text is refused
 
-WHEN `evals add` is offered a fixture file that holds a line of the thread's local evidence, unchanged or in the presentation and position that CCI-B15 or CCI-B16 states, THE engine SHALL exit 2 and write nothing, in the package or under the state root.
+WHEN `evals add` is offered a fixture file that holds a line of the thread's local evidence, unchanged or in the presentation and position that CCI-B15, CCI-B16 or CCI-B24 states, THE engine SHALL exit 2 and write nothing, in the package or under the state root.
 
 - GIVEN a fixture whose `account.md` holds a line of a step's account WHEN it is added THEN the verb exits 2 and writes nothing
 - GIVEN a fixture whose `request.md` holds a line of a review read for the thread ([FBK-B15](feedback-and-judge-reliability.spec.md)) WHEN it is added THEN the verb exits 2 and writes nothing
@@ -97,6 +97,38 @@ WHEN `evals add` refuses a fixture for what it holds or cannot read THE engine S
 - GIVEN a fixture that holds a line of the request WHEN it is refused THEN the message says that the comparison is a net for copied text and no proof of a neutral rewrite, that the lines and records the comparison leaves out are not compared and that the person who reviews the case remains the control, and it holds none of that line
 - GIVEN a fixture file that is not UTF-8 text WHEN it is refused THEN the message says the same
 
+### CCI-B24 A line of the thread's text broken inside a word is refused
+
+WHEN a line of the thread's local evidence occurs in a fixture file as CCI-B15 or CCI-B16 states once one or two of the file's line breaks are read as nothing instead of as a space, THE engine SHALL refuse the file as CCI-B7 states, a `.json` or `.jsonl` file being read as CCI-B14 states.
+
+- GIVEN a line of the account of eight words broken inside two of its words over three lines of a fixture file WHEN it is added THEN the verb exits 2 and names the file and the line of its first piece
+- GIVEN the same line broken inside three of its words over four lines WHEN it is added THEN the verb does not refuse the file for that line
+- GIVEN a neutral rewrite whose two lines, joined with no space, spell a line of the thread WHEN it is added THEN the verb refuses it, and the rewrite is offered once its lines are reworded
+
+### CCI-B25 A line that is only an e-mail address is refused
+
+WHEN a line of a fixture file, or a string of a `.json` or `.jsonl` file read as CCI-B14 states, holds nothing but one e-mail address (no white space, one `@` with a character before it, and a `.` with a character on each side of it after the `@`) once the white space, list marker and punctuation at its ends are taken off, THE engine SHALL refuse the file as CCI-B7 states, whatever the length of the line, naming the file and the line and printing none of it.
+
+- GIVEN a line of 18 characters that is only an e-mail address WHEN it is added THEN the verb exits 2, names the file and the line and prints no part of the address, although CCI-B9 leaves the line out
+- GIVEN a line that is only `a@b` WHEN it is added THEN the verb does not refuse it
+- GIVEN a line that holds a word and then an e-mail address WHEN it is added THEN the verb does not refuse it for that line
+
+### CCI-B26 A line that is only a long mixed token is refused
+
+WHEN a line of the kind CCI-B25 states holds nothing but one token of 16 or more ASCII letters, digits, hyphens and underscores that holds a letter and a digit, THE engine SHALL refuse the file as CCI-B25 states.
+
+- GIVEN a line that is only `release-2026-12-09` WHEN it is added THEN the verb exits 2 and names the file and the line
+- GIVEN the same text after a word on its line WHEN it is added THEN the verb does not refuse it for that line
+- GIVEN a line that is only a token of 15 letters and digits and a line that is only a token of 20 letters WHEN they are added THEN the verb refuses neither as a secret
+
+### CCI-B27 A line that is only a token with a known credential prefix is refused
+
+WHEN a line of the kind CCI-B25 states holds nothing but one token that begins with `sk-`, `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`, `xoxa-`, `xoxb-`, `xoxp-`, `xoxr-`, `xoxs-`, `AKIA` or `AIza` and goes on for at least eight more ASCII letters, digits, hyphens or underscores, THE engine SHALL refuse the file as CCI-B25 states.
+
+- GIVEN a line that is only `AKIA` and eight capital letters WHEN it is added THEN the verb exits 2 and names the file and the line
+- GIVEN a line that is only `AKIA` and seven capital letters WHEN it is added THEN the verb does not refuse it
+- GIVEN a line that holds a word and then a token that begins with `ghp_` and goes on for twelve letters and digits WHEN it is added THEN the verb does not refuse it for that line
+
 ## Acceptance criteria
 
 - CCI-AC6 (CCI-B7, CCI-B8): A fixture thread whose request, account and feedback each carry a canary refuses a fixture that holds each canary line with exit 2, names the file and the line number and prints no line, and after a clean rewrite is added the canary is in no file of the package and in no output of the verb, before and after
@@ -108,3 +140,5 @@ WHEN `evals add` refuses a fixture for what it holds or cannot read THE engine S
 - CCI-AC14 (CCI-B18): A canary line of the request of eight words used as the name of a file and as the name of a folder is refused with exit 2, nothing written, the folder that holds the name named and no part of the canary printed
 - CCI-AC15 (CCI-B19): A canary that only a value of a checkpoint of the thread holds, one that only a file of its `evidence/` folder holds and one that only a file of its `answers/` folder holds are each refused, and a canary that only the run log holds is not
 - CCI-AC16 (CCI-B20): The message of a refusal for a line, for a name and for a file that is not UTF-8 text says that the comparison is a net for copied text and no proof of a neutral rewrite, that the lines CCI-B9 leaves out and the records CCI-B19 leaves out are not compared and that the person who reviews the case remains the control, and holds no text of the thread
+- CCI-AC20 (CCI-B24): A canary line of the request of eight words, broken inside one of its words over two lines and inside two of its words over three lines of a fixture file, one form to a file, is refused with exit 2, the file and the line of its first piece named and no text printed, the same line broken inside three of its words is not refused for it, and the same breaks between two strings of a `.json` file are refused
+- CCI-AC21 (CCI-B25, CCI-B26, CCI-B27): A fixture file with a line that is only an e-mail address of 18 characters, only a token of 16 letters and digits, only `AKIA` and eight capital letters, one form to a file, is refused with exit 2, the file and the line named and no part of the line printed, and `a@b`, a token of 15 letters and digits, a token of 20 letters, `AKIA` and seven capital letters and an address or a token after a word on its line are not refused for it, and the same lines as strings of a `.json` file are refused

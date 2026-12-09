@@ -6,7 +6,7 @@ How a case from a real run becomes a calibration case with no hand copying and w
 
 ## Depends on
 
-- `calibration-case-comparison.spec.md`: the comparison that refuses a fixture (CCI-B7, CCI-B17, CCI-B18)
+- `calibration-case-comparison.spec.md`: the comparison and the secret rules that refuse a fixture (CCI-B7, CCI-B17, CCI-B18, CCI-B25, CCI-B26, CCI-B27)
 - `judge-calibration.spec.md`: the case set and its fixture (JCL-B9); `tune` and `holdout` (JCL-B11); stale labels and fixtures (JCL-B12); the `out_of_reach` variant and its reach (JCL-B19)
 - `prompt-audit.spec.md`: a criterion backticks the artifact keys it reads (PRA-B9)
 - `run-events.spec.md`: the judgement record names the commit the judge read (EVT-B30)
@@ -69,7 +69,7 @@ WHEN a draft is built and the text of a judged blocker names, in backticks, exac
 
 ### CCI-B6 A rewritten case is added to a package
 
-WHEN `evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder> [--json]` is given a fixture that none of [CCI-B7, CCI-B17 and CCI-B18](calibration-case-comparison.spec.md) refuses THE engine SHALL write the case into the package's `evals/calibration/<gate>/` with the offered fixture, provenance `harvested`, state `candidate`, split `holdout`, no label, the draft's origin ids and the draft's reach for each key the offered references hold, with no model call.
+WHEN `evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder> [--json]` is given a fixture that none of [CCI-B7, CCI-B17, CCI-B18, CCI-B25, CCI-B26 and CCI-B27](calibration-case-comparison.spec.md) refuses THE engine SHALL write the case into the package's `evals/calibration/<gate>/` with the offered fixture, provenance `harvested`, state `candidate`, split `holdout`, no label, the draft's origin ids and the draft's reach for each key the offered references hold, with no model call.
 
 - GIVEN a rewritten fixture with no line of the thread's text WHEN it is added THEN the case is `harvested`, `candidate` and `holdout` and holds no label
 - GIVEN the draft's own fixture offered unchanged WHEN it is added THEN the verb exits 2 and the package holds no new file
