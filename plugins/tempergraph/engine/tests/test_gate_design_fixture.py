@@ -148,7 +148,10 @@ def test_gdr_ac7_the_fixture_pair_leaves_one_finding_of_each_rule_and_none(pair:
 
 def test_gdr_ac8_the_findings_are_info_exit_zero_and_rank_last(pair: tuple[Path, Path], tmp_path: Path) -> None:  # GDR-AC8
     spec = spec_of(pair[0])
-    held = [{"rule": r, "reason": "Accepted for this workflow."} for r in RULES]
+    # the fixture's own unrelated warnings (seeds, readiness, docs drift) are ignored with a reason, so only the
+    # five findings stay live and the exit code shows what they alone do
+    loud = sorted({f.rule for f in audit(spec, {"definition"}, ctx(tmp_path)).findings if f.severity != "info"})
+    held = [{"rule": r, "reason": "Accepted for this workflow."} for r in loud]
     quiet = package(tmp_path / "quiet", "gdr-broken", BREAKING, "c-prose", held)
     for level in ("warning", "error"):
         rep = audit(spec, {"definition"}, ctx(tmp_path))  # the definition layer alone: no package noise
@@ -158,9 +161,9 @@ def test_gdr_ac8_the_findings_are_info_exit_zero_and_rank_last(pair: tuple[Path,
         ranks = [f.severity for f in rep.findings]
         assert ranks == sorted(ranks, key={"error": 0, "warning": 1, "info": 2}.__getitem__)
         # through the verb the five findings change no exit code and rank after every error and warning
-        code, doc = audit_json(pair[0], tmp_path, level)
-        assert code == audit_json(quiet, tmp_path, level)[0]
-        assert {f["severity"] for f in gdr(doc)} == {"info"}
+        code, doc = audit_json(quiet, tmp_path, level)
+        assert code == 0, [(f["rule"], f["severity"]) for f in doc["findings"] if not f["ignored"]]
+        assert len(gdr(doc)) == 5 and {f["severity"] for f in gdr(doc)} == {"info"}
         sev = [f["severity"] for f in doc["findings"]]
         last_loud = max((i for i, s in enumerate(sev) if s in ("error", "warning")), default=-1)
         assert min(i for i, f in enumerate(doc["findings"]) if f["rule"] in RULES) > last_loud
@@ -180,9 +183,13 @@ def test_gdr_ac8_a_package_ignores_each_rule_with_a_reason_and_a_lapsed_until_sh
 def test_gdr_ac8_both_workflows_validate_alike_start_resume_and_end_in_one_state(pair: tuple[Path, Path],
                                                                                repo: Path) -> None:  # GDR-AC8
     specs = {n: dataclasses.replace(spec_of(p), outcome=None) for n, p in zip(("broken", "clean"), pair, strict=True)}
-    found = {n: sorted((f.code, f.severity) for f in validate(s, CAPS) if f.severity == "error")
-             for n, s in specs.items()}
-    assert found["broken"] == found["clean"] == []  # the five findings add no validation error
+    found = {n: sorted((f.code, f.severity) for f in validate(s, CAPS)) for n, s in specs.items()}
+    # the five findings add no validation finding: the errors are the same (none), and every finding of the clean
+    # one is also the broken one's; the broken one adds only what its check gate and fail-case-less check bring
+    assert [x for x in found["broken"] if x[1] == "error"] == [x for x in found["clean"] if x[1] == "error"] == []
+    assert set(found["clean"]) <= set(found["broken"])
+    assert {c for c, _ in found["broken"]} - {c for c, _ in found["clean"]} <= {
+        "check_without_fail_case", "check_without_pass_case", "docs-drift"}
     width = {"broken": 7, "clean": 2}  # the criteria of the first unit's gate
     final = {}
     for name, spec in specs.items():
