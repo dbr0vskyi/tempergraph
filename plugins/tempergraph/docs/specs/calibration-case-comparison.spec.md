@@ -103,7 +103,7 @@ WHEN a line of the thread's local evidence occurs in a fixture file as CCI-B15 o
 
 - GIVEN a line of the account of eight words broken inside two of its words over three lines of a fixture file WHEN it is added THEN the verb exits 2 and names the file and the line of its first piece
 - GIVEN the same line broken inside three of its words over four lines WHEN it is added THEN the verb does not refuse the file for that line
-- GIVEN a neutral rewrite whose two lines, joined with no space, spell a line of the thread WHEN it is added THEN the verb refuses it, and the rewrite is offered once its lines are reworded
+- GIVEN a neutral rewrite whose two lines, joined with no space, spell a line of the thread WHEN it is added THEN the verb refuses it, and the same rewrite with those two lines reworded is added
 
 ### CCI-B25 A line that is only an e-mail address is refused
 

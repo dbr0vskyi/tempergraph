@@ -185,7 +185,7 @@ WHEN a negation word (`no`, `not`, `never`, `neither`, `nor`, `without`, `cannot
 
 - GIVEN the prompt "Please do not run evals confirm yet" WHEN the hook writes the turn THEN its `names` hold no `evals confirm`
 - GIVEN the prompt "Don't wait. Run evals confirm." WHEN the hook writes the turn THEN its `names` hold `evals confirm`
-- GIVEN the prompts "Do not hesitate to run evals confirm" and "Hold off on evals confirm" WHEN the hook writes each turn THEN the first holds no `evals confirm`, so the person names it in a sentence with no negation word, and the second holds it
+- GIVEN the prompts "Do not hesitate to run evals confirm" and "Hold off on evals confirm" WHEN the hook writes each turn THEN the first holds no `evals confirm`, so the person must name it in a sentence with no negation word, and the second holds it although it asks to wait
 
 ### PRV-B27 A relay counts the person turns after what was shown
 

@@ -69,7 +69,7 @@ WHEN a draft is built and the text of a judged blocker names, in backticks, exac
 
 ### CCI-B6 A rewritten case is added to a package
 
-WHEN `evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder> [--json]` is given a fixture that none of [CCI-B7, CCI-B17, CCI-B18, CCI-B25, CCI-B26 and CCI-B27](calibration-case-comparison.spec.md) refuses THE engine SHALL write the case into the package's `evals/calibration/<gate>/` with the offered fixture, provenance `harvested`, state `candidate`, split `holdout`, no label, the draft's origin ids and the draft's reach for each key the offered references hold, with no model call.
+WHEN `evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder> [--json]` is given a fixture that none of [CCI-B7, CCI-B17, CCI-B18 and CCI-B25 to CCI-B27](calibration-case-comparison.spec.md) refuses THE engine SHALL write the case into the package's `evals/calibration/<gate>/` with the offered fixture, provenance `harvested`, state `candidate`, split `holdout`, no label, the draft's origin ids and the draft's reach for each key the offered references hold, with no model call.
 
 - GIVEN a rewritten fixture with no line of the thread's text WHEN it is added THEN the case is `harvested`, `candidate` and `holdout` and holds no label
 - GIVEN the draft's own fixture offered unchanged WHEN it is added THEN the verb exits 2 and the package holds no new file
