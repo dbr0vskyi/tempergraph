@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "discovery",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-dis-general",
+      "evidence": "PARTIAL: Behaviours read as rules, but the JRD-B12 scenario (judge-reading.spec.md:96 'five blocking criteria that rest on one file') and JRD-AC14 (:113) copy the task's recorded case. The JRD-B10 scenario (:82) reads like a fixture. GCR-B2 (gate-criteria.spec.md:22) says 'a spec in the earlier layout'.",
+      "fix": "Replace the copied scenario values with illustrative ones and state GCR-B2 without the layout history",
+      "status": "PARTIAL",
+      "place": "judge-reading.spec.md:82,96,113; gate-criteria.spec.md:22",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}

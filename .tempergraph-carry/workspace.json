@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "exp/opus-q2",
-  "base_commit": null,
+  "branch": "tg/temperspec/q5",
+  "base_commit": "7d64db074ecda4a36510639e7e708898f89ce99a",
   "root_kind": "sibling"
 }

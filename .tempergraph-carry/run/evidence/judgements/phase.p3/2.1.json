@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p3",
+  "visit": 2,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: 3.1: test_gate_criteria.py:177 'OVERSIZED_CEILING = 3' and :211 'assert len(found) <= OVERSIZED_CEILING'. The row asks for the count measured at the base commit. The 3 is the current count, and the comment at :173 names the base commit only for the other figures. 3.2: :214-218 'assert held.get(cid) == severity' over the ten KEPT_FORM_ONLY ids (:186-189). 3.3: :227 'assert len(ids) == BAS…",
+      "fix": "Measure the oversized-step count at the base commit for 3.1. Add a code-check must-pass case and a blocking-finding must-fail case for 3.4, or have the plan accept the stated deviations.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_gate_criteria.py:177,277-282,297-308",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}
