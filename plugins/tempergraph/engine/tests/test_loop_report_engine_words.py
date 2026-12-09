@@ -76,13 +76,13 @@ def test_lrf_ac11_the_engine_reads_words_for_entered_from_and_decisions() -> Non
         <= _decision_words()
 
 
-def test_lrf_ac11_every_decision_word_the_engine_writes_is_in_the_closed_list() -> None:  # LRF-AC11, LRF-B23
+def test_lrf_ac11_every_decision_word_the_engine_writes_is_in_the_closed_list() -> None:  # LRF-AC11, LRF-B23, AC 5
     missing = _decision_words() - report_sets.DECISIONS
     assert not missing, sorted(missing)
     assert report_sets.closed("decision") == report_sets.DECISIONS
 
 
-def test_lrf_ac11_every_entered_from_word_the_engine_writes_is_in_the_closed_list() -> None:  # LRF-AC11, LRF-B23
+def test_lrf_ac11_every_entered_from_word_the_engine_writes_is_in_the_closed_list() -> None:  # LRF-AC11, LRF-B23, AC 5
     written = _entered_from_words() | {w for w in _decision_words() if w in ("back", "rewind", "rearm", "rerun")}
     missing = {w for w in written if w and w not in report_sets.ENTERED_FROM}
     assert not missing, sorted(missing)
