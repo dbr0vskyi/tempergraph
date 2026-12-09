@@ -568,7 +568,7 @@ def worst_case(reason: str, code: int, state: str, **row: Any) -> dict[str, Any]
                 stopped_snap() if state == "stopped" else None, recs)
 
 
-def test_std_ac12_the_worst_case_of_each_stop_kind_with_the_run_facts_fits_4000_characters() -> None:  # STD-AC12
+def test_std_ac12_the_worst_case_of_each_stop_kind_with_the_run_facts_fits_4000_characters() -> None:  # STD-AC12, AC 5
     cases = [("person", 4, "stopped"), ("retry_budget", 5, "stopped"), ("loop_budget", 5, "stopped"),
              ("infrastructure", 5, "stopped"), ("attempt_cap", 5, "stopped"), ("cost_cap", 5, "stopped"),
              ("stopped_by_request", 4, "unfinished"), ("paused", 0, "finished")]
