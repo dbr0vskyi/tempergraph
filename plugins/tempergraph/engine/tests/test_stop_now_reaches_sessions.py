@@ -136,6 +136,7 @@ def test_rct_ac13_now_ends_the_check_worker(repo: Path, tmp_path: Path, monkeypa
 
 
 def test_rct_ac16_now_in_a_judge_session_leaves_no_judgement(repo: Path, tmp_path: Path) -> None:
+    # RCT-AC16
     ex = executor(tmp_path / "pids", hang_judge=True, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: next((tmp_path / "pids").glob("draft.1.judge*.pid.json"), None)
                         if (tmp_path / "pids").exists() else None)
@@ -152,6 +153,7 @@ def test_rct_ac16_now_in_a_judge_session_leaves_no_judgement(repo: Path, tmp_pat
 
 def test_rct_ac16_now_in_the_check_worker_leaves_no_check_record(repo: Path, tmp_path: Path,
                                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+    # RCT-AC16
     pid_file = tmp_path / "check.pid"
     monkeypatch.setenv(CHECK_PID_VAR, str(pid_file))
     ex = executor(repo / "unused", steps=[writes_notes], judges=[judge()])
@@ -166,6 +168,7 @@ def test_rct_ac16_now_in_the_check_worker_leaves_no_check_record(repo: Path, tmp
 
 
 def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Path) -> None:
+    # RCT-AC14
     ex = executor(tmp_path / "pids", hang_step=True, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: tmp_path / "pids" / "draft.1.step.pid.json", watch=True)
     start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
@@ -177,6 +180,7 @@ def test_rct_ac14_a_now_request_is_recorded_when_taken(repo: Path, tmp_path: Pat
 
 
 def test_rct_ac14_a_drain_request_is_recorded_as_the_run_stops(repo: Path, tmp_path: Path) -> None:
+    # RCT-AC14
     ex = executor(tmp_path / "pids", hang_step=True, sleep_s=4.0, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: tmp_path / "pids" / "draft.1.step.pid.json", mode="drain", watch=True)
     out = start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
@@ -193,6 +197,7 @@ def test_rct_ac14_a_drain_request_is_recorded_as_the_run_stops(repo: Path, tmp_p
 
 
 def test_rct_ac1_a_drain_request_ends_no_session(repo: Path, tmp_path: Path) -> None:
+    # RCT-AC1
     ex = executor(tmp_path / "pids", hang_step=True, sleep_s=4.0, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: tmp_path / "pids" / "draft.1.step.pid.json", mode="drain", watch=True)
     out = start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
