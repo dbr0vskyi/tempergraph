@@ -43,6 +43,7 @@ from tempergraph.contracts import (
 )
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.model import flow
+from tempergraph.package.held import registered_root
 from tempergraph.store.layout import now_iso
 
 STATUSES = ("MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE")
@@ -220,8 +221,8 @@ def usable(spec: WorkflowSpec, gate: str) -> tuple[list[Usable], list[dict[str, 
     ids = {c.id: c for c in g.criteria if c.id}
     ok: list[Usable] = []
     skipped: list[dict[str, Any]] = []
-    for c in cases(spec.package_root or Path("."), gate):
-        bad = [lab.get("criterion_id") for lab in c.labels if lab.get("criterion_id") not in ids]
+    for c in cases(registered_root(spec) or Path("."), gate):  # cases lie outside the content a thread holds
+        bad =[lab.get("criterion_id") for lab in c.labels if lab.get("criterion_id") not in ids]
         if bad:
             skipped.append({"case": c.case_id, "why": "invalid", "criteria": bad})
             continue
@@ -606,8 +607,8 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
            "split": split, "binding": b, "repeats": repeats, "variants": list(variants), "partial": partial,
            "skipped": skipped, "results": results, "usage": usage, **({"level": level} if level else {})}
     rec["figures"] = figures(rec, spec)
-    if write and spec.package_root is not None:
-        append_jsonl(calibration_dir(spec.package_root, gate) / "scores.jsonl", rec)
+    if write and registered_root(spec) is not None:
+        append_jsonl(calibration_dir(registered_root(spec), gate) / "scores.jsonl", rec)  # type: ignore[arg-type]
     return rec
 
 

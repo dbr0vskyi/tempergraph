@@ -14,6 +14,7 @@ from typing import Any
 
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.model import flow
+from tempergraph.package import held as held_content
 from tempergraph.run.outcome_trust import trust
 
 CHILD_ORIGIN = "subworkflow:"  # SWF-B9: the origin of a child's outcome record from inside a parent, `subworkflow:<parent>`
@@ -77,7 +78,7 @@ def build(spec: WorkflowSpec, values: Mapping[str, Any], log_path: Path, child: 
             status = statuses.get(c.id) or ("UNMET" if check_failed else "not_judged")
             grader = (c.verifier or {}).get("check") if c.verified_by == "check" else {
                 "executor": (judged or {}).get("judge_executor"), "alias": (judged or {}).get("alias")}
-        criteria.append({"id": c.id, "class": c.verified_by or "none", "severity": c.severity, "trust": trust(c, "outcome", spec.package_root, accepted),
+        criteria.append({"id": c.id, "class": c.verified_by or "none", "severity": c.severity, "trust": trust(c, "outcome", held_content.registered_root(spec), accepted),
                          "status": status, "grader": grader})
     intermediate = []
     for name, io in o.intermediate.items():

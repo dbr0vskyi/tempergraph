@@ -42,6 +42,7 @@ from tempergraph.git import main_checkout
 from tempergraph.model import flow, subworkflow
 from tempergraph.model.diagram import diagram_model
 from tempergraph.model.validate import Finding
+from tempergraph.package import held as held_content
 from tempergraph.run import gate as gatemod
 from tempergraph.run import outcome_record, subrun, supervision
 from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
@@ -925,9 +926,11 @@ def _start(spec: WorkflowSpec, task_id: str, inputs: Mapping[str, str], target: 
                                     **({"schedule": dict(settings.schedule)} if settings.schedule else {}),
                                     **({"dry_run": True} if settings.dry_run else {})},
                            "options": settled.snapshot_json()}}
-        out = _drive(spec, task_id, root, registry, settings, rep.judges, initial, settled,
-                     executors=rep.step_executors, workspace=rec.to_json())
-        fetch = ([f"base_fetch: failed; the worktree starts from the local copy of {rec.base_branch}"]
+        spec, kept = held_content.on_start(spec, children_of(spec), run_dir(root, spec.name, task_id))  # TPC-B1, TPC-B2
+        with subworkflow.holding(kept):
+            out = _drive(spec, task_id, root, registry, settings, rep.judges, initial, settled,
+                         executors=rep.step_executors, workspace=rec.to_json())
+        fetch =([f"base_fetch: failed; the worktree starts from the local copy of {rec.base_branch}"]
                  if rec.base_fetch == "failed" else [])  # WTR-B21, WTR-B7
         out.warnings = list(plan.warnings) + fetch + [f"{w.code}: {w.message}" for w in rep.warnings]
         return _carry_exit(root, spec, task_id, settings, out)
@@ -1072,7 +1075,12 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             lock.acquire()
         except LockHeld:
             return _refuse("running", f"{tid} is running", tid=tid)
+    holds = contextlib.ExitStack()
     try:
+        folder = run_dir(root, spec.name, task_id)
+        declared, kept, unheld = held_content.on_resume(declared, folder)  # TPC-B2, TPC-B5: the content the thread holds
+        holds.enter_context(subworkflow.holding(kept))
+        holds_content = held_content.content_dir(folder, spec.name).is_dir() and spec.name not in {n for _, n in unheld}
         stale = None if probe else take_stop(root, spec.name, task_id, stale=True)
         saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
         try:
@@ -1086,7 +1094,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         gone = _child_gone(declared, snap, kids, tid)  # SWF-B8: a child removed while the parent was paused inside it
         if gone is not None:
             return gone
-        changed = _child_changed(declared, was, snap, kids, tid)  # SWF-B3: the change rules, applied to the child's units
+        changed = _child_changed(declared, was, snap, kids, tid,  # SWF-B3: the change rules, applied to the child's units
+                                 " or resume without `--use-registered`" if holds_content else "")
         if changed is not None:
             return changed
         if was.get("units") and was.get("workflow_version") != _content_version(declared):  # MIG-B15
@@ -1099,7 +1108,8 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             if broken:
                 return _refuse("workflow_changed", f"{tid} cannot resume on workflow version "
                                f"{_content_version(declared)}: {'; '.join(broken)}. Reinstall the version it ran "
-                               f"on ({was.get('workflow_version')}) and resume, or start a new thread", broken,
+                               f"on ({was.get('workflow_version')}) and resume, or start a new thread"
+                               + (" or resume without `--use-registered`" if holds_content else ""), broken,
                                tid=tid)
         try:
             pause = last_record(run_dir(root, spec.name, task_id) / "run.jsonl", "pause")
@@ -1331,6 +1341,9 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             ws_update = None
         if probe:  # every refusal is behind us; nothing was written
             return None
+        spec, more = held_content.hold_missing(spec, folder, unheld)  # TPC-B5: the content the thread did not hold
+        if more:
+            holds.enter_context(subworkflow.holding({**kept, **more}))
         prior = before
         if touch is not None and d is not None:
             intervention(root, spec, task_id, touch, d, feedback, settings, settled, decision=row_decision)
@@ -1352,6 +1365,7 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
         out.warnings.extend(carry_warnings)
         return _carry_exit(root, spec, task_id, settings, out)
     finally:
+        holds.close()
         lock.release()
 
 
@@ -1384,8 +1398,8 @@ def _child_gone(spec: WorkflowSpec, snap: Any, kids: Mapping[str, Any], tid: str
     return None
 
 
-def _child_changed(spec: WorkflowSpec, was: Mapping[str, Any], snap: Any, kids: Mapping[str, Any], tid: str
-                   ) -> RunOutcome | None:
+def _child_changed(spec: WorkflowSpec, was: Mapping[str, Any], snap: Any, kids: Mapping[str, Any], tid: str,
+                   hint: str = "") -> RunOutcome | None:
     """SWF-B3: the change-under-a-thread rules (MIG-B15) applied, per child, to the units of a child whose version
     changed while the parent was paused inside it."""
     options = ((snap.values.get("run") or {}).get("options") or {})
@@ -1404,7 +1418,7 @@ def _child_changed(spec: WorkflowSpec, was: Mapping[str, Any], snap: Any, kids: 
         if broken:
             return _refuse("workflow_changed", f"{tid} cannot resume: the child {rec.workflow if rec else unit!r} changed "
                            f"to {_content_version(got.spec)}: {'; '.join(broken)}. Reinstall the version it ran on "
-                           f"({held.get('workflow_version')}) and resume, or start a new thread", broken, tid=tid)
+                           f"({held.get('workflow_version')}) and resume, or start a new thread{hint}", broken, tid=tid)
     return None
 
 

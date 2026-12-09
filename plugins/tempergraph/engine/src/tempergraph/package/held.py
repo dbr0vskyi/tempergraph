@@ -9,14 +9,17 @@ cases and scores, the improvement target) is read through :func:`registered_root
 
 from __future__ import annotations
 
+import dataclasses
 import os
 import shutil
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
+from typing import Any
 
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.package.inventory import package_files
-from tempergraph.package.loader import LoadedPackage, load_package
+from tempergraph.package.loader import LoadedPackage, PackageNotLoaded, load_package
 from tempergraph.package.manifest import ENGINE_JSON, PLUGIN_JSON, PYPROJECT
 
 CONTENT = "content"
@@ -96,6 +99,93 @@ def replace(run_folder: Path, name: str, staged: Path) -> Path:
 def remove(run_folder: Path) -> None:
     """Remove every held folder of the thread; the rest of the run folder stays."""
     shutil.rmtree(run_folder / CONTENT, ignore_errors=True)
+
+
+# -- the steps a call takes (TPC-B1, TPC-B2, TPC-B5) ---------------------------------------------------------------------
+
+
+def _held_child(run_folder: Path, name: str) -> LoadedPackage | None:
+    try:
+        return load_held(run_folder, name)
+    except PackageNotLoaded:  # a held folder that no longer loads is read as holding none (TPC-B5)
+        return None
+
+
+def on_start(spec: WorkflowSpec, children: Mapping[str, Mapping[str, Any]], run_folder: Path
+             ) -> tuple[WorkflowSpec, dict[str, Path]]:
+    """Hold the registered content of the workflow and of each child (`children` as `runner.children_of` gives
+    them), load the workflow from its held folder so the importer and the check worker read it, and return the spec
+    to run (its `package_root` the held folder) with the held folder of each child by name. A workflow with no
+    package root is returned as it is."""
+    paths: dict[str, Path] = {}
+    for entry in children.values():
+        child = entry["spec"]
+        root = registered_root(child)
+        if root is None or child.builtin or entry["workflow"] in paths:
+            continue
+        paths[entry["workflow"]] = hold(root, run_folder, entry["workflow"])
+    root = registered_root(spec)
+    if root is None:
+        return spec, paths
+    hold(root, run_folder, spec.name)
+    loaded = load_held(run_folder, spec.name)
+    assert loaded is not None
+    return dataclasses.replace(spec, package_root=loaded.spec.package_root), paths
+
+
+def on_resume(spec: WorkflowSpec, run_folder: Path) -> tuple[WorkflowSpec, dict[str, Path], list[tuple[Path, str]]]:
+    """The spec a resume runs, the held folder of each child the thread holds, and the contents the thread holds
+    none of yet: the workflow and each child it does not hold take the registered content (TPC-B5)."""
+    from tempergraph.model import subworkflow
+
+    paths: dict[str, Path] = {}
+    pending: list[tuple[Path, str]] = []
+    if spec.package_root is not None:
+        loaded = _held_child(run_folder, spec.name)
+        if loaded is None:
+            root = registered_root(spec)
+            if root is not None:
+                pending.append((root, spec.name))
+        else:
+            spec = loaded.spec
+
+    def walk(parent: WorkflowSpec, depth: int) -> None:
+        if depth > subworkflow.MAX_DEPTH:
+            return
+        for unit in subworkflow.units_of(parent):
+            rec = parent.units[unit].subworkflow
+            assert rec is not None
+            name = rec.workflow
+            if name in paths or name in {n for _, n in pending}:
+                continue
+            kept = _held_child(run_folder, name)
+            if kept is not None:
+                paths[name] = kept.root
+                walk(kept.spec, depth + 1)
+                continue
+            got = subworkflow.read_child(name)
+            if isinstance(got, subworkflow.Child) and not got.builtin and registered_root(got.spec) is not None:
+                pending.append((registered_root(got.spec), name))  # type: ignore[arg-type]
+                walk(got.spec, depth + 1)
+
+    walk(spec, 0)
+    return spec, paths, pending
+
+
+def hold_missing(spec: WorkflowSpec, run_folder: Path, pending: list[tuple[Path, str]]
+                 ) -> tuple[WorkflowSpec, dict[str, Path]]:
+    """Write the contents `on_resume` found missing, after every refusal has passed. The workflow's own content,
+    when it was missing, is loaded from its held folder so the importer reads it; the spec returned runs on it."""
+    paths: dict[str, Path] = {}
+    for root, name in pending:
+        kept = hold(root, run_folder, name)
+        if name == spec.name:
+            loaded = load_held(run_folder, name)
+            assert loaded is not None
+            spec = dataclasses.replace(spec, package_root=loaded.spec.package_root)
+        else:
+            paths[name] = kept.resolve()
+    return spec, paths
 
 
 def registered_root(spec: WorkflowSpec) -> Path | None:

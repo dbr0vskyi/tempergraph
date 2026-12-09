@@ -34,6 +34,7 @@ from tempergraph.executors.registry import Registry, default_registry
 from tempergraph.improve import autonomy, escape, filing, params, pause_facts, pr_later
 from tempergraph.improve.codehost import CodeHost, GhCodeHost
 from tempergraph.improve.record import read_findings
+from tempergraph.package.held import registered_root
 from tempergraph.run.log import Ledger, LiveSink, estimate
 from tempergraph.store.layout import home_path, now_iso, run_dir
 
@@ -214,7 +215,7 @@ def hand_off(root: Path, spec: WorkflowSpec, task_id: str, thread: str, summary:
               "autonomy": level, "issue_cap": issue_cap, "filing": filing, "filing_source": filing_source, "watch_only": not (friction or outcome) and depth == "off",
               "daily_cap_usd": autonomy.daily_cap(spec.improvement_mode, daily_cap_usd),
               "alias": loop_model or ALIAS, "effort": loop_effort or EFFORT, "trigger": trigger,
-              "package_root": str(spec.package_root) if spec.package_root else None,
+              "package_root": str(registered_root(spec)) if spec.package_root else None,  # never a held copy
               "issue_labels": declared_labels(spec), "own_repository": own_repository}
     if artifact_block is not None:
         ticket["artifact"] = artifact_block

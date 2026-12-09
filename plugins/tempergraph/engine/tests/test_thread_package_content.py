@@ -5,16 +5,37 @@ Fixture packages are built in a temporary folder; the engine's tests name no wor
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import os
+import shutil
+import textwrap
 import time
 from pathlib import Path
+from typing import Any
 
+from tempergraph.constants import ExitCode
+from tempergraph.contracts import SessionRequest, SessionResult
+from tempergraph.durability import engine_file as ef
+from tempergraph.executors.standins import answer, standin
+from tempergraph.improve import calibration as cal
 from tempergraph.package import held
 from tempergraph.package.loader import load_package
+from tempergraph.run import outcome_trust
+from tempergraph.run.rerun import rerun
+from tempergraph.run.runner import resume, start
 from tempergraph.store import logs
+from tempergraph.store.layout import run_dir, state_root_path
 
 from .conftest import hash_tree
+from .fixtures.packages import minimal_package, write
+from .fixtures.subworkflows import home_dir, register_workflow, remove_registry
+from .fixtures.workflows import two_step
+from .test_calibration import gold, spec_at
+from .test_calibration import judge_ex as calibration_judge
+from .test_run import DRAFT, NO_SLEEP, REVIEW, go, judge, registry, verdict_block
+from .test_subworkflow_run import WORK, parent
+from .test_subworkflow_run import records as parent_records
 
 CODE = '''from tempergraph.api import Gate, Step, Workflow, text
 
@@ -166,3 +187,316 @@ def test_a_dry_run_removes_nothing_and_keep_failed_keeps_the_content(tmp_path: P
     assert old / "content" in plan.remove and failed / "content" not in plan.remove
     assert hash_tree(root) == before  # planning (the --dry-run listing) writes nothing
     assert failed / "content" in logs.plan_prune(root, older_than_days=30, keep_failed=False).remove
+
+
+# -- threads run on their held content (TPC-B1 to TPC-B5; phase 2) ------------------------------------------------
+# The fixture package has two units with a person's approval between them; its review check passes in the first
+# registration and fails in the second (`v2-evidence`), so a gate result shows which content a process ran on.
+
+NAME = "held-run"
+DECLARATION = '''
+from tempergraph.api import Gate, Judge, Routing, Step, Value, Workflow, text
+
+from .checks import draft_check, review_check
+
+
+def workflow():
+    return Workflow(
+        order=["@FIRST@", "review"],
+        routing=Routing(description="Two units with a person's approval between them"),
+        issue_repository="acme/held",
+        units={
+            "@FIRST@": Step(prompt="Draft {request} into notes.md", tools=["read", "write"], produces={"notes": "file"},
+                            gate=Gate(check=draft_check, approval=True,
+                                      judge=Judge(file="judges/draft.md", references=["notes"]))),
+            "review": Step(prompt=text("prompts/review.md"), tools=["read"],
+                           produces={"verdict": Value(choices=["ok", "redo"])},
+                           gate=Gate(check=review_check, retry_budget=0,
+                                     judge=Judge(file="judges/draft.md", references=["notes"]))),
+        },
+    )
+'''
+CHECKS = '''
+from tempergraph.api import CheckFinding, CheckResult
+
+
+def draft_check(ctx):
+    return CheckResult(result="PASS", evidence="ok", findings=[CheckFinding(status="pass", criterion="rn-first",
+                                                                           message="ok")])
+
+
+def review_check(ctx):
+    return CheckResult(result="@RESULT@", evidence="@TAG@-evidence",
+                       findings=[CheckFinding(status="@STATUS@", criterion="rn-review", message="@TAG@-evidence")])
+'''
+DRAFT_STEP = answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s-draft")
+
+
+def outcome(first: str) -> dict[str, Any]:
+    def crit(cid: str, check: str) -> dict[str, Any]:
+        return {"id": cid, "severity": "blocker", "verified_by": "check", "serves": ["rn-complete"],
+                "text": f"{cid} holds", "verifier": {"check": check}}
+
+    return {"schema_version": 1, "revision": 1, "statement": "Notes are made and reviewed.",
+            "deliverables": [{"key": "notes", "kind": "file", "where": "the run's branch"}],
+            "final": [{"id": "rn-complete", "severity": "blocker", "verified_by": "judge", "text": "The notes are complete",
+                       "check_method": "Read the notes",
+                       "verifier": {"references": ["notes"], "scale": {
+                           "met": "complete", "partial": "no partial: any gap is UNMET", "unmet": "a gap",
+                           "evidence": "the gaps"}}}],
+            "intermediate": {first: {"statement": "Notes drafted", "criteria": [crit("rn-first", "draft_check")]},
+                             "review": {"statement": "Notes reviewed", "criteria": [crit("rn-review", "review_check")]}},
+            "assumptions": [], "revisions": []}
+
+
+def make_package(base: Path, tag: str = "v1", *, first: str = "draft") -> Path:
+    """The fixture package at content `tag`: `v1` passes the review check, anything else fails it."""
+    root = minimal_package(base, NAME, declaration=DECLARATION.replace("@FIRST@", first))
+    write(root, "outcome.json", outcome(first))
+    rewrite(root, tag)
+    return root
+
+
+def rewrite(root: Path, tag: str) -> None:
+    """Register the package again with another check and prompt: the same folder, new content."""
+    fail = tag != "v1"
+    write(root / "workflow" / NAME.replace("-", "_"), "checks.py", textwrap.dedent(CHECKS).replace(
+        "@RESULT@", "FAIL" if fail else "PASS").replace("@STATUS@", "fail" if fail else "pass").replace("@TAG@", tag))
+    write(root, "prompts/review.md", f"Review {{notes}} ({tag}prompt)\n")
+
+
+def work(req: SessionRequest) -> SessionResult:
+    (req.workdir / "notes.md").write_text("# Added\n# Removed\n")
+    return answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s-draft")
+
+
+def begin(repo: Path, spec: Any, task: str = "T-1", workflow: str = NAME) -> Path:
+    ex = standin("claude", steps=[work], judges=[judge()] * 3)
+    out = start(spec, task, {"request": "Release 1.2 notes"}, repo, registry(ex), NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    return run_dir(state_root_path(repo), workflow, task)
+
+
+def proceed(repo: Path, spec: Any, task: str = "T-1") -> tuple[Any, Any]:
+    ex = standin("claude", steps=[REVIEW], judges=[judge()] * 3)
+    return resume(spec, task, repo, registry(ex), decision="proceed", settings=NO_SLEEP), ex
+
+
+def kinds(folder: Path) -> list[str]:
+    return [json.loads(ln)["kind"] for ln in (folder / "run.jsonl").read_text().splitlines()]
+
+
+def everything(folder: Path) -> bytes:
+    return b"".join(p.read_bytes() for p in sorted(folder.rglob("*")) if p.is_file() and "content" not in p.parts)
+
+
+def test_a_thread_keeps_the_content_it_started_on_after_a_registration(repo: Path, tmp_path: Path) -> None:  # TPC-AC1, AC 1
+    root = make_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin(repo, v1.spec)
+    assert held.load_held(folder, NAME).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+    assert ef.read(state_root_path(repo), NAME, "T-1")["history"][-1]["workflow_version"] == v1.workflow_version
+    rewrite(root, "v2")
+    v2 = load_package(root)
+    assert v2.workflow_version != v1.workflow_version
+    out, ex = proceed(repo, v2.spec)
+    assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)  # version 1's check passes
+    assert "workflow_changed" not in kinds(folder)
+    assert not [r for r in map(json.loads, (folder / "run.jsonl").read_text().splitlines()) if r.get("moved_from")]
+    assert any("v1prompt" in c.request.prompt for c in ex.calls)
+    assert not any("v2prompt" in c.request.prompt for c in ex.calls)
+    assert b"v2-evidence" not in everything(folder) and b"v1-evidence" in everything(folder)
+    assert ef.read(state_root_path(repo), NAME, "T-1")["history"][-1]["workflow_version"] == v1.workflow_version
+
+
+def test_a_thread_started_after_a_registration_holds_the_new_content(repo: Path, tmp_path: Path) -> None:  # TPC-AC1, AC 1, AC 4
+    root = make_package(tmp_path / "pkgs")
+    rewrite(root, "v2")
+    v2 = load_package(root)
+    folder = begin(repo, v2.spec)
+    assert held.load_held(folder, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+    out, _ = proceed(repo, v2.spec)
+    assert out.exit_code is ExitCode.PAUSED and out.payload is not None and out.payload["unit"] == "review"
+    assert b"v2-evidence" in everything(folder)
+
+
+def test_two_threads_on_two_versions_each_run_their_own_check(repo: Path, tmp_path: Path) -> None:  # TPC-AC1, AC 1
+    root = make_package(tmp_path / "pkgs")
+    first = begin(repo, load_package(root).spec, "T-1")
+    rewrite(root, "v2")
+    v2 = load_package(root)
+    second = begin(repo, v2.spec, "T-2")
+    out2, _ = proceed(repo, v2.spec, "T-2")
+    out1, _ = proceed(repo, v2.spec, "T-1")
+    assert out1.exit_code is ExitCode.FINISHED and out2.exit_code is ExitCode.PAUSED
+    assert b"v2-evidence" not in everything(first) and b"v2-evidence" in everything(second)
+
+
+# -- children (TPC-B2, SWF-B3, SWF-B8) -----------------------------------------------------------------------------
+
+
+def child_ex(steps: list[Any]) -> Any:
+    return standin("claude", steps=steps, judges=[judge()] * 5)
+
+
+def test_a_parent_paused_inside_a_child_resumes_on_the_child_it_started_with(repo: Path, tmp_path: Path) -> None:  # TPC-AC2, AC 1
+    pkgs = tmp_path / "pkgs"
+    croot = register_workflow(home_dir(), pkgs, "child", produces=["overview"], approval=True)
+    v1 = load_package(croot).workflow_version
+    out = start(parent(), "T-1", {"request": "Release 1.2 notes"}, repo,
+                registry(child_ex([DRAFT_STEP, WORK, REVIEW])), NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    folder = run_dir(state_root_path(repo), "deliver", "T-1")
+    assert (folder / "content" / "child").is_dir()
+    register_workflow(home_dir(), pkgs, "child", produces=["overview"])  # registered again: no approval pause
+    assert load_package(croot).workflow_version != v1
+    after = resume(parent(), "T-1", repo, registry(child_ex([REVIEW])), decision="proceed", settings=NO_SLEEP)
+    assert after.exit_code is ExitCode.FINISHED, (after.message, after.payload)
+    assert "workflow_changed" not in [r["kind"] for r in parent_records(repo)]
+    assert held.load_held(folder, "child").workflow_version == v1  # type: ignore[union-attr]
+
+
+def test_a_parent_that_has_not_reached_the_child_runs_the_child_registered_when_it_started(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC2, AC 1
+    pkgs = tmp_path / "pkgs"
+    register_workflow(home_dir(), pkgs, "child", produces=["overview"])
+    spec = parent()
+    draft = spec.units["draft"]
+    spec = dataclasses.replace(spec, units={**spec.units, "draft": dataclasses.replace(
+        draft, gate=dataclasses.replace(draft.gate, approval=True))})
+    out = start(spec, "T-1", {"request": "Release 1.2 notes"}, repo, registry(child_ex([DRAFT_STEP])), NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    register_workflow(home_dir(), pkgs, "child", produces=["overview"], approval=True)  # now it would pause for a person
+    after = resume(spec, "T-1", repo, registry(child_ex([WORK, REVIEW])), decision="proceed", settings=NO_SLEEP)
+    assert after.exit_code is ExitCode.FINISHED, (after.message, after.payload)
+    assert (run_dir(state_root_path(repo), "deliver", "T-1") / "content" / "child").is_dir()
+
+
+def test_a_child_removed_from_the_registry_is_still_refused(repo: Path, tmp_path: Path) -> None:  # TPC-AC2, AC 1, SWF-B8
+    register_workflow(home_dir(), tmp_path / "pkgs", "child", produces=["overview"], approval=True)
+    out = start(parent(), "T-1", {"request": "Release 1.2 notes"}, repo,
+                registry(child_ex([DRAFT_STEP, WORK, REVIEW])), NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    remove_registry(home_dir())
+    before = hash_tree(state_root_path(repo))
+    after = resume(parent(), "T-1", repo, registry(child_ex([REVIEW])), decision="proceed", settings=NO_SLEEP)
+    assert after.exit_code is ExitCode.USAGE and after.reason == "child_removed"
+    assert hash_tree(state_root_path(repo)) == before
+
+
+# -- a thread that holds none (TPC-B5, MIG-B15, MIG-B16) -------------------------------------------------------------
+
+
+def test_a_thread_with_no_held_content_takes_the_registered_content(repo: Path, tmp_path: Path) -> None:  # TPC-AC5, AC 4
+    root = make_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin(repo, v1.spec)
+    shutil.rmtree(folder / "content", ignore_errors=True)
+    out, _ = proceed(repo, v1.spec)  # equal versions: no notice, and the content is held from here on
+    assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)
+    assert "workflow_changed" not in kinds(folder)
+    assert held.load_held(folder, NAME).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+
+
+def test_a_thread_with_no_held_content_moves_under_the_migration_tests(repo: Path, tmp_path: Path) -> None:  # TPC-AC5, AC 4
+    root = make_package(tmp_path / "pkgs")
+    folder = begin(repo, load_package(root).spec)
+    shutil.rmtree(folder / "content", ignore_errors=True)
+    rewrite(root, "v2")
+    v2 = load_package(root)
+    out, _ = proceed(repo, v2.spec)
+    assert out.exit_code is ExitCode.PAUSED  # the registered check fails: the thread runs on registered content
+    assert kinds(folder).count("workflow_changed") == 1
+    assert held.load_held(folder, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+
+
+def test_a_thread_with_no_held_content_is_refused_when_the_registered_content_breaks_its_path(
+        repo: Path, tmp_path: Path) -> None:  # TPC-AC5, AC 4
+    folder = begin(repo, load_package(make_package(tmp_path / "pkgs")).spec)
+    shutil.rmtree(folder / "content", ignore_errors=True)
+    other =load_package(make_package(tmp_path / "other", first="intake"))  # the paused unit `draft` is gone
+    before = hash_tree(state_root_path(repo))
+    out, _ = proceed(repo, other.spec)
+    assert out.exit_code is ExitCode.USAGE and out.reason == "workflow_changed" and "draft" in out.message
+    assert hash_tree(state_root_path(repo)) == before and not (folder / "content").exists()
+
+
+def test_a_thread_of_a_workflow_with_no_package_holds_nothing(repo: Path) -> None:  # TPC-AC5, AC 4
+    ex = standin("claude", steps=[DRAFT, REVIEW], judges=[judge(), judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, ex).exit_code is ExitCode.PAUSED
+    ex2 = standin("claude", steps=[REVIEW], judges=[judge()])
+    out = resume(two_step(), "T-1", repo, registry(ex2), decision="proceed", settings=NO_SLEEP)
+    assert out.exit_code is ExitCode.FINISHED
+    assert not (run_dir(state_root_path(repo), "demo", "T-1") / "content").exists()
+
+
+# -- what lies outside the content (TPC-B1, ADR A1) ----------------------------------------------------------------
+
+
+def held_spec_of(registered_spec: Any, tmp_path: Path) -> Any:
+    """A spec whose package folder is a held folder that names `registered_spec`'s folder as its source."""
+    kept = tmp_path / "state" / "runs" / "demo" / "T-1" / "content" / "pkg"
+    kept.mkdir(parents=True)
+    (kept / held.SIDECAR).write_text(str(registered_spec.package_root), encoding="utf-8")
+    return dataclasses.replace(registered_spec, package_root=kept)
+
+
+def test_check_fixtures_are_read_from_the_registered_folder(tmp_path: Path) -> None:  # AC 4, TPC-B1
+    root = make_package(tmp_path / "pkgs")
+    loaded = load_package(root)
+    folder = run_folder(tmp_path, NAME)
+    kept = held.hold(root, folder, NAME)
+    spec = held.load_held(folder, NAME).spec  # type: ignore[union-attr]
+    assert not (kept / "evals").exists() and spec.outcome is not None
+    assert outcome_trust.profile(spec.outcome, spec) == outcome_trust.profile(loaded.spec.outcome, loaded.spec)
+    assert any(c["trust"] == "deterministic" for cov in outcome_trust.coverage(spec.outcome, spec) for c in cov.serving)
+
+
+def test_calibration_cases_and_scores_stay_in_the_registered_folder(tmp_path: Path) -> None:  # AC 4, TPC-B1
+    registered = spec_at(tmp_path / "registered")
+    gold(registered, bad=1, good=1)
+    spec = held_spec_of(registered, tmp_path)
+    assert len(cal.usable(spec, "review")[0]) == 2  # the cases are read from the registered folder
+    cal.score(spec, "review", calibration_judge(), repeats=1, variants=())
+    assert (cal.calibration_dir(registered.package_root, "review") / "scores.jsonl").is_file()
+    assert not (spec.package_root / "evals").exists()
+
+
+def test_the_improvement_ticket_names_the_registered_folder(tmp_path: Path) -> None:  # AC 4, TPC-B1
+    from tempergraph.improve import child as improve_child
+
+    from .test_run import with_outcome_spec
+
+    registered = dataclasses.replace(with_outcome_spec(), package_root=tmp_path / "registered")
+    spec = held_spec_of(registered, tmp_path)
+    path = improve_child.hand_off(tmp_path / ".tempergraph", spec, "T-1", "demo/T-1",
+                                  {"lenses": {"friction": False}, "fingerprints": [], "fault_fingerprints": []},
+                                  dry_run=False, judge_executor="claude", home=tmp_path / "home")
+    assert path is not None
+    assert json.loads(path.read_text())["package_root"] == str(registered.package_root)
+
+
+def test_a_package_registered_once_gives_equal_versions_and_the_same_records(repo: Path, tmp_path: Path) -> None:  # AC 4
+    root = make_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin(repo, v1.spec)
+    held_version = held.load_held(folder, NAME).workflow_version  # type: ignore[union-attr]
+    out, _ = proceed(repo, load_package(root).spec)
+    assert out.exit_code is ExitCode.FINISHED
+    assert held_version == load_package(root).workflow_version == v1.workflow_version
+    assert "workflow_changed" not in kinds(folder)
+
+
+def test_a_rerun_starts_a_thread_that_holds_the_content_registered_then(repo: Path, tmp_path: Path) -> None:  # AC 4, TPC-B1
+    root = make_package(tmp_path / "pkgs")
+    folder = begin(repo, load_package(root).spec)
+    out, _ = proceed(repo, load_package(root).spec)
+    assert out.exit_code is ExitCode.FINISHED
+    rewrite(root, "v2")
+    v2 = load_package(root)
+    ex = standin("claude", steps=[work], judges=[judge()] * 3)
+    again = rerun(v2.spec, "T-1", repo, registry(ex), start_at="start", settings=NO_SLEEP, task_id="T-2")
+    assert again.exit_code is ExitCode.PAUSED, again.message  # type: ignore[union-attr]
+    new = run_dir(state_root_path(repo), NAME, "T-2")
+    assert held.load_held(new, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+    assert held.load_held(folder, NAME).workflow_version != v2.workflow_version  # type: ignore[union-attr]
