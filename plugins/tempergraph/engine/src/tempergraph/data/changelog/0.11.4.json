@@ -4,10 +4,10 @@
   "entries": [
     {
       "id": "E0.11.4-1",
-      "audience": "author",
+      "audience": "operator",
       "kind": "behaviour",
       "breaking": false,
-      "surface": "audit",
+      "surface": "cli",
       "subject": "`audit prompts` flags dated prompt patterns",
       "detect": [],
       "migrate": {
