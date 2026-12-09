@@ -17,7 +17,9 @@ The gate only routes. The human node is the single place a run pauses, and only 
 - `flow-extensions.spec.md`: deadlines (FLX-B8); operator breakpoints (FLX-B10)
 - `independence-guard.spec.md`: what the guard discards (GRD-B2, GRD-B3, GRD-B4)
 - `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9); an unresolved gap (JDG-B13)
+- `judge-block-place.spec.md`: a block that names no place in the step's artifact (JBP-B5)
 - `map-unit.spec.md`: what is refused (MAP-B11)
+- `not-decided-check-results.spec.md`: a check result that is not decided (NDC-B2)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15); rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18)
 - `run-outcome.spec.md`: verifier classes (OUT-B10); one class per criterion (OUT-B12)
 - `run-settings-and-overrides.spec.md`: snapshot and resume (RST-B26); tool grants (RST-B28); escalation for tool access (RST-B29); grants are tracked (RST-B30)
@@ -47,10 +49,11 @@ WHEN the human node interrupts THE engine SHALL print the payload (`kind`, `unit
 
 ### HUM-B7 What pauses as an escalation
 
-WHEN a gate meets an unresolved gap ([JDG-B13](judge-and-verdict.spec.md)), a workflow escalation rule, a check FAIL marked environmental, a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets, a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
+WHEN a gate meets an unresolved gap ([JDG-B13](judge-and-verdict.spec.md)), a workflow escalation rule, a check FAIL marked environmental, a check result `MAYBE` that takes the environmental or the person route (NDC-B2), a block that names no place in the step's artifact (JBP-B5), a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets, a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
 
 - GIVEN an attempt that was refused the `shell` tool WHEN its gate decides THEN the run pauses with kind `escalation` and the payload lists the refused names and the `--grant` or `--allow-command` that fixes each ([RST-B28, RST-B29, RST-B30](run-settings-and-overrides.spec.md))
 - GIVEN a check FAIL marked environmental WHEN the gate decides THEN no retry runs and the run pauses with kind `escalation`
+- GIVEN a gate with no judge whose check returns `MAYBE` WHEN the gate decides THEN no retry runs and the run pauses with kind `escalation`
 
 ### HUM-B8 What pauses as budget
 
