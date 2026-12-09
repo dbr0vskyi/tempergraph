@@ -68,7 +68,7 @@ def fixture_threads(repo: Path, kept: list[Callable[[], None]], prefix: str) -> 
 
 
 def test_wait_any_prints_stops_and_writes_nothing_wtv_ac1(repo: Path, kept: list[Callable[[], None]]) -> None:
-    # WTV-AC1 (WTV-B1 to WTV-B4), DUR-AC3: the hash and size of every file are the same before and after
+    # WTV-AC1 (WTV-B1 to WTV-B4), AC 1, AC 5, DUR-AC3: the hash and size of every file are the same before and after
     ids = fixture_threads(repo, kept, "A")
     whys = [cli(repo, None, "why", t, "--json")[1] for t in ids[1:]]
     assert all(isinstance(d, dict) for d in whys)
@@ -110,7 +110,7 @@ def test_wait_any_first_named_pauses_during_the_wait_wtv_ac2(
 
 def test_wait_timeout_names_the_running_threads_and_prints_no_stop_wtv_ac3(
         repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
-    # WTV-AC3 (WTV-B1, WTV-B2, WTV-B3): a timeout, in both forms of wait, and a verdict end
+    # WTV-AC3 (WTV-B1, WTV-B2, WTV-B3), AC 2: a timeout, in both forms of wait
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "C-1")[0] == ExitCode.PAUSED
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "C-2")[0] == ExitCode.PAUSED
     clocked(monkeypatch, Polls())
@@ -124,7 +124,14 @@ def test_wait_timeout_names_the_running_threads_and_prints_no_stop_wtv_ac3(
     assert (doc["reason"], doc["state"], doc["stops"], doc["thread_id"]) == ("timeout", "running", [], None)
     assert doc["threads"] == [{"thread_id": "demo/C-1", "state": "running"},
                               {"thread_id": "demo/C-2", "state": "running"}]
-    # a new gate verdict on a running thread ends `wait` of one thread with exit 0 and no stop document
+    for free in kept:
+        free()
+
+
+def test_wait_ends_on_a_new_gate_verdict_with_no_stop_document_wtv_ac3(
+        repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
+    # WTV-AC3 (WTV-B1, WTV-B2): a new gate verdict on a running thread ends `wait` of one thread with exit 0 and no stop document
+    assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "C-1")[0] == ExitCode.PAUSED
     rows = iter({"thread_id": "demo/C-1", "state": "running", "last_verdict": v} for v in ("UNMET", "MET", "MET"))
     sigs = iter(range(100))
     monkeypatch.setattr(st, "row", lambda *a, **k: next(rows))
@@ -138,7 +145,7 @@ def test_wait_timeout_names_the_running_threads_and_prints_no_stop_wtv_ac3(
 
 def test_wait_does_not_end_on_the_pause_a_resume_is_answering_wtv_ac4(
         repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
-    # WTV-AC4 (WTV-B5): the lock of a paused thread is held, as while a resume answers its pause
+    # WTV-AC4 (WTV-B5), AC 4: the lock of a paused thread is held, as while a resume answers its pause
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "D-1")[0] == ExitCode.PAUSED
     clocked(monkeypatch, Polls())
     code, doc, err = cli(repo, None, "wait", "demo/D-1", "--timeout", "5")

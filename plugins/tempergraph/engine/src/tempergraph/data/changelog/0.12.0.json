@@ -380,7 +380,7 @@
         "action": "none",
         "reason": "the `wait` document gains keys and `schema_version` stays 1; no setting, record or document of a workflow changes"
       },
-      "line": "`wait` now prints the stop document of each thread that is not running and which threads still run, with `--text` for a text form, and its help states the default timeout and exit codes.",
+      "line": "`wait` now prints why each stopped thread stopped and which still run, with `--text` for text; its help states the timeout and exit codes.",
       "group": "Run state",
       "note": "The `wait` document gains `stops` (the `why` document of each named thread that is not running) and `threads` (one entry per named thread, with `stopped_before_wait` on each thread that is not running), in the single-thread form too; `--text` prints the reason first, then the running threads, then each stop document. `wait --any` reads every named thread at its first poll. `wait --help` states the default of `--timeout` and the exit codes 0, 2, 3, 4 and 5. Proof: WTV-AC1 to WTV-AC7, CLI-AC24."
     }

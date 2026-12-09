@@ -76,7 +76,7 @@ def test_resume_help_describes_its_arguments_and_spelled_settings() -> None:
 
 
 def test_wait_help_shows_the_default_timeout_and_the_exit_codes() -> None:
-    # CLI-AC24 (CLI-B33)
+    # CLI-AC24 (CLI-B33), AC 3
     wait = dict(_parsers(_parser()))[("wait",)]
     default = wait.parse_args(["x/y"]).timeout
     flat = " ".join(wait.format_help().split())
