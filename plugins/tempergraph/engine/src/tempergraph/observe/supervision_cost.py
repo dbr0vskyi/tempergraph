@@ -110,7 +110,7 @@ def _check(kind: str, value: Any, rule: str) -> bool:
         return isinstance(value, list) and len(value) <= 256 and all(isinstance(t, str) and ID.match(t) for t in value)
     if rule == "words":
         return isinstance(value, list) and len(value) <= 32 and all(
-            isinstance(t, str) and re.match(r"^[a-z0-9_:-]{1,40}$", t) for t in value)
+            isinstance(t, str) and re.match(r"^[a-z0-9_:-]{1,40}( [a-z0-9_:-]{1,40})?$", t) for t in value)
     if rule == "bool":
         return isinstance(value, bool)
     if rule == "int":
@@ -314,13 +314,12 @@ def _engine_words(command: str) -> list[str] | None:
 
 
 def _names(prompt: str, root: Path | None) -> list[str]:
-    """PRV-B15, PRV-B24: the decision words of open pauses, and the pair `evals` `confirm`, that occur as whole
-    words in the prompt; no text kept."""
+    """PRV-B15, PRV-B25, PRV-B26: the decision words of open pauses, `evals confirm` and `evals label`, each kept
+    as one name when it occurs in order as whole words with no negation word before it in its sentence; no text
+    kept."""
     if not prompt:
         return []
-    words: set[str] = set()
-    if all(re.search(rf"(?<![\w-]){w}(?![\w-])", prompt.lower()) for w in ("evals", "confirm")):
-        words.update(("evals", "confirm"))
+    words: set[str] = {"evals confirm", "evals label"}
     runs = root / "runs" if root is not None else None
     for log in sorted(runs.glob("*/*/run.jsonl")) if runs is not None and runs.is_dir() else []:
         with contextlib.suppress(Exception):
@@ -330,8 +329,26 @@ def _names(prompt: str, root: Path | None) -> list[str]:
             p = last_record(log, "pause") or {}
             for d in p.get("decisions") or []:
                 words.add(str(d).split(":")[0])
-    found = {w for w in words if re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", prompt.lower())}
-    return sorted(w for w in found if re.match(r"^[a-z0-9_:-]{1,40}$", w))
+    text = prompt.lower()
+    found = {w for w in words if _named(text, w)}
+    return sorted(w for w in found if re.match(r"^[a-z0-9_:-]{1,40}( [a-z0-9_:-]{1,40})?$", w))
+
+
+_NEGATION = re.compile(r"(?<![\w-])(?:no|not|never|neither|nor|without|cannot)(?![\w-])|\w+n['’]t(?![\w-])")
+_SENTENCE_END = re.compile(r"[.!?]\s+|\n")
+
+
+def _named(text: str, phrase: str) -> bool:
+    """One occurrence of `phrase` in order, whole words, with no negation word before it in its sentence."""
+    pattern = r"\s+".join(re.escape(w) for w in phrase.split(" "))
+    for m in re.finditer(rf"(?<![\w-]){pattern}(?![\w-])", text):
+        before = text[:m.start()]
+        start = 0
+        for s in _SENTENCE_END.finditer(before):
+            start = s.end()
+        if not _NEGATION.search(before[start:]):
+            return True
+    return False
 
 
 def _transcript_usage(path: Path, offset: int) -> tuple[list[dict[str, Any]], int, int]:
