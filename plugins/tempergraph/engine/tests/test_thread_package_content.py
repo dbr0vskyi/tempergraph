@@ -482,6 +482,35 @@ def test_calibration_cases_and_scores_stay_in_the_registered_folder(tmp_path: Pa
     cal.score(spec, "review", calibration_judge(), repeats=1, variants=())
     assert (cal.calibration_dir(registered.package_root, "review") / "scores.jsonl").is_file()
     assert not (spec.package_root / "evals").exists()
+    assert cal.state(spec, "review").state == cal.state(registered, "review").state  # the scores are read there too
+
+
+def test_a_package_root_that_is_no_package_is_held_as_no_content(tmp_path: Path) -> None:  # AC 4, TPC-B5
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    spec = dataclasses.replace(two_step(), package_root=bare)
+    folder = run_folder(tmp_path)
+    got, children = held.on_start(spec, {}, folder)
+    assert got is spec and children == {} and not (folder / held.CONTENT).exists()
+    assert held.on_resume(spec, folder) == (spec, {}, [])
+
+
+def test_a_gate_judge_may_read_the_content_a_thread_holds_and_the_dependency_is_found_beside_its_source(
+        tmp_path: Path) -> None:  # AC 4, TPC-B2, GRD-B11, GRD-B13, ECC-B16
+    from tempergraph.executors.claude import plugin_dirs
+    from tempergraph.run.nodes import _judge_plugin_dir
+
+    root = write_package(tmp_path / "market")
+    write(root, ".claude-plugin/plugin.json", {"name": "held-fix-tgraph", "version": "0.1.0", "dependencies": ["engine-plugin"]})
+    write(root.parent / "engine-plugin", ".claude-plugin/plugin.json", {"name": "engine-plugin"})
+    folder = run_folder(tmp_path)
+    state = tmp_path / "state"
+    kept = held.hold(root, folder, "held-fix")
+    work = tmp_path / "work"
+    work.mkdir()
+    assert _judge_plugin_dir(kept, work, state) == kept  # a held folder lies in a run's folder and holds no record
+    assert _judge_plugin_dir(folder, work, state) is None  # the run's folder itself is still never named
+    assert [d.resolve() for d in plugin_dirs(kept)] == [kept.resolve(), (root.parent / "engine-plugin").resolve()]
 
 
 def test_the_improvement_ticket_names_the_registered_folder(tmp_path: Path) -> None:  # AC 4, TPC-B1

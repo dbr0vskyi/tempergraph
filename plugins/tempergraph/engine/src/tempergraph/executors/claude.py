@@ -195,6 +195,8 @@ def plugin_dirs(root: Path) -> list[Path]:
     """ECC-B16: the workflow plugin's root, then each plugin its `.claude-plugin/plugin.json` names under
     `dependencies` that is found beside it: a sibling folder of that name (a marketplace checkout) or, in Claude Code's
     plugin cache, the newest version folder of that name. A dependency found nowhere is left out."""
+    from tempergraph.package.held import source_of
+
     out = [root]
     try:
         deps = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("dependencies")
@@ -205,7 +207,8 @@ def plugin_dirs(root: Path) -> list[Path]:
         name = str(name).split("@", 1)[0]
         if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", name):
             continue
-        found = _plugin_named(root.parent / name, name) or _newest_version(root.parent.parent / name, name)
+        beside = source_of(root)  # a plugin a thread holds is found beside the folder it was registered from (TPC-B2)
+        found = _plugin_named(beside.parent / name, name) or _newest_version(beside.parent.parent / name, name)
         if found is not None and found.resolve() not in {d.resolve() for d in out}:
             out.append(found)
     return out

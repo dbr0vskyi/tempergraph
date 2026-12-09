@@ -884,7 +884,7 @@ def state(spec: WorkflowSpec, gate: str, *, observed: Mapping[str, Any] | None =
     ``observed`` is the binding of the gate's latest production judgement, when a state root is at hand: an
     executor version or model slug that changed since the score makes it `stale` (JCL-B3).
     ``production_grade(gate, binding)`` is FBK's grade, for `contradicted` (JCL-B7)."""
-    root = spec.package_root
+    root = registered_root(spec)  # the scores lie outside the content a thread holds (TPC-B1)
     level = _base_level(spec, gate, level)
     cur = current_binding(spec, gate, observed=observed, home=home, level=level)
     st = State(gate=gate, state="unscored", binding=cur, level=level)

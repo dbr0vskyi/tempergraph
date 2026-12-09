@@ -104,6 +104,17 @@ def remove(run_folder: Path) -> None:
 # -- the steps a call takes (TPC-B1, TPC-B2, TPC-B5) ---------------------------------------------------------------------
 
 
+def _is_package(root: Path | None) -> bool:
+    """True when `root` is a package folder that can be copied and loaded (it holds the engine manifest); a spec
+    whose `package_root` is no package, as a bare folder a caller names for its files, is held as no content."""
+    return root is not None and (root / ENGINE_JSON).is_file()
+
+
+def is_held(root: Path | None) -> bool:
+    """True when `root` is a held folder of a thread (it lies in a `content` folder and names its source)."""
+    return root is not None and root.parent.name == CONTENT and (root / SIDECAR).is_file()
+
+
 def _held_child(run_folder: Path, name: str) -> LoadedPackage | None:
     try:
         return load_held(run_folder, name)
@@ -121,11 +132,11 @@ def on_start(spec: WorkflowSpec, children: Mapping[str, Mapping[str, Any]], run_
     for entry in children.values():
         child = entry["spec"]
         root = registered_root(child)
-        if root is None or child.builtin or entry["workflow"] in paths:
+        if root is None or not _is_package(root) or child.builtin or entry["workflow"] in paths:
             continue
         paths[entry["workflow"]] = hold(root, run_folder, entry["workflow"])
     root = registered_root(spec)
-    if root is None:
+    if root is None or not _is_package(root):
         return spec, paths
     hold(root, run_folder, spec.name)
     loaded = load_held(run_folder, spec.name)
@@ -140,7 +151,7 @@ def on_resume(spec: WorkflowSpec, run_folder: Path) -> tuple[WorkflowSpec, dict[
 
     paths: dict[str, Path] = {}
     pending: list[tuple[Path, str]] = []
-    if spec.package_root is not None:
+    if _is_package(spec.package_root):
         registered = full_version(spec)  # read before the held folder is loaded: a load points the importer at its folder
         loaded = _held_child(run_folder, spec.name)
         if loaded is None:
@@ -167,7 +178,7 @@ def on_resume(spec: WorkflowSpec, run_folder: Path) -> tuple[WorkflowSpec, dict[
                 walk(kept.spec, depth + 1)
                 continue
             got = subworkflow.read_child(name)
-            if isinstance(got, subworkflow.Child) and not got.builtin and registered_root(got.spec) is not None:
+            if isinstance(got, subworkflow.Child) and not got.builtin and _is_package(registered_root(got.spec)):
                 pending.append((registered_root(got.spec), name))  # type: ignore[arg-type]
                 walk(got.spec, depth + 1)
 
@@ -191,14 +202,17 @@ def hold_missing(spec: WorkflowSpec, run_folder: Path, pending: list[tuple[Path,
     return spec, paths
 
 
-def registered_root(spec: WorkflowSpec) -> Path | None:
-    """The registered folder a spec's files outside the content are read from: a held spec names its source."""
-    root = spec.package_root
-    if root is None:
-        return None
-    if root.parent.name == CONTENT and (root / SIDECAR).is_file():
+def source_of(root: Path) -> Path:
+    """The registered folder a package folder came from: a held folder names its source, any other folder is its own."""
+    if is_held(root):
         try:
             return Path((root / SIDECAR).read_text(encoding="utf-8").strip())
         except OSError:
             return root
     return root
+
+
+def registered_root(spec: WorkflowSpec) -> Path | None:
+    """The registered folder a spec's files outside the content are read from: a held spec names its source."""
+    root = spec.package_root
+    return None if root is None else source_of(root)
