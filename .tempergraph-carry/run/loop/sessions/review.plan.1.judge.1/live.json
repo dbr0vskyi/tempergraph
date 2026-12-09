@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.plan.1.judge.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 1449,
+  "turns_so_far": 1,
+  "pgid": 4148433,
+  "last_event_at": "2026-12-09T20:51:13.214Z",
+  "updated_at": "2026-12-09T20:51:13.215Z",
+  "pid": 4126705,
+  "ended": false
+}

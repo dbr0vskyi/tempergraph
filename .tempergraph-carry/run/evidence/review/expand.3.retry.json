@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.3.retry",
+  "view_chars": 10657,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        2,
+        3,
+        4,
+        5
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.45,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The prompt requires opening plan.rule.md with the read tool, but the session read only the plan and ran one grep, so the rule file was never opened."
+    },
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        4,
+        5
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "R6 and AC 5 allow two changed existing assertions while rows 1.4 and 2.5 need three more, and the step cannot edit sections 0 and 1, so the upstream plan or request needs the fix."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Procedure 1: read the plan",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Procedure 1: read the specs the plan names",
+      "status": "unclear",
+      "turns": []
+    },
+    {
+      "item": "Rules to follow: open plan.rule.md with the read tool",
+      "status": "not_followed",
+      "turns": []
+    },
+    {
+      "item": "Limits: edit only task tables and Verification; do not repair the design",
+      "status": "followed",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "If blocked: end with UPSTREAM line naming the faulty earlier output",
+      "status": "unclear",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "Procedure 2-6: write task rows, commands and proof table",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

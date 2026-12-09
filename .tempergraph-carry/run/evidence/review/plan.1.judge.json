@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "session_key": "plan.1.judge",
+  "view_chars": 6354,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        4,
+        5,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.85,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge graded ts-plan-spec as MET after reading only one referenced spec in full and taking the other four from grep lines, so it should open those spec files with the read tool before grading."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        5,
+        12
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The all-met verdict for ts-plan-spec rests on quoted search output (for example JDG-B17) rather than on lines read from the file, which the intent says caps the grade at PARTIAL."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        7,
+        9,
+        10
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Three overlapping greps for unread_place and JUO-B returned little each time, where opening the spec files would have answered the question directly."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}
