@@ -765,3 +765,80 @@ temperspec/q5: temperspec/q5 is waiting for a person
   tempergraph resume temperspec q5 --decision <proceed|retry|back:plan|back:discovery|back:triage|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
   next: tempergraph status temperspec/q5 --detail --unit code
         tempergraph attention
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "budget",
+  "thread_id": "temperspec/q5",
+  "message": "temperspec/q5 is waiting for a person",
+  "payload": {
+    "kind": "budget",
+    "unit": "independent_review",
+    "item": null,
+    "reason": "loop_budget",
+    "artifacts": [
+      "findings"
+    ],
+    "rubric": [
+      {
+        "n": 1,
+        "id": "ts-rev-form",
+        "text": "Each finding names an existing file, a line inside it and a mark, in numbered order, or the section says None",
+        "severity": "blocker"
+      },
+      {
+        "n": 2,
+        "id": "ts-rev-session",
+        "text": "The reader opened no hand-over document of the run and wrote no file but its draft",
+        "severity": "blocker"
+      },
+      {
+        "n": 3,
+        "id": "ts-rev-commit",
+        "text": "Every file the step left is committed, with nothing uncommitted in the workspace",
+        "severity": "blocker"
+      },
+      {
+        "n": 4,
+        "id": "ts-rev-step",
+        "text": "In the quick lane every blocking finding sends the run to the code step, in any other lane a blocking finding on a file the change touches sends the run to the code step, any other blocking finding to the plan step",
+        "severity": "blocker"
+      },
+      {
+        "n": 5,
+        "id": "ts-rev-blockers",
+        "text": "No finding the reader marked blocking remains",
+        "severity": "blocker"
+      }
+    ],
+    "blockers": [
+      {
+        "criterion": "ts-rev-blockers",
+        "place": ".tempergraph/review/findings.md:3-4",
+        "problem": "UNMET: Two findings are marked blocking, and the check sends the run back to the `code` step. (1) `plugins/temperspec-tgraph/tests/test_gate_criteria.py:224` (findings.md:3) blocking: criterion 3 is not met. The ten form-only criteria (`ts-dis-uncertain`, `ts-rev-form`, `ts-dis-form`, `ts-plan-form`, `ts-plan-size`, `ts-exp-opened`, `ts-code-ruleread`, `ts-phs-proof`, `ts-tri-form`, `ts-code-order`) are left as they were. Their checks accept no equivalent form, no step is told an exact fix inside its attempt, and no criterion is lowered; the change to `workflow/temperspec/checks.py` only removes code. The test's own comment defers 'the tolerance, stated fixes and demotions' to 'slice q5b'. The only test for criterion 3 asserts that the ten keep their severity, which is the opposite of the work asked for. No must-pass fixture was added from the five recorded misreads. (2) `plugins/temperspec-tgraph/tests/test_gate_criteria.py:259` (findings.md:4) blocking: criterion 4's table of change\u2026",
+        "fix": "Go back to the code step: do the criterion 3 work on the ten form-only criteria, and deliver the criterion 4 table with real figures.",
+        "defect_in": "code_report"
+      }
+    ],
+    "blockers_left_out": 0,
+    "decisions": [
+      "proceed",
+      "retry",
+      "back:plan",
+      "back:code",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--q5",
+    "resume": "tempergraph resume temperspec q5 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/q5 --detail --unit independent_review",
+    "tempergraph attention"
+  ]
+}
+temperspec/q5: temperspec/q5 is waiting for a person
+  tempergraph resume temperspec q5 --decision <proceed|retry|back:plan|back:code|stop> --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/q5 --detail --unit independent_review
+        tempergraph attention
