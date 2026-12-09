@@ -1,5 +1,7 @@
 # A step's check confirms that each rule file its prompt names was opened
 
+Replaced by [`a-step-check-counts-a-rule-file-opened-by-any-session-of-the-visit`](a-step-check-counts-a-rule-file-opened-by-any-session-of-the-visit.adr.md), which restates this record's decision and changes one point, the record the check reads, from the attempt's own session to every session of the visit. This record stays as it was accepted and holds the options and the reasons.
+
 ## Context
 
 Triage and plan left `documents.rule.md` unopened in every reviewed run, and a short discovery retry got the hand-off's section order wrong after only searching `task-notes.rule.md` (issue 72, from [research `does-the-improvement-loop-find-what-a-reviewer-finds`](../../../tempergraph/docs/research/does-the-improvement-loop-find-what-a-reviewer-finds.rsrch.md) F7). The issue allows two answers: put the part of the rule the step must follow into its prompt, or have the check confirm from the session record that the named rule file was read. Neither is built.
