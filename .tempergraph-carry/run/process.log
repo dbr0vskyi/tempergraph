@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "exit_code": 3,
+  "reason": "input",
+  "thread_id": "temperspec/j2",
+  "message": "temperspec/j2 is waiting for a person",
+  "payload": {
+    "kind": "input",
+    "unit": "ask_owner",
+    "item": null,
+    "reason": "input",
+    "artifacts": [],
+    "rubric": [],
+    "blockers": [],
+    "blockers_left_out": 0,
+    "decisions": [
+      "answer:<name>=<value>",
+      "proceed",
+      "stop"
+    ],
+    "workspace": "/home/dbr0vskyi/projects/tempergraph.worktrees/temperspec--j2",
+    "resume": "tempergraph resume temperspec j2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>",
+    "questions": [
+      {
+        "name": "g5",
+        "text": "G5: When a judgement still has failing blockers that all rest on a place the judge did not open, after the one re-read, which pause does the run take instead of a step retry? a) an escalation with a reason of its own beside `no_place`, naming each blocker and the files not opened b) fold the case into `no_place` c) a pause of a new kind",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b",
+          "c"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      },
+      {
+        "name": "u4",
+        "text": "U4: What a stop of criterion 3 costs in pauses (the same question as G5). a) one escalation pause per such attempt b) one pause, then the run takes the operator's decision word as for `no_place`",
+        "kind": "choice",
+        "choices": [
+          "a",
+          "b"
+        ],
+        "required": true,
+        "default": "a",
+        "answered": false
+      }
+    ],
+    "context": [
+      "triage_note"
+    ],
+    "deadline_at": "2026-12-10T20:09:12+00:00",
+    "on_deadline": "defaults"
+  },
+  "refusals": [],
+  "warnings": [],
+  "next": [
+    "tempergraph status temperspec/j2 --detail --unit ask_owner",
+    "tempergraph attention"
+  ]
+}
+temperspec/j2: temperspec/j2 is waiting for a person
+  tempergraph resume temperspec j2 --decision answer:<name>=<value> [--decision answer:...] [--decision proceed] --reason <engine_defect|judge_error|environment|plan|request|other>
+  next: tempergraph status temperspec/j2 --detail --unit ask_owner
+        tempergraph attention
