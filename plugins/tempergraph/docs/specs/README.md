@@ -147,3 +147,4 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [not-decided-check-results.spec.md](not-decided-check-results.spec.md) NDC: what a check's not-decided answer is, the three routes a gate takes for it, the pause it ends in and what the check's record says.
 - [judge-remarks.spec.md](judge-remarks.spec.md) RMK: a judge's remarks: how they are read and kept, that they decide nothing and how they reach the next attempt or unit as notes.
 - [judge-block-place.spec.md](judge-block-place.spec.md) JBP: the owner and place a judge's block names, and the pause for a block that names no place in the step's artifact.
+- [judge-unopened-places.spec.md](judge-unopened-places.spec.md) JUO: the files a judge's grades cite and its session opened, the one re-read that the engine's count starts, and the pause, with no step retry, for a block that rests only on places the judge did not open.
