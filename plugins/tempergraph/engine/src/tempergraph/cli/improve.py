@@ -32,7 +32,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pc.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"),
                     help="who is calling: person, agent or pipeline; a declaration can only lower trust")
     pc.add_argument("--relayed", action="store_true",
-                    help="the decision is a person's, carried by an agent; checked against the person's turns in the agent's session")
+                    help="the decision is a person's, carried by an agent; checked against the person's turns after what was shown, in the agent's session")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
     ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
                                      "reach, label, sheet, confirm")

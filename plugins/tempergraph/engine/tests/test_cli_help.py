@@ -52,6 +52,19 @@ def test_every_command_and_option_has_help_and_no_spec_ids() -> None:
     assert not cited, "help names a spec id:\n" + "\n".join(cited)
 
 
+def test_every_relayed_help_counts_the_turns_after_what_was_shown() -> None:
+    # AC 2: no `--relayed` help speaks of the person's last turn or message
+    found = []
+    for path, p in _parsers(_parser()):
+        for a in p._actions:
+            if "--relayed" in a.option_strings:
+                found.append((" ".join(path) or "tempergraph", " ".join(str(a.help).split())))
+    assert found
+    for where, text in found:
+        assert "last turn" not in text and "last message" not in text, f"{where}: {text}"
+        assert "turns after what was shown" in text, f"{where}: {text}"
+
+
 def test_resume_help_describes_its_arguments_and_spelled_settings() -> None:
     # CLI-AC22 (CLI-B31): the GIVEN of the spec, through the printed help
     resume = dict(_parsers(_parser()))[("resume",)]

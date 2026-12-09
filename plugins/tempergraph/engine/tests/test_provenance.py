@@ -148,6 +148,15 @@ def test_a_call_with_no_recorded_moment_counts_the_turns_of_the_relay_window(tmp
     assert (named["decided_by"], named["relay"]) == ("person", "turn_named")
 
 
+def test_window_start_is_the_relay_window_before_now() -> None:  # PRV-AC10
+    from datetime import UTC, datetime
+
+    from tempergraph.provenance import RELAY_WINDOW, window_start
+
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+    assert window_start(now) == (now - RELAY_WINDOW).isoformat() == "2026-12-09T11:50:00+00:00"
+
+
 def test_a_relayed_stop_counts_only_a_turn_in_the_relay_window(repo: Path) -> None:  # PRV-AC10, PRV-B27, AC 2
     from tempergraph.durability.control import stop_file
     from tempergraph.durability.lock import RunLock

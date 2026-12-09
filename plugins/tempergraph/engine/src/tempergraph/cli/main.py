@@ -325,7 +325,7 @@ def _caller_options(p: argparse.ArgumentParser) -> None:
     p.add_argument("--as-agent", action="store_true", help="the same as --caller agent")
     p.add_argument("--caller-app", help="the name of the calling agent or pipeline application, recorded with the call")
     p.add_argument("--relayed", action="store_true",
-                   help="the decision is a person's, carried by an agent; checked against the person's last turn")
+                   help="the decision is a person's, carried by an agent; checked against the person's turns after what was shown")
 
 
 # The help text of each named run option (ROP-B2); the setting it spells is named after it.

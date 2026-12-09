@@ -8,7 +8,7 @@ import copy
 import io
 import json
 import subprocess
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -308,6 +308,18 @@ def test_a_relayed_grade_counts_the_turns_after_the_trial_only(pkg: Path, repo: 
     for caller in (ledger["caller"], case["caller"]):
         assert (caller["decided_by"], caller["relay"], caller["person_turn_at"]) == ("person", "turn_named", after)
     assert not {"host_session", "trace_id", "call_id"} & set(case["caller"])
+    for key in ("decided_by", "relay", "person_turn_at"):  # one decision: both labels hold the same fields
+        assert ledger["caller"][key] == case["caller"][key]
+
+    # a trial record with no `at` counts the turns of the 10 minutes before the call
+    rec = json.loads((pkg / "authoring.json").read_text())
+    rec["trial"].pop("at")
+    (pkg / "authoring.json").write_text(json.dumps(rec))
+    recent = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
+    append(home_path(), "claude-code", "sess-1", [{"entry": "person_turn", "at": recent, "names": ["grade"]}])
+    relayed_grade()
+    ledger, case = written()
+    assert case["caller"]["person_turn_at"] == recent == ledger["caller"]["person_turn_at"]
 
 
 def test_trial_verbs_need_a_trial(pkg: Path, repo: Path) -> None:
