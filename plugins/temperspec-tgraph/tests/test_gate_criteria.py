@@ -127,6 +127,13 @@ def test_gcr_ac1_ac_1_no_gate_criterion_and_no_brief_holds_a_package_fact() -> N
     assert [i for i in facts if i in stance] == []
     for cid, specs in held.items():
         assert len(specs) == 1, (cid, specs)
+    # the same through the engine's own loader: the criteria and the stance that the gates are handed
+    loaded = load_package(ROOT).spec.outcome
+    assert loaded is not None
+    gate_ids = [c.id for c in (*loaded.final, *(c for u in loaded.intermediate.values() for c in u.criteria))]
+    assert len(gate_ids) > 100
+    assert sorted(set(gate_ids) & facts) == []
+    assert [i for i in facts if i in str((loaded.judge or {}).get("stance", ""))] == []
 
 
 def test_gcr_ac1_a_synthetic_outcome_that_holds_a_package_fact_is_refused_naming_it() -> None:  # GCR-AC1
