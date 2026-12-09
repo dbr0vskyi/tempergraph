@@ -185,6 +185,22 @@
       "line": "An engine version with notes and no date no longer fails the site build; it stays off the blog until it is released.",
       "group": "Site",
       "note": "The site build leaves an engine version that has change notes and no date out of the blog and reports no problem about it, and it takes a release post's title and intro from the `release` of the notes."
+    },
+    {
+      "id": "E0.12.0-10",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A thread keeps the package content it started on, and `resume --use-registered` moves it.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread keeps the package content it started on across a registration, `status` and `why` give `workflow_version` and `registered_version`, `resume --use-registered` moves it under the tests of a changed workflow, and a thread that holds none takes the registered content at its next resume; no setting, declaration or document of a workflow changes"
+      },
+      "line": "A thread keeps the package content it started on when its package is registered again; `resume --use-registered` moves it.",
+      "group": "Run state",
+      "note": "A thread holds a copy of the package content, and of each child workflow, that it started on, so registering the package again does not change a live or paused thread. `status` and `why` show `workflow_version` (the version the thread ran on) and `registered_version` (the registered one). `resume <workflow> <thread> --use-registered` moves the thread to the registered content under the tests of a changed workflow: it is refused with exit 2 and nothing written when they fail, and on a pass it records the old version and the caller on the run's `run_started` and one `workflow_changed`. A thread that holds no content, such as one started by an earlier release, takes the registered content at its next resume. `store prune` removes the held content of a finished thread past the retention rule. Proof: TPC-AC1 to TPC-AC6."
     }
   ],
   "release": {

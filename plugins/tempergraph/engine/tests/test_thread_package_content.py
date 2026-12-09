@@ -500,3 +500,141 @@ def test_a_rerun_starts_a_thread_that_holds_the_content_registered_then(repo: Pa
     new = run_dir(state_root_path(repo), NAME, "T-2")
     assert held.load_held(new, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]
     assert held.load_held(folder, NAME).workflow_version != v2.workflow_version  # type: ignore[union-attr]
+
+
+# -- seeing the versions and moving a thread (TPC-B3, TPC-B4; phase 3) ---------------------------------------------------
+
+
+def via_cli(repo: Path, spec: Any, ex: Any, *argv: str, agent: bool = False) -> tuple[int, Any, str]:
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+
+    signals = ({"CLAUDECODE": "1"}, False) if agent else ({}, True)
+    return cli(repo, ex, *argv, catalog=Catalog(specs={NAME: spec}), signals=signals)
+
+
+def paused_on_v1_with_v2_registered(repo: Path, tmp_path: Path, tag: str = "v2") -> tuple[Path, Path, Any, Any]:
+    root = make_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin(repo, v1.spec)
+    rewrite(root, tag)
+    return root, folder, v1, load_package(root)
+
+
+def test_status_and_why_show_the_thread_version_and_the_registered_version(repo: Path, tmp_path: Path) -> None:
+    # TPC-AC3, AC 2
+    _, folder, v1, v2 = paused_on_v1_with_v2_registered(repo, tmp_path)
+    code, doc, err = via_cli(repo, v2.spec, None, "status", f"{NAME}/T-1", "--json")
+    assert code == 0, err
+    row = doc["threads"][0]
+    assert row["workflow_version"] == v1.workflow_version and row["registered_version"] == v2.workflow_version
+    code, text, err = via_cli(repo, v2.spec, None, "why", f"{NAME}/T-1")
+    assert code == 0, err
+    assert v1.workflow_version in text and v2.workflow_version in text
+    code, why, err = via_cli(repo, v2.spec, None, "why", f"{NAME}/T-1", "--json")
+    assert code == 0, err
+    assert why["workflow_version"] == v1.workflow_version and why["registered_version"] == v2.workflow_version
+    assert list(why).index("workflow_version") == list(why).index("state") + 1
+
+
+def test_a_package_registered_once_gives_one_id(repo: Path, tmp_path: Path) -> None:  # TPC-AC3, AC 2, AC 4
+    root = make_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    begin(repo, v1.spec)
+    row = via_cli(repo, v1.spec, None, "status", f"{NAME}/T-1", "--json")[1]["threads"][0]
+    assert row["workflow_version"] == row["registered_version"] == v1.workflow_version
+
+
+def test_a_workflow_with_no_package_has_a_null_registered_version(repo: Path) -> None:  # TPC-AC3, AC 2
+    from tempergraph.catalog import Catalog
+
+    from .test_cli import cli
+
+    ex = standin("claude", steps=[DRAFT], judges=[judge(verdict_block("UNVERIFIABLE"))])
+    assert go(repo, ex).exit_code is ExitCode.PAUSED
+    code, doc, err = cli(repo, None, "status", "demo/T-1", "--json", catalog=Catalog(specs={"demo": two_step()}))
+    assert code == 0, err
+    assert "registered_version" in doc["threads"][0] and doc["threads"][0]["registered_version"] is None
+    assert "workflow_version" in doc["threads"][0]
+
+
+def test_a_running_threads_why_document_keeps_its_four_keys(repo: Path, tmp_path: Path) -> None:  # TPC-AC3, AC 2
+    from tempergraph.durability.lock import RunLock
+    from tempergraph.store.layout import lock_path
+
+    _, _, _, v2 = paused_on_v1_with_v2_registered(repo, tmp_path)
+    lock = RunLock(lock_path(state_root_path(repo), NAME, "T-1")).acquire()
+    try:
+        code, doc, _ = via_cli(repo, v2.spec, None, "why", f"{NAME}/T-1", "--json")
+    finally:
+        lock.release()
+    assert code == 0 and list(doc) == ["schema_version", "thread_id", "workflow", "state"]
+
+
+def test_resume_use_registered_moves_the_thread_and_records_the_move(repo: Path, tmp_path: Path) -> None:
+    # TPC-AC4, AC 3
+    _, folder, v1, v2 = paused_on_v1_with_v2_registered(repo, tmp_path)
+    ex = standin("claude", steps=[REVIEW], judges=[judge()] * 3)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", NAME, "T-1", "--decision", "proceed", "--use-registered",
+                           "--as-agent", "--reason", "request", agent=True)
+    assert code == ExitCode.PAUSED, err  # version 2's review check fails
+    recs = [json.loads(ln) for ln in (folder / "run.jsonl").read_text().splitlines()]
+    changed = [r for r in recs if r["kind"] == "workflow_changed"]
+    assert len(changed) == 1 and changed[0]["to_version"] == v2.workflow_version
+    assert changed[0]["from_version"] == v1.workflow_version and "units" in changed[0]
+    moved = [r for r in recs if r["kind"] == "run_started" and r.get("moved_from")]
+    assert len(moved) == 1 and moved[0]["moved_from"]["workflow_version"] == v1.workflow_version
+    assert moved[0]["caller"]["kind"] == "agent"
+    assert held.load_held(folder, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+    assert b"v2-evidence" in everything(folder) and any("v2prompt" in c.request.prompt for c in ex.calls)
+    ex2 = standin("claude", steps=[REVIEW], judges=[judge()] * 3)  # a later plain resume stays on the moved content
+    again = via_cli(repo, v2.spec, ex2, "resume", NAME, "T-1", "--decision", "retry", "--reason", "request")
+    assert again[0] != ExitCode.USAGE, again[2]
+    assert held.load_held(folder, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]
+    assert kinds(folder).count("workflow_changed") == 1
+
+
+def test_a_plain_resume_runs_the_version_the_thread_holds(repo: Path, tmp_path: Path) -> None:  # TPC-AC4, AC 3
+    _, folder, v1, v2 = paused_on_v1_with_v2_registered(repo, tmp_path)
+    ex = standin("claude", steps=[REVIEW], judges=[judge()] * 3)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", NAME, "T-1", "--decision", "proceed")
+    assert code == ExitCode.FINISHED, err
+    assert "workflow_changed" not in kinds(folder)
+    assert held.load_held(folder, NAME).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+
+
+def test_use_registered_with_equal_versions_writes_no_workflow_changed(repo: Path, tmp_path: Path) -> None:
+    # TPC-AC4, AC 3
+    root = make_package(tmp_path / "pkgs")
+    v1 = load_package(root)
+    folder = begin(repo, v1.spec)
+    ex = standin("claude", steps=[REVIEW], judges=[judge()] * 3)
+    code, _, err = via_cli(repo, v1.spec, ex, "resume", NAME, "T-1", "--decision", "proceed", "--use-registered")
+    assert code == ExitCode.FINISHED, err
+    assert "workflow_changed" not in kinds(folder)
+    assert held.load_held(folder, NAME).workflow_version == v1.workflow_version  # type: ignore[union-attr]
+
+
+def test_use_registered_is_refused_with_nothing_written_when_the_path_breaks(repo: Path, tmp_path: Path) -> None:
+    # TPC-AC4, AC 3
+    folder = begin(repo, load_package(make_package(tmp_path / "pkgs")).spec)
+    other = load_package(make_package(tmp_path / "other", first="intake"))  # the paused unit `draft` is gone
+    before = hash_tree(state_root_path(repo))
+    held_before = held.load_held(folder, NAME).workflow_version  # type: ignore[union-attr]
+    ex = standin("claude", steps=[REVIEW], judges=[judge()] * 3)
+    code, _, err = via_cli(repo, other.spec, ex, "resume", NAME, "T-1", "--decision", "proceed", "--use-registered")
+    assert code == ExitCode.USAGE and "draft" in err and "start a new thread" in err
+    assert hash_tree(state_root_path(repo)) == before
+    assert held.load_held(folder, NAME).workflow_version == held_before  # type: ignore[union-attr]
+
+
+def test_use_registered_on_a_thread_that_holds_none_behaves_as_a_missing_content(repo: Path, tmp_path: Path) -> None:
+    # TPC-AC4, TPC-AC5, AC 3
+    _, folder, _, v2 = paused_on_v1_with_v2_registered(repo, tmp_path)
+    shutil.rmtree(folder / "content")
+    ex = standin("claude", steps=[REVIEW], judges=[judge()] * 3)
+    code, _, err = via_cli(repo, v2.spec, ex, "resume", NAME, "T-1", "--decision", "proceed", "--use-registered")
+    assert code == ExitCode.PAUSED, err
+    assert kinds(folder).count("workflow_changed") == 1
+    assert held.load_held(folder, NAME).workflow_version == v2.workflow_version  # type: ignore[union-attr]

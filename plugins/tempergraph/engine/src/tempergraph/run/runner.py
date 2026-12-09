@@ -9,6 +9,8 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import shutil
+import tempfile
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -43,6 +45,7 @@ from tempergraph.model import flow, subworkflow
 from tempergraph.model.diagram import diagram_model
 from tempergraph.model.validate import Finding
 from tempergraph.package import held as held_content
+from tempergraph.package.loader import PackageNotLoaded, load_package
 from tempergraph.run import gate as gatemod
 from tempergraph.run import outcome_record, subrun, supervision
 from tempergraph.run.log import CostTotals, Ledger, RunLog, cost_so_far, last_record, legacy_dry_run
@@ -121,6 +124,7 @@ class RunSettings:
     unit: str | None = None  # `resume --unit`: which of several pending gates the decision answers (HUM-B3)
     operator_reason: str | None = None  # `resume --reason`: one fixed word on the decision's ledger row (CLI-B24)
     schedule: Mapping[str, Any] | None = None  # a scheduled run's `{schedule_id, fire_id, slot}` (TCK-B24)
+    use_registered: bool = False  # `resume --use-registered`: move the thread to the registered content (TPC-B4)
     audit_seed: int | None = None  # a test hook: mixed into the audit judge's draw so a test's sampling is stable (JDG-B7)
 
     def all_flags(self) -> dict[str, Any]:
@@ -1012,7 +1016,7 @@ def _reopening(out: RunOutcome, spec: WorkflowSpec, task_id: str, target: Path, 
             break
         engine = dataclasses.replace(settings, caller=dict(ENGINE_CALLER, call_id=uuid.uuid4().hex), relayed=False,
                                      flags={}, profiles=None, unset=(), reload_settings=False, ruling=False,
-                                     ruling_for=(), revoke_rulings=(), accept_external=False)
+                                     ruling_for=(), revoke_rulings=(), accept_external=False, use_registered=False)
         nxt = _resume(spec, task_id, target, registry, decision="retry", feedback=None, settings=engine)
         assert nxt is not None
         if nxt.exit_code is ExitCode.USAGE:
@@ -1079,8 +1083,14 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
     try:
         folder = run_dir(root, spec.name, task_id)
         declared, kept, unheld = held_content.on_resume(declared, folder)  # TPC-B2, TPC-B5: the content the thread holds
+        moves: dict[str, Path] = {}
+        if settings.use_registered:  # TPC-B4: the registered content is tested as the thread's content; nothing is written yet
+            declared, kept, unheld, moves = _stage_move(spec, declared, kept, unheld)
+            if moves:
+                holds.callback(shutil.rmtree, next(iter(moves.values())).parent, True)
         holds.enter_context(subworkflow.holding(kept))
-        holds_content = held_content.content_dir(folder, spec.name).is_dir() and spec.name not in {n for _, n in unheld}
+        holds_content = (not settings.use_registered and held_content.content_dir(folder, spec.name).is_dir()
+                         and spec.name not in {n for _, n in unheld})
         stale = None if probe else take_stop(root, spec.name, task_id, stale=True)
         saver = open_saver(enginefile.checkpoint_of(root, spec.name, task_id))
         try:
@@ -1341,6 +1351,10 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
             ws_update = None
         if probe:  # every refusal is behind us; nothing was written
             return None
+        if moves:  # TPC-B4: every refusal has passed; the held folders take the staged copies
+            spec, moved = _commit_move(spec, folder, moves)
+            holds.enter_context(subworkflow.holding({**kept, **moved}))
+            kept = {**kept, **moved}
         spec, more = held_content.hold_missing(spec, folder, unheld)  # TPC-B5: the content the thread did not hold
         if more:
             holds.enter_context(subworkflow.holding({**kept, **more}))
@@ -1367,6 +1381,66 @@ def _resume(spec: WorkflowSpec, task_id: str, target: Path, registry: Registry, 
     finally:
         holds.close()
         lock.release()
+
+
+def _stage_move(spec: WorkflowSpec, declared: WorkflowSpec, kept: dict[str, Path], unheld: list[tuple[Path, str]],
+                ) -> tuple[WorkflowSpec, dict[str, Path], list[tuple[Path, str]], dict[str, Path]]:
+    """TPC-B4: copy the registered content of the workflow and of each child it runs to a scratch folder and load the
+    workflow from the copy, so the migration tests (MIG-B15, SWF-B3) run on it. Writes nothing in the thread's folders.
+    Returns the spec to test, the child folders to read, the contents still to be held as they were, and the staged
+    folder of each name."""
+    scratch = Path(tempfile.mkdtemp(prefix="tempergraph-move-"))
+    moves: dict[str, Path] = {}
+    try:
+        root = held_content.registered_root(spec)
+        if root is not None:
+            moves[spec.name] = held_content.stage(root, scratch)
+            declared = load_package(moves[spec.name]).spec
+
+        def walk(parent: WorkflowSpec, depth: int) -> None:
+            if depth > subworkflow.MAX_DEPTH:
+                return
+            for unit in subworkflow.units_of(parent):
+                rec = parent.units[unit].subworkflow
+                assert rec is not None
+                if rec.workflow in moves:
+                    continue
+                got = subworkflow.read_child(rec.workflow)  # the registry's entry, never a held folder
+                child_root = held_content.registered_root(got.spec) if isinstance(got, subworkflow.Child) else None
+                if not isinstance(got, subworkflow.Child) or got.builtin or child_root is None:
+                    continue
+                moves[rec.workflow] = held_content.stage(child_root, scratch)
+                walk(got.spec, depth + 1)
+
+        with subworkflow.holding({}):
+            walk(declared, 0)
+    except BaseException:
+        shutil.rmtree(scratch, ignore_errors=True)
+        raise
+    if not moves:
+        shutil.rmtree(scratch, ignore_errors=True)
+    children = {n: p for n, p in moves.items() if n != spec.name}
+    return declared, {**kept, **children}, [(r, n) for r, n in unheld if n not in moves], moves
+
+
+def _commit_move(spec: WorkflowSpec, folder: Path, moves: Mapping[str, Path]) -> tuple[WorkflowSpec, dict[str, Path]]:
+    """TPC-B4: swap each held folder for its staged copy when the versions differ (or none was held), and point the
+    spec at the held folder of the workflow. Returns the spec to run and the held folder of each child."""
+    paths: dict[str, Path] = {}
+    for name, staged in moves.items():
+        try:
+            now = held_content.load_held(folder, name)
+        except PackageNotLoaded:
+            now = None
+        if now is None or now.workflow_version != load_package(staged).workflow_version:
+            held_content.replace(folder, name, staged)
+        if name == spec.name:
+            loaded = held_content.load_held(folder, name)
+            assert loaded is not None
+            spec = dataclasses.replace(spec, package_root=loaded.spec.package_root)
+        else:
+            paths[name] = held_content.content_dir(folder, name).resolve()
+    return spec, paths
 
 
 def _inside(spec: WorkflowSpec, snap: Any, kids: Mapping[str, Any]) -> list[str]:
