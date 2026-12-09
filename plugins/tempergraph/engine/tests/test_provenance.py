@@ -108,21 +108,21 @@ def test_relay_table(tmp_path: Path, turns: list[dict[str, Any]], relayed: bool,
 
 
 @pytest.mark.parametrize(("names", "decided_by", "relay"), [
-    (["confirm", "evals"], "person", "turn_named"),
+    (["evals confirm"], "person", "turn_named"),
+    (["confirm", "evals"], "person", "turn_only"),
     (["confirm"], "person", "turn_only"),
 ])
-def test_all_words_needs_every_word(tmp_path: Path, names: list[str], decided_by: str, relay: str) -> None:  # PRV-AC8
+def test_a_phrase_is_one_name(tmp_path: Path, names: list[str], decided_by: str, relay: str) -> None:  # PRV-AC10
     journal(tmp_path, {"at": "2026-11-20T10:05:00+00:00", "names": names})
     since = "2026-11-20T10:00:00+00:00"
-    b = decide(classify(CC, False), relayed=True, words=("evals", "confirm"), all_words=True, since=since,
-               home=tmp_path)
+    b = decide(classify(CC, False), relayed=True, words=("evals confirm",), since=since, home=tmp_path)
     assert (b["decided_by"], b["relay"]) == (decided_by, relay)
-    anyof = decide(classify(CC, False), relayed=True, words=("evals", "confirm"), since=since, home=tmp_path)
-    assert anyof["relay"] == "turn_named"  # the default any-of match is kept
-    journal(tmp_path, {"at": "2026-11-20T09:40:00+00:00", "names": ["confirm", "evals"]})
-    late = decide(classify(CC, False), relayed=True, words=("evals", "confirm"), all_words=True, since=since,
-                  home=tmp_path)
+    journal(tmp_path, {"at": "2026-11-20T09:40:00+00:00", "names": ["evals confirm"]})
+    late = decide(classify(CC, False), relayed=True, words=("evals confirm",), since=since, home=tmp_path)
     assert (late["decided_by"], late["relay"]) == ("agent", "claimed")
+    with pytest.raises(TypeError):
+        decide(classify(CC, False), relayed=True, words=("evals confirm",), all_words=True,  # type: ignore[call-arg]
+               home=tmp_path)
 
 
 def test_cli_records_the_caller_and_refuses_a_conflict(repo: Path) -> None:  # PRV-B1, B5

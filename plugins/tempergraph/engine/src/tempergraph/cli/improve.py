@@ -32,7 +32,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pc.add_argument("--caller", choices=("person", "agent", "pipeline", "orchestrator", "scheduler", "engine"),
                     help="who is calling: person, agent or pipeline; a declaration can only lower trust")
     pc.add_argument("--relayed", action="store_true",
-                    help="the decision is a person's, carried by an agent; checked against the person's last turn")
+                    help="the decision is a person's, carried by an agent; checked against the person's turns in the agent's session")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
     ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
                                      "reach, label, sheet, confirm")
@@ -205,6 +205,14 @@ def _usage(msg: str) -> Exception:
     return UsageError(msg)
 
 
+def _needs_the_person(verb: str) -> str:
+    """The refusal of a relayed `evals confirm` or `evals label` that no person's message backs (LPC-B13, LPC-B16)."""
+    after = "after the sheet was printed, " if verb == "evals confirm" else ""
+    return (f"{verb}: no label was written; a message of the person that names `{verb}`, {after}with no negation "
+            f"word before it in its sentence, is needed. Ask the person to say \"run {verb}\", or to run "
+            f"`tempergraph {verb}` in their own terminal")
+
+
 def _label_counts(figures: Any) -> str:
     """JCL-B24: how many labels a score read and how many of them a person confirmed in bulk."""
     if not isinstance(figures, dict) or "labels_read" not in figures:
@@ -323,7 +331,9 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         from tempergraph.store.layout import home_path
 
         caller = env.caller(a)
-        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "label"), home=home_path())
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals label",), home=home_path())
+        if a.relayed and decided.get("relay") == "turn_only":  # LPC-B16: the level of a confirmation
+            raise _usage(_needs_the_person("evals label"))
         by_person = decided.get("decided_by") == "person"
         reviewer = a.reviewer or os.environ.get("USER") or "unknown"
         try:
@@ -369,18 +379,14 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
 
         spec = _spec(env, a.workflow)
         caller = env.caller(a)
-        decided = decide(caller, relayed=bool(a.relayed), words=("evals", "confirm"), all_words=True,
-                         home=home_path())
+        since = lp.printed_at(_root_or_none(env), spec.name, a.gate, a.digest)  # LPC-B17
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals confirm",), since=since, home=home_path())
         if decided.get("decided_by") != "person":
             if a.relayed and decided.get("relay") == "claimed":
-                raise _usage("evals confirm: no label was written; a message of the person that names `evals confirm` "
-                             "is needed. Ask the person to say \"run evals confirm\", or to run `tempergraph evals "
-                             "sheet` and `tempergraph evals confirm` in their own terminal")
+                raise _usage(_needs_the_person("evals confirm"))
             raise _usage("evals confirm: only a person confirms proposed labels; nothing was written")
         if decided.get("relay") == "turn_only":
-            raise _usage("evals confirm: no label was written; the last message of the person does not name "
-                         "`evals confirm`. Ask the person to say \"run evals confirm\", or to run `tempergraph evals "
-                         "sheet` and `tempergraph evals confirm` in their own terminal")
+            raise _usage(_needs_the_person("evals confirm"))
         reviewer = a.reviewer or os.environ.get("USER") or "unknown"
         try:
             doc = lp.confirm(spec, a.gate, a.digest, a.case, a.excepts, reviewer,

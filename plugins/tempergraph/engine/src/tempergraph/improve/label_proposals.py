@@ -97,6 +97,13 @@ def _recorded(state_root: Path | None, workflow: str, gate: str, digest: str) ->
     return doc if isinstance(doc, dict) else None
 
 
+def printed_at(state_root: Path | None, workflow: str, gate: str, digest: str) -> str | None:
+    """LPC-B17: when the sheet of `digest` was last printed; None with no state root, no record or no time."""
+    rec = _recorded(state_root, workflow, gate, digest)
+    at = rec.get("at") if rec else None
+    return at if isinstance(at, str) and at else None
+
+
 def _why_not_current(spec: WorkflowSpec, gate: str, digest: str, got: Classified, state_root: Path | None) -> str:
     """LPC-B12: each pair added, changed, made stale, answered or removed since the sheet of `digest` was printed."""
     rec = _recorded(state_root, spec.name, gate, digest)

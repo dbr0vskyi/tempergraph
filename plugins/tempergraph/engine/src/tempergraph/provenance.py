@@ -151,10 +151,11 @@ def _after(at: Any, since: str | None) -> bool:
 
 
 def decide(block: Mapping[str, Any], *, relayed: bool, words: Sequence[str] = (), since: str | None = None,
-           home: Path | None = None, all_words: bool = False) -> dict[str, Any]:
+           home: Path | None = None) -> dict[str, Any]:
     """PRV-B14: the decider of a deciding call, from the caller and the host's person turns.
 
-    A turn names the decision when any of `words` is among its `names`; with `all_words` (PRV-B24) every word is."""
+    A turn names the decision when any of `words` is among its `names`; a phrase such as `evals confirm` (PRV-B24)
+    is one name, stored by the hook only when its words came in order."""
     out = dict(block)
     kind = str(block.get("kind"))
     if kind == "person":
@@ -167,8 +168,7 @@ def decide(block: Mapping[str, Any], *, relayed: bool, words: Sequence[str] = ()
         else:
             later = [t for t in turns if _after(t.get("at"), since)]
             wanted = set(words)
-            named = [t for t in later if (wanted <= set(t.get("names") or []) if all_words
-                                          else wanted & set(t.get("names") or []))]
+            named = [t for t in later if wanted & set(t.get("names") or [])]
             if named:
                 out.update(decided_by="person", relay="turn_named", person_turn_at=named[-1].get("at"))
             elif later:
