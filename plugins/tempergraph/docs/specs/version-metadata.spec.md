@@ -12,6 +12,7 @@ The engine and its workflows are released apart, so they drift. This spec owns t
 - `lifecycle-and-evals.spec.md`: same version, different code (LIF-B1); executor compatibility (LIF-B10); diagram model (LIF-B11)
 - `local-observability-store.spec.md`: local observability store
 - `prompt-audit.spec.md`: prompt audit
+- `release-content.spec.md`: the notes of a released version stay as released (RLC-B14)
 - `state-and-run-migration.spec.md`: state and run migration across releases
 - `tool-host.spec.md`: tool host
 - `tool-surface-audit.spec.md`: tool surface audit
@@ -61,7 +62,7 @@ WHEN the check decides whether a plugin's shipped content differs THE check SHAL
 
 ### VER-B20 Change notes of a higher version
 
-WHEN a plugin's manifest version is higher at the head than at the base, or the plugin has no manifest at the base, THE check SHALL fail the plugin unless the change notes of its head version exist at the head, naming the file it looked for.
+WHEN a plugin's manifest version is higher at the head than at the base, or the plugin has no manifest at the base, THE check SHALL fail the plugin unless the change notes of its head version exist at the head, naming the file it looked for. The notes of a version that is not higher stay as released ([RLC-B14](release-content.spec.md)).
 
 - GIVEN a plugin whose version rose and whose change notes for the new version do not exist WHEN checked THEN the check exits non-zero and names the file it looked for
 - GIVEN the same rise with change notes that hold an entry WHEN checked THEN the plugin passes

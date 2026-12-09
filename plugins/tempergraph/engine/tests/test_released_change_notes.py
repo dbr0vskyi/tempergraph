@@ -127,6 +127,54 @@ def test_the_notes_file_of_a_released_version_removed_fails_naming_its_entries(r
     assert code == 1 and rel("pkg", "1.0.0") in out and "E1.0.0-1" in out, out
 
 
+def two_entries_released(repo: Path, kind: str) -> str:
+    """A base at 1.1.0 whose released notes of 1.0.0 hold two entries."""
+    scratch(repo, kind)
+    doc = notes(repo, kind, "1.0.0")
+    doc["entries"].append(second_entry("1.0.0"))
+    put(repo, rel(kind, "1.0.0"), doc)
+    bump(repo, kind, "1.1.0")
+    return commit(repo)
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_an_entry_repeated_in_the_notes_of_a_released_version_fails_naming_the_id(repo: Path, kind: str) -> None:
+    # AC 1, RLC-AC14: a repeated id is a note added, though the set of ids is the same
+    base = two_entries_released(repo, kind)
+    doc = notes(repo, kind, "1.0.0")
+    doc["entries"].append(copy.deepcopy(doc["entries"][1]))
+    put(repo, rel(kind, "1.0.0"), doc)
+    raise_head(repo, kind)
+    code, out = check(repo, base, commit(repo))
+    assert code == 1, out
+    assert rel(kind, "1.0.0") in out and "entry E1.0.0-2 appears 2 times" in out, out
+
+
+def test_the_entries_of_released_notes_put_in_another_order_fail(repo: Path) -> None:
+    # AC 4, RLC-AC14: the order is what a reader of the notes sees, not wording (RLC-B10 changes no other field)
+    base = two_entries_released(repo, "eng")
+    doc = notes(repo, "eng", "1.0.0")
+    doc["entries"].reverse()
+    put(repo, rel("eng", "1.0.0"), doc)
+    raise_head(repo, "eng")
+    code, out = check(repo, base, commit(repo))
+    assert code == 1 and rel("eng", "1.0.0") in out and "the order of the entries changes" in out, out
+
+
+@pytest.mark.parametrize("broken", ["{not json", "[]"])
+def test_released_notes_that_do_not_parse_at_the_base_fail_naming_the_base_problem(repo: Path, broken: str) -> None:
+    # AC 1, AC 2, RLC-AC14: the head's change cannot be judged, and no head entry is reported as added
+    scratch(repo, "oth")
+    put(repo, rel("oth", "1.0.0"), broken)
+    bump(repo, "oth", "1.1.0")
+    base = commit(repo)
+    put(repo, rel("oth", "1.0.0"), readable_notes("1.0.0"))
+    raise_head(repo, "oth")
+    code, out = check(repo, base, commit(repo))
+    assert code == 1 and rel("oth", "1.0.0") in out and "at the base cannot be read" in out, out
+    assert "added" not in out, out
+
+
 # -- AC 3: the notes of a raised version, and a change that touches no notes file, are judged as before ----------
 
 

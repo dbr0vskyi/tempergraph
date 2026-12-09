@@ -21,10 +21,12 @@ The change notes of a version released at the base stay as released (RLC-B14). A
 the plugin has a manifest at the base and the version is not higher than that manifest's version: the base the CI gives
 is a commit of the main branch (VER-B25, VER-B26), and every plugin version that reaches the main branch is tagged
 there (CONTRIBUTING.md, "Version tags"). For each notes file of such a version that the head changed since it forked
-from the base, the check fails an entry added or removed (by `id`, naming the file and the id), a field of an entry
+from the base, the check fails an entry added, removed or repeated (by `id`, naming the file and the id), entries
+put in another order, a field of an entry
 other than `line` and `group` changed, and a field of the file other than `entries` and `release` changed: the
 release-content skill writes only `line`, `group` and `release` (RLC-B10), notes may be read without them (RLC-B3),
-and the release body of a published version changes only by `rewrite-release.py`. Changes made on the base side after
+and the release body of a published version changes only by `rewrite-release.py`. Notes at the base that cannot be read fail too,
+naming the file, as their change cannot be judged. Changes made on the base side after
 the fork (notes of a version released on the main branch since) are not the head's and are not judged.
 
 It reads the two revisions through git only, never the working tree, and needs nothing beyond the standard library.
@@ -209,6 +211,12 @@ def fork_point(base: str, head: str) -> str | None:
     return sha if got.returncode == 0 and sha else None
 
 
+def entry_ids(doc: Any) -> list[str]:
+    """The `id` of each entry, in the order of the file, duplicates kept."""
+    entries = doc.get("entries") if isinstance(doc, dict) else None
+    return [str(e.get("id")) for e in entries if isinstance(e, dict)] if isinstance(entries, list) else []
+
+
 def entries_by_id(doc: Any) -> dict[str, Any]:
     entries = doc.get("entries") if isinstance(doc, dict) else None
     return {str(e.get("id")): e for e in entries if isinstance(e, dict)} if isinstance(entries, list) else {}
@@ -216,9 +224,14 @@ def entries_by_id(doc: Any) -> dict[str, Any]:
 
 def released_notes_problems(before: Any, after: Any) -> list[str]:
     """What the head changed in the notes of a released version beyond their wording (RLC-B14), one line each."""
+    old_ids, new_ids = entry_ids(before), entry_ids(after)
     old, new = entries_by_id(before), entries_by_id(after)
     out = [f"entry {i} is added; a new note goes in the notes of a raised version" for i in new if i not in old]
     out += [f"entry {i} is removed" for i in old if i not in new]
+    out += [f"entry {i} appears {new_ids.count(i)} times" for i in new
+            if new_ids.count(i) > 1 and new_ids.count(i) != old_ids.count(i)]
+    if not out and old_ids != new_ids:
+        out.append("the order of the entries changes")
     for i in (i for i in new if i in old):
         fields = sorted(k for k in set(old[i]) | set(new[i])
                         if k not in WORDING_FIELDS and old[i].get(k, MISSING) != new[i].get(k, MISSING))
@@ -468,7 +481,11 @@ class Plugin:
                 continue
             label = f"change notes {path} of version {name.removesuffix('.json')}, released at the base ({base_label})"
             text = self.head.read(path)
-            before, _ = self.fork.json(path)
+            before, problem = self.fork.json(path)
+            if problem is not None or path in self.fork.files and not isinstance(before, dict):
+                out.append(f"{label}: the notes at the base cannot be read ({problem or 'not a JSON object'}), so the "
+                           f"head's change to them cannot be judged; mend the file at the base first")
+                continue
             if text is None:
                 gone = ", ".join(entries_by_id(before)) or "none"
                 out.append(f"{label}: the file is removed (entries {gone})")

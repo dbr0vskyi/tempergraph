@@ -114,9 +114,10 @@ WHEN the skill has written release content in a repository that holds no `.githu
 
 ### RLC-B14 The notes of a released version stay as released
 
-WHEN the head changed the notes of a version released at the base (the plugin has a manifest at the base and the version is not higher than its version there) since it forked from the base THE repository check SHALL fail the plugin when an entry is added or removed, naming the notes file and the entry's `id`, or when a field other than the `line` and the `group` of an entry or the `release` of the file changes, naming the notes file and the field.
+WHEN the head changed the notes of a version released at the base (the plugin has a manifest at the base and the version is not higher than its version there) since it forked from the base THE repository check SHALL fail the plugin when an entry is added, removed or repeated, naming the notes file and the entry's `id`, when the entries are put in another order (the order is what readers see, not wording), when the notes at the base cannot be read, naming the file, or when a field other than the `line` and the `group` of an entry or the `release` of the file changes, naming the notes file and the field.
 
 - GIVEN a base at 1.1.0 and a head that adds an entry to the notes of 1.0.0 WHEN checked THEN the check fails naming the notes file and the entry's `id`, even when the head raises the version
+- GIVEN the same base and a head that repeats an entry of 1.0.0, or swaps its two entries WHEN checked THEN the check fails, naming the repeated `id` or the changed order
 - GIVEN the same base and a head that rewrites the `line` of an entry of 1.0.0 and its `release` WHEN checked with a raised version THEN the check passes them
 - GIVEN a head that adds an entry to the notes of the version it raises, or a base that released notes after the head forked WHEN checked THEN the check reads them as before
 
@@ -135,4 +136,4 @@ WHEN the head changed the notes of a version released at the base (the plugin ha
 - RLC-AC11 (RLC-B11): In that live check each code span of the written content occurs in the texts of the notes, and the skill's file tells the skill to name only such code spans
 - RLC-AC12 (RLC-B12): In that live check the repository check passes the written content, and the skill's file ends its procedure with the run of that check and the naming of each fault the skill could not mend
 - RLC-AC13 (RLC-B13): The skill's file tells the skill that, in a repository with no `.github/check-versions.py`, it ends by saying that the repository check cannot run there and that the content has not been checked, and never that the check passed
-- RLC-AC14 (RLC-B14): An entry added to or removed from the notes of a version released at the base, and a change of a field other than `line`, `group` and `release` there, fail the repository check naming the notes file and the `id` or field; a new `line`, `group` and `release` there, a note added to the notes of the raised version and notes the base released after the head forked pass
+- RLC-AC14 (RLC-B14): In the notes of a version released at the base, an entry added, removed or repeated, the entries put in another order, a change of a field other than `line`, `group` and `release`, and notes at the base that cannot be read fail the repository check naming the notes file and the `id` or field; a new `line`, `group` and `release` there, a note added to the notes of the raised version and notes the base released after the head forked pass
