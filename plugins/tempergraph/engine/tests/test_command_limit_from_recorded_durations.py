@@ -407,9 +407,8 @@ from tempergraph.executors.standins import standin  # noqa: E402
 from tempergraph.store.layout import state_root_path  # noqa: E402
 
 from .test_command_killed import gate_flow  # noqa: E402
-from .test_command_turn_checks import Fake, command_turn  # noqa: E402
+from .test_command_turn_checks import Fake, _long_store, command_turn  # noqa: E402
 from .test_command_turn_checks import _ctx as _turn_ctx  # noqa: E402
-from .test_command_turn_checks import _long_store  # noqa: E402
 from .test_commands_left_to_the_gate import base_repo  # noqa: E402,F401
 from .test_gate_back import A_DONE  # noqa: E402
 from .test_run import go, judge, records  # noqa: E402
