@@ -102,6 +102,7 @@ def assert_group_ended(seen: dict[str, Any]) -> None:
 
 
 def test_rct_ac13_now_ends_the_open_step_session(repo: Path, tmp_path: Path) -> None:
+    # RCT-AC13
     ex = executor(tmp_path / "pids", hang_step=True, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: tmp_path / "pids" / "draft.1.step.pid.json")
     start(two_step(), "T-1", {"request": "x"}, repo, registry(ex), NO_SLEEP)
@@ -111,6 +112,7 @@ def test_rct_ac13_now_ends_the_open_step_session(repo: Path, tmp_path: Path) -> 
 
 
 def test_rct_ac13_now_ends_the_open_judge_session(repo: Path, tmp_path: Path) -> None:
+    # RCT-AC13
     ex = executor(tmp_path / "pids", hang_judge=True, steps=[writes_notes], judges=[judge()])
     t, seen = stop_when(repo, lambda: next((tmp_path / "pids").glob("draft.1.judge*.pid.json"), None)
                         if (tmp_path / "pids").exists() else None)
@@ -121,6 +123,7 @@ def test_rct_ac13_now_ends_the_open_judge_session(repo: Path, tmp_path: Path) ->
 
 
 def test_rct_ac13_now_ends_the_check_worker(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # RCT-AC13
     pid_file = tmp_path / "check.pid"
     monkeypatch.setenv(CHECK_PID_VAR, str(pid_file))
     def step(req: SessionRequest) -> SessionResult:

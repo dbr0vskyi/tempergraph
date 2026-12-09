@@ -494,8 +494,8 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
                     held = CostTotals.from_json(((cw.graph.get_state(cfg).values or {}).get("run") or {})
                                                 .get("cost"))
                     base = dict(held.to_json()["counters"])
-                    for r in d.results:
-                        held.add(r.usage)
+                    for ended in d.results:
+                        held.add(ended.usage)
                     if not update_values(cw, cfg, {"run": {"cost": {**held.to_json(), "_base": base}}}):
                         unbooked = held  # several tasks pending: the run's own figures still hold the sessions
         final =cw.graph.get_state(cfg).values or {}

@@ -107,6 +107,7 @@ def stopped_run(repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sce
 
 def test_obs_ac7_an_ended_session_with_usage_is_in_the_thread_cost(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # OBS-AC7
     stopped_run(repo, tmp_path, monkeypatch,
                 {"lines": [S.init()], "stuck_result": S.result("partial", cost=0.30), "hang": 60})
     for cost in (thread_cost(repo), exit_cost(repo), segment_cost(repo)):
@@ -117,6 +118,7 @@ def test_obs_ac7_an_ended_session_with_usage_is_in_the_thread_cost(
 
 def test_obs_ac7_an_ended_session_with_no_usage_reads_incomplete(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # OBS-AC7
     stopped_run(repo, tmp_path, monkeypatch, {"lines": [S.init()], "hang": 60})
     for cost in (thread_cost(repo), exit_cost(repo), segment_cost(repo)):
         assert cost["incomplete"] is True, cost  # unmeasured, never 0
@@ -126,6 +128,7 @@ def test_obs_ac7_an_ended_session_with_no_usage_reads_incomplete(
 
 def test_obs_ac7_after_a_resume_the_cost_holds_both_sessions_once(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # OBS-AC7
     scenario = stopped_run(repo, tmp_path, monkeypatch,
                            {"lines": [S.init()], "stuck_result": S.result("partial", cost=0.30), "hang": 60})
     S.set_scenario(scenario, {"lines": [S.init(), S.text("done"), S.result("done", cost=0.12)]})
