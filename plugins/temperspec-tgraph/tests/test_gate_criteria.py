@@ -198,13 +198,6 @@ KEPT_FORM_ONLY = {  # the ten criteria of the task's table, with the severity th
     "ts-tri-form": "blocker", "ts-code-order": "blocker"}
 
 
-def all_criteria(doc: dict[str, Any]) -> list[dict[str, Any]]:
-    out = list(doc.get("final", []))
-    for unit in doc.get("intermediate", {}).values():
-        out += unit.get("criteria", [])
-    return out
-
-
 def oversized_findings() -> list[Any]:
     from tempergraph.audit.definition import Definition
     from tempergraph.package.loader import load_package
@@ -220,21 +213,30 @@ def test_ac_5_the_audit_reports_no_more_oversized_steps_than_at_the_base_commit(
     assert len(found) <= OVERSIZED_CEILING, [f.unit for f in found]
 
 
+def loaded_criteria() -> list[Any]:
+    """Every criterion the engine's loader hands the gates: the final gate's and each step's."""
+    loaded = load_package(ROOT).spec.outcome
+    assert loaded is not None
+    return [*loaded.final, *(c for u in loaded.intermediate.values() for c in u.criteria)]
+
+
 def test_ac_3_the_ten_form_only_criteria_keep_their_severity_and_none_is_among_the_27() -> None:  # AC 3
-    held = {c["id"]: c.get("severity") for c in all_criteria(outcome())}
+    # What this slice keeps true of criterion 3 (plan R9); the tolerance, stated fixes and demotions are slice q5b.
+    held = {c.id: c.severity for c in loaded_criteria()}
     assert not set(KEPT_FORM_ONLY) & set(REMOVED)
     for cid, severity in KEPT_FORM_ONLY.items():
         assert held.get(cid) == severity, cid
 
 
 def test_ac_4_only_the_27_left_outcome_json_and_the_eight_blockers_among_them_are_the_ones_named() -> None:  # AC 4
+    # What this slice keeps true of criterion 4 (plan R10); the change table is slice q5b.
     assert len(REMOVED) == 27 and len(set(REMOVED)) == 27 and set(REMOVED_BLOCKERS) <= set(REMOVED)
-    criteria = all_criteria(outcome())
-    ids = [c["id"] for c in criteria]
+    criteria = loaded_criteria()
+    ids = [c.id for c in criteria]
     assert len(ids) == len(set(ids))
     assert set(ids) & set(REMOVED) == set()
     assert len(ids) == BASE_CRITERIA - 27
-    assert sum(c.get("severity") == "blocker" for c in criteria) == BASE_BLOCKERS - len(REMOVED_BLOCKERS)
+    assert sum(c.severity == "blocker" for c in criteria) == BASE_BLOCKERS - len(REMOVED_BLOCKERS)
 
 
 PACKAGE = load_package(ROOT).spec
