@@ -765,6 +765,31 @@ def test_a_line_of_the_thread_is_refused_in_any_presentation(repo: Path, tmp_pat
     assert "request.md:1" in message  # the five words alone are a line of 30 characters: compared whole
 
 
+def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC20
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    one = ["CANARY-REQUEST please prep", "are the release notes for version one point two"]
+    two = ["CANARY-REQUEST please prep", "are the rel", "ease notes for version one point two"]
+    three = ["CANARY-REQUEST please prep", "are the rel", "ease notes for ver", "sion one point two"]
+    for name, pieces in (("one", one), ("two", two)):
+        fx = rewrite(tmp_path, f"broken-{name}", request=NEUTRAL_LINES + "\n".join(pieces) + "\n")
+        message = refusal(spec, repo, tmp_path, did, fx, f"broken-{name}")
+        assert "request.md:3" in message, (name, message)
+        says_what_it_is(message)
+    # a break inside a word between two strings of a JSON file
+    for name, pieces in (("one", one), ("two", two)):
+        text = json.dumps({"a": 1, "lines": pieces}, indent=2) + "\n"
+        fx = rewrite(tmp_path, f"json-broken-{name}")
+        (fx / "workspace" / "lines.json").write_text(text)
+        message = refusal(spec, repo, tmp_path, did, fx, f"json-broken-{name}")
+        assert f"workspace/lines.json:{line_of(text, 'CANARY')}" in message, (name, message)
+        says_what_it_is(message)
+    # three breaks inside words are not tried; a neutral rewrite is admitted
+    fx = rewrite(tmp_path, "broken-three", request=NEUTRAL_LINES + "\n".join(three) + "\n")
+    assert add(spec, repo, did, fx, "case-three")["files"] > 0
+    assert add(spec, repo, did, rewrite(tmp_path, "neutral"), "case-neutral")["files"] > 0
+
+
 def test_a_file_that_is_not_utf8_text_is_refused_with_its_name(repo: Path, tmp_path: Path) -> None:  # AC 4, CCI-AC13
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)

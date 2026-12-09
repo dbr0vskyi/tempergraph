@@ -228,6 +228,7 @@ class _Compared:
     def __init__(self) -> None:
         self.whole: set[str] = set()
         self.index: dict[tuple[str, ...], set[tuple[str, ...]]] = {}
+        self.longest = MIN_WORDS
 
     def add(self, text: str) -> None:
         for raw in text.splitlines():
@@ -238,6 +239,7 @@ class _Compared:
             words = tuple(form.split())
             if len(words) >= MIN_WORDS:
                 self.index.setdefault(words[:MIN_WORDS], set()).add(words)
+                self.longest = max(self.longest, len(words))
 
     def first_line(self, rows: list[tuple[str, int]]) -> int | None:
         """The least line number of `rows` (a text and the file line it stands on) where a line of the thread
@@ -264,6 +266,53 @@ class _Compared:
         for i in range(len(words) - MIN_WORDS + 1):
             for line in self.index.get(tuple(words[i:i + MIN_WORDS]), ()):
                 if tuple(words[i:i + len(line)]) == line:
+                    return i
+        return None
+
+    def fused_line(self, rows: list[tuple[str, int]]) -> int | None:
+        """CCI-B24: the least file line, among the rows, of a line of the thread that stands once one or two breaks
+        between two rows are read as nothing (the last word of a row joined to the first word of the next). Three
+        fusions are not tried. The line is that of the first piece."""
+        if not self.index:
+            return None
+        words: list[str] = []
+        where: list[int] = []
+        starts: list[int] = []  # the position of the first word of each row that follows a row with words
+        for raw, n in rows:
+            found = plain(raw).split()
+            if not found:
+                continue
+            if words:
+                starts.append(len(words))
+            words.extend(found)
+            where.extend([n] * len(found))
+        reach = self.longest
+        best: int | None = None
+        for a, p in enumerate(starts):
+            for q in [None, *(s for s in starts[a + 1:] if s - p <= reach)]:
+                fusions = [p] if q is None else [p, q]
+                lo, hi = max(0, p - reach), min(len(words), (q if q is not None else p) + reach)
+                built: list[str] = []
+                origin: list[int] = []
+                joined: list[bool] = []
+                for i in range(lo, hi):
+                    if i in fusions and built:
+                        built[-1] += words[i]
+                        joined[-1] = True
+                        continue
+                    built.append(words[i])
+                    origin.append(i)
+                    joined.append(False)
+                at = self._spanning(built, joined)
+                if at is not None:
+                    line = where[origin[at]]
+                    best = line if best is None else min(best, line)
+        return best
+
+    def _spanning(self, words: list[str], joined: list[bool]) -> int | None:
+        for i in range(len(words) - MIN_WORDS + 1):
+            for line in self.index.get(tuple(words[i:i + MIN_WORDS]), ()):
+                if tuple(words[i:i + len(line)]) == line and any(joined[i:i + len(line)]):
                     return i
         return None
 
@@ -432,9 +481,11 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
             not_text.append(shown(rel))
             continue
         rows = [(raw, n) for n, raw in enumerate(text.splitlines(), 1)]
-        hits = [local.first_line(rows)]
+        hits = [local.first_line(rows), local.fused_line(rows)]
         if p.suffix.lower() in (".json", ".jsonl"):
-            hits.append(local.first_line(_json_rows(text, p.suffix.lower())))
+            json_rows = _json_rows(text, p.suffix.lower())
+            hits.append(local.first_line(json_rows))
+            hits.append(local.fused_line(json_rows))
         found = [n for n in hits if n is not None]
         if found:
             held.append(f"{shown(rel)}:{min(found)}")
