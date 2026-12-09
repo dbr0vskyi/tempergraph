@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.4",
+  "entries": [
+    {
+      "id": "E0.11.4-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`run --check` warns of a `tempergraph.commands.json` whose `long_commands` protect nothing",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a warning only; no run, setting or declaration changes behaviour"
+      },
+      "proof": [
+        "TRN-AC14"
+      ],
+      "note": "A `long_command` typo, a file that is not JSON, a `schema_version` other than 1, a `long_commands` that is not a list, an entry that is not plain words and an entry past the 50th were dropped without a word. `run --check` now adds one `long_commands_unused` warning that gives the counts and the position of the first dropped entry, never an entry's text (TRN-B27). An `audit` finding for the same faults is not built."
+    }
+  ]
+}

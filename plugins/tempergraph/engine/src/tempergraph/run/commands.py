@@ -64,6 +64,44 @@ def long_commands(workdir: Path) -> list[str]:
     return list(dict.fromkeys(out))[:REPO_COMMANDS_MAX]
 
 
+def long_commands_notice(workdir: Path) -> str | None:
+    """TRN-B27: one line saying what of `tempergraph.commands.json` protects nothing, or None when all is used.
+    It names a count and a position, never an entry's text; a missing file is not a fault."""
+    try:
+        text = (workdir / REPO_FILE).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return f"{REPO_FILE} cannot be read; its `long_commands` protect nothing"
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return f"{REPO_FILE} is not JSON; its `long_commands` protect nothing"
+    if not isinstance(doc, dict):
+        return f"{REPO_FILE} is not an object; its `long_commands` protect nothing"
+    if doc.get("schema_version") != 1:
+        return f"{REPO_FILE} has a `schema_version` other than 1; its `long_commands` protect nothing"
+    notes: list[str] = []
+    unknown = sorted(k for k in doc if k not in ("schema_version", "commands", "long_commands")
+                     and "long" in str(k).lower())
+    if unknown:
+        notes.append(f"unknown key `{unknown[0]}` (did you mean `long_commands`?)")
+    got = doc.get("long_commands")
+    if got is None:
+        pass
+    elif not isinstance(got, list):
+        notes.append("`long_commands` is not a list")
+    else:
+        bad = [i for i, c in enumerate(got) if not (isinstance(c, str) and _plain(c))]
+        extra = max(0, len(dict.fromkeys(" ".join(c.split()) for i, c in enumerate(got) if i not in bad))
+                    - REPO_COMMANDS_MAX)
+        if bad:
+            notes.append(f"{len(bad)} `long_commands` entries dropped (first at position {bad[0] + 1})")
+        if extra:
+            notes.append(f"{extra} `long_commands` entries past the {REPO_COMMANDS_MAX}th ignored")
+    return f"{REPO_FILE}: " + "; ".join(notes) if notes else None
+
+
 def declared_long(prefixes: Sequence[str], argv: Sequence[str]) -> bool:
     """TRN-B27: whether a prefix is whole words at the start of the command's words."""
     return any(p and tuple(argv[:len(p.split())]) == tuple(p.split()) for p in prefixes)
