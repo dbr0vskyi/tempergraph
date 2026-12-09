@@ -100,9 +100,10 @@ Run in your own terminal, `evals confirm` is your call. An agent's relayed call 
 message names `evals confirm` (say "run evals confirm"), written after the sheet was printed and with no negation
 word (such as "not", "never" or "don't") before the phrase in its sentence; when no message of yours does, or no
 message is found, it is refused with exit 2 and no label is written. A relayed `evals label` is held to the same
-level: it is recorded as your label only when your own message after it names `evals label`, with no negation
-word before the phrase in its sentence, and otherwise it is refused with exit 2 and writes no label and no
-proposal.
+level: it is recorded as your label only when your own message of the last 10 minutes names `evals label`,
+with no negation word before the phrase in its sentence, and otherwise it is refused with exit 2 and writes no
+label and no proposal. A relayed promotion stamp or stop counts only a message of yours from the last 10
+minutes, and a relayed `author grade` only one written after the trial's output was recorded.
 
 `evals confirm` writes each proposal of the set as your label, marked as bulk-confirmed, and a case becomes
 `reviewed` once your label holds for every criterion the gate declares; each label records `decided_by`, `relay` (`direct` for your

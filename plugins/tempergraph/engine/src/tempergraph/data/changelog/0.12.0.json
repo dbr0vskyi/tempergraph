@@ -192,7 +192,7 @@
       "kind": "changed",
       "breaking": false,
       "surface": "cli",
-      "subject": "A relayed label or confirmation needs your own message after the sheet that names the phrase without a negation, and `evals add` refuses more copied text.",
+      "subject": "A relayed label or confirmation needs your own recent message that names the phrase without a negation, and `evals add` refuses more copied text.",
       "detect": [],
       "migrate": {
         "action": "none",
@@ -209,9 +209,9 @@
         "CCI-AC20",
         "CCI-AC21"
       ],
-      "line": "A relayed `evals label` or `evals confirm` needs your own message after the sheet that names the phrase with no negation before it.",
+      "line": "A relayed `evals label` or `evals confirm` needs your own recent message that names the phrase with no negation before it.",
       "group": "Evals",
-      "note": "An agent's relayed `evals label` is recorded as your label only when your own message names `evals label`, and a relayed `evals confirm` only when your own message written after the sheet was last printed names `evals confirm`; a message that holds a negation word (such as `not`, `never` or a word ending in `n't`) before the phrase in its sentence does not count, and a call that is refused exits 2 and writes no label and no proposal. Each label written through a relay records `decided_by`, `relay` and `person_turn_at`, the time of the turn that named it; a label without them loads and scores as before. `evals add` now refuses a copied line of the thread's text broken inside a word at one or two line breaks, and a line that is only an e-mail address, a long mixed token or a token that begins with a known credential prefix, naming file and line and printing no text."
+      "note": "An agent's relayed `evals label` is recorded as your label only when your own message of the last 10 minutes names `evals label` (a relayed promotion stamp or stop counts only such a message too, and a relayed `author grade` one written after the trial was recorded), and a relayed `evals confirm` only when your own message written after the sheet was last printed names `evals confirm`; a message that holds a negation word (such as `not`, `never` or a word ending in `n't`) before the phrase in its sentence does not count, and a call that is refused exits 2 and writes no label and no proposal. Each label written through a relay records `decided_by`, `relay` and `person_turn_at`, the time of the turn that named it; a label without them loads and scores as before. `evals add` now refuses a copied line of the thread's text broken inside a word at one or two line breaks, and a line that is only an e-mail address, a long mixed token or a token that begins with a known credential prefix, naming file and line and printing no text."
     }
   ],
   "release": {

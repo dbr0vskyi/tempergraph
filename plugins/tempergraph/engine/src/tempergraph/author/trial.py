@@ -310,7 +310,7 @@ def grade(spec: WorkflowSpec, root: Path, target: Path, trial: dict[str, Any], u
     """One grade of the person on one criterion of the trial's output."""
     from tempergraph.improve import calibration as cal
     from tempergraph.observe.labels import LabelRefused, label
-    from tempergraph.provenance import decide
+    from tempergraph.provenance import decide, window_start
 
     if status not in cal.STATUSES:
         raise TrialRefused("grade-status", f"--status must be one of {', '.join(cal.STATUSES)}")
@@ -319,7 +319,8 @@ def grade(spec: WorkflowSpec, root: Path, target: Path, trial: dict[str, Any], u
     if row is None:
         raise TrialRefused("grade-criterion", f"{unit}/{criterion} is not a criterion of the outcome "
                            f"({', '.join(sorted(r['unit'] + '/' + str(r['criterion']) for r in got))})")
-    decided = decide(caller, relayed=relayed, words=("author", "grade"), home=home_path())
+    since = str(trial["at"]) if trial.get("at") else window_start()  # PRV-B27: the trial's output is what is graded
+    decided = decide(caller, relayed=relayed, words=("author", "grade"), since=since, home=home_path())
     by_person = decided.get("decided_by") == "person"
     sroot = _state_root(target)
     out: dict[str, Any] = {"unit": unit, "criterion": criterion, "status": status, "verifier": row["status"],

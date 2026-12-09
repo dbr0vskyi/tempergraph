@@ -25,9 +25,9 @@ workflow: read the catalog with `tempergraph list`.
   `tempergraph evals confirm`, whoever asks: the person runs `tempergraph evals sheet <workflow> <gate>` and
   `tempergraph evals confirm <workflow> <gate> --digest <digest>` in their own terminal to make the proposals
   their labels. To have an agent relay the confirmation, the person's own message must name `evals confirm`
-  (for example "run evals confirm"), or `evals label` for a relayed label, written after the sheet was printed
-  and with no negation word before the phrase in its sentence ("please do not run evals confirm yet" does not
-  count); a message that names nothing of the kind is refused with exit 2.
+  (for example "run evals confirm"), written after the sheet was printed, or `evals label` for a relayed label,
+  written in the last 10 minutes, and with no negation word before the phrase in its sentence ("please do not
+  run evals confirm yet" does not count); a message that names nothing of the kind is refused with exit 2.
 - **Rates carry the judge's state.** When you quote a pass rate graded by a judge, say the judge's state from
   `evals bar` with it. An `unscored`, `stale` or `below_bar` judge makes the rate a raw count, not a result.
 

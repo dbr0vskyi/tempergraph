@@ -207,7 +207,7 @@ def _usage(msg: str) -> Exception:
 
 def _needs_the_person(verb: str) -> str:
     """The refusal of a relayed `evals confirm` or `evals label` that no person's message backs (LPC-B13, LPC-B16)."""
-    after = "after the sheet was printed, " if verb == "evals confirm" else ""
+    after = "after the sheet was printed, " if verb == "evals confirm" else "written in the last 10 minutes, "
     return (f"{verb}: no label was written; a message of the person that names `{verb}`, {after}with no negation "
             f"word before it in its sentence, is needed. Ask the person to say \"run {verb}\", or to run "
             f"`tempergraph {verb}` in their own terminal")
@@ -327,11 +327,12 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         if len(parts) != 3:
             raise _usage("evals label: the case is WORKFLOW/GATE/CASE")
         spec = _spec(env, parts[0])
-        from tempergraph.provenance import decide
+        from tempergraph.provenance import decide, window_start
         from tempergraph.store.layout import home_path
 
         caller = env.caller(a)
-        decided = decide(caller, relayed=bool(a.relayed), words=("evals label",), home=home_path())
+        decided = decide(caller, relayed=bool(a.relayed), words=("evals label",), since=window_start(),  # PRV-B27
+                         home=home_path())
         if a.relayed and decided.get("relay") == "turn_only":  # LPC-B16: the level of a confirmation
             raise _usage(_needs_the_person("evals label"))
         by_person = decided.get("decided_by") == "person"
@@ -804,16 +805,18 @@ def cmd_promote_check(env: Any, a: argparse.Namespace) -> int:
     """PRO-B6: read-only without `--stamp`; exit 0 when every criterion is met, 6 when any is not."""
     from tempergraph.cli.main import _emit, _root, _spec
     from tempergraph.improve import promotion as pro
-    from tempergraph.provenance import decide
+    from tempergraph.provenance import decide, window_start
     from tempergraph.store.layout import home_path
 
     spec = _spec(env, a.workflow)
     if a.executor and a.executor not in env.registry.available():
         raise _usage(f"executor {a.executor!r} is not registered in this release (not_in_release)")
+    since = window_start()  # PRV-B27: taken before the check, which may run long
     try:
         rep = pro.check(spec, _root(env), to=a.to, executor=a.executor, size=a.window)
         if a.stamp:
-            caller = decide(env.caller(a), relayed=bool(a.relayed), words=("stamp", "promote"), home=home_path())
+            caller = decide(env.caller(a), relayed=bool(a.relayed), words=("stamp", "promote"), since=since,
+                            home=home_path())
             rep = pro.stamp(spec, rep, caller)
     except pro.PromotionRefused as exc:
         raise _usage(str(exc)) from exc

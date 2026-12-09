@@ -11,7 +11,7 @@ import json
 import re
 import uuid
 from collections.abc import Callable, Mapping, Sequence
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -139,6 +139,14 @@ def person_turns(home: Path, host: str, session: str | None) -> list[dict[str, A
         if isinstance(e, dict) and e.get("kind", e.get("entry")) == "person_turn":
             out.append(e)
     return out
+
+
+RELAY_WINDOW = timedelta(minutes=10)  # PRV-B27: how far back a person turn counts for a call with no recorded moment
+
+
+def window_start(now: datetime | None = None) -> str:
+    """PRV-B27: `since` for a relayed call whose decision no command showed at a recorded time."""
+    return ((now or datetime.now(UTC)) - RELAY_WINDOW).isoformat()
 
 
 def _after(at: Any, since: str | None) -> bool:

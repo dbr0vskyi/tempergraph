@@ -535,8 +535,14 @@ def child_label(mode: str, spec: Any, repo: Path, home: Path, *extra: str) -> An
                           cwd=engine, env=env, capture_output=True, text=True, check=False)
 
 
+def minutes_ago(minutes: int) -> str:
+    from datetime import UTC, datetime, timedelta
+
+    return (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
+
+
 def test_a_relayed_label_needs_the_level_of_a_confirmation(tmp_path: Path, repo: Path) -> None:  # LPC-AC13, PRV-AC8, AC 1
-    at = "2026-11-20T10:05:00+00:00"
+    at = minutes_ago(2)
     case_file = lambda s: cal.calibration_dir(s.package_root, "review") / "a" / "case.json"  # noqa: E731
     # a turn that names `evals label`: the person's label is written
     spec = pkg_spec(tmp_path / "named", "a")
@@ -560,6 +566,20 @@ def test_a_relayed_label_needs_the_level_of_a_confirmation(tmp_path: Path, repo:
     assert done.returncode == 0, done.stderr + done.stdout
     doc = case_doc(spec, "a")
     assert not doc.get("labels") and [p["criterion_id"] for p in doc["proposals"]] == ["c1"]
+    # a turn that names `evals label` before the relay window (PRV-B27): no turn counts, a proposed label
+    spec = pkg_spec(tmp_path / "stale", "a")
+    write_journal(tmp_path / "h-stale", {"at": minutes_ago(30), "names": ["evals label"]})
+    done = child_label("agent", spec, repo, tmp_path / "h-stale", "--relayed")
+    assert done.returncode == 0, done.stderr + done.stdout
+    doc = case_doc(spec, "a")
+    assert not doc.get("labels") and [p["criterion_id"] for p in doc["proposals"]] == ["c1"]
+    # the old turn and a later turn about something else: the later one counts and names nothing
+    spec = pkg_spec(tmp_path / "stale-else", "a")
+    write_journal(tmp_path / "h-stale-else", {"at": minutes_ago(30), "names": ["evals label"]},
+                  {"at": at, "names": []})
+    before = case_file(spec).read_bytes()
+    done = child_label("agent", spec, repo, tmp_path / "h-stale-else", "--relayed")
+    assert done.returncode == 2 and case_file(spec).read_bytes() == before, done.stderr + done.stdout
     # no `--relayed`: an agent's call proposes, as before, whatever the journal holds
     spec = pkg_spec(tmp_path / "plain", "a")
     write_journal(tmp_path / "h-plain", {"at": at, "names": ["evals label"]})
@@ -653,7 +673,7 @@ def test_a_persons_confirmation_stores_its_level_and_an_agent_without_relay_is_r
 
 
 def test_a_relayed_label_records_how_it_was_decided(tmp_path: Path, repo: Path) -> None:  # FBK-AC8, AC 3
-    at = "2026-11-20T10:05:00+00:00"
+    at = minutes_ago(2)
     spec = pkg_spec(tmp_path, "a")
     write_journal(tmp_path / "h", {"at": at, "names": ["evals label"]})
     done = child_label("agent", spec, repo, tmp_path / "h", "--relayed")

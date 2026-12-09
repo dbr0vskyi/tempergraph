@@ -1301,10 +1301,11 @@ def run_dir_of(root: Path, workflow: str, task_id: str) -> Path:
 
 
 def _stop_caller(env: Env, a: argparse.Namespace) -> dict[str, Any]:
-    from tempergraph.provenance import decide
+    from tempergraph.provenance import decide, window_start
     from tempergraph.store.layout import home_path
 
-    return decide(env.caller(a), relayed=bool(getattr(a, "relayed", False)), words=("stop",), home=home_path())
+    return decide(env.caller(a), relayed=bool(getattr(a, "relayed", False)), words=("stop",),
+                  since=window_start(), home=home_path())  # PRV-B27
 
 
 def cmd_worktree(env: Env, a: argparse.Namespace) -> int:
