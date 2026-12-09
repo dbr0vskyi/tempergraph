@@ -10,11 +10,11 @@
         6,
         8
       ],
-      "remedy_class": "brief",
-      "confidence": 0.8,
+      "remedy_class": "judge_model",
+      "confidence": 0.7,
       "check": "kept",
       "corroborated": false,
-      "note": "The judge graded after reading only one of six changed specs and only grepped the other five, so it left criteria 8, 9 and 22 PARTIAL as unread when the brief should tell it to open every changed document with the read tool before grading."
+      "note": "The judge graded the five edited specs from search-printed lines and left criteria 8, 9 and 22 PARTIAL as unread instead of opening them with the read tool it had, so only 1 of 6 changed documents was read."
     }
   ],
   "conformance": [],

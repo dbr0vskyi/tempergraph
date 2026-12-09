@@ -10,11 +10,11 @@
         2,
         4
       ],
-      "remedy_class": "criterion",
+      "remedy_class": "brief",
       "confidence": 0.4,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge graded criterion 9 PARTIAL from plan text alone and never opened the existing test files that rows 1.4 and 2.5 rewrite, so the claim that they change assertions beyond R6 was not checked against those files."
+      "note": "The judge graded criterion 9 PARTIAL on rows 1.4 and 2.5 rewriting existing tests without opening the test files those rows name, reading only the plan and the task file."
     }
   ],
   "conformance": [],

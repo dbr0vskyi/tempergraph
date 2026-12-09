@@ -6,13 +6,18 @@
     {
       "category": "judge_unread",
       "turns": [
+        4,
+        5,
+        6,
+        7,
+        8,
         10
       ],
       "remedy_class": "brief",
-      "confidence": 0.75,
+      "confidence": 0.8,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge graded without opening contracts.spec.md, loop-report-fields.spec.md, judge-read-share.spec.md, the Depends-on specs or README.md, so the brief should require opening every file a gap row or criterion cites before a MET."
+      "note": "The judge itself says it never opened contracts.spec.md, loop-report-fields.spec.md, judge-read-share.spec.md, the Depends-on specs or README.md, although gap rows G2 and G7 name them, so the brief should list the files each gap row names as required reads before grading."
     },
     {
       "category": "judge_trusts_report",
@@ -20,11 +25,11 @@
         3,
         10
       ],
-      "remedy_class": "brief",
-      "confidence": 0.7,
+      "remedy_class": "judge_model",
+      "confidence": 0.55,
       "check": "unsupported",
       "corroborated": false,
-      "note": "G2 and G7 were graded on the hand-off's citations of files the judge never opened, which the intent says to treat as claims."
+      "note": "G2 and G7 were settled from the hand-off's own citations rather than from the cited documents, which the intent says to treat as a claim."
     }
   ],
   "conformance": [],

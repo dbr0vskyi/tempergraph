@@ -4,6 +4,18 @@
   "view_chars": 13960,
   "observations": [
     {
+      "category": "tool_thrash",
+      "turns": [
+        11,
+        12
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The step guessed a commands-file path under the engine folder and failed before finding it at the repository root, so the prompt could name where tempergraph.commands.json lives."
+    },
+    {
       "category": "instruction_ignored",
       "turns": [
         29,
@@ -15,22 +27,19 @@
       "confidence": 0.3,
       "check": "kept",
       "corroborated": false,
-      "note": "Several test files were only grepped, so if any existing test file is named in a row without a Read call, the open-with-read rule was not met."
+      "note": "Some test files that rows likely name were only searched with grep and not opened with the read tool, which the prompt says does not count."
     },
     {
       "category": "wasted_turns",
       "turns": [
-        11,
         24,
-        25,
-        49,
-        53
+        25
       ],
-      "remedy_class": "prompt",
+      "remedy_class": "tools",
       "confidence": 0.3,
       "check": "unsupported",
       "corroborated": false,
-      "note": "A wrong-path read of tempergraph.commands.json and repeat reads of stop_document.py and the 0.12.0 changelog each cost an extra turn without changing the result."
+      "note": "stop_document.py was read twice with different result sizes, which suggests a first read was truncated or incomplete."
     }
   ],
   "conformance": [
@@ -42,7 +51,7 @@
       ]
     },
     {
-      "item": "Procedure 1: read the plan, then the specs it names",
+      "item": "Procedure: read the plan, then the specs it names",
       "status": "followed",
       "turns": [
         1,
@@ -51,69 +60,7 @@
       ]
     },
     {
-      "item": "Procedure 2: read the code each phase touches before naming it in a row",
-      "status": "followed",
-      "turns": [
-        9,
-        16,
-        17,
-        20,
-        21,
-        24,
-        26,
-        33,
-        34,
-        37,
-        56,
-        60,
-        61
-      ]
-    },
-    {
-      "item": "Procedure 3: one edit per phase, test rows before code rows, docs rows for Docs to update",
-      "status": "followed",
-      "turns": [
-        46,
-        47,
-        48,
-        49,
-        65,
-        67,
-        68,
-        69,
-        71
-      ]
-    },
-    {
-      "item": "Procedure 4: verification commands checked against tempergraph.commands.json",
-      "status": "followed",
-      "turns": [
-        12
-      ]
-    },
-    {
-      "item": "Procedure 5: proof table with a row per acceptance criterion",
-      "status": "unclear",
-      "turns": [
-        72
-      ]
-    },
-    {
-      "item": "Limits: no shell, no git, no edits to specs or code, status stays planned",
-      "status": "followed",
-      "turns": [
-        65,
-        66,
-        67,
-        68,
-        69,
-        70,
-        71,
-        72
-      ]
-    },
-    {
-      "item": "Open every existing file a row names with the read tool, not only a search",
+      "item": "Procedure: open each file a row names with the read tool before writing the row",
       "status": "unclear",
       "turns": [
         29,
@@ -123,10 +70,47 @@
       ]
     },
     {
-      "item": "End with ARTIFACT phases line",
-      "status": "unclear",
+      "item": "Procedure: one edit per phase, then the proof table",
+      "status": "followed",
+      "turns": [
+        65,
+        67,
+        68,
+        69,
+        71,
+        72
+      ]
+    },
+    {
+      "item": "Limits: no shell, no git, no spec or code edits",
+      "status": "followed",
       "turns": [
         74
+      ]
+    },
+    {
+      "item": "Limits: status stays planned, edit only task tables and Verification",
+      "status": "unclear",
+      "turns": [
+        65,
+        72
+      ]
+    },
+    {
+      "item": "Procedure: verification commands checked against tempergraph.commands.json",
+      "status": "followed",
+      "turns": [
+        12
+      ]
+    },
+    {
+      "item": "Docs to update: read each document before giving it a docs row",
+      "status": "followed",
+      "turns": [
+        46,
+        47,
+        48,
+        49
       ]
     }
   ],

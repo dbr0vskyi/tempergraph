@@ -1,38 +1,11 @@
 {
   "schema_version": 1,
   "session_key": "expand.2.retry",
-  "view_chars": 11741,
-  "observations": [
-    {
-      "category": "prompt_misread",
-      "turns": [
-        9
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.35,
-      "check": "kept",
-      "corroborated": false,
-      "note": "The retry context carries an upstream-claim blocker about the plan's R6/AC 5 conflicting with JUO-B5, but the visible summary only says nothing contradicted the rows and never says whether the plan or the spec is the earlier output at fault."
-    },
-    {
-      "category": "instruction_ignored",
-      "turns": [
-        3,
-        4,
-        5,
-        6,
-        7
-      ],
-      "remedy_class": "prompt",
-      "confidence": 0.25,
-      "check": "kept",
-      "corroborated": false,
-      "note": "This session never opened plan.rule.md with the read tool, which may matter if the judge counts rule-file reads per session rather than per visit."
-    }
-  ],
+  "view_chars": 11655,
+  "observations": [],
   "conformance": [
     {
-      "item": "Procedure step 2: open each file a task row names with the read tool",
+      "item": "Open each file a task row names with the read tool before writing the row",
       "status": "followed",
       "turns": [
         4,
@@ -42,43 +15,56 @@
       ]
     },
     {
-      "item": "Rules to follow: open plan.rule.md with the read tool",
+      "item": "Read the plan first",
+      "status": "followed",
+      "turns": [
+        3
+      ]
+    },
+    {
+      "item": "No shell; use file tools only",
+      "status": "followed",
+      "turns": [
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "item": "Edit only task tables and Verification; status stays planned",
+      "status": "followed",
+      "turns": [
+        9
+      ]
+    },
+    {
+      "item": "Do not edit a spec or code",
+      "status": "followed",
+      "turns": [
+        9
+      ]
+    },
+    {
+      "item": "Do not run git",
+      "status": "followed",
+      "turns": [
+        9
+      ]
+    },
+    {
+      "item": "Open plan.rule.md with the read tool",
       "status": "unclear",
       "turns": []
     },
     {
-      "item": "Limits: no shell, file tools only",
-      "status": "followed",
-      "turns": [
-        3,
-        4,
-        5,
-        6,
-        7
-      ]
-    },
-    {
-      "item": "Limits: edit only task tables and Verification, status stays planned",
-      "status": "followed",
-      "turns": [
-        8,
-        9
-      ]
-    },
-    {
-      "item": "Limits: if the design cannot be expanded, name the earlier output at fault",
-      "status": "unclear",
-      "turns": [
-        9
-      ]
-    },
-    {
-      "item": "What to end with: ARTIFACT phases line",
+      "item": "End with ARTIFACT phases line",
       "status": "unclear",
       "turns": [
         9
       ]
     }
   ],
-  "none_found": false
+  "none_found": true
 }
