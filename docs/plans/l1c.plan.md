@@ -1,7 +1,7 @@
 ---
 task: l1c
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md, plugins/tempergraph/docs/specs/loop-report-fields.spec.md, plugins/tempergraph/docs/specs/loop-report-gate.spec.md, plugins/tempergraph/docs/specs/loop-filing-state.spec.md, plugins/tempergraph/docs/specs/version-metadata.spec.md]
 ---
 
@@ -123,8 +123,8 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 6.1 | chore | R8 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` | | New file in the schema of this branch (`schema_version` 1, `engine_version` `0.12.0`, one entry shaped like the entries of `0.11.0.json` with `note` and no `line` or `group`): one entry saying the loop records as before and restricts values once, where the report is built. `tests/test_version_places.py` and `tests/test_package.py` are run; if either refuses a note beside engine 0.11.0, the code report says so |  |
-| 6.2 | chore | R8 | `site/blog/releases.json` | | Add the key `0.12.0` with `date` (the day of the change), `title` and `intro` in plain words after `0.10.0`, as `.claude/rules/site.md` asks, so `python site/build.py` does not fail on a missing date |  |
+| 6.1 | chore | R8 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` | | New file in the schema of this branch (`schema_version` 1, `engine_version` `0.12.0`, one entry shaped like the entries of `0.11.0.json` with `note` and no `line` or `group`): one entry saying the loop records as before and restricts values once, where the report is built. `tests/test_version_places.py` and `tests/test_package.py` are run; if either refuses a note beside engine 0.11.0, the code report says so | ✓ 2026-12-09 |
+| 6.2 | chore | R8 | `site/blog/releases.json` | | Add the key `0.12.0` with `date` (the day of the change), `title` and `intro` in plain words after `0.10.0`, as `.claude/rules/site.md` asks, so `python site/build.py` does not fail on a missing date | ✓ 2026-12-09 |
 
 ## 3. Verification
 
