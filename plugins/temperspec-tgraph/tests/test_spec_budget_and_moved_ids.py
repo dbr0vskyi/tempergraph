@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import test_package_facts as pf
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, run_check
 from tempergraph.run.outcome import outcome_unit
@@ -81,23 +82,24 @@ def test_a_spec_at_the_budget_passes_discovery(tmp_path: Path) -> None:  # AC 1,
     res = _with_spec(tmp_path, _sized(LINES, BYTES))
     assert (tmp_path / SPEC_PATH).stat().st_size == BYTES
     assert res.result == "PASS", res.evidence
-    assert [f.status for f in _named(res, "ts-dis-budget")] == ["pass"]
-    assert [f.status for f in _named(res, "ts-dis-over")] == ["pass"]
+    assert [f.status for f in _named(res, "ts-dis-budget")] == ["pass"]  # must-pass: at the budget
+    assert _named(res, "ts-dis-over") == []
 
 
 def test_a_spec_one_byte_over_fails_with_one_finding_that_says_to_split(tmp_path: Path) -> None:  # AC 1, ts-dis-over
     res = _with_spec(tmp_path, _sized(300, BYTES + 1))
     assert res.result == "FAIL"
-    over = _named(res, "ts-dis-over", "fail")
+    over = _named(res, "ts-dis-budget", "fail")
     assert len(over) == 1 and over[0].place == SPEC_PATH
     assert "30,721 bytes" in over[0].message and "30,720" in over[0].message
     assert "split the spec by capability" in over[0].fix
     assert _named(res, "ts-dis-budget", "pass") == []
+    assert _named(res, "ts-dis-over") == []  # ts-dis-over grades nothing: the budget criterion carries the finding
 
 
 def test_a_spec_one_line_over_fails_with_the_line_figure(tmp_path: Path) -> None:  # AC 1, ts-dis-over
     res = _with_spec(tmp_path, _sized(LINES + 1))
-    over = _named(res, "ts-dis-over", "fail")
+    over = _named(res, "ts-dis-budget", "fail")
     assert res.result == "FAIL" and len(over) == 1 and over[0].place == SPEC_PATH
     assert "401 lines" in over[0].message and "400" in over[0].message and "bytes" not in over[0].message
     assert "split the spec by capability" in over[0].fix
@@ -105,7 +107,7 @@ def test_a_spec_one_line_over_fails_with_the_line_figure(tmp_path: Path) -> None
 
 def test_a_spec_over_both_figures_is_one_finding(tmp_path: Path) -> None:  # AC 1, ts-dis-over
     res = _with_spec(tmp_path, _sized(LINES + 20, BYTES + 500))
-    over = _named(res, "ts-dis-over", "fail")
+    over = _named(res, "ts-dis-budget", "fail")
     assert len(over) == 1 and "420 lines" in over[0].message and "31,220 bytes" in over[0].message
 
 
@@ -114,7 +116,7 @@ def test_bytes_are_counted_from_the_file_not_the_characters(tmp_path: Path) -> N
     text = base.replace("\n## Behaviours", ("é" * 80 + "\n") * 200 + "\n## Behaviours", 1)
     assert len(text) < BYTES < len(text.encode("utf-8")) and len(text.splitlines()) < LINES
     res = _with_spec(tmp_path, text)
-    over = _named(res, "ts-dis-over", "fail")
+    over = _named(res, "ts-dis-budget", "fail")
     assert res.result == "FAIL" and len(over) == 1 and "bytes" in over[0].message
 
 
@@ -122,7 +124,7 @@ def test_a_spec_in_the_earlier_layout_over_the_budget_fails_too(tmp_path: Path) 
     text = "# Config\n\n## 1. Overview\n\n### CFG-B1 One\n\n" + ("y" * 99 + "\n") * 320
     assert len(text.encode("utf-8")) > BYTES and fmt.parse_spec(text).legacy
     res = _with_spec(tmp_path, text)
-    over = _named(res, "ts-dis-over", "fail")
+    over = _named(res, "ts-dis-budget", "fail")
     assert res.result == "FAIL" and len(over) == 1 and over[0].place == SPEC_PATH and "bytes" in over[0].message
 
 
@@ -136,7 +138,7 @@ def test_the_outcome_cap_still_counts_lines_only(tmp_path: Path) -> None:  # AC 
     (tmp_path / SPEC_PATH).write_text(_sized(300, BYTES + 1), encoding="utf-8")
     res = _outcome(tmp_path, (SPEC_PATH,))
     assert [f.status for f in _named(res, "ts-spec-cap")] == ["pass"]
-    assert _named(res, "ts-dis-over") == [] and _named(res, "ts-dis-budget") == []
+    assert _named(res, "ts-dis-over") == [] and _named(res, "ts-dis-budget") == []  # ts-dis-over
     (tmp_path / SPEC_PATH).write_text(_sized(LINES + 1), encoding="utf-8")
     assert [f.status for f in _named(_outcome(tmp_path, (SPEC_PATH,)), "ts-spec-cap")] == ["fail"]
 
@@ -149,6 +151,7 @@ def test_a_run_that_edited_no_spec_has_no_budget_to_measure(tmp_path: Path) -> N
                                          "## Open questions\n\n- None\n", encoding="utf-8")
     res = _discovery(tmp_path)
     assert [f.status for f in _named(res, "ts-dis-budget")] == ["n_a"]
+    assert _named(res, "ts-dis-over") == []
 
 
 # -- ids moved by a split -------------------------------------------------------------------------------------
@@ -338,17 +341,16 @@ def test_the_expand_and_test_first_criteria_are_blockers_checked_by_their_gate(
 
 @pytest.mark.parametrize("cid", ["ts-code-once", "ts-code-preview", "ts-code-previewed", "ts-code-session",
                                  "ts-code-rerun", "ts-code-ran", "ts-code-left", "ts-code-leftrun"])
-def test_each_code_criterion_of_the_run_is_a_warning_checked_by_the_gate_with_the_text_of_its_spec_row(
-        cid: str) -> None:  # AC 1, AC 2, AC 3, AC 4, AC 5, AC 9, ts-code-once, ts-code-preview, ts-code-ran, ts-code-left, ts-code-leftrun
-    where, row = _criteria()[cid]
-    assert where == "code" and row["text"] == _rows("code.spec.md")[cid]
-    assert row["severity"] == "warning" and row["verified_by"] == "check"
-    assert row["verifier"]["check"] == "tgwf_temperspec.checks:code_check"
+def test_each_code_package_fact_is_a_row_of_the_spec_and_no_criterion_of_a_gate(
+        cid: str) -> None:  # AC 1, AC 9, ts-code-once, ts-code-preview, ts-code-previewed, ts-code-session
+    # ts-code-rerun, ts-code-ran, ts-code-left, ts-code-leftrun
+    assert cid not in _criteria()
+    section = (ROOT / "docs" / "specs" / "code.spec.md").read_text(encoding="utf-8").split("## 7. Package facts")[1]
+    assert f"- [ ] {cid} " in section
 
 
 @pytest.mark.parametrize("cid, unit, spec, verifier", [
     ("ts-dis-budget", "discovery", "discovery.spec.md", "discovery_check"),
-    ("ts-dis-over", "discovery", "discovery.spec.md", "discovery_check"),
     ("ts-spec-moved", "outcome", "overview.spec.md", "outcome_check"),
     ("ts-spec-parent", "outcome", "overview.spec.md", "outcome_check"),
     ("ts-dis-form", "discovery", "discovery.spec.md", "discovery_check"),
@@ -364,7 +366,7 @@ def test_each_new_criterion_is_a_blocker_checked_by_its_gate_with_the_text_of_it
 
 def test_the_new_criteria_serve_the_outcome_criteria_they_belong_to() -> None:  # AC 1, AC 2, ts-dis-budget, ts-spec-moved
     rows = _criteria()
-    assert {"ts-spec-cap"} <= set(rows["ts-dis-budget"][1]["serves"]) and {"ts-spec-cap"} <= set(rows["ts-dis-over"][1]["serves"])
+    assert {"ts-spec-cap"} <= set(rows["ts-dis-budget"][1]["serves"]) and "ts-dis-over" not in rows
     assert "ts-spec-links" in rows["ts-spec-moved"][1]["serves"] and "ts-spec-links" in rows["ts-spec-parent"][1]["serves"]
     assert "size" in rows["ts-dis-form"][1]["check_method"]
 
@@ -380,7 +382,7 @@ def test_the_discovery_prompt_states_the_budget_and_the_moved_ids() -> None:  # 
     prompt = " ".join((ROOT / "prompts" / "discovery.md").read_text(encoding="utf-8").split())
     assert "400 lines" in prompt and "30,720 bytes" in prompt and "split by capability" in prompt
     assert "keeps its id" in prompt
-    assert all(f.status == "pass" for f in checks._prompt_says("ts-dis-narrow"))
+    assert pf.lacking("ts-dis-narrow") == []  # ts-dis-narrow
 
 
 @pytest.mark.parametrize("cid, severity, by", [

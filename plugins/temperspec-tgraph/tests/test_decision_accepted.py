@@ -111,21 +111,21 @@ def test_an_accepted_record_that_gained_one_pointer_line_passes(tmp_path: Path) 
     assert [f.status for f in _named(found, "ts-dis-adrlead")] == ["n_a"]
 
 
-def test_the_pointer_criterion_passes_only_a_record_changed_by_that_line(tmp_path: Path) -> None:
-    # AC 1, ts-dis-adrpointer
+def test_the_body_criterion_passes_only_a_record_changed_by_the_pointer_line(tmp_path: Path) -> None:
+    # AC 1, ts-dis-adrpointer, ts-dis-adrbody: no finding names the pointer id, the body criterion decides
     base = _repo(tmp_path, {OLD: OLD_TEXT, OTHER: OTHER_TEXT})
     _write(tmp_path, OLD, _under_title(OLD_TEXT, POINTER))
     found = _run(tmp_path, OLD, base=base)
-    assert [f.status for f in _named(found, "ts-dis-adrpointer")] == ["pass"]
+    assert [f.status for f in _named(found, "ts-dis-adrbody")] == ["pass"]
+    assert _named(found, "ts-dis-adrpointer") == []
     _write(tmp_path, OLD, OLD_TEXT.replace("Use the older way.", "Use another way."))
-    assert [f.status for f in _named(_run(tmp_path, OLD, base=base), "ts-dis-adrpointer")] == ["n_a"]
     assert [f.status for f in _named(_run(tmp_path, OLD, base=base), "ts-dis-adrbody")] == ["fail"]
 
 
-def test_the_pointer_criterion_is_n_a_without_an_accepted_record(tmp_path: Path) -> None:
+def test_no_finding_names_the_pointer_criterion_without_an_accepted_record(tmp_path: Path) -> None:
     # AC 1, ts-dis-adrpointer
     base = _repo(tmp_path, {})
-    assert [f.status for f in _named(_run(tmp_path, base=base), "ts-dis-adrpointer")] == ["n_a"]
+    assert _named(_run(tmp_path, base=base), "ts-dis-adrpointer") == []
 
 
 def test_a_pointer_to_a_decision_record_passes_too(tmp_path: Path) -> None:
@@ -209,7 +209,7 @@ def test_a_pointer_line_as_a_run_writes_it_passes_on_the_older_table_form(tmp_pa
     _write(tmp_path, D1, _under_title(D1_TEXT, pointer))
     found = _run(tmp_path, D1, base=base)
     assert [f.status for f in _named(found, "ts-dis-adrbody")] == ["pass"], _named(found, "ts-dis-adrbody")
-    assert [f.status for f in _named(found, "ts-dis-adrpointer")] == ["pass"]
+    assert _named(found, "ts-dis-adrpointer") == []
     assert [f.status for f in _named(found, "ts-dis-adrform")] == ["n_a"]
 
 
@@ -455,7 +455,7 @@ def test_a_second_pointer_line_directly_under_the_first_passes(tmp_path: Path) -
     text = f"{title}\n\n{SECOND}\n{rest}"
     assert _body_status(tmp_path, OLD, text, base) == ["pass"]
     found = _run(tmp_path, OLD, base=base)
-    assert [f.status for f in _named(found, "ts-dis-adrpointer")] == ["pass"]
+    assert [f.status for f in _named(found, "ts-dis-adrbody")] == ["pass"]
     text = _held().replace(POINTER + "\n", POINTER + "\n\n" + SECOND + "\n", 1)
     assert _body_status(tmp_path, OLD, text, base) == ["pass"]
 
@@ -491,7 +491,7 @@ def test_a_pointer_line_passes_whatever_blank_lines_surround_it(tmp_path: Path, 
         text = held.replace("# The older choice\n\n", f"# The older choice\n\n\n{POINTER}\n\n\n", 1)
     base = _repo(tmp_path, {OLD: held})
     assert _body_status(tmp_path, OLD, text, base) == ["pass"]
-    assert [f.status for f in _named(_run(tmp_path, OLD, base=base), "ts-dis-adrpointer")] == ["pass"]
+    assert [f.status for f in _named(_run(tmp_path, OLD, base=base), "ts-dis-adrbody")] == ["pass"]
 
 
 def test_with_no_base_commit_a_record_is_read_as_before(tmp_path: Path) -> None:

@@ -441,6 +441,24 @@ def _form_failures(ctx: CheckContext) -> list[Any]:
     return [f for f in _found(ctx, "ts-rev-form") if f.status == "fail"]
 
 
+def test_irv_ac9_the_evidence_names_the_step_a_blocking_finding_goes_back_to_and_no_finding_names_ts_rev_step(
+        tmp_path: Path) -> None:  # IRV-AC9, IRV-B9, ts-rev-step
+    ctx = _ctx(tmp_path / "a", None)
+    (Path(ctx.workdir) / "docs" / "tasks" / "i1.review.md").write_text(
+        _doc("1. `src/a.py:3` blocking: criterion 2 is not met"))
+    res = checks.review_check(ctx)
+    assert res.evidence.splitlines()[0] in ("Blocking findings, go back to the `code` step:",
+                                            "Blocking findings, go back to the `plan` step:")
+    assert "criterion 2 is not met" in res.evidence
+    assert not [f for f in res.findings if f.criterion == "ts-rev-step"]
+    quiet = _ctx(tmp_path / "b", None)
+    (Path(quiet.workdir) / "docs" / "tasks" / "i1.review.md").write_text(
+        _doc("1. `src/a.py:3` not blocking: a name could be clearer"))
+    calm = checks.review_check(quiet)
+    assert "Blocking findings" not in calm.evidence
+    assert not [f for f in calm.findings if f.criterion == "ts-rev-step"]
+
+
 def test_a_merged_base_branch_reaches_neither_the_inputs_nor_the_check(tmp_path: Path) -> None:
     # AC 8, IRV-AC28 (IRV-B28)
     work = _run(tmp_path)
@@ -1049,8 +1067,9 @@ def test_the_specs_define_each_behaviour_with_a_criterion_and_the_documents_show
         assert criteria and {b for group in named for b in re.findall(rf"{prefix}-B\d+", group)} >= behaviours, spec
     outcome = json.loads((ROOT / "outcome.json").read_text())
     assert outcome["revision"] > 23
-    ids = set(re.findall(r"ts-rev-[a-z]+", json.dumps(outcome)))
-    assert {"ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-step", "ts-rev-blockers"} <= ids
+    unit = outcome["intermediate"]["independent_review"]["criteria"]
+    assert {c["id"] for c in unit} >= {"ts-rev-form", "ts-rev-session", "ts-rev-commit", "ts-rev-blockers"}
+    assert "ts-rev-step" not in {c["id"] for c in unit}
     for doc in ("docs/specs/overview.spec.md", "README.md", "diagram/workflow.md"):
         assert "independent_review" in (ROOT / doc).read_text(), doc
     blueprint = json.loads((ROOT / "blueprint.json").read_text())

@@ -397,11 +397,13 @@ def test_outcome_json_mirrors_the_three_edited_criteria_with_a_new_revision() ->
 
     outcome = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
     rows = {c["id"]: c for io in outcome["intermediate"].values() for c in io["criteria"]}
-    for cid, spec in (("ts-plan-form", "plan.spec.md"), ("ts-exp-tests", "expand.spec.md"),
-                      ("ts-code-previewed", "code.spec.md")):
+    for cid, spec in (("ts-plan-form", "plan.spec.md"), ("ts-exp-tests", "expand.spec.md")):
         text = (ROOT / "docs" / "specs" / spec).read_text(encoding="utf-8")
         found = re.search(rf"^- \[ \] {cid} (.+)$", text, re.MULTILINE)
         assert found is not None and rows[cid]["text"] == found.group(1), cid
+    code = (ROOT / "docs" / "specs" / "code.spec.md").read_text(encoding="utf-8")
+    assert "- [ ] ts-code-previewed " in code.split("## 7. Package facts")[1]  # ts-code-previewed
+    assert "ts-code-previewed" not in rows
     assert ("a completed mark only on a row that kept its mark through a trip back (KMK-B1 to KMK-B4)"
             in rows["ts-plan-form"]["text"])
     entry = next(e for e in outcome["revisions"] if "issue 166" in e.get("note", ""))

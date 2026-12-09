@@ -14,6 +14,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+import test_package_facts as pf
 from tempergraph.package.loader import load_package
 from tempergraph.run.checks import CheckContext, GitFacts, git_facts, run_check
 from tempergraph.run.commands import CommandRefusal, CommandRun, resolve_command
@@ -275,8 +276,7 @@ def test_ac17_the_outcome_record_holds_revision_32_and_the_spec_texts() -> None:
     assert entry["at"] > next(r for r in o["revisions"] if r["revision"] == 31)["at"]
     criteria = _criteria_of(o)
     ids = [c["id"] for c in criteria]
-    for cid, spec in (("ts-tri-route", "triage.spec.md"), ("ts-code-lane", "code.spec.md"),
-                      ("ts-rev-step", "independent-review.spec.md")):
+    for cid, spec in (("ts-tri-route", "triage.spec.md"), ("ts-code-lane", "code.spec.md")):
         assert ids.count(cid) == 1, cid
         assert next(c for c in criteria if c["id"] == cid)["text"] == _spec_line_text(spec, cid), cid
 
@@ -1041,7 +1041,7 @@ def test_the_code_prompt_runs_a_phases_test_files_and_the_full_commands_once() -
     assert "change no file after that run" in low
     assert "in the quick lane, run the note's `verify` commands once, after the last criterion and the report" in low
     assert "before you write the report" not in text  # the report comes before the final run now
-    for phrase in checks.PROMPT_SAYS["ts-code-once"][1]:
+    for phrase in pf.SAYS["ts-code-once"][1]:
         assert phrase in text.lower(), phrase
 
 
@@ -1058,7 +1058,7 @@ def test_the_code_step_declares_the_preview_and_its_prompt_runs_the_commands_thr
             'end"') in text.lower()
     assert "call it once, when nothing is left to change" in text
     assert "the phases' own test runs stay plain commands" in text
-    for phrase in checks.PROMPT_SAYS["ts-code-preview"][1]:
+    for phrase in pf.SAYS["ts-code-preview"][1]:
         assert phrase in text.lower(), phrase
 
 
@@ -1079,17 +1079,12 @@ def test_a_second_gate_run_on_an_unchanged_tree_runs_no_verification_command(
         ctx = _code_ctx(repo, DONE, git_facts(repo, base), store)
         res, _ = run_check(SPEC.units["code"].gate, ctx)
         assert _named(res, "ts-code-verify") == ["pass"], res.evidence
-        assert _named(res, "ts-code-reuse") == ["pass"], res.evidence  # read from the gate's own runs (B30)
-        reuse.append(next(f.message for f in res.findings if f.criterion == "ts-code-reuse"))
+        assert _named(res, "ts-code-reuse") == [], res.evidence  # read from the gate's own runs (B30)
         return list(res.runs)
-
-    reuse: list[str] = []
 
     first, second = gate_run(), gate_run()  # a retry, or a later visit, on the same tree and the same store
     assert first and all(r["reused"] is False and r["exit_code"] == 0 for r in first)
     assert len(second) == len(first) and all(r["reused"] is True for r in second)  # none was started again
-    counted = len(_counted(second))
-    assert reuse[0].startswith("0 of ") and reuse[1].startswith(f"{counted} of {counted} ")
     (repo / "notes.txt").write_text("changed\n")  # a changed tree changes the key: the commands run again
     third = gate_run()
     assert third and all(r["reused"] is False for r in third)
@@ -1143,11 +1138,11 @@ def test_a_preview_on_an_unfinished_plan_runs_no_command(tmp_path: Path) -> None
 
 def test_the_code_prompt_says_what_a_command_left_to_the_gate_means() -> None:  # AC 8, ts-code-left
     text = _code_prompt().lower()
-    for phrase in checks.PROMPT_SAYS["ts-code-left"][1]:
+    for phrase in pf.SAYS["ts-code-left"][1]:
         assert phrase in text, phrase
     assert "left to the gate" in text and "is run by the gate after the session" in text
     assert "`tests_passed`: `yes` when every verification command the preview ran exited 0" in text
-    for phrase in checks.PROMPT_SAYS["ts-code-once"][1] + checks.PROMPT_SAYS["ts-code-preview"][1]:
+    for phrase in pf.SAYS["ts-code-once"][1] + pf.SAYS["ts-code-preview"][1]:
         assert phrase in text, phrase  # the earlier sentences stay word for word
 
 
@@ -1290,10 +1285,8 @@ def test_the_gate_takes_the_previews_runs_though_the_files_were_committed_after_
     base = _previewed_then_committed(repo, store)
     res = _gate_after(repo, store, base)
     assert res.runs and all(r["reused"] is True for r in res.runs), res.evidence  # none started again
-    assert _named(res, "ts-code-verify") == ["pass"] and _named(res, "ts-code-reuse") == ["pass"], res.evidence
-    message = next(f.message for f in res.findings if f.criterion == "ts-code-reuse")
-    counted = len(_counted(res.runs))
-    assert message.startswith(f"{counted} of {counted} ")
+    assert _named(res, "ts-code-verify") == ["pass"] and _named(res, "ts-code-reuse") == [], res.evidence
+    assert res.evidence.splitlines()[0] == "`git --version`: reused", res.evidence
 
 
 @pytest.mark.parametrize("change", ["tracked", "untracked"])
@@ -1321,8 +1314,10 @@ def test_the_gates_evidence_says_for_each_command_whether_it_was_reused_or_run(
     assert first.evidence.splitlines()[0] == "`git --version`: run", first.evidence
     assert second.evidence.splitlines()[0] == "`git --version`: reused", second.evidence
     assert first.evidence.index("`git --version`") < first.evidence.index("Changed paths since the run's base")
-    assert next(f.message for f in first.findings if f.criterion == "ts-code-ran").startswith("0 of 1")
-    assert next(f.message for f in second.findings if f.criterion == "ts-code-ran").startswith("1 of 1")
+    plan_run = [r for r in first.runs if r["argv"] == ["git", "--version"]]
+    again = [r for r in second.runs if r["argv"] == ["git", "--version"]]
+    assert [r["reused"] for r in plan_run] == [False] and [r["reused"] for r in again] == [True]
+    assert not [f for f in first.findings + second.findings if f.criterion == "ts-code-ran"]
     # a command the allow list refuses is not started, and says so
     plan = tmp_path_factory.mktemp("refused") / "work"
     ctx = _code_ctx(plan, DONE)
@@ -1344,20 +1339,25 @@ def test_the_gates_evidence_says_for_each_command_whether_it_was_reused_or_run(
 
 # -- criteria about how the run works are checked, never judged (B30) ---------------------------------------
 
-PROCESS = {"ts-dis-narrow": "discovery", "ts-plan-reading": "plan", "ts-code-once": "code", "ts-code-reuse": "code",
-           "ts-code-preview": "code", "ts-code-previewed": "code", "ts-code-session": "code", "ts-code-rerun": "code",
-           "ts-code-ran": "code", "ts-code-left": "code", "ts-code-leftrun": "code"}  # AC 2, AC 3, AC 4, AC 5, AC 8
 # Words that put a criterion on what a judge cannot open: the step's prompt, its session or the gate's runs.
 UNSEEN = re.compile(r"\b(prompts?|sessions?|command runs?|reused|run once|runs once)\b", re.I)
 
 
-def test_criteria_about_how_the_run_works_are_checked_by_the_gate_not_a_judge() -> None:  # B30
+def test_no_finding_of_the_code_and_discovery_gates_names_a_package_fact_and_no_judge_sees_a_prompt(
+        tmp_path: Path) -> None:  # GCR-AC1, AC 1, ts-code-once
     o = json.loads((ROOT / "outcome.json").read_text())
     by_id = {c["id"]: (u, c) for u, io in o["intermediate"].items() for c in io["criteria"]}
-    for cid, unit in PROCESS.items():
-        got_unit, c = by_id[cid]
-        assert got_unit == unit and c["verified_by"] == "check", cid
-        assert c["verifier"] == {"check": f"tgwf_temperspec.checks:{unit}_check"}, cid
+    facts = {"ts-dis-narrow", "ts-dis-preview", "ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended",
+             "ts-dis-over", "ts-dis-adrpointer", "ts-plan-reading", "ts-dsh-limit", "ts-code-once", "ts-code-reuse",
+             "ts-code-preview", "ts-code-previewed", "ts-code-session", "ts-code-rerun", "ts-code-ran",
+             "ts-code-left", "ts-code-leftrun", "ts-code-base", "ts-code-touch", "ts-code-passes",
+             "ts-code-nobase", "ts-code-mixed", "ts-code-evidence", "ts-code-spend", "ts-rev-step"}
+    assert not facts & set(by_id)
+    res, _ = run_check(SPEC.units["code"].gate, _code_ctx(tmp_path / "code", DONE))
+    assert not facts & {f.criterion for f in res.findings}, res.evidence
+    assert "`git --version`: run" in res.evidence  # the per-command lines stay in the evidence
+    found = _discovery(DISCOVERY_CHECKS / "must-pass" / "2-new-spec", tmp_path / "dis")
+    assert not facts & {f.criterion for f in found.findings}, found.evidence
     judged = [(u, c) for u, c in by_id.values() if c["verified_by"] == "judge"]
     judged += [("outcome", c) for c in o["final"] if c["verified_by"] == "judge"]
     assert judged
@@ -1367,41 +1367,28 @@ def test_criteria_about_how_the_run_works_are_checked_by_the_gate_not_a_judge() 
 
 def test_a_prompt_that_drops_an_instruction_fails_its_gate_check(tmp_path: Path,
                                                                  monkeypatch: pytest.MonkeyPatch) -> None:  # B30
-    for cid in PROCESS:
-        if cid in checks.PROMPT_SAYS:
-            assert _named_list(checks._prompt_says(cid)) == ["pass"], cid
+    for cid in ("ts-plan-reading", "ts-code-once", "ts-code-preview", "ts-code-left"):
+        assert pf.lacking(cid) == [], cid
     prompts = tmp_path / "prompts"
     _copy(ROOT / "prompts", prompts)
     plan = prompts / "plan.md"
     plan.write_text(plan.read_text().replace("open another file only", "open any file"))
-    monkeypatch.setattr(checks, "PROMPTS", prompts)
-    got = checks._prompt_says("ts-plan-reading")
-    assert [f.status for f in got] == ["fail"] and "open another file only" in got[0].message
-    assert all(f.status == "pass" for f in checks._prompt_says("ts-code-once"))
-    assert all(f.status == "pass" for f in checks._prompt_says("ts-code-preview"))
-    assert all(f.status == "pass" for f in checks._prompt_says("ts-code-left"))  # AC 8, ts-code-left
+    got = pf.lacking("ts-plan-reading", prompts)
+    assert len(got) == 1 and "open another file only" in got[0]
     code = prompts / "code.md"
     code.write_text(code.read_text().replace("Its failure comes back as the gate's finding",
                                              "Its failure is ignored"))
-    gone = checks._prompt_says("ts-code-left")  # AC 8, ts-code-left
-    assert [f.status for f in gone] == ["fail"] and "gate's finding" in gone[0].message
-    code.write_text(code.read_text().replace("Its failure is ignored", "Its failure comes back as the gate's finding"))
-    code.write_text(code.read_text().replace("the phases' own test runs stay plain commands", "run what you like"))
-    dropped = checks._prompt_says("ts-code-preview")  # AC 2, ts-code-preview
-    assert [f.status for f in dropped] == ["fail"] and "stay plain commands" in dropped[0].message
+    gone = pf.lacking("ts-code-left", prompts)  # AC 8, ts-code-left
+    assert len(gone) == 1 and "gate's finding" in gone[0]
     code.unlink()
-    assert [f.status for f in checks._prompt_says("ts-code-once")] == ["fail"]
+    assert pf.lacking("ts-code-once", prompts)
 
 
-def test_the_code_gate_names_its_process_criteria_on_a_finished_plan(tmp_path: Path) -> None:  # B30
+def test_the_code_gate_evidence_names_each_command_run_or_reused_on_a_finished_plan(tmp_path: Path) -> None:  # B30
     res, _ = run_check(SPEC.units["code"].gate, _code_ctx(tmp_path, DONE))
-    assert _named(res, "ts-code-once") == ["pass"], res.evidence
-    assert _named(res, "ts-code-reuse") == ["n_a"]  # no store outside a run
-    assert _named(res, "ts-code-preview") == ["pass"] and _named(res, "ts-code-ran") == ["pass"]  # AC 2, AC 5
-    assert _named(res, "ts-code-left") == ["pass"]  # AC 8, ts-code-left
-    for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun", "ts-code-leftrun"):  # AC 8, ts-code-leftrun
-        assert _named(res, cid) == ["n_a"], cid
-        assert "tests prove" in next(f.message for f in res.findings if f.criterion == cid), cid
+    assert res.evidence.splitlines()[0] == "`git --version`: run", res.evidence  # ts-code-ran
+    assert all(f.criterion != "ts-code-once" for f in res.findings)
+    assert res.runs and all(r["reused"] is False for r in res.runs)  # no store outside a run
 
 
 def _named_list(found: list[Any]) -> list[str]:
@@ -1497,8 +1484,8 @@ def test_the_short_prompt_states_the_reading_limit_and_reads_narrowly() -> None:
     text = " ".join((ROOT / "prompts" / "discovery_short.md").read_text(encoding="utf-8").split()).lower()
     assert "read at most 10 files" in text and "not covered" in text and "settled" in text
     assert checks.SHORT_READING_MAX == 10
-    assert [f.status for f in checks._prompt_says("ts-dsh-limit")] == ["pass"]
-    assert all(f.status == "pass" for f in checks._prompt_says("ts-dis-narrow"))  # both discovery prompts
+    assert pf.lacking("ts-dsh-limit") == []  # ts-dsh-limit
+    assert pf.lacking("ts-dis-narrow") == []  # ts-dis-narrow, both discovery prompts
 
 
 # -- the outcome gate asks only about what the run changed (B22, ts-spec-links) -------------------------------

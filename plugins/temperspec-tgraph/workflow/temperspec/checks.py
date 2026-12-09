@@ -67,52 +67,9 @@ def _committed(ctx: Any, criterion: str) -> CheckFinding:
     return checks.git_clean(ctx, criterion)
 
 
-# What a step's prompt tells its session about how to work: narrow reading, the reading list, commands run once.
-# A judge sees the step's output, never its prompt or its command runs, so these criteria are checked here, from
-# the prompt files the package gives its steps (B30). Each phrase is matched case-insensitively, spacing ignored.
+# The prompt files the package gives its steps. What a prompt tells its session is a package fact, proven by the
+# package's tests (`tests/test_package_facts.py`), never a finding of a gate.
 PROMPTS = Path(__file__).resolve().parents[2] / "prompts"
-PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "ts-dis-narrow": ("discovery*.md", ("search for ids and names", "line ranges you need instead of whole files",
-                                        "stop reading once each gap has its answer")),
-    "ts-dis-preview": ("discovery.md", ("after the last document and the hand-off are written",
-                                        "no failing finding",
-                                        "its limit for the attempt",
-                                        "a `maybe` line is a lead and no failure")),
-    "ts-plan-reading": ("plan.md", ("start from the hand-off's reading list",
-                                    "open another file only for what the list does not answer")),
-    "ts-code-once": ("code.md", ("after each phase, run only the test files that the phase's rows name",
-                                 "never the whole suite",
-                                 "run each verification command of the plan once, after the last phase, with the "
-                                 "plan marked completed and the code report written",
-                                 "change no file after that run",
-                                 "in the quick lane, run the note's `verify` commands once, after the last criterion "
-                                 "and the report")),
-    "ts-code-preview": ("code.md", ("make that one run through the preview command that the engine names under "
-                                    "\"check your work before you end\"",
-                                    "call it once, when nothing is left to change",
-                                    "the phases' own test runs stay plain commands")),
-    "ts-code-left": ("code.md", ("is run by the gate after the session",
-                                 "do not wait for it and do not call the preview again for it",
-                                 "its failure comes back as the gate's finding",
-                                 "`yes` when every verification command the preview ran exited 0",
-                                 "`no` when one of them failed")),
-    "ts-dsh-limit": ("discovery_short.md", ("read at most 10 files",)),
-}
-
-
-def _prompt_says(criterion: str) -> list[CheckFinding]:
-    """One finding per prompt file that lacks an instruction its criterion asks for, else one pass."""
-    pattern, phrases = PROMPT_SAYS[criterion]
-    files = sorted(PROMPTS.glob(pattern))
-    if not files:
-        return [_find("fail", criterion, f"prompts/{pattern}", "no prompt file of the package matches",
-                      "restore the step's prompt")]
-    found: list[CheckFinding] = []
-    for f in files:
-        text = " ".join(f.read_text(encoding="utf-8").split()).lower()
-        found += [_find("fail", criterion, f"prompts/{f.name}", f"the prompt does not say \"{p}\"",
-                        "put the instruction back in the prompt") for p in phrases if p not in text]
-    return found or [_ok(criterion, ", ".join(f"prompts/{f.name}" for f in files))]
 
 
 # What the session record shows (the engine's session record; package SRC-B1 to SRC-B9). `ctx.session` is the calls the
@@ -406,7 +363,7 @@ def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
     """The spec rule's structure check on every edited spec; the line cap under `cap_criterion` if given.
 
     With `budget_criterion` the size is measured instead against the spec budget (lines and bytes), and an
-    overrun is one finding per spec under `ts-dis-over`, never under `criterion`."""
+    overrun is one failing finding per spec under `budget_criterion`, never under `criterion`."""
     have, gone = _edited_specs(ctx)
     found = [_find("fail", criterion, p, "the hand-off lists this spec but the file does not exist",
                    "write the spec or drop it from the list") for p in gone]
@@ -419,7 +376,7 @@ def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
         if budget_criterion:
             figures = _over_budget(ctx, path, spec.lines)
             if figures:
-                over.append(_find("fail", "ts-dis-over", path, "; ".join(figures), "split the spec by capability"))
+                over.append(_find("fail", budget_criterion, path, "; ".join(figures), "split the spec by capability"))
         elif spec.lines > fmt.SPEC_CAP_LINES:
             over.append(_find("fail", cap_criterion or criterion, path,
                               f"{spec.lines} lines, over the cap of {fmt.SPEC_CAP_LINES}",
@@ -431,9 +388,8 @@ def _spec_form(ctx: Any, criterion: str, cap_criterion: str | None = None,
     if not any(f.status == "fail" for f in found):
         found.append(_ok(criterion) if have else _find("n_a", criterion, message="the run edited no spec"))
     if budget_criterion:
-        found += over or ([_ok(budget_criterion), _ok("ts-dis-over")] if have else [
-            _find("n_a", budget_criterion, message="the run edited no spec"),
-            _find("n_a", "ts-dis-over", message="the run edited no spec")])
+        found += over or ([_ok(budget_criterion)] if have else [
+            _find("n_a", budget_criterion, message="the run edited no spec")])
     elif cap_criterion:
         found += over or [_ok(cap_criterion)]
     else:
@@ -1023,14 +979,14 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 
 
 def discovery_check(ctx: Any) -> Any:
-    """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
-    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain,
-    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
+    """ts-dis-form, ts-dis-budget, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
+    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrlead, ts-dis-adrspecs,
+    ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
     hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
-    `docs/tasks/`); and the commit is left out. ts-dis-previewed, ts-dis-pending, ts-dis-gate and ts-dis-mended are
-    recorded n_a by the gate and by a preview: the package's tests prove them."""
+    `docs/tasks/`); and the commit is left out. A statement about what the package does (its prompts, its preview)
+    is no finding of this check: the package's tests prove it."""
     text, path = _preview_handoff(ctx) if ctx.preview else _read(ctx, "handoff")
     if text is None:
         return checks.result([_find("fail", "ts-dis-form", path, "the hand-off cannot be read",
@@ -1044,16 +1000,12 @@ def discovery_check(ctx: Any) -> Any:
     found = _passes_after_failures(found + _ownership(ctx, specs, "ts-dis-form", "ts-dis-depends"), "ts-dis-form")
     found += _general(ctx, specs, "ts-dis-named", "ts-dis-literal", "ts-dis-wording")
     found += _spec_names(ctx, specs, "ts-dis-specname")
-    found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody", "ts-dis-adrpointer")
+    found += _decisions(ctx, "ts-dis-adrform", "ts-dis-adrlead", "ts-dis-adrbody")
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
-    found += _prompt_says("ts-dis-narrow")
-    found += _prompt_says("ts-dis-preview")
     found += _ruleread(ctx, "discovery", "ts-dis-ruleread")
-    found += [_find("n_a", cid, message="the session's own preview is not visible to the gate; the package's "
-                    "tests prove it") for cid in ("ts-dis-previewed", "ts-dis-pending", "ts-dis-gate", "ts-dis-mended")]
     if not ctx.preview:
         found.append(_committed(ctx, "ts-dis-commit"))
     return _result(ctx, found)
@@ -1199,7 +1151,7 @@ def _body_edit(base: str, text: str) -> int:
     return first
 
 
-def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: str) -> list[CheckFinding]:
+def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str) -> list[CheckFinding]:
     """The decision rule's form on every decision record the run created or changed (`form_id`, failures) and its
     leads for the judge (`lead_id`): a record over about 10 KB, a `Revisit when` that names nothing observable. A
     record the run's base commit holds as accepted is read by `body_id` alone: unchanged, or with one pointer line
@@ -1235,9 +1187,6 @@ def _decisions(ctx: Any, form_id: str, lead_id: str, body_id: str, pointer_id: s
     out: list[CheckFinding] = []
     out += (body or [_ok(body_id)]) if accepted else [
         _find("n_a", body_id, message="the step changed no decision record the base commit holds as accepted")]
-    out.append(_ok(pointer_id) if accepted and not body else _find(
-        "n_a", pointer_id, message="no decision record the base commit holds as accepted was changed only by "
-        "its pointer line"))
     if read:
         out += (form or [_ok(form_id)]) + (leads or [_ok(lead_id)])
     else:
@@ -1631,7 +1580,7 @@ NOT_COVERED = re.compile(r"\bnot covered\b", re.I)
 
 
 def discovery_short_check(ctx: Any) -> Any:
-    """ts-dsh-form, ts-dsh-cited, ts-dsh-only, ts-dsh-settled, ts-dsh-reading, ts-dsh-limit, ts-dsh-ruleread,
+    """ts-dsh-form, ts-dsh-cited, ts-dsh-only, ts-dsh-settled, ts-dsh-reading, ts-dsh-ruleread,
     ts-dsh-commit.
 
     The short visit confirms what triage cited and designs nothing: its hand-off names every cited behaviour,
@@ -1681,7 +1630,6 @@ def discovery_short_check(ctx: Any) -> Any:
                 "fail", "ts-dsh-reading", path, f"{len(items)} reading-list items, over the short visit's limit "
                 f"of {SHORT_READING_MAX}", "keep the files the plan needs; a task that needs more is not short")]
         found += reading
-    found += _prompt_says("ts-dsh-limit")
     found += _ruleread(ctx, "discovery_short", "ts-dsh-ruleread")
     found.append(_committed(ctx, "ts-dsh-commit"))
     return _result(ctx, found)
@@ -1949,7 +1897,7 @@ def _reading_bytes(ctx: Any, plan: fmt.Plan) -> int:
 
 
 def plan_check(ctx: Any) -> Any:
-    """ts-plan-form, ts-plan-trace, ts-plan-links, ts-plan-size, ts-plan-scope, ts-plan-reading, ts-plan-ruleread,
+    """ts-plan-form, ts-plan-trace, ts-plan-links, ts-plan-size, ts-plan-scope, ts-plan-ruleread,
     ts-plan-commit. It also records the seven facts of the plan rule's Complexity table (CDM-B2), which the switch
     `code_mode` reads."""
     text, path = _read(ctx, "plan")
@@ -2015,7 +1963,6 @@ def plan_check(ctx: Any) -> Any:
     found += [_find("fail", "ts-plan-size", path, b, fix) for b, fix in bad] or [
         _ok("ts-plan-size", path)]
     found += _scope(plan, "ts-plan-scope", path)
-    found += _prompt_says("ts-plan-reading")
     found += _ruleread(ctx, "plan", "ts-plan-ruleread")
     found.append(_committed(ctx, "ts-plan-commit"))
     res = _result(ctx, found, plan)
@@ -2477,9 +2424,9 @@ def _compared(ctx: Any, cmd: str, run: Any, criterion: str) -> CheckFinding:
 def _run_commands(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False
                   ) -> tuple[list[CheckFinding], list[str]]:
     """The findings of the plan's verification commands and one evidence line per command: `reused` for a stored
-    result, `run` for a started command, `not run` for one that did not start (ts-code-ran). With `compare` (the code
+    result, `run` for a started command, `not run` for one that did not start. With `compare` (the code
     gate), a command that fails is run once at the run's base commit, and a failure that was there before the change
-    is environmental (ts-code-base to ts-code-spend)."""
+    is environmental."""
     found = _commands(ctx, plan, criterion)
     if found:
         return found, [f"`{cmd}`: not run" for cmd in plan.commands]
@@ -2514,34 +2461,6 @@ def _verify(ctx: Any, plan: fmt.Plan, criterion: str, compare: bool = False) -> 
     return _run_commands(ctx, plan, criterion, compare)[0]
 
 
-def _evidence(lines: list[str], criterion: str) -> CheckFinding:
-    """ts-code-ran: the gate's own answer for each verification command, counted from its lines."""
-    if not lines:
-        return _find("n_a", criterion, message="no verification command was run by this gate")
-    reused = sum(1 for ln in lines if ln.endswith(": reused"))
-    ran = sum(1 for ln in lines if ln.endswith(": run"))
-    return _find("pass", criterion, message=f"{reused} of {len(lines)} verification commands were reused, {ran} run")
-
-
-def _reuse(ctx: Any, criterion: str) -> CheckFinding:
-    """ts-code-reuse, from the gate's own command runs: every verification command is asked for with reuse, so
-    the engine takes a result recorded for the same tree instead of starting it again (CHK-B13). The finding
-    says how many were reused; a command asked for twice in one gate run with no reuse is the failure."""
-    if ctx.reuse_store is None:
-        return _find("n_a", criterion, message="no store of earlier command runs (the gate runs outside a run)")
-    runs = [r for r in ctx.runs if not r.not_started and not r.at_base]  # a run at the base is not a second start
-    started: set[tuple[str, ...]] = set()
-    for r in runs:
-        if r.reused:
-            continue
-        if tuple(r.argv) in started:
-            return _find("fail", criterion, " ".join(r.argv)[:80], "the command ran twice on one tree",
-                         "ask for the command once per gate run, with reuse")
-        started.add(tuple(r.argv))
-    return _find("pass", criterion, message=f"{sum(1 for r in runs if r.reused)} of {len(runs)} verification runs "
-                 "were taken from a result recorded for the same tree")
-
-
 def _refused_removals(ctx: Any, criterion: str) -> tuple[list[CheckFinding], set[str]]:
     """One environmental finding for each removal row the script refused (FRM-B6), naming the path and the reason,
     and the ids of those rows, which the changed-file finding leaves out."""
@@ -2554,10 +2473,8 @@ def _refused_removals(ctx: Any, criterion: str) -> tuple[list[CheckFinding], set
 
 
 def code_check(ctx: Any) -> Any:
-    """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-reuse, ts-code-proof, ts-code-lane, ts-code-once,
-    ts-code-commit, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
-    ts-code-spend, ts-code-preview, ts-code-previewed, ts-code-session, ts-code-rerun, ts-code-ran,
-    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads.
+    """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-proof, ts-code-lane, ts-code-commit,
+    ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads.
 
     ts-code-leads: a `maybe` finding, which fails nothing, for each test the change adds or edits that replaces a
     function a changed source file defines or writes by hand a file that source writes and calls none of its
@@ -2578,8 +2495,8 @@ def code_check(ctx: Any) -> Any:
 
     In a preview (the session's own call of the check, before its report is handed over and before the commit
     that follows it) the marks still come first, and the commands run; the report is not read for failures and
-    the uncommitted tree is no failure. The gate cannot see that run, so ts-code-previewed, ts-code-session and
-    ts-code-rerun are recorded n_a: the package's tests prove them. A marked removal row whose file is still in the
+    the uncommitted tree is no failure. What the package does with the session's own run is no finding of this
+    check: the package's tests prove it. A marked removal row whose file is still in the
     workspace is no failure of ts-code-changed in a preview, because the workflow removes the file after the session
     (FRM-B7); the gate fails it. A removal the script refused is an environmental finding (FRM-B6)."""
     plan, path = _plan(ctx)
@@ -2625,18 +2542,12 @@ def code_check(ctx: Any) -> Any:
     found += verified
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree, and counted by the line below
     leads = _leads(ctx)  # its git runs are asked for with reuse, so the line below counts them
-    found.append(_reuse(ctx, "ts-code-reuse"))
     proof, links = _proof(ctx, plan, "ts-code-proof", leads)
     found += _lead_findings(leads, "ts-code-leads")
     found += _test_first(ctx, plan, "ts-code-order")
     if report is not None and not ctx.preview:
         found += _named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
-    found += proof + _lane(ctx, "ts-code-lane") + _prompt_says("ts-code-once") + _prompt_says("ts-code-preview")
-    found += _prompt_says("ts-code-left")
-    found.append(_evidence(lines, "ts-code-ran"))
-    found += [_find("n_a", cid, message="the session's own run is not visible to the gate; the package's tests "
-                    "prove it") for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun",
-                                            "ts-code-leftrun")]
+    found += proof + _lane(ctx, "ts-code-lane")
     found += _ruleread(ctx, "code", "ts-code-ruleread")
     if not ctx.preview:
         found.append(_committed(ctx, "ts-code-commit"))
@@ -2975,8 +2886,9 @@ def _change_inputs(ctx: Any, changed: list[str]) -> list[CheckFinding]:
 
 
 def review_check(ctx: Any) -> Any:
-    """ts-rev-form, ts-rev-session, ts-rev-commit, ts-rev-step: the form of the findings document, the session record,
-    commit state, and the step a blocking finding goes back to, as a finding the judge reads (IRV-B9, IRV-B10, IRV-B12)."""
+    """ts-rev-form, ts-rev-session, ts-rev-commit: the form of the findings document, the session record and the
+    commit state. The evidence names the step a blocking finding goes back to, with the findings (IRV-B9, IRV-B10,
+    IRV-B12)."""
     found: list[CheckFinding] = []
     base = routing.own_base(ctx.git) if ctx.git is not None else ""
     task = str((ctx.request or {}).get("task_id") or "task")
@@ -3004,12 +2916,7 @@ def review_check(ctx: Any) -> Any:
             if step and doc.earlier:
                 step = _first_trip(ctx) or step
             if step:
-                message = (f"every blocking finding of a quick run must go back to the `{step}` step" if quick
-                           else f"a blocking finding goes back to the `{step}` step")
-                found.append(_find("pass", "ts-rev-step", step, message))
                 evidence = [f"Blocking findings, go back to the `{step}` step:", review.reason_text(doc.findings)]
-            else:
-                found.append(_find("pass", "ts-rev-step", message="no finding blocks"))
     found += _review_session(ctx, "ts-rev-session")
     found.append(_committed(ctx, "ts-rev-commit"))
     return checks.result(found, evidence="\n".join(evidence))

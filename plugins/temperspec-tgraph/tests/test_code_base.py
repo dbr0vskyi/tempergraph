@@ -233,9 +233,10 @@ def test_a_failing_command_is_run_at_the_base_once_per_visit(tmp_path: Path) -> 
         ctx.attempt = attempt
         res, _ = run_check(GATE, ctx)
         assert res.environmental
-        assert [f.status for f in res.findings if f.criterion == "ts-code-reuse"] == ["pass"], res.evidence
+        assert not [f for f in res.findings if f.criterion == "ts-code-reuse"], res.evidence
         answers.append([(r["at_base"], r["reused"]) for r in _plan_runs(res)])
     assert answers == [[(False, False), (True, False)], [(False, True), (True, True)]]  # started once at the base
+    # ts-code-reuse: the second attempt took both commands from the store
     later = _ctx(root, base, store=store)
     later.visit = 2
     res, _ = run_check(GATE, later)
@@ -269,14 +270,19 @@ CODE_IDS = ("ts-code-verify", "ts-code-base", "ts-code-touch", "ts-code-passes",
 
 
 def test_outcome_json_holds_the_criteria_of_the_code_spec() -> None:
-    # ts-code-verify, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
-    # ts-code-spend, AC 1, AC 2, AC 3, AC 4, AC 5: the same text, a check, and the revision that added them
+    # ts-code-verify, AC 1, AC 2, AC 3, AC 4, AC 5: the same text, a check, and the revision that added them. The
+    # other seven (ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
+    # ts-code-spend) are rows of section 7 of the spec, and no criterion of the gate.
     spec = (ROOT / "docs" / "specs" / "code.spec.md").read_text(encoding="utf-8")
     texts = dict(re.findall(r"^- \[ \] (ts-code-[a-z]+) (.+)$", spec, re.M))
     assert set(CODE_IDS) <= set(texts)
     doc = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
     rows = {c["id"]: c for c in doc["intermediate"]["code"]["criteria"]}
+    facts = spec.split("## 7. Package facts")[1]
     for cid in CODE_IDS:
+        if cid != "ts-code-verify":
+            assert cid not in rows and f"- [ ] {cid} " in facts, cid
+            continue
         row = rows[cid]
         assert row["text"] == texts[cid].strip(), cid
         assert row["verified_by"] == "check" and row["check_method"].strip(), cid

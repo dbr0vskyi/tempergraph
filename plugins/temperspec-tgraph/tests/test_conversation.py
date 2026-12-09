@@ -306,7 +306,6 @@ def test_the_discovery_prompt_closes_each_owner_decision_on_its_answer_or_defaul
 
 
 def test_the_discovery_prompt_keeps_what_the_process_criterion_and_the_budget_read() -> None:  # CONV-AC6, AC 2
-    assert [f.status for f in checks._prompt_says("ts-dis-narrow")] == ["pass"]
     _said(_read("prompts", "discovery.md"), "400 lines", "30,720 bytes", "split by capability")
 
 
