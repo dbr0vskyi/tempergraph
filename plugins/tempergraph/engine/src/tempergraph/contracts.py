@@ -820,6 +820,7 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner: Literal["step", "earlier", "criterion", "unknown"] | None = None  # UND-B9: who holds the defect
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -830,6 +831,7 @@ class Judgement:
     gap_unread: bool = False
     confidence: float = 0.0
     summary: str = ""
+    remarks: tuple[str, ...] = ()  # UND-B6: what the judge suggests beside its grades; never a criterion
 
 
 @dataclass(frozen=True, kw_only=True)

@@ -915,6 +915,55 @@ def repeat_key(findings: Sequence[Mapping[str, Any]], evidence: str) -> tuple[An
     return ("findings", tuple(rows)) if rows else ("evidence", str(evidence or "").strip())
 
 
+UNDECIDED_SHOWN = 20
+
+
+def undecided(res: CheckResult) -> list[dict[str, str]]:
+    """UND-B1: what a check did not decide, each with its reason: one row per `maybe` finding, or one row for a `MAYBE`
+    result with no such finding (the first line of its evidence as the reason). Empty for a result that is not
+    `MAYBE`."""
+    if res.result != "MAYBE":
+        return []
+    rows = [{"criterion": f.criterion or "check", "place": f.place or "",
+             "reason": f.message or f.fix or "the check could not decide this finding"}
+            for f in res.findings if f.status == "maybe"]
+    if not rows:
+        first = next((ln.strip() for ln in (res.evidence or "").splitlines() if ln.strip()), "")
+        rows = [{"criterion": "check", "place": "", "reason": clip(first, 200) or "the check returned MAYBE"}]
+    return rows[:UNDECIDED_SHOWN]
+
+
+def proved_nothing(runs: Sequence[Mapping[str, Any]]) -> bool:
+    """UND-B3: a command of the check that could not start (not one left to the gate or one whose turn was spent,
+    which have routes of their own), or one that failed in the workspace with the same exit code as the same command
+    at the run's base, so that comparing the two proves nothing about the run's change."""
+    for r in runs:
+        if r.get("not_started") and not r.get("turn_spent") and not r.get("left_to_gate"):
+            return True
+    here = {(tuple(r.get("argv") or ()), r.get("cwd") or None): r.get("exit_code") for r in runs
+            if not r.get("at_base") and not r.get("not_started") and r.get("exit_code") not in (None, 0)}
+    for r in runs:
+        if r.get("at_base") and not r.get("not_started"):
+            code = here.get((tuple(r.get("argv") or ()), r.get("cwd") or None))
+            if code is not None and code == r.get("exit_code"):
+                return True
+    return False
+
+
+def undecided_route(res: CheckResult, judged: bool) -> str:
+    """UND-B2, UND-B3, UND-B4: where a gate sends a result that is not decided: `environmental` when a command of the
+    check could not start or proved nothing, `judge` when the gate has a judge, `person` otherwise."""
+    if proved_nothing(res.runs):
+        return "environmental"
+    return "judge" if judged else "person"
+
+
+def undecided_blockers(rows: Sequence[Mapping[str, str]]) -> list[dict[str, Any]]:
+    """UND-B5: the entries a pause shows for what the check did not decide."""
+    return [{"criterion": r["criterion"], "place": r["place"] or None, "problem": f"not decided: {r['reason']}"}
+            for r in rows]
+
+
 def to_json(res: CheckResult) -> dict[str, Any]:
     return {"result": res.result, "evidence": res.evidence, "environmental": res.environmental,
             "untracked_only": res.untracked_only,

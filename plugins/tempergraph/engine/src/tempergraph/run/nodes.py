@@ -652,7 +652,9 @@ class EngineNodes:
         retry = not first and bool(prev)
         prev_unit = self._previous_unit(unit, path_units)
         prev_judged = ((state.get("judgements") or {}).get(prev_unit) or {}) if prev_unit else {}
-        notes = tuple(prev_judged.get("notes") or ()) if first else ()
+        # UND-B7: a judge's remarks reach the next attempt of this unit once, as notes
+        notes = tuple(prev_judged.get("notes") or ()) if first else tuple(
+            f"remark: {r}" for r in judged.get("remarks") or ()) if retry else ()
         lessons_text = lessonsmod.block(lessonsmod.load(spec, unit))
         prior_check = prev.get("check") if retry else None  # BUD-B16: the previous attempt's failing check, same visit and item
         # what the attempt's prompt is made from; a refused attempt keeps it, because the judge node overwrites the
@@ -1243,6 +1245,10 @@ class EngineNodes:
             record.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
         elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
             record["escalate"] = "map_check"
+        elif und := checkmod.undecided(cres):  # UND-B3, UND-B4: no judge reads the joined result
+            record["escalate"] = "environmental" if checkmod.proved_nothing(cres.runs) else "not_decided"
+            record["map_findings"] = checkmod.undecided_blockers(und)
+            return
         else:
             return
         record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
@@ -1677,8 +1683,8 @@ class EngineNodes:
                     "criterion": "script", "place": str(att["script_spent"]) or None,
                     "problem": f"not started: the machine's turn passed to no other run for "
                                f"{self.ctx.command_turn_wait_s} s"}]
-            if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
-                                                      and att.get("map_findings")):  # MAP-B13: the joined check's findings
+            if att.get("escalate") == "map_check" or (att.get("escalate") in (
+                    "command_killed", "machine_busy", "environmental", "not_decided") and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
                 if att.get("escalate") == "machine_busy":  # TRN-B11: then one entry for each command that did not start
                     placeholder["blockers"] += self._busy_judgement([], att.get("turn_spent") or [])["blockers"][1:]
@@ -1716,13 +1722,15 @@ class EngineNodes:
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9: a kill wins (KIL-B4)
             cres.runs, self.ctx.command_turn_wait_s)
         longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
+        und = [] if killed or busy else checkmod.undecided(cres)  # UND-B1: what the check did not decide, with why
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
-                           **({"longer_limits": longer} if longer else {}))
+                           **({"longer_limits": longer} if longer else {}),
+                           **({"undecided": und} if und else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"
             att["command_killed"] = killed
@@ -1764,10 +1772,18 @@ class EngineNodes:
                                                   "blockers": blockers or [{"criterion": "check",
                                                                             "problem": "check FAIL"}]}}
             return write
+        way = checkmod.undecided_route(cres, g.judge is not None) if und else None
+        if way is not None and way != "judge":  # UND-B2 to UND-B5: never a pass, no retry spent, never sent back
+            att["escalate"] = "environmental" if way == "environmental" else "not_decided"
+            write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": att["escalate"],
+                                          "undecided": und, "blockers": checkmod.undecided_blockers(und)}}
+            return write
         if g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
+        if und:  # UND-B2: the judge was given what the check did not decide; the record keeps it
+            write["judgements"][unit]["undecided"] = und
         if u.step is not None and (u.step.effort_ladder or u.step.escalation is not None or any(
                 sw.switch is not None and unit in sw.switch.rearm_units() for sw in spec.units.values())):
             level = (write["judgements"][unit].get("risk") or {}).get("level")  # a level is its own binding
@@ -2282,6 +2298,7 @@ class EngineNodes:
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
             **({"gap_statement": statement} if statement else {}),
+            **({"remarks": list(outcome.remarks)} if outcome.remarks else {}),  # UND-B8: kept with the judgement
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))

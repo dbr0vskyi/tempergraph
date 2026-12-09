@@ -13,7 +13,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tempergraph.contracts import CheckResult, Criterion, CriterionFinding, GateSpec, Judgement, Verdict
-from tempergraph.security.scrub import head_tail
+from tempergraph.run.checks import undecided
+from tempergraph.security.scrub import clip, head_tail, scrub
 
 REQUEST_LIMIT = 32_000
 ACCOUNT_LIMIT = 8_000
@@ -29,6 +30,8 @@ ENGINE_BRIEF = (
     "could not confirm for one criterion does not lower another.")
 CHECK_EVIDENCE = ("Check evidence (the engine ran the workflow's deterministic check after the step; it is not "
                   "the step's claim. Take what it lists as given, and do not count it as out of reach):")
+NOT_DECIDED = ("The check did not decide what follows; it is neither a pass nor a failure. Decide each point "
+               "yourself from what you read, and grade UNVERIFIABLE what your tools cannot reach:")
 MECHANICAL_SENTENCE = "The deterministic check verified this criterion; take its evidence as given."
 OUT_OF_REACH = ("You cannot read {key} with your tools. Report UNVERIFIABLE for criteria that depend on it; "
                 "do not accept the step's word for it.")
@@ -37,14 +40,20 @@ End your answer with one fenced JSON block:
 ```json
 {"criteria": [{"n": 1, "id": "<id or null>", "status": "MET|PARTIAL|UNMET|N/A|UNVERIFIABLE",
   "evidence": "<what you saw, with file and line>", "place": "<where>", "fix": "<one line>",
-  "defect_in": null, "no_change": false, "unread": false}],
- "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>"}
+  "defect_in": null, "owner": "step", "no_change": false, "unread": false}],
+ "remarks": [], "gap": false, "gap_unread": false, "confidence": 0.0, "summary": "<one line>"}
 ```
 Confidence: 1.0 you checked every criterion directly; 0.75 most, with small gaps; 0.5 several criteria rest on
 indirect evidence; 0.25 you could check little.
 Grade UNVERIFIABLE a criterion whose grade rests on something your tools cannot reach.
 Set `gap` true when anything you needed was out of reach, and say in `summary` what was out of reach.
 `gap` decides no verdict: the grades alone do, and `gap` is kept for the person who reads the run.
+On every grade below MET, `owner` says who holds the defect and `place` where it is: `step` for this step's
+output (then `place` names the file and lines in it), `earlier` for an earlier output (name its key in `defect_in`),
+`criterion` when the criterion as written is the defect, and `unknown` when you cannot tell which output holds it.
+Put in `remarks` (one line each) what you would suggest that no criterion asks for: an optional improvement or a
+point for a later step. A remark never blocks and never changes a grade; do not grade a criterion below MET for a
+point that is only a remark, and do not offer a way out that is not a fix.
 Use `defect_in` with an earlier artifact key when the defect is in that earlier output. Use `no_change` when the
 step's own output cannot fix it (a missing source, a person's decision, an outside system).
 Set `unread` true on a PARTIAL or UNVERIFIABLE grade, and `gap_unread` true beside `gap`, when the grade or the gap
@@ -136,7 +145,7 @@ def _criterion_line(i: int, c: Criterion, check: CheckResult | None) -> str:
             if scale.get(word):
                 line += f"\n   {label}: {scale[word]}"
     found = [f for f in (check.findings if check else []) if c.id and f.criterion == c.id]
-    if c.mechanical and found:
+    if c.mechanical and found and found[0].status != "maybe":
         f = found[0]
         line += f"\n   Check finding: {f.status} {f.place} {f.message}".rstrip() + f"\n   {MECHANICAL_SENTENCE}"
     elif found and found[0].status == "n_a":
@@ -156,8 +165,11 @@ def render_judge(inp: JudgeInputs) -> str:
     refs += [f"### {k}\n{v}" for k, v in inp.references.items()]
     parts.append("## References\n" + "\n\n".join(refs))
     subj = [f"- {k}: {v}" for k, v in inp.subject.items()]
-    if inp.check is not None and (inp.check.evidence or inp.check.findings):
+    if inp.check is not None and (inp.check.evidence or inp.check.findings or inp.check.result == "MAYBE"):
         subj.append(f"Check result: {inp.check.result}")
+        if inp.check.result == "MAYBE":  # UND-B2: the check's own reason, for the judge to decide
+            subj.append(NOT_DECIDED + "\n" + "\n".join(
+                f"- {r['criterion']} {r['place']}: {r['reason']}".replace("  ", " ") for r in undecided(inp.check)))
         if inp.check.evidence:
             subj.append(CHECK_EVIDENCE + "\n" + head_tail(inp.check.evidence, 4000))
         for f in inp.check.findings:
@@ -199,6 +211,29 @@ class Unparsed(ValueError):
     pass
 
 
+OWNERS = frozenset({"step", "earlier", "criterion", "unknown"})
+REMARKS_KEPT = 10
+REMARK_CHARS = 300
+
+
+def read_remarks(raw: Any) -> tuple[str, ...]:
+    """UND-B6, UND-B8: a judge's remarks, each one scrubbed line of at most 300 characters, at most 10; a remark given
+    as an object keeps its `text` (and its `place` before it). Anything else in the field is no remark."""
+    if not isinstance(raw, list):
+        return ()
+    out: list[str] = []
+    for r in raw:
+        if isinstance(r, Mapping):
+            text = str(r.get("text") or "").strip()
+            place = str(r.get("place") or "").strip()
+            r = f"{place}: {text}" if place and text else text
+        if isinstance(r, str) and r.strip():
+            out.append(clip(scrub(" ".join(r.split())), REMARK_CHARS))
+        if len(out) == REMARKS_KEPT:
+            break
+    return tuple(out)
+
+
 def parse_judgement(text: str, gate: GateSpec) -> Judgement:
     """The last fenced JSON block; a criterion id must match its number (JDG-B2)."""
     blocks = _FENCE.findall(text or "")
@@ -224,15 +259,17 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
             raise Unparsed(f"criterion {n} id {rid!r} does not match {ids[n]!r}")
         # an artifact key or nothing: a list, an object or a number there names no key (and is no key of a mapping)
         where = row.get("defect_in")
+        owner = str(row.get("owner") or "").strip().lower()
         findings.append(CriterionFinding(
             n=n, status=status, id=rid or None, evidence=str(row.get("evidence") or ""),  # type: ignore[arg-type]
             place=str(row.get("place") or ""), fix=str(row.get("fix") or ""),
             defect_in=(where.strip() or None) if isinstance(where, str) else None, no_change=bool(row.get("no_change")),
-            unread=bool(row.get("unread"))))
+            unread=bool(row.get("unread")),
+            owner=owner if owner in OWNERS else None))  # type: ignore[arg-type]
     conf = data.get("confidence")
     return Judgement(criteria=tuple(findings), gap=bool(data.get("gap")), gap_unread=bool(data.get("gap_unread")),
                      confidence=float(conf) if isinstance(conf, int | float) else 0.0,
-                     summary=str(data.get("summary") or "")[:300],
+                     summary=str(data.get("summary") or "")[:300], remarks=read_remarks(data.get("remarks")),
                      coverage=dict(data["coverage"]) if isinstance(data.get("coverage"), dict) else {})
 
 
@@ -247,11 +284,12 @@ class Outcome:
     back_to: str | None = None
     reason: str = ""
     statuses: list[dict[str, Any]] = field(default_factory=list)
+    remarks: list[str] = field(default_factory=list)
 
     def to_json(self) -> dict[str, Any]:
         return {"verdict": str(self.verdict), "blockers": self.blockers, "notes": self.notes, "gap": self.gap,
                 "confidence": self.confidence, "confidence_source": self.confidence_source,
-                "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses}
+                "back_to": self.back_to, "reason": self.reason, "statuses": self.statuses, "remarks": self.remarks}
 
 
 def _graded(judgement: Judgement, gate: GateSpec,
@@ -328,7 +366,8 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
                        reason="unparsed")
     failing: list[tuple[Criterion, CriterionFinding, str]] = []
     escalate = False
-    out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence)
+    out = Outcome(verdict=Verdict.PROCEED, gap=judgement.gap, confidence=judgement.confidence,
+                  remarks=list(judgement.remarks))
     for i, c, f, status in _graded(judgement, gate, check):
         out.statuses.append({"n": i, "id": c.id, "status": status})
         if status in ("MET", "N/A"):
@@ -340,10 +379,11 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
             escalate = True
         failing.append((c, f or CriterionFinding(n=i, status="UNMET"), status))
     out.blockers = [{"criterion": c.id or str(f.n), "place": f.place, "problem": f"{status}: {f.evidence}".strip(),
-                     "fix": f.fix, **({"no_change": True} if f.no_change else {}),
+                     "fix": f.fix, "owner": owner_of(f, status), **({"no_change": True} if f.no_change else {}),
                      **({"defect_in": f.defect_in} if f.defect_in else {}),
                      **({"unread": True} if f.unread and status in ("PARTIAL", "UNVERIFIABLE") else {})}
                     for c, f, status in failing]  # JDG-B15: the mark counts on these two grades only
+    out.notes += [f"remark: {r}" for r in judgement.remarks]  # UND-B7: the next unit reads them once, as notes
     if escalate:
         out.verdict, out.reason = Verdict.ESCALATE, "unresolved_gap"
         return out
@@ -357,8 +397,33 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
     if all(f.no_change and c.no_change_policy == "escalate" for c, f, _ in failing):
         out.verdict, out.reason = Verdict.ESCALATE, "no_change"
         return out
+    owners = [b["owner"] for b in out.blockers]
+    if "criterion" in owners:  # UND-B10: no attempt of the step changes the criterion; a person is asked
+        out.verdict, out.reason = Verdict.ESCALATE, "criterion_defect"
+        return out
+    if not any(placed(b) for b in out.blockers):  # UND-B11: nothing named in the step's output is wrong
+        out.verdict, out.reason = Verdict.ESCALATE, "unplaced"
+        return out
     out.verdict, out.reason = Verdict.RETRY, "blockers"
     return out
+
+
+def owner_of(f: CriterionFinding, status: str) -> str:
+    """UND-B9: who holds the defect of a failing blocker: `earlier` when it names an earlier output, the judge's own
+    `owner` when it gave one, else `step`; a PARTIAL or UNVERIFIABLE grade the judge marked `unread` rests on a place
+    it did not open, so its owner is `unknown`."""
+    if f.defect_in:
+        return "earlier"
+    if f.unread and status in ("PARTIAL", "UNVERIFIABLE"):
+        return "unknown"
+    if f.owner in ("criterion", "unknown"):
+        return f.owner
+    return "step"
+
+
+def placed(blocker: Mapping[str, Any]) -> bool:
+    """UND-B11: a blocker that names its defect in an output a retry or a trip back can change."""
+    return blocker.get("owner") in ("step", "earlier")
 
 
 def _earliest(targets: list[str | None], order: list[str]) -> str:
