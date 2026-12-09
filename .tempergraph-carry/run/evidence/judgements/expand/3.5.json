@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "expand",
+  "item": null,
+  "visit": 3,
+  "attempt": 5,
+  "blockers": [
+    {
+      "criterion": "ts-exp-design",
+      "evidence": "PARTIAL: Each row names a requirement, e.g. 1.20 names R2 and R4, 3.4 names R8, 2.5 to 2.16 name R5. But R8 (line 41) says 'the run leaves no scratch file in the package's tests/', and no row enforces that now that row 3.5 is gone. Row 3.4 asserts the spec sizes, not the absence of a scratch file. Section 0 line 28 still says 'removed by the new remove row 3.5', and that row no longer exists.",
+      "fix": "Delete the stray _probe_tmp.py by hand, or add an assertion to row 3.4 that tests/ holds no scratch file. Drop the row 3.5 sentence from section 0 in the plan step.",
+      "status": "PARTIAL",
+      "place": "docs/plans/q5.plan.md:41, :28, :117",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "unit": "phase",
+  "item": "p3",
+  "visit": 2,
+  "attempt": 5,
+  "blockers": [
+    {
+      "criterion": "ts-phs-change",
+      "evidence": "PARTIAL: 3.1 test_gate_criteria.py:213 'assert len(found) <= OVERSIZED_CEILING'; 3.2 :220 'assert held.get(cid) == severity, cid'; 3.3 :229 'assert len(ids) == BASE_CRITERIA - 27'. 3.4: the five checks, the budget test (:325) and the fixture load (:335) are present, but the review_check must-fail (:312) uses a malformed document 'src/a.py:900', not a blocking finding as the row says.",
+      "fix": "Amend row 3.4 so its review_check must-fail case is a malformed findings document, since a blocking finding passes",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_gate_criteria.py:306-317; docs/plans/q5.plan.md:116",
+      "marks": {
+        "defect_in": "phases"
+      },
+      "clipped": false
+    },
+    {
+      "criterion": "ts-phs-scope",
+      "evidence": "UNMET: plugins/temperspec-tgraph/tests/_probe_tmp.py is in the changed-since-step list and no row of phase 3 or an earlier phase names it. The session says it is a stray scratch file it could not delete.",
+      "fix": "Delete _probe_tmp.py",
+      "status": "UNMET",
+      "place": "plugins/temperspec-tgraph/tests/_probe_tmp.py",
+      "marks": {
+        "no_change": true
+      },
+      "clipped": false
+    }
+  ]
+}
