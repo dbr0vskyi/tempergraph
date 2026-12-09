@@ -829,6 +829,7 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner_unknown: bool = False
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -839,6 +840,7 @@ class Judgement:
     gap_unread: bool = False
     confidence: float = 0.0
     summary: str = ""
+    remarks: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -860,6 +862,7 @@ class CheckResult:
     findings: list[CheckFinding] = field(default_factory=list)
     facts: dict[str, str] = field(default_factory=dict)
     runs: list[dict[str, Any]] = field(default_factory=list)
+    reason: str = ""
 
 
 # ---------------------------------------------------------------------------------------------

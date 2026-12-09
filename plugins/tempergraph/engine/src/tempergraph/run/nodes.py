@@ -67,6 +67,7 @@ from tempergraph.run.judging import (
     council_inputs,
     criteria_digest,
     derive,
+    judge_grades_not_decided,
     judged,
     marked_reading,
     parse_judgement,
@@ -664,6 +665,8 @@ class EngineNodes:
         prev_unit = self._previous_unit(unit, path_units)
         prev_judged = ((state.get("judgements") or {}).get(prev_unit) or {}) if prev_unit else {}
         notes = tuple(prev_judged.get("notes") or ()) if first else ()
+        # RMK-B4: the remarks of the previous unit's judgement for a first attempt, of this unit's own for a retry
+        remarks = tuple(str(r) for r in ((prev_judged if first else judged).get("remarks") or ()))
         lessons_text = lessonsmod.block(lessonsmod.load(spec, unit))
         prior_check = prev.get("check") if retry else None  # BUD-B16: the previous attempt's failing check, same visit and item
         # what the attempt's prompt is made from; a refused attempt keeps it, because the judge node overwrites the
@@ -674,7 +677,7 @@ class EngineNodes:
             "check_evidence": str(((prev.get("check") or {}).get("evidence")) or "") if retry else "",
             "previous_report": str(prev.get("text") or "") if retry else "",
             "paths_only": retry and bool(prev.get("cut_off")),
-            "notes": [*notes, *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
+            "notes": [*notes, *(remarks if first or retry else ()), *([str(fb.get("text"))] if fb.get("as") == "notes" else [])],
             "visit_reason": str(((state.get("visits") or {}).get(unit) or {}).get("reason") or "") if first else "",
             "visit_from": str(((state.get("visits") or {}).get(unit) or {}).get("from") or "") if first else "",
             "feedback": str(fb.get("text") or "") if fb.get("as") == "feedback" else "",
@@ -1245,7 +1248,8 @@ class EngineNodes:
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),
-                           **({"longer_limits": longer} if longer else {}))
+                           **({"longer_limits": longer} if longer else {}),
+                           **({"not_decided": undecided} if (undecided := checkmod.not_decided(cres)) else {}))
         if cres.facts:
             writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
         if killed:
@@ -1256,6 +1260,10 @@ class EngineNodes:
             record.update(escalate="machine_busy", turn_spent=busy, spent_runs=busy_runs)
         elif cres.result == "FAIL":  # MAP-B13: blocked, not retried, the merge kept
             record["escalate"] = "map_check"
+        elif cres.result == "MAYBE":  # NDC-B8: blocked as a failed one is, no retry, no item, no model session
+            record["escalate"] = "environmental" if checkmod.environmental_route(cres) else "not_decided"
+            record["map_findings"] = checkmod.not_decided_blockers(cres)
+            return
         else:
             return
         record["map_findings"] = [{"criterion": f.criterion or "check", "place": f.place, "problem": f.message,
@@ -1690,8 +1698,8 @@ class EngineNodes:
                     "criterion": "script", "place": str(att["script_spent"]) or None,
                     "problem": f"not started: the machine's turn passed to no other run for "
                                f"{self.ctx.command_turn_wait_s} s"}]
-            if att.get("escalate") == "map_check" or (att.get("escalate") in ("command_killed", "machine_busy")
-                                                      and att.get("map_findings")):  # MAP-B13: the joined check's findings
+            if att.get("escalate") == "map_check" or (att.get("escalate") in (
+                    "command_killed", "machine_busy", "not_decided", "environmental") and att.get("map_findings")):  # MAP-B13: the joined check's findings
                 placeholder["blockers"] = list(att.get("map_findings") or [])
                 if att.get("escalate") == "machine_busy":  # TRN-B11: then one entry for each command that did not start
                     placeholder["blockers"] += self._busy_judgement([], att.get("turn_spent") or [])["blockers"][1:]
@@ -1735,7 +1743,8 @@ class EngineNodes:
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
-                           **({"longer_limits": longer} if longer else {}))
+                           **({"longer_limits": longer} if longer else {}),
+                           **({"not_decided": undecided} if (undecided := checkmod.not_decided(cres)) else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"
             att["command_killed"] = killed
@@ -1777,7 +1786,18 @@ class EngineNodes:
                                                   "blockers": blockers or [{"criterion": "check",
                                                                             "problem": "check FAIL"}]}}
             return write
-        if g.judge is None:  # a script unit gated by its check alone
+        if cres.result == "MAYBE":  # NDC-B2: never a pass, never a retry, never a send-back
+            if checkmod.environmental_route(cres):  # NDC-B3
+                att["escalate"] = "environmental"
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "environmental",
+                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                return write
+            if g.judge is None or not judge_grades_not_decided(g, cres):  # NDC-B5: a person decides
+                write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": "not_decided",
+                                              "blockers": checkmod.not_decided_blockers(cres)}}
+                return write
+            # NDC-B4: the judge grades the criterion of each not-decided finding
+        elif g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
@@ -2298,7 +2318,8 @@ class EngineNodes:
                     # a `defect_in` that is no id names no output: a judge's sentence never reaches the record
                     **({"defect_in": b["defect_in"]} if ID_SHAPE.match(str(b.get("defect_in") or "")) else {}),
                     **({"no_change": True} if b.get("no_change") else {}),
-                    **({"unread": True} if b.get("unread") else {})}) for b in outcome.blockers) if m},
+                    **({"unread": True} if b.get("unread") else {}),
+                    **({"owner_unknown": True} if b.get("owner_unknown") else {})}) for b in outcome.blockers) if m},
             confidence=outcome.confidence,
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
@@ -2306,6 +2327,7 @@ class EngineNodes:
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
             **({"gap_statement": statement} if statement else {}),
+            **({"remarks": list(judgement.remarks)} if judgement is not None and judgement.remarks else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))
@@ -2431,7 +2453,7 @@ class EngineNodes:
             place, c3 = cut(b.get("place"))
             head, sep, _ = str(b.get("problem") or "").partition(": ")
             marks = {k: (clip(str(b[k]), 400) if k == "defect_in" else True)
-                     for k in ("unread", "no_change", "defect_in") if b.get(k)}
+                     for k in ("unread", "no_change", "defect_in", "owner_unknown") if b.get(k)}
             rows.append({"criterion": b.get("criterion"), "evidence": evidence, "fix": fix,
                          "status": clip(head, 40) if sep and head else None, "place": place or None,
                          "marks": marks, "clipped": c1 or c2 or c3})

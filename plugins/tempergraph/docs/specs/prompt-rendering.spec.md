@@ -9,6 +9,7 @@ One renderer builds every step prompt for every executor, so what a step is told
 - `check-contract-and-command-runs.spec.md`: the check preview (CHK-B17)
 - `commands-left-to-the-gate.spec.md`: what a preview reports as left to the gate (LTG-B5)
 - `contracts.spec.md`: template grammar (CON-B8)
+- `judge-remarks.spec.md`: the remarks a prompt gives as notes (RMK-B4)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15)
 - `run-events.spec.md`: the envelope of a run-log record (EVT-B8)
 - `run-settings-and-overrides.spec.md`: tool grants (RST-B28); escalation for tool access (RST-B29); grants are tracked (RST-B30)
@@ -27,7 +28,7 @@ WHEN a step is rendered for different executors THE renderer SHALL produce promp
 
 ### PRM-B6 Sections and their order
 
-WHEN a step prompt is rendered THE renderer SHALL write, in this order and each only when its condition holds: the step's template ([CON-B8](contracts.spec.md)); item and event sections (item id, index and count; an event value cut at 4000 characters); commands you may run (declared prefixes, or `self_check`); check your work before you end, with the `self-check` command and what it reports ([CHK-B17](check-contract-and-command-runs.spec.md)); tools for this step; lessons from earlier runs, active entries in id order with their ids ([LSN-B8, LSN-B2](workflow-lessons.spec.md)); the artifact contract, one line per declared key and kind; how this output will be judged (criterion texts only); the blocked line and, when allowed, the upstream line; notes from the previous judgement (unmet warnings of the last pass); the reason for this visit and who sent it; the rejection reason on a retry; human feedback ([RRN-B14, RRN-B15](reruns-and-feedback.spec.md)); and rulings from a person.
+WHEN a step prompt is rendered THE renderer SHALL write, in this order and each only when its condition holds: the step's template ([CON-B8](contracts.spec.md)); item and event sections (item id, index and count; an event value cut at 4000 characters); commands you may run (declared prefixes, or `self_check`); check your work before you end, with the `self-check` command and what it reports ([CHK-B17](check-contract-and-command-runs.spec.md)); tools for this step; lessons from earlier runs, active entries in id order with their ids ([LSN-B8, LSN-B2](workflow-lessons.spec.md)); the artifact contract, one line per declared key and kind; how this output will be judged (criterion texts only); the blocked line and, when allowed, the upstream line; notes from the previous judgement (unmet warnings of the last pass, and the remarks of RMK-B4); the reason for this visit and who sent it; the rejection reason on a retry; human feedback ([RRN-B14, RRN-B15](reruns-and-feedback.spec.md)); and rulings from a person.
 
 - GIVEN a step with commands and `self_check` WHEN rendered THEN the commands section comes before the self-check section, and both after the template
 - GIVEN active lessons for the unit WHEN its judge's prompt is rendered THEN no lesson appears in it

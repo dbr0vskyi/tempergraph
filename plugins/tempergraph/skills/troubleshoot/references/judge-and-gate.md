@@ -4,8 +4,8 @@ Each gated unit runs in order: the step, then the check (no model), then the jud
 
 | Record | Holds |
 |---|---|
-| `check` | The check's result (`PASS`, `FAIL`, `MAYBE`) and its findings, each naming a criterion. A failing check skips the judge |
-| `judgement` | One status per criterion (`MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`) with evidence, the confidence, and whether there was a gap |
+| `check` | The check's result (`PASS`, `FAIL`, `MAYBE`) and its findings, each naming a criterion. A failing check skips the judge. A `MAYBE` result is not decided: it is never a pass and spends no retry. It takes the environmental route (marked environmental, or a command that did not start or did not finish: reason `environmental`), else the judge route (a judge that grades the criterion of each `maybe` finding), else a person is asked with reason `not_decided`. The record holds `not_decided` with each reason |
+| `judgement` | One status per criterion (`MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`) with evidence, the confidence, whether there was a gap, and the judge's `remarks`: observations kept as notes for the next attempt or unit, which decide nothing |
 | `gate` | The verdict and why: proceed, retry, back to an earlier unit, or ask a person |
 | `pause`, `human` | What the run asks the person, and the decision given on resume, with its caller |
 
@@ -13,6 +13,7 @@ Each gated unit runs in order: the step, then the check (no model), then the jud
 
 - A blocker `PARTIAL` or `UNMET` fails the gate. `MET` without evidence counts as `PARTIAL`.
 - An unmet warning passes, with a note the next step sees.
+- A blocker the judge marked `owner_unknown` (it could not tell whose artifact holds the defect) names no place in the step's artifact, so a retry could not act on it. When every failing blocker is so marked, the gate is not retried: a person is asked with reason `no_place`, and no retry is spent. An unmarked blocker beside a marked one is still retried; a back target and `no_change` keep their precedence. A `PARTIAL` blocker marked `unread` keeps the one re-read and is retried as before.
 - A blocker `UNVERIFIABLE` goes to a person.
 - The judge's `gap` flag decides no verdict: the grades do. A judgement with nothing unmet goes on, one whose only open point is a `PARTIAL` blocker is retried, and the flag is kept in the `judgement` record (`gap`, `gap_statement`) and counted by `report`. An unreadable or discarded judgement also goes to a person.
 - A failed step never proceeds. A proceed straight after a failed step record is a defect to report, not a fact to explain.

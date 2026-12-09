@@ -1,0 +1,13 @@
+# Review: x-q2
+
+## Findings
+
+1. `plugins/tempergraph/engine/src/tempergraph/run/judging.py:54` blocking: criterion 4 says a judge's block names its owner as this step's artifact, an earlier unit's artifact, or the criterion itself. The answer format and `derive` give only two owners (`place` for this step, `defect_in` for an earlier unit) plus `owner_unknown`. A judge cannot say the defect is in the criterion, and nothing reads such a mark. The change's own spec leaves this as an open question (`plugins/tempergraph/docs/specs/judge-block-place.spec.md:69`), so a stated acceptance criterion is not met.
+2. `plugins/tempergraph/engine/src/tempergraph/run/judging.py:252` not blocking: remark text from the judge is clipped but not scrubbed. It is then written to the `judgement` log record (`nodes.py:2306`) and put into the next prompt's notes (`nodes.py:669`). The check's reason text, by contrast, is scrubbed in `_one_line` and `normalise`.
+3. `plugins/tempergraph/engine/src/tempergraph/run/judging.py:254` not blocking: `Judgement(remarks=remarks,criteria=...` is missing a space after the comma and has the keyword order changed. The line is also very long, which ruff may flag.
+
+## Earlier review
+
+1. `plugins/tempergraph/engine/src/tempergraph/run/judging.py:43` blocking: acceptance criterion 4 says a judge's block names the owner of the defect as this step's artifact, an earlier unit's artifact, or the criterion itself. The answer format and `derive` have no third owner: a block whose defect lies in the criterion carries no mark and is derived as a plain RETRY of the step. `judge-block-place.spec.md:69` records this as an open question. A criterion outranks a spec, so the open question does not excuse the gap. Visit: built
+2. `plugins/tempergraph/skills/run/references/pauses.md:26` not blocking: the run skill relays every pause to a person, but its list of pauses was not updated for the new `escalation` reasons `not_decided` and `no_place`. The guide and the troubleshoot reference were updated, and this one was not.
+3. `plugins/tempergraph/engine/src/tempergraph/run/checks.py:896` not blocking: `environmental_route` treats any run with `not_started` as environmental, and a run that was `left_to_gate` also carries `not_started=True` (checks.py:369). If such a run ever stays in a gate's `MAYBE` result, the gate takes the environmental route and not the judge or person route. Also, a check author using the `checks.result(...)` helper has no parameter to set the new result-level `reason`, so `NDC-B1`'s `reason` can only be set by assigning the field after the call.
