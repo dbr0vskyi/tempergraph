@@ -65,6 +65,31 @@
         "OWQ-AC14"
       ],
       "note": "The discovery check (`ts-dis-answered`) fails a line under Decisions or Uncertainties closed that says `Assumed:` or `default taken`, or `answered` or `Owner:` with another option, for a question the owner answered, and names the question; a question with no answer may still be assumed. The discovery brief and its judge's brief say the answers are given as text, not as a file to open (OWQ-B12 to OWQ-B14)."
+    },
+    {
+      "id": "E0.9.0-4",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "27 criteria about the package itself leave the run gates, and the judges' briefs say not to grade a place the judge did not open as unmet",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the criteria left outcome.json and are package facts of the specs, each proved by a test of the package; no setting, declaration a run reads or stored document of a run changes"
+      },
+      "line": "The run gates no longer grade statements about the package itself, and a judge marks a place it did not open instead of failing the step.",
+      "group": "Plans",
+      "proof": [
+        "GCR-AC1",
+        "GCR-AC2",
+        "GCR-AC3",
+        "JRD-AC11",
+        "JRD-AC12",
+        "JRD-AC13",
+        "JRD-AC14"
+      ],
+      "note": "27 criteria that state what the package's prompts, previews and checks do (eight of them blockers) are no longer asked of a gate; each is a row of the package facts of its spec and is carried by a running test of the package. The judges' briefs and the outcome stance tell a judge to grade UNMET only where the finding names a place, to grade PARTIAL or UNVERIFIABLE for a place it did not open, and to mark such a place so the engine reads it again once (JRD-B10 to JRD-B12)."
     }
   ],
   "release": {
