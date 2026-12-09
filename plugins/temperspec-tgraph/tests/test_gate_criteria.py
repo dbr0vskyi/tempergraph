@@ -4,12 +4,19 @@ the acceptance criteria; and a test of the package carries each row's id. `AC <n
 from __future__ import annotations
 
 import ast
+import importlib
 import io
 import json
 import re
+import time
 import tokenize
 from pathlib import Path
 from typing import Any
+
+import pytest
+from tempergraph.contracts import CheckFinding
+from tempergraph.package.loader import load_package
+from tempergraph.run.checks import CheckContext, GitFacts, run_check
 
 ROOT = Path(__file__).resolve().parents[1]
 SPECS = ROOT / "docs" / "specs"
@@ -159,3 +166,161 @@ def test_gcr_ac3_a_scratch_folder_that_lacks_an_id_or_skips_it_is_refused_naming
         "def test_ts_a_four() -> None:\n    pass\n", encoding="utf-8")
     ids = ["ts-a-one", "ts-a-two", "ts-a-three", "ts-a-four", "ts-a-five"]
     assert uncarried(ids, tmp_path) == ["ts-a-five", "ts-a-two"]
+
+
+# -- phase 3: the audit, the kept criteria and the fixtures of the changed checks ------------------------------------
+
+# Figures read from the run's base commit (the parent of its triage commit, 668b2b21a~1):
+# `outcome.json` there declared 147 criteria, 111 of them blockers.
+BASE_CRITERIA, BASE_BLOCKERS = 147, 111
+# The count of `oversized-step` findings of the package's audit (`Definition.c1`) that a change may not exceed.
+OVERSIZED_CEILING = 3  # triage, discovery and code; the gates only lost criteria since the base commit, so this holds it
+REMOVED = (  # the 27 criteria about the package itself, in the base outcome document
+    "ts-dsh-limit", "ts-dis-over", "ts-dis-adrpointer", "ts-dis-narrow", "ts-dis-preview", "ts-dis-previewed",
+    "ts-dis-pending", "ts-dis-gate", "ts-dis-mended", "ts-plan-reading",
+    "ts-code-once", "ts-code-reuse", "ts-code-base", "ts-code-touch", "ts-code-passes", "ts-code-nobase",
+    "ts-code-mixed", "ts-code-evidence", "ts-code-spend", "ts-code-preview", "ts-code-previewed", "ts-code-session",
+    "ts-code-rerun", "ts-code-ran", "ts-code-left", "ts-code-leftrun", "ts-rev-step")
+REMOVED_BLOCKERS = ("ts-dis-over", "ts-dis-adrpointer", "ts-rev-step", "ts-code-base", "ts-code-touch",
+                    "ts-code-passes", "ts-code-nobase", "ts-code-mixed")
+KEPT_FORM_ONLY = {  # the ten criteria of the task's table, with the severity they have at the base commit
+    "ts-dis-uncertain": "blocker", "ts-rev-form": "blocker", "ts-dis-form": "blocker", "ts-plan-form": "blocker",
+    "ts-plan-size": "blocker", "ts-exp-opened": "blocker", "ts-code-ruleread": "blocker", "ts-phs-proof": "blocker",
+    "ts-tri-form": "blocker", "ts-code-order": "blocker"}
+
+
+def all_criteria(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    out = list(doc.get("final", []))
+    for unit in doc.get("intermediate", {}).values():
+        out += unit.get("criteria", [])
+    return out
+
+
+def oversized_findings() -> list[Any]:
+    from tempergraph.audit.definition import Definition
+    from tempergraph.package.loader import load_package
+
+    spec = load_package(ROOT).spec
+    audit = Definition(spec, "tempergraph.json", {})
+    audit.c1()
+    return [f for f in audit.found if f.rule == "oversized-step"]
+
+
+def test_ac_5_the_audit_reports_no_more_oversized_steps_than_at_the_base_commit() -> None:  # AC 5
+    found = oversized_findings()
+    assert len(found) <= OVERSIZED_CEILING, [f.unit for f in found]
+
+
+def test_ac_3_the_ten_form_only_criteria_keep_their_severity_and_none_is_among_the_27() -> None:  # AC 3
+    held = {c["id"]: c.get("severity") for c in all_criteria(outcome())}
+    assert not set(KEPT_FORM_ONLY) & set(REMOVED)
+    for cid, severity in KEPT_FORM_ONLY.items():
+        assert held.get(cid) == severity, cid
+
+
+def test_ac_4_only_the_27_left_outcome_json_and_the_eight_blockers_among_them_are_the_ones_named() -> None:  # AC 4
+    assert len(REMOVED) == 27 and len(set(REMOVED)) == 27 and set(REMOVED_BLOCKERS) <= set(REMOVED)
+    criteria = all_criteria(outcome())
+    ids = [c["id"] for c in criteria]
+    assert len(ids) == len(set(ids))
+    assert set(ids) & set(REMOVED) == set()
+    assert len(ids) == BASE_CRITERIA - 27
+    assert sum(c.get("severity") == "blocker" for c in criteria) == BASE_BLOCKERS - len(REMOVED_BLOCKERS)
+
+
+PACKAGE = load_package(ROOT).spec
+CHECKS = importlib.import_module("tgwf_temperspec.checks")
+EVALS = ROOT / "evals" / "checks"
+OWNER = {key: unit for unit in PACKAGE.order for key in (PACKAGE.units[unit].step.produces if PACKAGE.units[unit].step
+                                                         else {})}
+
+
+def run_fixture(unit: str, fixture: Path, work: Path) -> Any:
+    """The unit's gate check on a copy of an eval fixture folder; the artifacts are its files named like a key."""
+    for f in sorted(p for p in fixture.rglob("*") if p.is_file()):
+        target = work / f.relative_to(fixture)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(f.read_bytes())
+    artifacts: dict[str, dict[str, str]] = {}
+    for f in sorted(p for p in work.iterdir() if p.is_file() and p.stem in OWNER):
+        artifacts.setdefault(OWNER[f.stem], {})[f.stem] = f.name
+    ctx = CheckContext(unit=unit, workdir=work, request={}, artifacts=artifacts, values={}, git=GitFacts(),
+                       allow=PACKAGE.allow_commands, out_dir=work.parent / f"{work.name}.out",
+                       deadline_at=time.monotonic() + 60)
+    ctx.settings = {"deliverables": [], "outcome_check": PACKAGE.outcome.check.ref}  # type: ignore[union-attr]
+    return run_check(PACKAGE.units[unit].gate, ctx)[0]
+
+
+def declared(unit: str) -> set[str]:
+    return {c["id"] for c in outcome()["intermediate"][unit]["criteria"]}
+
+
+CASES = [  # (unit, must-pass fixture, must-fail fixture)
+    ("discovery", "discovery/must-pass/2-new-spec", "discovery/must-fail/missing-section"),
+    ("discovery_short", "discovery_short/must-pass/1-settled", "discovery_short/must-fail/long-reading-list"),
+    ("plan", "plan/must-pass/2-simple", "plan/must-fail/row-without-requirement"),
+]
+
+
+@pytest.mark.parametrize(("unit", "good", "bad"), CASES)
+def test_ac_5_a_changed_check_passes_its_must_pass_and_fails_its_must_fail_under_a_declared_criterion(
+        unit: str, good: str, bad: str, tmp_path: Path) -> None:  # AC 5
+    ok = run_fixture(unit, EVALS / good, tmp_path / "good")
+    assert ok.result == "PASS", ok.evidence
+    assert [f.criterion for f in ok.findings if f.criterion in REMOVED] == []
+    no = run_fixture(unit, EVALS / bad, tmp_path / "bad")
+    assert no.result == "FAIL"
+    named = {f.criterion for f in no.findings if f.status == "fail"}
+    assert named and named <= declared(unit) and not named & set(REMOVED), named
+
+
+def test_ac_5_the_code_check_fails_an_unfinished_plan_under_a_declared_criterion(tmp_path: Path) -> None:  # AC 5
+    no = run_fixture("code", EVALS / "code" / "must-fail" / "open-row", tmp_path)
+    assert no.result == "FAIL"
+    named = {f.criterion for f in no.findings if f.status == "fail"}
+    assert "ts-code-rows" in named and named <= declared("code")
+    assert [f.criterion for f in no.findings if f.criterion in REMOVED] == []
+
+
+def _review(work: Path, doc: str) -> Any:
+    (work / "src").mkdir(parents=True)
+    (work / "src" / "a.py").write_text("".join(f"line {i}\n" for i in range(1, 51)))
+    (work / "docs" / "tasks").mkdir(parents=True)
+    (work / "docs" / "tasks" / "i1.review.md").write_text(doc)
+    ctx = CheckContext(unit="independent_review", workdir=work, request={"task_id": "i1"}, values={},
+                       artifacts={"independent_review": {"findings": "docs/tasks/i1.review.md"}}, git=GitFacts(),
+                       allow=PACKAGE.allow_commands, out_dir=work.parent / f"{work.name}.out",
+                       deadline_at=time.monotonic() + 60)
+    return CHECKS.review_check(ctx)
+
+
+def test_ac_5_the_review_check_passes_a_findings_document_and_fails_a_malformed_one(tmp_path: Path) -> None:  # AC 5
+    ok = _review(tmp_path / "a", "# Review: i1\n\n## Findings\n\n1. `src/a.py:3` blocking: criterion 2 is not met\n")
+    assert [f.criterion for f in ok.findings if f.criterion in REMOVED] == []
+    doc = "docs/tasks/i1.review.md"
+    assert [f.status for f in ok.findings if f.criterion == "ts-rev-form" and f.place == doc] == ["pass"]
+    assert ok.evidence.startswith("Blocking findings, go back to the `")
+    bad = _review(tmp_path / "b", "# Review: i1\n\n## Findings\n\n1. `src/a.py:900` blocking: no such line\n")
+    failed = {f.criterion for f in bad.findings if f.status == "fail"}
+    form = [f for f in bad.findings if f.criterion == "ts-rev-form"]
+    assert not [f for f in form if f.status == "pass"]  # the document's own pass is gone
+    assert "ts-rev-form" in failed and failed <= declared("independent_review")
+    assert [f.criterion for f in bad.findings if f.criterion in REMOVED] == []
+
+
+def test_ac_5_the_specs_this_run_changed_are_within_the_budget() -> None:  # AC 5
+    for name in ("gate-criteria", "judge-reading", "code", "discovery", "discovery-short", "plan",
+                 "independent-review", "overview"):
+        path = SPECS / f"{name}.spec.md"
+        raw = path.read_bytes()
+        assert len(raw.splitlines()) <= 400 and len(raw) <= 30_720, name
+
+
+def test_ac_5_every_calibration_fixture_finding_loads_as_a_check_finding() -> None:  # AC 5
+    files = sorted((ROOT / "evals" / "calibration" / "independent_review").glob("*/fixture/check.json"))
+    assert files
+    for path in files:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        findings = data["findings"] if isinstance(data, dict) else data
+        for f in findings:
+            CheckFinding(**f)
