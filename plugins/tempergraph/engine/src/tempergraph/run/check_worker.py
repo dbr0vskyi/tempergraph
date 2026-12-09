@@ -31,6 +31,10 @@ WORKER_GRACE_S = 30
 _PRINT_LIMIT = 4_000
 
 
+class WorkerStopped(Exception):
+    """A `now` stop ended the check worker (RCT-B2); the caller ends the attempt with no check outcome."""
+
+
 def context_doc(gate: GateSpec, ctx: checkmod.CheckContext) -> dict[str, Any]:
     assert gate.check is not None
     g = ctx.git
@@ -243,6 +247,8 @@ def _run_doc(doc: dict[str, Any], base_dir: str, workdir: Path, timeout_s: int, 
                 rec = {k: v for k, v in begun[0].items() if k not in ("place", "ahead", "holder", "holder_prefix")}
                 on_turn({**rec, "state": "spent", "waited_s": time.monotonic() - waited[1],
                          "waiting_seq": seq[0], "cut_short": True})
+    if (raw.stop_reason is not None or raw.killed) and stop is not None and stop.is_set():
+        raise WorkerStopped(key)  # RCT-B2, RCT-B12: a `now` stop ended the worker; the attempt has no check outcome
     if raw.stop_reason is not None or raw.killed:
         return CheckResult(result="FAIL", evidence=f"check worker ended at its limit of {timeout_s} s",
                            environmental=True), ["check_worker_limit"]

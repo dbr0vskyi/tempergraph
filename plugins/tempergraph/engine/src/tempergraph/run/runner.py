@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import threading
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -32,7 +33,7 @@ from tempergraph.durability.checkpoint import (
     snapshot,
     update_values,
 )
-from tempergraph.durability.control import StopWatcher, take_stop
+from tempergraph.durability.control import StopWatcher, TakenStop, take_stop
 from tempergraph.durability.lock import LockHeld, RunLock, is_held
 from tempergraph.durability.status import breakpoint_at, classify
 from tempergraph.executors.launcher import StopRequest
@@ -319,13 +320,21 @@ def _stage(spec: WorkflowSpec, settings: RunSettings) -> tuple[str, bool]:
 def _context(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, settings: RunSettings,
              judges: Mapping[str, str], log: RunLog, stop: StopRequest, watcher_box: dict[str, Any],
              main: Path | None, settled: Settled) -> RunContext:
+    lock = threading.Lock()  # the watcher thread (a `now` taken) and the boundary (a `drain`) both record (RCT-B7)
+
+    def record(taken: TakenStop) -> None:
+        with lock:
+            if not watcher_box.get("logged"):  # one record for a taken request
+                log.write("stop_requested", mode=taken.mode, caller=taken.caller)
+                watcher_box["logged"] = True
+
+    watcher_box["record"] = record
+
     def drain() -> str | None:
         w = watcher_box.get("w")
         taken = w.check() if w is not None else None
         if taken is not None:
-            if not watcher_box.get("logged"):
-                log.write("stop_requested", mode=taken.mode, caller=taken.caller)
-                watcher_box["logged"] = True
+            record(taken)
             return "stopped_by_request"
         return None
 
@@ -470,7 +479,7 @@ def _drive(spec: WorkflowSpec, task_id: str, root: Path, registry: Registry, set
             log.write("grant", unit=g["unit"], capability=g.get("capability"), prefix=g.get("prefix"),
                       action=g["action"], answers=_answers(log.path, g), by=dict(settings.caller), via=settings.origin)
         outcome: RunOutcome
-        with StopWatcher(root, spec.name, task_id, stop, poll_s=1.0) as watcher:
+        with StopWatcher(root, spec.name, task_id, stop, poll_s=1.0, on_take=box["record"]) as watcher:
             box["w"] = watcher
             try:
                 cw.graph.invoke(first_input, cfg, **({"interrupt_before": stops} if stops else {}))

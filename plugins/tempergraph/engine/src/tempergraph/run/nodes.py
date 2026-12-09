@@ -53,7 +53,7 @@ from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
 from tempergraph.run import gate as gatemod
 from tempergraph.run import ladder as laddermod
-from tempergraph.run.check_worker import run_in_worker
+from tempergraph.run.check_worker import WorkerStopped, run_in_worker
 from tempergraph.run.commands import CommandRun, ResolvedCommand
 from tempergraph.run.commands import expand as expand_commands
 from tempergraph.run.guard import guard, view_set
@@ -483,6 +483,8 @@ class EngineNodes:
             finally:
                 if hold is not None:
                     self.ledger.release(key, snapshot=hold["snapshot"], real_usd=0.0)  # a no-op once released
+            if res.partial and not res.ok and self.ctx.stop.is_set():  # RCT-B2, RCT-B12: a `now` stop ended the session
+                raise Drain(self.ctx.drain_requested() or "stopped_by_request")  # before any caller parses its result
             if res.infra_cause is None or n + 1 >= self.ctx.infra_tries or (res.usage_limit and not res.ok):
                 break  # a usage-limit refusal is never rerun after a backoff (BUD-B17)
             self.ctx.sleep(min(BACKOFF_S[min(n, len(BACKOFF_S) - 1)], self.ctx.backoff_max_s))
@@ -1919,7 +1921,10 @@ class EngineNodes:
                         session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, k))
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
-        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att), stop=self.ctx.stop)
+        try:
+            got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att), stop=self.ctx.stop)
+        except WorkerStopped:  # RCT-B2, RCT-B12: no `check` record, no judgement, no gate; a resume runs the attempt again
+            raise Drain(self.ctx.drain_requested() or "stopped_by_request") from None
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
             for f in ctx.out_dir.glob("*.out"):
                 with contextlib.suppress(OSError):
