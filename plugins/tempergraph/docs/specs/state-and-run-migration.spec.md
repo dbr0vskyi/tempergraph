@@ -15,6 +15,7 @@ Runs outlive releases: a thread may sit paused for days, an orchestration superv
 - `run-events.spec.md`: run events for observers
 - `security.spec.md`: security posture
 - `self-improvement.spec.md`: self-improvement loop
+- `thread-package-content.spec.md`: the move to the registered content (TPC-B4); a thread that holds no content (TPC-B5)
 - `version-metadata.spec.md`: engine release record (VER-B8); compatibility changelog entries (VER-B9); digests and the workflow version id (VER-B15)
 
 ## Behaviours
@@ -83,23 +84,23 @@ WHEN a pinned thread finishes, or a person runs `resume --unpin` after the pinne
 
 ### MIG-B15 A workflow changed under a thread
 
-WHEN a thread resumes and the workflow's current `content_digest` differs from the last `history` entry's (the declared version where no package is loaded) THE engine SHALL test that the pending unit (the one paused at or entered next) exists with the same name and kind, every completed unit still exists so a `back` decision or loop-back can find it, every artifact key a completed unit produced and every one a pending or later unit reads is still declared or recorded (a unit whose artifacts a trip back cleared is not a completed unit for this test: it runs again before any reader of its keys), and every input parameter the new version requires has a value in the resolved input; when all pass, resume on the new content with `moved_from` carrying both workflow versions and one `workflow_changed` notice naming the units whose prompts, gates or limits changed, edges, routes, prompts, criteria, limits and new units after the pending one free to differ; when any fails, exit 2 listing the breaks, naming as remedies starting a new thread and, for a workflow loaded from a package registered from a local folder, reinstalling the content version the thread ran on from that folder, and write nothing; an unreadable file is validation's own error and the resume exits 2.
+WHEN a thread resumes on the registered content, because a person asked to move it ([TPC-B4](thread-package-content.spec.md)) or because it holds none ([TPC-B5](thread-package-content.spec.md)), and that content's `content_digest` differs from the last `history` entry's (the declared version where no package is loaded) THE engine SHALL test that the pending unit (the one paused at or entered next) exists with the same name and kind, every completed unit still exists so a `back` decision or loop-back can find it, every artifact key a completed unit produced and every one a pending or later unit reads is still declared or recorded (a unit whose artifacts a trip back cleared is not a completed unit for this test: it runs again before any reader of its keys), and every input parameter the new version requires has a value in the resolved input; when all pass, resume on the registered content with `moved_from` carrying both workflow versions and one `workflow_changed` notice naming the units whose prompts, gates or limits changed, edges, routes, prompts, criteria, limits and new units after the pending one free to differ; when any fails, exit 2 listing the breaks, naming as remedies starting a new thread, for a thread that holds content resuming without the move and, for a thread that holds none and a workflow loaded from a package registered from a local folder, reinstalling the content version the thread ran on from that folder, and write nothing; an unreadable file is validation's own error and the resume exits 2.
 
-- GIVEN a passing fixture for each test WHEN resumed THEN `workflow_changed` is recorded
-- GIVEN a failing fixture for each test WHEN resumed THEN it refuses with its own message and writes nothing
-- GIVEN a thread of three units where the third reads a key the second produces, a BACK from the third to the first, and the workflow content changed before the second ran again WHEN resumed THEN it resumes with one `workflow_changed` notice and is not refused for the second unit's unrecorded key
+- GIVEN a passing fixture for each test WHEN the thread moves to the registered content THEN `workflow_changed` is recorded
+- GIVEN a failing fixture for each test WHEN the thread moves to the registered content THEN it refuses with its own message and writes nothing
+- GIVEN a thread of three units where the third reads a key the second produces, a BACK from the third to the first, and the registered content changed before the second ran again WHEN the thread moves to it THEN it resumes with one `workflow_changed` notice and is not refused for the second unit's unrecorded key
 
 ### MIG-B3 A workflow change that keeps the path
 
-WHEN a changed workflow passes every test of MIG-B15 THE engine SHALL resume on the new content with one `workflow_changed` notice.
+WHEN the registered content passes every test of MIG-B15 THE engine SHALL resume on it with one `workflow_changed` notice.
 
-- GIVEN a thread paused at `review` and an upgrade that rewrote the `review` brief and added a unit after it WHEN resumed THEN it resumes on the new content with one `workflow_changed` notice naming `review`
+- GIVEN a thread paused at `review` and an upgrade that rewrote the `review` brief and added a unit after it WHEN resumed with the request to move it THEN it resumes on the registered content with one `workflow_changed` notice naming `review`
 
 ### MIG-B4 A workflow change that breaks the path
 
-WHEN a changed workflow fails a test of MIG-B15 THE engine SHALL refuse the resume and write nothing.
+WHEN the registered content fails a test of MIG-B15 THE engine SHALL refuse the resume and write nothing.
 
-- GIVEN a thread paused at `expand` and a version that renamed `expand` to `elaborate` WHEN resumed THEN it exits 2 naming the missing unit and the version the thread started on, and nothing is written
+- GIVEN a thread paused at `expand` and a version that renamed `expand` to `elaborate` WHEN resumed with the request to move it THEN it exits 2 naming the missing unit and the version the thread started on, and nothing is written
 
 ### MIG-B16 A thread from before the engine file
 

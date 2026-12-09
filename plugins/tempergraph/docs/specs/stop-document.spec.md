@@ -23,6 +23,7 @@ The stop document says why a thread is not running and what continues it: its st
 - `run-events.spec.md`: the `run_exit` record (EVT-B15)
 - `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
 - `subworkflow-unit.spec.md`: a child's pause and records (SWF-B2, SWF-B8)
+- `thread-package-content.spec.md`: the thread's version and the registered version (TPC-B3)
 
 ## Does not own
 
@@ -36,7 +37,7 @@ The stop document says why a thread is not running and what continues it: its st
 
 ### STD-B1 The verb prints the stop document
 
-WHEN `why <selector> [--json]` names a thread that is not running THE engine CLI SHALL print its stop document as text, or with `--json` as one JSON document with `schema_version` 1 and the keys `thread_id`, `workflow`, `state`, `exit_code`, `exit_reason`, `unit`, `item`, `runner_lost`, `hand_over`, `pause`, `attempt`, `cost`, `resume` and `left_out`, and exit 0.
+WHEN `why <selector> [--json]` names a thread that is not running THE engine CLI SHALL print its stop document as text, or with `--json` as one JSON document with `schema_version` 1 and the keys `thread_id`, `workflow`, `state`, `exit_code`, `exit_reason`, `unit`, `item`, `runner_lost`, `hand_over`, `pause`, `attempt`, `cost`, `resume`, `workflow_version`, `registered_version` ([TPC-B3](thread-package-content.spec.md)) and `left_out`, and exit 0.
 
 - GIVEN a thread paused at an escalation WHEN `why <thread>` runs THEN it prints the text form and exits 0
 - GIVEN that thread WHEN `why <thread> --json` runs THEN it prints one JSON document whose first key is `schema_version`
