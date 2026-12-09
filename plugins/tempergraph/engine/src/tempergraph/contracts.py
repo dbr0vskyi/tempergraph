@@ -11,7 +11,10 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import TYPE_CHECKING, Any, Literal, Protocol
+
+if TYPE_CHECKING:
+    from tempergraph.executors.launcher import StopRequest
 
 # ---------------------------------------------------------------------------------------------
 # Callable references (PKG-B19, PKG-B20): callables are recorded as `<module>:<qualname>`.
@@ -692,6 +695,7 @@ class SessionRequest:
     in_engine_worktree: bool = False
     plugin_dir: Path | None = None  # PKG-B23, PKG-B24, GRD-B11: step sessions and a gate's judge sessions; a judge reads it by a path rule, never loads it
     read_roots: tuple[Path, ...] = ()  # CAN-B20: folders a `read` session may also read (a judge launch sends a rule for each); executors without it ignore it
+    stop: StopRequest | None = field(default=None, compare=False, repr=False)  # RCT-B2: the run's stop object, handed to the launch
 
 
 @dataclass(frozen=True, kw_only=True)

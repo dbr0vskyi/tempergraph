@@ -420,6 +420,8 @@ class EngineNodes:
         """One session with infra tries and backoff outside the retry budget (BUD-B1, JDG-B5). With `hold`, each
         try takes a reservation first and gives it back, replaced by its real cost, when it ends (BUD-B12)."""
         results: list[SessionResult] = []
+        if req.stop is None:  # RCT-B2: every session kind carries the run's stop object to its launch
+            req = dataclasses.replace(req, stop=self.ctx.stop)
         if req.kind in ("step", "retry"):  # the rendered prompt, kept local for the session review (SRV-B17)
             from tempergraph.improve.record import write_prompt
 
@@ -1917,7 +1919,7 @@ class EngineNodes:
                         session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, k))
                     visit_calls.extend(got_calls or ())
                 ctx.visit_session = tuple(visit_calls)
-        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att))
+        got = run_in_worker(u.gate, ctx, on_turn=self._turn_writer(unit, att), stop=self.ctx.stop)
         if not self.ctx.capture.check_output and ctx.out_dir is not None:  # `observe.check_output = off`
             for f in ctx.out_dir.glob("*.out"):
                 with contextlib.suppress(OSError):
