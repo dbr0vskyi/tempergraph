@@ -1,6 +1,6 @@
 {
   "mode": "worktree",
-  "branch": "land/q5",
-  "base_commit": null,
+  "branch": "tg/temperspec/j2",
+  "base_commit": "9e1818166d7540c35295c3b4260667eb0362d0a3",
   "root_kind": "sibling"
 }

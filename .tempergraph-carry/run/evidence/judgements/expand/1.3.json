@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "expand",
+  "item": null,
+  "visit": 1,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "upstream-claim",
+      "evidence": "UNMET: The inconsistency exists. j2.plan.md:38 (R6) says 'the only existing assertions that change are the two the task names', but rows 1.4 (line 53) and 2.5 (line 68) change three more tests, and the section 0 hand-off lists no such conflict. The step could still work around it. Rows 1.4 and 2.5 already direct the three changes with reasons, and R6 already requires the code report to list each …",
+      "fix": "Optional: restate R6 to name all five changed assertions and add the conflict to the section 0 hand-off. The step does not need this to proceed.",
+      "status": "UNMET",
+      "place": "plugins/tempergraph/docs/plans/j2.plan.md:38, 53, 68",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

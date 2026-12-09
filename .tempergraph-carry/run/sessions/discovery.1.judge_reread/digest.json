@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "session_key": "discovery.1.judge_reread",
+  "kind": "judge_reread",
+  "unit": "discovery",
+  "attempt": 1,
+  "executor": "claude",
+  "alias": "medium",
+  "model": "claude-sonnet-5-5",
+  "capture": "full",
+  "turns": 10,
+  "peak_context": 46136,
+  "turns_over_200k": 0,
+  "tokens_before_first_write": null,
+  "files_reread": 0,
+  "tools": {
+    "Read": {
+      "capability": "read",
+      "calls": 7,
+      "failures": 0,
+      "refused": 0,
+      "duration_s": 0.67
+    }
+  },
+  "declared_unused": [
+    "edit",
+    "list",
+    "search",
+    "web_fetch",
+    "web_search",
+    "write"
+  ],
+  "undeclared_used": [],
+  "skills": [],
+  "subagents": {},
+  "skills_undeclared": [],
+  "repeats": [],
+  "idle_spans": [],
+  "shell_for_files": 0,
+  "cd_before_git": 0,
+  "outside_workspace": 0,
+  "end": {
+    "state": "ok"
+  },
+  "reads": [
+    "333aa52ddf75a9be",
+    "366e50711638cd4c",
+    "3a4d65d1d23e3790",
+    "4ac2f7011c342e81",
+    "c6efc2f4b2c21ee3",
+    "dbdb8f3851ae2c45",
+    "f965d7641e3a865a"
+  ],
+  "changed_total": 0,
+  "changed_read": 0,
+  "_commands": [],
+  "_wrote": []
+}

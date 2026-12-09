@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "expand",
+  "item": null,
+  "visit": 1,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-exp-design",
+      "evidence": "PARTIAL: Every row names a requirement, for example 1.5 R1, 2.6 R1-R4, 3.6 R4, 3.8 R5 and 4.4 R7. R6 (j2.plan.md:38) allows only two changed existing assertions. Rows 1.4 (line 53) and 2.5 (line 68) rewrite three more, and the plan's hand-off doesn't list this conflict. The request's AC 5 (request line 37) likewise permits only two.",
+      "fix": "Restate R6 to say the five rewritten tests (two named, three further) and the reason each changes, or ask the owner whether AC 5 may allow them; list the conflict in the hand-off.",
+      "status": "PARTIAL",
+      "place": "j2.plan.md:38,53,68",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}
