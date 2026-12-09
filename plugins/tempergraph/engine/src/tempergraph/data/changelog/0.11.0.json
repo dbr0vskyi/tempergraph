@@ -556,6 +556,30 @@
         "ROP-AC18"
       ],
       "note": "`tempergraph evals draft <thread> <gate> --attempt <n>` rebuilds, under the state root and with no model call, what the gate's judge was given at one judged attempt: the workspace at the commit the judge graded (the `judgement` record now holds `head_commit` and `dirty`), the subject, the references, the recorded check result and the criteria digest, with the origin as ids only. `tempergraph evals add <workflow>/<gate>/<case> --draft <draft> --fixture <folder>` writes a rewritten fixture into the package as a `harvested` `candidate` `holdout` case with no label, and exits 2 with nothing written while a file or a name of the fixture holds text of the thread (the request, a step's account, a person's answer or feedback, a review), in a line, in a string of a `.json` or `.jsonl` file, in another letter case or spacing, behind a list marker, broken over lines or inside a longer line of six words or more, or while a file is not UTF-8 text; the refusal names files, places and folders and prints none of the text. The comparison is a net for copied text and no proof that a rewrite is neutral: lines under 20 characters of plain form (an email address or a token among them) and records outside the checkpoint history, `evidence/` and `answers/` are not compared, and the person who reviews the case remains the control. `tempergraph evals reach <workflow>/<gate>/<case> --criterion <id> --reference <key>` records the reference a judged blocker depends on, so the `out_of_reach` variant can be built; it makes no label stale. `evals harvest` also lists a trip back (a later gate sent the run back past a gate that had proceeded) as a candidate that holds ids only and suggests a status only for criteria that the record names. `evals bar` lists, also for a gate with no score, the reviewed holdout cases that carry no reach, and says that a gate whose judge declares no reference stays below the bar. None of these verbs writes a label, a score or a reviewer, or moves a case to `tune`; the bar and its rules are unchanged."
+    },
+    {
+      "id": "E0.11.0-23",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a check result that is not decided is never a pass, a judge's remarks never block, and a judge's block names its owner; a block in no output asks a person instead of retrying the step",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a script or person that reads pause reasons must accept the new words `not_decided`, `criterion_defect` and `unplaced`; a gate with no judge whose check returned `MAYBE` now pauses instead of going on"
+      },
+      "proof": [
+        "UND-AC1",
+        "UND-AC2",
+        "UND-AC3",
+        "UND-AC4",
+        "UND-AC5",
+        "UND-AC6",
+        "JDG-AC11",
+        "JDG-AC13"
+      ],
+      "note": "A check result `MAYBE`, or a finding `maybe`, is read as not decided: it is never a pass, spends no retry and sends no unit back, and the `check` record holds `undecided`, each entry with its reason. When one of the check's commands could not start, or failed in the workspace with the same exit code as at the run's base, the run pauses with reason `environmental` and no judge session; at a gate with a judge the reasons are put to the judge, whose grades decide; anything else (a gate with no judge, a map's joined check) pauses with reason `not_decided`, listing `not decided: <reason>` blockers. A check that returns `MAYBE` gets this with no edit; before, a gate with no judge went on. A judge's answer now has `remarks` beside its grades: a remark never changes the verdict, spends no retry and starts no pause; at most ten scrubbed one-line remarks are kept in the `judgement` record and passed as `remark: ` notes to the next attempt or the next unit. Each failing blocker now carries `owner` (`step`, `earlier`, `criterion` or `unknown`); a blocker owned by the criterion pauses with reason `criterion_defect`, and a judgement none of whose failing blockers names a place in an output (each marked as resting on a place the judge did not open, or with owner `unknown`) pauses with reason `unplaced` instead of retrying the step, after the one re-read when its condition holds. Unverifiable blockers, judgements the engine could not read or discarded, and the gap flag keep their verdicts."
     }
   ]
 }
