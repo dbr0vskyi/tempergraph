@@ -138,6 +138,9 @@ def _parser() -> _Parser:
                           + "; required when an agent decides at a pause, a person may omit it")
     res.add_argument("--unpin", action="store_true",
                      help="clear the thread's engine pin when this engine can resume it")
+    res.add_argument("--use-registered", action="store_true",
+                     help="move the thread to the workflow's registered content; refused, nothing written, when that "
+                          "content breaks the thread's path")
     res.add_argument("--escalate", action="store_true",
                      help="take the offered one-step model escalation for the next attempt")
     fb = res.add_mutually_exclusive_group()
@@ -777,7 +780,8 @@ def cmd_resume(env: Env, a: argparse.Namespace) -> int:
     if len(words) > 1:
         raise UsageError("one --decision a resume; only answer:<name>=<value> repeats")
     settings = dataclasses.replace(_settings(env, a), answers=answers, apply_deadline=bool(a.apply_deadline),
-                                   unit=a.unit, operator_reason=a.operator_reason)
+                                   unit=a.unit, operator_reason=a.operator_reason,
+                                   use_registered=bool(a.use_registered))
     if getattr(a, "detach", False):  # DTR-B1, DTR-B4
         from tempergraph.cli import detach_start
         from tempergraph.run.runner import probe_resume

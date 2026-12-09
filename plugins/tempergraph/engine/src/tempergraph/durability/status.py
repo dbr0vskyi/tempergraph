@@ -236,6 +236,11 @@ def row(state_root: Path, spec: WorkflowSpec, tid: str) -> dict[str, Any]:
         r["program"] = eng["last_on"].get("program")
     if eng.get("pinned"):
         r["engine_pin"] = dict(eng["pinned"])
+    from tempergraph.package.loader import full_version
+
+    # TPC-B3: the version the thread's latest process ran on, and the registered one (null where there is none)
+    r["workflow_version"] = engine_file.last(eng).get("workflow_version") or None
+    r["registered_version"] = full_version(spec) if spec.package_root is not None else None
     if snap.next and state is ThreadState.UNFINISHED:
         r["next"] = [n for n in snap.next if n != flow.FINALIZER] or list(snap.next)
     return r

@@ -1,5 +1,7 @@
 # Threads move to the current engine at their next resume; only a checkpoint-format break pins them
 
+Stands beside [`a-thread-keeps-the-package-content-it-started-on`](a-thread-keeps-the-package-content-it-started-on.adr.md), which decides that a package registered again does not change a thread that lives and that a person moves a thread to the registered content; neither record replaces the other.
+
 | | |
 |---|---|
 | Status | proposed |

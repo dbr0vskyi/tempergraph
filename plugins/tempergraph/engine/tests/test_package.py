@@ -21,6 +21,7 @@ from tempergraph.package.loader import LoadedPackage, PackageNotLoaded, load, lo
 from tempergraph.package.manifest import read_manifest
 from tempergraph.run import checks as checkmod
 from tempergraph.run.check_worker import run_in_worker
+from tempergraph.store.layout import run_dir, state_root_path
 
 from .fixtures.packages import CHECKS, DECLARATION, minimal_package, write
 
@@ -86,7 +87,8 @@ def test_minimal_package_loads_validates_compiles_and_runs(pkg: Path, repo: Path
     out = start(spec, "R-1", {"request": "v1.2"}, repo, registry(ex), NO_SLEEP)
     assert out.exit_code is ExitCode.FINISHED, out.message
     step = next(c for c in ex.calls if c.kind == "step")
-    assert step.request.plugin_dir == pkg.resolve()  # PKG-B23, PKG-B24: step sessions get the plugin
+    held = run_dir(state_root_path(repo), "release-notes", "R-1") / "content" / "release-notes"
+    assert step.request.plugin_dir == held.resolve()  # PKG-B23, PKG-B24: step sessions get the plugin the thread holds (TPC-B2)
     assert "Write release notes for v1.2" in step.request.prompt  # text("prompts/draft.md")
 
 
@@ -405,7 +407,8 @@ def test_judge_sessions_never_get_the_plugin(pkg: Path, repo: Path) -> None:
     judges = [c for c in ex.calls if c.kind != "step"]
     # GRD-AC10: a gate's judge kinds name the package folder; the plugin is read by a path rule, never loaded
     gate_kinds = [c for c in judges if c.kind in ("judge", "judge_reask", "judge_reread")]
-    assert gate_kinds and all(c.request.plugin_dir == pkg.resolve() for c in gate_kinds)
+    held = run_dir(state_root_path(repo), "release-notes", "R-2") / "content" / "release-notes"
+    assert gate_kinds and all(c.request.plugin_dir == held.resolve() for c in gate_kinds)  # TPC-B2: the held content
     from tempergraph.contracts import ViewSet
 
     for isolated in (True, False):

@@ -335,6 +335,22 @@
       "line": "A relayed `evals label` or `evals confirm` needs your own recent message that names the phrase with no negation before it.",
       "group": "Evals",
       "note": "An agent's relayed `evals label` is recorded as your label only when your own message of the last 10 minutes names `evals label` (a relayed promotion stamp or stop counts only such a message too, and a relayed `author grade` one written after the trial was recorded), and a relayed `evals confirm` only when your own message written after the sheet was last printed names `evals confirm`; a message that holds a negation word (such as `not`, `never` or a word ending in `n't`) before the phrase in its sentence does not count, and a call that is refused exits 2 and writes no label and no proposal. Each label written through a relay records `decided_by`, `relay` and `person_turn_at`, the time of the turn that named it; a label without them loads and scores as before. `evals add` now refuses a copied line of the thread's text broken inside a word at one or two line breaks, and a line that is only an e-mail address, a long mixed token or a token that begins with a known credential prefix, naming file and line and printing no text."
+    },
+    {
+      "id": "E0.12.0-16",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A thread keeps the package content it started on, and `resume --use-registered` moves it.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a thread keeps the package content it started on across a registration, `status` and `why` give `workflow_version` and `registered_version`, `resume --use-registered` moves it under the tests of a changed workflow, and a thread that holds none takes the registered content at its next resume; no setting, declaration or document of a workflow changes"
+      },
+      "line": "A thread keeps the package content it started on when its package is registered again; `resume --use-registered` moves it.",
+      "group": "Run state",
+      "note": "A thread holds a copy of the package content, and of each child workflow, that it started on, so registering the package again does not change a live or paused thread. `status` and `why` show `workflow_version` (the version the thread ran on) and `registered_version` (the registered one). `resume <workflow> <thread> --use-registered` moves the thread to the registered content under the tests of a changed workflow: it is refused with exit 2 and nothing written when they fail, and on a pass it records the old version and the caller on the run's `run_started` and one `workflow_changed`. A thread that holds no content, such as one started by an earlier release, takes the registered content at its next resume. `store prune` removes the held content of a finished thread past the retention rule. Proof: TPC-AC1 to TPC-AC6."
     }
   ],
   "release": {

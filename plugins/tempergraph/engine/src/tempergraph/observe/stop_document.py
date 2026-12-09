@@ -295,6 +295,8 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     cost: Mapping[str, Any] = raw_cost if isinstance(raw_cost, Mapping) else {}
     code = ended.get("exit_code")
     return {**base,
+            "workflow_version": row.get("workflow_version"),
+            "registered_version": row.get("registered_version"),
             "exit_code": code if isinstance(code, int) else None,
             "exit_reason": _text(ended.get("reason")),
             "unit": unit, "item": item, "runner_lost": lost,
@@ -367,6 +369,7 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
         return [title, *(f"  {_item(name, i)}" for i in _items(model, name))] if _items(model, name) else []
 
     out = [f"thread: {model['thread_id']} ({model['workflow']})", f"state: {model['state']}",
+           f"version: {_shown(model.get('workflow_version'))} registered: {_shown(model.get('registered_version'))}",
            f"exit: {_shown(model.get('exit_code'))} reason: {_shown(model.get('exit_reason'))}"]
     stop = f"stopped at: {model['unit']}" + (f" item {model['item']}" if model.get("item") else "") \
         if model.get("unit") else "stopped at: no unit"

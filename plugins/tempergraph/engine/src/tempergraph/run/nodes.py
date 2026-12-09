@@ -188,12 +188,17 @@ class RunContext:
 
 def _judge_plugin_dir(package_root: Any, workdir: Path, state_root: Path) -> Path | None:
     """GRD-B11, GRD-B13: the package folder a gate judge may read; none when it is above the working folder, or when
-    it is the state root, holds it or lies inside it (a run's folder), since a rule for it would reach run records."""
+    it is the state root, holds it or lies inside it (a run's folder), since a rule for it would reach run records.
+    The content a thread holds (TPC-B2) lies in its run folder and holds no record, so it is named."""
     if not package_root:
         return None
+    from tempergraph.package.held import is_held
+
     root = Path(package_root)
     r, state = root.resolve(), Path(state_root).resolve()
-    if r in Path(workdir).resolve().parents or r == state or r in state.parents or state in r.parents:
+    if r in Path(workdir).resolve().parents or r == state or r in state.parents:
+        return None
+    if state in r.parents and not is_held(r):
         return None
     return root
 

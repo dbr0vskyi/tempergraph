@@ -28,6 +28,7 @@ Everything a repository's runs leave on the machine lives in one folder, the sta
 - `session-review.spec.md`: session digest and session review
 - `state-and-run-migration.spec.md`: state and run migration across releases
 - `supervision-cost.spec.md`: supervision cost
+- `thread-package-content.spec.md`: the package content a thread holds in its run folder
 - `tool-host.spec.md`: tool host
 - `workflow-authoring.spec.md`: workflow authoring
 - `workflow-upgrade.spec.md`: workflow upgrade
@@ -43,7 +44,7 @@ WHEN a state root (layout version 1) is created THE engine SHALL lay out `manife
 
 ### LOS-B8 Run folder
 
-WHEN a thread runs THE engine SHALL keep in `runs/<workflow>/<task_id>/` the run log `run.jsonl` ([OBS](observability-and-cost.spec.md), with the envelope of [EVT-B8](run-events.spec.md)); `evidence/` (request, outputs, feedback, `review/<session_key>.json` from the session reviewer and `prompts/<session_key>.txt`, a step's scrubbed prompt for the review; local only, [SEC-B9](security.spec.md), [SRV](session-review.spec.md)); `findings.json`; `loop.jsonl` (the loop's records for the thread); `engine.json` (engines and workflow versions each process ran on, [MIG](state-and-run-migration.spec.md)); `control/stop.json` only while a stop is pending ([RCT](run-control.spec.md)); `exit.json` (the last segment's exit code and reason word, [DUR-B5](durability-and-resume.spec.md)); `process.log` (what the thread's detached processes wrote, [DTR-B9](detached-runs.spec.md)); `lineage.json` ([RRN](reruns-and-feedback.spec.md)); `sessions/<session_key>/`; `checks/<unit>/<attempt>/<n>.out` (the n-th command a check ran, standard output and error together); `hooks/<event>-<seq>.<hook>.log` with `<event>-<seq>.facts.json` and `results.jsonl` beside it; and `answers/<unit>.json` ([ASK](ask-unit.spec.md)).
+WHEN a thread runs THE engine SHALL keep in `runs/<workflow>/<task_id>/` the run log `run.jsonl` ([OBS](observability-and-cost.spec.md), with the envelope of [EVT-B8](run-events.spec.md)); `evidence/` (request, outputs, feedback, `review/<session_key>.json` from the session reviewer and `prompts/<session_key>.txt`, a step's scrubbed prompt for the review; local only, [SEC-B9](security.spec.md), [SRV](session-review.spec.md)); `findings.json`; `loop.jsonl` (the loop's records for the thread); `engine.json` (engines and workflow versions each process ran on, [MIG](state-and-run-migration.spec.md)); `control/stop.json` only while a stop is pending ([RCT](run-control.spec.md)); `exit.json` (the last segment's exit code and reason word, [DUR-B5](durability-and-resume.spec.md)); `process.log` (what the thread's detached processes wrote, [DTR-B9](detached-runs.spec.md)); `lineage.json` ([RRN](reruns-and-feedback.spec.md)); `content/<workflow>/` (the package content the thread holds for its workflow and for each child workflow, [TPC](thread-package-content.spec.md)); `sessions/<session_key>/`; `checks/<unit>/<attempt>/<n>.out` (the n-th command a check ran, standard output and error together); `hooks/<event>-<seq>.<hook>.log` with `<event>-<seq>.facts.json` and `results.jsonl` beside it; and `answers/<unit>.json` ([ASK](ask-unit.spec.md)).
 
 - GIVEN a check that ran two commands WHEN its folder is read THEN it holds `1.out` and `2.out`
 

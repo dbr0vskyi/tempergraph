@@ -33,8 +33,8 @@ def paused(tmp_path: Path, repo: Path) -> tuple[Path, ScriptedExecutor]:
     return repo, ex
 
 
-def answer(repo: Path, ex: ScriptedExecutor, decision: str) -> Any:
-    return resume(parent(), "T-1", repo, registry(ex), decision=decision, settings=NO_SLEEP)
+def answer(repo: Path, ex: ScriptedExecutor, decision: str, settings: Any = NO_SLEEP) -> Any:
+    return resume(parent(), "T-1", repo, registry(ex), decision=decision, settings=settings)
 
 
 def test_a_child_pause_pauses_the_parent_with_the_childs_payload(paused: tuple[Path, ScriptedExecutor]) -> None:  # SWF-AC1, AC 3
@@ -64,12 +64,22 @@ def test_another_decision_the_childs_gate_offers_answers_it_too(paused: tuple[Pa
     assert answer(repo, standin("claude"), "back:draft").exit_code is ExitCode.USAGE  # not offered by the child's gate
 
 
-def test_a_child_upgraded_under_the_pause_resumes_with_one_workflow_changed_record(
-        tmp_path: Path, paused: tuple[Path, ScriptedExecutor]) -> None:  # SWF-AC1, AC 3
+def test_a_child_upgraded_under_the_pause_continues_on_its_held_version_without_the_request(
+        tmp_path: Path, paused: tuple[Path, ScriptedExecutor]) -> None:  # SWF-AC1, AC 3, SWF-B3, TPC-B2
     repo, _ = paused
     register_workflow(home_dir(), tmp_path / "pkgs", "child", version="0.3.2", produces=["overview"], approval=True)
     ex = standin("claude", steps=[REVIEW], judges=[judge(), judge()])
     out = answer(repo, ex, "proceed")
+    assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)
+    assert [r for r in records(repo) if r["kind"] == "workflow_changed"] == []  # `setup` stays on 0.3.1
+
+
+def test_a_child_upgraded_under_the_pause_resumes_with_one_workflow_changed_record(
+        tmp_path: Path, paused: tuple[Path, ScriptedExecutor]) -> None:  # SWF-AC1, AC 3, SWF-B3, TPC-B4
+    repo, _ = paused
+    register_workflow(home_dir(), tmp_path / "pkgs", "child", version="0.3.2", produces=["overview"], approval=True)
+    ex = standin("claude", steps=[REVIEW], judges=[judge(), judge()])
+    out = answer(repo, ex, "proceed", dataclasses.replace(NO_SLEEP, use_registered=True))  # the request to move it
     assert out.exit_code is ExitCode.FINISHED, (out.message, out.payload)
     changed = [r for r in records(repo) if r["kind"] == "workflow_changed"]
     assert len(changed) == 1 and changed[0]["child"] == "setup"

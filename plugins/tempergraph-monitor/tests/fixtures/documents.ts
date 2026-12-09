@@ -48,7 +48,9 @@ export const status = {
       "exit_reason": "escalation",
       "engine": "0.4.0",
       "engine_digest": "c9cb325a724e",
-      "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py"
+      "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py",
+      "workflow_version": "0.1.0",
+      "registered_version": null
     }
   ]
 } as const
@@ -101,6 +103,8 @@ export const detailPaused = {
     "engine": "0.4.0",
     "engine_digest": "c9cb325a724e",
     "program": "/home/dbr0vskyi/projects/tempergraph/plugins/tempergraph-monitor/tests/fixtures/make_fixtures.py",
+    "workflow_version": "0.1.0",
+    "registered_version": null,
     "segment": 0,
     "last_seq": 59,
     "run_dir": "/work/repo/.tempergraph/runs/demo/T-1",

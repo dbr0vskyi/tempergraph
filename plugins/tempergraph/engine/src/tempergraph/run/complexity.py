@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import ComplexitySpec, MeasureContext, MeasureSpec, SwitchSpec, WorkflowSpec
+from tempergraph.package import held
 
 STOCK_ARITY = {"fact": 2, "input": 1, "setting": 1, "count_items": 2, "count_lines": 3, "changed_paths": 0}
 MEASURE_TIMEOUT_S = 1.0
@@ -84,8 +85,8 @@ def load_rules(spec: WorkflowSpec, switch: str, state_root: Path | None) -> dict
     source = "package"
     if state_root is not None and override_path(state_root, spec.name, switch).is_file():
         path, source = override_path(state_root, spec.name, switch), "repository"
-    elif spec.package_root is not None:
-        path = spec.package_root / (sw.complexity.rules or default_rules_path(switch))
+    elif (root := held.registered_root(spec)) is not None:  # the rules file is outside the held content (TPC-B1)
+        path = root / (sw.complexity.rules or default_rules_path(switch))
     if path is None or not path.is_file():
         return {"rules": None, "digest": None, "source": source, "error": "the rules file is missing"}
     raw = path.read_bytes()

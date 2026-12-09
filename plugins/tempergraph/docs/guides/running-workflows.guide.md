@@ -113,6 +113,8 @@ A thread is named `<workflow>/<task id>` or by its alias; a bare task id is refu
 
 A thread stopped by `stop` (drain or `--now`) shows in `tempergraph status` as `unfinished` with its `resume` command, and `tempergraph resume <workflow> <thread>` with no `--decision` continues it from the interrupted or next attempt. A thread stopped by a person's decision or a spent budget is refused that plain resume: the message names the unit and the reason, and it re-opens only with `--decision retry`, `back:<unit>` or `rewind:<unit>`.
 
+A thread keeps the package content it started on, and the content of each child workflow it runs, when the package is registered again while the thread waits: a plain `resume` runs on the held content, whatever is registered since. `tempergraph status` and `tempergraph why` show `workflow_version` (the version the thread's latest process ran on) and `registered_version` (the registered one); they differ when a newer version is registered. To move the thread to the registered content, run `tempergraph resume <workflow> <thread> --use-registered`. The move runs under the tests of a changed workflow: it is refused with exit 2 and nothing written when the registered content breaks the thread's path, and on a pass it records the old version and who asked, and one `workflow_changed` notice. A thread that holds no content (started by an earlier release) takes the registered content at its next resume.
+
 With the `tempergraph-monitor` plugin installed, Claude Code also shows running and paused runs, alerts and cost while you work.
 
 ## Rerun from a step

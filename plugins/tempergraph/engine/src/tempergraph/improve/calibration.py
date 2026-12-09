@@ -43,6 +43,7 @@ from tempergraph.contracts import (
 )
 from tempergraph.docs import append_jsonl, write_json
 from tempergraph.model import flow
+from tempergraph.package.held import registered_root
 from tempergraph.store.layout import now_iso
 
 STATUSES = ("MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE")
@@ -220,7 +221,7 @@ def usable(spec: WorkflowSpec, gate: str) -> tuple[list[Usable], list[dict[str, 
     ids = {c.id: c for c in g.criteria if c.id}
     ok: list[Usable] = []
     skipped: list[dict[str, Any]] = []
-    for c in cases(spec.package_root or Path("."), gate):
+    for c in cases(registered_root(spec) or Path("."), gate):  # cases lie outside the content a thread holds
         bad = [lab.get("criterion_id") for lab in c.labels if lab.get("criterion_id") not in ids]
         if bad:
             skipped.append({"case": c.case_id, "why": "invalid", "criteria": bad})
@@ -616,8 +617,8 @@ def score(spec: WorkflowSpec, gate: str, ex: Any, *, repeats: int = 3, variants:
            "split": split, "binding": b, "repeats": repeats, "variants": list(variants), "partial": partial,
            "skipped": skipped, "results": results, "usage": usage, **({"level": level} if level else {})}
     rec["figures"] = figures(rec, spec)
-    if write and spec.package_root is not None:
-        append_jsonl(calibration_dir(spec.package_root, gate) / "scores.jsonl", rec)
+    if write and registered_root(spec) is not None:
+        append_jsonl(calibration_dir(registered_root(spec), gate) / "scores.jsonl", rec)  # type: ignore[arg-type]
     return rec
 
 
@@ -893,7 +894,7 @@ def state(spec: WorkflowSpec, gate: str, *, observed: Mapping[str, Any] | None =
     ``observed`` is the binding of the gate's latest production judgement, when a state root is at hand: an
     executor version or model slug that changed since the score makes it `stale` (JCL-B3).
     ``production_grade(gate, binding)`` is FBK's grade, for `contradicted` (JCL-B7)."""
-    root = spec.package_root
+    root = registered_root(spec)  # the scores lie outside the content a thread holds (TPC-B1)
     level = _base_level(spec, gate, level)
     cur = current_binding(spec, gate, observed=observed, home=home, level=level)
     st = State(gate=gate, state="unscored", binding=cur, level=level)
