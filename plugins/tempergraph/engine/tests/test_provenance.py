@@ -12,6 +12,7 @@ import pytest
 
 from tempergraph.provenance import CallerRefused, classify, decide, may_widen
 
+from .test_author_trial import pkg  # noqa: F401  (the fixture of the authoring package a grade is given to)
 from .test_cli import cli, happy
 from .test_feedback import records
 from .test_run import DRAFT, REVIEW, judge
@@ -108,21 +109,134 @@ def test_relay_table(tmp_path: Path, turns: list[dict[str, Any]], relayed: bool,
 
 
 @pytest.mark.parametrize(("names", "decided_by", "relay"), [
-    (["confirm", "evals"], "person", "turn_named"),
+    (["evals confirm"], "person", "turn_named"),
+    (["confirm", "evals"], "person", "turn_only"),
     (["confirm"], "person", "turn_only"),
 ])
-def test_all_words_needs_every_word(tmp_path: Path, names: list[str], decided_by: str, relay: str) -> None:  # PRV-AC8
+def test_a_phrase_is_one_name(tmp_path: Path, names: list[str], decided_by: str, relay: str) -> None:  # PRV-AC10
     journal(tmp_path, {"at": "2026-11-20T10:05:00+00:00", "names": names})
     since = "2026-11-20T10:00:00+00:00"
-    b = decide(classify(CC, False), relayed=True, words=("evals", "confirm"), all_words=True, since=since,
-               home=tmp_path)
+    b = decide(classify(CC, False), relayed=True, words=("evals confirm",), since=since, home=tmp_path)
     assert (b["decided_by"], b["relay"]) == (decided_by, relay)
-    anyof = decide(classify(CC, False), relayed=True, words=("evals", "confirm"), since=since, home=tmp_path)
-    assert anyof["relay"] == "turn_named"  # the default any-of match is kept
-    journal(tmp_path, {"at": "2026-11-20T09:40:00+00:00", "names": ["confirm", "evals"]})
-    late = decide(classify(CC, False), relayed=True, words=("evals", "confirm"), all_words=True, since=since,
-                  home=tmp_path)
+    journal(tmp_path, {"at": "2026-11-20T09:40:00+00:00", "names": ["evals confirm"]})
+    late = decide(classify(CC, False), relayed=True, words=("evals confirm",), since=since, home=tmp_path)
     assert (late["decided_by"], late["relay"]) == ("agent", "claimed")
+    with pytest.raises(TypeError):
+        decide(classify(CC, False), relayed=True, words=("evals confirm",), all_words=True,  # type: ignore[call-arg]
+               home=tmp_path)
+
+
+def ago(minutes: int) -> str:
+    """A turn time `minutes` before now."""
+    from datetime import UTC, datetime, timedelta
+
+    return (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
+
+
+def test_a_call_with_no_recorded_moment_counts_the_turns_of_the_relay_window(tmp_path: Path) -> None:  # PRV-AC10, AC 2
+    from tempergraph.provenance import RELAY_WINDOW, window_start
+
+    assert RELAY_WINDOW.total_seconds() == 600
+    journal(tmp_path, {"at": ago(30), "names": ["stop"]})
+    old = decide(classify(CC, False), relayed=True, words=("stop",), since=window_start(), home=tmp_path)
+    assert (old["decided_by"], old["relay"]) == ("agent", "claimed")
+    journal(tmp_path, {"at": ago(30), "names": ["stop"]}, {"at": ago(2), "names": []})
+    other = decide(classify(CC, False), relayed=True, words=("stop",), since=window_start(), home=tmp_path)
+    assert (other["decided_by"], other["relay"]) == ("person", "turn_only")
+    journal(tmp_path, {"at": ago(2), "names": ["stop"]})
+    named = decide(classify(CC, False), relayed=True, words=("stop",), since=window_start(), home=tmp_path)
+    assert (named["decided_by"], named["relay"]) == ("person", "turn_named")
+
+
+def test_window_start_is_the_relay_window_before_now() -> None:  # PRV-AC10
+    from datetime import UTC, datetime
+
+    from tempergraph.provenance import RELAY_WINDOW, window_start
+
+    now = datetime(2026, 12, 9, 12, 0, tzinfo=UTC)
+    assert window_start(now) == (now - RELAY_WINDOW).isoformat() == "2026-12-09T11:50:00+00:00"
+
+
+def test_a_relayed_stop_counts_only_a_turn_in_the_relay_window(repo: Path) -> None:  # PRV-AC10, PRV-B27, AC 2
+    from tempergraph.durability.control import stop_file
+    from tempergraph.durability.lock import RunLock
+    from tempergraph.store.layout import lock_path, state_root_path
+
+    home = Path(os.environ["TEMPERGRAPH_HOME"])
+    cli(repo, happy(), "run", "demo", "notes", "--task-id", "T-5")
+    root = state_root_path(repo)
+    holder = RunLock(lock_path(root, "demo", "T-5")).acquire()  # a running thread
+    try:
+        seen = {}
+        for name, turns in (("before", [{"at": ago(30), "names": ["stop"]}]), ("in", [{"at": ago(2), "names": ["stop"]}])):
+            journal(home, *turns)
+            code, _, err = cli(repo, None, "stop", "demo/T-5", "--relayed", signals=(CC, False))
+            assert code == 0, err
+            seen[name] = json.loads(stop_file(root, "demo", "T-5").read_text())["caller"]
+            stop_file(root, "demo", "T-5").unlink()
+    finally:
+        holder.release()
+    assert (seen["before"]["decided_by"], seen["before"]["relay"]) == ("agent", "claimed")
+    assert (seen["in"]["decided_by"], seen["in"]["relay"]) == ("person", "turn_named")
+
+
+def test_a_relayed_stamp_counts_only_a_turn_in_the_relay_window(
+        tmp_path: Path, repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # PRV-AC10, PRV-B27, AC 2
+    from tempergraph.catalog import Catalog
+    from tempergraph.improve import promotion as pro
+    from tempergraph.package.loader import load_package
+    from tempergraph.store.layout import state_root_path
+
+    from .fixtures.packages import minimal_package
+    from .test_promotion import cli as promote
+    from .test_promotion import window_of
+
+    source = minimal_package(tmp_path / "src")  # a package with ten good runs of its current version
+    spec = load_package(source).spec
+    window_of(state_root_path(repo), wf="release-notes", content=load_package(source).workflow_version)
+    monkeypatch.setattr(pro, "_judges", lambda spec, root: {
+        "row": pro._row("P4", "judges", 1, "1 of 1 gates", True), "bindings": {"draft": {"alias": "medium"}}})
+    home = Path(os.environ["TEMPERGRAPH_HOME"])
+    cat = Catalog(specs={spec.name: spec})
+    argv = ("promote-check", spec.name, "--to", "local-stable", "--stamp", "--relayed")
+    journal(home, {"at": ago(30), "names": ["stamp"]})
+    code, _, err = promote(repo, *argv, catalog=cat, signals=(CC, False))
+    assert code == 2 and "needs a person" in err and not (source / "promotion.json").exists()
+    journal(home, {"at": ago(30), "names": ["stamp"]}, {"at": ago(2), "names": ["promote"]})
+    code, _, err = promote(repo, *argv, catalog=cat, signals=(CC, False))
+    assert code == 0, err
+    stamp = json.loads((source / "promotion.json").read_text())["stamps"]["local-stable"]["caller"]
+    assert (stamp["decided_by"], stamp["relay"]) == ("person", "turn_named")
+
+
+def test_a_relayed_grade_counts_only_a_turn_after_the_trial(
+        pkg: Path, tmp_path: Path) -> None:  # noqa: F811  # PRV-AC10, AC 2
+    import io
+    import subprocess
+
+    from tempergraph.cli.main import main
+
+    from .test_author_trial import draft_judge, registry, seed_answers, step, verdict
+
+    git = tmp_path / "git"
+    git.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=git, check=True)
+    subprocess.run(["git", "-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-q", "--allow-empty",
+                    "-m", "start"], cwd=git, check=True)
+    reg = registry([step], seed_answers() + [draft_judge("MET"), verdict("MET", sid="j-outcome")])
+    assert main(["author", "verify", str(pkg), "--trial", "--case", "case-1", "--json"], registry=reg, cwd=git,
+                out=io.StringIO(), err=io.StringIO(), signals=({}, True)) == 0
+    home = Path(os.environ["TEMPERGRAPH_HOME"])
+    by = {}
+    for name, turns in (("before", [{"at": "2020-01-01T00:00:00+00:00", "names": ["author", "grade"]}]),
+                        ("after", [{"at": "2999-01-01T00:00:00+00:00", "names": ["author"]}])):
+        journal(home, *turns)
+        out = io.StringIO()
+        code = main(["author", "grade", str(pkg), "--criterion", "rn-complete", "--status", "MET", "--reason", "Listed.",
+                     "--relayed", "--json"], registry=reg, cwd=git, out=out, err=io.StringIO(), signals=(CC, False))
+        assert code == 0
+        by[name] = json.loads(out.getvalue())["by_person"]
+    assert by == {"before": False, "after": True}
 
 
 def test_cli_records_the_caller_and_refuses_a_conflict(repo: Path) -> None:  # PRV-B1, B5

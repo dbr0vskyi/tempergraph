@@ -308,6 +308,33 @@
       "line": "`aggregate` refuses a `schema_version` of `1.0` and an `--out` it cannot write; a killed command's pause names its limit's source.",
       "group": "Checks",
       "note": "A rows file whose `schema_version` is `1.0` was read as version 1 and is refused now, like `true` and the text `1`; write it as the whole number `1`. `tempergraph aggregate --out <path>` with a path that cannot be written (a path below a file, an existing folder) exits 2 with one line `tempergraph: refused:` that names the file and the error's type name, writes no file and prints nothing on standard output. Each entry of a `command_killed` pause now holds `gate_limit_s`, the gate's limit, and `limit_read_from`, `learned` when the seconds were read from a recorded run and `configured` otherwise."
+    },
+    {
+      "id": "E0.12.0-15",
+      "audience": "operator",
+      "kind": "changed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A relayed label or confirmation needs your own recent message that names the phrase without a negation, and `evals add` refuses more copied text.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no setting, declaration or document of a workflow changes; a label written before this version loads and scores as before, and a turn written under the earlier rule counts as a turn that named nothing"
+      },
+      "proof": [
+        "PRV-AC8",
+        "PRV-AC9",
+        "PRV-AC10",
+        "LPC-AC13",
+        "LPC-AC14",
+        "FBK-AC8",
+        "FBK-AC9",
+        "CCI-AC20",
+        "CCI-AC21"
+      ],
+      "line": "A relayed `evals label` or `evals confirm` needs your own recent message that names the phrase with no negation before it.",
+      "group": "Evals",
+      "note": "An agent's relayed `evals label` is recorded as your label only when your own message of the last 10 minutes names `evals label` (a relayed promotion stamp or stop counts only such a message too, and a relayed `author grade` one written after the trial was recorded), and a relayed `evals confirm` only when your own message written after the sheet was last printed names `evals confirm`; a message that holds a negation word (such as `not`, `never` or a word ending in `n't`) before the phrase in its sentence does not count, and a call that is refused exits 2 and writes no label and no proposal. Each label written through a relay records `decided_by`, `relay` and `person_turn_at`, the time of the turn that named it; a label without them loads and scores as before. `evals add` now refuses a copied line of the thread's text broken inside a word at one or two line breaks, and a line that is only an e-mail address, a long mixed token or a token that begins with a known credential prefix, naming file and line and printing no text."
     }
   ],
   "release": {

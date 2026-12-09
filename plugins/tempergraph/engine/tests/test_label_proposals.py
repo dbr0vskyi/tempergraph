@@ -343,6 +343,8 @@ def test_one_confirmation_makes_both_cases_reviewed(tmp_path: Path, repo: Path) 
             assert lab["prepared_by"]["agent"] == "claude" and isinstance(lab["caller"], dict)
             for dropped in ("host_session", "trace_id", "call_id"):
                 assert dropped not in lab["caller"]
+            for kept in ("decided_by", "relay", "person_turn_at"):  # FBK-AC8
+                assert kept in lab["caller"]
     assert case_doc(spec, "z")["state"] == "candidate"
     assert json.loads(sheet_cli(spec, repo, "--json")[1])["entries"] == []
 
@@ -477,36 +479,173 @@ def write_journal(home: Path, *turns: dict[str, Any]) -> None:
     append(home, "claude-code", "sess-1", [{"entry": "person_turn", **t} for t in turns])
 
 
+def sheet_record(repo: Path, digest: str) -> Path:
+    from tempergraph.store.layout import state_root_path
+
+    return state_root_path(repo) / "evals" / "sheets" / "demo" / "review" / f"{digest}.json"
+
+
+def turn_after_print(repo: Path, digest: str) -> str:
+    """A turn time one hour after the sheet of `digest` was last printed."""
+    from datetime import datetime, timedelta
+
+    at = datetime.fromisoformat(json.loads(sheet_record(repo, digest).read_text(encoding="utf-8"))["at"])
+    return (at + timedelta(hours=1)).isoformat()
+
+
+def print_sheet_at(repo: Path, digest: str, at: str) -> None:
+    """Make the record of the sheet say it was last printed at `at` (a repeated print writes the record again)."""
+    p = sheet_record(repo, digest)
+    rec = json.loads(p.read_text(encoding="utf-8"))
+    rec["at"] = at
+    p.write_text(json.dumps(rec), encoding="utf-8")
+
+
+CHILD_LABEL = """
+import sys
+from pathlib import Path
+from tempergraph.catalog import Catalog
+from tempergraph.cli.main import main
+from tempergraph.executors.registry import Registry
+from tempergraph.executors.standins import standin
+from tests.test_label_proposals import sheet_spec
+
+mode, pkg, repo, *argv = sys.argv[1:]
+spec = sheet_spec(Path(pkg))
+reg = Registry()
+reg.register(standin("claude"))
+signals = ({}, True) if mode == "direct" else None
+sys.exit(main(["evals", "label", "demo/review/a", "--criterion", "c1", "--expected", "UNMET",
+               "--reason", "Looks planted.", *argv],
+              catalog=Catalog(specs={"demo": spec}), registry=reg, cwd=Path(repo), signals=signals))
+"""
+
+
+def child_label(mode: str, spec: Any, repo: Path, home: Path, *extra: str) -> Any:
+    import os
+    import subprocess
+    import sys
+
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "TEMPERGRAPH"))}
+    env["TEMPERGRAPH_HOME"] = str(home)
+    if mode != "direct":
+        env.update(CLAUDE_CODE_CHILD_SESSION="1", CLAUDE_CODE_SESSION_ID="sess-1")
+    engine = Path(__file__).resolve().parents[1]
+    return subprocess.run([sys.executable, "-c", CHILD_LABEL, mode, str(spec.package_root), str(repo), *extra],
+                          cwd=engine, env=env, capture_output=True, text=True, check=False)
+
+
+def minutes_ago(minutes: int) -> str:
+    from datetime import UTC, datetime, timedelta
+
+    return (datetime.now(UTC) - timedelta(minutes=minutes)).isoformat()
+
+
+def test_a_relayed_label_needs_the_level_of_a_confirmation(tmp_path: Path, repo: Path) -> None:  # LPC-AC13, PRV-AC8, AC 1
+    at = minutes_ago(2)
+    case_file = lambda s: cal.calibration_dir(s.package_root, "review") / "a" / "case.json"  # noqa: E731
+    # a turn that names `evals label`: the person's label is written
+    spec = pkg_spec(tmp_path / "named", "a")
+    write_journal(tmp_path / "h-named", {"at": at, "names": ["evals label"]})
+    done = child_label("agent", spec, repo, tmp_path / "h-named", "--relayed")
+    assert done.returncode == 0, done.stderr + done.stdout
+    doc = case_doc(spec, "a")
+    assert [(x["criterion_id"], x["by_person"]) for x in doc["labels"]] == [("c1", True)] and "proposals" not in doc
+    # a turn about something else, or `evals` and `label` as two names of the old rule: refused, nothing written
+    for name, names in (("else", ["proceed"]), ("none", []), ("old-pair", ["evals", "label"])):
+        spec = pkg_spec(tmp_path / name, "a")
+        write_journal(tmp_path / f"h-{name}", {"at": at, "names": names})
+        before = case_file(spec).read_bytes()
+        done = child_label("agent", spec, repo, tmp_path / f"h-{name}", "--relayed")
+        text = done.stderr + done.stdout
+        assert done.returncode == 2 and case_file(spec).read_bytes() == before, text
+        assert "no label was written" in text and "evals label" in text and "last message" not in text, text
+    # no turn: a proposed label, no label
+    spec = pkg_spec(tmp_path / "noturn", "a")
+    done = child_label("agent", spec, repo, tmp_path / "h-noturn", "--relayed")
+    assert done.returncode == 0, done.stderr + done.stdout
+    doc = case_doc(spec, "a")
+    assert not doc.get("labels") and [p["criterion_id"] for p in doc["proposals"]] == ["c1"]
+    # a turn that names `evals label` before the relay window (PRV-B27): no turn counts, a proposed label
+    spec = pkg_spec(tmp_path / "stale", "a")
+    write_journal(tmp_path / "h-stale", {"at": minutes_ago(30), "names": ["evals label"]})
+    done = child_label("agent", spec, repo, tmp_path / "h-stale", "--relayed")
+    assert done.returncode == 0, done.stderr + done.stdout
+    doc = case_doc(spec, "a")
+    assert not doc.get("labels") and [p["criterion_id"] for p in doc["proposals"]] == ["c1"]
+    # the old turn and a later turn about something else: the later one counts and names nothing
+    spec = pkg_spec(tmp_path / "stale-else", "a")
+    write_journal(tmp_path / "h-stale-else", {"at": minutes_ago(30), "names": ["evals label"]},
+                  {"at": at, "names": []})
+    before = case_file(spec).read_bytes()
+    done = child_label("agent", spec, repo, tmp_path / "h-stale-else", "--relayed")
+    assert done.returncode == 2 and case_file(spec).read_bytes() == before, done.stderr + done.stdout
+    # no `--relayed`: an agent's call proposes, as before, whatever the journal holds
+    spec = pkg_spec(tmp_path / "plain", "a")
+    write_journal(tmp_path / "h-plain", {"at": at, "names": ["evals label"]})
+    done = child_label("agent", spec, repo, tmp_path / "h-plain")
+    doc = case_doc(spec, "a")
+    assert done.returncode == 0 and not doc.get("labels") and len(doc["proposals"]) == 1
+
+
+def test_a_relayed_confirmation_counts_the_turns_after_the_last_print(
+        tmp_path: Path, repo: Path) -> None:  # LPC-AC14, PRV-AC10, LPC-B17
+    spec = pkg_spec(tmp_path, "ab")
+    propose_all(spec, "ab")
+    digest = sheet_digest(spec, repo)
+    before = tree_hash(spec.package_root)
+    turn = "2026-12-01T10:05:00+00:00"
+    home = tmp_path / "home"
+    write_journal(home, {"at": turn, "names": ["evals confirm"]})
+    # the turn came before the print
+    print_sheet_at(repo, digest, "2026-12-01T10:10:00+00:00")
+    done = child_confirm("agent", spec, repo, digest, home, "--relayed")
+    assert done.returncode == 2 and tree_hash(spec.package_root) == before, done.stderr + done.stdout
+    assert "evals confirm" in done.stderr + done.stdout and "last message" not in done.stderr + done.stdout
+    # the turn came before a repeated print, though after the first
+    print_sheet_at(repo, digest, "2026-12-01T10:00:00+00:00")
+    print_sheet_at(repo, digest, "2026-12-01T10:07:00+00:00")
+    done = child_confirm("agent", spec, repo, digest, home, "--relayed")
+    assert done.returncode == 2 and tree_hash(spec.package_root) == before, done.stderr + done.stdout
+    # the turn came after the last print
+    print_sheet_at(repo, digest, "2026-12-01T10:04:00+00:00")
+    done = child_confirm("agent", spec, repo, digest, home, "--relayed")
+    assert done.returncode == 0, done.stderr + done.stdout
+    for cid in "ab":
+        assert {lab["caller"]["relay"] for lab in case_doc(spec, cid)["labels"]} == {"turn_named"}
+
+
 def test_a_relayed_confirmation_needs_the_level_and_records_it(
         tmp_path: Path, repo: Path) -> None:  # LPC-AC12, LPC-B13, AC 2, AC 3
-    at = "2026-11-20T10:05:00+00:00"
     runs = {
-        "direct": ((), "direct"),
-        "turn_named": (({"at": at, "names": ["confirm", "evals"]},), "turn_named"),
+        "direct": (None, "direct"),
+        "turn_named": (["evals confirm"], "turn_named"),
     }
-    for mode, (turns, level) in runs.items():
+    for mode, (names, level) in runs.items():
         spec = pkg_spec(tmp_path / mode, "ab")
         propose_all(spec, "ab")
         home = tmp_path / f"home-{mode}"
-        write_journal(home, *turns)
-        done = child_confirm(mode, spec, repo, sheet_digest(spec, repo), home, *(("--relayed",) if mode != "direct" else ()))
+        digest = sheet_digest(spec, repo)
+        at = turn_after_print(repo, digest)  # a turn counts only after the sheet was printed
+        write_journal(home, *(({"at": at, "names": names},) if names is not None else ()))
+        done = child_confirm(mode, spec, repo, digest, home, *(("--relayed",) if mode != "direct" else ()))
         assert done.returncode == 0, done.stderr + done.stdout
         for cid in "ab":
             labels = case_doc(spec, cid)["labels"]
             assert len(labels) == 3
             for lab in labels:
                 assert lab["caller"]["relay"] == level and lab["caller"]["decided_by"] == "person"
-                for dropped in ("host_session", "trace_id", "call_id", "person_turn_at"):
+                for dropped in ("host_session", "trace_id", "call_id"):
                     assert dropped not in lab["caller"]
+                assert lab["caller"]["person_turn_at"] == at if names is not None else lab["caller"]["person_turn_at"] is None  # FBK-AC8
     # turn_only: a turn that names nothing, or `confirm` alone; and claimed: no journal
-    for name, turns in (("none", ({"at": at, "names": []},)), ("alone", ({"at": at, "names": ["confirm"]},)),
-                        ("claimed", None)):
+    for name, names in (("none", []), ("alone", ["confirm"]), ("old-pair", ["confirm", "evals"]), ("claimed", None)):
         spec = pkg_spec(tmp_path / f"only-{name}", "ab")
         propose_all(spec, "ab")
         home = tmp_path / f"home-{name}"
-        if turns is not None:
-            write_journal(home, *turns)
         d = sheet_digest(spec, repo)
+        if names is not None:
+            write_journal(home, {"at": turn_after_print(repo, d), "names": names})
         before = tree_hash(spec.package_root)
         for digest in (d, "0" * 16):
             done = child_confirm("turn_only", spec, repo, digest, home, "--relayed")
@@ -528,8 +667,41 @@ def test_a_persons_confirmation_stores_its_level_and_an_agent_without_relay_is_r
     for cid in "ab":
         for lab in case_doc(spec, cid)["labels"]:
             assert lab["caller"]["decided_by"] == "person" and lab["caller"]["relay"] == "direct"
-            for dropped in ("host_session", "trace_id", "call_id", "person_turn_at"):
+            for dropped in ("host_session", "trace_id", "call_id"):
                 assert dropped not in lab["caller"]
+            assert "person_turn_at" in lab["caller"] and lab["caller"]["person_turn_at"] is None  # FBK-AC8
+
+
+def test_a_relayed_label_records_how_it_was_decided(tmp_path: Path, repo: Path) -> None:  # FBK-AC8, AC 3
+    at = minutes_ago(2)
+    spec = pkg_spec(tmp_path, "a")
+    write_journal(tmp_path / "h", {"at": at, "names": ["evals label"]})
+    done = child_label("agent", spec, repo, tmp_path / "h", "--relayed")
+    assert done.returncode == 0, done.stderr + done.stdout
+    [lab] = case_doc(spec, "a")["labels"]
+    assert lab["caller"]["decided_by"] == "person" and lab["caller"]["relay"] == "turn_named"
+    assert lab["caller"]["person_turn_at"] == at
+    for dropped in ("host_session", "trace_id", "call_id"):
+        assert dropped not in lab["caller"]
+
+
+def test_a_label_without_the_decided_fields_is_read_as_before(tmp_path: Path, repo: Path) -> None:  # FBK-AC9
+    spec = pkg_spec(tmp_path, "ab")
+    propose_all(spec, "ab")
+    assert confirm_cli(spec, repo, sheet_digest(spec, repo))[0] == 0
+    # a case whose labels hold none of the three fields, and one whose labels hold only two
+    for cid, keep in (("a", ()), ("b", ("decided_by", "relay"))):
+        p = cal.calibration_dir(spec.package_root, "review") / cid / "case.json"
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        for lab in doc["labels"]:
+            lab["caller"] = {k: v for k, v in lab["caller"].items() if k in keep}
+        p.write_text(json.dumps(doc), encoding="utf-8")
+    ok, skipped = cal.usable(spec, "review")
+    assert sorted(u.case.case_id for u in ok) == ["a", "b"] and not skipped
+    for cid in "ab":
+        assert len(cal.load_case(cal.calibration_dir(spec.package_root, "review") / cid, "review").labels) == 3
+    figs = cal.figures({"gate": "review", "results": []}, spec)
+    assert figs["labels_read"] == 6 and figs["labels_bulk_confirmed"] == 6
 
 
 def test_score_and_bar_show_the_label_counts(tmp_path: Path, repo: Path) -> None:  # AC 5, JCL-AC15

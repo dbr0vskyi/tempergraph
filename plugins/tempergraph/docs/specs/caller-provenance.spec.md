@@ -12,6 +12,7 @@ Most runs are not started or resumed by a person typing `tempergraph`. A Claude 
 - `executor-interface.spec.md`: executor interface
 - `feedback-and-judge-reliability.spec.md`: agent answers do not grade judges (FBK-B2)
 - `gate-and-human.spec.md`: intervention row (HUM-B6)
+- `label-proposals-and-bulk-confirmation.spec.md`: the calls that need `turn_named` (LPC-B13, LPC-B16); the moment a relayed confirmation counts turns from (LPC-B17)
 - `orchestration.spec.md`: answering a node (ORC-B6); the supervisor's mark (ORC-B17)
 - `overview.spec.md`: read-only verbs call no model (OVR-B15); the supervisor calls no model (OVR-B18); the schedule tick calls no model (OVR-B20)
 - `reruns-and-feedback.spec.md`: reruns, rewinds and feedback
@@ -46,9 +47,9 @@ WHEN a person types a command in an IDE terminal where `CLAUDECODE=1` and `CLAUD
 
 ### PRV-B4 A relayed decision
 
-WHEN an agent passes `--relayed` on a deciding call THE engine SHALL record `decided_by: person, relay: turn_named` when a person turn after the pause names the decision, `decided_by: person, relay: turn_only` when a later person turn does not name it, `decided_by: agent, relay: claimed` when no person turn followed the pause, and without `--relayed` `decided_by: agent, relay: none`, keeping the person turn's time beside the call.
+WHEN an agent passes `--relayed` on a deciding call THE engine SHALL record `decided_by: person, relay: turn_named` when a person turn after the pause (PRV-B27) names the decision, `decided_by: person, relay: turn_only` when a later person turn does not name it, `decided_by: agent, relay: claimed` when no person turn followed the pause, and without `--relayed` `decided_by: agent, relay: none`, keeping the time of the turn that backed the relay as `person_turn_at`.
 
-- GIVEN a run paused at 10:00 and a person turn "yes, proceed" at 10:05 WHEN the session runs `resume … --decision proceed --relayed` at 10:06 THEN `relay` is `turn_named`
+- GIVEN a run paused at 10:00 and a person turn "yes, proceed" at 10:05 WHEN the session runs `resume … --decision proceed --relayed` at 10:06 THEN `relay` is `turn_named` and `person_turn_at` is 10:05
 - GIVEN a person turn "go ahead" at 10:05 WHEN the same call runs THEN `relay` is `turn_only`
 - GIVEN no person turn since 09:40 WHEN the same call runs THEN `decided_by` is `agent` and `relay` is `claimed`
 
@@ -116,9 +117,9 @@ WHEN a call decides something a person may be needed for (a decision at a pause,
 
 ### PRV-B15 Person turns
 
-WHEN a person submits a prompt in a host with person-turn hooks THE plugin's `UserPromptSubmit` hook SHALL append a person turn to the host's supervision journal ([SCO](supervision-cost.spec.md)) with the host session id, the time and `names` (the decision words of the thread's open pauses and the words of PRV-B24 that occur as whole words in the prompt, matched locally against the attention list), never storing the prompt text, a decision sent from the monitor ([monitor MAC](../../../tempergraph-monitor/docs/specs/actions-and-safety.spec.md)) being a person turn too; and THE engine SHALL count a relay backed when the journal holds a person turn of the same host session after the `pause` record's time (or after the approval node or ask failure became due) and before the call, `turn_named` needing the decision word or the answer value's key among `names`, and an unreadable journal giving `relay: claimed` with evidence `journal_unreadable` while the call goes on.
+WHEN a person submits a prompt in a host with person-turn hooks THE plugin's `UserPromptSubmit` hook SHALL append a person turn to the host's supervision journal ([SCO](supervision-cost.spec.md)) with the host session id, the time and `names` (PRV-B25, PRV-B26), never storing the prompt text, a decision sent from the monitor ([monitor MAC](../../../tempergraph-monitor/docs/specs/actions-and-safety.spec.md)) being a person turn too.
 
-- GIVEN an unreadable journal WHEN a relayed decision is checked THEN `relay` is `claimed`, the evidence lists `journal_unreadable` and the decision is applied
+- GIVEN a prompt submitted by a person in a host with the hook WHEN the hook runs THEN the journal holds one person turn with its time and its `names` and none of the prompt's text
 
 ### PRV-B16 The caller block
 
@@ -162,13 +163,43 @@ WHEN provenance is used elsewhere THE engine SHALL record, never refuse, a decis
 
 - GIVEN an agent's own decision at an undesigned pause WHEN it is applied THEN it is recorded with `decided_by: agent` and not refused
 
-### PRV-B24 A relayed confirmation needs both of its words
+### PRV-B24 A relayed confirmation or label needs the phrase of its verb
 
-WHEN an agent runs `evals confirm` with `--relayed` THE engine SHALL take a person turn of the same host session before the call as naming the decision (`relay: turn_named`, PRV-B4) only when its `names` hold both `evals` and `confirm`, which the plugin's hook writes for a prompt that holds both as whole words (PRV-B15).
+WHEN an agent runs `evals confirm` or `evals label` with `--relayed` THE engine SHALL take a person turn of the same host session as naming the decision (`relay: turn_named`, PRV-B4) only when its `names` hold the phrase of that verb, `evals confirm` or `evals label`, which the plugin's hook writes for a prompt that names it (PRV-B25).
 
-- GIVEN a person turn whose `names` hold `evals` and `confirm` WHEN the agent runs `evals confirm --relayed` THEN `relay` is `turn_named`
-- GIVEN only a person turn whose `names` hold `confirm` alone WHEN the same call runs THEN `relay` is `turn_only`
-- GIVEN a prompt "run evals confirm for the review gate" submitted by a person with no open pause WHEN the hook writes the turn THEN its `names` hold `evals` and `confirm`
+- GIVEN a person turn whose `names` hold `evals confirm` WHEN the agent runs `evals confirm --relayed` THEN `relay` is `turn_named`
+- GIVEN only a person turn whose `names` hold `evals confirm` WHEN the agent runs `evals label --relayed` THEN `relay` is `turn_only`
+- GIVEN only a person turn whose `names` hold `evals` and `confirm` as two names WHEN the agent runs `evals confirm --relayed` THEN `relay` is `turn_only`
+
+### PRV-B25 A prompt names a decision as a phrase in order
+
+WHEN a person's prompt holds a decision phrase (the decision word of an open pause on the attention list, `evals confirm` or `evals label`) as its words in that order, with only white space between them, in any letter case and with no letter, digit, underscore or hyphen against either end, THE hook SHALL record the phrase among the turn's `names` as one name, its words joined by one space.
+
+- GIVEN the prompt "Please run Evals Confirm for the review gate" submitted with no open pause WHEN the hook writes the turn THEN its `names` hold `evals confirm` and no other name
+- GIVEN the prompts "confirm the evals", "evals and then confirm" and "evals-confirm" WHEN the hook writes each turn THEN no `names` holds `evals confirm`
+- GIVEN the prompt "retry it" and no open pause that lists `retry` WHEN the hook writes the turn THEN its `names` hold no `retry`
+
+### PRV-B26 A negation before the phrase removes the name
+
+WHEN a negation word (`no`, `not`, `never`, `neither`, `nor`, `without`, `cannot` or a word ending in `n't` or `n’t`, in any letter case) stands before a decision phrase in the same sentence of a prompt (a sentence ends at `.`, `!` or `?` followed by white space or by the end of the prompt, and at a line break), THE hook SHALL leave the phrase out of the turn's `names`, whatever the rest of the sentence means.
+
+- GIVEN the prompt "Please do not run evals confirm yet" WHEN the hook writes the turn THEN its `names` hold no `evals confirm`
+- GIVEN the prompt "Don't wait. Run evals confirm." WHEN the hook writes the turn THEN its `names` hold `evals confirm`
+- GIVEN the prompts "Do not hesitate to run evals confirm" and "Hold off on evals confirm" WHEN the hook writes each turn THEN the first holds no `evals confirm`, so the person must name it in a sentence with no negation word, and the second holds it although it asks to wait
+
+### PRV-B27 A relay counts the person turns after what was shown
+
+WHEN an agent's `--relayed` call decides something THE engine SHALL count a person turn of the same host session only when it is later than the moment the decision was shown: for a widening, its `pause` record (or when the approval node or ask failure became due); for `evals confirm`, the moment LPC-B17 gives; for `author grade`, the record of the trial; and for `evals label`, `promote-check --stamp` and `stop`, which no command shows at a recorded time, 10 minutes before the call.
+
+- GIVEN a step paused at 10:00 with cause `tool_access` and a person turn that names `retry` at 09:50 WHEN the agent resumes with `--decision retry --grant triage=mcp:tracker/get_issue --relayed` at 10:06 THEN it exits 2 `widening_by_agent`
+- GIVEN a person turn that names `evals label` 30 minutes before the call and no later person turn WHEN the agent runs `evals label --relayed` THEN `relay` is `claimed` and a proposed label is recorded, so the person must name the phrase again in a message of the last 10 minutes
+- GIVEN a trial recorded at 10:00 and a person turn that names `author grade` at 09:55 WHEN the agent runs `author grade --relayed` at 10:03 THEN `relay` is `claimed`
+
+### PRV-B28 An unreadable journal gives no relay
+
+WHEN the host session's journal cannot be read on an agent's `--relayed` call THE engine SHALL record `relay: claimed` with evidence `journal_unreadable` and go on with the call.
+
+- GIVEN an unreadable journal WHEN a relayed decision is checked THEN `relay` is `claimed`, the evidence lists `journal_unreadable` and the decision is applied
 
 ## Acceptance criteria
 
@@ -178,7 +209,9 @@ WHEN an agent runs `evals confirm` with `--relayed` THE engine SHALL take a pers
 - PRV-AC4 (PRV-B5, PRV-B18): A call with a host marker can never produce `kind: person`, whatever it declares (property test over all combinations of S2 to S6)
 - PRV-AC5 (PRV-B9, PRV-B21, PRV-B22): A widening on a resume is applied only when `decided_by` is `person` and, for an agent caller, `relay` is `turn_named`
 - PRV-AC6 (PRV-B20): P-SUP-1 (`CLAUDE_CODE_SESSION_ID` is in the Bash tool environment on the CLI, IDE, desktop and cloud surfaces and equals the hook input's `session_id`), P-SUP-2 (`UserPromptSubmit` input carries the prompt text to the hook; without it relays are `turn_only` at best) and P-SUP-4 (Bash children of an Agent SDK session carry the Claude Code markers) each have a recorded result with date, machine and Claude Code version before the Claude Code and Agent SDK host profiles leave `projected`; P-SUP-5 (Antigravity marks its tool children or exposes hooks with a session id) before the Antigravity profile does
-- PRV-AC8 (PRV-B15, PRV-B24): The hook, given a prompt that holds `evals` and `confirm` as whole words, writes a person turn with both among its `names`, and a relayed `evals confirm` over a fixture host-session journal records `relay` `turn_named` for a turn whose `names` hold both, `turn_only` for a turn whose `names` hold `confirm` alone and `claimed` for no turn
+- PRV-AC8 (PRV-B15, PRV-B24, PRV-B25): The hook, given a prompt that holds `evals confirm` as whole words in that order, writes a person turn whose `names` hold `evals confirm` as one name and none of the prompt's text, and writes no such name for the same words in another order, apart or against a hyphen; a relayed `evals confirm` or `evals label` over a fixture host-session journal records `relay` `turn_named` for a turn whose `names` hold the phrase of its verb, `turn_only` for a turn whose `names` hold the other verb's phrase or the two words as separate names, and `claimed` for no turn
+- PRV-AC9 (PRV-B26): The hook, given a prompt that holds `evals confirm` after `no`, `not`, `never`, `neither`, `nor`, `without`, `cannot` or a word ending in `n't` in the same sentence, one word to a prompt, writes no such name, and writes it when the negation word stands in an earlier sentence, after the phrase or nowhere in the prompt
+- PRV-AC10 (PRV-B27, PRV-B28): A relayed widening over a fixture host-session journal and a paused thread is refused `widening_by_agent` for a person turn before the pause's time and applied with `relay` `turn_named` for one after it, a relayed `evals label`, `promote-check --stamp` and `stop` each give `claimed` for a person turn that names them 30 minutes before the call and `turn_named` for one 2 minutes before it, a relayed `author grade` gives `claimed` for a turn before the trial's record and `turn_named` for one after it, and an unreadable journal gives `claimed` with evidence `journal_unreadable` while the decision is applied
 
 ## Open questions
 

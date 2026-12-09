@@ -310,7 +310,7 @@ def grade(spec: WorkflowSpec, root: Path, target: Path, trial: dict[str, Any], u
     """One grade of the person on one criterion of the trial's output."""
     from tempergraph.improve import calibration as cal
     from tempergraph.observe.labels import LabelRefused, label
-    from tempergraph.provenance import decide
+    from tempergraph.provenance import decide, window_start
 
     if status not in cal.STATUSES:
         raise TrialRefused("grade-status", f"--status must be one of {', '.join(cal.STATUSES)}")
@@ -319,7 +319,8 @@ def grade(spec: WorkflowSpec, root: Path, target: Path, trial: dict[str, Any], u
     if row is None:
         raise TrialRefused("grade-criterion", f"{unit}/{criterion} is not a criterion of the outcome "
                            f"({', '.join(sorted(r['unit'] + '/' + str(r['criterion']) for r in got))})")
-    decided = decide(caller, relayed=relayed, words=("author", "grade"), home=home_path())
+    since = str(trial["at"]) if trial.get("at") else window_start()  # PRV-B27: the trial's output is what is graded
+    decided = decide(caller, relayed=relayed, words=("author", "grade"), since=since, home=home_path())
     by_person = decided.get("decided_by") == "person"
     sroot = _state_root(target)
     out: dict[str, Any] = {"unit": unit, "criterion": criterion, "status": status, "verifier": row["status"],
@@ -327,21 +328,22 @@ def grade(spec: WorkflowSpec, root: Path, target: Path, trial: dict[str, Any], u
     if row["class"] == "judge" and row["status"] != "not_judged":
         try:
             lab = label(sroot, str(trial["thread"]), unit, "agree" if _norm(row["status"]) == status else "disagree",
-                        dict(caller), criterion=criterion, relayed=relayed)
+                        dict(caller), criterion=criterion, relayed=relayed, decided=decided)
         except LabelRefused:
             lab = None
         if lab is not None:
             lab["origin"] = "authoring_trial"
             append_jsonl(sroot / "ledger.jsonl", lab)
             out["label"] = {k: lab[k] for k in ("label_id", "value", "source", "origin")}
-        out["case"] = _candidate(spec, root, target, trial, unit, criterion, status, reason, reviewer, by_person)
+        out["case"] = _candidate(spec, root, target, trial, unit, criterion, status, reason, reviewer, by_person,
+                          decided)
     trial.setdefault("grades", {})[f"{unit}/{criterion}"] = {"status": status, "by_person": by_person,
                                                                "at": now_iso()}
     return out
 
 
 def _candidate(spec: WorkflowSpec, root: Path, target: Path, trial: Mapping[str, Any], gate: str, criterion: str,
-               status: str, reason: str, reviewer: str, by_person: bool) -> str | None:
+               status: str, reason: str, reviewer: str, by_person: bool, decided: Mapping[str, Any]) -> str | None:
     """The trial's output as a calibration case candidate for the gate's judge: the request and the trial
     workspace's files, and the person's grade as its label (JCL-B9, JCL-B10, `provenance: harvested`)."""
     from tempergraph.improve import calibration as cal
@@ -366,6 +368,7 @@ def _candidate(spec: WorkflowSpec, root: Path, target: Path, trial: Mapping[str,
     ids = {x.id: x for x in g.criteria if x.id}
     lab = {"criterion_id": criterion, "expected": status, "reason": " ".join(reason.split())[:300],
            "reviewer": reviewer, "by_person": by_person, "at": now_iso(), "origin": "authoring_trial",
+           "caller": cal.decided_block(decided),  # FBK-B16
            **({"criterion_digest": cal.criterion_digest(ids[criterion])} if criterion in ids else {})}
     c.labels = [x for x in c.labels if x.get("criterion_id") != criterion] + [lab]
     c.state = "candidate"  # a person confirms it with `evals label` before it is scored (JCL-B9, JCL-B10)

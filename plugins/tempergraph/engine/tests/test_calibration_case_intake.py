@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import gzip
 import json
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -763,6 +764,108 @@ def test_a_line_of_the_thread_is_refused_in_any_presentation(repo: Path, tmp_pat
         assert add(spec, repo, did, fx, f"case-{form.replace(' ', '-')}")["files"] > 0, form
     message = refusal(spec, repo, tmp_path, did, rewrite(tmp_path, "five-alone", request=FIVE + "\n"), "five-alone")
     assert "request.md:1" in message  # the five words alone are a line of 30 characters: compared whole
+
+
+def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC20, AC 4
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    one = ["CANARY-REQUEST please prep", "are the release notes for version one point two"]
+    two = ["CANARY-REQUEST please prep", "are the rel", "ease notes for version one point two"]
+    three = ["CANARY-REQUEST please prep", "are the rel", "ease notes for ver", "sion one point two"]
+    for name, pieces in (("one", one), ("two", two)):
+        fx = rewrite(tmp_path, f"broken-{name}", request=NEUTRAL_LINES + "\n".join(pieces) + "\n")
+        message = refusal(spec, repo, tmp_path, did, fx, f"broken-{name}")
+        assert "request.md:3" in message, (name, message)
+        says_what_it_is(message)
+    # a break inside a word between two strings of a JSON file
+    for name, pieces in (("one", one), ("two", two)):
+        text = json.dumps({"a": 1, "lines": pieces}, indent=2) + "\n"
+        fx = rewrite(tmp_path, f"json-broken-{name}")
+        (fx / "workspace" / "lines.json").write_text(text)
+        message = refusal(spec, repo, tmp_path, did, fx, f"json-broken-{name}")
+        assert f"workspace/lines.json:{line_of(text, 'CANARY')}" in message, (name, message)
+        says_what_it_is(message)
+    # three breaks inside words are not tried; a neutral rewrite is admitted
+    fx = rewrite(tmp_path, "broken-three", request=NEUTRAL_LINES + "\n".join(three) + "\n")
+    assert add(spec, repo, did, fx, "case-three")["files"] > 0
+    assert add(spec, repo, did, rewrite(tmp_path, "neutral"), "case-neutral")["files"] > 0
+
+
+def test_a_thin_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC20, AC 4
+    spec = run_with_canaries(repo, tmp_path, request_lines=(FIVE,))  # five words, 30 characters: not in the trie
+    did = first_draft(spec, repo)
+    one = ["Please summarise the op", "en bugs"]
+    two = ["Please summ", "arise the op", "en bugs"]
+    for name, pieces in (("one", one), ("two", two)):
+        fx = rewrite(tmp_path, f"thin-{name}", request=NEUTRAL_LINES + "\n".join(pieces) + "\n")
+        message = refusal(spec, repo, tmp_path, did, fx, f"thin-{name}")
+        assert "request.md:3" in message, (name, message)
+        says_what_it_is(message)
+        assert "summarise" not in message.lower()
+    for name, pieces in (("one", one), ("two", two)):
+        text = json.dumps({"a": 1, "lines": pieces}, indent=2) + "\n"
+        fx = rewrite(tmp_path, f"thin-json-{name}")
+        (fx / "workspace" / "lines.json").write_text(text)
+        message = refusal(spec, repo, tmp_path, did, fx, f"thin-json-{name}")
+        assert f"workspace/lines.json:{line_of(text, 'Please')}" in message, (name, message)
+        says_what_it_is(message)
+    # a break between words stays a space, and three breaks inside words are not tried
+    between = ["Please summarise the", "open bugs"]
+    three = ["Please summ", "arise the op", "en bu", "gs"]
+    for name, pieces in (("between", between), ("three", three)):
+        fx = rewrite(tmp_path, f"thin-{name}", request=NEUTRAL_LINES + "\n".join(pieces) + "\n")
+        assert add(spec, repo, did, fx, f"case-thin-{name}")["files"] > 0, name
+
+
+def test_a_long_thread_line_and_a_long_file_are_compared_in_bounded_time(repo: Path, tmp_path: Path) -> None:  # CCI-AC20
+    import time
+
+    words = [f"w{i}x" for i in range(4000)]
+    spec = run_with_canaries(repo, tmp_path, request_lines=(" ".join(words),))
+    did = first_draft(spec, repo)
+    filler = "\n".join(["alpha beta gamma"] * 3000) + "\n"
+    started = time.monotonic()
+    # a file of three thousand short lines that holds nothing of the thread is added
+    assert add(spec, repo, did, rewrite(tmp_path, "long-neutral", request=filler), "case-long")["files"] > 0
+    # the long line broken inside one of its words over two lines, at the end of the same file, is refused
+    pieces = [" ".join(words[:2000]) + " w20", "00x " + " ".join(words[2001:])]
+    fx = rewrite(tmp_path, "long-broken", request=filler + "\n".join(pieces) + "\n")
+    message = refusal(spec, repo, tmp_path, did, fx, "long-broken")
+    assert "request.md:3001" in message, message
+    says_what_it_is(message)
+    assert time.monotonic() - started < 30
+
+
+def test_a_line_that_is_only_a_secret_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC21, AC 5
+    spec = run_with_canaries(repo, tmp_path)
+    did = first_draft(spec, repo)
+    secrets = ["a.b@example.org", "release-2026-12-09", "AKIAABCDEFGH", "ghp_abcdefgh", "sk-abcdefgh", "xoxb-12345678",
+               "github_pat_abcdefgh", "AIzaabcdefgh", "- a.b@example.org", "1) release-2026-12-09", "* AKIAABCDEFGH.",
+               "  (ghp_abcdefgh);  ", "Abcdefghij1234567890" * 4]
+    for i, secret in enumerate(secrets):
+        fx = rewrite(tmp_path, f"secret-{i}", request=NEUTRAL_LINES + secret + "\n")
+        message = refusal(spec, repo, tmp_path, did, fx, f"secret-{i}")
+        assert "request.md:3" in message, (secret, message)
+        assert "only a secret" in message
+        says_what_it_is(message)
+        # CCI-AC16: refused only when it is all that a line holds, and no longer listed among the lines not compared
+        assert "only when it is all that a line holds" in message
+        assert "email address" not in message and "a token among them" not in message
+        core = re.sub(r"^[\s\-*+()1).;]+|[\s\-*+()1).;]+$", "", secret)
+        assert core not in message and core.split("@")[0] not in message
+    # a string of a JSON file, whatever the line length
+    text = json.dumps({"a": 1, "k": ["Plain words here.", "AKIAABCDEFGH", "a.b@example.org"]}, indent=2) + "\n"
+    fx = rewrite(tmp_path, "secret-json")
+    (fx / "workspace" / "lines.json").write_text(text)
+    message = refusal(spec, repo, tmp_path, did, fx, "secret-json")
+    assert f"workspace/lines.json:{line_of(text, 'AKIA')}" in message
+    says_what_it_is(message)
+    # plain words, a short identifier, a token of letters only, a token a character short, an address inside a line
+    admitted = ["Plain words only on this line.", "short-id7", "qwertyuiopasdfghjklz", "abcdefg12345678",
+                "AKIAABCDEFG", "a@b", "write to a.b@example.org today", "word ghp_abcdefghijkl", "sk-abcdefg"]
+    for i, line in enumerate(admitted):
+        fx = rewrite(tmp_path, f"plain-{i}", request=NEUTRAL_LINES + line + "\n")
+        assert add(spec, repo, did, fx, f"plain-{i}")["files"] > 0, line
 
 
 def test_a_file_that_is_not_utf8_text_is_refused_with_its_name(repo: Path, tmp_path: Path) -> None:  # AC 4, CCI-AC13

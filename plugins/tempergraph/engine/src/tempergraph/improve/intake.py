@@ -15,6 +15,7 @@ import hashlib
 import json
 import re
 import shutil
+import string
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -206,13 +207,43 @@ def export_workspace(homes: list[Path], commit: str, dest: Path) -> int:
 
 MIN_PLAIN = 20  # CCI-B9: a line whose plain form is shorter than this is never compared
 MIN_WORDS = 6  # CCI-B16, CCI-B18: a line is looked for inside longer text, and in a name, from this many words
+MAX_FUSIONS = 2  # CCI-B24: breaks read as nothing in one line of the thread; three are not tried
 REFUSED_NAME = "[refused name]"  # CCI-B8: the place of a refused name in a printed path
 _BREAK = re.compile(r"\r\n|[\n\r\v\f\x1c\x1d\x1e\x85  ]")  # the breaks of `str.splitlines`
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.S)
 _NOT_COMPARED = ("The comparison is a net for copied text and no proof that a rewrite is neutral: lines under"
-                 f" {MIN_PLAIN} characters of plain form (an email address or a token among them) and records outside"
-                 " the checkpoint history, `evidence/` and `answers/` of the thread are not compared, and the person"
-                 " who reviews the case remains the control.")
+                 f" {MIN_PLAIN} characters of plain form and records outside the checkpoint history, `evidence/` and"
+                 " `answers/` of the thread are not compared; an e-mail address or a token is refused only when it is"
+                 " all that a line holds; and the person who reviews the case remains the control.")
+
+
+_MARKER = re.compile(r"^\s*(?:[-*+•‣◦▪●]|\d+[.)])\s+")
+_TOKEN = re.compile(r"[A-Za-z0-9_-]+")
+_PREFIXES = ("sk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_", "xoxa-", "xoxb-", "xoxp-", "xoxr-", "xoxs-",
+             "AKIA", "AIza")  # CCI-B27, after the single-token shapes of `security/scrub.py`
+_ASCII_PUNCT = string.punctuation
+
+
+def _is_secret(text: str) -> bool:
+    core = _MARKER.sub("", text, count=1).strip().strip(_ASCII_PUNCT + " \t").strip()
+    if not core or any(c.isspace() for c in core):
+        return False
+    if core.count("@") == 1 and not core.startswith("@"):
+        domain = core.split("@")[1]
+        if "." in domain[1:-1]:
+            return True
+    if not _TOKEN.fullmatch(core):
+        return False
+    if len(core) >= 16 and any(c.isalpha() for c in core) and any(c.isdigit() for c in core):
+        return True
+    return any(core.startswith(p) and len(core) >= len(p) + 8 for p in _PREFIXES)
+
+
+def _secret_line(rows: list[tuple[str, int]]) -> int | None:
+    """CCI-B25 to CCI-B27: the first file line whose text is only an e-mail address, a long mixed token or a token of a
+    known credential prefix, once its list marker, white space and punctuation at the ends are taken off."""
+    lines = [n for text, n in rows if _is_secret(text)]
+    return min(lines) if lines else None
 
 
 def plain(text: str) -> str:
@@ -223,11 +254,13 @@ def plain(text: str) -> str:
 
 class _Compared:
     """The plain forms of the thread's lines: those of `MIN_PLAIN` characters, and for a line of `MIN_WORDS` words or
-    more its words, indexed by their first `MIN_WORDS`, so that a file is scanned once and not once for each line."""
+    more its words, indexed by their first `MIN_WORDS` and in a trie (a node maps a word to the node below it, and `""`
+    marks the end of a line), so that a file is scanned once and not once for each line."""
 
     def __init__(self) -> None:
         self.whole: set[str] = set()
         self.index: dict[tuple[str, ...], set[tuple[str, ...]]] = {}
+        self.trie: dict[str, Any] = {}
 
     def add(self, text: str) -> None:
         for raw in text.splitlines():
@@ -238,6 +271,10 @@ class _Compared:
             words = tuple(form.split())
             if len(words) >= MIN_WORDS:
                 self.index.setdefault(words[:MIN_WORDS], set()).add(words)
+                node = self.trie
+                for word in words:
+                    node = node.setdefault(word, {})
+                node[""] = {}
 
     def first_line(self, rows: list[tuple[str, int]]) -> int | None:
         """The least line number of `rows` (a text and the file line it stands on) where a line of the thread
@@ -266,6 +303,68 @@ class _Compared:
                 if tuple(words[i:i + len(line)]) == line:
                     return i
         return None
+
+    def fused_line(self, rows: list[tuple[str, int]]) -> int | None:
+        """CCI-B24: the least file line, among the rows, of a line of the thread that stands once one or two breaks
+        between two rows are read as nothing (the last word of a row joined to the first word of the next). Three
+        fusions are not tried. The line is that of the first piece. Each word of the file starts one walk down the
+        trie of the thread's lines, so the work is the words of the file times the words that match, whatever the
+        length of a line or of the file."""
+        words: list[str] = []
+        where: list[int] = []
+        starts: set[int] = set()  # the position of the first word of each row that follows a row with words
+        held: list[tuple[str, int]] = []  # the plain form and file line of each row that holds words
+        for raw, n in rows:
+            form = plain(raw)
+            found = form.split()
+            if not found:
+                continue
+            held.append((form, n))
+            if words:
+                starts.add(len(words))
+            words.extend(found)
+            where.extend([n] * len(found))
+        best: int | None = None
+        # a thin line (20 plain characters or more, fewer than `MIN_WORDS` words) is not in the trie: two or three
+        # consecutive rows joined with no space are a whole line of the thread
+        for i in range(len(held) - 1):
+            for size in range(2, MAX_FUSIONS + 2):
+                if i + size <= len(held) and "".join(f for f, _ in held[i:i + size]) in self.whole:
+                    if best is None or held[i][1] < best:
+                        best = held[i][1]
+                    break
+        if not self.trie:
+            return best
+        for i in range(len(words)):
+            if (best is None or where[i] < best) and self._walk(self.trie, words, starts, i, 0):
+                best = where[i]
+        return best
+
+    def _walk(self, node: dict[str, Any], words: list[str], starts: set[int], j: int, used: int) -> bool:
+        """Whether the words from `j` spell a line of the thread below `node` with `used` fusions already made and at
+        most two in all, and at least one: a fusion joins the word at a position of `starts` to the word before it.
+        The depth of the recursion is the number of fusions; a plain word is a step of the loop."""
+        end = len(words)
+        while True:
+            if used and "" in node:
+                return True
+            if j >= end:
+                return False
+            if used < MAX_FUSIONS:
+                joined, k = words[j], j
+                for made in range(used + 1, MAX_FUSIONS + 1):
+                    k += 1
+                    if k not in starts:
+                        break
+                    joined += words[k]
+                    below = node.get(joined)
+                    if below is not None and self._walk(below, words, starts, k + 1, made):
+                        return True
+            plain_below = node.get(words[j])
+            if plain_below is None:
+                return False
+            node = plain_below
+            j += 1
 
     def in_name(self, name: str) -> bool:
         return self.in_words(plain(name).split()) is not None
@@ -414,6 +513,7 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
         raise CalibrationError(f"{shown(links[0].relative_to(fixture))}: a link in the offered fixture is refused")
     held: list[str] = []
     not_text: list[str] = []
+    secret_files: list[str] = []
     in_folders: list[str] = []
     for p in sorted(files + folders):
         if refused_name(p.name) and shown(p.parent.relative_to(fixture)) not in in_folders:
@@ -432,15 +532,24 @@ def check_rewrite(root: Path, spec: WorkflowSpec, doc: dict[str, Any], fixture: 
             not_text.append(shown(rel))
             continue
         rows = [(raw, n) for n, raw in enumerate(text.splitlines(), 1)]
-        hits = [local.first_line(rows)]
+        hits = [local.first_line(rows), local.fused_line(rows)]
+        secrets = [_secret_line(rows)]
         if p.suffix.lower() in (".json", ".jsonl"):
-            hits.append(local.first_line(_json_rows(text, p.suffix.lower())))
+            json_rows = _json_rows(text, p.suffix.lower())
+            hits.append(local.first_line(json_rows))
+            hits.append(local.fused_line(json_rows))
+            secrets.append(_secret_line(json_rows))
         found = [n for n in hits if n is not None]
         if found:
             held.append(f"{shown(rel)}:{min(found)}")
-    if held or not_text or in_folders:
+        alone = [n for n in secrets if n is not None]
+        if alone:
+            secret_files.append(f"{shown(rel)}:{min(alone)}")
+    if held or not_text or in_folders or secret_files:
         groups = [f"{what} ({', '.join(places)})" for what, places in (
-            ("files that hold a line of the thread's text", held), ("files that are not UTF-8 text", not_text),
+            ("files that hold a line of the thread's text", held),
+            ("files that hold a line that is only a secret", secret_files),
+            ("files that are not UTF-8 text", not_text),
             ("folders that hold a name of the thread's text", in_folders)) if places]
         raise CalibrationError("the fixture is refused; rewrite it in your own words: " + "; ".join(groups) + ". "
                                + _NOT_COMPARED)
