@@ -106,7 +106,7 @@ def test_rmk_ac3_no_remark_unparsed_or_discarded_leaves_no_remarks_key(repo: Pat
     assert judgements(repo, "T-3")[0]["guard"] == "discarded" and "remarks" not in judgements(repo, "T-3")[0]
 
 
-# RMK-AC4
+# RMK-AC4; AC 3
 def test_rmk_ac4_remarks_reach_the_next_attempt_or_unit_and_no_other(repo: Path) -> None:
     ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW, REVIEW],
                  judges=[judge(reply("UNMET", remarks=["remark-A"])), judge(reply(remarks=["remark-B"])),

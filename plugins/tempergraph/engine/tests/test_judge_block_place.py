@@ -105,7 +105,7 @@ def no_place_pause(out: Any, ex: ScriptedExecutor, repo: Path) -> None:
     assert esc and any("no_place" in json.dumps(r) for r in esc)
 
 
-def test_jbp_ac5_an_owner_unknown_blocker_pauses_with_no_place(repo: Path) -> None:
+def test_jbp_ac5_an_owner_unknown_blocker_pauses_with_no_place(repo: Path) -> None:  # AC 4
     out, ex = drive(repo, [block([row(1, "UNMET", owner_unknown=True), row(2, "MET")], confidence=0.8)])
     no_place_pause(out, ex, repo)
     assert "judge_reread" not in request_kinds(ex)

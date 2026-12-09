@@ -201,7 +201,7 @@ def test_ndc_ac2_a_person_answers_a_not_decided_pause_and_the_run_goes_on(repo: 
     assert done.exit_code is ExitCode.FINISHED, done.message
 
 
-def test_ndc_ac3_the_judge_is_given_the_finding_its_reason_and_the_sentence(repo: Path) -> None:  # NDC-AC3 (NDC-B4)
+def test_ndc_ac3_the_judge_is_given_the_finding_its_reason_and_the_sentence(repo: Path) -> None:  # NDC-AC3 (NDC-B4); AC 2
     mech = dataclasses.replace(crit("c-m"), mechanical=True)
     spec = judged_fixture(crit("c-a"), mech)
     f = {"status": "maybe", "criterion": "c-m", "message": "the log was unreadable", "place": "build.log"}
@@ -242,7 +242,7 @@ def assert_asks_a_person(repo: Path, out: Any, ex: Any, problems: list[str], cri
     assert_no_retry_no_back(repo, ex)
 
 
-def test_ndc_ac4_a_gate_with_no_judge_asks_a_person(repo: Path) -> None:  # NDC-AC4 (NDC-B2, NDC-B5)
+def test_ndc_ac4_a_gate_with_no_judge_asks_a_person(repo: Path) -> None:  # NDC-AC4 (NDC-B2, NDC-B5); AC 1
     plan({"result": "MAYBE", "findings": [maybe_finding("c-a", "could not decide")]})
     ex = standin("claude", steps=[A_DONE], judges=[judge()])
     out = go(repo, ex, fixture())  # the unit `s` has a check and no judge
