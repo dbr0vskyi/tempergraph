@@ -325,6 +325,12 @@ def test_ac_5_the_specs_this_run_changed_are_within_the_budget() -> None:  # AC 
         assert len(raw.splitlines()) <= 400 and len(raw) <= 30_720, name
 
 
+def test_ac_5_the_tests_folder_holds_no_scratch_file() -> None:  # AC 5
+    scratch = [p.name for p in TESTS.iterdir()
+               if p.is_file() and (p.name.startswith("_probe") or p.name.endswith("_tmp.py"))]
+    assert scratch == []
+
+
 def test_ac_5_every_calibration_fixture_finding_loads_as_a_check_finding() -> None:  # AC 5
     files = sorted((ROOT / "evals" / "calibration" / "independent_review").glob("*/fixture/check.json"))
     assert files
