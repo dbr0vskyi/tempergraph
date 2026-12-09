@@ -65,7 +65,7 @@ def alive(pid: int) -> bool:
 
 def test_rct_ac15_now_ends_a_real_claude_session_and_resume_reuses_the_attempt(
         repo: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # RCT-AC15
+    # RCT-AC15 (AC 3 of the task b253)
     pid_file = tmp_path / "cli.pid"
     scenario = S.fake_claude(tmp_path, monkeypatch, {"lines": [S.init()], "hang": 60, "grandchild": str(pid_file)})
     seen: dict[str, float] = {}
