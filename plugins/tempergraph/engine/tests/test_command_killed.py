@@ -348,7 +348,7 @@ def test_kil_ac4_a_worker_ended_at_its_limit_stays_environmental(repo: Path,
 
 
 def test_kil_ac5_the_pause_names_each_killed_command_in_check_order(repo: Path) -> None:
-    # KIL-AC5, KIL-B6, KIL-B7
+    # KIL-AC5, KIL-B6, KIL-B7, CLRD-AC10, AC 4
     two = killing(fail(finding("c-b", "p")), {"cmd": "cd sub && sleep 30"},
                   {"cmd": "sleep 2", "first": True, "at_base": True})
     out, _ = paused_on_kill(repo, two, check_timeout_s=60)  # room, so the deadline never trims a 1 s limit under load
@@ -360,9 +360,17 @@ def test_kil_ac5_the_pause_names_each_killed_command_in_check_order(repo: Path) 
     assert all(e["limit_s"] == 1 and e["elapsed_s"] >= 1 for e in entries), entries
     assert entries[0]["last_finished_s"] is None
     assert entries[1]["last_finished_s"] is not None and entries[1]["last_finished_s"] >= 1.5
-    assert "30" not in json.dumps(entries)  # no argument text
+    assert "sleep 30" not in json.dumps(entries)  # no argument text (a bare "30" can match digits of a float)
     assert set(entries[0]) == {"prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s", "output_path",
-                               "waited_s", "overlapped", "reported_failure"}
+                               "waited_s", "overlapped", "reported_failure", "gate_limit_s", "limit_read_from"}
+    # KIL-B6, CLRD-B11: the gate's limit as a number and where the seconds came from as a word, no argument text
+    assert all(e["gate_limit_s"] == 60 and e["limit_read_from"] == "configured" for e in entries), entries
+    assert all(isinstance(e["gate_limit_s"], (int, float)) and isinstance(e["limit_read_from"], str) for e in entries)
+    # LTG-B5: the entries of `unfinished_commands` keep the keys they had
+    from tempergraph.run.checks import unfinished_commands
+    runs = [{"prefix": "sleep", "timed_out": True, "gate_limit_s": 60.0, "limit_read_from_s": 70.0}]
+    (unfinished,) = unfinished_commands(runs, None)
+    assert "gate_limit_s" not in unfinished and "limit_read_from" not in unfinished
     (rec,) = [r for r in records(repo) if r["kind"] == "pause"]
     assert rec["command_killed"] == entries
 

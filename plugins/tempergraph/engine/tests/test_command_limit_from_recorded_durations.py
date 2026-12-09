@@ -407,6 +407,9 @@ from tempergraph.executors.standins import standin  # noqa: E402
 from tempergraph.store.layout import state_root_path  # noqa: E402
 
 from .test_command_killed import gate_flow  # noqa: E402
+from .test_command_turn_checks import Fake, _long_store, command_turn  # noqa: E402
+from .test_command_turn_checks import _ctx as _turn_ctx  # noqa: E402
+from .test_commands_left_to_the_gate import base_repo  # noqa: E402,F401
 from .test_gate_back import A_DONE  # noqa: E402
 from .test_run import go, judge, records  # noqa: E402
 
@@ -493,6 +496,58 @@ def test_clrd_ac6_a_command_killed_at_its_given_seconds_pauses_with_its_entry(re
     (entry,) = rec["longer_limits"]
     assert entry["prefix"] == "sleep" and entry["limit_read_from_s"] == pytest.approx(0.9 * limit)
     assert entry["limit_s"] == pytest.approx(1.125 * limit) and "30" not in json.dumps(entry)
+
+
+def test_clrd_ac10_the_entry_names_the_gate_limit_and_a_learned_limit(repo: Path) -> None:  # CLRD-AC10 (CLRD-B11, CLRD-B1, CLRD-B4), AC 5
+    # an explicit `check_timeout_s` and a command recorded at 0.9 of it: given 1.125 times it, `learned`
+    limit = _gate_limit(4)
+    _seed(state_root_path(repo) / "runs" / "demo", "T-old", 0.9 * limit, argv=["sleep", "30"])
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, gate_flow(repo, check=callable_ref(_hang_naps), check_timeout_s=limit))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    (entry,) = out.payload["command_killed"]
+    assert entry["gate_limit_s"] == limit and entry["limit_read_from"] == "learned"
+    # no argument text (a bare "30" would match digits of a float such as 4.5301)
+    assert entry["limit_s"] == pytest.approx(1.125 * limit) and "sleep 30" not in json.dumps(entry)
+
+
+def _hang_one_second(ctx: Any) -> CheckResult:
+    ctx.run("sleep 30", timeout_s=1)  # its own limit of 1 s, well inside the gate's
+    return CheckResult(result="PASS", evidence="hang")
+
+
+def test_clrd_ac10_a_command_recorded_at_seven_tenths_is_configured(repo: Path) -> None:  # CLRD-AC10 (CLRD-B11, CLRD-B1), AC 5
+    limit = _gate_limit(4)
+    _seed(state_root_path(repo) / "runs" / "demo", "T-old", 0.7 * limit, argv=["sleep", "30"])
+    ex = standin("claude", steps=[A_DONE] * 4, judges=[judge()] * 4)
+    out = go(repo, ex, gate_flow(repo, check=callable_ref(_hang_one_second), check_timeout_s=limit))
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
+    (entry,) = out.payload["command_killed"]
+    assert entry["gate_limit_s"] == limit and entry["limit_read_from"] == "configured"
+    assert entry["limit_s"] <= limit
+
+
+def test_clrd_ac10_a_learned_limit_after_the_wait_for_the_turn(base_repo: tuple[Path, str], tmp_path: Path) -> None:  # noqa: F811
+    # CLRD-AC10 (CLRD-B11, CLRD-B4), TRN-B5, CLIM-B7, AC 5: the wait is left out of the seconds the command ran
+    repo, base = base_repo
+    fake = Fake(release_at=0.5)
+    store = _long_store(tmp_path, argv=("sleep", "30"), seconds=3.2)
+    root = tmp_path / "state" / "runs" / "demo"
+    _seed(root, "T-old", 3.2, argv=["sleep", "30"])  # 1.6 of the gate's 2 s: given the ceiling, 4 s
+    ctx, _, held = _turn_ctx(repo, tmp_path, base, store=store, holder=True, fake=fake)
+    assert held is not None
+    fake.on_release = lambda: command_turn.release(tmp_path / "home", held[1])
+    ctx.runs_root, ctx.gate_limit_s = root, 2.0
+    ctx.deadline_at = time.monotonic() + 2
+    fake.ctx = ctx
+    r = ctx.run("sleep 30")
+    held[0].release()
+    ctx.cleanup()
+    assert r.timed_out and r.waited_s >= 0.5
+    (entry,), _ = checkmod.killed_commands([r.to_json()], None)
+    assert entry["limit_read_from"] == "learned" and entry["gate_limit_s"] == 2.0
+    assert entry["limit_s"] > entry["gate_limit_s"] and entry["limit_s"] <= 4.05  # at most the ceiling's 4 s
+    assert entry["elapsed_s"] == pytest.approx(entry["limit_s"], abs=0.5) and entry["waited_s"] >= 0.5
 
 
 def _hang_nap(ctx: Any) -> CheckResult:

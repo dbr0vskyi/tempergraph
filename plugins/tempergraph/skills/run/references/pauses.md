@@ -14,9 +14,11 @@ Read the JSON the run printed (`payload`). Show, in this order:
      (another run held the turn), `reported_failure` (its output already showed a failure) and `output_path`, and
      say how they tell the commands apart: too slow now (ran alone, last finished run close to the limit),
      overlapped (another run's command held the turn) or hung (alone, far past its last run or none, or it
-     reported a failure); say that nothing was judged; say which seconds the command was given: the gate's limit,
-     or, when the gate's `check` record holds a `longer_limits` entry for it, 1.25 times its longest recorded run
-     alone (`limit_read_from_s`), never above `run.check_timeout_ceiling` (default 2) times the gate's limit;
+     reported a failure); say that nothing was judged; say which seconds the command was given: read them from the
+     entry's `limit_s`, with its `gate_limit_s` and its `limit_read_from` (`learned`: 1.25 times its longest
+     recorded run alone, never above `run.check_timeout_ceiling` (default 2) times the gate's limit; `configured`:
+     the gate's limit); use the `longer_limits` of the gate's `check` record only for the number the limit was read
+     from (`limit_read_from_s`);
    - a machine-busy pause (reason `machine_busy`): a long command waited for another run's command on the machine
      for `command_turn_wait_s` seconds in which the turn passed to no other run and was not started; show each entry of `payload.turn_spent` and say that nothing
      was judged;

@@ -258,6 +258,27 @@
       "line": "The gate design rules now ship as versioned engine files, and `audit` reports five of them as information.",
       "group": "Authoring",
       "note": "The engine now holds the gate design rules as records with a stable id, the rule's sentence, how it is tested and one version of the set. The authoring skill reads them in a reference, the improvement loop's proposer is given them in its prompt, and each proposal record holds the version it was written against. A criterion may declare `consumer`, `check_reads` (`field` or `prose`) and `about_package`. `audit` reports at severity `info`: a check criterion with no consumer, one that reads prose, a judge with more than 5 criteria of its own, a judge listed a check criterion, and a criterion about the package. These findings never fail validation, a start, the stamp's audit check or the audit's exit code, and a workflow can ignore each with a reason like any rule of the catalog."
+    },
+    {
+      "id": "E0.12.0-13",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`aggregate` refuses a rows file with `schema_version` `1.0` and an `--out` it cannot write, and a killed-command pause names the limit's source.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a rows file whose `schema_version` is `1.0` is to be written as `1`; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "RSA-AC17",
+        "PRR-AC4",
+        "CLRD-AC10"
+      ],
+      "line": "`aggregate` refuses a `schema_version` of `1.0` and an `--out` it cannot write; a killed command's pause names its limit's source.",
+      "group": "Checks",
+      "note": "A rows file whose `schema_version` is `1.0` was read as version 1 and is refused now, like `true` and the text `1`; write it as the whole number `1`. `tempergraph aggregate --out <path>` with a path that cannot be written (a path below a file, an existing folder) exits 2 with one line `tempergraph: refused:` that names the file and the error's type name, writes no file and prints nothing on standard output. Each entry of a `command_killed` pause now holds `gate_limit_s`, the gate's limit, and `limit_read_from`, `learned` when the seconds were read from a recorded run and `configured` otherwise."
     }
   ],
   "release": {

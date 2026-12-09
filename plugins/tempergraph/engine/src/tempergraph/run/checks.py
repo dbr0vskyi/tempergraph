@@ -775,13 +775,22 @@ def killed_commands(runs: Sequence[Mapping[str, Any]], store: Path | None
     """KIL-B4, KIL-B6, KIL-B7: from a check result's `runs`, the entries of the commands killed at their limit, in
     order, with no argument text, and the killed runs themselves (argument list, Python path, output path) for the
     judge node. `last_finished_s` is the `duration_s` of the latest finished row of the store with the same argument
-    list and folder, in the workspace or at the base, None when no row has one."""
+    list and folder, in the workspace or at the base, None when no row has one. KIL-B6, CLRD-B11: each entry also holds
+    `gate_limit_s` (the row's) and `limit_read_from`, `learned` when the row's `limit_read_from_s` is a number, else
+    `configured`; `unfinished_commands` entries do not hold them."""
     killed = [r for r in runs if r.get("timed_out")]
     if not killed:
         return [], []
     keys = ("prefix", "cwd", "at_base", "limit_s", "elapsed_s", "last_finished_s", "output_path", "waited_s",
             "overlapped", "reported_failure")
-    return [{k: e[k] for k in keys} for e in _entries(killed, store_rows(store))], [dict(r) for r in killed]
+    out = []
+    for r, e in zip(killed, _entries(killed, store_rows(store)), strict=True):
+        gate = r.get("gate_limit_s")
+        entry = {k: e[k] for k in keys}
+        entry["gate_limit_s"] = float(gate) if gate is not None else None
+        entry["limit_read_from"] = "learned" if r.get("limit_read_from_s") is not None else "configured"
+        out.append(entry)
+    return out, [dict(r) for r in killed]
 
 
 def turn_spent_commands(runs: Sequence[Mapping[str, Any]], wait_s: float | None = None
