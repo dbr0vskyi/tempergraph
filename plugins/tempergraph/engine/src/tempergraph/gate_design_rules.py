@@ -53,6 +53,22 @@ def load() -> RuleSet:
                    retired=tuple(str(i) for i in doc.get("retired") or ()), rules=rules)
 
 
+def render(rule_set: RuleSet) -> str:
+    """GDR-B6: one text from the records alone, deterministic: the version, then each rule in record order."""
+    lines = [f"# Gate design rules, version {rule_set.version}", ""]
+    for r in rule_set.rules:
+        lines += [f"## {r.id}", "", f"- Rule: {r.sentence}", f"- Test: {r.test}"]
+        if r.audit_rule:
+            lines.append(f"- Audit rule: {r.audit_rule}")
+        lines.append("")
+    return "\n".join(lines)
+
+
+def render_shipped() -> str:
+    """The rendering of the shipped set, the text the skill's reference and the proposer's prompt hold."""
+    return render(load())
+
+
 def check_ids(rule_set: RuleSet) -> list[str]:
     """GDR-B3: an id held twice, or held and listed as retired."""
     failures: list[str] = []

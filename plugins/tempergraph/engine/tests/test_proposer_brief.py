@@ -79,6 +79,19 @@ def test_the_prompt_states_the_cluster_pbr_ac1(repo: Path, pkg: Path) -> None:  
     assert "runs: 3, distinct requests: 2" in prompt and "$1.50" in prompt
 
 
+def test_the_prompt_holds_the_gate_design_rules_in_force_pbr_ac6(repo: Path, pkg: Path) -> None:  # noqa: F811
+    # Proves PBR-AC6: a cluster of the producer side and one of the grader side
+    from tempergraph import gate_design_rules as gdr
+
+    shipped = gdr.load()
+    for side in ("workflow", "grader"):
+        prompt = run_proposer(repo, pkg, {**MEMBER, "side": side})["prompt"]
+        assert gdr.render_shipped() in prompt, side
+        assert f"{shipped.version}" in prompt
+        for r in shipped.rules:
+            assert r.id in prompt and r.sentence in prompt, (side, r.id)
+
+
 def test_no_record_and_a_refused_or_empty_newest_say_no_cause_is_recorded_pbr_ac3(repo: Path, pkg: Path) -> None:  # noqa: F811
     # Proves PBR-AC3
     root = state_root_path(repo)

@@ -152,6 +152,33 @@ def test_gdr_ac3_ordinary_words_equal_to_a_unit_name_without_a_code_span_pass(tm
     assert gdr.check_names(make_set(records), names) == []
 
 
+# GDR-AC4 (GDR-B6, GDR-B7): one rendering, and the skill's reference equal to it
+REFERENCE = PLUGINS / "tempergraph" / "skills" / "author" / "references" / "gate-design-rules.md"
+
+
+def test_gdr_ac4_a_set_at_version_three_renders_its_version_and_each_rule_in_record_order() -> None:
+    records = [rule("first-rule", "Say it once.", "Count the sayings.", audit_rule="some-audit-rule"),
+               rule("second-rule", "Say it well.", "Read the saying.")]
+    text = gdr.render(make_set(records, version=3))
+    assert "3" in text.splitlines()[0]
+    assert text.index("first-rule") < text.index("second-rule")
+    for held in ("Say it once.", "Count the sayings.", "some-audit-rule", "Say it well.", "Read the saying."):
+        assert held in text
+    assert text.count("some-audit-rule") == 1, "a rule with no audit rule names none"
+
+
+def test_gdr_ac4_two_renderings_of_one_set_are_equal() -> None:
+    one = make_set([rule("first-rule"), rule("second-rule")], version=3)
+    assert gdr.render(one) == gdr.render(one)
+    assert gdr.render_shipped() == gdr.render(gdr.load())
+
+
+def test_gdr_ac4_the_skill_s_reference_equals_the_rendering_of_the_shipped_set() -> None:
+    assert REFERENCE.is_file(), f"the reference {REFERENCE} is missing"
+    assert REFERENCE.read_text(encoding="utf-8") == gdr.render_shipped(), (
+        f"the reference {REFERENCE} differs from the rendering of the shipped set; write the rendering to it")
+
+
 def test_gdr_ac3_the_shipped_set_passes_against_the_packages_found_under_plugins() -> None:
     names, failures = package_names(PLUGINS)
     assert failures == [], failures
