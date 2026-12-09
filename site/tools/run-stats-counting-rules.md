@@ -10,7 +10,7 @@ tempergraph aggregate SOURCE [--out FILE] [--commit HEX]
 
 - `SOURCE` is a rows file (one JSON row to a line) or a checkout of the stats branch, whose `accumulated/runs.jsonl` is read. Without `--out` the aggregate goes to standard output; the pipeline passes `--out site/data/run-stats.json`. `--commit` is the stats-branch commit id the rows were taken from: the command runs no git, so the caller says it; it must be hexadecimal (RSA-B17, RSA-B18).
 - The command reads the rows and nothing else: no run store, no network, no clock. The file holds no time of the build; every time in it is the end time of a row (RSA-B1 to RSA-B3). The same rows, in any order, give the same bytes.
-- A row it cannot read is refused, never guessed: an unknown schema version, a missing or null needed fact, copies of one segment that differ, a value outside its type (a text of more than 80 characters, a text beginning with a slash, a character other than letters, digits, space and `<>_.:+=/-`, a count that is not a whole number, a number that is not a number, a time that is not ISO 8601). Each refused row is reported on the error stream by its line number and the field at fault, and never by any text of the row (no thread id, no machine, no value), the exit code is 2, and no file is written; a file already at the output path keeps its bytes (PRR-B5 to PRR-B11). An empty source, a source that does not exist and a checkout with no `accumulated/runs.jsonl` are refused the same way.
+- A row it cannot read is refused, never guessed: an unknown schema version (the version must be the whole number 1: `1.0`, `true` and the text `1` are refused, PRR-B6), a missing or null needed fact, copies of one segment that differ, a value outside its type (a text of more than 80 characters, a text beginning with a slash, a character other than letters, digits, space and `<>_.:+=/-`, a count that is not a whole number, a number that is not a number, a time that is not ISO 8601). Each refused row is reported on the error stream by its line number and the field at fault, and never by any text of the row (no thread id, no machine, no value), the exit code is 2, and no file is written; a file already at the output path keeps its bytes (PRR-B5 to PRR-B11). An empty source, a source that does not exist and a checkout with no `accumulated/runs.jsonl` are refused the same way. An `--out` path that cannot be written (a path below a file, an existing folder) is refused too: exit 2, one line naming the file and the error's type name, nothing on standard output and no file written (RSA-B21).
 - A time with no offset is read as UTC and compared as an instant.
 
 ## What a row gives
@@ -19,7 +19,7 @@ A row is one segment of a thread. Only the facts below are read; every other fie
 
 | Fact | Row field | Reads as |
 |---|---|---|
-| schema version (must be 1) | `schema_version` | |
+| schema version (must be the whole number 1) | `schema_version` | |
 | machine, thread id, segment number | `machine`, `thread_id`, `segment` | |
 | engine version, workflow version | `engine_version`, `workflow_version` | |
 | start time, end time | `started_at`, `ended_at` | |

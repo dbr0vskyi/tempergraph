@@ -185,6 +185,27 @@
       "line": "An engine version with notes and no date no longer fails the site build; it stays off the blog until it is released.",
       "group": "Site",
       "note": "The site build leaves an engine version that has change notes and no date out of the blog and reports no problem about it, and it takes a release post's title and intro from the `release` of the notes."
+    },
+    {
+      "id": "E0.12.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`aggregate` refuses a rows file with `schema_version` `1.0` and an `--out` it cannot write, and a killed-command pause names the limit's source.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a rows file whose `schema_version` is `1.0` is to be written as `1`; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "RSA-AC17",
+        "PRR-AC4",
+        "CLRD-AC10"
+      ],
+      "line": "`aggregate` now refuses a `schema_version` of `1.0` and an `--out` it cannot write, and each `command_killed` entry holds `gate_limit_s` and `limit_read_from`.",
+      "group": "Checks",
+      "note": "A rows file whose `schema_version` is `1.0` was read as version 1 and is refused now, like `true` and the text `1`; write it as the whole number `1`. `tempergraph aggregate --out <path>` with a path that cannot be written (a path below a file, an existing folder) exits 2 with one line `tempergraph: refused:` that names the file and the error's type name, writes no file and prints nothing on standard output. Each entry of a `command_killed` pause now holds `gate_limit_s`, the gate's limit, and `limit_read_from`, `learned` when the seconds were read from a recorded run and `configured` otherwise."
     }
   ],
   "release": {
