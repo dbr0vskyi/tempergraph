@@ -119,7 +119,9 @@ def _prompt_says(criterion: str) -> list[CheckFinding]:
 # attempt's session made: `{name, capability, target, ok}` each, in order, or None where there is no record. A finding
 # built from it names a rule file, a row, a path or a phase taken from the prompt and the plan, never a call's target.
 # `ctx.visit_session` is the calls of every session of the step's visit (VSR-B1): `ts-exp-opened` reads it, one finding
-# for all unopened rows, a row with a kept mark excepted (SRC-B5, SRC-B11, SRC-B12).
+# for all unopened rows, a row with a kept mark excepted (SRC-B5, SRC-B11, SRC-B12), and the `ruleread` checks read it
+# for the opening of a rule file (SRC-B1). Every other check, and the CLI's attachment of a rule by its `paths`
+# (SRC-B13), read the attempt's own session.
 RULE_FOLDER = ".claude/rules/temperspec"
 RULE_NAME = re.compile(r"[\w-]+\.rule\.md")
 NO_RECORD = "there is no session record to read (a stand-in executor, the check preview or hidden tool inputs)"
@@ -209,12 +211,13 @@ def _ruleread(ctx: Any, unit: str, criterion: str) -> list[CheckFinding]:
     if not held:
         return [_find("n_a", criterion, message=f"the rule files are not in the repository (`{RULE_FOLDER}/`)")]
     calls = _record(ctx)
-    if calls is None:
+    visit = _visit_record(ctx)
+    if calls is None or visit is None:
         return [_find("n_a", criterion, message=NO_RECORD)]
     found: list[CheckFinding] = []
     attached: list[str] = []
     for n in held:
-        if _opened(calls, n):
+        if _opened(visit, n):
             continue
         try:
             globs = rule_paths((Path(ctx.workdir) / RULE_FOLDER / n).read_text(encoding="utf-8"))
