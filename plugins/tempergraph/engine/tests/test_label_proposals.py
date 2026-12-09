@@ -535,7 +535,7 @@ def child_label(mode: str, spec: Any, repo: Path, home: Path, *extra: str) -> An
                           cwd=engine, env=env, capture_output=True, text=True, check=False)
 
 
-def test_a_relayed_label_needs_the_level_of_a_confirmation(tmp_path: Path, repo: Path) -> None:  # LPC-AC13, PRV-AC8
+def test_a_relayed_label_needs_the_level_of_a_confirmation(tmp_path: Path, repo: Path) -> None:  # LPC-AC13, PRV-AC8, AC 1
     at = "2026-11-20T10:05:00+00:00"
     case_file = lambda s: cal.calibration_dir(s.package_root, "review") / "a" / "case.json"  # noqa: E731
     # a turn that names `evals label`: the person's label is written
@@ -652,7 +652,7 @@ def test_a_persons_confirmation_stores_its_level_and_an_agent_without_relay_is_r
             assert "person_turn_at" in lab["caller"] and lab["caller"]["person_turn_at"] is None  # FBK-AC8
 
 
-def test_a_relayed_label_records_how_it_was_decided(tmp_path: Path, repo: Path) -> None:  # FBK-AC8
+def test_a_relayed_label_records_how_it_was_decided(tmp_path: Path, repo: Path) -> None:  # FBK-AC8, AC 3
     at = "2026-11-20T10:05:00+00:00"
     spec = pkg_spec(tmp_path, "a")
     write_journal(tmp_path / "h", {"at": at, "names": ["evals label"]})

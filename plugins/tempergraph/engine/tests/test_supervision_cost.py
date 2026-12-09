@@ -256,7 +256,7 @@ def test_hook_names_a_confirmation_pair(repo: Path, tmp_path: Path, monkeypatch:
     ("do not run evals confirm. Later run evals confirm", True),
     ("do not run evals confirm yet and no evals confirm either", False),
 ])
-def test_hook_drops_a_negated_name(repo: Path, monkeypatch: Any, prompt: str, named: bool) -> None:  # PRV-AC9
+def test_hook_drops_a_negated_name(repo: Path, monkeypatch: Any, prompt: str, named: bool) -> None:  # PRV-AC9, AC 2
     monkeypatch.setenv("TEMPERGRAPH_FLUSHER", "off")
     payload = {"session_id": "N1", "cwd": str(repo), "prompt": prompt}
     monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))

@@ -766,7 +766,7 @@ def test_a_line_of_the_thread_is_refused_in_any_presentation(repo: Path, tmp_pat
     assert "request.md:1" in message  # the five words alone are a line of 30 characters: compared whole
 
 
-def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC20
+def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC20, AC 4
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
     one = ["CANARY-REQUEST please prep", "are the release notes for version one point two"]
@@ -791,7 +791,7 @@ def test_a_line_broken_inside_a_word_is_refused_by_file_and_line_only(repo: Path
     assert add(spec, repo, did, rewrite(tmp_path, "neutral"), "case-neutral")["files"] > 0
 
 
-def test_a_line_that_is_only_a_secret_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC21
+def test_a_line_that_is_only_a_secret_is_refused_by_file_and_line_only(repo: Path, tmp_path: Path) -> None:  # CCI-AC21, AC 5
     spec = run_with_canaries(repo, tmp_path)
     did = first_draft(spec, repo)
     secrets = ["a.b@example.org", "release-2026-12-09", "AKIAABCDEFGH", "ghp_abcdefgh", "sk-abcdefgh", "xoxb-12345678",
