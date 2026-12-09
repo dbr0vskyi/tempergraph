@@ -155,9 +155,121 @@ def test_jdg_ac17_a_partial_unread_blocker_beside_an_unmarked_unmet_one_retries(
     assert o.verdict is Verdict.RETRY
 
 
-def test_jdg_ac17_a_partial_unread_blocker_alone_is_retried() -> None:  # AC 5
+def test_jdg_ac17_a_partial_unread_blocker_alone_is_retried() -> None:  # AC 5, JUO-AC5 (the verdict JUO-B5 replaces)
     o = outcome([row(1, "PARTIAL", unread=True, fix="open notes.md"), row(2, "MET")])
+    assert o.verdict is Verdict.ESCALATE and o.reason == "unread_place"
+
+
+def _tree(tmp_path: Any) -> Any:
+    for rel in ("src/a.py", "src/b.py", "other.py"):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("x\n", encoding="utf-8")
+    return tmp_path
+
+
+def _counted(rows: list[dict[str, Any]], tmp_path: Any, opened: frozenset[str] | None,
+             changed: tuple[str, ...] = ("other.py",), **top: Any) -> Any:
+    from tempergraph.run.judging import marked_reading
+
+    ws = _tree(tmp_path)
+    j = parse_judgement(block(rows, **top), GATE)
+    return marked_reading(j, GATE, None, opened=opened, changed=changed, workspace=ws)
+
+
+def test_juo_ac4_a_partial_blocker_citing_an_unopened_file_is_marked_by_count(tmp_path: Any) -> None:  # JUO-AC4
+    from tempergraph.run.judging import reread_needed
+
+    rows = [row(1, "PARTIAL", place="src/a.py:3", fix="open it"), row(2, "MET")]
+    m = _counted(rows, tmp_path, frozenset())
+    assert m.marked == [1] and m.by_count == [1] and m.unmarked == []
+    assert m.counted == {1: (1, 0)}
+    j = parse_judgement(block(rows), GATE)
+    assert reread_needed(j, GATE, None, opened=frozenset(), changed=("other.py",), workspace=tmp_path)
+    assert not reread_needed(j, GATE, None)  # no count: as the base
+
+
+@pytest.mark.parametrize("status", ["PARTIAL", "UNMET"])
+def test_juo_ac4_every_failing_grade_but_not_a_met_one_is_marked(tmp_path: Any, status: str) -> None:  # JUO-AC4
+    m = _counted([row(1, status, place="src/a.py")], tmp_path, frozenset())
+    assert m.by_count == [1]
+
+
+def test_juo_ac4_a_cited_file_that_was_opened_is_not_marked(tmp_path: Any) -> None:  # JUO-AC4
+    m = _counted([row(1, "PARTIAL", place="src/a.py src/b.py")], tmp_path, frozenset({"src/b.py"}))
+    assert m.marked == [] and m.unmarked == [1] and m.counted == {1: (2, 1)}
+
+
+def test_juo_ac4_an_opened_changed_path_clears_every_blocker(tmp_path: Any) -> None:  # JUO-AC4
+    m = _counted([row(1, "PARTIAL", place="src/a.py")], tmp_path, frozenset({"other.py"}))
+    assert m.marked == [] and m.unmarked == [1]
+
+
+def test_juo_ac4_owner_unknown_and_no_cited_file_are_never_marked_by_count(tmp_path: Any) -> None:  # JUO-AC4
+    assert _counted([row(1, "PARTIAL", place="src/a.py", owner_unknown=True)], tmp_path, frozenset()).by_count == []
+    m = _counted([row(1, "PARTIAL", place="notes", fix="rewrite")], tmp_path, frozenset())
+    assert m.by_count == [] and m.unmarked == [1] and m.counted == {1: (0, 0)}
+
+
+def test_juo_ac3_no_count_marks_nothing_and_leaves_counted_empty(tmp_path: Any) -> None:  # JUO-AC3
+    m = _counted([row(1, "PARTIAL", place="src/a.py")], tmp_path, None)
+    assert m.by_count == [] and m.counted == {} and m.unmarked == [1]
+
+
+def test_juo_ac4_the_judges_own_mark_and_the_count_are_told_apart(tmp_path: Any) -> None:  # JUO-AC4
+    gate = GateSpec(criteria=(Criterion(text="a", id="c-a"), Criterion(text="b", id="c-b")))
+    from tempergraph.run.judging import marked_reading, reread_trigger
+
+    ws = _tree(tmp_path)
+    j = parse_judgement(block([row(1, "PARTIAL", unread=True, place="notes"),
+                               row(2, "PARTIAL", place="src/a.py")]), gate)
+    m = marked_reading(j, gate, None, opened=frozenset(), changed=("other.py",), workspace=ws)
+    assert m.marked == [1, 2] and m.by_count == [2]
+    assert reread_trigger(m, j) == "both"
+    only_mark = marked_reading(j, gate, None)
+    assert reread_trigger(only_mark, j) == "mark"
+    j2 = parse_judgement(block([row(1, "PARTIAL", place="src/a.py"), row(2, "MET")]), gate)
+    m2 = marked_reading(j2, gate, None, opened=frozenset(), changed=("other.py",), workspace=ws)
+    assert reread_trigger(m2, j2) == "count"
+
+
+def _verdict(rows: list[dict[str, Any]], tmp_path: Any, opened: frozenset[str] | None, **top: Any) -> Any:
+    ws = _tree(tmp_path)
+    return derive(parse_judgement(block(rows, **top), GATE), GATE, None, None,
+                  opened=opened, changed=("other.py",), workspace=ws)
+
+
+def test_juo_ac5_a_blocker_marked_by_count_alone_escalates_with_unread_place(tmp_path: Any) -> None:  # JUO-AC5
+    o = _verdict([row(1, "PARTIAL", place="src/a.py"), row(2, "MET")], tmp_path, frozenset())
+    assert o.verdict is Verdict.ESCALATE and o.reason == "unread_place"
+
+
+def test_juo_ac5_with_no_count_the_same_grades_retry(tmp_path: Any) -> None:  # JUO-AC5
+    o = _verdict([row(1, "PARTIAL", place="src/a.py"), row(2, "MET")], tmp_path, None)
     assert o.verdict is Verdict.RETRY and o.reason == "blockers"
+
+
+def test_juo_ac5_an_opened_place_keeps_the_retry(tmp_path: Any) -> None:  # JUO-AC5
+    o = _verdict([row(1, "PARTIAL", place="src/a.py")], tmp_path, frozenset({"src/a.py"}))
+    assert o.verdict is Verdict.RETRY
+
+
+def test_juo_ac5_one_unmarked_blocker_beside_a_marked_one_retries(tmp_path: Any) -> None:  # JUO-AC5
+    gate = GateSpec(criteria=(Criterion(text="a", id="c-a"), Criterion(text="b", id="c-b")))
+    ws = _tree(tmp_path)
+    j = parse_judgement(block([row(1, "PARTIAL", place="src/a.py"), row(2, "UNMET", place="nothing")]), gate)
+    o = derive(j, gate, None, None, opened=frozenset(), changed=("other.py",), workspace=ws)
+    assert o.verdict is Verdict.RETRY
+
+
+def test_juo_ac5_a_gap_the_judge_did_not_mark_does_not_stop_the_verdict(tmp_path: Any) -> None:  # JUO-AC5
+    o = _verdict([row(1, "PARTIAL", unread=True, fix="open notes.md")], tmp_path, None, gap=True)
+    assert o.verdict is Verdict.ESCALATE and o.reason == "unread_place"
+
+
+def test_juo_ac5_owner_unknown_alone_is_still_no_place(tmp_path: Any) -> None:  # JUO-AC5
+    o = _verdict([row(1, "PARTIAL", place="src/a.py", owner_unknown=True)], tmp_path, frozenset())
+    assert o.verdict is Verdict.ESCALATE and o.reason == "no_place"
 
 
 def test_jdg_ac17_an_owner_unknown_blocker_alone_escalates_with_no_place() -> None:  # AC 4

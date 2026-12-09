@@ -10,6 +10,7 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import CheckResult, Criterion, CriterionFinding, GateSpec, Judgement, Verdict
@@ -300,23 +301,58 @@ def _graded(judgement: Judgement, gate: GateSpec,
 class Marking:
     """JDG-B15: the failing blockers of a judgement (numbers of the gate's criteria) that count as the judge's own
     reading (`marked`) and those that do not (`unmarked`), and whether its `gap` is marked."""
-    marked: list[int] = field(default_factory=list)
+    marked: list[int] = field(default_factory=list)  # by the judge or by the count (JUO-B4)
     unmarked: list[int] = field(default_factory=list)
     gap_marked: bool = False
+    by_count: list[int] = field(default_factory=list)  # JUO-B4: the marked blockers only the count marked
+    counted: dict[int, tuple[int, int]] = field(default_factory=dict)  # JUO-B8: n -> (files cited, files opened)
 
 
-def marked_reading(judgement: Judgement, gate: GateSpec, check: CheckResult | None) -> Marking:
+def marked_reading(judgement: Judgement, gate: GateSpec, check: CheckResult | None, *,
+                   opened: frozenset[str] | None = None, changed: Sequence[str] = (),
+                   workspace: Path | None = None) -> Marking:
+    """``opened`` is the files the grading session opened, None when it has no count (JUO-B3); ``changed`` the
+    changed paths recorded for the attempt's judge; ``workspace`` tells the citation which files exist."""
+    from tempergraph.run.unopened import cited_files
+
     out = Marking(gap_marked=bool(judgement.gap and judgement.gap_unread))
+    counting = opened is not None and workspace is not None
+    clear = bool(counting and opened and any(p in opened for p in changed))
+    skip = tuple(getattr(gate, "judge_may_skip", ()) or ())
     for i, c, f, status in _graded(judgement, gate, check):
         if status in ("MET", "N/A") or c.severity != "blocker":
             continue
-        (out.marked if f is not None and f.unread and status in ("PARTIAL", "UNVERIFIABLE") else out.unmarked).append(i)
+        cited: list[str] = []
+        if counting and f is not None:
+            assert opened is not None and workspace is not None
+            cited = cited_files(f.place, f.fix, workspace, skip)
+            out.counted[i] = (len(cited), sum(1 for x in cited if x in opened))
+        if f is not None and f.unread and status in ("PARTIAL", "UNVERIFIABLE"):
+            out.marked.append(i)
+        elif (counting and f is not None and not f.owner_unknown and cited and not clear
+              and out.counted[i][1] == 0):
+            out.marked.append(i)
+            out.by_count.append(i)
+        else:
+            out.unmarked.append(i)
     return out
 
 
-def reread_needed(judgement: Judgement, gate: GateSpec, check: CheckResult | None) -> bool:
+def reread_trigger(m: Marking, judgement: Judgement) -> str:
+    """JUO-B9: what started the re-read: `mark` when the count marked no blocker, `count` when the judge marked no
+    blocker and not its `gap`, `both` otherwise."""
+    if not m.by_count:
+        return "mark"
+    if len(m.by_count) == len(m.marked) and not m.gap_marked:
+        return "count"
+    return "both"
+
+
+def reread_needed(judgement: Judgement, gate: GateSpec, check: CheckResult | None, *,
+                  opened: frozenset[str] | None = None, changed: Sequence[str] = (),
+                  workspace: Path | None = None) -> bool:
     """JDG-B17: a failing blocker or a `gap`, no failing blocker unmarked, and the `gap`, if set, marked."""
-    m = marked_reading(judgement, gate, check)
+    m = marked_reading(judgement, gate, check, opened=opened, changed=changed, workspace=workspace)
     if m.unmarked or (judgement.gap and not m.gap_marked):
         return False
     return bool(m.marked) or judgement.gap
@@ -344,7 +380,8 @@ def reread_prompt(first_prompt: str, judgement: Judgement, marked: Sequence[int]
 
 
 def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | None,
-           back_units: Mapping[str, str] | None = None) -> Outcome:
+           back_units: Mapping[str, str] | None = None, *, opened: frozenset[str] | None = None,
+           changed: Sequence[str] = (), workspace: Path | None = None) -> Outcome:
     """JDG-B13, JDG-B26. ``back_units``: artifact key -> producing unit, for the allowed back targets on this path.
     The verdict comes from the grades alone: `gap` is kept on the outcome and decides nothing."""
     if judgement is None:
@@ -386,6 +423,10 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
         return out
     if all(b.get("owner_unknown") for b in out.blockers):  # JBP-B4, JBP-B5: `unread` keeps JDG-B15 to JDG-B20
         out.verdict, out.reason = Verdict.ESCALATE, "no_place"
+        return out
+    m = marked_reading(judgement, gate, check, opened=opened, changed=changed, workspace=workspace)
+    if not m.unmarked and m.marked:  # JUO-B5: every failing blocker rests on an unopened place; no step retry
+        out.verdict, out.reason = Verdict.ESCALATE, "unread_place"
         return out
     out.verdict, out.reason = Verdict.RETRY, "blockers"
     return out
