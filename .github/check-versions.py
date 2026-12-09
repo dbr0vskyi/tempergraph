@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The repository check of plugin versions (version-metadata spec: VER-B6, VER-B19 to VER-B27, VER-B29; release-content
-spec: RLC-B4 to RLC-B9).
+spec: RLC-B4 to RLC-B9, RLC-B14).
 
     python .github/check-versions.py --base <revision> --head <revision>
 
@@ -16,6 +16,16 @@ For a raised version (and only then, RLC-B4) it also reads the readable parts of
 engine a title (at most 12 words) and an intro (at most 60); a step with a text for each breaking note or note with a
 migrate action; and no code span that the notes' texts do not hold. A fault names the notes file and the entry's `id`
 or the span.
+
+The change notes of a version released at the base stay as released (RLC-B14). A version is released at the base when
+the plugin has a manifest at the base and the version is not higher than that manifest's version: the base the CI gives
+is a commit of the main branch (VER-B25, VER-B26), and every plugin version that reaches the main branch is tagged
+there (CONTRIBUTING.md, "Version tags"). For each notes file of such a version that the head changed since it forked
+from the base, the check fails an entry added or removed (by `id`, naming the file and the id), a field of an entry
+other than `line` and `group` changed, and a field of the file other than `entries` and `release` changed: the
+release-content skill writes only `line`, `group` and `release` (RLC-B10), notes may be read without them (RLC-B3),
+and the release body of a published version changes only by `rewrite-release.py`. Changes made on the base side after
+the fork (notes of a version released on the main branch since) are not the head's and are not judged.
 
 It reads the two revisions through git only, never the working tree, and needs nothing beyond the standard library.
 Exit status: 0 every plugin passes, 1 at least one plugin fails, 2 a revision is missing or git cannot answer.
@@ -50,6 +60,9 @@ CONSTANT = re.compile(r"^ENGINE_VERSION\s*=\s*[\"']([^\"']*)[\"']", re.MULTILINE
 MAX_LINE_WORDS, MAX_LINE_CHARS = 25, 200
 MAX_SUMMARY_WORDS, MAX_TITLE_WORDS, MAX_INTRO_WORDS = 80, 12, 60
 SPAN = re.compile(r"`([^`]+)`")
+WORDING_FIELDS = ("line", "group")  # of an entry of released notes, the only fields that may change (RLC-B14)
+WORDING_KEYS = ("entries", "release")  # of released notes, the keys left to their own rules (RLC-B14)
+MISSING = object()
 
 
 def strings(value: Any) -> list[str]:
@@ -189,6 +202,35 @@ def resolve(rev: str) -> str:
     return sha
 
 
+def fork_point(base: str, head: str) -> str | None:
+    """The merge base of the two revisions, or None when they share no history."""
+    got = subprocess.run(["git", "merge-base", base, head], capture_output=True, check=False)
+    sha = got.stdout.decode("utf-8", "replace").strip()
+    return sha if got.returncode == 0 and sha else None
+
+
+def entries_by_id(doc: Any) -> dict[str, Any]:
+    entries = doc.get("entries") if isinstance(doc, dict) else None
+    return {str(e.get("id")): e for e in entries if isinstance(e, dict)} if isinstance(entries, list) else {}
+
+
+def released_notes_problems(before: Any, after: Any) -> list[str]:
+    """What the head changed in the notes of a released version beyond their wording (RLC-B14), one line each."""
+    old, new = entries_by_id(before), entries_by_id(after)
+    out = [f"entry {i} is added; a new note goes in the notes of a raised version" for i in new if i not in old]
+    out += [f"entry {i} is removed" for i in old if i not in new]
+    for i in (i for i in new if i in old):
+        fields = sorted(k for k in set(old[i]) | set(new[i])
+                        if k not in WORDING_FIELDS and old[i].get(k, MISSING) != new[i].get(k, MISSING))
+        if fields:
+            out.append(f"entry {i} changes {', '.join(f'`{k}`' for k in fields)}; only `line` and `group` may change")
+    if isinstance(before, dict) and isinstance(after, dict):
+        keys = sorted(k for k in set(before) | set(after)
+                      if k not in WORDING_KEYS and before.get(k, MISSING) != after.get(k, MISSING))
+        out += [f"`{k}` changes; of the file only `release` may change" for k in keys]
+    return out
+
+
 def names(output: bytes) -> list[str]:
     return sorted(p for p in output.decode("utf-8", "replace").split("\0") if p)
 
@@ -296,8 +338,11 @@ def dependencies(rev: Revision, path: str) -> list[str] | str | None:
 
 
 class Plugin:
-    def __init__(self, folder: str, base: Revision | None, head: Revision, changed: set[str]) -> None:
+    def __init__(self, folder: str, base: Revision | None, head: Revision, changed: set[str],
+                 fork: Revision | None = None, forked: set[str] | None = None) -> None:
         self.folder = folder
+        self.fork = fork or base
+        self.forked = sorted(p for p in (changed if forked is None else forked) if p.startswith(f"plugins/{folder}/"))
         self.root = f"plugins/{folder}"
         self.base, self.head = base, head
         self.changed = sorted(p[len(self.root) + 1:] for p in changed if p.startswith(self.root + "/"))
@@ -410,6 +455,32 @@ class Plugin:
             return "holds no entry (an object in `entries`)"
         return None
 
+    def released_notes(self, base_version: tuple[int, int, int] | None, base_label: str) -> list[str]:
+        """The faults of the notes of the versions released at the base that the head changed (RLC-B14)."""
+        if base_version is None or self.fork is None:
+            return []
+        folder = f"{self.root}/{self.notes_path('V').rsplit('/', 1)[0]}/"
+        out: list[str] = []
+        for path in self.forked:
+            name = path[len(folder):] if path.startswith(folder) else ""
+            version = parse_version(name.removesuffix(".json")) if name.endswith(".json") and "/" not in name else None
+            if version is None or version > base_version:
+                continue
+            label = f"change notes {path} of version {name.removesuffix('.json')}, released at the base ({base_label})"
+            text = self.head.read(path)
+            before, _ = self.fork.json(path)
+            if text is None:
+                gone = ", ".join(entries_by_id(before)) or "none"
+                out.append(f"{label}: the file is removed (entries {gone})")
+                continue
+            try:
+                after = json.loads(text)
+            except ValueError:
+                out.append(f"{label}: does not parse")
+                continue
+            out += [f"{label}: {fault}" for fault in released_notes_problems(before, after)]
+        return out
+
     def check(self, catalog: tuple[Any, str | None]) -> list[str]:
         """The lines that say why the plugin fails; none when it passes."""
         doc, problem = self.head.json(f"{self.root}/{MANIFEST}")
@@ -446,6 +517,7 @@ class Plugin:
                 out += [f"  changed: {self.root}/{p}" for p in paths[:MAX_PATHS]]
                 if len(paths) > MAX_PATHS:
                     out.append(f"  and {len(paths) - MAX_PATHS} more")
+        out += self.released_notes(before, base_label)
         out += self.facts(version, catalog)
         return out
 
@@ -454,11 +526,16 @@ def run(base_rev: str, head_rev: str) -> int:
     base_sha, head_sha = resolve(base_rev), resolve(head_rev)
     base, head = Revision(base_sha), Revision(head_sha)
     changed = set(names(git("diff", "--name-only", "--no-renames", "-z", base_sha, head_sha, "--", "plugins")))
+    fork_sha = fork_point(base_sha, head_sha) or base_sha
+    fork = base if fork_sha == base_sha else Revision(fork_sha)
+    forked = changed if fork is base else set(names(git("diff", "--name-only", "--no-renames", "-z", fork_sha, head_sha,
+                                                         "--", "plugins")))
     catalog = head.json(CATALOG)
     folders = sorted({p.split("/")[1] for p in head.files if re.fullmatch(r"plugins/[^/]+/\.claude-plugin/plugin\.json", p)})
     failed = 0
     for folder in folders:
-        plugin = Plugin(folder, base if f"plugins/{folder}/{MANIFEST}" in base.files else None, head, changed)
+        in_base = f"plugins/{folder}/{MANIFEST}" in base.files
+        plugin = Plugin(folder, base if in_base else None, head, changed, fork if in_base else None, forked)
         lines = plugin.check(catalog)
         if lines:
             failed += 1
