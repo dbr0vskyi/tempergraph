@@ -137,17 +137,17 @@ UNVERIFIABLE_FLAGGED = block([("MET", False, ""), ("UNVERIFIABLE", True, "open n
     ["no block", "still none"],
     [judge(CLEAN, tools=("Read", "Write"))],
 ])
-def test_x_q2_ac5_the_other_verdicts_stay_paused(repo: Path, answers: list[Any]) -> None:  # AC 5
+def test_jdg_ac17_the_other_verdicts_stay_paused(repo: Path, answers: list[Any]) -> None:  # AC 5
     out, ex = drive(repo, answers, steps=1)
     assert out.exit_code is ExitCode.PAUSED and "retry" not in request_kinds(ex)
 
 
-def test_x_q2_ac5_the_gap_flag_alone_decides_nothing(repo: Path) -> None:  # AC 5
+def test_jdg_ac17_the_gap_flag_alone_decides_nothing(repo: Path) -> None:  # AC 5
     out, _ = drive(repo, [block([("MET", False, ""), ("MET", False, "")], gap=True, gap_unread=False)], steps=2)
     assert out.exit_code is not ExitCode.PAUSED
 
 
-def test_x_q2_ac5_a_partial_blocker_with_a_fix_is_retried(repo: Path) -> None:  # AC 5
+def test_jdg_ac17_a_partial_blocker_with_a_fix_is_retried_through_a_run(repo: Path) -> None:  # AC 5
     _, ex = drive(repo, [block([("MET", False, ""), ("PARTIAL", False, "write it")])], steps=2)
     assert request_kinds(ex)[:3] == ["step", "judge", "retry"]
 

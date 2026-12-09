@@ -28,6 +28,11 @@ Read the JSON the run printed (`payload`). Show, in this order:
    - an answers-undelivered pause (reason `answers_undelivered`): the answers of an ask unit could not be read, no
      session started and nothing was judged; show the blocker's problem word (`missing`, `unreadable` or
      `malformed`) and the ask unit it names;
+   - a not-decided pause (reason `not_decided`): a check returned `MAYBE` and neither the environmental route nor a
+     judge of its criterion applied; nothing was judged and no retry was spent; show each blocker's problem, which
+     is the check's reason;
+   - a no-place pause (reason `no_place`): the judge could not tell whose artifact holds the defect, so a retry
+     could not act on it; no retry was spent; show each blocker;
    - a `BLOCKED` line: only a person can provide what the step asks for.
 2. **The blockers**, one line each, with the criterion they fail, as the payload gives them.
 3. **Where the output is**: the workspace path and the artifact keys.

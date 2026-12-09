@@ -66,7 +66,7 @@ PAUSE_REASONS = frozenset({
     "unresolved_gap", "gap", "blocked", "no_change", "check_repeat", "refused", "auth", "environmental", "upstream",
     "usage_limit", "tool_access", "answers_undelivered", "escalate", "escalation", "stopped", "input", "approval",
     "breakpoint", "event_wait", "finished", "contest_no_slot", "merge_conflict", "command_killed", "machine_busy",
-    "outcome_serves", "outcome_no_serving_unit", "map_fault", "map_empty", "map_items_passed", "step_failed",
+    "not_decided", "no_place", "outcome_serves", "outcome_no_serving_unit", "map_fault", "map_empty", "map_items_passed", "step_failed",
     "output_contract", "council_dissent", "quorum", "rule", "tie", "timed_out", "launch_failed", "state", "timeout",
     "verdict", "empty", "judge_mcp", "view_unlisted", "same_session", "workspace_changed", "no_action_report",
     "attempt_cap", "cost_cap", "-", "guard:judge_mcp", "guard:view_unlisted", "guard:same_session",

@@ -149,11 +149,10 @@ def test_ndc_ac1_a_reason_is_scrubbed_and_cut_to_one_short_line(repo: Path) -> N
     assert "A1b2C3d4" not in reason and "\n" not in reason and len(reason) <= 200
 
 
-def test_ndc_ac1_a_record_written_before_the_field_reads_as_none(repo: Path) -> None:  # NDC-AC1 (NDC-B7)
-    old = {"kind": "check", "unit": "s", "result": "MAYBE"}  # written before `not_decided` existed
-    assert old.get("not_decided") is None
+def test_ndc_ac1_a_result_that_is_not_maybe_is_not_decided_at_nothing() -> None:  # NDC-AC1 (NDC-B7)
     assert checkmod.not_decided(CheckResult(result="PASS")) == []
     assert checkmod.not_decided(CheckResult(result="FAIL", reason="x")) == []
+    assert checkmod.not_decided(CheckResult(result="MAYBE", reason="x")) == [{"criterion": "check", "reason": "x"}]
 
 
 # ---------------------------------------------------------------------------------------------

@@ -251,7 +251,8 @@ def parse_judgement(text: str, gate: GateSpec) -> Judgement:
     raw = data.get("remarks")
     remarks = tuple(line for line in (clip(r, REMARK_LIMIT) for r in raw if isinstance(r, str) and r.strip())
                     if line)[:REMARK_COUNT] if isinstance(raw, list) else ()
-    return Judgement(remarks=remarks,criteria=tuple(findings), gap=bool(data.get("gap")), gap_unread=bool(data.get("gap_unread")),
+    return Judgement(remarks=remarks, criteria=tuple(findings), gap=bool(data.get("gap")),
+                     gap_unread=bool(data.get("gap_unread")),
                      confidence=float(conf) if isinstance(conf, int | float) else 0.0,
                      summary=str(data.get("summary") or "")[:300],
                      coverage=dict(data["coverage"]) if isinstance(data.get("coverage"), dict) else {})
