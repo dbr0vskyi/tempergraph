@@ -228,6 +228,36 @@
       "line": "A step that ends with `BLOCKED: none` is no longer paused for a blocker; the run records `blocked_line_dropped`.",
       "group": "Run queue",
       "note": "A `BLOCKED:` line in the last lines of a step's output whose only text is `none` (any letter case, one closing full stop, backticks around the line or the word) is read as if it were not there: the step is not paused for it, and every other last line, above or below it, is still read. `BLOCKED:` with any other text, or with no text, stays a blocker. For each attempt that had such a line the run writes one `blocked_line_dropped` record holding the unit and the attempt and no text of the output, whatever the session's outcome; the `events` verb lists it by its kind."
+    },
+    {
+      "id": "E0.12.0-12",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "The gate design rules are engine rule files with a version, and the audit reports five of them as advice.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "three optional criterion fields and five audit rules at `info` are new; a workflow that declares none of the fields is audited, validated and run as before"
+      },
+      "proof": [
+        "GDR-AC1",
+        "GDR-AC2",
+        "GDR-AC3",
+        "GDR-AC4",
+        "GDR-AC5",
+        "GDR-AC6",
+        "GDR-AC7",
+        "GDR-AC8",
+        "CON-AC9",
+        "OUT-AC16",
+        "PBR-AC6",
+        "PBR-AC7"
+      ],
+      "line": "The gate design rules now ship as versioned engine files, and `audit` reports five of them as information.",
+      "group": "Authoring",
+      "note": "The engine now holds the gate design rules as records with a stable id, the rule's sentence, how it is tested and one version of the set. The authoring skill reads them in a reference, the improvement loop's proposer is given them in its prompt, and each proposal record holds the version it was written against. A criterion may declare `consumer`, `check_reads` (`field` or `prose`) and `about_package`. `audit` reports at severity `info`: a check criterion with no consumer, one that reads prose, a judge with more than 5 criteria of its own, a judge listed a check criterion, and a criterion about the package. These findings never fail validation, a start, the stamp's audit check or the audit's exit code, and a workflow can ignore each with a reason like any rule of the catalog."
     }
   ],
   "release": {
