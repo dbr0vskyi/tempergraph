@@ -54,13 +54,21 @@ def _two_blockers() -> list[int]:
     return _judged_blockers(TARGET)[:2]
 
 
+# the recorded cases: one judgement that blocked on five criteria at once (the gate that holds five judge-verified
+# blockers or more), and a block whose finding names no place
+FIVE = next((u for u in ("triage", "discovery", "plan", "code") if len(_judged_blockers(u)) >= 5), None)
+
+
 class Stand:
-    """Answers by the unit of the session key; the judge of TARGET answers by `mode`."""
+    """Answers by the unit of the session key; the judge of the target gate answers by `mode`: `both` (two blockers marked
+    `unread`), `one` (one marked, one left UNMET), `five` (every judge-verified blocker of the gate marked, at least five)
+    or `noplace` (two blockers marked `unread` whose finding names no place, the file only in its fix)."""
 
     def __init__(self, mode: str) -> None:
         self.inner = standin("claude")
         self.name = self.inner.name
         self.mode = mode
+        self.target = FIVE if mode == "five" and FIVE else TARGET
         self.sessions: list[str] = []
         self.judges: list[tuple[str, str]] = []  # (kind, unit) of every judge session
 
@@ -102,15 +110,17 @@ class Stand:
             count = len(re.findall(r"^\d+\. \[", req.prompt, re.M))
         else:
             count = max(len(SPEC.units[unit].gate.criteria), 1)
-        first_of_target = unit == TARGET and not any(u == TARGET for _, u in self.judges[:-1])
+        first_of_target = unit == self.target and not any(u == self.target for _, u in self.judges[:-1])
+        blocked = _judged_blockers(self.target) if self.mode == "five" else _judged_blockers(self.target)[:2]
         rows = []
         for i in range(1, count + 1):
             row: dict[str, Any] = {"n": i, "status": "MET", "evidence": "stand-in", "defect_in": None,
                                    "no_change": False}
-            if first_of_target and i in _two_blockers():
-                marked = self.mode == "both" or i == _two_blockers()[0]
+            if first_of_target and i in blocked:
+                marked = self.mode != "one" or i == blocked[0]
+                place = "" if self.mode == "noplace" else "docs/specs/a.spec.md"
                 row.update(status="PARTIAL" if marked else "UNMET", evidence="did not open the file",
-                           place="docs/specs/a.spec.md", unread=marked,
+                           place=place, unread=marked,
                            fix="open docs/specs/a.spec.md, lines 1-40" if marked else "mend the spec")
             rows.append(row)
         text = "Reviewed.\n```json\n" + json.dumps({"criteria": rows, "gap": False, "confidence": 0.9}) + "\n```"
@@ -161,6 +171,27 @@ def test_jrd_ac14_two_marked_blockers_are_read_again_once_and_the_step_is_not_re
     target = [kind for kind, unit in stand.judges if unit == TARGET]
     assert target == ["judge", "judge_reread"], target  # exactly two judge sessions: one re-read
     assert stand.sessions.count(TARGET) == 1, stand.sessions  # no retry of the step
+
+
+def test_jrd_ac14_a_judgement_that_blocks_on_five_marked_criteria_is_read_again_once_with_no_retry(repo: Path) -> None:
+    # AC 2, JRD-AC14: the recorded case of one judgement blocking on five criteria at once, all resting on one place
+    assert FIVE is not None, "no gate of the package holds five judge-verified blockers"
+    stand = Stand("five")
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    target = [kind for kind, unit in stand.judges if unit == FIVE]
+    assert target == ["judge", "judge_reread"], target
+    assert stand.sessions.count(FIVE) == 1, stand.sessions
+
+
+def test_jrd_ac14_a_marked_block_that_names_no_place_is_read_again_once_with_no_retry(repo: Path) -> None:
+    # AC 2, JRD-AC14: the recorded case of a block whose finding names no place; the file to open is in its fix
+    stand = Stand("noplace")
+    out = _go(repo, stand)
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    target = [kind for kind, unit in stand.judges if unit == TARGET]
+    assert target == ["judge", "judge_reread"], target
+    assert stand.sessions.count(TARGET) == 1, stand.sessions
 
 
 def test_jrd_ac14_a_blocker_left_unmarked_is_not_read_again_and_the_step_is_retried(repo: Path) -> None:

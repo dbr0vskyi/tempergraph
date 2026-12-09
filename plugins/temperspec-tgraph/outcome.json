@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 39,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -2223,6 +2223,12 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-09T12:00:00.000Z",
+      "note": "issue q5: 27 criteria about the package itself leave the gates (8 blockers: ts-dis-over, ts-dis-adrpointer, ts-rev-step, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed; and 19 others), each stated as a package fact in the spec of its step and carried by a test of the package (specs gate-criteria, code, discovery, discovery-short, plan, independent-review); the stance of the outcome judge gains the three sentences of judge-reading JRD-B10 to JRD-B12; no other criterion changes severity"
     }
   ]
 }

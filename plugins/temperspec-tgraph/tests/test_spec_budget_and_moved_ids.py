@@ -408,7 +408,7 @@ def test_the_criterion_tests_gate_criteria_have_the_text_of_their_spec_rows(
         assert "not the only proof" in row["verifier"]["scale"]["unmet"] + row["check_method"]
         assert "unmet-ts-code-flagged-hand-file" in row["verifier"]["scale"]["seeds"]
     o = json.loads((ROOT / "outcome.json").read_text(encoding="utf-8"))
-    note = o["revisions"][-1]["note"]
+    note = next(r for r in o["revisions"] if "issue h1" in r.get("note", ""))["note"]
     assert all(c in note for c in ("ts-code-named", "ts-code-leads", "ts-code-realpath", "ts-code-flagged", "ts-code-entry"))
     for spec in ("criterion-tests.spec.md", "code.spec.md"):
         text = (ROOT / "docs" / "specs" / spec).read_text(encoding="utf-8")
