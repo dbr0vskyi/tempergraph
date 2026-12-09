@@ -122,6 +122,7 @@ def test_std_ac2_why_changes_no_file_adds_no_record_and_starts_no_process(
 def test_std_ac18_an_unreadable_checkpoint_prints_one_unreadable_line_and_exits_0(repo: Path) -> None:
     # STD-AC18, AC 4: a really corrupt checkpoint file, read as `status` reads it
     paused_run(repo, "T-1")
+    assert cli(repo, None, "why", "demo/T-9")[0] == ExitCode.USAGE
     root = state_root_path(repo)
     db = checkpoint_path(root, "demo")
     assert db.is_file()
@@ -140,7 +141,6 @@ def test_std_ac18_an_unreadable_checkpoint_prints_one_unreadable_line_and_exits_
     assert list(doc) == ["schema_version", "thread_id", "workflow", "state", "error"]
     assert doc["state"] == "unreadable" and doc["error"] == row["error"] and doc["thread_id"] == "demo/T-1"
     assert hash_tree(root) == before
-    assert cli(repo, None, "why", "demo/T-9")[0] == ExitCode.USAGE
 
 
 class Clock(datetime):
