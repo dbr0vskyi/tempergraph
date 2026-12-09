@@ -72,5 +72,10 @@
     "date": "2026-12-09",
     "title": "Runs record the workflow version with its digest",
     "intro": "A run now records its workflow version as the version plus the first 12 hex of the content digest, so statistics grouped by version no longer pool revisions of one package."
+  },
+  "0.11.4": {
+    "date": "2026-12-09",
+    "title": "A repository's long_commands that protect nothing are reported",
+    "intro": "`run --check` now warns when a `tempergraph.commands.json` holds a typo, an unreadable file or an entry that is dropped, so a long-command declaration no longer fails silently."
   }
 }
