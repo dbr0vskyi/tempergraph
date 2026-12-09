@@ -179,6 +179,19 @@ def test_gdr_ac4_the_skill_s_reference_equals_the_rendering_of_the_shipped_set()
         f"the reference {REFERENCE} differs from the rendering of the shipped set; write the rendering to it")
 
 
+def test_gdr_ac1_every_audit_rule_of_the_shipped_set_is_an_info_rule_of_the_catalog() -> None:
+    from tempergraph.audit.catalog import BY_ID, PARAMS
+
+    held = [r.audit_rule for r in gdr.load().rules if r.audit_rule]
+    assert len(held) == 5
+    for rid in held:
+        assert rid in BY_ID, f"the audit rule {rid} is not in the catalog"
+        r = BY_ID[rid]
+        assert (r.severity, r.family, r.spec) == ("info", "C1", "GDR"), rid
+    p = PARAMS["judge_own_criteria"]
+    assert p.default == 5 and p.source
+
+
 def test_gdr_ac3_the_shipped_set_passes_against_the_packages_found_under_plugins() -> None:
     names, failures = package_names(PLUGINS)
     assert failures == [], failures
