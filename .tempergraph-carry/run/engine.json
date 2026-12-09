@@ -8,9 +8,9 @@
   },
   "last_on": {
     "engine_version": "0.12.0",
-    "engine": "0.12.0-d63f427bf0f0",
-    "engine_digest": "d63f427bf0f0",
-    "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-d63f427bf0f0/lib/python3.13/site-packages/tempergraph/cli/detached.py"
+    "engine": "0.12.0-8feee0b697dd",
+    "engine_digest": "8feee0b697dd",
+    "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-8feee0b697dd/lib/python3.13/site-packages/tempergraph/cli/detached.py"
   },
   "pinned": null,
   "history": [
@@ -62,6 +62,16 @@
       "workflow_version": "0.9.0+f1d4fb3635ba",
       "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
       "checkpoint_format": 1,
+      "started_at": "2026-12-09T06:04:11.348Z"
+    },
+    {
+      "engine_version": "0.12.0",
+      "engine": "0.12.0-8feee0b697dd",
+      "engine_digest": "8feee0b697dd",
+      "program": "/home/dbr0vskyi/.tempergraph/engines/0.12.0-8feee0b697dd/lib/python3.13/site-packages/tempergraph/cli/detached.py",
+      "workflow_version": "0.9.0+c79cce0405c9",
+      "shape_digest": "e2fd9b2db24311d4c11a496245758c5135eab58b9de0d6d38acd7f18dc4b4db8",
+      "checkpoint_format": 1,
       "units": {
         "prepare": {
           "kind": "script",
@@ -80,14 +90,14 @@
         },
         "read_component": {
           "kind": "map",
-          "digest": "20e28abe9b7e568e",
+          "digest": "3a20de51eafbe61c",
           "produces": [
             "component_finding"
           ]
         },
         "setup": {
           "kind": "step",
-          "digest": "9d59eacb7e61a481",
+          "digest": "0417149a9695e1d2",
           "produces": [
             "overview",
             "setup_note"
@@ -95,7 +105,7 @@
         },
         "triage": {
           "kind": "step",
-          "digest": "da01b0fbde77d27a",
+          "digest": "8358c3634f1ef51a",
           "produces": [
             "covered",
             "gaps",
@@ -105,7 +115,7 @@
         },
         "discovery_short": {
           "kind": "step",
-          "digest": "6d8e2f3e8507327b",
+          "digest": "e404ac57a43a7247",
           "produces": [
             "handoff",
             "settled"
@@ -113,7 +123,7 @@
         },
         "read_gap": {
           "kind": "map",
-          "digest": "5b6393366a51a79d",
+          "digest": "eabe3dc330706dc5",
           "produces": [
             "gap_finding"
           ]
@@ -135,14 +145,14 @@
         },
         "discovery": {
           "kind": "step",
-          "digest": "3ba88abf18a8ab08",
+          "digest": "5546d9defa584928",
           "produces": [
             "handoff"
           ]
         },
         "plan": {
           "kind": "step",
-          "digest": "a2959f2244af7cab",
+          "digest": "701bee8a0380ce21",
           "produces": [
             "complexity",
             "plan"
@@ -155,21 +165,21 @@
         },
         "expand": {
           "kind": "step",
-          "digest": "2448e077beae385c",
+          "digest": "ba4704a5b4b56c3b",
           "produces": [
             "phases"
           ]
         },
         "phase": {
           "kind": "map",
-          "digest": "935a60e100d6aadb",
+          "digest": "f41ecac77ea7a723",
           "produces": [
             "phase_note"
           ]
         },
         "code": {
           "kind": "step",
-          "digest": "49c4343eb8e499bd",
+          "digest": "55055455ac957ab2",
           "produces": [
             "code_report",
             "tests_passed"
@@ -177,7 +187,7 @@
         },
         "regeneration": {
           "kind": "script",
-          "digest": "1acb35e8ceaa7f25",
+          "digest": "b6290a96b697019d",
           "produces": []
         },
         "code_join": {
@@ -187,18 +197,18 @@
         },
         "independent_review": {
           "kind": "step",
-          "digest": "c0a28fbf41d75374",
+          "digest": "323519db054fb33e",
           "produces": [
             "findings"
           ]
         },
         "outcome": {
           "kind": "step",
-          "digest": "28894d556057b5f0",
+          "digest": "456920672c60c44c",
           "produces": []
         }
       },
-      "started_at": "2026-12-09T06:04:11.348Z"
+      "started_at": "2026-12-09T18:52:24.500Z"
     }
   ]
 }
