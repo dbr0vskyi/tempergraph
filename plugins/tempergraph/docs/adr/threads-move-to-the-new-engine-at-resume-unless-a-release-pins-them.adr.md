@@ -1,6 +1,6 @@
 # Threads move to the current engine at their next resume; only a checkpoint-format break pins them
 
-Stands beside [`a-thread-keeps-the-package-content-it-started-on`](a-thread-keeps-the-package-content-it-started-on.adr.md), which decides that a package registered again does not change a thread that lives and that a person moves a thread to the registered content; neither record replaces the other.
+Narrowed by [`a-thread-keeps-the-package-content-it-started-on`](a-thread-keeps-the-package-content-it-started-on.adr.md): that record narrows decision 4 and assumption A3 (a package registered again no longer reaches a thread that lives); decisions 1 to 3 and 5 stand.
 
 | | |
 |---|---|
@@ -20,7 +20,7 @@ We will ([MIG](../specs/state-and-run-migration.spec.md)):
 1. Never touch a running process: it finishes on the engine it started on, and so do the child runs a running supervisor starts.
 2. Move a paused, unfinished or stopped thread to the current engine at its next resume, recorded on the thread.
 3. Pin a thread to a kept older engine only when the current release cannot resume its checkpoint format, and give each later format its own checkpoint database.
-4. Let a workflow change under a thread when the thread's pending unit, completed units, state keys and inputs still exist; refuse the resume otherwise, naming the breaks.
+4. Let a workflow change under a thread when the thread's pending unit, completed units, state keys and inputs still exist; refuse the resume otherwise, naming the breaks. A package registered again no longer reaches a thread that lives: that part of decision 4 is narrowed by [`a-thread-keeps-the-package-content-it-started-on`](a-thread-keeps-the-package-content-it-started-on.adr.md); a thread takes the registered content only when a person moves it (`--use-registered`), or when no copy was held.
 5. Migrate a store's layout at the first write of the new engine, with a backup, and never while an older engine's run is live in that store for a breaking step.
 
 ## Options considered
@@ -47,7 +47,7 @@ We will ([MIG](../specs/state-and-run-migration.spec.md)):
 |---|---|---|
 | A1 | Running a thread's later attempts on a newer engine than its earlier ones is acceptable, because each attempt is recorded with its engine and workflow version. | MIG-B8 |
 | A2 | Checkpoint-format breaks are rare (a release that renames the node scheme, a state key or the saver's tables), so pins are rare. | MIG-B12, MIG-B13, MIG-B14 |
-| A3 | A person who changes a workflow while a run waits wants the changed prompts on resume, as long as the path still exists. | MIG-B15 |
+| A3 | A person who changes a workflow while a run waits wants the changed prompts on resume, as long as the path still exists. Narrowed by [`a-thread-keeps-the-package-content-it-started-on`](a-thread-keeps-the-package-content-it-started-on.adr.md): the changed prompts reach a thread only when the person moves it (`--use-registered`), or when no copy was held. | MIG-B15 |
 
 ## Consequences
 

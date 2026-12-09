@@ -1,10 +1,10 @@
 # A thread keeps the package content it started on until a person moves it
 
-Stands beside [`threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them`](threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them.adr.md), which decides when a changed workflow reaches a thread at its next resume; this record decides what a package registered again does to a thread that lives, and neither replaces the other.
+Stands beside [`threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them`](threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them.adr.md), which decides when a changed workflow reaches a thread at its next resume; this record decides what a package registered again does to a thread that lives, and narrows decision 4 and assumption A3 of that record, leaving its other decisions standing.
 
 ## Context
 
-A package is registered as a path and every command loads it afresh, so a change to the registered folder reaches every thread of the workflow at the next command. [The accepted record](threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them.adr.md) lets a changed workflow reach a thread at its next resume, for a person who changes a workflow while a run waits (its decision 4 and assumption A3). It did not address a package registered again by an unrelated change, which issue #480 shows failing threads on a check added after they started. This record does not replace it; it draws a boundary beside it: registering a package again changes what new threads start on and nothing in a thread that lives, and a thread takes the registered content when a person asks, under the path tests of decision 4. The rules are in [`thread-package-content.spec.md`](../specs/thread-package-content.spec.md).
+A package is registered as a path and every command loads it afresh, so a change to the registered folder reaches every thread of the workflow at the next command. [The accepted record](threads-move-to-the-new-engine-at-resume-unless-a-release-pins-them.adr.md) lets a changed workflow reach a thread at its next resume, for a person who changes a workflow while a run waits (its decision 4 and assumption A3). It did not address a package registered again by an unrelated change, which issue #480 shows failing threads on a check added after they started. This record narrows decision 4 and assumption A3 and leaves the record's other decisions standing; it draws a boundary beside them: registering a package again changes what new threads start on and nothing in a thread that lives, and a thread takes the registered content when a person asks, under the path tests of decision 4. The rules are in [`thread-package-content.spec.md`](../specs/thread-package-content.spec.md).
 
 ## Current state
 
@@ -54,7 +54,7 @@ We will take option A: a thread of a workflow loaded from a package keeps the co
 - C2 is met: only a resume that asks moves the thread, under MIG-B15, and `run_started` records both versions and the caller.
 - C3 is met: a thread starts on the content registered then, and a package never registered again is read as it was.
 - C4 is met: the rule names a package, its version id and its content, no workflow.
-- C5 is met: this record stands beside the accepted one with a pointer line in each and restates none of its decisions.
+- C5 is met: this record narrows decision 4 and assumption A3 of the other one, with a pointer line in each, and restates none of its decisions.
 - F1 is met for every thread that holds content; one that holds none takes the registered content once, as before.
 - F2 is met by one option on the resume, the act that assumption A3 of the accepted record asks for.
 - F3 is met by the move, when a person chooses it.
