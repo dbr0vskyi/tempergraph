@@ -137,7 +137,7 @@ def pair(tmp_path: Path) -> tuple[Path, Path]:
 
 
 def test_gdr_ac7_the_fixture_pair_leaves_one_finding_of_each_rule_and_none(pair: tuple[Path, Path],
-                                                                         tmp_path: Path) -> None:  # GDR-AC7
+                                                                         tmp_path: Path) -> None:  # GDR-AC7, AC 3
     _, broken = audit_json(pair[0], tmp_path)
     got = {f["rule"]: (f["unit"], f["item"]) for f in gdr(broken)}
     assert len(gdr(broken)) == 5
@@ -147,7 +147,7 @@ def test_gdr_ac7_the_fixture_pair_leaves_one_finding_of_each_rule_and_none(pair:
     assert gdr(audit_json(pair[1], tmp_path)[1]) == []
 
 
-def test_gdr_ac8_the_findings_are_info_exit_zero_and_rank_last(pair: tuple[Path, Path], tmp_path: Path) -> None:  # GDR-AC8
+def test_gdr_ac8_the_findings_are_info_exit_zero_and_rank_last(pair: tuple[Path, Path], tmp_path: Path) -> None:  # GDR-AC8, AC 4
     spec = spec_of(pair[0])
     # the fixture's own unrelated warnings (seeds, readiness, docs drift) are ignored with a reason, so only the
     # five findings stay live and the exit code shows what they alone do

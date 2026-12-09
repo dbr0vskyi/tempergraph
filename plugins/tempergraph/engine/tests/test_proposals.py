@@ -256,7 +256,7 @@ def proposer_ex(edit: dict[str, str], *, verdict: str = "MET", outside: bool = F
 
 
 def test_a_proposal_holds_the_rules_version_in_force_pbr_ac7(repo: Path, pkg: Path) -> None:
-    # Proves PBR-AC7: a proposer's record equals the version its prompt stated; a person's patch holds it too
+    # Proves PBR-AC7 and AC 2: a proposer's record equals the version its prompt stated; a person's patch holds it too
     from tempergraph import gate_design_rules as gdr
 
     root = state_root_path(repo)
