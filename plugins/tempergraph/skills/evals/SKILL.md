@@ -67,7 +67,7 @@ workflow: read the catalog with `tempergraph list`.
    under 20 characters of plain form and no record outside the checkpoint history, `evidence/` and `answers/`,
    so the person who reviews the case remains the control. A line broken inside a word at one or two breaks is
    compared as one line, and `evals add` refuses a line that is only an address, a long mixed token or a known
-   credential prefix, whatever its length.
+   credential prefix, whatever its length; an address or a token inside a line of other words is not looked at.
 6. **Drift.** `tempergraph evals replay <workflow> --cap <usd>` reruns the judges on the kept cases and shows
    where today's statuses differ from the recorded score. A change means the judge moved: re-score it.
 

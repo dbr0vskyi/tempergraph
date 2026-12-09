@@ -200,9 +200,11 @@ tempergraph evals confirm <workflow> <gate> --digest <digest> [--case C[:ID]] [-
 (letter case, spacing, punctuation, a list marker, a broken line) or inside a string of a JSON file, a file that
 is not UTF-8 text and a name that holds such a line. It names each file and line, or the folder of a refused
 name, and never the text. The comparison is a net for copied text and no proof that a rewrite is neutral: it
-compares no line under 20 characters of plain form (an email address or a token among them) and no record
-outside the thread's checkpoint history, `evidence/` and `answers/`, so the person who reviews the case remains
-the control. `evals add` names a reach it left out, and `evals bar` names the reviewed holdout cases that still
+compares no line under 20 characters of plain form and no record outside the thread's checkpoint history,
+`evidence/` and `answers/`, so the person who reviews the case remains the control. A line broken inside a word
+at one or two breaks is compared as one line. A line that is only an email address, a long mixed token or a known
+credential prefix is refused whatever its length; an address or a token inside a line of other words is not looked
+at. `evals add` names a reach it left out, and `evals bar` names the reviewed holdout cases that still
 lack a reach.
 
 ## 7. Promote a workflow
