@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 3,
+  "attempt": 6,
+  "blockers": [
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: The AC 1, AC 2, AC 4 and AC 5 tests assert their results, for example test_gate_criteria.py:122 and :279, and test_judge_reread_run.py:172-173. The AC 3 test (test_gate_criteria.py:223-228) only checks that the ten criteria keep their severity, which is weaker than the task's AC 3. The report marks AC 3 open and says so.",
+      "fix": "Owner slice q5b: add tolerance, stated-fix or demotion tests for the ten form-only criteria.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_gate_criteria.py:223",
+      "marks": {
+        "no_change": true,
+        "defect_in": "plan"
+      },
+      "clipped": false
+    },
+    {
+      "criterion": "ts-code-entry",
+      "evidence": "PARTIAL: AC 2 starts at runner.start (test_judge_reread_run.py:162) and AC 5 starts at run_check (test_gate_criteria.py:305). The AC 1, AC 3 and AC 4 tests read specs and outcome.json and call load_package (:131, :218). That is the engine's loader, not a command or run entry point. The report gives a reason, but only for the slice's R9 and R10 floor.",
+      "fix": "Cover AC 3 and AC 4 fully in q5b through a run or check entry point.",
+      "status": "PARTIAL",
+      "place": "test_gate_criteria.py:117,223,231",
+      "marks": {
+        "no_change": true
+      },
+      "clipped": false
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{"t": 2.405, "n": 1, "ev": "session_started", "session_id": "3c2d9136-617a-4eb4-a78c-1eca952580f8", "model": "claude-sonnet-5-5", "tools": ["Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 3.615, "n": 2, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SWREbYFJessSJTQLxZvAAG", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/files.txt"}
+{"t": 3.668, "n": 3, "ev": "tool_finished", "call_id": "toolu_01SWREbYFJessSJTQLxZvAAG", "ok": true, "duration_s": 0.054}
+{"t": 4.042, "n": 4, "ev": "tool_started", "name": "Read", "call_id": "toolu_01TFCA87FkHYeuufbV3Pcfjs", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/criteria.md"}
+{"t": 4.08, "n": 5, "ev": "tool_finished", "call_id": "toolu_01TFCA87FkHYeuufbV3Pcfjs", "ok": true, "duration_s": 0.038}
+{"t": 4.24, "n": 6, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01HGDbfRM65WVhbC9pwQ4tZ3", "capability": "list", "subagent": false, "input_summary": ".tempergraph/review/*"}
+{"t": 4.296, "n": 7, "ev": "tool_finished", "call_id": "toolu_01HGDbfRM65WVhbC9pwQ4tZ3", "ok": true, "duration_s": 0.056}
+{"t": 5.467, "n": 8, "ev": "tool_started", "name": "Read", "call_id": "toolu_011n7rfAVUMyAdumvvyX4Lws", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/change.diff"}
+{"t": 5.701, "n": 9, "ev": "tool_finished", "call_id": "toolu_011n7rfAVUMyAdumvvyX4Lws", "ok": false, "duration_s": 0.234}
+{"t": 6.783, "n": 10, "ev": "tool_started", "name": "Read", "call_id": "toolu_016yg7MH3mS5PZGFrYExcFQv", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/change.diff"}
+{"t": 7.023, "n": 11, "ev": "tool_finished", "call_id": "toolu_016yg7MH3mS5PZGFrYExcFQv", "ok": true, "duration_s": 0.24}
+{"n": 13, "ev": "resources", "t": 1167251.04, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 224544}
+{"t": 10.747, "n": 13, "ev": "tool_started", "name": "Read", "call_id": "toolu_014GrJMPkQnEd9XVsaD925iu", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/change.diff"}
+{"t": 10.96, "n": 14, "ev": "tool_finished", "call_id": "toolu_014GrJMPkQnEd9XVsaD925iu", "ok": true, "duration_s": 0.213}
+{"t": 14.709, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_012YjHkgDgdeXWo4haXXcEkn", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/change.diff"}
+{"t": 14.747, "n": 16, "ev": "tool_finished", "call_id": "toolu_012YjHkgDgdeXWo4haXXcEkn", "ok": true, "duration_s": 0.038}
+{"t": 16.703, "n": 17, "ev": "text", "last_line": "Still reading the diff, which is about 1,300 lines in so far, to check the change against the five criteria. Next is the rest of the new tests and the `checks.py` changes."}
+{"t": 17.439, "n": 18, "ev": "tool_started", "name": "Read", "call_id": "toolu_01U8Z9cAzxxW9QPQ3XZfjMjy", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/change.diff"}
+{"t": 17.476, "n": 19, "ev": "tool_finished", "call_id": "toolu_01U8Z9cAzxxW9QPQ3XZfjMjy", "ok": true, "duration_s": 0.037}
+{"t": 19.67, "n": 20, "ev": "tool_started", "name": "Read", "call_id": "toolu_01WwCq77PnL2iX7EdhC68Y5r", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/change.diff"}
+{"t": 19.883, "n": 21, "ev": "tool_finished", "call_id": "toolu_01WwCq77PnL2iX7EdhC68Y5r", "ok": true, "duration_s": 0.213}
+{"n": 23, "ev": "resources", "t": 1167261.049, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 235168}
+{"t": 22.629, "n": 23, "ev": "tool_started", "name": "Read", "call_id": "toolu_01A3sDjVhaU8gQBFhcB4y5ci", "capability": "read", "subagent": false, "input_summary": ".tempergraph/review/change.diff"}
+{"t": 22.658, "n": 24, "ev": "tool_finished", "call_id": "toolu_01A3sDjVhaU8gQBFhcB4y5ci", "ok": true, "duration_s": 0.028}
+{"n": 26, "ev": "resources", "t": 1167271.061, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 235168}
+{"t": 37.977, "n": 26, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012nJ44MzSsR79nHu6cJZris", "capability": "search", "subagent": false, "input_summary": "ts-(code-(once|reuse|base|touch|passes|nobase|mixed|evidence|spend|preview|previewed|session|rerun|ran|left|leftrun)|dis-(over|adrpointer|narrow|preview|previewed|pending|gate|mended)|plan-reading|ds…"}
+{"t": 38.038, "n": 27, "ev": "tool_finished", "call_id": "toolu_012nJ44MzSsR79nHu6cJZris", "ok": true, "duration_s": 0.061}
+{"n": 29, "ev": "resources", "t": 1167281.069, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 235168}
+{"t": 44.63, "n": 29, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017GLBqx9Y9ZWvVN6V77MQSD", "capability": "search", "subagent": false, "input_summary": "\"revision\":"}
+{"t": 44.656, "n": 30, "ev": "tool_finished", "call_id": "toolu_017GLBqx9Y9ZWvVN6V77MQSD", "ok": true, "duration_s": 0.026}
+{"t": 45.689, "n": 31, "ev": "tool_started", "name": "Grep", "call_id": "toolu_012pXiydDUpkpfvyh8H1B6sE", "capability": "search", "subagent": false, "input_summary": "lines\\b"}
+{"t": 45.736, "n": 32, "ev": "tool_finished", "call_id": "toolu_012pXiydDUpkpfvyh8H1B6sE", "ok": true, "duration_s": 0.047}
+{"t": 49.554, "n": 33, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01EfQaQjzzJwg2c1men9WE29", "capability": "search", "subagent": false, "input_summary": "\"revision\": 3[5-9]"}
+{"t": 49.577, "n": 34, "ev": "tool_finished", "call_id": "toolu_01EfQaQjzzJwg2c1men9WE29", "ok": true, "duration_s": 0.022}
+{"n": 36, "ev": "resources", "t": 1167291.078, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 235168}
+{"t": 50.693, "n": 36, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01Y13tAr1zHzpsoU3xYUtdBo", "capability": "search", "subagent": false, "input_summary": "\\blines\\b|_evidence\\(|_reuse\\("}
+{"t": 50.72, "n": 37, "ev": "tool_finished", "call_id": "toolu_01Y13tAr1zHzpsoU3xYUtdBo", "ok": true, "duration_s": 0.027}
+{"t": 56.089, "n": 38, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SejDj41QSgbAMyELNKjBVc", "capability": "search", "subagent": false, "input_summary": "revisions?\\b.*(stamp|bump|latest|max)|stamp.*revision"}
+{"t": 56.115, "n": 39, "ev": "tool_finished", "call_id": "toolu_01SejDj41QSgbAMyELNKjBVc", "ok": true, "duration_s": 0.026}
+{"t": 57.019, "n": 40, "ev": "tool_started", "name": "Grep", "call_id": "toolu_013DRisaDSHrZJwnfoZyKBwr", "capability": "search", "subagent": false, "input_summary": "form-only|form only"}
+{"t": 57.056, "n": 41, "ev": "tool_finished", "call_id": "toolu_013DRisaDSHrZJwnfoZyKBwr", "ok": true, "duration_s": 0.037}
+{"t": 59.659, "n": 42, "ev": "tool_started", "name": "Grep", "call_id": "toolu_016CWWYzg6CpFYufPq6nstJV", "capability": "search", "subagent": false, "input_summary": "revision"}
+{"t": 59.694, "n": 43, "ev": "tool_finished", "call_id": "toolu_016CWWYzg6CpFYufPq6nstJV", "ok": true, "duration_s": 0.036}
+{"n": 45, "ev": "resources", "t": 1167301.087, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 239296}
+{"t": 60.705, "n": 45, "ev": "text", "last_line": "The engine's stamp is tied to the outcome revision, so a criteria change without a revision bump leaves the stamp stale. I'm writing the findings now."}
+{"n": 47, "ev": "resources", "t": 1167311.1, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 243392}
+{"t": 72.369, "n": 47, "ev": "tool_started", "name": "Write", "call_id": "toolu_01DbHx39cVoNLAyziWfqddZ7", "capability": "write", "subagent": false, "input_summary": ".tempergraph/review/findings.md"}
+{"t": 72.403, "n": 48, "ev": "tool_finished", "call_id": "toolu_01DbHx39cVoNLAyziWfqddZ7", "ok": true, "duration_s": 0.034}
+{"t": 75.465, "n": 49, "ev": "text", "last_line": "The line numbers in findings 2, 3, 4, 6, 7 and 8 came from the diff file, not the source files. I'm looking up the real lines."}
+{"t": 76.667, "n": 50, "ev": "tool_started", "name": "Grep", "call_id": "toolu_018H68witjBGvYVARMPJpSHr", "capability": "search", "subagent": false, "input_summary": "def test_ac_3_the_ten_form_only|^BASE_CRITERIA|def test_every_judge_text_grades_unmet_only"}
+{"t": 76.689, "n": 51, "ev": "tool_finished", "call_id": "toolu_018H68witjBGvYVARMPJpSHr", "ok": true, "duration_s": 0.023}
+{"t": 77.703, "n": 52, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01B99Qdn15ZPHRGpqKjFGjsN", "capability": "search", "subagent": false, "input_summary": "its git run is reused on an unchanged tree"}
+{"t": 77.732, "n": 53, "ev": "tool_finished", "call_id": "toolu_01B99Qdn15ZPHRGpqKjFGjsN", "ok": true, "duration_s": 0.028}
+{"t": 78.742, "n": 54, "ev": "tool_started", "name": "Grep", "call_id": "toolu_017b4Yf8TJHv4KhbaWweMhp8", "capability": "search", "subagent": false, "input_summary": "ts-code-leftrun"}
+{"t": 78.769, "n": 55, "ev": "tool_finished", "call_id": "toolu_017b4Yf8TJHv4KhbaWweMhp8", "ok": true, "duration_s": 0.027}
+{"t": 79.662, "n": 56, "ev": "tool_started", "name": "Grep", "call_id": "toolu_013TL87UGD9Tg1RRZQsK41FS", "capability": "search", "subagent": false, "input_summary": "GCR-AC2"}
+{"t": 79.689, "n": 57, "ev": "tool_finished", "call_id": "toolu_013TL87UGD9Tg1RRZQsK41FS", "ok": true, "duration_s": 0.027}
+{"n": 59, "ev": "resources", "t": 1167321.111, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 247216}
+{"t": 88.669, "n": 59, "ev": "tool_started", "name": "Write", "call_id": "toolu_013uQdEyWqumLVRD1ztjt38M", "capability": "write", "subagent": false, "input_summary": ".tempergraph/review/findings.md"}
+{"t": 88.706, "n": 60, "ev": "tool_finished", "call_id": "toolu_013uQdEyWqumLVRD1ztjt38M", "ok": true, "duration_s": 0.037}
+{"n": 62, "ev": "resources", "t": 1167331.119, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 247216}
+{"t": 92.784, "n": 62, "ev": "text", "last_line": "ARTIFACT findings: .tempergraph/review/findings.md"}
+{"t": 93.164, "n": 63, "ev": "result", "ok": true, "text": "I found four blocking problems and four that don't block, and wrote them to the findings draft. I only read files, as the review requires. I did not run any tests.\n\n**Blocking**\n- **Revision:** the change deletes 27 criteria but leaves the outcome revision at 38 and adds no `revisions` entry. The engine's stamp compares the outcome revision with the stamped one, so the stamp goes stale.\n- **Criterion 3:** the ten form-only criteria are untouched. The change adds no check change, no lowering and no must-pass fixture from a recorded artifact. The only test asserts their severities are unchanged.\n- **Criterion 4:** no file of the change holds the table of changed criteria, consumers, fires, escapes and what guards each fact afterwards.\n- **Criterion 2:** the tests only check that three new sentences appear in the judge briefs, plus a stand-in judge that already follows them. Nothing replays the recorded cases to show they now end in a re-read or a note.\n\n**Not blocking**\n- The 48 `independent_review` calibration fixtures still carry a `ts-rev-step` finding.\n- `code.spec.md` now has no newline at the end, and five criteria moved above the new section 7.\n- Two comments in `checks.py` refer to the deleted `_reuse` call.\n- `ts-rev-step` is stated by no spec row after its removal, though a test hard-codes it as the 27th package fact.\n\nARTIFACT findings: .tempergraph/review/findings.md", "subtype": "success", "is_error": false, "session_id": "3c2d9136-617a-4eb4-a78c-1eca952580f8"}

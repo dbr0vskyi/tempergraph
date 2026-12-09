@@ -1,0 +1,1389 @@
+{"t": 2.166, "n": 1, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 3.299, "n": 2, "ev": "text", "last_line": "I'll start by reading the plan, the triage note, and the rule files."}
+{"t": 3.733, "n": 3, "ev": "tool_started", "name": "Read", "call_id": "toolu_017QDy7D1zcRKeyPSHUmknCn", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/docs/plans/q5.plan.md"}
+{"t": 3.779, "n": 4, "ev": "tool_finished", "call_id": "toolu_017QDy7D1zcRKeyPSHUmknCn", "ok": false, "duration_s": 0.046}
+{"t": 4.173, "n": 5, "ev": "tool_started", "name": "Read", "call_id": "toolu_0182zfNmDenmspqQRuUG713C", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/task-notes.rule.md"}
+{"t": 4.204, "n": 6, "ev": "tool_finished", "call_id": "toolu_0182zfNmDenmspqQRuUG713C", "ok": true, "duration_s": 0.031}
+{"t": 4.528, "n": 7, "ev": "tool_started", "name": "Read", "call_id": "toolu_01L7NroX3L3MC9uiRLqxA5cR", "capability": "read", "subagent": false, "input_summary": ".claude/rules/temperspec/plan.rule.md"}
+{"t": 4.566, "n": 8, "ev": "tool_finished", "call_id": "toolu_01L7NroX3L3MC9uiRLqxA5cR", "ok": true, "duration_s": 0.038}
+{"t": 6.129, "n": 9, "ev": "tool_started", "name": "Glob", "call_id": "toolu_01JwNdtJmy86YHTfNjnpeVpP", "capability": "list", "subagent": false, "input_summary": "**/q5.*"}
+{"t": 6.184, "n": 10, "ev": "tool_finished", "call_id": "toolu_01JwNdtJmy86YHTfNjnpeVpP", "ok": true, "duration_s": 0.056}
+{"t": 7.408, "n": 11, "ev": "tool_started", "name": "Read", "call_id": "toolu_01XjvwcPL5Gq83mPrx3w1N3c", "capability": "read", "subagent": false, "input_summary": "docs/plans/q5.plan.md"}
+{"t": 7.778, "n": 12, "ev": "tool_started", "name": "Read", "call_id": "toolu_018Nnch4n6M8yZFNRyKA1HQN", "capability": "read", "subagent": false, "input_summary": "docs/tasks/q5.triage.md"}
+{"t": 7.796, "n": 13, "ev": "tool_finished", "call_id": "toolu_018Nnch4n6M8yZFNRyKA1HQN", "ok": true, "duration_s": 0.018}
+{"t": 7.848, "n": 14, "ev": "tool_finished", "call_id": "toolu_01XjvwcPL5Gq83mPrx3w1N3c", "ok": true, "duration_s": 0.439}
+{"t": 8.141, "n": 15, "ev": "tool_started", "name": "Read", "call_id": "toolu_017A7XCUEMenXSELtK8bd5M5", "capability": "read", "subagent": false, "input_summary": "docs/tasks/q5.review.md"}
+{"t": 8.16, "n": 16, "ev": "tool_finished", "call_id": "toolu_017A7XCUEMenXSELtK8bd5M5", "ok": true, "duration_s": 0.019}
+{"t": 8.476, "n": 17, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EGBG9ptjBanHkM9E5b23Qi", "capability": "read", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 8.503, "n": 18, "ev": "tool_finished", "call_id": "toolu_01EGBG9ptjBanHkM9E5b23Qi", "ok": true, "duration_s": 0.027}
+{"n": 20, "ev": "resources", "t": 1194835.63, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 229680}
+{"t": 19.122, "n": 20, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01HbFRwYqaHhwFLgx6cuUHQj", "capability": "shell", "subagent": false, "input_summary": "git log --oneline -15"}
+{"t": 19.547, "n": 21, "ev": "tool_finished", "call_id": "toolu_01HbFRwYqaHhwFLgx6cuUHQj", "ok": true, "duration_s": 0.424}
+{"t": 19.608, "n": 22, "ev": "tool_started", "name": "Read", "call_id": "toolu_01YDCPZCpZ8yka2xhtLa56CK", "capability": "read", "subagent": false, "input_summary": "docs/tasks/q5.handoff.md"}
+{"t": 19.636, "n": 23, "ev": "tool_finished", "call_id": "toolu_01YDCPZCpZ8yka2xhtLa56CK", "ok": true, "duration_s": 0.029}
+{"n": 25, "ev": "resources", "t": 1194845.638, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 236160}
+{"n": 26, "ev": "resources", "t": 1194855.647, "cpu_s": 2.0, "processes": 1, "rss_peak_kb": 236160}
+{"t": 30.595, "n": 26, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01GGBkW2WNaCNjBPKP3pmzqK", "capability": "search", "subagent": false, "input_summary": "\"revision\"|\"revisions\""}
+{"t": 30.621, "n": 27, "ev": "tool_finished", "call_id": "toolu_01GGBkW2WNaCNjBPKP3pmzqK", "ok": true, "duration_s": 0.026}
+{"t": 31.431, "n": 28, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01SECFkXgVfhznGuupmYTXtV", "capability": "search", "subagent": false, "input_summary": "revision"}
+{"t": 31.447, "n": 29, "ev": "tool_finished", "call_id": "toolu_01SECFkXgVfhznGuupmYTXtV", "ok": true, "duration_s": 0.016}
+{"t": 32.429, "n": 30, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01RPTaqkM9khiKueqWY7UoQL", "capability": "search", "subagent": false, "input_summary": "outcome.*revision|revision.*outcome"}
+{"t": 32.47, "n": 31, "ev": "tool_finished", "call_id": "toolu_01RPTaqkM9khiKueqWY7UoQL", "ok": true, "duration_s": 0.041}
+{"t": 34.837, "n": 32, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PP8W6VJaKu6yNogLL4VnS1", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/outcome.json"}
+{"t": 34.859, "n": 33, "ev": "tool_finished", "call_id": "toolu_01PP8W6VJaKu6yNogLL4VnS1", "ok": true, "duration_s": 0.022}
+{"t": 35.705, "n": 34, "ev": "tool_started", "name": "Grep", "call_id": "toolu_018AoaiScEZ4VBgohtU2NVKS", "capability": "search", "subagent": false, "input_summary": "revision"}
+{"t": 35.731, "n": 35, "ev": "tool_finished", "call_id": "toolu_018AoaiScEZ4VBgohtU2NVKS", "ok": true, "duration_s": 0.027}
+{"t": 38.149, "n": 36, "ev": "text", "last_line": "I'm working through the four blocking review findings. I'm checking how the stamp handles an outcome revision bump, because that decides whether finding 1 can be fixed in `outcome.json`."}
+{"t": 39.01, "n": 37, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EU9bk2D1LU3eiu5ry7ia9C", "capability": "read", "subagent": false, "input_summary": "plugins/tempergraph/engine/src/tempergraph/package/stamp.py"}
+{"t": 39.043, "n": 38, "ev": "tool_finished", "call_id": "toolu_01EU9bk2D1LU3eiu5ry7ia9C", "ok": true, "duration_s": 0.033}
+{"t": 39.781, "n": 39, "ev": "tool_started", "name": "Read", "call_id": "toolu_01KspdVmEyZ5bSnjfMz3WsZ7", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/outcome.json"}
+{"t": 39.813, "n": 40, "ev": "tool_finished", "call_id": "toolu_01KspdVmEyZ5bSnjfMz3WsZ7", "ok": true, "duration_s": 0.032}
+{"n": 42, "ev": "resources", "t": 1194865.656, "cpu_s": 3.0, "processes": 1, "rss_peak_kb": 241936}
+{"t": 42.993, "n": 42, "ev": "text", "last_line": "Revision 39 is the designed route: `accept_revision` takes a newer revision as the owner's re-approval. I'm adding the entry and bumping the revision."}
+{"t": 45.701, "n": 43, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01HrKzL3qU9qfX8Sh82PZHW8", "capability": "edit", "subagent": false, "input_summary": "plugins/temperspec-tgraph/outcome.json"}
+{"t": 45.741, "n": 44, "ev": "tool_finished", "call_id": "toolu_01HrKzL3qU9qfX8Sh82PZHW8", "ok": true, "duration_s": 0.04}
+{"t": 46.433, "n": 45, "ev": "tool_started", "name": "Read", "call_id": "toolu_011UG1rtJCwxFRYSuSGj37Kc", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/outcome.json"}
+{"t": 46.465, "n": 46, "ev": "tool_finished", "call_id": "toolu_011UG1rtJCwxFRYSuSGj37Kc", "ok": true, "duration_s": 0.032}
+{"t": 48.254, "n": 47, "ev": "tool_started", "name": "Edit", "call_id": "toolu_017GAmtN29UWQnHh19AjWb4H", "capability": "edit", "subagent": false, "input_summary": "plugins/temperspec-tgraph/outcome.json"}
+{"t": 48.287, "n": 48, "ev": "tool_finished", "call_id": "toolu_017GAmtN29UWQnHh19AjWb4H", "ok": true, "duration_s": 0.033}
+{"t": 48.921, "n": 49, "ev": "tool_started", "name": "Read", "call_id": "toolu_01XhVXnq3bMZLsXbtaGbkkx9", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_gate_criteria.py"}
+{"t": 48.943, "n": 50, "ev": "tool_finished", "call_id": "toolu_01XhVXnq3bMZLsXbtaGbkkx9", "ok": true, "duration_s": 0.022}
+{"t": 49.32, "n": 51, "ev": "tool_started", "name": "Read", "call_id": "toolu_01CMCGNAwanvsp6WKVEuYWGa", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_judge_reread_run.py"}
+{"t": 49.35, "n": 52, "ev": "tool_finished", "call_id": "toolu_01CMCGNAwanvsp6WKVEuYWGa", "ok": true, "duration_s": 0.03}
+{"n": 54, "ev": "resources", "t": 1194875.664, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 247584}
+{"t": 56.875, "n": 54, "ev": "tool_started", "name": "Grep", "call_id": "toolu_011S3gYC1dbfKVZ2sEJbBxNQ", "capability": "search", "subagent": false, "input_summary": "unread|place"}
+{"t": 56.909, "n": 55, "ev": "tool_finished", "call_id": "toolu_011S3gYC1dbfKVZ2sEJbBxNQ", "ok": true, "duration_s": 0.034}
+{"n": 57, "ev": "resources", "t": 1194885.674, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 249744}
+{"t": 61.503, "n": 57, "ev": "text", "last_line": "I'm extending the stand-in judge with two cases from the recorded failures: five blockers marked at once, and a marked block that names no place."}
+{"t": 65.242, "n": 58, "ev": "tool_started", "name": "Edit", "call_id": "toolu_013Js29CLyrgZ42xm4v72h7Y", "capability": "edit", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_judge_reread_run.py"}
+{"t": 65.266, "n": 59, "ev": "tool_finished", "call_id": "toolu_013Js29CLyrgZ42xm4v72h7Y", "ok": true, "duration_s": 0.024}
+{"t": 68.581, "n": 60, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01P5f9HKVZ93621nrUwBri2k", "capability": "edit", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_judge_reread_run.py"}
+{"t": 68.614, "n": 61, "ev": "tool_finished", "call_id": "toolu_01P5f9HKVZ93621nrUwBri2k", "ok": true, "duration_s": 0.034}
+{"n": 63, "ev": "resources", "t": 1194895.682, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 258624}
+{"t": 73.725, "n": 63, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01KHPZRbdzwLrYNPwbDcdSd5", "capability": "edit", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_judge_reread_run.py"}
+{"t": 73.75, "n": 64, "ev": "tool_finished", "call_id": "toolu_01KHPZRbdzwLrYNPwbDcdSd5", "ok": true, "duration_s": 0.025}
+{"t": 74.028, "n": 65, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01BFLpSaXGV3oCcxXppCoQSV", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/temperspec-tgraph/tests/test_judge_reread_run.py -n 0 -q"}
+{"n": 67, "ev": "resources", "t": 1194905.692, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 258624}
+{"n": 68, "ev": "resources", "t": 1194915.7, "cpu_s": 4.0, "processes": 1, "rss_peak_kb": 258624}
+{"n": 69, "ev": "resources", "t": 1194925.708, "cpu_s": 5.0, "processes": 1, "rss_peak_kb": 258624}
+{"n": 70, "ev": "resources", "t": 1194935.716, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 71, "ev": "resources", "t": 1194945.725, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 72, "ev": "resources", "t": 1194955.733, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 133.075, "n": 72, "ev": "tool_finished", "call_id": "toolu_01BFLpSaXGV3oCcxXppCoQSV", "ok": true, "duration_s": 59.047}
+{"t": 136.647, "n": 73, "ev": "text", "last_line": "Both new cases pass. I'm running the test files that read the outcome revision, since I bumped it."}
+{"t": 137.543, "n": 74, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Qn38yT7ue8Zwn9acsSKPH6", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/temperspec-tgraph/tests/test_gate_criteria.py plugins/temperspec-tgraph/tests/test_file_removal.py plugins/temperspec-tgraph/tests/test_independent_review.py plugins/tempersp…"}
+{"n": 76, "ev": "resources", "t": 1194965.742, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 77, "ev": "resources", "t": 1194975.751, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 78, "ev": "resources", "t": 1194985.76, "cpu_s": 6.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 79, "ev": "resources", "t": 1194995.769, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 80, "ev": "resources", "t": 1195005.776, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 81, "ev": "resources", "t": 1195015.785, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 82, "ev": "resources", "t": 1195025.795, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 83, "ev": "resources", "t": 1195035.803, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 84, "ev": "resources", "t": 1195045.813, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 85, "ev": "resources", "t": 1195055.822, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 86, "ev": "resources", "t": 1195065.832, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 87, "ev": "resources", "t": 1195075.841, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 88, "ev": "resources", "t": 1195085.851, "cpu_s": 7.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 89, "ev": "resources", "t": 1195095.859, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 90, "ev": "resources", "t": 1195105.867, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 287.438, "n": 90, "ev": "tool_finished", "call_id": "toolu_01Qn38yT7ue8Zwn9acsSKPH6", "ok": true, "duration_s": 149.895}
+{"n": 92, "ev": "resources", "t": 1195115.878, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 292.684, "n": 92, "ev": "text", "last_line": "Now I'll update the report. I'm replacing the review-answer section with what this visit built, and I'm adding the full change table of the 27."}
+{"n": 94, "ev": "resources", "t": 1195125.889, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 95, "ev": "resources", "t": 1195135.901, "cpu_s": 8.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 313.563, "n": 95, "ev": "tool_started", "name": "Edit", "call_id": "toolu_015ErB2CXgWFjU1k8NRehqNk", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 313.634, "n": 96, "ev": "tool_finished", "call_id": "toolu_015ErB2CXgWFjU1k8NRehqNk", "ok": true, "duration_s": 0.071}
+{"t": 317.747, "n": 97, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01HiBcXPQvgLoB43EAbEMftz", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 317.772, "n": 98, "ev": "tool_finished", "call_id": "toolu_01HiBcXPQvgLoB43EAbEMftz", "ok": true, "duration_s": 0.025}
+{"t": 319.383, "n": 99, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01H946Lrt9Qif42HSNsk6hM5", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 319.406, "n": 100, "ev": "tool_finished", "call_id": "toolu_01H946Lrt9Qif42HSNsk6hM5", "ok": true, "duration_s": 0.024}
+{"n": 102, "ev": "resources", "t": 1195145.912, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 323.882, "n": 102, "ev": "tool_started", "name": "Edit", "call_id": "toolu_017HcWKwc6QD6eJWT3Fn2mQu", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 323.904, "n": 103, "ev": "tool_finished", "call_id": "toolu_017HcWKwc6QD6eJWT3Fn2mQu", "ok": true, "duration_s": 0.022}
+{"t": 327.213, "n": 104, "ev": "tool_started", "name": "Edit", "call_id": "toolu_011rF1hD4Gjvwhp292FJq2Uk", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 327.246, "n": 105, "ev": "tool_finished", "call_id": "toolu_011rF1hD4Gjvwhp292FJq2Uk", "ok": true, "duration_s": 0.033}
+{"t": 328.992, "n": 106, "ev": "text", "last_line": "All 40 rows carry a mark, so I'm setting the plan status to `completed`. Then I'll make the one preview run."}
+{"t": 329.859, "n": 107, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01AX2tqfpfZTVSraGaF8CCWE", "capability": "edit", "subagent": false, "input_summary": "docs/plans/q5.plan.md"}
+{"t": 329.89, "n": 108, "ev": "tool_finished", "call_id": "toolu_01AX2tqfpfZTVSraGaF8CCWE", "ok": true, "duration_s": 0.032}
+{"n": 110, "ev": "resources", "t": 1195155.924, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 330.562, "n": 110, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01W9aNYf9GdybN3VseGH8jNs", "capability": "shell", "subagent": false, "input_summary": "tempergraph self-check 32f29871a475e3f1fd5442f5f1afb322"}
+{"n": 112, "ev": "resources", "t": 1195165.932, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 113, "ev": "resources", "t": 1195175.941, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 114, "ev": "resources", "t": 1195185.949, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 115, "ev": "resources", "t": 1195195.957, "cpu_s": 9.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 116, "ev": "resources", "t": 1195205.969, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 117, "ev": "resources", "t": 1195215.979, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 118, "ev": "resources", "t": 1195225.99, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 119, "ev": "resources", "t": 1195236.0, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 120, "ev": "resources", "t": 1195246.01, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 121, "ev": "resources", "t": 1195256.019, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 122, "ev": "resources", "t": 1195266.028, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 123, "ev": "resources", "t": 1195276.037, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 124, "ev": "resources", "t": 1195286.046, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 125, "ev": "resources", "t": 1195296.055, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 126, "ev": "resources", "t": 1195306.064, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 127, "ev": "resources", "t": 1195316.073, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 128, "ev": "resources", "t": 1195326.08, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 129, "ev": "resources", "t": 1195336.089, "cpu_s": 10.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 130, "ev": "resources", "t": 1195346.098, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 131, "ev": "resources", "t": 1195356.106, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 132, "ev": "resources", "t": 1195366.115, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 133, "ev": "resources", "t": 1195376.124, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 134, "ev": "resources", "t": 1195386.133, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 135, "ev": "resources", "t": 1195396.141, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 136, "ev": "resources", "t": 1195406.152, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 137, "ev": "resources", "t": 1195416.161, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 138, "ev": "resources", "t": 1195426.17, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 139, "ev": "resources", "t": 1195436.179, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 140, "ev": "resources", "t": 1195446.187, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 141, "ev": "resources", "t": 1195456.196, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 142, "ev": "resources", "t": 1195466.205, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 143, "ev": "resources", "t": 1195476.213, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 144, "ev": "resources", "t": 1195486.221, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 145, "ev": "resources", "t": 1195496.23, "cpu_s": 11.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 146, "ev": "resources", "t": 1195506.239, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 147, "ev": "resources", "t": 1195516.247, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 148, "ev": "resources", "t": 1195526.256, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 149, "ev": "resources", "t": 1195536.264, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 150, "ev": "resources", "t": 1195546.273, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 151, "ev": "resources", "t": 1195556.283, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 152, "ev": "resources", "t": 1195566.291, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 153, "ev": "resources", "t": 1195576.301, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 154, "ev": "resources", "t": 1195586.31, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 155, "ev": "resources", "t": 1195596.318, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 156, "ev": "resources", "t": 1195606.327, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 157, "ev": "resources", "t": 1195616.335, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 158, "ev": "resources", "t": 1195626.343, "cpu_s": 12.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 159, "ev": "resources", "t": 1195636.352, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 160, "ev": "resources", "t": 1195646.36, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 161, "ev": "resources", "t": 1195656.367, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 162, "ev": "resources", "t": 1195666.377, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 163, "ev": "resources", "t": 1195676.386, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 164, "ev": "resources", "t": 1195686.395, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 165, "ev": "resources", "t": 1195696.403, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 166, "ev": "resources", "t": 1195706.411, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 167, "ev": "resources", "t": 1195716.42, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 168, "ev": "resources", "t": 1195726.428, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 169, "ev": "resources", "t": 1195736.437, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 170, "ev": "resources", "t": 1195746.445, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 171, "ev": "resources", "t": 1195756.458, "cpu_s": 13.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 931.094, "n": 171, "ev": "tool_finished", "call_id": "toolu_01W9aNYf9GdybN3VseGH8jNs", "ok": true, "duration_s": 600.532}
+{"t": 932.17, "n": 172, "ev": "text", "last_line": "The preview is still running in the background. I'll wait for its notification, and I won't start a second copy."}
+{"t": 932.687, "n": 173, "ev": "tool_started", "name": "Bash", "call_id": "toolu_017aa1LfQz1AKCqUg9vhJ8jV", "capability": "shell", "subagent": false, "input_summary": "sleep 1; echo waiting"}
+{"t": 933.103, "n": 174, "ev": "tool_finished", "call_id": "toolu_017aa1LfQz1AKCqUg9vhJ8jV", "ok": true, "duration_s": 0.416}
+{"t": 934.563, "n": 175, "ev": "tool_started", "name": "Read", "call_id": "toolu_01PMeGfXFg7kzjtYqE1V9Awn", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 934.601, "n": 176, "ev": "tool_finished", "call_id": "toolu_01PMeGfXFg7kzjtYqE1V9Awn", "ok": true, "duration_s": 0.038}
+{"t": 938.292, "n": 177, "ev": "text", "last_line": "That notification was only my `sleep` helper finishing. The preview itself is still running. I'll check its output file."}
+{"t": 939.032, "n": 178, "ev": "tool_started", "name": "Read", "call_id": "toolu_01FuYWPAirrdRdTgaaoehdoH", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 939.073, "n": 179, "ev": "tool_finished", "call_id": "toolu_01FuYWPAirrdRdTgaaoehdoH", "ok": true, "duration_s": 0.041}
+{"t": 940.258, "n": 180, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Jn4Jcmj6DTQezvQKaUTNvW", "capability": "shell", "subagent": false, "input_summary": "sleep 240; echo done"}
+{"t": 940.65, "n": 181, "ev": "tool_finished", "call_id": "toolu_01Jn4Jcmj6DTQezvQKaUTNvW", "ok": true, "duration_s": 0.392}
+{"n": 183, "ev": "resources", "t": 1195766.468, "cpu_s": 14.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 941.551, "n": 183, "ev": "text", "last_line": "The preview is still running. I'm waiting for the next notification before reading its result."}
+{"t": 941.963, "n": 184, "ev": "result", "ok": true, "text": "The preview is still running. I'm waiting for the next notification before reading its result.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 186, "ev": "resources", "t": 1195776.477, "cpu_s": 14.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 187, "ev": "resources", "t": 1195786.486, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 188, "ev": "resources", "t": 1195796.496, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 189, "ev": "resources", "t": 1195806.506, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 190, "ev": "resources", "t": 1195816.52, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 191, "ev": "resources", "t": 1195826.531, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 192, "ev": "resources", "t": 1195836.54, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 193, "ev": "resources", "t": 1195846.548, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 194, "ev": "resources", "t": 1195856.556, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 195, "ev": "resources", "t": 1195866.569, "cpu_s": 15.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 196, "ev": "resources", "t": 1195876.577, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 197, "ev": "resources", "t": 1195886.586, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 198, "ev": "resources", "t": 1195896.595, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 199, "ev": "resources", "t": 1195906.605, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 200, "ev": "resources", "t": 1195916.613, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 201, "ev": "resources", "t": 1195926.622, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 202, "ev": "resources", "t": 1195936.63, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 203, "ev": "resources", "t": 1195946.64, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 204, "ev": "resources", "t": 1195956.648, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 205, "ev": "resources", "t": 1195966.657, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 206, "ev": "resources", "t": 1195976.665, "cpu_s": 16.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 207, "ev": "resources", "t": 1195986.673, "cpu_s": 17.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 208, "ev": "resources", "t": 1195996.686, "cpu_s": 17.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1180.8, "n": 208, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"n": 210, "ev": "resources", "t": 1196006.695, "cpu_s": 17.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1183.281, "n": 210, "ev": "tool_started", "name": "Read", "call_id": "toolu_017mLCZexwDFMgnjbS5u6Kya", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 1183.387, "n": 211, "ev": "tool_finished", "call_id": "toolu_017mLCZexwDFMgnjbS5u6Kya", "ok": true, "duration_s": 0.106}
+{"t": 1184.816, "n": 212, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01WCPcooRBzUekhTAm9Z7ehm", "capability": "shell", "subagent": false, "input_summary": "sleep 280; echo done"}
+{"t": 1185.25, "n": 213, "ev": "tool_finished", "call_id": "toolu_01WCPcooRBzUekhTAm9Z7ehm", "ok": true, "duration_s": 0.434}
+{"t": 1186.1, "n": 214, "ev": "text", "last_line": "The preview still hasn't written anything. I'm waiting on it again."}
+{"t": 1186.519, "n": 215, "ev": "result", "ok": true, "text": "The preview still hasn't written anything. I'm waiting on it again.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 217, "ev": "resources", "t": 1196016.705, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 218, "ev": "resources", "t": 1196026.714, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 219, "ev": "resources", "t": 1196036.723, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 220, "ev": "resources", "t": 1196046.731, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 221, "ev": "resources", "t": 1196056.74, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 222, "ev": "resources", "t": 1196066.748, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 223, "ev": "resources", "t": 1196076.756, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 224, "ev": "resources", "t": 1196086.765, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 225, "ev": "resources", "t": 1196096.778, "cpu_s": 18.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 226, "ev": "resources", "t": 1196106.787, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 227, "ev": "resources", "t": 1196116.795, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 228, "ev": "resources", "t": 1196126.805, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 229, "ev": "resources", "t": 1196136.814, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 230, "ev": "resources", "t": 1196146.823, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 231, "ev": "resources", "t": 1196156.832, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 232, "ev": "resources", "t": 1196166.842, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 233, "ev": "resources", "t": 1196176.852, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 234, "ev": "resources", "t": 1196186.861, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 235, "ev": "resources", "t": 1196196.87, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 236, "ev": "resources", "t": 1196206.879, "cpu_s": 19.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 237, "ev": "resources", "t": 1196216.887, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 238, "ev": "resources", "t": 1196226.896, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 239, "ev": "resources", "t": 1196236.908, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 240, "ev": "resources", "t": 1196246.919, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 241, "ev": "resources", "t": 1196256.927, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 242, "ev": "resources", "t": 1196266.936, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 243, "ev": "resources", "t": 1196276.945, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 244, "ev": "resources", "t": 1196286.955, "cpu_s": 20.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1465.323, "n": 244, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 1467.115, "n": 245, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Av93iVVwFTSkTSbcGKGp6h", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 1467.185, "n": 246, "ev": "tool_finished", "call_id": "toolu_01Av93iVVwFTSkTSbcGKGp6h", "ok": true, "duration_s": 0.069}
+{"t": 1470.789, "n": 247, "ev": "tool_started", "name": "Bash", "call_id": "toolu_012frPNXq6wmct3azp8WLymo", "capability": "shell", "subagent": false, "input_summary": "sleep 200; echo done"}
+{"t": 1471.216, "n": 248, "ev": "tool_finished", "call_id": "toolu_012frPNXq6wmct3azp8WLymo", "ok": true, "duration_s": 0.427}
+{"n": 250, "ev": "resources", "t": 1196296.963, "cpu_s": 21.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1472.369, "n": 250, "ev": "text", "last_line": "The preview is at about 20 minutes of total runtime and still hasn't reported. I'm waiting once more, and I'll read its result when this finishes."}
+{"t": 1472.77, "n": 251, "ev": "result", "ok": true, "text": "The preview is at about 20 minutes of total runtime and still hasn't reported. I'm waiting once more, and I'll read its result when this finishes.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 253, "ev": "resources", "t": 1196306.973, "cpu_s": 21.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 254, "ev": "resources", "t": 1196316.984, "cpu_s": 22.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 255, "ev": "resources", "t": 1196326.992, "cpu_s": 22.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 256, "ev": "resources", "t": 1196337.0, "cpu_s": 22.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 257, "ev": "resources", "t": 1196347.009, "cpu_s": 22.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1531.077, "n": 257, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"n": 259, "ev": "resources", "t": 1196357.02, "cpu_s": 22.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1533.541, "n": 259, "ev": "text", "last_line": "The preview was killed at the background limit and left no output. I changed nothing after starting it, so I'm restarting it once with the longest timeout."}
+{"t": 1534.38, "n": 260, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01DynJuHc4KktVYbWJqtJwBn", "capability": "shell", "subagent": false, "input_summary": "tempergraph self-check 32f29871a475e3f1fd5442f5f1afb322"}
+{"t": 1534.77, "n": 261, "ev": "tool_finished", "call_id": "toolu_01DynJuHc4KktVYbWJqtJwBn", "ok": true, "duration_s": 0.39}
+{"t": 1535.689, "n": 262, "ev": "text", "last_line": "The preview is running again with the longest timeout. I'm waiting for its completion notification."}
+{"t": 1536.09, "n": 263, "ev": "result", "ok": true, "text": "The preview is running again with the longest timeout. I'm waiting for its completion notification.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 265, "ev": "resources", "t": 1196367.028, "cpu_s": 22.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 266, "ev": "resources", "t": 1196377.037, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 267, "ev": "resources", "t": 1196387.046, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 268, "ev": "resources", "t": 1196397.055, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 269, "ev": "resources", "t": 1196407.063, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 270, "ev": "resources", "t": 1196417.072, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 271, "ev": "resources", "t": 1196427.081, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 272, "ev": "resources", "t": 1196437.09, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 273, "ev": "resources", "t": 1196447.099, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 274, "ev": "resources", "t": 1196457.107, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 275, "ev": "resources", "t": 1196467.117, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 276, "ev": "resources", "t": 1196477.126, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 277, "ev": "resources", "t": 1196487.135, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 278, "ev": "resources", "t": 1196497.152, "cpu_s": 23.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1671.543, "n": 278, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 1673.301, "n": 279, "ev": "text", "last_line": "That was my sleep helper again, not the preview. I'm still waiting on the restarted preview."}
+{"t": 1673.694, "n": 280, "ev": "tool_started", "name": "Bash", "call_id": "toolu_014UYHugx2fvnmxZ5wSezAyW", "capability": "shell", "subagent": false, "input_summary": "sleep 290; echo done"}
+{"t": 1674.192, "n": 281, "ev": "tool_finished", "call_id": "toolu_014UYHugx2fvnmxZ5wSezAyW", "ok": true, "duration_s": 0.499}
+{"t": 1675.043, "n": 282, "ev": "text", "last_line": "Still waiting on the preview. I'll read its output once this timer finishes."}
+{"t": 1675.483, "n": 283, "ev": "result", "ok": true, "text": "Still waiting on the preview. I'll read its output once this timer finishes.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 285, "ev": "resources", "t": 1196507.161, "cpu_s": 24.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 286, "ev": "resources", "t": 1196517.169, "cpu_s": 24.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 287, "ev": "resources", "t": 1196527.182, "cpu_s": 24.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 288, "ev": "resources", "t": 1196537.191, "cpu_s": 24.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 289, "ev": "resources", "t": 1196547.199, "cpu_s": 24.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 290, "ev": "resources", "t": 1196557.209, "cpu_s": 24.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 291, "ev": "resources", "t": 1196567.218, "cpu_s": 24.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 292, "ev": "resources", "t": 1196577.228, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 293, "ev": "resources", "t": 1196587.237, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 294, "ev": "resources", "t": 1196597.246, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 295, "ev": "resources", "t": 1196607.254, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 296, "ev": "resources", "t": 1196617.263, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 297, "ev": "resources", "t": 1196627.272, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 298, "ev": "resources", "t": 1196637.281, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 299, "ev": "resources", "t": 1196647.291, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 300, "ev": "resources", "t": 1196657.302, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 301, "ev": "resources", "t": 1196667.31, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 302, "ev": "resources", "t": 1196677.318, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 303, "ev": "resources", "t": 1196687.328, "cpu_s": 25.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 304, "ev": "resources", "t": 1196697.336, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 305, "ev": "resources", "t": 1196707.346, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 306, "ev": "resources", "t": 1196717.354, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 307, "ev": "resources", "t": 1196727.363, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 308, "ev": "resources", "t": 1196737.373, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 309, "ev": "resources", "t": 1196747.382, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 310, "ev": "resources", "t": 1196757.39, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 311, "ev": "resources", "t": 1196767.4, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 312, "ev": "resources", "t": 1196777.409, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 313, "ev": "resources", "t": 1196787.418, "cpu_s": 26.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 1964.25, "n": 313, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 1965.757, "n": 314, "ev": "tool_started", "name": "Read", "call_id": "toolu_01EnKFPnfApio6saKuvKzvDh", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 1965.824, "n": 315, "ev": "tool_finished", "call_id": "toolu_01EnKFPnfApio6saKuvKzvDh", "ok": true, "duration_s": 0.067}
+{"t": 1967.112, "n": 316, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01RoQEjXehxtdmw8tKfk9tzR", "capability": "shell", "subagent": false, "input_summary": "sleep 295; echo done"}
+{"t": 1967.53, "n": 317, "ev": "tool_finished", "call_id": "toolu_01RoQEjXehxtdmw8tKfk9tzR", "ok": true, "duration_s": 0.418}
+{"t": 1969.443, "n": 318, "ev": "text", "last_line": "The preview has been running about 10 minutes and has written nothing yet. I'm waiting on it again."}
+{"t": 1969.856, "n": 319, "ev": "result", "ok": true, "text": "The preview has been running about 10 minutes and has written nothing yet. I'm waiting on it again.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 321, "ev": "resources", "t": 1196797.427, "cpu_s": 27.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 322, "ev": "resources", "t": 1196807.436, "cpu_s": 27.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 323, "ev": "resources", "t": 1196817.444, "cpu_s": 27.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 324, "ev": "resources", "t": 1196827.456, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 325, "ev": "resources", "t": 1196837.464, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 326, "ev": "resources", "t": 1196847.473, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 327, "ev": "resources", "t": 1196857.482, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 328, "ev": "resources", "t": 1196867.49, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 329, "ev": "resources", "t": 1196877.499, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 330, "ev": "resources", "t": 1196887.507, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 331, "ev": "resources", "t": 1196897.515, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 332, "ev": "resources", "t": 1196907.524, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 333, "ev": "resources", "t": 1196917.533, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 334, "ev": "resources", "t": 1196927.541, "cpu_s": 28.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 335, "ev": "resources", "t": 1196937.55, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 336, "ev": "resources", "t": 1196947.561, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 337, "ev": "resources", "t": 1196957.569, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 338, "ev": "resources", "t": 1196967.578, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 339, "ev": "resources", "t": 1196977.586, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 340, "ev": "resources", "t": 1196987.596, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 341, "ev": "resources", "t": 1196997.605, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 342, "ev": "resources", "t": 1197007.614, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 343, "ev": "resources", "t": 1197017.623, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 344, "ev": "resources", "t": 1197027.632, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 345, "ev": "resources", "t": 1197037.641, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 346, "ev": "resources", "t": 1197047.65, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 347, "ev": "resources", "t": 1197057.661, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 348, "ev": "resources", "t": 1197067.67, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 349, "ev": "resources", "t": 1197077.68, "cpu_s": 29.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 350, "ev": "resources", "t": 1197087.688, "cpu_s": 30.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 2262.676, "n": 350, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 2264.226, "n": 351, "ev": "tool_started", "name": "Read", "call_id": "toolu_01T7xzbSokJy2fkriFjBmJXP", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 2264.292, "n": 352, "ev": "tool_finished", "call_id": "toolu_01T7xzbSokJy2fkriFjBmJXP", "ok": true, "duration_s": 0.066}
+{"t": 2265.376, "n": 353, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01RKAoaRiPvmAfbLFAUU6uch", "capability": "shell", "subagent": false, "input_summary": "sleep 295; echo done"}
+{"t": 2265.825, "n": 354, "ev": "tool_finished", "call_id": "toolu_01RKAoaRiPvmAfbLFAUU6uch", "ok": true, "duration_s": 0.45}
+{"t": 2266.643, "n": 355, "ev": "text", "last_line": "The preview is at about 15 minutes with no output yet. I'm waiting once more."}
+{"t": 2267.056, "n": 356, "ev": "result", "ok": true, "text": "The preview is at about 15 minutes with no output yet. I'm waiting once more.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 358, "ev": "resources", "t": 1197097.697, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 359, "ev": "resources", "t": 1197107.707, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 360, "ev": "resources", "t": 1197117.716, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 361, "ev": "resources", "t": 1197127.724, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 362, "ev": "resources", "t": 1197137.734, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 363, "ev": "resources", "t": 1197147.746, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 364, "ev": "resources", "t": 1197157.754, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 365, "ev": "resources", "t": 1197167.762, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 366, "ev": "resources", "t": 1197177.771, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 367, "ev": "resources", "t": 1197187.78, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 368, "ev": "resources", "t": 1197197.788, "cpu_s": 31.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 369, "ev": "resources", "t": 1197207.797, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 370, "ev": "resources", "t": 1197217.811, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 371, "ev": "resources", "t": 1197227.821, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 372, "ev": "resources", "t": 1197237.83, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 373, "ev": "resources", "t": 1197247.839, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 374, "ev": "resources", "t": 1197257.847, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 375, "ev": "resources", "t": 1197267.86, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 376, "ev": "resources", "t": 1197277.869, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 377, "ev": "resources", "t": 1197287.877, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 378, "ev": "resources", "t": 1197297.887, "cpu_s": 32.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 379, "ev": "resources", "t": 1197307.895, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 380, "ev": "resources", "t": 1197317.908, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 381, "ev": "resources", "t": 1197327.917, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 382, "ev": "resources", "t": 1197337.926, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 383, "ev": "resources", "t": 1197347.936, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 384, "ev": "resources", "t": 1197357.945, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 385, "ev": "resources", "t": 1197367.954, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 386, "ev": "resources", "t": 1197377.962, "cpu_s": 33.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 2560.879, "n": 386, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"n": 388, "ev": "resources", "t": 1197387.97, "cpu_s": 34.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 2562.66, "n": 388, "ev": "tool_started", "name": "Read", "call_id": "toolu_01FiDxHwDd2uWFXrihAVYHxb", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 2562.732, "n": 389, "ev": "tool_finished", "call_id": "toolu_01FiDxHwDd2uWFXrihAVYHxb", "ok": true, "duration_s": 0.072}
+{"t": 2563.831, "n": 390, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01Asa9zHN6UDjtfuPs3Rs3PT", "capability": "shell", "subagent": false, "input_summary": "sleep 298; echo done"}
+{"t": 2564.248, "n": 391, "ev": "tool_finished", "call_id": "toolu_01Asa9zHN6UDjtfuPs3Rs3PT", "ok": true, "duration_s": 0.417}
+{"t": 2565.149, "n": 392, "ev": "text", "last_line": "The preview has run about 20 minutes and still shows no output. I'm waiting once more, then I'll read it."}
+{"t": 2565.552, "n": 393, "ev": "result", "ok": true, "text": "The preview has run about 20 minutes and still shows no output. I'm waiting once more, then I'll read it.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 395, "ev": "resources", "t": 1197397.978, "cpu_s": 34.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 396, "ev": "resources", "t": 1197407.988, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 397, "ev": "resources", "t": 1197417.998, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 398, "ev": "resources", "t": 1197428.008, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 399, "ev": "resources", "t": 1197438.016, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 400, "ev": "resources", "t": 1197448.026, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 401, "ev": "resources", "t": 1197458.035, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 402, "ev": "resources", "t": 1197468.044, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 403, "ev": "resources", "t": 1197478.052, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 404, "ev": "resources", "t": 1197488.06, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 405, "ev": "resources", "t": 1197498.073, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 406, "ev": "resources", "t": 1197508.082, "cpu_s": 35.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 407, "ev": "resources", "t": 1197518.09, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 408, "ev": "resources", "t": 1197528.1, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 409, "ev": "resources", "t": 1197538.109, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 410, "ev": "resources", "t": 1197548.118, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 411, "ev": "resources", "t": 1197558.127, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 412, "ev": "resources", "t": 1197568.136, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 413, "ev": "resources", "t": 1197578.145, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 414, "ev": "resources", "t": 1197588.153, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 415, "ev": "resources", "t": 1197598.161, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 416, "ev": "resources", "t": 1197608.172, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 417, "ev": "resources", "t": 1197618.182, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 418, "ev": "resources", "t": 1197628.192, "cpu_s": 36.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 419, "ev": "resources", "t": 1197638.2, "cpu_s": 37.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 420, "ev": "resources", "t": 1197648.209, "cpu_s": 37.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 421, "ev": "resources", "t": 1197658.218, "cpu_s": 37.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 422, "ev": "resources", "t": 1197668.226, "cpu_s": 37.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 423, "ev": "resources", "t": 1197678.235, "cpu_s": 37.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 2862.348, "n": 423, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"n": 425, "ev": "resources", "t": 1197688.245, "cpu_s": 37.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 2863.94, "n": 425, "ev": "tool_started", "name": "Read", "call_id": "toolu_018LCkKTbhPEnQsy5da238yT", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 2864.008, "n": 426, "ev": "tool_finished", "call_id": "toolu_018LCkKTbhPEnQsy5da238yT", "ok": true, "duration_s": 0.068}
+{"t": 2865.939, "n": 427, "ev": "tool_started", "name": "Bash", "call_id": "toolu_0191kykAxXJXW7nVwQDHr4jU", "capability": "shell", "subagent": false, "input_summary": "sleep 900; echo done"}
+{"t": 2866.363, "n": 428, "ev": "tool_finished", "call_id": "toolu_0191kykAxXJXW7nVwQDHr4jU", "ok": true, "duration_s": 0.424}
+{"t": 2867.262, "n": 429, "ev": "text", "last_line": "The preview is at about 25 minutes. I'm using a longer wait this time, and I'll read its result when it ends."}
+{"t": 2867.64, "n": 430, "ev": "result", "ok": true, "text": "The preview is at about 25 minutes. I'm using a longer wait this time, and I'll read its result when it ends.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 432, "ev": "resources", "t": 1197698.256, "cpu_s": 38.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 433, "ev": "resources", "t": 1197708.268, "cpu_s": 38.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 434, "ev": "resources", "t": 1197718.278, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 435, "ev": "resources", "t": 1197728.288, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 436, "ev": "resources", "t": 1197738.298, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 437, "ev": "resources", "t": 1197748.307, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 438, "ev": "resources", "t": 1197758.316, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 439, "ev": "resources", "t": 1197768.329, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 440, "ev": "resources", "t": 1197778.338, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 441, "ev": "resources", "t": 1197788.347, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 442, "ev": "resources", "t": 1197798.357, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 443, "ev": "resources", "t": 1197808.365, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 444, "ev": "resources", "t": 1197818.374, "cpu_s": 39.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 445, "ev": "resources", "t": 1197828.383, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 446, "ev": "resources", "t": 1197838.397, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 447, "ev": "resources", "t": 1197848.406, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 448, "ev": "resources", "t": 1197858.415, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 449, "ev": "resources", "t": 1197868.425, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 450, "ev": "resources", "t": 1197878.434, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 451, "ev": "resources", "t": 1197888.442, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 452, "ev": "resources", "t": 1197898.452, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 453, "ev": "resources", "t": 1197908.46, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 454, "ev": "resources", "t": 1197918.471, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 455, "ev": "resources", "t": 1197928.48, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 456, "ev": "resources", "t": 1197938.49, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 457, "ev": "resources", "t": 1197948.499, "cpu_s": 40.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 458, "ev": "resources", "t": 1197958.508, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 459, "ev": "resources", "t": 1197968.517, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 460, "ev": "resources", "t": 1197978.527, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 461, "ev": "resources", "t": 1197988.536, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 462, "ev": "resources", "t": 1197998.545, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 463, "ev": "resources", "t": 1198008.555, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 464, "ev": "resources", "t": 1198018.563, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 465, "ev": "resources", "t": 1198028.572, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 466, "ev": "resources", "t": 1198038.585, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 467, "ev": "resources", "t": 1198048.599, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 468, "ev": "resources", "t": 1198058.607, "cpu_s": 41.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 469, "ev": "resources", "t": 1198068.616, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 470, "ev": "resources", "t": 1198078.625, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 471, "ev": "resources", "t": 1198088.635, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 472, "ev": "resources", "t": 1198098.643, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 473, "ev": "resources", "t": 1198108.654, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 474, "ev": "resources", "t": 1198118.664, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 475, "ev": "resources", "t": 1198128.673, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 476, "ev": "resources", "t": 1198138.682, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 477, "ev": "resources", "t": 1198148.691, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 478, "ev": "resources", "t": 1198158.7, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 479, "ev": "resources", "t": 1198168.708, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 480, "ev": "resources", "t": 1198178.717, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 481, "ev": "resources", "t": 1198188.727, "cpu_s": 42.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 482, "ev": "resources", "t": 1198198.738, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 483, "ev": "resources", "t": 1198208.747, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 484, "ev": "resources", "t": 1198218.758, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 485, "ev": "resources", "t": 1198228.766, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 486, "ev": "resources", "t": 1198238.775, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 487, "ev": "resources", "t": 1198248.784, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 488, "ev": "resources", "t": 1198258.792, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 489, "ev": "resources", "t": 1198268.803, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 490, "ev": "resources", "t": 1198278.811, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 491, "ev": "resources", "t": 1198288.82, "cpu_s": 43.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 492, "ev": "resources", "t": 1198298.828, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 493, "ev": "resources", "t": 1198308.837, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 494, "ev": "resources", "t": 1198318.846, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 495, "ev": "resources", "t": 1198328.855, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 496, "ev": "resources", "t": 1198338.864, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 497, "ev": "resources", "t": 1198348.872, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 498, "ev": "resources", "t": 1198358.883, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 499, "ev": "resources", "t": 1198368.893, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 500, "ev": "resources", "t": 1198378.901, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 501, "ev": "resources", "t": 1198388.909, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 502, "ev": "resources", "t": 1198398.917, "cpu_s": 44.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 503, "ev": "resources", "t": 1198408.928, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 504, "ev": "resources", "t": 1198418.937, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 505, "ev": "resources", "t": 1198428.949, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 506, "ev": "resources", "t": 1198438.958, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 507, "ev": "resources", "t": 1198448.969, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 508, "ev": "resources", "t": 1198458.977, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 509, "ev": "resources", "t": 1198468.986, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 510, "ev": "resources", "t": 1198478.995, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 511, "ev": "resources", "t": 1198489.003, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 512, "ev": "resources", "t": 1198499.012, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 513, "ev": "resources", "t": 1198509.021, "cpu_s": 45.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 514, "ev": "resources", "t": 1198519.03, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 515, "ev": "resources", "t": 1198529.041, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 516, "ev": "resources", "t": 1198539.051, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 517, "ev": "resources", "t": 1198549.06, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 518, "ev": "resources", "t": 1198559.068, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 519, "ev": "resources", "t": 1198569.077, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 520, "ev": "resources", "t": 1198579.085, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 521, "ev": "resources", "t": 1198589.094, "cpu_s": 46.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 3766.448, "n": 521, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 3768.055, "n": 522, "ev": "tool_started", "name": "Read", "call_id": "toolu_0182XrAkigxg2WDY4pEou3KU", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 3768.115, "n": 523, "ev": "tool_finished", "call_id": "toolu_0182XrAkigxg2WDY4pEou3KU", "ok": true, "duration_s": 0.06}
+{"t": 3769.886, "n": 524, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01KtJi5tucqVucNGu4f2hSn8", "capability": "shell", "subagent": false, "input_summary": "sleep 1500; echo done"}
+{"t": 3770.345, "n": 525, "ev": "tool_finished", "call_id": "toolu_01KtJi5tucqVucNGu4f2hSn8", "ok": true, "duration_s": 0.459}
+{"t": 3771.26, "n": 526, "ev": "text", "last_line": "The preview has been running about 45 minutes with no output, which is plausible for a full package suite. I'm waiting another 25 minutes."}
+{"t": 3771.685, "n": 527, "ev": "result", "ok": true, "text": "The preview has been running about 45 minutes with no output, which is plausible for a full package suite. I'm waiting another 25 minutes.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 529, "ev": "resources", "t": 1198599.104, "cpu_s": 47.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 530, "ev": "resources", "t": 1198609.112, "cpu_s": 47.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 531, "ev": "resources", "t": 1198619.121, "cpu_s": 47.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 532, "ev": "resources", "t": 1198629.132, "cpu_s": 47.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 533, "ev": "resources", "t": 1198639.14, "cpu_s": 47.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 534, "ev": "resources", "t": 1198649.15, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 535, "ev": "resources", "t": 1198659.158, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 536, "ev": "resources", "t": 1198669.167, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 537, "ev": "resources", "t": 1198679.176, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 538, "ev": "resources", "t": 1198689.185, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 539, "ev": "resources", "t": 1198699.193, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 540, "ev": "resources", "t": 1198709.203, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 541, "ev": "resources", "t": 1198719.212, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 542, "ev": "resources", "t": 1198729.221, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 543, "ev": "resources", "t": 1198739.229, "cpu_s": 48.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 544, "ev": "resources", "t": 1198749.237, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 545, "ev": "resources", "t": 1198759.245, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 546, "ev": "resources", "t": 1198769.253, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 547, "ev": "resources", "t": 1198779.263, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 548, "ev": "resources", "t": 1198789.272, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 549, "ev": "resources", "t": 1198799.281, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 550, "ev": "resources", "t": 1198809.289, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 551, "ev": "resources", "t": 1198819.3, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 552, "ev": "resources", "t": 1198829.309, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 553, "ev": "resources", "t": 1198839.317, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 554, "ev": "resources", "t": 1198849.329, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 555, "ev": "resources", "t": 1198859.339, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 556, "ev": "resources", "t": 1198869.348, "cpu_s": 49.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 557, "ev": "resources", "t": 1198879.358, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 558, "ev": "resources", "t": 1198889.368, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 559, "ev": "resources", "t": 1198899.376, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 560, "ev": "resources", "t": 1198909.386, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 561, "ev": "resources", "t": 1198919.396, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 562, "ev": "resources", "t": 1198929.405, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 563, "ev": "resources", "t": 1198939.413, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 564, "ev": "resources", "t": 1198949.423, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 565, "ev": "resources", "t": 1198959.431, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 566, "ev": "resources", "t": 1198969.44, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 567, "ev": "resources", "t": 1198979.45, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 568, "ev": "resources", "t": 1198989.458, "cpu_s": 50.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 569, "ev": "resources", "t": 1198999.467, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 570, "ev": "resources", "t": 1199009.476, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 571, "ev": "resources", "t": 1199019.484, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 572, "ev": "resources", "t": 1199029.492, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 573, "ev": "resources", "t": 1199039.502, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 574, "ev": "resources", "t": 1199049.511, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 575, "ev": "resources", "t": 1199059.521, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 576, "ev": "resources", "t": 1199069.53, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 577, "ev": "resources", "t": 1199079.537, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 578, "ev": "resources", "t": 1199089.547, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 579, "ev": "resources", "t": 1199099.556, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 580, "ev": "resources", "t": 1199109.564, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 581, "ev": "resources", "t": 1199119.573, "cpu_s": 51.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 582, "ev": "resources", "t": 1199129.582, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 583, "ev": "resources", "t": 1199139.593, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 584, "ev": "resources", "t": 1199149.602, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 585, "ev": "resources", "t": 1199159.612, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 586, "ev": "resources", "t": 1199169.62, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 587, "ev": "resources", "t": 1199179.628, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 588, "ev": "resources", "t": 1199189.637, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 589, "ev": "resources", "t": 1199199.645, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 590, "ev": "resources", "t": 1199209.653, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 591, "ev": "resources", "t": 1199219.664, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 592, "ev": "resources", "t": 1199229.672, "cpu_s": 52.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 593, "ev": "resources", "t": 1199239.68, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 594, "ev": "resources", "t": 1199249.693, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 595, "ev": "resources", "t": 1199259.705, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 596, "ev": "resources", "t": 1199269.714, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 597, "ev": "resources", "t": 1199279.725, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 598, "ev": "resources", "t": 1199289.735, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 599, "ev": "resources", "t": 1199299.743, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 600, "ev": "resources", "t": 1199309.752, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 601, "ev": "resources", "t": 1199319.761, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 602, "ev": "resources", "t": 1199329.773, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 603, "ev": "resources", "t": 1199339.782, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 604, "ev": "resources", "t": 1199349.79, "cpu_s": 53.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 605, "ev": "resources", "t": 1199359.799, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 606, "ev": "resources", "t": 1199369.808, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 607, "ev": "resources", "t": 1199379.816, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 608, "ev": "resources", "t": 1199389.825, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 609, "ev": "resources", "t": 1199399.834, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 610, "ev": "resources", "t": 1199409.843, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 611, "ev": "resources", "t": 1199419.852, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 612, "ev": "resources", "t": 1199429.86, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 613, "ev": "resources", "t": 1199439.872, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 614, "ev": "resources", "t": 1199449.88, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 615, "ev": "resources", "t": 1199459.89, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 616, "ev": "resources", "t": 1199469.899, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 617, "ev": "resources", "t": 1199479.907, "cpu_s": 54.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 618, "ev": "resources", "t": 1199489.916, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 619, "ev": "resources", "t": 1199499.925, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 620, "ev": "resources", "t": 1199509.936, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 621, "ev": "resources", "t": 1199519.945, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 622, "ev": "resources", "t": 1199529.958, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 623, "ev": "resources", "t": 1199539.967, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 624, "ev": "resources", "t": 1199549.976, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 625, "ev": "resources", "t": 1199559.984, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 626, "ev": "resources", "t": 1199569.993, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 627, "ev": "resources", "t": 1199580.002, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 628, "ev": "resources", "t": 1199590.01, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 629, "ev": "resources", "t": 1199600.019, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 630, "ev": "resources", "t": 1199610.028, "cpu_s": 55.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 631, "ev": "resources", "t": 1199620.036, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 632, "ev": "resources", "t": 1199630.047, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 633, "ev": "resources", "t": 1199640.056, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 634, "ev": "resources", "t": 1199650.065, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 635, "ev": "resources", "t": 1199660.074, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 636, "ev": "resources", "t": 1199670.083, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 637, "ev": "resources", "t": 1199680.095, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 638, "ev": "resources", "t": 1199690.104, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 639, "ev": "resources", "t": 1199700.113, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 640, "ev": "resources", "t": 1199710.123, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 641, "ev": "resources", "t": 1199720.131, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 642, "ev": "resources", "t": 1199730.141, "cpu_s": 56.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 643, "ev": "resources", "t": 1199740.152, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 644, "ev": "resources", "t": 1199750.161, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 645, "ev": "resources", "t": 1199760.169, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 646, "ev": "resources", "t": 1199770.178, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 647, "ev": "resources", "t": 1199780.187, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 648, "ev": "resources", "t": 1199790.196, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 649, "ev": "resources", "t": 1199800.205, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 650, "ev": "resources", "t": 1199810.213, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 651, "ev": "resources", "t": 1199820.224, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 652, "ev": "resources", "t": 1199830.233, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 653, "ev": "resources", "t": 1199840.241, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 654, "ev": "resources", "t": 1199850.25, "cpu_s": 57.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 655, "ev": "resources", "t": 1199860.259, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 656, "ev": "resources", "t": 1199870.267, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 657, "ev": "resources", "t": 1199880.276, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 658, "ev": "resources", "t": 1199890.286, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 659, "ev": "resources", "t": 1199900.294, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 660, "ev": "resources", "t": 1199910.302, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 661, "ev": "resources", "t": 1199920.31, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 662, "ev": "resources", "t": 1199930.32, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 663, "ev": "resources", "t": 1199940.329, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 664, "ev": "resources", "t": 1199950.338, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 665, "ev": "resources", "t": 1199960.348, "cpu_s": 58.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 666, "ev": "resources", "t": 1199970.356, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 667, "ev": "resources", "t": 1199980.365, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 668, "ev": "resources", "t": 1199990.373, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 669, "ev": "resources", "t": 1200000.381, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 670, "ev": "resources", "t": 1200010.392, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 671, "ev": "resources", "t": 1200020.4, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 672, "ev": "resources", "t": 1200030.409, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 673, "ev": "resources", "t": 1200040.417, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 674, "ev": "resources", "t": 1200050.435, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 675, "ev": "resources", "t": 1200060.444, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 676, "ev": "resources", "t": 1200070.453, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 677, "ev": "resources", "t": 1200080.462, "cpu_s": 59.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 678, "ev": "resources", "t": 1200090.472, "cpu_s": 60.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 5270.39, "n": 678, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 5272.005, "n": 679, "ev": "tool_started", "name": "Read", "call_id": "toolu_01VaLtVhWgJreBAJxszHFgF7", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 5272.067, "n": 680, "ev": "tool_finished", "call_id": "toolu_01VaLtVhWgJreBAJxszHFgF7", "ok": true, "duration_s": 0.062}
+{"t": 5273.477, "n": 681, "ev": "tool_started", "name": "Bash", "call_id": "toolu_019jpncxNvxULzWQELkYWN5U", "capability": "shell", "subagent": false, "input_summary": "sleep 1500; echo done"}
+{"t": 5273.868, "n": 682, "ev": "tool_finished", "call_id": "toolu_019jpncxNvxULzWQELkYWN5U", "ok": true, "duration_s": 0.391}
+{"n": 684, "ev": "resources", "t": 1200100.481, "cpu_s": 60.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 5275.56, "n": 684, "ev": "text", "last_line": "The preview is at about 70 minutes, and its 2-hour limit is the cap. I'm waiting another 25 minutes."}
+{"t": 5275.939, "n": 685, "ev": "result", "ok": true, "text": "The preview is at about 70 minutes, and its 2-hour limit is the cap. I'm waiting another 25 minutes.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 687, "ev": "resources", "t": 1200110.49, "cpu_s": 60.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 688, "ev": "resources", "t": 1200120.514, "cpu_s": 60.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 689, "ev": "resources", "t": 1200130.524, "cpu_s": 61.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 690, "ev": "resources", "t": 1200140.552, "cpu_s": 61.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 691, "ev": "resources", "t": 1200150.57, "cpu_s": 61.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 692, "ev": "resources", "t": 1200160.594, "cpu_s": 61.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 693, "ev": "resources", "t": 1200170.621, "cpu_s": 61.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 694, "ev": "resources", "t": 1200180.644, "cpu_s": 61.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 695, "ev": "resources", "t": 1200190.662, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 696, "ev": "resources", "t": 1200200.686, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 697, "ev": "resources", "t": 1200210.701, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 698, "ev": "resources", "t": 1200220.718, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 699, "ev": "resources", "t": 1200230.741, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 700, "ev": "resources", "t": 1200240.77, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 701, "ev": "resources", "t": 1200250.796, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 702, "ev": "resources", "t": 1200260.824, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 703, "ev": "resources", "t": 1200270.86, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 704, "ev": "resources", "t": 1200280.877, "cpu_s": 62.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 705, "ev": "resources", "t": 1200290.896, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 706, "ev": "resources", "t": 1200300.916, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 707, "ev": "resources", "t": 1200310.934, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 708, "ev": "resources", "t": 1200320.949, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 709, "ev": "resources", "t": 1200330.976, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 710, "ev": "resources", "t": 1200340.998, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 711, "ev": "resources", "t": 1200351.014, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 712, "ev": "resources", "t": 1200361.032, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 713, "ev": "resources", "t": 1200371.046, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 714, "ev": "resources", "t": 1200381.061, "cpu_s": 63.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 715, "ev": "resources", "t": 1200391.086, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 716, "ev": "resources", "t": 1200401.11, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 717, "ev": "resources", "t": 1200411.134, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 718, "ev": "resources", "t": 1200421.145, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 719, "ev": "resources", "t": 1200431.169, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 720, "ev": "resources", "t": 1200441.191, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 721, "ev": "resources", "t": 1200451.215, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 722, "ev": "resources", "t": 1200461.237, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 723, "ev": "resources", "t": 1200471.259, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 724, "ev": "resources", "t": 1200481.295, "cpu_s": 64.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 725, "ev": "resources", "t": 1200491.309, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 726, "ev": "resources", "t": 1200501.334, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 727, "ev": "resources", "t": 1200511.358, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 728, "ev": "resources", "t": 1200521.39, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 729, "ev": "resources", "t": 1200531.414, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 730, "ev": "resources", "t": 1200541.432, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 731, "ev": "resources", "t": 1200551.457, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 732, "ev": "resources", "t": 1200561.482, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 733, "ev": "resources", "t": 1200571.501, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 734, "ev": "resources", "t": 1200581.526, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 735, "ev": "resources", "t": 1200591.55, "cpu_s": 65.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 736, "ev": "resources", "t": 1200601.571, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 737, "ev": "resources", "t": 1200611.598, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 738, "ev": "resources", "t": 1200621.616, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 739, "ev": "resources", "t": 1200631.629, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 740, "ev": "resources", "t": 1200641.647, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 741, "ev": "resources", "t": 1200651.666, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 742, "ev": "resources", "t": 1200661.691, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 743, "ev": "resources", "t": 1200671.706, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 744, "ev": "resources", "t": 1200681.725, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 745, "ev": "resources", "t": 1200691.738, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 746, "ev": "resources", "t": 1200701.759, "cpu_s": 66.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 747, "ev": "resources", "t": 1200711.772, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 748, "ev": "resources", "t": 1200721.792, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 749, "ev": "resources", "t": 1200731.814, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 750, "ev": "resources", "t": 1200741.83, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 751, "ev": "resources", "t": 1200751.84, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 752, "ev": "resources", "t": 1200761.85, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 753, "ev": "resources", "t": 1200771.86, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 754, "ev": "resources", "t": 1200781.872, "cpu_s": 67.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 755, "ev": "resources", "t": 1200791.882, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 756, "ev": "resources", "t": 1200801.891, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 757, "ev": "resources", "t": 1200811.9, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 758, "ev": "resources", "t": 1200821.909, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 759, "ev": "resources", "t": 1200831.919, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 760, "ev": "resources", "t": 1200841.928, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 761, "ev": "resources", "t": 1200851.938, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 762, "ev": "resources", "t": 1200861.949, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 763, "ev": "resources", "t": 1200871.958, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 764, "ev": "resources", "t": 1200881.968, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 765, "ev": "resources", "t": 1200891.976, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 766, "ev": "resources", "t": 1200901.985, "cpu_s": 68.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 767, "ev": "resources", "t": 1200911.994, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 768, "ev": "resources", "t": 1200922.003, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 769, "ev": "resources", "t": 1200932.011, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 770, "ev": "resources", "t": 1200942.021, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 771, "ev": "resources", "t": 1200952.029, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 772, "ev": "resources", "t": 1200962.039, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 773, "ev": "resources", "t": 1200972.048, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 774, "ev": "resources", "t": 1200982.077, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 775, "ev": "resources", "t": 1200992.093, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 776, "ev": "resources", "t": 1201002.109, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 777, "ev": "resources", "t": 1201012.12, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 778, "ev": "resources", "t": 1201022.143, "cpu_s": 69.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 779, "ev": "resources", "t": 1201032.16, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 780, "ev": "resources", "t": 1201042.178, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 781, "ev": "resources", "t": 1201052.201, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 782, "ev": "resources", "t": 1201062.222, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 783, "ev": "resources", "t": 1201072.24, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 784, "ev": "resources", "t": 1201082.259, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 785, "ev": "resources", "t": 1201092.275, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 786, "ev": "resources", "t": 1201102.298, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 787, "ev": "resources", "t": 1201112.323, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 788, "ev": "resources", "t": 1201122.342, "cpu_s": 70.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 789, "ev": "resources", "t": 1201132.36, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 790, "ev": "resources", "t": 1201142.386, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 791, "ev": "resources", "t": 1201152.412, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 792, "ev": "resources", "t": 1201162.436, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 793, "ev": "resources", "t": 1201172.458, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 794, "ev": "resources", "t": 1201182.482, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 795, "ev": "resources", "t": 1201192.5, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 796, "ev": "resources", "t": 1201202.511, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 797, "ev": "resources", "t": 1201212.529, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 798, "ev": "resources", "t": 1201222.546, "cpu_s": 71.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 799, "ev": "resources", "t": 1201232.566, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 800, "ev": "resources", "t": 1201242.586, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 801, "ev": "resources", "t": 1201252.61, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 802, "ev": "resources", "t": 1201262.63, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 803, "ev": "resources", "t": 1201272.652, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 804, "ev": "resources", "t": 1201282.676, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 805, "ev": "resources", "t": 1201292.707, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 806, "ev": "resources", "t": 1201302.728, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 807, "ev": "resources", "t": 1201312.75, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 808, "ev": "resources", "t": 1201322.774, "cpu_s": 72.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 809, "ev": "resources", "t": 1201332.798, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 810, "ev": "resources", "t": 1201342.82, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 811, "ev": "resources", "t": 1201352.84, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 812, "ev": "resources", "t": 1201362.854, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 813, "ev": "resources", "t": 1201372.879, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 814, "ev": "resources", "t": 1201382.89, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 815, "ev": "resources", "t": 1201392.903, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 816, "ev": "resources", "t": 1201402.914, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 817, "ev": "resources", "t": 1201412.939, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 818, "ev": "resources", "t": 1201422.958, "cpu_s": 73.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 819, "ev": "resources", "t": 1201432.975, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 820, "ev": "resources", "t": 1201442.995, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 821, "ev": "resources", "t": 1201453.016, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 822, "ev": "resources", "t": 1201463.044, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 823, "ev": "resources", "t": 1201473.066, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 824, "ev": "resources", "t": 1201483.081, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 825, "ev": "resources", "t": 1201493.102, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 826, "ev": "resources", "t": 1201503.111, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 827, "ev": "resources", "t": 1201513.134, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 828, "ev": "resources", "t": 1201523.149, "cpu_s": 74.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 829, "ev": "resources", "t": 1201533.164, "cpu_s": 75.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 830, "ev": "resources", "t": 1201543.177, "cpu_s": 75.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 831, "ev": "resources", "t": 1201553.188, "cpu_s": 75.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 832, "ev": "resources", "t": 1201563.197, "cpu_s": 75.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 833, "ev": "resources", "t": 1201573.207, "cpu_s": 75.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 834, "ev": "resources", "t": 1201583.216, "cpu_s": 75.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 835, "ev": "resources", "t": 1201593.227, "cpu_s": 75.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 6774.057, "n": 835, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 6775.863, "n": 836, "ev": "tool_started", "name": "Read", "call_id": "toolu_01AV7mD29QV95uh6geLkkmFV", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 6775.929, "n": 837, "ev": "tool_finished", "call_id": "toolu_01AV7mD29QV95uh6geLkkmFV", "ok": true, "duration_s": 0.066}
+{"t": 6777.242, "n": 838, "ev": "tool_started", "name": "Bash", "call_id": "toolu_0158F4MuTfT4qDcwwrJVTa23", "capability": "shell", "subagent": false, "input_summary": "sleep 1500; echo done"}
+{"n": 840, "ev": "resources", "t": 1201603.238, "cpu_s": 76.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 6777.746, "n": 840, "ev": "tool_finished", "call_id": "toolu_0158F4MuTfT4qDcwwrJVTa23", "ok": true, "duration_s": 0.505}
+{"t": 6778.9, "n": 841, "ev": "text", "last_line": "The preview is at about 95 minutes, near its 2-hour limit. I'm waiting for it to end or be stopped."}
+{"t": 6779.318, "n": 842, "ev": "result", "ok": true, "text": "The preview is at about 95 minutes, near its 2-hour limit. I'm waiting for it to end or be stopped.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 844, "ev": "resources", "t": 1201613.248, "cpu_s": 76.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 845, "ev": "resources", "t": 1201623.259, "cpu_s": 76.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 846, "ev": "resources", "t": 1201633.268, "cpu_s": 76.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 847, "ev": "resources", "t": 1201643.277, "cpu_s": 76.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 848, "ev": "resources", "t": 1201653.285, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 849, "ev": "resources", "t": 1201663.297, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 850, "ev": "resources", "t": 1201673.305, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 851, "ev": "resources", "t": 1201683.32, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 852, "ev": "resources", "t": 1201693.329, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 853, "ev": "resources", "t": 1201703.337, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 854, "ev": "resources", "t": 1201713.345, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 855, "ev": "resources", "t": 1201723.357, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 856, "ev": "resources", "t": 1201733.366, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 857, "ev": "resources", "t": 1201743.377, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 858, "ev": "resources", "t": 1201753.387, "cpu_s": 77.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 859, "ev": "resources", "t": 1201763.395, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 860, "ev": "resources", "t": 1201773.404, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 861, "ev": "resources", "t": 1201783.413, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 862, "ev": "resources", "t": 1201793.424, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 863, "ev": "resources", "t": 1201803.433, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 864, "ev": "resources", "t": 1201813.444, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 865, "ev": "resources", "t": 1201823.453, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 866, "ev": "resources", "t": 1201833.461, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 867, "ev": "resources", "t": 1201843.471, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 868, "ev": "resources", "t": 1201853.48, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 869, "ev": "resources", "t": 1201863.489, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 870, "ev": "resources", "t": 1201873.497, "cpu_s": 78.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 871, "ev": "resources", "t": 1201883.506, "cpu_s": 79.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 872, "ev": "resources", "t": 1201893.515, "cpu_s": 79.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 873, "ev": "resources", "t": 1201903.524, "cpu_s": 79.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 874, "ev": "resources", "t": 1201913.533, "cpu_s": 79.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 7088.829, "n": 874, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 7090.348, "n": 875, "ev": "tool_started", "name": "Read", "call_id": "toolu_01SeREkBf7SgSKwWGWkdXxT7", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 7090.398, "n": 876, "ev": "tool_finished", "call_id": "toolu_01SeREkBf7SgSKwWGWkdXxT7", "ok": true, "duration_s": 0.05}
+{"t": 7093.805, "n": 877, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01PK6bU8ygKFckjUQx5x1mEf", "capability": "search", "subagent": false, "input_summary": "_spec_rows|\\b38\\b|\\b39\\b"}
+{"t": 7093.85, "n": 878, "ev": "tool_finished", "call_id": "toolu_01PK6bU8ygKFckjUQx5x1mEf", "ok": true, "duration_s": 0.045}
+{"t": 7095.349, "n": 879, "ev": "tool_started", "name": "Read", "call_id": "toolu_01Er9WKdJWJpX4zYnep9ZTTJ", "capability": "read", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_spec_budget_and_moved_ids.py"}
+{"t": 7095.38, "n": 880, "ev": "tool_finished", "call_id": "toolu_01Er9WKdJWJpX4zYnep9ZTTJ", "ok": true, "duration_s": 0.032}
+{"n": 882, "ev": "resources", "t": 1201923.54, "cpu_s": 80.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 7102.832, "n": 882, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01FodcrYpbSJyQ4wGcjBmDtN", "capability": "edit", "subagent": false, "input_summary": "plugins/temperspec-tgraph/tests/test_spec_budget_and_moved_ids.py"}
+{"t": 7102.87, "n": 883, "ev": "tool_finished", "call_id": "toolu_01FodcrYpbSJyQ4wGcjBmDtN", "ok": true, "duration_s": 0.038}
+{"t": 7103.285, "n": 884, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01BfrDoiHJojWanxyhzGArFF", "capability": "shell", "subagent": false, "input_summary": "python -m pytest plugins/temperspec-tgraph/tests/test_spec_budget_and_moved_ids.py -n 0 -q"}
+{"t": 7106.342, "n": 885, "ev": "tool_finished", "call_id": "toolu_01BfrDoiHJojWanxyhzGArFF", "ok": true, "duration_s": 3.058}
+{"n": 887, "ev": "resources", "t": 1201933.547, "cpu_s": 80.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 7108.107, "n": 887, "ev": "text", "last_line": "That file passes. The preview's five package failures and the engine's one are the same five parametrized cases. I'm checking whether any other test reads the last revision note."}
+{"t": 7109.245, "n": 888, "ev": "tool_started", "name": "Grep", "call_id": "toolu_01TzEx3JKkoKoM3CZvoX3LKW", "capability": "search", "subagent": false, "input_summary": "revisions\"\\]\\[-1\\]\\[|revisions\\[-1\\]\\["}
+{"t": 7109.301, "n": 889, "ev": "tool_finished", "call_id": "toolu_01TzEx3JKkoKoM3CZvoX3LKW", "ok": true, "duration_s": 0.056}
+{"t": 7114.665, "n": 890, "ev": "tool_started", "name": "Edit", "call_id": "toolu_0188XRHTkRDkgie6rJnxRqnL", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 7114.701, "n": 891, "ev": "tool_finished", "call_id": "toolu_0188XRHTkRDkgie6rJnxRqnL", "ok": true, "duration_s": 0.036}
+{"t": 7116.367, "n": 892, "ev": "tool_started", "name": "Edit", "call_id": "toolu_01ESrkwNMWR5hyc52dbpNxo9", "capability": "edit", "subagent": false, "input_summary": "docs/tasks/q5.report.md"}
+{"t": 7116.405, "n": 893, "ev": "tool_finished", "call_id": "toolu_01ESrkwNMWR5hyc52dbpNxo9", "ok": true, "duration_s": 0.038}
+{"t": 7117.741, "n": 894, "ev": "text", "last_line": "The tree is final. I'm making the last preview run now and won't change any file after it."}
+{"n": 896, "ev": "resources", "t": 1201943.556, "cpu_s": 81.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 7118.575, "n": 896, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01D5gCLrUk5roUsbaRNqX5iR", "capability": "shell", "subagent": false, "input_summary": "tempergraph self-check 32f29871a475e3f1fd5442f5f1afb322"}
+{"t": 7118.962, "n": 897, "ev": "tool_finished", "call_id": "toolu_01D5gCLrUk5roUsbaRNqX5iR", "ok": true, "duration_s": 0.387}
+{"t": 7120.044, "n": 898, "ev": "text", "last_line": "The final preview is running. The last one took about 1.5 hours, and I'm waiting for it to finish."}
+{"t": 7120.437, "n": 899, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01YSUFr6T4YcRTe9LexSk1kx", "capability": "shell", "subagent": false, "input_summary": "sleep 1700; echo done"}
+{"t": 7120.85, "n": 900, "ev": "tool_finished", "call_id": "toolu_01YSUFr6T4YcRTe9LexSk1kx", "ok": true, "duration_s": 0.412}
+{"t": 7121.734, "n": 901, "ev": "text", "last_line": "I'm waiting on the preview; I'll check it when this timer ends."}
+{"t": 7122.114, "n": 902, "ev": "result", "ok": true, "text": "I'm waiting on the preview; I'll check it when this timer ends.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 904, "ev": "resources", "t": 1201953.564, "cpu_s": 81.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 905, "ev": "resources", "t": 1201963.573, "cpu_s": 81.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 906, "ev": "resources", "t": 1201973.581, "cpu_s": 81.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 907, "ev": "resources", "t": 1201983.59, "cpu_s": 81.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 908, "ev": "resources", "t": 1201993.598, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 909, "ev": "resources", "t": 1202003.606, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 910, "ev": "resources", "t": 1202013.616, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 911, "ev": "resources", "t": 1202023.624, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 912, "ev": "resources", "t": 1202033.636, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 913, "ev": "resources", "t": 1202043.645, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 914, "ev": "resources", "t": 1202053.655, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 915, "ev": "resources", "t": 1202063.663, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 916, "ev": "resources", "t": 1202073.671, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 917, "ev": "resources", "t": 1202083.679, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 918, "ev": "resources", "t": 1202093.688, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 919, "ev": "resources", "t": 1202103.697, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 920, "ev": "resources", "t": 1202113.705, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 921, "ev": "resources", "t": 1202123.714, "cpu_s": 82.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 922, "ev": "resources", "t": 1202133.724, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 923, "ev": "resources", "t": 1202143.734, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 924, "ev": "resources", "t": 1202153.742, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 925, "ev": "resources", "t": 1202163.751, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 926, "ev": "resources", "t": 1202173.759, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 927, "ev": "resources", "t": 1202183.768, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 928, "ev": "resources", "t": 1202193.776, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 929, "ev": "resources", "t": 1202203.785, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 930, "ev": "resources", "t": 1202213.794, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 931, "ev": "resources", "t": 1202223.802, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 932, "ev": "resources", "t": 1202233.81, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 933, "ev": "resources", "t": 1202243.819, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 934, "ev": "resources", "t": 1202253.83, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 935, "ev": "resources", "t": 1202263.839, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 936, "ev": "resources", "t": 1202273.848, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 937, "ev": "resources", "t": 1202283.857, "cpu_s": 83.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 938, "ev": "resources", "t": 1202293.865, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 939, "ev": "resources", "t": 1202303.875, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 940, "ev": "resources", "t": 1202313.883, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 941, "ev": "resources", "t": 1202323.892, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 942, "ev": "resources", "t": 1202333.9, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 943, "ev": "resources", "t": 1202343.909, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 944, "ev": "resources", "t": 1202353.918, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 945, "ev": "resources", "t": 1202363.929, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 946, "ev": "resources", "t": 1202373.937, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 947, "ev": "resources", "t": 1202383.946, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 948, "ev": "resources", "t": 1202393.954, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 949, "ev": "resources", "t": 1202403.963, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 950, "ev": "resources", "t": 1202413.971, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 951, "ev": "resources", "t": 1202423.98, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 952, "ev": "resources", "t": 1202433.99, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 953, "ev": "resources", "t": 1202443.998, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 954, "ev": "resources", "t": 1202454.007, "cpu_s": 84.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 955, "ev": "resources", "t": 1202464.015, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 956, "ev": "resources", "t": 1202474.024, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 957, "ev": "resources", "t": 1202484.032, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 958, "ev": "resources", "t": 1202494.041, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 959, "ev": "resources", "t": 1202504.052, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 960, "ev": "resources", "t": 1202514.061, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 961, "ev": "resources", "t": 1202524.07, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 962, "ev": "resources", "t": 1202534.079, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 963, "ev": "resources", "t": 1202544.087, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 964, "ev": "resources", "t": 1202554.098, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 965, "ev": "resources", "t": 1202564.108, "cpu_s": 85.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 966, "ev": "resources", "t": 1202574.119, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 967, "ev": "resources", "t": 1202584.127, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 968, "ev": "resources", "t": 1202594.136, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 969, "ev": "resources", "t": 1202604.149, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 970, "ev": "resources", "t": 1202614.16, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 971, "ev": "resources", "t": 1202624.169, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 972, "ev": "resources", "t": 1202634.177, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 973, "ev": "resources", "t": 1202644.186, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 974, "ev": "resources", "t": 1202654.195, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 975, "ev": "resources", "t": 1202664.203, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 976, "ev": "resources", "t": 1202674.212, "cpu_s": 86.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 977, "ev": "resources", "t": 1202684.22, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 978, "ev": "resources", "t": 1202694.229, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 979, "ev": "resources", "t": 1202704.237, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 980, "ev": "resources", "t": 1202714.246, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 981, "ev": "resources", "t": 1202724.257, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 982, "ev": "resources", "t": 1202734.266, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 983, "ev": "resources", "t": 1202744.275, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 984, "ev": "resources", "t": 1202754.284, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 985, "ev": "resources", "t": 1202764.293, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 986, "ev": "resources", "t": 1202774.302, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 987, "ev": "resources", "t": 1202784.314, "cpu_s": 87.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 988, "ev": "resources", "t": 1202794.324, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 989, "ev": "resources", "t": 1202804.34, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 990, "ev": "resources", "t": 1202814.347, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 991, "ev": "resources", "t": 1202824.356, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 992, "ev": "resources", "t": 1202834.365, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 993, "ev": "resources", "t": 1202844.377, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 994, "ev": "resources", "t": 1202854.388, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 995, "ev": "resources", "t": 1202864.397, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 996, "ev": "resources", "t": 1202874.405, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 997, "ev": "resources", "t": 1202884.413, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 998, "ev": "resources", "t": 1202894.422, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 999, "ev": "resources", "t": 1202904.43, "cpu_s": 88.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1000, "ev": "resources", "t": 1202914.44, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1001, "ev": "resources", "t": 1202924.448, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1002, "ev": "resources", "t": 1202934.456, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1003, "ev": "resources", "t": 1202944.465, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1004, "ev": "resources", "t": 1202954.475, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1005, "ev": "resources", "t": 1202964.484, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1006, "ev": "resources", "t": 1202974.492, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1007, "ev": "resources", "t": 1202984.501, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1008, "ev": "resources", "t": 1202994.51, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1009, "ev": "resources", "t": 1203004.518, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1010, "ev": "resources", "t": 1203014.527, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1011, "ev": "resources", "t": 1203024.536, "cpu_s": 89.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1012, "ev": "resources", "t": 1203034.545, "cpu_s": 90.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1013, "ev": "resources", "t": 1203044.553, "cpu_s": 90.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1014, "ev": "resources", "t": 1203054.561, "cpu_s": 90.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1015, "ev": "resources", "t": 1203064.57, "cpu_s": 90.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1016, "ev": "resources", "t": 1203074.578, "cpu_s": 90.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1017, "ev": "resources", "t": 1203084.586, "cpu_s": 90.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1018, "ev": "resources", "t": 1203094.597, "cpu_s": 90.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 8277.754, "n": 1018, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 8278.957, "n": 1019, "ev": "text", "last_line": "That was the old sleep helper from before the fix. The final preview is still running, so I'm waiting for it."}
+{"n": 1021, "ev": "resources", "t": 1203104.605, "cpu_s": 91.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 8279.337, "n": 1021, "ev": "tool_started", "name": "Bash", "call_id": "toolu_01MVqDYcLVexot68o5VQ1bN7", "capability": "shell", "subagent": false, "input_summary": "sleep 1700; echo done"}
+{"t": 8279.801, "n": 1022, "ev": "tool_finished", "call_id": "toolu_01MVqDYcLVexot68o5VQ1bN7", "ok": true, "duration_s": 0.464}
+{"t": 8280.527, "n": 1023, "ev": "text", "last_line": "Still waiting on the final preview run."}
+{"t": 8280.903, "n": 1024, "ev": "result", "ok": true, "text": "Still waiting on the final preview run.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 1026, "ev": "resources", "t": 1203114.614, "cpu_s": 91.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1027, "ev": "resources", "t": 1203124.623, "cpu_s": 91.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1028, "ev": "resources", "t": 1203134.631, "cpu_s": 91.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1029, "ev": "resources", "t": 1203144.64, "cpu_s": 91.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1030, "ev": "resources", "t": 1203154.65, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1031, "ev": "resources", "t": 1203164.66, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1032, "ev": "resources", "t": 1203174.668, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1033, "ev": "resources", "t": 1203184.678, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1034, "ev": "resources", "t": 1203194.687, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1035, "ev": "resources", "t": 1203204.696, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1036, "ev": "resources", "t": 1203214.708, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1037, "ev": "resources", "t": 1203224.718, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1038, "ev": "resources", "t": 1203234.726, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1039, "ev": "resources", "t": 1203244.735, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1040, "ev": "resources", "t": 1203254.744, "cpu_s": 92.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1041, "ev": "resources", "t": 1203264.756, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1042, "ev": "resources", "t": 1203274.765, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1043, "ev": "resources", "t": 1203284.774, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1044, "ev": "resources", "t": 1203294.783, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1045, "ev": "resources", "t": 1203304.791, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1046, "ev": "resources", "t": 1203314.8, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1047, "ev": "resources", "t": 1203324.808, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1048, "ev": "resources", "t": 1203334.817, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1049, "ev": "resources", "t": 1203344.826, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1050, "ev": "resources", "t": 1203354.835, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1051, "ev": "resources", "t": 1203364.844, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1052, "ev": "resources", "t": 1203374.853, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1053, "ev": "resources", "t": 1203384.862, "cpu_s": 93.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1054, "ev": "resources", "t": 1203394.871, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1055, "ev": "resources", "t": 1203404.88, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1056, "ev": "resources", "t": 1203414.889, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1057, "ev": "resources", "t": 1203424.898, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1058, "ev": "resources", "t": 1203434.906, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1059, "ev": "resources", "t": 1203444.915, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1060, "ev": "resources", "t": 1203454.925, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1061, "ev": "resources", "t": 1203464.933, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1062, "ev": "resources", "t": 1203474.942, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1063, "ev": "resources", "t": 1203484.952, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1064, "ev": "resources", "t": 1203494.961, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1065, "ev": "resources", "t": 1203504.97, "cpu_s": 94.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1066, "ev": "resources", "t": 1203514.979, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1067, "ev": "resources", "t": 1203524.987, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1068, "ev": "resources", "t": 1203534.996, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1069, "ev": "resources", "t": 1203545.004, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1070, "ev": "resources", "t": 1203555.013, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1071, "ev": "resources", "t": 1203565.021, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1072, "ev": "resources", "t": 1203575.03, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1073, "ev": "resources", "t": 1203585.039, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1074, "ev": "resources", "t": 1203595.048, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1075, "ev": "resources", "t": 1203605.058, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1076, "ev": "resources", "t": 1203615.067, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1077, "ev": "resources", "t": 1203625.076, "cpu_s": 95.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1078, "ev": "resources", "t": 1203635.089, "cpu_s": 96.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1079, "ev": "resources", "t": 1203645.097, "cpu_s": 96.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 8821.074, "n": 1079, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 8822.836, "n": 1080, "ev": "tool_started", "name": "Read", "call_id": "toolu_01NFHQVrmqWwm4YweGMQhtPN", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 8822.891, "n": 1081, "ev": "tool_finished", "call_id": "toolu_01NFHQVrmqWwm4YweGMQhtPN", "ok": true, "duration_s": 0.055}
+{"t": 8824.001, "n": 1082, "ev": "tool_started", "name": "Bash", "call_id": "toolu_019sMGu75pEdACSPkNknsecd", "capability": "shell", "subagent": false, "input_summary": "sleep 1700; echo done"}
+{"t": 8824.423, "n": 1083, "ev": "tool_finished", "call_id": "toolu_019sMGu75pEdACSPkNknsecd", "ok": true, "duration_s": 0.421}
+{"t": 8825.31, "n": 1084, "ev": "text", "last_line": "The preview isn't done at about 60 minutes. I'm waiting another half hour."}
+{"t": 8825.708, "n": 1085, "ev": "result", "ok": true, "text": "The preview isn't done at about 60 minutes. I'm waiting another half hour.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 1087, "ev": "resources", "t": 1203655.107, "cpu_s": 97.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1088, "ev": "resources", "t": 1203665.115, "cpu_s": 97.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1089, "ev": "resources", "t": 1203675.124, "cpu_s": 97.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1090, "ev": "resources", "t": 1203685.132, "cpu_s": 97.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1091, "ev": "resources", "t": 1203695.14, "cpu_s": 97.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1092, "ev": "resources", "t": 1203705.149, "cpu_s": 97.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1093, "ev": "resources", "t": 1203715.159, "cpu_s": 97.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1094, "ev": "resources", "t": 1203725.168, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1095, "ev": "resources", "t": 1203735.181, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1096, "ev": "resources", "t": 1203745.191, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1097, "ev": "resources", "t": 1203755.2, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1098, "ev": "resources", "t": 1203765.209, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1099, "ev": "resources", "t": 1203775.218, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1100, "ev": "resources", "t": 1203785.228, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1101, "ev": "resources", "t": 1203795.237, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1102, "ev": "resources", "t": 1203805.246, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1103, "ev": "resources", "t": 1203815.266, "cpu_s": 98.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1104, "ev": "resources", "t": 1203825.275, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1105, "ev": "resources", "t": 1203835.3, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1106, "ev": "resources", "t": 1203845.324, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1107, "ev": "resources", "t": 1203855.355, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1108, "ev": "resources", "t": 1203865.373, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1109, "ev": "resources", "t": 1203875.396, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1110, "ev": "resources", "t": 1203885.42, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1111, "ev": "resources", "t": 1203895.447, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1112, "ev": "resources", "t": 1203905.472, "cpu_s": 99.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1113, "ev": "resources", "t": 1203915.508, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1114, "ev": "resources", "t": 1203925.534, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1115, "ev": "resources", "t": 1203935.548, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1116, "ev": "resources", "t": 1203945.571, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1117, "ev": "resources", "t": 1203955.584, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1118, "ev": "resources", "t": 1203965.607, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1119, "ev": "resources", "t": 1203975.628, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1120, "ev": "resources", "t": 1203985.657, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1121, "ev": "resources", "t": 1203995.684, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1122, "ev": "resources", "t": 1204005.705, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1123, "ev": "resources", "t": 1204015.721, "cpu_s": 100.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1124, "ev": "resources", "t": 1204025.74, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1125, "ev": "resources", "t": 1204035.763, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1126, "ev": "resources", "t": 1204045.8, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1127, "ev": "resources", "t": 1204055.824, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1128, "ev": "resources", "t": 1204065.846, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1129, "ev": "resources", "t": 1204075.868, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1130, "ev": "resources", "t": 1204085.889, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1131, "ev": "resources", "t": 1204095.914, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1132, "ev": "resources", "t": 1204105.935, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1133, "ev": "resources", "t": 1204115.959, "cpu_s": 101.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1134, "ev": "resources", "t": 1204125.99, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1135, "ev": "resources", "t": 1204136.018, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1136, "ev": "resources", "t": 1204146.036, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1137, "ev": "resources", "t": 1204156.059, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1138, "ev": "resources", "t": 1204166.073, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1139, "ev": "resources", "t": 1204176.093, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1140, "ev": "resources", "t": 1204186.14, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1141, "ev": "resources", "t": 1204196.173, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1142, "ev": "resources", "t": 1204206.197, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1143, "ev": "resources", "t": 1204216.219, "cpu_s": 102.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1144, "ev": "resources", "t": 1204226.24, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1145, "ev": "resources", "t": 1204236.266, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1146, "ev": "resources", "t": 1204246.29, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1147, "ev": "resources", "t": 1204256.318, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1148, "ev": "resources", "t": 1204266.348, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1149, "ev": "resources", "t": 1204276.37, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1150, "ev": "resources", "t": 1204286.385, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1151, "ev": "resources", "t": 1204296.406, "cpu_s": 103.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1152, "ev": "resources", "t": 1204306.43, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1153, "ev": "resources", "t": 1204316.455, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1154, "ev": "resources", "t": 1204326.478, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1155, "ev": "resources", "t": 1204336.508, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1156, "ev": "resources", "t": 1204346.533, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1157, "ev": "resources", "t": 1204356.56, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1158, "ev": "resources", "t": 1204366.578, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1159, "ev": "resources", "t": 1204376.617, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1160, "ev": "resources", "t": 1204386.637, "cpu_s": 104.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1161, "ev": "resources", "t": 1204396.665, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1162, "ev": "resources", "t": 1204406.691, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1163, "ev": "resources", "t": 1204416.713, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1164, "ev": "resources", "t": 1204426.746, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1165, "ev": "resources", "t": 1204436.763, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1166, "ev": "resources", "t": 1204446.782, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1167, "ev": "resources", "t": 1204456.807, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1168, "ev": "resources", "t": 1204466.828, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1169, "ev": "resources", "t": 1204476.852, "cpu_s": 105.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1170, "ev": "resources", "t": 1204486.873, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1171, "ev": "resources", "t": 1204496.898, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1172, "ev": "resources", "t": 1204506.92, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1173, "ev": "resources", "t": 1204516.944, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1174, "ev": "resources", "t": 1204526.968, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1175, "ev": "resources", "t": 1204536.989, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1176, "ev": "resources", "t": 1204547.002, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1177, "ev": "resources", "t": 1204557.029, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1178, "ev": "resources", "t": 1204567.04, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1179, "ev": "resources", "t": 1204577.049, "cpu_s": 106.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1180, "ev": "resources", "t": 1204587.057, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1181, "ev": "resources", "t": 1204597.069, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1182, "ev": "resources", "t": 1204607.081, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1183, "ev": "resources", "t": 1204617.095, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1184, "ev": "resources", "t": 1204627.106, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1185, "ev": "resources", "t": 1204637.115, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1186, "ev": "resources", "t": 1204647.135, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1187, "ev": "resources", "t": 1204657.145, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1188, "ev": "resources", "t": 1204667.157, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1189, "ev": "resources", "t": 1204677.169, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1190, "ev": "resources", "t": 1204687.187, "cpu_s": 107.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1191, "ev": "resources", "t": 1204697.199, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1192, "ev": "resources", "t": 1204707.209, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1193, "ev": "resources", "t": 1204717.22, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1194, "ev": "resources", "t": 1204727.228, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1195, "ev": "resources", "t": 1204737.242, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1196, "ev": "resources", "t": 1204747.255, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1197, "ev": "resources", "t": 1204757.264, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1198, "ev": "resources", "t": 1204767.273, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1199, "ev": "resources", "t": 1204777.282, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1200, "ev": "resources", "t": 1204787.29, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1201, "ev": "resources", "t": 1204797.3, "cpu_s": 108.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 9979.894, "n": 1201, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 9981.48, "n": 1202, "ev": "tool_started", "name": "Read", "call_id": "toolu_01GSxR6foCJESjXf9B9maYoE", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 9981.562, "n": 1203, "ev": "tool_finished", "call_id": "toolu_01GSxR6foCJESjXf9B9maYoE", "ok": true, "duration_s": 0.082}
+{"n": 1205, "ev": "resources", "t": 1204807.308, "cpu_s": 109.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 9982.717, "n": 1205, "ev": "tool_started", "name": "Bash", "call_id": "toolu_012PjN8o668nd3kpDpfgCqYs", "capability": "shell", "subagent": false, "input_summary": "sleep 1700; echo done"}
+{"t": 9983.164, "n": 1206, "ev": "tool_finished", "call_id": "toolu_012PjN8o668nd3kpDpfgCqYs", "ok": true, "duration_s": 0.447}
+{"t": 9984.008, "n": 1207, "ev": "text", "last_line": "The preview is at about 90 minutes, similar to the first one. I'm waiting again."}
+{"t": 9984.415, "n": 1208, "ev": "result", "ok": true, "text": "The preview is at about 90 minutes, similar to the first one. I'm waiting again.", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 1210, "ev": "resources", "t": 1204817.319, "cpu_s": 109.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 9995.911, "n": 1210, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 9997.649, "n": 1211, "ev": "tool_started", "name": "Read", "call_id": "toolu_017UCZRnFbBD5MsFATJCE7cD", "capability": "read", "subagent": false, "input_summary": "<outside workspace>"}
+{"t": 9997.683, "n": 1212, "ev": "tool_finished", "call_id": "toolu_017UCZRnFbBD5MsFATJCE7cD", "ok": true, "duration_s": 0.034}
+{"n": 1214, "ev": "resources", "t": 1204827.327, "cpu_s": 110.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 10005.865, "n": 1214, "ev": "text", "last_line": "ARTIFACT tests_passed: yes"}
+{"t": 10006.225, "n": 1215, "ev": "result", "ok": true, "text": "The final preview run passes all three verification commands. `ts-code-verify` passes for `cd plugins/temperspec-tgraph && python -m pytest`, for `ruff check .`, and for the engine's `tests/test_workflow_packages.py`. The preview result is MAYBE only because of five `ts-code-leads` entries, which fail nothing and are listed in the report's leads section.\n\nAn earlier preview run failed. Five parametrized cases of `test_the_criterion_tests_gate_criteria_have_the_text_of_their_spec_rows` failed, and so did the engine's run of the same test file. That test read the *last* revision note and expected it to name the issue-h1 criteria, which broke once revision 39 became last. I changed `tests/test_spec_budget_and_moved_ids.py` to find the issue-h1 entry instead. The assertions on its words are unchanged, and the preview was run again on the fixed tree.\n\n**What I did for the four blocking findings:**\n1. **Revision.** `outcome.json` is now at revision 39 with an authored `revisions` entry. It records the 27 removed criteria (the eight blockers named) and the three sentences added to the outcome judge's stance. This departs from plan row 1.16 and the task's \"revision renewed at merge\" scope. I did it because the review blocks on it, and I listed it under Deviations. The stamp is left to the regeneration.\n2. **Criterion 3 is not built, and AC 3 stays `open`.** I did not build tolerance, stated fixes or demotion for the ten form-only checks. The owner answered \"slice q5a only\" to U1, and no spec states this behaviour. The two drafts with the deciding figures (`drafts/gate-design-evidence.md` and `drafts/gate-design-guidance.md`) and the recorded artifacts for the five misreads are not in the checkout. If the owner wants criterion 3 in this run, that needs a spec and those inputs first.\n3. **Change table.** The report now holds the full table for the 27: severity at base, consumer, fires and form-only fires, escapes attributed, and the guard test file. The fires and escapes cells are \"none\". They rest on the task's `Measured` section and on no file attributing an escape to a criterion. `test_gate_criteria.py` holds the same table as data and asserts it. I moved AC 4 to `done`.\n4. **Re-read cases.** `tests/test_judge_reread_run.py` has two new stand-in cases, both starting at `runner.start`. One marks all five judge-verified blockers `unread` with one place. The other is a marked block that names no place. Each ends in one re-read and no retry. I did not build a replay of the recorded judgements, because none is in the checkout. I also did not build a route from an empty-`place` UNMET grade to a note, because that is an engine change the task rules out.\n\nThe plan status is `completed` with all 40 rows marked. This visit changed `outcome.json`, `test_judge_reread_run.py`, `test_spec_budget_and_moved_ids.py` and the report, all recorded in the report's Deviations.\n\nARTIFACT code_report: docs/tasks/q5.report.md\nARTIFACT tests_passed: yes", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 1217, "ev": "resources", "t": 1204837.335, "cpu_s": 110.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1218, "ev": "resources", "t": 1204847.343, "cpu_s": 110.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1219, "ev": "resources", "t": 1204857.354, "cpu_s": 110.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1220, "ev": "resources", "t": 1204867.365, "cpu_s": 110.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1221, "ev": "resources", "t": 1204877.376, "cpu_s": 110.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1222, "ev": "resources", "t": 1204887.388, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1223, "ev": "resources", "t": 1204897.399, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1224, "ev": "resources", "t": 1204907.411, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1225, "ev": "resources", "t": 1204917.422, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1226, "ev": "resources", "t": 1204927.434, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1227, "ev": "resources", "t": 1204937.445, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1228, "ev": "resources", "t": 1204947.453, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1229, "ev": "resources", "t": 1204957.47, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1230, "ev": "resources", "t": 1204967.478, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1231, "ev": "resources", "t": 1204977.487, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1232, "ev": "resources", "t": 1204987.498, "cpu_s": 111.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1233, "ev": "resources", "t": 1204997.507, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1234, "ev": "resources", "t": 1205007.519, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1235, "ev": "resources", "t": 1205017.527, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1236, "ev": "resources", "t": 1205027.535, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1237, "ev": "resources", "t": 1205037.543, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1238, "ev": "resources", "t": 1205047.555, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1239, "ev": "resources", "t": 1205057.565, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1240, "ev": "resources", "t": 1205067.574, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1241, "ev": "resources", "t": 1205077.585, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1242, "ev": "resources", "t": 1205087.595, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1243, "ev": "resources", "t": 1205097.605, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1244, "ev": "resources", "t": 1205107.614, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1245, "ev": "resources", "t": 1205117.626, "cpu_s": 112.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1246, "ev": "resources", "t": 1205127.634, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1247, "ev": "resources", "t": 1205137.643, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1248, "ev": "resources", "t": 1205147.652, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1249, "ev": "resources", "t": 1205157.663, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1250, "ev": "resources", "t": 1205167.672, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1251, "ev": "resources", "t": 1205177.681, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1252, "ev": "resources", "t": 1205187.692, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1253, "ev": "resources", "t": 1205197.704, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1254, "ev": "resources", "t": 1205207.715, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1255, "ev": "resources", "t": 1205217.727, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1256, "ev": "resources", "t": 1205227.738, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1257, "ev": "resources", "t": 1205237.749, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1258, "ev": "resources", "t": 1205247.761, "cpu_s": 113.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1259, "ev": "resources", "t": 1205257.772, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1260, "ev": "resources", "t": 1205267.783, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1261, "ev": "resources", "t": 1205277.792, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1262, "ev": "resources", "t": 1205287.8, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1263, "ev": "resources", "t": 1205297.811, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1264, "ev": "resources", "t": 1205307.82, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1265, "ev": "resources", "t": 1205317.831, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1266, "ev": "resources", "t": 1205327.84, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1267, "ev": "resources", "t": 1205337.848, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1268, "ev": "resources", "t": 1205347.856, "cpu_s": 114.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 10524.482, "n": 1268, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"t": 10525.834, "n": 1269, "ev": "text", "last_line": "ARTIFACT tests_passed: yes"}
+{"t": 10526.274, "n": 1270, "ev": "result", "ok": true, "text": "That notification is only my last wait timer ending. The code step is finished, and the tree is unchanged since the final preview, which passed.\n\nARTIFACT code_report: docs/tasks/q5.report.md\nARTIFACT tests_passed: yes", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}
+{"n": 1272, "ev": "resources", "t": 1205357.869, "cpu_s": 115.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1273, "ev": "resources", "t": 1205367.878, "cpu_s": 115.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1274, "ev": "resources", "t": 1205377.889, "cpu_s": 115.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1275, "ev": "resources", "t": 1205387.897, "cpu_s": 115.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1276, "ev": "resources", "t": 1205397.907, "cpu_s": 115.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1277, "ev": "resources", "t": 1205407.915, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1278, "ev": "resources", "t": 1205417.926, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1279, "ev": "resources", "t": 1205427.937, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1280, "ev": "resources", "t": 1205437.946, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1281, "ev": "resources", "t": 1205447.954, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1282, "ev": "resources", "t": 1205457.965, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1283, "ev": "resources", "t": 1205467.973, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1284, "ev": "resources", "t": 1205477.981, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1285, "ev": "resources", "t": 1205487.993, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1286, "ev": "resources", "t": 1205498.003, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1287, "ev": "resources", "t": 1205508.013, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1288, "ev": "resources", "t": 1205518.021, "cpu_s": 116.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1289, "ev": "resources", "t": 1205528.032, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1290, "ev": "resources", "t": 1205538.042, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1291, "ev": "resources", "t": 1205548.054, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1292, "ev": "resources", "t": 1205558.065, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1293, "ev": "resources", "t": 1205568.073, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1294, "ev": "resources", "t": 1205578.084, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1295, "ev": "resources", "t": 1205588.092, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1296, "ev": "resources", "t": 1205598.102, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1297, "ev": "resources", "t": 1205608.11, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1298, "ev": "resources", "t": 1205618.12, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1299, "ev": "resources", "t": 1205628.132, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1300, "ev": "resources", "t": 1205638.143, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1301, "ev": "resources", "t": 1205648.154, "cpu_s": 117.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1302, "ev": "resources", "t": 1205658.165, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1303, "ev": "resources", "t": 1205668.173, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1304, "ev": "resources", "t": 1205678.185, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1305, "ev": "resources", "t": 1205688.193, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1306, "ev": "resources", "t": 1205698.204, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1307, "ev": "resources", "t": 1205708.215, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1308, "ev": "resources", "t": 1205718.227, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1309, "ev": "resources", "t": 1205728.235, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1310, "ev": "resources", "t": 1205738.243, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1311, "ev": "resources", "t": 1205748.256, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1312, "ev": "resources", "t": 1205758.264, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1313, "ev": "resources", "t": 1205768.276, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1314, "ev": "resources", "t": 1205778.284, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1315, "ev": "resources", "t": 1205788.294, "cpu_s": 118.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1316, "ev": "resources", "t": 1205798.302, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1317, "ev": "resources", "t": 1205808.314, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1318, "ev": "resources", "t": 1205818.321, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1319, "ev": "resources", "t": 1205828.331, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1320, "ev": "resources", "t": 1205838.34, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1321, "ev": "resources", "t": 1205848.351, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1322, "ev": "resources", "t": 1205858.361, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1323, "ev": "resources", "t": 1205868.372, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1324, "ev": "resources", "t": 1205878.383, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1325, "ev": "resources", "t": 1205888.395, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1326, "ev": "resources", "t": 1205898.407, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1327, "ev": "resources", "t": 1205908.417, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1328, "ev": "resources", "t": 1205918.428, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1329, "ev": "resources", "t": 1205928.439, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1330, "ev": "resources", "t": 1205938.453, "cpu_s": 119.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1331, "ev": "resources", "t": 1205948.464, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1332, "ev": "resources", "t": 1205958.472, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1333, "ev": "resources", "t": 1205968.483, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1334, "ev": "resources", "t": 1205978.495, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1335, "ev": "resources", "t": 1205988.506, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1336, "ev": "resources", "t": 1205998.518, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1337, "ev": "resources", "t": 1206008.526, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1338, "ev": "resources", "t": 1206018.537, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1339, "ev": "resources", "t": 1206028.548, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1340, "ev": "resources", "t": 1206038.559, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1341, "ev": "resources", "t": 1206048.567, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1342, "ev": "resources", "t": 1206058.578, "cpu_s": 120.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1343, "ev": "resources", "t": 1206068.587, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1344, "ev": "resources", "t": 1206078.597, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1345, "ev": "resources", "t": 1206088.606, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1346, "ev": "resources", "t": 1206098.615, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1347, "ev": "resources", "t": 1206108.623, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1348, "ev": "resources", "t": 1206118.633, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1349, "ev": "resources", "t": 1206128.642, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1350, "ev": "resources", "t": 1206138.65, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1351, "ev": "resources", "t": 1206148.662, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1352, "ev": "resources", "t": 1206158.67, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1353, "ev": "resources", "t": 1206168.678, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1354, "ev": "resources", "t": 1206178.69, "cpu_s": 121.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1355, "ev": "resources", "t": 1206188.698, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1356, "ev": "resources", "t": 1206198.707, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1357, "ev": "resources", "t": 1206208.715, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1358, "ev": "resources", "t": 1206218.727, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1359, "ev": "resources", "t": 1206228.741, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1360, "ev": "resources", "t": 1206238.752, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1361, "ev": "resources", "t": 1206248.763, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1362, "ev": "resources", "t": 1206258.775, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1363, "ev": "resources", "t": 1206268.783, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1364, "ev": "resources", "t": 1206278.792, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1365, "ev": "resources", "t": 1206288.8, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1366, "ev": "resources", "t": 1206298.808, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1367, "ev": "resources", "t": 1206308.82, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1368, "ev": "resources", "t": 1206318.828, "cpu_s": 122.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1369, "ev": "resources", "t": 1206328.839, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1370, "ev": "resources", "t": 1206338.85, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1371, "ev": "resources", "t": 1206348.858, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1372, "ev": "resources", "t": 1206358.866, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1373, "ev": "resources", "t": 1206368.877, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1374, "ev": "resources", "t": 1206378.887, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1375, "ev": "resources", "t": 1206388.895, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1376, "ev": "resources", "t": 1206398.904, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1377, "ev": "resources", "t": 1206408.915, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1378, "ev": "resources", "t": 1206418.926, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1379, "ev": "resources", "t": 1206428.937, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1380, "ev": "resources", "t": 1206438.945, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1381, "ev": "resources", "t": 1206448.956, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1382, "ev": "resources", "t": 1206458.964, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1383, "ev": "resources", "t": 1206468.973, "cpu_s": 123.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1384, "ev": "resources", "t": 1206478.984, "cpu_s": 124.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1385, "ev": "resources", "t": 1206488.992, "cpu_s": 124.0, "processes": 1, "rss_peak_kb": 284832}
+{"n": 1386, "ev": "resources", "t": 1206499.02, "cpu_s": 124.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 11683.243, "n": 1386, "ev": "session_started", "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17", "model": "claude-sonnet-5-5", "tools": ["Bash", "Edit", "Glob", "Grep", "Read", "Write"], "cli_version": "2.1.332", "mcp_server_errors": 0, "plugin_errors": 0}
+{"n": 1388, "ev": "resources", "t": 1206509.029, "cpu_s": 124.0, "processes": 1, "rss_peak_kb": 284832}
+{"t": 11684.657, "n": 1388, "ev": "text", "last_line": "ARTIFACT tests_passed: yes"}
+{"t": 11685.192, "n": 1389, "ev": "result", "ok": true, "text": "That is the last of my wait timers ending, so nothing new has happened. I haven't changed any file since the final preview passed, and I'm not running anything else.\n\nARTIFACT code_report: docs/tasks/q5.report.md\nARTIFACT tests_passed: yes", "subtype": "success", "is_error": false, "session_id": "be2ed9c3-460f-41af-b182-eb6e8192ce17"}

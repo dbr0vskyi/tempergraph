@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 3,
+  "blockers": [
+    {
+      "criterion": "ts-code-related",
+      "evidence": "PARTIAL: The diff only removes findings and keeps the review evidence line (test_gate_criteria.py:318 asserts it starts with 'Blocking findings, go back to the `'). I did not open the related specs IRV-B9, IRV-B10, IRV-B27, `code.spec.md` or `discovery.spec.md` myself. I relied on the report's account of them. The 48 calibration fixtures still hold a `ts-rev-step` finding that the check no longer…",
+      "fix": "Read IRV-B9, IRV-B10 and IRV-B27 against checks.py around line 2912.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/docs/specs/independent-review.spec.md; code.spec.md",
+      "marks": {
+        "unread": true
+      },
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: Tests of the task's AC 1, AC 2, AC 5 and GCR-AC1 to GCR-AC3 assert their criteria. Examples: test_gate_criteria.py:122 `assert facts_in_outcome(outcome(), facts) == []`, and the loader check at 135. AC 3 and AC 4 are weaker than the criteria. `test_ac_3_...` (line 223) asserts only that the ten severities are unchanged, and the criterion asks for a tolerance, a stated fix or a demotion p…",
+      "fix": "Build slice q5b, or take the AC 3 and AC 4 ids off these floor tests.",
+      "status": "PARTIAL",
+      "place": "test_gate_criteria.py:223-237",
+      "marks": {},
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-realpath",
+      "evidence": "PARTIAL: I did not open the lead tests that hand-write `outcome.json`, `blueprint.json` or `command_runs.jsonl`, namely `test_independent_review.py::test_the_specs_define_each_behaviour...` and `test_temperspec.py::test_a_second_gate_run...` / `test_the_gates_evidence_says...`. I also could not tell whether any of them is the only proof of a criterion. The tests I did read (test_gate_criteria.py,…",
+      "fix": "Open those lead tests and the code that writes command_runs.jsonl, outcome.json and blueprint.json.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_temperspec.py; tests/test_independent_review.py",
+      "marks": {
+        "unread": true
+      },
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-entry",
+      "evidence": "UNMET: AC 1 starts at `load_package` (test_gate_criteria.py:131). AC 2 starts at `runner.start` (test_judge_reread_run.py:152). AC 5 starts at `run_check` (test_gate_criteria.py:260). AC 3 and AC 4 are named tests that read `outcome()` straight from the file (lines 224 and 232). Their report note (line 74) is not a one-sentence reason that no entry point exists, and `load_package` plainly reaches…",
+      "fix": "Route the AC 3 and AC 4 tests through `load_package`, or state a reason, or build slice q5b.",
+      "status": "UNMET",
+      "place": "docs/tasks/q5.report.md:74; test_gate_criteria.py:223-237",
+      "marks": {},
+      "clipped": true
+    }
+  ]
+}

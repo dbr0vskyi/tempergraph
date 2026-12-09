@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "unit": "independent_review",
+  "item": null,
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rev-blockers",
+      "evidence": "UNMET: Four findings are marked blocking, in the order of the document: (1) `plugins/temperspec-tgraph/outcome.json:3` blocking: the change deletes 27 criteria and adds three sentences to every judge brief and to the outcome stance, but the outcome revision stays 38 and no entry is added to the `revisions` list (the last entry, revision 38, is about issue h1). Every earlier change to the criteria…",
+      "fix": "Return to the code step: bump the outcome revision and add a revisions entry; address form-only criteria with must-pass fixtures; add the criteria table; replay recorded cases for the judge re-read behaviour.",
+      "status": "UNMET",
+      "place": ".tempergraph/review/findings.md:3-6",
+      "marks": {
+        "defect_in": "code_report"
+      },
+      "clipped": true
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 4,
+  "blockers": [
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: The tests for AC 1, AC 2, AC 5, GCR-AC1 to GCR-AC3 and JRD-AC14 would fail if their result were absent. The tests carrying `AC 3` (`test_gate_criteria.py:223-228`) and `AC 4` (:231-239) assert only that severities and counts are unchanged. Task criterion 3 asks for tolerance, stated fixes or demotions and must-pass fixtures from recorded artifacts. Criterion 4 asks for a change table. Ne…",
+      "fix": "Build slice q5b (criteria 3 and 4) with tests that fail without the result, or have the owner confirm the narrowing in the task.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_gate_criteria.py:223-239",
+      "marks": {
+        "no_change": true,
+        "defect_in": "plan"
+      },
+      "clipped": true
+    },
+    {
+      "criterion": "ts-code-entry",
+      "evidence": "PARTIAL: AC 1, AC 5 and AC 2 start at `load_package`, `run_check` or `runner.start` (`test_judge_reread_run.py:152`). The AC 3 and AC 4 tests start at `load_package` but cover only the floor of R9 and R10. Criterion 3's tolerance, fixes and demotions, and criterion 4's table, have no test and no reason that stands; the report's reason is only 'slice q5b'.",
+      "fix": "Add tests for the rest of criteria 3 and 4, or get the owner to narrow the task criteria.",
+      "status": "PARTIAL",
+      "place": "docs/tasks/q5.report.md:74; tests/test_gate_criteria.py:223-239",
+      "marks": {
+        "no_change": true,
+        "defect_in": "plan"
+      },
+      "clipped": false
+    }
+  ]
+}

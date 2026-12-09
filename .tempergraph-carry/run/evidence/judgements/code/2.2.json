@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "unit": "code",
+  "item": null,
+  "visit": 2,
+  "attempt": 2,
+  "blockers": [
+    {
+      "criterion": "ts-code-aligned",
+      "evidence": "PARTIAL: I did not open the edited specs or checks.py. The report (docs/tasks/q5.report.md:3,53) says slice q5a is built and criteria 3 and 4 are left to q5b by the owner's answer b to U1. The tests I read (test_judge_reread_run.py, test_independent_review.py:1072 'ts-rev-step' not in the unit's criteria) agree with that.",
+      "fix": "Read the edited specs and the changed checks.py against each GCR and JRD behaviour.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/docs/specs/, workflow/temperspec/checks.py",
+      "marks": {
+        "unread": true
+      },
+      "clipped": false
+    },
+    {
+      "criterion": "ts-code-related",
+      "evidence": "PARTIAL: The related specs were not opened. test_independent_review.py asserts the IRV-B9 evidence line still names the step and emits no ts-rev-step finding (lines 444-459), which fits the changed code.",
+      "fix": "Read the related specs' behaviours against the checks.py diff.",
+      "status": "PARTIAL",
+      "place": "related specs",
+      "marks": {
+        "unread": true
+      },
+      "clipped": false
+    },
+    {
+      "criterion": "ts-code-tests",
+      "evidence": "PARTIAL: test_judge_reread_run.py:105-117 exercises the marked-blocker re-read, and the report names a not-retried test for it. test_gate_criteria.py was not read in full, so I did not confirm that each GCR criterion test fails when the result is absent.",
+      "fix": "Read the GCR-AC1 to GCR-AC3 tests for what they assert.",
+      "status": "PARTIAL",
+      "place": "plugins/temperspec-tgraph/tests/test_gate_criteria.py",
+      "marks": {
+        "unread": true
+      },
+      "clipped": false
+    },
+    {
+      "criterion": "ts-code-entry",
+      "evidence": "PARTIAL: AC 2 starts at runner.start (test_judge_reread_run.py:22 imports it; the Stand class at lines 57-117 is a stand-in executor). AC 5 uses the audit and run_check. AC 1 reads package files and was not traced to its entry call. AC 3 and AC 4 are open as slice q5b, and the report states the reason (docs/tasks/q5.report.md:37-38,53).",
+      "fix": "Confirm the GCR-AC1 test's start call, or add a one-sentence reason for it in the report.",
+      "status": "PARTIAL",
+      "place": "tests/test_gate_criteria.py",
+      "marks": {
+        "unread": true
+      },
+      "clipped": false
+    }
+  ]
+}
