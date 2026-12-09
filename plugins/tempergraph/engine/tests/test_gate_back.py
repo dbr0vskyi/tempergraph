@@ -101,7 +101,7 @@ def sessions(ex: Any) -> list[str]:
     return [c.kind for c in ex.calls]
 
 
-def test_a_failing_check_goes_back_with_numbered_findings(repo: Path) -> None:  # HUM-AC11 (HUM-B15, HUM-B16), AC 9
+def test_a_failing_check_goes_back_with_numbered_findings(repo: Path) -> None:  # HUM-AC11 (HUM-B15, HUM-B16), AC 9, AC 1
     plan(fail(finding("c-a", "first problem", "notes.md", "do it"), finding("c-b", "second problem"),
               finding("c-ok", "fine", status="pass")), PASS)
     ex = standin("claude", steps=[A_DONE, A_DONE], judges=[judge(), judge()])

@@ -27,7 +27,7 @@ def _answered_fields() -> dict[str, object]:
 
 
 @pytest.mark.parametrize("cause", CAUSES)
-def test_section_for_each_cause(cause: str) -> None:  # ISS-AC18
+def test_section_for_each_cause(cause: str) -> None:  # ISS-AC18, AC 1
     text = filing.body(_decision(cause=cause, **_answered_fields()))
     assert text.index("## Evidence") < text.index("## What was answered") < text.index("## Fingerprint")
     section = text.split("## What was answered", 1)[1].split("## Fingerprint", 1)[0]

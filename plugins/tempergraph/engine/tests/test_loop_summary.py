@@ -51,7 +51,7 @@ def finished_run(repo: Path, task: str) -> None:
     assert go(repo, ex, task=task).exit_code is ExitCode.FINISHED
 
 
-def test_a_summary_counts_findings_and_keeps_three_observations_by_confidence(tmp_path: Path) -> None:  # SIL-AC14
+def test_a_summary_counts_findings_and_keeps_three_observations_by_confidence(tmp_path: Path) -> None:  # SIL-AC14, AC 1
     fake = [{"kind": "finding", "thread": "demo/S-1", "unit": "draft", "cause": f"check_fail:{n}", "class": "fault",
              "fingerprint": f"fp{n}", "side": "workflow"} for n in range(14)]
     append_findings(tmp_path, "demo", "S-1", "demo/S-1", fake)

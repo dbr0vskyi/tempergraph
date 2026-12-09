@@ -115,7 +115,7 @@ def test_sil_ac5_the_review_runs_first_and_the_child_still_records_and_never_fai
 
 
 def test_loop_started_names_the_fingerprints_it_covered(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # SIL-AC21, AC 1
+    # SIL-AC21, AC 1 (the record is whole)
     blocked_run(repo, "L-6", monkeypatch)
     (t,) = tickets()
     fps = sorted(json.loads(t.read_text())["fingerprints"])

@@ -39,7 +39,7 @@ def friction(**kw: Any) -> Candidate:
     return Candidate(finding=finding(**kw), confidence=0.9, attributed=True)
 
 
-def test_filing_rules() -> None:  # SIL-B11, SIL-B12 to SIL-B16, B7
+def test_filing_rules() -> None:  # SIL-B11, SIL-B12 to SIL-B16, B7, AC 1
     assert decide(friction(), [], "team/notes").action == "file"
     assert decide(friction(side="host", cause="slow_host"), [], "team/notes").reason == "host"
     assert decide(friction(**{"class": "infra"}), [], "team/notes").action == "record"

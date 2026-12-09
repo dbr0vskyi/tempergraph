@@ -34,7 +34,7 @@ def withheld(root: Path) -> list[dict[str, Any]]:
     return [r for r in reports.ledger_rows(root) if r["state"] == "withheld"]
 
 
-def test_a_held_exit_withholds_each_cause_once_as_autonomy_record(tmp_path: Path) -> None:  # LFS-AC17
+def test_a_held_exit_withholds_each_cause_once_as_autonomy_record(tmp_path: Path) -> None:  # LFS-AC17, AC 1
     a = decision(unit="a", fingerprint="aaaa000000000001")
     b = decision(unit="b", fingerprint="aaaa000000000002")  # same cause, other unit
     recorded = decide(friction(cause="retry_burst", count=1, **{"class": "infra"}), [], REPO)
