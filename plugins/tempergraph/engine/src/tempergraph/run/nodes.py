@@ -2429,7 +2429,7 @@ class EngineNodes:
             place, c3 = cut(b.get("place"))
             head, sep, _ = str(b.get("problem") or "").partition(": ")
             marks = {k: (clip(str(b[k]), 400) if k == "defect_in" else True)
-                     for k in ("unread", "no_change", "defect_in") if b.get(k)}
+                     for k in ("unread", "no_change", "defect_in", "owner_unknown") if b.get(k)}
             rows.append({"criterion": b.get("criterion"), "evidence": evidence, "fix": fix,
                          "status": clip(head, 40) if sep and head else None, "place": place or None,
                          "marks": marks, "clipped": c1 or c2 or c3})

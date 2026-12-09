@@ -81,6 +81,17 @@ def test_jbp_ac3_the_judgement_record_holds_the_mark(repo: Path) -> None:
     assert rec["marks"] == {"c-file": {"owner_unknown": True}, "c-two": {"owner_unknown": True}}
 
 
+def test_jbp_ac3_the_kept_judgement_evidence_holds_the_mark(repo: Path) -> None:  # JBP-AC3, GJF-B1, JDG-B25
+    from tempergraph.store.layout import run_dir, state_root_path
+
+    ans = block([row(1, "PARTIAL", owner_unknown=True), row(2, "UNMET")], confidence=0.8)
+    ex = standin("claude", steps=[DRAFT] * 2 + [REVIEW] * 2, judges=[judge(ans)] + [judge(CLEAN)] * 4)
+    go(repo, ex, two_blockers())
+    kept = json.loads((run_dir(state_root_path(repo), "demo", "T-1") / "evidence" / "judgements" / "draft"
+                       / "1.1.json").read_text())
+    assert {r["criterion"]: r["marks"] for r in kept["blockers"]} == {"c-file": {"owner_unknown": True}, "c-two": {}}
+
+
 def test_jbp_ac4_an_empty_or_foreign_place_with_no_mark_is_retried() -> None:  # JBP-AC4
     assert outcome([row(1, "UNMET", place=""), row(2, "MET")]).verdict is Verdict.RETRY
     assert outcome([row(1, "UNMET", place="earlier/charter.md"), row(2, "MET")]).verdict is Verdict.RETRY
