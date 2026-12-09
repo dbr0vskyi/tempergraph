@@ -229,6 +229,7 @@ def _parser() -> _Parser:
                     help="watch every named thread and return when the first one stops running")
     wa.add_argument("--timeout", type=float, default=3600.0,
                     help="seconds to wait before giving up (default 3600)")
+    wa.add_argument("--text", action="store_true", help="print the result as text, the reason first")
     hp = sub.add_parser("help", help="this list of verbs, grouped")
     hp.add_argument("--json", action="store_true",
                     help="print every verb, sub-verb, argument and option as one JSON document")
@@ -1150,30 +1151,31 @@ def cmd_graph(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_wait(env: Env, a: argparse.Namespace) -> int:
-    from tempergraph.durability.status import wait
+    from tempergraph.cli import wait_output
+    from tempergraph.durability.status import _threads, wait
 
     if a.timeout <= 0:
         raise UsageError("--timeout must be positive")
+    if not a.any and len(a.selectors) > 1:
+        raise UsageError("wait names one thread; several threads need --any (DUR-B16)")
+    pairs: list[tuple[WorkflowSpec, str]] = []
+    for sel in a.selectors:  # WTV-B11: every name selects one thread that exists, before any wait
+        spec, tid = _one(env, sel)
+        if tid not in _threads(_root(env), spec):
+            raise UsageError(_no_thread(env, sel))
+        if tid not in [t for _, t in pairs]:
+            pairs.append((spec, tid))
     if a.any:  # DUR-B16: the first named thread that stops running, verdicts not counted
         from tempergraph.durability.status import wait_any
 
-        pairs: list[tuple[WorkflowSpec, str]] = []
-        for sel in a.selectors:
-            spec, tid = _one(env, sel)
-            if tid not in [t for _, t in pairs]:
-                pairs.append((spec, tid))
-        first = wait_any(_root(env), pairs, a.timeout)
-        _emit(env, {"schema_version": 1, "state": first.state, "exit_code": int(first.exit_code),
-                    "reason": first.reason, "thread_id": first.row.get("thread_id"), "row": first.row,
-                    "threads": first.threads})
-        return int(first.exit_code)
-    if len(a.selectors) > 1:
-        raise UsageError("wait names one thread; several threads need --any (DUR-B16)")
-    spec, tid = _one(env, a.selectors[0])
-    w = wait(_root(env), spec, tid, a.timeout)
-    _emit(env, {"schema_version": 1, "state": w.state, "exit_code": int(w.exit_code), "reason": w.reason,
-                "row": w.row})
-    return int(w.exit_code)
+        outcome: Any = wait_any(_root(env), pairs, a.timeout)
+    else:
+        outcome = wait(_root(env), pairs[0][0], pairs[0][1], a.timeout)
+    if a.text:
+        env.out.write(wait_output.text(_root(env), pairs, outcome, a.timeout))
+    else:
+        _emit(env, wait_output.document(_root(env), pairs, outcome, any_=a.any))
+    return int(outcome.exit_code)
 
 
 def cmd_help(env: Env, a: argparse.Namespace) -> int:
