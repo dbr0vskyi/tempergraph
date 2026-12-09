@@ -1,7 +1,7 @@
 ---
 task: l1c
 complexity: complex
-status: planned
+status: in-progress
 specs: [plugins/tempergraph/docs/specs/friction-filing-decisions.spec.md, plugins/tempergraph/docs/specs/loop-report-fields.spec.md, plugins/tempergraph/docs/specs/loop-report-gate.spec.md, plugins/tempergraph/docs/specs/loop-filing-state.spec.md, plugins/tempergraph/docs/specs/version-metadata.spec.md]
 ---
 

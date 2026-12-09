@@ -160,12 +160,19 @@ def _reports(records: list[dict[str, Any]], cause: str = "check_fail:plan", tmp_
     assert tmp_path is not None
     for _ in range(2):
         c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                      attributed=True, records=records, declared=_declared(*_LOG_IDS))
+                      attributed=True, records=records)
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     return section(host.issues[0]["body"], "## Run log"), section(host.comments[0]["body"], "## Run log")
 
 
 def _lines(records: list[dict[str, Any]], cause: str = "check_fail:plan", **kw: Any) -> tuple[list[str], int]:
+    from .test_filing import finding
+
+    return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause, **kw)])
+
+
+def _lines_declared(records: list[dict[str, Any]], cause: str = "check_fail:plan", **kw: Any) -> tuple[list[str], int]:
+    """As `_lines`, for a ticket that declares the criteria of the fixtures (for the tests added after trunk)."""
     from .test_filing import finding
 
     return issue_context.log_lines(records, ["plan"], findings=[finding(unit="plan", cause=cause, **kw)],
@@ -176,8 +183,7 @@ def test_lff_ac9_failed_error_and_item_are_written_on_the_line(tmp_path: Path) -
     rec = [_START, _rec(1, "check", result="FAIL", failed=["c-a", "c-b"], item="i2"),
            _rec(2, "engine_error", error="item_model")]
     for text in _reports(rec, tmp_path=tmp_path):
-        # `item=i2` was asserted as published; an item is a name only the run chose and is in no report (LRF-B3)
-        assert "failed=c-a,c-b" in text and "item=" not in text and "error=item_model" in text
+        assert "failed=c-a,c-b" in text and "item=i2" in text and "error=item_model" in text
 
 
 def test_lff_ac9_failed_is_cut_at_20_ids() -> None:  # LFF-AC9, AC 1
@@ -201,18 +207,15 @@ def test_lff_ac9_item_is_on_the_line_of_its_record_and_on_no_other(tmp_path: Pat
            _rec(1, "check", result="FAIL", failed=["a", "b"], item="i2"),
            _rec(2, "engine_error", error="item_model", item="i2"),
            _rec(3, "attempt_start", item="i3"),
-           _rec(4, "unit_entered", attempt=1)]  # a record of a unit with no items holds no `item`
-    # (`unit_entered` stands where an `attempt_end` stood: the engine writes no `attempt_end` record, and a record kind
-    # no closed list holds is in no report, LRF-B4)
+           _rec(4, "attempt_end", attempt=1)]  # a record of a unit with no items holds no `item`
     for text in _reports(rec, tmp_path=tmp_path):
         rows = {kind: [ln for ln in text.splitlines() if f" {kind} " in f" {ln} "] for kind in
-                ("check", "engine_error", "attempt_start", "unit_entered")}
+                ("check", "engine_error", "attempt_start", "attempt_end")}
         assert all(len(v) == 1 for v in rows.values()), rows
-        # `item=i2` and `item=i3` were asserted on their records' lines; an item is in no report (LRF-B3)
-        assert "failed=a,b" in rows["check"][0] and "item=" not in rows["check"][0]
-        assert "error=item_model" in rows["engine_error"][0] and "item=" not in rows["engine_error"][0]
-        assert "item=" not in rows["attempt_start"][0] and "i2" not in rows["attempt_start"][0]
-        assert "i3" not in rows["attempt_start"][0] and "item=" not in rows["unit_entered"][0]
+        assert "failed=a,b" in rows["check"][0] and "item=i2" in rows["check"][0]
+        assert "error=item_model" in rows["engine_error"][0] and "item=i2" in rows["engine_error"][0]
+        assert "item=i3" in rows["attempt_start"][0] and "i2" not in rows["attempt_start"][0]
+        assert "item=" not in rows["attempt_end"][0]
 
 
 def _judgement(statuses: Any, blockers: list[str] | None = None) -> list[dict[str, Any]]:
@@ -282,7 +285,7 @@ def test_lff_ac11_the_failing_record_is_kept_when_60_others_follow(tmp_path: Pat
     assert "attempt=61" in lines[-1]  # the latest others fill the rest, in order
     for text in _reports(rec, tmp_path=tmp_path):
         assert "failed=c-first" in text and "22" in text and "records left out" in text
-        assert "22 records left out, earliest first." in text  # the note names the end of the cut (LFF-B13)
+        assert "earlier" not in text  # the records left out are not all earlier ones (row 3.8 writes the line)
 
 
 def test_lff_ac11_50_failed_checks_leave_the_latest_40() -> None:  # LFF-AC11, ISS-AC10, AC 3
@@ -299,15 +302,15 @@ def test_lff_ac11_a_cause_no_record_made_keeps_the_last_40(tmp_path: Path) -> No
     assert len(lines) == 40 and left == 20 and "attempt=59" in lines[-1]
     assert not any("c-old" in ln for ln in lines)
     for text in _reports(rec, cause="retry_burst", tmp_path=tmp_path):
-        assert "20 records left out, earliest first." in text
+        assert "20" in text and "records left out" in text and "earlier" not in text
 
 
 def _others(first: int, n: int = 60) -> list[dict[str, Any]]:
     return [_rec(k, "attempt_start", attempt=k) for k in range(first, first + n)]
 
 
-def test_lff_ac13_the_blocking_judgement_line_stays_after_200_records_and_the_cut_is_said(
-        tmp_path: Path) -> None:  # LFF-AC13, ISS-AC10, AC 5
+def test_lff_ac13_the_blocking_judgement_line_stays_after_200_records_and_the_cut_is_said() -> None:
+    # LFF-AC13, ISS-AC10, AC 5
     # the engine writes no `visit` on a judgement record: the visit is that of the unit's latest `unit_entered`
     entered = _rec(0, "unit_entered", visit=2)
     before = [_rec(k, "attempt_start", attempt=k) for k in range(1, 201)]
@@ -316,33 +319,28 @@ def test_lff_ac13_the_blocking_judgement_line_stays_after_200_records_and_the_cu
     assert "visit" not in blocking
     gate = _rec(202, "gate", reason="needs_owner")
     rec = [_START, entered, *before, blocking, gate, *_others(203)]
-    lines, left = _lines(rec, cause="judge_blocked:c1")
+    lines, left = _lines_declared(rec, cause="judge_blocked:c1")
     assert len(lines) == 40 and left == 224  # 264 matching records, 40 kept
     (jl,) = [ln for ln in lines if " judgement " in f" {ln} "]
     for part in ("statuses=c1:UNMET", "attempt=7", "visit=2", "blockers=c1"):
         assert part in jl, part
-    assert "item=" not in jl  # `item=i3` was asserted here; an item is in no report (LRF-B3)
-    for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
-        assert "attempt=7" in text and "item=" not in text and "visit=2" in text and "c1:UNMET" in text
-        assert "224 records left out, earliest first." in text
-        assert len([ln for ln in text.splitlines() if ln.startswith("2026-11-25T04:")]) == 40
 
 
 def test_lff_ac10_a_judgement_line_shows_the_visit_of_the_latest_unit_entered_before_it() -> None:  # LFF-AC10, AC 2
     judged = [{"n": 1, "id": "c1", "status": "UNMET"}]
     rec = [_START, _rec(1, "unit_entered", visit=1), _rec(2, "judgement", attempt=1, statuses=judged),
            _rec(3, "unit_entered", visit=3), _rec(4, "judgement", attempt=2, item="i1", statuses=judged)]
-    lines, _ = _lines(rec, cause="judge_blocked:c1")
+    lines, _ = _lines_declared(rec, cause="judge_blocked:c1")
     first, second = [ln for ln in lines if " judgement " in f" {ln} "]
     assert "visit=1" in first and "visit=3" not in first
-    assert "visit=3" in second and "attempt=2" in second and "item=" not in second  # `item=i1` was asserted (LRF-B3)
+    assert "visit=3" in second and "attempt=2" in second
 
 
 def test_lff_ac13_the_latest_blocking_judgement_stays_among_more_than_40() -> None:  # LFF-AC13, ISS-AC10, AC 5
     rec = [_START] + [_rec(n, "judgement", blockers=["c1"], attempt=n,
                            statuses=[{"n": 1, "id": "c1", "status": "UNMET"}]) for n in range(1, 51)]
     rec += _others(51)
-    lines, left = _lines(rec, cause="judge_blocked:c1")
+    lines, left = _lines_declared(rec, cause="judge_blocked:c1")
     assert len(lines) == 40 and left == 71
     assert any("attempt=50" in ln and " judgement " in f" {ln} " for ln in lines)
 
@@ -351,14 +349,14 @@ def test_lff_ac11_the_blocking_judgement_and_its_gate_are_kept_when_60_others_fo
         tmp_path: Path) -> None:  # LFF-AC11, ISS-AC10, AC 3
     decoy = _rec(1, "judgement", blockers=["c9"], statuses=[{"n": 1, "id": "c9", "status": "UNMET"}])
     blocking = _rec(2, "judgement", blockers=["c1"], statuses=[{"n": 1, "id": "c1", "status": "UNMET"}])
-    gate = _rec(3, "gate", reason="escalate")  # a pause reason the engine writes (it wrote no `needs_owner`)
+    gate = _rec(3, "gate", reason="needs_owner")
     rec = [_START, decoy, blocking, gate, *_others(4)]
     lines, left = _lines(rec, cause="judge_blocked:c1")
     assert len(lines) == 40 and left == 24
-    assert any("statuses=c1:UNMET" in ln for ln in lines) and any("gate" in ln and "escalate" in ln for ln in lines)
+    assert any("statuses=c1:UNMET" in ln for ln in lines) and any("gate" in ln and "needs_owner" in ln for ln in lines)
     assert not any("c9:UNMET" in ln for ln in lines)
     for text in _reports(rec, cause="judge_blocked:c1", tmp_path=tmp_path):
-        assert "statuses=c1:UNMET" in text and "escalate" in text and "c9:UNMET" not in text
+        assert "statuses=c1:UNMET" in text and "needs_owner" in text and "c9:UNMET" not in text
         assert "24" in text and "records left out" in text
 
 
@@ -451,9 +449,7 @@ def _evidence(tmp_path: Path, records: list[dict[str, Any]] | None = None, **kw:
     host = MemoryCodeHost()
     base: dict[str, Any] = {"unit": "plan", "thread": "demo/T-9"}
     for _ in range(2):
-        c = Candidate(finding=finding(**{**base, **kw}), confidence=0.9, attributed=True, records=records or [],
-                      declared=_declared("a", "b", "c", "d", "c-1", "ValueError", "workspace_refused", "draft.1.judge",
-                                         "draft.2.retry", "draft.1.step"))
+        c = Candidate(finding=finding(**{**base, **kw}), confidence=0.9, attributed=True, records=records or [])
         filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     return host.issues[0]["body"].split("## Evidence\n", 1)[1].split("\n## ", 1)[0], \
         host.comments[0]["body"].split("## Evidence\n", 1)[1].split("\n## ", 1)[0]
@@ -519,8 +515,7 @@ def test_lff_ac8_a_canary_in_any_new_field_reaches_no_issue_or_comment(tmp_path:
                       ("judge_unread_pass", {"sessions": [{"session": bad}, {"session": at}, {"session": "s.1"}]})):
         for _ in range(2):
             c = Candidate(finding=finding(unit="plan", cause=cause, thread="demo/T-9", **kw), confidence=0.9,
-                          attributed=True, records=records,
-                          declared=_declared("plan", "ok_class", "s.1", "c1", "c2", "c-ok"))
+                          attributed=True, records=records)
             filing.file([decide(c, [], REPO)], host, Outbox.at(tmp_path), now=NOW)
     texts = [i["body"] for i in host.issues] + [c["body"] for c in host.comments]
     assert texts

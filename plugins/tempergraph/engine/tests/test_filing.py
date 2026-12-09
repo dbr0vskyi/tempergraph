@@ -19,7 +19,7 @@ CANARY = "zebra-canary-91"
 
 
 def finding(**kw: Any) -> dict[str, Any]:
-    base = {"thread": "demo/T-1", "workflow": "demo", "workflow_version": "1.0", "machine": "m1", "unit": "draft",
+    base = {"thread": "demo/T-1", "workflow": "demo", "workflow_version": "v1", "machine": "m1", "unit": "draft",
             "cause": "retry_burst", "class": "fault", "side": "workflow", "count": 3, "fingerprint": "ab12cd34ef56ab78",
             "remedy": "Three or more retries", "failed": ["c-fixture"], "at": "2026-11-20T10:00:00+00:00"}
     return {**base, **kw}
@@ -36,8 +36,7 @@ def declared_names(f: dict[str, Any]) -> dict[str, Any]:  # LRF-AC2
 
 
 def friction(**kw: Any) -> Candidate:
-    f = finding(**kw)
-    return Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f))
+    return Candidate(finding=finding(**kw), confidence=0.9, attributed=True)
 
 
 def test_filing_rules() -> None:  # SIL-B11, SIL-B12 to SIL-B16, B7

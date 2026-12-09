@@ -71,8 +71,7 @@ def through_the_loop(repo: Path, task: str, dry_run: bool = False) -> tuple[
     ticket = {"ticket_id": f"w-{task}", "thread": f"demo/{task}", "workflow": "demo", "task_id": task,
               "state_root": str(root), "issue_repository": "team/notes", "dry_run": dry_run, "executor": "claude",
               "fingerprints": sorted({x["fingerprint"] for x in lines}),
-              "lenses": {"friction": True, "outcome": False},
-              "declared": child.declared_names(checked_draft())}  # LRF-B3: every ticket of the engine carries it
+              "lenses": {"friction": True, "outcome": False}}
     host = MemoryCodeHost(down=True) if dry_run else MemoryCodeHost()
     out = child.process(ticket, registry(standin("claude", judges=[attribute_all])), host)
     by_fp = {r["fingerprint"]: r for r in out["results"] if "fingerprint" in r}
@@ -91,8 +90,8 @@ def no_canary(repo: Path, task: str, host: MemoryCodeHost) -> None:
 
 
 def failing_check_run(repo: Path, task: str = "T-1") -> None:
-    """The check of `draft` fails the declared criterion `c-file` and the undeclared id `c-y` once, then passes."""
-    plan(fail(finding("c-file", CANARY, place=CANARY, fix=CANARY), finding("c-y", CANARY)), PASS)
+    """The check of `draft` fails the criteria `c-x` and `c-y` once, then passes."""
+    plan(fail(finding("c-x", CANARY, place=CANARY, fix=CANARY), finding("c-y", CANARY)), PASS)
     ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
     assert run(repo, checked_draft(), ex, task).exit_code is ExitCode.FINISHED
 
@@ -102,8 +101,7 @@ def test_a_check_that_fails_named_criteria_leaves_their_ids_and_files(repo: Path
     # FFD-AC21, FFD-AC17, AC 1, AC 3
     failing_check_run(repo)
     found, got, host = through_the_loop(repo, "T-1", dry_run)
-    # FFD-B20: a failed id that no declaration names (`c-y`) is in no finding
-    assert found["check_fail:draft"]["failed"] == ["c-file"] and found["check_fail:draft"]["class"] == "fault"
+    assert found["check_fail:draft"]["failed"] == ["c-x", "c-y"] and found["check_fail:draft"]["class"] == "fault"
     assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
     assert len(host.issues) == (0 if dry_run else 1)
     no_canary(repo, "T-1", host)
@@ -112,33 +110,15 @@ def test_a_check_that_fails_named_criteria_leaves_their_ids_and_files(repo: Path
 @pytest.mark.parametrize("dry_run", [False, True])
 def test_a_failed_id_that_is_no_id_is_left_out_of_the_finding_and_the_report(repo: Path, dry_run: bool) -> None:
     # FFD-AC21, LFF-AC8, ISS-B10, #210: a value with a space or an `@` is never squeezed into a word
-    plan(fail(finding(f"two words {CANARY}", CANARY), finding(f"me@{CANARY}", CANARY), finding("c-file", CANARY)), PASS)
+    plan(fail(finding(f"two words {CANARY}", CANARY), finding(f"me@{CANARY}", CANARY), finding("c-ok", CANARY)), PASS)
     ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
     assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
     found, got, host = through_the_loop(repo, "T-1", dry_run)
-    assert found["check_fail:draft"]["failed"] == ["c-file"]
+    assert found["check_fail:draft"]["failed"] == ["c-ok"]
     assert got["check_fail:draft"]["op"] == ("would_file" if dry_run else "filed")
     no_canary(repo, "T-1", host)
     if not dry_run:
-        assert "failed `c-file`." in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
-
-
-def test_a_check_that_fails_a_declared_and_an_undeclared_id_keeps_the_declared_one(repo: Path) -> None:
-    # FFD-AC21, FFD-B20: the ids no declaration names are in no finding; none left, no failing thing (FFD-B17)
-    failing_check_run(repo)
-    found, got, host = through_the_loop(repo, "T-1")
-    assert found["check_fail:draft"]["failed"] == ["c-file"] and "c-y" not in json.dumps(found)
-    assert "c-y" not in json.dumps([host.issues, host.comments])
-
-
-def test_a_check_that_fails_only_ids_no_declaration_names_leaves_no_failed_id(repo: Path) -> None:
-    # FFD-AC21, FFD-B20, FFD-B17
-    plan(fail(finding("c-y", CANARY), finding("c-z", CANARY)), PASS)
-    ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW], judges=[judge(), judge()])
-    assert run(repo, checked_draft(), ex, "T-1").exit_code is ExitCode.FINISHED
-    found, got, host = through_the_loop(repo, "T-1")
-    assert "failed" not in found["check_fail:draft"]
-    assert (got["check_fail:draft"]["op"], got["check_fail:draft"]["reason"]) == ("recorded", "no_failing_thing")
+        assert "failed `c-ok`." in host.issues[0]["body"] and "@" not in host.issues[0]["body"]
 
 
 def test_a_check_that_fails_only_values_that_are_no_ids_is_held_back(repo: Path) -> None:  # FFD-AC21, FFD-AC17, #210

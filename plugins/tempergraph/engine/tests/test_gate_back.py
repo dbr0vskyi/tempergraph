@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import os
-from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -86,12 +85,8 @@ def finding(criterion: str, message: str, place: str | None = None, fix: str | N
     return {"status": status, "criterion": criterion, "message": message, "place": place, "fix": fix}
 
 
-def fixture(declares: Sequence[str] = (), **gate: Any) -> WorkflowSpec:
-    """`declares` are criterion ids the script unit's check names besides the judged `c-a` (a finding keeps only
-    declared ids, FFD-B20)."""
+def fixture(**gate: Any) -> WorkflowSpec:
     fields: dict[str, Any] = {"check": planned_check, "on_fail": "back", "back_targets": ["a"]}
-    if declares:
-        fields["criteria"] = [crit(i) for i in declares]
     fields.update(gate)
     units = {
         "a": Step(prompt="Do {request}", tools=["read"],

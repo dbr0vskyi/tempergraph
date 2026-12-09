@@ -18,7 +18,8 @@ from tempergraph.improve import filing, params
 from tempergraph.improve.codehost import CodeHostError, GhCodeHost, MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 
-from .test_filing import CANARY, declared_names, finding, friction
+from .test_filing import CANARY, finding, friction
+from .test_filing import declared_names  # for the tests added after trunk
 
 FP = "ab12cd34ef56ab78"
 REPO = "team/notes"
@@ -201,19 +202,10 @@ def section(text: str, name: str) -> str:
     return parts.split("\n## ", 1)[0].strip()
 
 
-QUESTIONS = ["**What happened**:", "**Where**:", "**Against which requirement**:", "**Under which conditions**:",
-             "**What it cost**:", "**What answered it**:"]
-
-
-def assert_six_questions(text: str) -> None:  # LRF-AC6: the last six lines of `## Summary`, in order
-    last = section(text, "## Summary").splitlines()[-6:]
-    assert [ln[:ln.index(":") + 1] for ln in last] == QUESTIONS
-
-
-def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> None:  # ISS-AC2, LRF-AC6; AC 1, AC 3
+def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> None:  # ISS-AC2; AC 1, AC 3
     host = MemoryCodeHost()
     f = finding(request=CANARY, note=CANARY, executor_version="2.1.0")
-    filed(host, tmp_path, Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f)))
+    filed(host, tmp_path, Candidate(finding=f, confidence=0.9, attributed=True))
     text = host.issues[0]["body"]
     lines = text.splitlines()
     assert lines[0] == "Written by tempergraph's improvement loop (unconfirmed)."  # LIT-B1
@@ -221,13 +213,12 @@ def test_the_body_has_its_sections_after_the_hidden_lines(tmp_path: Path) -> Non
     assert text.count("<!--") == 2
     heads = [ln for ln in lines if ln.startswith("## ")]
     assert heads == SECTIONS
-    assert_six_questions(text)
     for name in SECTIONS:
         assert section(text, name)  # each has text under it
     assert FP in section(text, "## Fingerprint") and "<!--" not in section(text, "## Fingerprint")
     assert "Three or more retries" in section(text, "## Suggested remedy")
     assert "retry_burst" in section(text, "## Summary") and "draft" in section(text, "## Summary")
-    assert "1.0" in section(text, "## Environment") and "2.1.0" in section(text, "## Environment")
+    assert "v1" in section(text, "## Environment") and "2.1.0" in section(text, "## Environment")
     assert "count 3" in section(text, "## Evidence")
     assert CANARY not in text
     filed(host, tmp_path)  # the hidden line is still the exact match of SIL-B2: a second occurrence comments
@@ -246,28 +237,25 @@ def test_an_issue_filed_before_the_label_and_the_line_is_matched_and_commented(t
     assert host.issues[0]["labels"] == ["tempergraph-loop", "needs-triage"]  # never relabelled
 
 
-def test_the_body_names_the_parent_and_the_pattern(tmp_path: Path) -> None:  # ISS-AC2, LRF-AC6; AC 1, AC 3
+def test_the_body_names_the_parent_and_the_pattern(tmp_path: Path) -> None:  # ISS-AC2; AC 1, AC 3
     host = MemoryCodeHost()
     kid = finding(child="setup", parent="deliver", issue_repository="acme/repo-setup", lens="outcome")
     hist = [finding(thread="demo/T-2", request_digest="r2"), finding(thread="demo/T-3", request_digest="r3")]
-    cand = Candidate(finding=kid, lens="outcome", calibrated=True, request_digest="r1", declared=declared_names(kid))
+    cand = Candidate(finding=kid, lens="outcome", calibrated=True, request_digest="r1")
     filing.file([decide(cand, hist, REPO, now=NOW)], host, Outbox.at(tmp_path))
     text = host.issues[0]["body"]
     assert "deliver" in section(text, "## Summary") and "setup" in section(text, "## Summary")
     assert "requests 3" in section(text, "## Evidence") and "runs 3" in section(text, "## Evidence")
     assert [ln for ln in text.splitlines() if ln.startswith("## ")] == SECTIONS
-    assert_six_questions(text)
 
 
 def test_a_count_filed_issue_shows_the_pattern_figures(tmp_path: Path) -> None:  # ISS-AC11, AC 4
     def hist(*ns: int) -> list[dict[str, Any]]:
         return [finding(thread=f"demo/T-{n}", request_digest=f"r{n}") for n in ns]
 
-    declared = declared_names(finding())
-    cases = {"outcome": Candidate(finding=finding(), lens="outcome", calibrated=True, request_digest="r1",
-                                  declared=declared),
+    cases = {"outcome": Candidate(finding=finding(), lens="outcome", calibrated=True, request_digest="r1"),
              "friction": Candidate(finding=finding(), confidence=0.5, attributed=True, request_digest="r1",
-                                   earlier_answers=(True, True), declared=declared)}  # FFD-B1: a majority of answers
+                                   earlier_answers=(True, True))}  # FFD-B1: a majority of recorded answers
     for lens, cand in cases.items():
         host = MemoryCodeHost()
         d = decide(cand, hist(2, 3), REPO, now=NOW)

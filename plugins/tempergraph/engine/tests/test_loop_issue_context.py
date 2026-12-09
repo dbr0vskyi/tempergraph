@@ -13,11 +13,11 @@ from tempergraph.improve import filing, issue_context
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 
-from .test_filing import CANARY, declared_names, finding
+from .test_filing import CANARY, finding
 from .test_loop_issues import NOW, REPO, ago, section
 
 RECORDS: list[dict[str, Any]] = [
-    {"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00", "engine_version": "0.3.0", "workflow_version": "1.0",
+    {"kind": "run_started", "ts": "2026-11-25T04:00:00+00:00", "engine_version": "0.3.0", "workflow_version": "v1",
      "unit": "", "label": CANARY},
     {"kind": "task", "ts": "2026-11-25T04:00:01+00:00", "unit": "", "request": f"Write the notes {CANARY}"},
     {"kind": "attempt_start", "ts": "2026-11-25T04:00:02+00:00", "unit": "plan", "attempt": 1, "alias": "opus",
@@ -39,11 +39,8 @@ RECORDS: list[dict[str, Any]] = [
 
 
 def cand(unit: str, fp: str, cause: str = "judge_unread_pass", **kw: Any) -> Candidate:
-    f = finding(unit=unit, fingerprint=fp, cause=cause, thread="demo/T-9", **kw)
-    names = declared_names(f)  # the blocker c-file of the records is a criterion the workflow declares (LRF-B3)
-    names["criteria"] = [*names.get("criteria", []), "c-file"]
-    return Candidate(finding=f, confidence=0.9, attributed=True, records=RECORDS, mode="dev", judge_executor="claude",
-                     declared=names)
+    return Candidate(finding=finding(unit=unit, fingerprint=fp, cause=cause, thread="demo/T-9", **kw), confidence=0.9,
+                     attributed=True, records=RECORDS, mode="dev", judge_executor="claude")
 
 
 def file_all(host: MemoryCodeHost, tmp_path: Path, *cs: Candidate) -> list[dict[str, Any]]:
@@ -110,7 +107,7 @@ def test_the_body_carries_environment_run_steps_and_log(tmp_path: Path) -> None:
     file_all(host, tmp_path, cand("plan", "a" * 16, executor_version="2.1.330"))
     text = host.issues[0]["body"]
     env = section(text, "## Environment")
-    for want in ("0.3.0", ENGINE_VERSION, "1.0", "claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
+    for want in ("0.3.0", ENGINE_VERSION, "v1", "claude", "2.1.330", "claude-opus-4-5", "opus", "dev", "Python"):
         assert want in env, want
     run = section(text, "## Run")
     for want in ("demo/T-9", "Exit code: `0`", "finished", "1.25", "plan` 1", "0.42", "m1"):
@@ -169,8 +166,7 @@ def test_the_context_of_a_paused_segment_is_built_from_that_segment() -> None:  
     bare = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T02:00:00+00:00")
     assert "facts" not in bare["run"] and bare["run"]["exit_reason"] == "retries_spent"  # also with no facts row
     # every fact of SIL-B37, a touch of two classes included (SIL-B43), as ids and enums
-    # the `item` fact (asserted as `item=-` before) is a record-only name and is left out (LRF-B3, LRF-B21)
-    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan decision=proceed caller=agent "
+    assert ctx["run"]["facts"] == ("pause=unresolved_gap unit=plan item=- decision=proceed caller=agent "
                                    "ruling=given feedback=not_given touch=rescue,steer workspace=unchanged "
                                    "next_gate=none")
     odd = issue_context.build(records, [finding(unit="plan")], segment_started="2026-11-25T01:00:00+00:00",
@@ -211,17 +207,15 @@ def test_a_value_that_is_not_an_id_enum_or_number_is_left_out(value: Any) -> Non
 @pytest.mark.parametrize("value", ["claude-opus@x", "@someone", "a@b.c"])
 def test_a_value_that_holds_an_at_sign_is_left_out(value: Any) -> None:  # ISS-AC10
     rec = [{"kind": "run_started", "ts": "t"},
-           {"kind": "agent_run", "unit": "plan", "model": value, "executor": value,
+           {"kind": "agent_run", "unit": "plan", "model": value, "executor": value, "reason": [value, "ok_one"],
             "statuses": {value: "UNMET", "c-ok": "UNMET", "c-two": value}},
-           {"kind": "gate", "unit": "plan", "reason": [value, "escalate"]},  # a record the engine writes `reason` on
            {"kind": "judgement", "unit": "plan",
             "statuses": [{"n": 1, "id": value, "status": "UNMET"}, {"n": 2, "id": "c-list", "status": "UNMET"}]},
            {"kind": "session_opened", "unit": "plan", "model": value},
            {"kind": "attempt_start", "unit": "plan", "executor": value, "alias": value}]
-    declared = {"units": ["plan"], "criteria": ["c-ok", "c-two", "c-list"]}  # the ids the workflow declares (LRF-B3)
-    lines, _ = issue_context.log_lines(rec, ["plan"], declared=declared)
+    lines, _ = issue_context.log_lines(rec, ["plan"])
     assert lines and not any("@" in ln for ln in lines)
-    assert any("reason=escalate" in ln for ln in lines)  # the element that passes stays
+    assert any("reason=ok_one" in ln for ln in lines)  # the element that passes stays
     assert any("c-ok:UNMET" in ln for ln in lines)  # the pair that passes stays
     assert any("statuses=c-list:UNMET" in ln for ln in lines)  # the same for the list shape
     env = issue_context.environment(rec, ["plan"], mode=value, judge_executor=value)

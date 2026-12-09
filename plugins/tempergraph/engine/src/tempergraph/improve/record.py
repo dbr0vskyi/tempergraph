@@ -247,27 +247,6 @@ def judged_units(seg: Sequence[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     return {u: {"passed": passed[u], "gave": sorted(gave[u])} for u in passed}
 
 
-def _declared_ids(spec: WorkflowSpec) -> frozenset[str]:
-    """The ids the run's workflow declares (`child.declared_names`); imported here as `child` imports this module."""
-    from tempergraph.improve import child, issue_context
-
-    return issue_context.declared_set(child.declared_names(spec))
-
-
-def cut_to_declared(found: list[dict[str, Any]], declared: frozenset[str]) -> list[dict[str, Any]]:
-    """FFD-B20: each finding's `failed` keeps the ids a declaration names; a finding left with none holds no `failed`
-    (FFD-B17 then records a `check_fail` finding as `no_failing_thing`)."""
-    out = []
-    for f in found:
-        if "failed" not in f:
-            out.append(f)
-            continue
-        kept = [x for x in f["failed"] if isinstance(x, str) and x in declared] \
-            if isinstance(f["failed"], list | tuple) else []
-        out.append({**{k: v for k, v in f.items() if k != "failed"}, **({"failed": kept} if kept else {})})
-    return out
-
-
 def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, values: Mapping[str, Any],
                 row: Mapping[str, Any], seg: Sequence[Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """Findings and evidence of the segment that just ended; the lenses at a final exit. Returns the summary.
@@ -284,8 +263,7 @@ def record_exit(root: Path, spec: WorkflowSpec, task_id: str, log_path: Path, va
     ivs = [r for r in ledger if r.get("kind") == "intervention" and r.get("thread_id") == thread
            and str(r.get("ts") or "") >= since and (not seg_start or str(r.get("ts") or "") <= seg_start)]
     starter = next((r.get("caller") or {} for r in records if r.get("kind") == "run_started"), {})
-    found = cut_to_declared(causemod.derive(seg, ivs, row.get("grants") or (), starter=starter),
-                            _declared_ids(spec))
+    found = causemod.derive(seg, ivs, row.get("grants") or (), starter=starter)
     decls = unit_decls(spec)
     try:  # SRV-B11, SRV-B12: digests first, their causes join the findings; never changes the exit (OVR-B4)
         digests = digestmod.write_segment(root, spec.name, task_id, seg, decls)

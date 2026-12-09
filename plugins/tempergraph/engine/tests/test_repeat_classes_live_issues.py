@@ -68,7 +68,7 @@ def old_records() -> list[dict[str, Any]]:
 def test_rpc_ac6_rpc_ac7_the_live_causes_file_the_repeated_blocks_and_record_the_undecided_check(
         tmp_path: Path) -> None:
     # RPC-AC6, RPC-AC7, FFD-AC20, FFD-AC21 (AC 5)
-    found, got, host = run_records_through_the_loop(tmp_path, old_records(), declares=["k-c1", "k-c2"])
+    found, got, host = run_records_through_the_loop(tmp_path, old_records())
     assert set(found) >= {ISSUE_382, ISSUE_383, ISSUE_384}
     for cause in (ISSUE_382, ISSUE_384):  # the next judgement blocks again on a part of the items: a kind of cause
         blocks, cleared = BLOCKS[cause], CLEARED[cause]
@@ -150,7 +150,7 @@ def recorded_segment(n: int) -> list[dict[str, Any]]:
 
 def test_rpc_ac6_rpc_ac7_the_recorded_thread_files_the_block_that_came_again_and_holds_back_the_other_two(
         tmp_path: Path) -> None:  # RPC-AC6, RPC-AC7, RPC-AC4, FFD-AC20 (AC 5)
-    found, got, host = run_records_through_the_loop(tmp_path, recorded_segment(0), declares=["k51", "k53"])
+    found, got, host = run_records_through_the_loop(tmp_path, recorded_segment(0))
     # #384: the next judgement blocked again, then the item paused on its spent retry budget: two kinds of cause
     assert found[REC_384]["count"] == 2 and found[REC_384]["repeat_class"] == "avoidable"
     assert found[REC_384]["signals"] == {"paused": 1, "repeated": 1}

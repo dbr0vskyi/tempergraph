@@ -7,7 +7,7 @@ import pytest
 from tempergraph.improve import filing
 from tempergraph.improve.filing import Candidate, Decision
 
-from .test_filing import CANARY, declared_names, finding
+from .test_filing import CANARY, finding
 
 CAUSES = ["answer_overrode:check", "upstream_confirmed:draft", "retry_passed_unchanged:unresolved_gap",
           "retry_same_failure", "resume_no_progress"]
@@ -15,9 +15,7 @@ CAUSES = ["answer_overrode:check", "upstream_confirmed:draft", "retry_passed_unc
 
 def _decision(**kw: object) -> Decision:
     f = finding(**kw)
-    # the ticket's declared names admit the criterion ids the run answered (LRF-B3)
-    return Decision(action="file", reason="pattern_met",
-                    candidate=Candidate(finding=f, lens="friction", declared=declared_names(f)),
+    return Decision(action="file", reason="pattern_met", candidate=Candidate(finding=f, lens="friction"),
                     repo="team/notes", counts={"runs": 3, "requests": 3, "machines": 1})
 
 

@@ -11,7 +11,7 @@ from tempergraph.improve import filing
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox, decide
 
-from .test_filing import declared_names, finding
+from .test_filing import finding
 from .test_loop_issues import NOW, REPO, section
 
 RECORDS: list[dict[str, Any]] = [
@@ -22,11 +22,9 @@ RECORDS: list[dict[str, Any]] = [
 ]
 
 
-def cand(fp: str = "ab12cd34ef56ab78", records: Any = RECORDS, declare: Any = (), **kw: Any) -> Candidate:
-    f = finding(fingerprint=fp, thread="demo/T-9", **kw)
-    names = declared_names(f)
-    names["criteria"] = [*names.get("criteria", []), *declare]  # LRF-AC5: the criteria the run declares
-    return Candidate(finding=f, confidence=0.9, attributed=True, records=records, declared=names)
+def cand(fp: str = "ab12cd34ef56ab78", records: Any = RECORDS, **kw: Any) -> Candidate:
+    return Candidate(finding=finding(fingerprint=fp, thread="demo/T-9", **kw), confidence=0.9, attributed=True,
+                     records=records)
 
 
 def cand_declaring(declared: Any, fp: str = "ab12cd34ef56ab78", **kw: Any) -> Candidate:

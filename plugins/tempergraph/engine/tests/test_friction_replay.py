@@ -4,9 +4,7 @@ run files one issue at the third exit and is commented within the bound (SIL-AC3
 
 from __future__ import annotations
 
-import dataclasses
 import json
-from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -155,23 +153,15 @@ def test_ffd_ac20_the_dry_run_of_the_same_replay_leaves_a_would_file_for_each_an
 
 
 def run_records_through_the_loop(tmp_path: Path, records: list[dict[str, Any]], dry_run: bool = False,
-                                 declares: Sequence[str] = (),
                                  ) -> tuple[dict[str, dict[str, Any]], dict[str, dict[str, Any]], MemoryCodeHost]:
     """Fixture run records of one segment, through `record_exit` (so `causes.derive` and the findings line are the
     engine's own), the thread's findings file and the loop child with a judge that attributes every finding at 0.9.
-    `declares` are criterion ids the fixture workflow declares besides its own (a finding keeps only the failed ids a
-    declaration names, FFD-B20). Returns the findings by cause, the child's results by cause and the host."""
+    Returns the findings by cause, the child's results by cause and the host."""
     from tempergraph.improve.record import read_findings, record_exit
 
-    from .fixtures.workflows import crit
     from .test_run import with_outcome_spec
 
     spec = with_outcome_spec()
-    if declares:
-        first = next(iter(spec.units))
-        held = spec.units[first]
-        gate = dataclasses.replace(held.gate, criteria=(*held.gate.criteria, *(crit(i) for i in declares)))
-        spec = dataclasses.replace(spec, units={**spec.units, first: dataclasses.replace(held, gate=gate)})
     root = tmp_path / ".tempergraph"
     root.mkdir()
     log = tmp_path / "run.jsonl"
@@ -205,7 +195,7 @@ def test_ffd_ac21_findings_made_from_run_records_file_only_when_they_hold_an_id(
         {"kind": "unit_entered", "unit": "d"},
         {"kind": "pause", "unit": "d", "pause_kind": "escalation", "reason": "gap"},  # a gap names no id
     ]
-    found, got, host = run_records_through_the_loop(tmp_path, recs, declares=["c-x", "c-y", "c-z"])
+    found, got, host = run_records_through_the_loop(tmp_path, recs)
     assert found["check_fail:a"]["failed"] == ["c-x", "c-y"]  # ids only: no message, place or fix of a finding
     assert found["check_fail:c"]["failed"] == ["c-z"] and found["retries_spent"]["failed"] == ["c-z"]
     assert "failed" not in found["check_fail:b"] and "failed" not in found["gap_escalation"]
@@ -223,7 +213,7 @@ def test_ffd_ac21_a_spent_retry_budget_holds_the_ids_of_the_last_failed_check(
         {"kind": "judgement", "unit": "c", "blockers": ["c-w"]},
         {"kind": "pause", "unit": "c", "pause_kind": "budget", "reason": "retries"},
     ]
-    found, got, _ = run_records_through_the_loop(tmp_path, recs, declares=["c-w", "c-z"])
+    found, got, _ = run_records_through_the_loop(tmp_path, recs)
     assert found["retries_spent"]["failed"] == ["c-w", "c-z"]
     assert got["retries_spent"]["op"] == "filed"
 
@@ -234,7 +224,7 @@ def test_ffd_ac17_the_dry_run_of_run_records_decides_the_same_way(tmp_path: Path
         {"kind": "check", "unit": "a", "result": "FAIL", "environmental": False, "failed": ["c-x"]},
         {"kind": "pause", "unit": "a", "pause_kind": "escalation", "reason": "gap"},
     ]
-    _, got, host = run_records_through_the_loop(tmp_path, recs, dry_run=True, declares=["c-x"])
+    _, got, host = run_records_through_the_loop(tmp_path, recs, dry_run=True)
     assert got["check_fail:a"]["op"] == "would_file" and got["gap_escalation"]["reason"] == "no_failing_thing"
     assert not host.issues and not host.comments
 

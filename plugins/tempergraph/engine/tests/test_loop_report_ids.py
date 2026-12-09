@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tempergraph.improve import child, filing, issue_context, report_fields
+from tempergraph.improve import child, filing, issue_context, record, report_fields
 from tempergraph.improve.filing import Decision
 from tempergraph.model import subworkflow
 
@@ -115,16 +115,25 @@ def test_lrf_ac2_the_ticket_holds_the_units_of_a_sub_workflow_as_child_slash_uni
     assert {f"setup/{u}" for u in kid.spec.units} <= set(held) and kid.spec.units
 
 
-def test_a_finding_about_a_sub_workflow_unit_keeps_the_criteria_the_child_declares(  # FFD-AC21, FFD-B20, SWF-B9
+def test_a_finding_about_a_sub_workflow_unit_keeps_every_failed_id(  # FFD-AC21, FFD-B20, SWF-B9
         tmp_path: Path) -> None:
-    from tempergraph.improve import record
-
     register_workflow(home_dir(), tmp_path / "pkgs", "child", version="0.3.1", produces=["overview"])
     names = child.declared_names(parent())
     assert "c-work" in names["criteria"]  # the child's own criterion is a name its parent's ticket holds
-    declared = issue_context.declared_set(names)
-    found = [{"cause": "check_fail:work", "child": "setup", "failed": ["c-work", FAILED]}]
-    assert record.cut_to_declared(found, declared) == [{**found[0], "failed": ["c-work"]}]
+    recs = [{"kind": "run_started", "ts": "t"}, {"kind": "unit_entered", "unit": "work", "child": "setup"},
+            {"kind": "check", "unit": "work", "child": "setup", "result": "FAIL", "environmental": False,
+             "failed": ["c-work", FAILED]},
+            {"kind": "pause", "unit": "work", "child": "setup", "pause_kind": "escalation", "reason": "check"}]
+    log = tmp_path / "run.jsonl"
+    log.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+    root = tmp_path / ".tempergraph"
+    root.mkdir()
+    spec = parent()
+    row = {"thread_id": f"{spec.name}/R-1", "workflow": spec.name, "workflow_version": "v1", "exit_code": 3}
+    (root / "ledger.jsonl").write_text(json.dumps({"kind": "run_segment", **row}) + "\n", encoding="utf-8")
+    record.record_exit(root, spec, "R-1", log, {}, row)
+    held = [f for f in record.read_findings(root, spec.name, "R-1") if "failed" in f]
+    assert held and all(FAILED in f["failed"] for f in held)  # the id no declaration names stays in the record
 
 
 def test_lrf_ac2_a_child_that_cannot_be_read_adds_no_unit(monkeypatch: pytest.MonkeyPatch) -> None:  # LRF-AC2
@@ -133,15 +142,20 @@ def test_lrf_ac2_a_child_that_cannot_be_read_adds_no_unit(monkeypatch: pytest.Mo
     assert set(held) == {"draft", "setup", "review"}
 
 
-def test_a_failed_id_that_no_declaration_names_is_cut_from_a_finding_of_the_exit(  # FFD-AC21, FFD-B20
-        monkeypatch: pytest.MonkeyPatch) -> None:
-    from tempergraph.improve import record
-
+def test_a_failed_id_that_no_declaration_names_is_kept_in_a_finding_of_the_exit(  # FFD-AC21, FFD-B20
+        tmp_path: Path) -> None:
     spec = parent()
     declared = issue_context.declared_set(child.declared_names(spec))
     assert "setup" in declared and FAILED not in declared
-    assert record.cut_to_declared([{"cause": "check_fail:draft", "failed": [FAILED, "draft"]}], declared) == [
-        {"cause": "check_fail:draft", "failed": ["draft"]}]
-    assert record.cut_to_declared([{"cause": "check_fail:draft", "failed": [FAILED]}], declared) == [
-        {"cause": "check_fail:draft"}]
-    assert json.dumps(declared and sorted(declared))
+    recs = [{"kind": "run_started", "ts": "t"}, {"kind": "unit_entered", "unit": "draft"},
+            {"kind": "check", "unit": "draft", "result": "FAIL", "environmental": False, "failed": [FAILED, "draft"]},
+            {"kind": "pause", "unit": "draft", "pause_kind": "escalation", "reason": "check"}]
+    log = tmp_path / "run.jsonl"
+    log.write_text("\n".join(json.dumps(r) for r in recs) + "\n", encoding="utf-8")
+    root = tmp_path / ".tempergraph"
+    root.mkdir()
+    row = {"thread_id": f"{spec.name}/R-2", "workflow": spec.name, "workflow_version": "v1", "exit_code": 3}
+    (root / "ledger.jsonl").write_text(json.dumps({"kind": "run_segment", **row}) + "\n", encoding="utf-8")
+    record.record_exit(root, spec, "R-2", log, {}, row)
+    (held,) = [f for f in record.read_findings(root, spec.name, "R-2") if f.get("cause") == "check_fail:draft"]
+    assert sorted(held["failed"]) == sorted([FAILED, "draft"])
