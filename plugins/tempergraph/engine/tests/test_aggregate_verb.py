@@ -176,7 +176,7 @@ def test_rsa_ac12_ac1_no_commit_given_is_stated(tmp_path: Path) -> None:
 
 # RSA-AC17 and RSA-B21: an --out that cannot be written is refused with exit 2, one line, no file
 @pytest.mark.parametrize("case", ["below_a_file", "existing_folder"])
-def test_rsa_ac17_rsa_b21_unwritable_out_is_refused(tmp_path: Path, case: str) -> None:
+def test_rsa_ac17_rsa_b21_unwritable_out_is_refused(tmp_path: Path, case: str) -> None:  # AC 1
     src = write_rows(tmp_path / "r.jsonl", [make_row()])
     if case == "below_a_file":
         blocker = tmp_path / "blocker"
@@ -211,7 +211,7 @@ def test_rsa_ac17_rsa_b21_writable_out_in_a_new_folder_still_writes(tmp_path: Pa
 
 # RSA-AC12 and RSA-B18: a commit id that is empty or not hexadecimal is refused with exit 2, no output, no file
 @pytest.mark.parametrize("bad", ["main", "", "abc/def", "12g4"])
-def test_rsa_ac12_rsa_b18_commit_that_is_not_hexadecimal_is_refused(tmp_path: Path, bad: str) -> None:
+def test_rsa_ac12_rsa_b18_commit_that_is_not_hexadecimal_is_refused(tmp_path: Path, bad: str) -> None:  # AC 3
     src = write_rows(tmp_path / "r.jsonl", [make_row()])
     out = tmp_path / "out.json"
     code, stdout, stderr = aggregate(str(src), "--out", str(out), "--commit", bad)

@@ -507,7 +507,8 @@ def test_clrd_ac10_the_entry_names_the_gate_limit_and_a_learned_limit(repo: Path
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "command_killed", out.message
     (entry,) = out.payload["command_killed"]
     assert entry["gate_limit_s"] == limit and entry["limit_read_from"] == "learned"
-    assert entry["limit_s"] == pytest.approx(1.125 * limit) and "30" not in json.dumps(entry)
+    # no argument text (a bare "30" would match digits of a float such as 4.5301)
+    assert entry["limit_s"] == pytest.approx(1.125 * limit) and "sleep 30" not in json.dumps(entry)
 
 
 def _hang_one_second(ctx: Any) -> CheckResult:

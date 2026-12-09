@@ -122,7 +122,7 @@ def test_prr_ac4_schema_version_2_is_refused(tmp_path: Path) -> None:
 
 # PRR-AC4 and PRR-B6: a float, true or text version is not version 1; the integer 1 is read
 @pytest.mark.parametrize("raw", ["1.0", "1e0", "true", '"1"'])
-def test_prr_ac4_a_float_or_text_or_true_schema_version_is_refused(tmp_path: Path, raw: str) -> None:
+def test_prr_ac4_a_float_or_text_or_true_schema_version_is_refused(tmp_path: Path, raw: str) -> None:  # AC 2
     line = json.dumps(make_row()).replace('"schema_version": 1,', f'"schema_version": {raw},', 1)
     assert f'"schema_version": {raw},' in line
     loaded = load(write_rows(tmp_path / "r.jsonl", [], raw=[line]))
