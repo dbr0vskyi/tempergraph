@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.5.judge",
+  "view_chars": 5577,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        1,
+        3
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.35,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge opened only the plan and graded whether rows implement their requirements (scope and design) without reading any file the rows name, so the brief should require opening those files before grading."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

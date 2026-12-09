@@ -1,0 +1,125 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.step",
+  "view_chars": 16943,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        11,
+        12,
+        22
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The accepted decision record found by glob was never opened with the read tool, yet the answer asserts no criterion conflicts with it."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        5,
+        20
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The capability list was never read directly, so the existing-documents and architectural-spec checks rest on two greps of unclear scope."
+    },
+    {
+      "category": "dead_end_repeated",
+      "turns": [
+        13,
+        17
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "Two near-identical SRV-B heading greps with overlapping ranges; the second returned nothing new."
+    },
+    {
+      "category": "environment_fault",
+      "turns": [
+        21
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The conversation setting reached the step as an unresolved placeholder, leaving the Owner decisions handling undefined."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Open task-notes.rule.md and documents.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        2,
+        3
+      ]
+    },
+    {
+      "item": "Read the task file",
+      "status": "followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "Search the capability list and read the existing specs found",
+      "status": "unclear",
+      "turns": [
+        5,
+        6,
+        7,
+        9
+      ]
+    },
+    {
+      "item": "Architectural behaviours section only when a spec is marked Kind: architecture",
+      "status": "unclear",
+      "turns": [
+        5
+      ]
+    },
+    {
+      "item": "Read accepted decision records before judging conflicts",
+      "status": "not_followed",
+      "turns": [
+        11,
+        22
+      ]
+    },
+    {
+      "item": "No shell, no git, work inside the working directory",
+      "status": "followed",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "Write the triage note and no other file",
+      "status": "followed",
+      "turns": [
+        21
+      ]
+    },
+    {
+      "item": "Declared tools only (read, search, list, write)",
+      "status": "followed",
+      "turns": [
+        1,
+        21
+      ]
+    },
+    {
+      "item": "Skills, subagents and lessons",
+      "status": "not_applicable",
+      "turns": []
+    }
+  ],
+  "none_found": false
+}

@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "thread": "temperspec/j2",
+  "base_commit": "9e1818166d7540c35295c3b4260667eb0362d0a3",
+  "end_commit": "609f1a3d9b28609b7960e920e33defa41ecc717b",
+  "view_chars": 233674,
+  "left_out": {
+    "diff": [],
+    "prompts": [],
+    "prompts_cut": [],
+    "standards": []
+  },
+  "none_found": false,
+  "observations": [
+    {
+      "category": "output_below_standard",
+      "remedy_class": "prompt",
+      "confidence": 0.4,
+      "check": "kept",
+      "diff": [
+        {
+          "file": "plugins/tempergraph/docs/plans/j2.plan.md",
+          "line": 27
+        },
+        {
+          "file": "plugins/tempergraph/engine/tests/test_judge_block_place.py",
+          "line": 105
+        }
+      ],
+      "standard": {
+        "file": "rules/documents.rule.md",
+        "line": 28
+      },
+      "prompt": null,
+      "request": null,
+      "criterion": null,
+      "note": "The plan reads criterion 5 (only two named tests change) as allowing five changed existing tests and settles it itself in a ruling, where the truth ranking says a criterion in conflict with a spec is asked of the owner."
+    }
+  ]
+}

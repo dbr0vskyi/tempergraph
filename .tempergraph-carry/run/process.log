@@ -182,3 +182,23 @@ temperspec/j2: temperspec/j2 is waiting for a person
 }
 temperspec/j2: temperspec/j2 stopped at phase (map)
   The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.
+{
+  "schema_version": 1,
+  "exit_code": 4,
+  "reason": "map",
+  "thread_id": "temperspec/j2",
+  "message": "temperspec/j2 stopped at phase (map)",
+  "payload": null,
+  "refusals": [],
+  "warnings": [],
+  "next": [],
+  "loop": {
+    "after_exit": true,
+    "repositories": [
+      "dbr0vskyi/tempergraph"
+    ],
+    "notice": "The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed."
+  }
+}
+temperspec/j2: temperspec/j2 stopped at phase (map)
+  The improvement loop runs after this exit: unless turned off (`--dry-run`, `TEMPERGRAPH_LOOP=off`), it may file reports to dbr0vskyi/tempergraph from the code-host account signed in on this machine; `tempergraph improve reports` lists what was filed.

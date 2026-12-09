@@ -10,23 +10,11 @@
         2,
         4
       ],
-      "remedy_class": "judge_model",
+      "remedy_class": "brief",
       "confidence": 0.55,
       "check": "unsupported",
       "corroborated": false,
-      "note": "The judge graded from the plan and the request alone and never opened the test or source files that rows 1.4 and 2.5 name, although the Intent requires opening each named file before grading."
-    },
-    {
-      "category": "request_ambiguous",
-      "turns": [
-        2,
-        4
-      ],
-      "remedy_class": "brief",
-      "confidence": 0.4,
-      "check": "unsupported",
-      "corroborated": false,
-      "note": "The request's AC 5 and plan R6 say only two existing assertions change while rows 1.4 and 2.5 rewrite more, so the brief does not settle which side holds."
+      "note": "The judge read only the plan and the request, never the test files that rows 1.4 and 2.5 say they rewrite, yet it graded the claim that the rows break R6; tell it to open each file a row names before grading."
     }
   ],
   "conformance": [],

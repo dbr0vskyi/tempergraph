@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "session_key": "triage.1.judge",
+  "view_chars": 7583,
+  "observations": [
+    {
+      "category": "judge_unread",
+      "turns": [
+        4,
+        5,
+        7,
+        9
+      ],
+      "remedy_class": "brief",
+      "confidence": 0.8,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The judge grepped the spec folders and read a spec only through search output, never opening the specs with the read tool, yet graded the gap criterion MET."
+    },
+    {
+      "category": "judge_shallow",
+      "turns": [
+        1,
+        2,
+        9
+      ],
+      "remedy_class": "judge_model",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The judge graded the open-question criterion MET without opening task-notes.rule.md or showing the per-category scan, and its summary admits the gap search was only partly checked."
+    }
+  ],
+  "conformance": [],
+  "none_found": false
+}

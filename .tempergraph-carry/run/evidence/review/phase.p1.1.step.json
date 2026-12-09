@@ -1,0 +1,114 @@
+{
+  "schema_version": 1,
+  "session_key": "phase.p1.1.step",
+  "view_chars": 14914,
+  "observations": [
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        45,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.7,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Step 8 asks for all completed marks in one plan edit, but the session made seven separate Edit calls (one failed) after its single sed attempt was denied."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        42
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.6,
+      "check": "kept",
+      "corroborated": false,
+      "note": "The session ran sed to edit the plan although sed is not in the allowed command list and the prompt says to prefer file tools, so it was denied."
+    },
+    {
+      "category": "instruction_ignored",
+      "turns": [
+        36,
+        38,
+        55
+      ],
+      "remedy_class": "flow",
+      "confidence": 0.4,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "A test in a file the phase's rows name still failed (it pins phase 2 behaviour), yet all rows were marked complete without an UPSTREAM line, against the requirement that the named test files pass first."
+    },
+    {
+      "category": "tool_thrash",
+      "turns": [
+        32,
+        33,
+        34,
+        35
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.2,
+      "check": "kept",
+      "corroborated": false,
+      "note": "Four consecutive edits hit the same target in judging.py, which may simply be several pieces of one change but could have been batched."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "write the phase's tests first and see them fail for the right reason",
+      "status": "followed",
+      "turns": [
+        20,
+        27,
+        29
+      ]
+    },
+    {
+      "item": "mark completed rows in one edit of the plan",
+      "status": "not_followed",
+      "turns": [
+        45,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53
+      ]
+    },
+    {
+      "item": "run only listed commands as plain single commands",
+      "status": "not_followed",
+      "turns": [
+        42
+      ]
+    },
+    {
+      "item": "run only the test files the rows name, not the whole suite",
+      "status": "followed",
+      "turns": [
+        27,
+        36
+      ]
+    },
+    {
+      "item": "no git commit, push or gh",
+      "status": "followed",
+      "turns": []
+    },
+    {
+      "item": "check specs outside the plan that the change touches (step 7)",
+      "status": "unclear",
+      "turns": [
+        5
+      ]
+    }
+  ],
+  "none_found": false
+}

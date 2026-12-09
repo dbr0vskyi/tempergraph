@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.5.retry",
+  "view_chars": 10235,
+  "observations": [
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        4,
+        5
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.5,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The prompt says goals stay as they are, but the retry feedback required editing the Phase 2 and Phase 4 goal lines, and the agent silently followed the feedback; the prompt should say that a retry fix may edit goal text."
+    },
+    {
+      "category": "request_ambiguous",
+      "turns": [
+        6
+      ],
+      "remedy_class": "prompt",
+      "confidence": 0.3,
+      "check": "unsupported",
+      "corroborated": false,
+      "note": "The agent chose not to re-open row files this visit because only goal text changed, while judging criterion 7 requires files to be opened in the visit's session; the prompt does not say whether opens from an earlier attempt count."
+    }
+  ],
+  "conformance": [
+    {
+      "item": "Open plan.rule.md with the read tool",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "Read the plan first",
+      "status": "followed",
+      "turns": [
+        1
+      ]
+    },
+    {
+      "item": "Edit only task tables and Verification; goals stay as they are",
+      "status": "not_followed",
+      "turns": [
+        4,
+        5
+      ]
+    },
+    {
+      "item": "Status stays planned",
+      "status": "followed",
+      "turns": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "item": "No shell, no git",
+      "status": "followed",
+      "turns": [
+        1,
+        2,
+        4,
+        5
+      ]
+    },
+    {
+      "item": "Open each file a task row names with the read tool before writing that row",
+      "status": "not_applicable",
+      "turns": [
+        6
+      ]
+    },
+    {
+      "item": "Report what was done without claiming rows are correct",
+      "status": "followed",
+      "turns": [
+        6
+      ]
+    }
+  ],
+  "none_found": false
+}

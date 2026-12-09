@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "session_key": "review.triage.1.step.1",
+  "open_tool": null,
+  "recent": [],
+  "last_text": "```",
+  "tokens_so_far": 2575,
+  "turns_so_far": 1,
+  "pgid": 38511,
+  "last_event_at": "2026-12-09T20:58:29.242Z",
+  "updated_at": "2026-12-09T20:58:29.243Z",
+  "pid": 4126705,
+  "ended": false
+}

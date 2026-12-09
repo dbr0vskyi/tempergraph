@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "session_key": "expand.4.step",
+  "view_chars": 11642,
+  "observations": [],
+  "conformance": [
+    {
+      "item": "plan.rule.md opened with read tool",
+      "status": "followed",
+      "turns": [
+        2
+      ]
+    },
+    {
+      "item": "open every file a row names before the edit",
+      "status": "followed",
+      "turns": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "item": "change only R6 and the section 0 hand-off",
+      "status": "followed",
+      "turns": [
+        23,
+        24
+      ]
+    },
+    {
+      "item": "no shell and no git",
+      "status": "followed",
+      "turns": [
+        1,
+        25
+      ]
+    },
+    {
+      "item": "end with ARTIFACT phases line",
+      "status": "unclear",
+      "turns": [
+        25
+      ]
+    }
+  ],
+  "none_found": true
+}
