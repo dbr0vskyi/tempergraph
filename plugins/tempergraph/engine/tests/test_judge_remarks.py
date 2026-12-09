@@ -70,6 +70,7 @@ def signature(repo: Path, task: str, grade: str, remarks: Any) -> tuple[Any, ...
             tuple(r["kind"] for r in records(repo, task) if r["kind"] in ("pause", "escalate")))
 
 
+# RMK-AC2
 def test_rmk_ac2_remarks_change_no_verdict_retry_pause_or_count_for_proceed(repo: Path) -> None:
     base = signature(repo, "T-1", "MET", None)
     assert signature(repo, "T-2", "MET", ["a", "b", "c"]) == base
@@ -83,6 +84,7 @@ def test_rmk_ac2_remarks_change_no_verdict_retry_pause_or_count_for_retry(repo: 
     assert signature(repo, "T-3", "UNMET", "not a list") == base
 
 
+# RMK-AC3
 def test_rmk_ac3_the_record_holds_the_attempts_remarks(repo: Path) -> None:
     drive(repo, [reply(remarks=["the table repeats row 2"])], steps=2)
     assert judgements(repo)[0]["remarks"] == ["the table repeats row 2"]
@@ -104,6 +106,7 @@ def test_rmk_ac3_no_remark_unparsed_or_discarded_leaves_no_remarks_key(repo: Pat
     assert judgements(repo, "T-3")[0]["guard"] == "discarded" and "remarks" not in judgements(repo, "T-3")[0]
 
 
+# RMK-AC4
 def test_rmk_ac4_remarks_reach_the_next_attempt_or_unit_and_no_other(repo: Path) -> None:
     ex = standin("claude", steps=[DRAFT, DRAFT, REVIEW, REVIEW],
                  judges=[judge(reply("UNMET", remarks=["remark-A"])), judge(reply(remarks=["remark-B"])),
