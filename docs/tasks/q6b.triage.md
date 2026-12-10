@@ -60,10 +60,14 @@
 
 ## Owner decisions
 
-- G6 and U2: How does the program decide that a collected test goes around the public entry?
+- G6: How does the program decide that a collected test goes around the public entry?
   - Options: a) reuse the leads CRT-B5 and CRT-B6 (a patched function the change defines, a file written by hand that a source file writes) and mark every other test as entering through a public entry, leaving the rest to the code judge; b) read each test's imports and calls statically to the first call a command, request or exported function starts; c) the program records only the collected test and leaves `enters_through` as unknown for the code judge to fill
   - Default: a
-  - If wrong: tests that bypass the entry in a way the leads do not read show as through a public entry, so the matrix understates the 12 of 16 bypass cases and the code verdict must still find them
+  - If wrong: tests that bypass the entry in a way the leads do not read show as through a public entry, so the matrix understates the bypasses and the code verdict must still find them
+- U2: What is the definition of "around the public entry" that the matrix and the criteria's wording measure (the same question as G6, seen as the term the task uses)?
+  - Options: a) a test is around the entry when it replaces a function the change defines or writes by hand a file that a source file writes (the leads of CRT-B5 and CRT-B6); b) a test is around the entry when its first call is not one a command, request or exported function starts; c) a test is around the entry when the code judge says so, and the program lists every collected test without a verdict
+  - Default: a
+  - If wrong: the spec words a narrower or wider term than the owner means, and the must-fail fixtures of criterion 3 and the list for the code verdict are cut at the wrong line
 
 ## Route
 
