@@ -20,6 +20,7 @@ ACCOUNT_LIMIT = 8_000
 REASK_TAIL = 8_000
 MAX_REMARKS = 10
 STATUSES = frozenset({"MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"})
+_PLACE = re.compile(r"[\w./-]+\.\w{1,8}\b|:\d+|\bline \d+", re.I)  # a file name or a line in evidence
 _FENCE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.S)
 
 ENGINE_BRIEF = (
@@ -386,12 +387,13 @@ def derive(judgement: Judgement | None, gate: GateSpec, check: CheckResult | Non
 
 def owner_of(f: CriterionFinding, status: str) -> str:
     """JDG-B30: who owns the defect a blocker names: `criterion`, an `earlier` unit's artifact, this `step`'s artifact,
-    or `unplaced` (a PARTIAL grade that names no place and sets no mark, so a retry has nothing to fix)."""
+    or `unplaced` (a PARTIAL grade with evidence but no place, in `place` or in the evidence, and no mark)."""
     if f.owner == "criterion":
         return "criterion"
     if f.defect_in:
         return "earlier"
-    if status == "PARTIAL" and not f.place.strip() and not f.unread and not f.no_change:
+    if (status == "PARTIAL" and f.evidence.strip() and not f.place.strip() and not _PLACE.search(f.evidence)
+            and not f.unread and not f.no_change):
         return "unplaced"
     return "step"
 

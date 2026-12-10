@@ -51,7 +51,7 @@ def spec_of(check: Callable[[Any], CheckResult]) -> Any:
 
 
 def block(status: str = "MET", place: str = "notes.md", remarks: list[str] | None = None, **row: Any) -> str:
-    crit = {"n": 1, "status": status, "evidence": "notes.md:1 shows it", "place": place, "fix": "fix it", **row}
+    crit = {"n": 1, "status": status, "evidence": row.pop("evidence", "notes.md:1 shows it"), "place": place, "fix": "fix it", **row}
     body = {"criteria": [crit], "gap": False, "confidence": 0.8}
     if remarks is not None:
         body["remarks"] = remarks
@@ -130,10 +130,9 @@ def test_jdg_b29_a_non_list_remarks_is_read_as_none(repo: Path) -> None:
 
 
 def test_jdg_b30_a_partial_block_that_names_no_place_asks_a_person_not_a_retry(repo: Path) -> None:
-    ex = standin("claude", steps=[DRAFT], judges=[judge(block("PARTIAL", place=""))])
+    ex = standin("claude", steps=[DRAFT], judges=[judge(block("PARTIAL", place="", evidence="the section was thin"))])
     out = go(repo, ex)
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "unplaced"
-    assert out.payload["blockers"][0]["owner"] == "unplaced"
     assert [c.request.kind for c in ex.calls] == ["step", "judge"]
     assert of(repo, "judgement")[0]["owners"] == {"c-file": "unplaced"}
 
@@ -149,5 +148,5 @@ def test_jdg_b30_a_block_that_names_the_criterion_asks_a_person(repo: Path) -> N
     ex = standin("claude", steps=[DRAFT], judges=[judge(block("UNMET", owner="criterion"))])
     out = go(repo, ex)
     assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "criterion_defect"
-    assert out.payload["blockers"][0]["owner"] == "criterion"
+    assert of(repo, "judgement")[0]["owners"] == {"c-file": "criterion"}
     assert [c.request.kind for c in ex.calls] == ["step", "judge"]  # no retry of the step
