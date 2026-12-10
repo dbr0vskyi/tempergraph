@@ -47,7 +47,7 @@ from tempergraph.model import flow
 from tempergraph.model.text import load_text, split_judge_file
 from tempergraph.render.output import parse_output
 from tempergraph.render.prompt import AttemptContext, Blocker, render_step
-from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, tool_access
+from tempergraph.run import asking, complexity, mapping, reserve, scriptcache, tool_access, unopened
 from tempergraph.run import audit as auditmod
 from tempergraph.run import checks as checkmod
 from tempergraph.run import contest as contestmod
@@ -75,6 +75,7 @@ from tempergraph.run.judging import (
     render_judge,
     reread_needed,
     reread_prompt,
+    reread_trigger,
 )
 from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, session_sink
 from tempergraph.run.session_record import read_session
@@ -2122,6 +2123,13 @@ class EngineNodes:
         kept = [p for p in listed if not any(_skip_match(p, pat) for pat in patterns)]
         return {"changed_paths": kept[:200], "changed_base": base, "changed_left_out": len(listed) - len(kept)}
 
+    def _judge_opened(self, key: str, views: Any, caps: Any, workdir: Path,
+                      counted: Mapping[str, Any]) -> frozenset[str] | None:
+        """JUO-B2, JUO-B3: the files the judge session `key` opened, from its journal, or None when it has no count."""
+        calls = read_session(session_dir(self.ctx.state_root, self.ctx.spec.name, self.ctx.task_id, key))
+        can_read = any(tool_access.capability_of(caps, t) == "read" for t in views.tools)
+        return unopened.opened_files(calls, workdir, can_read=can_read, changed=counted.get("changed_paths"))
+
     def _judge_session(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], cres: CheckResult | None,
                        workdir: Path, claim: tuple[str, str] | None = None) -> dict[str, Any]:
         spec = self.ctx.spec
@@ -2252,8 +2260,13 @@ class EngineNodes:
         if gr.status == "discarded":
             judgement = None
         reread: dict[str, Any] | None = None
-        if judgement is not None and reread_needed(judgement, g, cres):  # JDG-B17: one re-read, never a third session
-            mk = marked_reading(judgement, g, cres)
+        changed = list(counted.get("changed_paths") or ())  # JUO-B3: no recorded changed paths, no count
+        opened = self._judge_opened(key, views, caps, workdir, counted) if judgement is not None else None
+        trigger: str | None = None
+        if judgement is not None and reread_needed(  # JDG-B17: one re-read, never a third session
+                judgement, g, cres, opened=opened, changed=changed, workspace=workdir):
+            mk = marked_reading(judgement, g, cres, opened=opened, changed=changed, workspace=workdir)
+            trigger = reread_trigger(mk, judgement)  # JUO-B9
             ckey = self._skey(unit, attempt, "judge_reread", item=iid)
             creq = SessionRequest(kind="judge_reread", prompt=reread_prompt(prompt, judgement, mk.marked, g),
                                   workdir=workdir, alias=alias, session_key=ckey, timeout_s=req.timeout_s,
@@ -2269,7 +2282,8 @@ class EngineNodes:
                 out["_cost"] = self._cost(state, all_results)
                 return out
             gkey = ckey
-            reread = {"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked}  # JDG-B22
+            opened = self._judge_opened(ckey, views, caps, workdir, counted)  # the verdict rests on the re-read's reads
+            reread ={"criteria": [g.criteria[i - 1].id or i for i in mk.marked], "gap": mk.gap_marked}  # JDG-B22
             judgement = None  # JDG-B19: the verdict comes from the re-read's judgement alone
             if not res3.timed_out:
                 try:
@@ -2305,7 +2319,27 @@ class EngineNodes:
                     bu = spec.units.get(b)
                     for k in (bu.step.produces if bu is not None and bu.step else {}):
                         back_units[k] = target
-        outcome = derive(judgement, g, cres, {} if claim else back_units)
+        outcome = derive(judgement, g, cres, {} if claim else back_units, opened=opened, changed=changed,
+                         workspace=workdir)
+        cited: dict[str, dict[str, int]] = {}
+        not_opened: list[dict[str, Any]] = []
+        if judgement is not None and opened is not None:  # JUO-B8: the counts of the session that gave the judgement
+            m = marked_reading(judgement, g, cres, opened=opened, changed=changed, workspace=workdir)
+            ids = {str(b["criterion"]) for b in outcome.blockers}
+            for i, c in enumerate(g.criteria, 1):
+                cid = c.id or str(i)
+                if cid in ids:
+                    files, hit = m.counted.get(i, (0, 0))
+                    cited[cid] = {"files": files, "opened": hit}
+            if outcome.reason == "unread_place":  # JUO-B6, JUO-B7: for the gate's payload only
+                skip = tuple(getattr(g, "judge_may_skip", ()) or ())
+                by_n = {f.n: f for f in judgement.criteria}
+                for i, c in enumerate(g.criteria, 1):
+                    cid = c.id or str(i)
+                    if cid in ids:
+                        f = by_n.get(i)
+                        named = unopened.cited_files(f.place, f.fix, workdir, skip) if f is not None else []
+                        not_opened.append({"criterion": cid, "files": [x for x in named if x not in opened]})
         guard_facts: dict[str, Any] | None = None
         if judgement is None and gr.status == "discarded":
             outcome.reason = f"guard:{gr.reason}"
@@ -2326,6 +2360,8 @@ class EngineNodes:
             criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
+            **({"reread_trigger": trigger} if reread is not None and trigger is not None else {}),
+            **({"cited": cited} if opened is not None and judgement is not None else {}),
             **({"gap_statement": statement} if statement else {}),
             **({"remarks": list(judgement.remarks)} if judgement is not None and judgement.remarks else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
@@ -2334,6 +2370,8 @@ class EngineNodes:
         self._keep_evidence(unit, att, outcome.blockers)
         out.update(outcome.to_json())
         out["guard"] = gr.status
+        if not_opened:
+            out["not_opened"] = not_opened
         if guard_facts:
             out["guard_facts"] = guard_facts
         out["_cost"] = self._cost(state, all_results)  # the audit judge's cost is in no counter (JDG-B7)

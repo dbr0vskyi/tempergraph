@@ -69,12 +69,13 @@ def test_jdg_ac11_one_marked_and_one_unmarked_blocker_start_no_reread(repo: Path
     assert [r for r in records(repo) if r["kind"] == "judgement"][0]["blockers"] == ["c-file", "c-two"]
 
 
-def test_jdg_ac11_a_marked_blocker_with_an_unmarked_gap_starts_no_reread(repo: Path) -> None:  # AC 4
+def test_juo_ac5_a_marked_blocker_with_an_unmarked_gap_starts_no_reread_and_pauses_with_unread_place(repo: Path) -> None:  # AC 4
     first = block([("MET", False, ""), ("PARTIAL", True, "open notes.md")], gap=True, gap_unread=False)
     out, ex = drive(repo, [first], steps=1)
     assert "judge_reread" not in request_kinds(ex)
-    assert out.exit_code is not ExitCode.PAUSED  # JDG-AC13: the flag decides no verdict; the PARTIAL blocker is retried
-    assert request_kinds(ex)[:3] == ["step", "judge", "retry"]
+    # JUO-AC5: the flag decides nothing (JDG-B26); the marked blocker rests on an unopened place, so no retry
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "unread_place"
+    assert "retry" not in request_kinds(ex) and request_kinds(ex)[:2] == ["step", "judge"]
 
 
 def test_jdg_ac12_the_reread_prompt_and_request(repo: Path) -> None:
@@ -122,11 +123,13 @@ def test_jdg_ac13_a_reread_that_marks_its_gap_again_gets_no_third_session(repo: 
     assert out.exit_code is not ExitCode.PAUSED  # all criteria MET: the verdict comes from the grades alone
 
 
-def test_jdg_ac13_a_reread_that_marks_a_partial_blocker_again_retries(repo: Path) -> None:
+def test_jdg_ac13_a_reread_that_marks_a_partial_blocker_again_pauses_with_no_retry(repo: Path) -> None:  # JUO-AC5
     first = block([("MET", False, ""), ("PARTIAL", True, "open notes.md")])
-    _, ex = drive(repo, [first, first, CLEAN], steps=2)
-    assert request_kinds(ex)[:4] == ["step", "judge", "judge_reread", "retry"]
-    assert request_kinds(ex).count("judge_reread") == 1
+    out, ex = drive(repo, [first, first, CLEAN], steps=2)
+    assert request_kinds(ex)[:3] == ["step", "judge", "judge_reread"]
+    assert request_kinds(ex).count("judge_reread") == 1 and "retry" not in request_kinds(ex)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "unread_place"
+    assert len([r for r in records(repo) if r["kind"] == "pause"]) <= 1
 
 
 UNVERIFIABLE_FLAGGED = block([("MET", False, ""), ("UNVERIFIABLE", True, "open notes.md")], gap=True, gap_unread=True)
