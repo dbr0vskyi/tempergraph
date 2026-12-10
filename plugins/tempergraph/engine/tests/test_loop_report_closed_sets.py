@@ -119,6 +119,14 @@ def test_lrf_ac9_every_enum_model_name_and_tool_name_field_of_the_table_is_put_t
                  "comment.cause_detail", "summary.executor", "comment.executor", "summary.model", "comment.model",
                  "comment.class", "comment.verdict", "comment.decision", "comment.operator_reason", "summary.decision",
                  "run.facts"}
+    # the fixed words of the requirement, place and pair lines: the engine's own words, closed by FIXED_WORDS
+    fixed = {"summary.text_word", "comment.text_word", "summary.path_word", "comment.path_word",
+             "summary.digest_word", "comment.digest_word", "evidence.finding_comparison",
+             "evidence.artifact_comparison", "evidence.marks_word", "evidence.files_word", "evidence.changed_word",
+             "evidence.confidence_word"}
+    own_words |= fixed
+    for field in fixed:
+        assert report_sets.closed(field.split(".")[1]) is report_sets.FIXED_WORDS, field
     left = {f for f in owned - named - own_words}
     assert not left, sorted(left)
 

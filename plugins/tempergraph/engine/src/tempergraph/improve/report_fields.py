@@ -109,7 +109,7 @@ _ANSWERS = {
     "not_recorded": "engine text",
     # the requirement's declared text and the where's place (LRRP-B1 to B5)
     "criterion_text": "package text", "place_path": "path", "place_line": "number", "path_digest": "digest",
-    "chars": "number",
+    "chars": "number", "text_word": "enum", "path_word": "enum", "digest_word": "enum",
 }
 
 
