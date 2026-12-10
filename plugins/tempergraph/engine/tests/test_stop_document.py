@@ -280,7 +280,7 @@ def test_std_ac7_a_failed_check_after_a_command_gives_its_ids_clipped_evidence_a
     assert chk["result"] == "FAIL" and chk["environmental"] is False and chk["failed"] == ["c1", "c2"]
     assert chk["evidence"] == "e" * 199 + "…"
     assert chk["output"] == "tempergraph logs demo/T-1 --kind check --session review.1"
-    assert doc["attempt"]["judge"] == {"met": 1, "total": 3, "unmet": [
+    assert doc["attempt"]["judge"] == {"met": 1, "total": 3, "not_applicable": 0, "unmet": [
         {"id": "c2", "status": "UNMET"}, {"id": 3, "status": "UNVERIFIABLE"}]}
 
 
@@ -293,7 +293,7 @@ def test_std_ac7_a_check_that_ran_no_command_has_no_output_command(tmp_path: Pat
 def test_std_ac7_a_spent_retry_budget_after_a_judged_attempt_keeps_the_judgement() -> None:  # STD-AC7
     recs = [started(), *attempt_records(), judged(), exited(5, "retry_budget")]
     doc = made(status_row(state="stopped"), None, recs)
-    assert doc["attempt"]["judge"] == {"met": 1, "total": 1, "unmet": []}
+    assert doc["attempt"]["judge"] == {"met": 1, "total": 1, "not_applicable": 0, "unmet": []}
 
 
 # -- STD-AC14: which attempt ---------------------------------------------------------------------------------------
@@ -375,7 +375,8 @@ def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_
             rec("check", 5, unit="review", result="FAIL", environmental=True, failed=["c1", "c2"], evidence="c1: no"),
             rec("pause", 6, unit="review", pause_kind="escalation", reason="environmental"), exited(3, "escalation")]
     doc = made(status_row(gate()), recs=recs)
-    assert doc["attempt"] == {"number": None, "judge": None, "check": {
+    assert doc["attempt"] == {"number": None, "judge": None, "gate": None, "repeat_cause": None, "earlier": [],
+                              "check": {
         "result": "FAIL", "environmental": True, "failed": ["c1", "c2"], "evidence": "c1: no", "output": None}}
     assert "failed criteria:\n  c1\n  c2" in stop_document.to_text(doc)
     bare = [started(), rec("unit_entered", 2, unit="review", visit=1), exited(3, "escalation")]
@@ -388,7 +389,7 @@ def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_
 def test_std_ac8_cost_holds_the_reported_and_estimated_figures_and_the_incomplete_flag_of_the_row() -> None:  # STD-AC8
     row = status_row(state="stopped", cost={"reported": 0.42, "estimated": 0.5, "incomplete": True})
     doc = made(row, None, [started(), exited(4, "person")])
-    assert doc["cost"] == {"reported": 0.42, "estimated": 0.5, "incomplete": True}
+    assert doc["cost"] == {"reported": 0.42, "estimated": 0.5, "incomplete": True, "sessions": 0}
 
 
 def test_std_ac8_a_row_with_no_cost_figure_and_no_exit_record_shows_none_and_never_zero() -> None:  # STD-AC8
@@ -397,7 +398,7 @@ def test_std_ac8_a_row_with_no_cost_figure_and_no_exit_record_shows_none_and_nev
     assert doc["cost"]["reported"] is None and doc["cost"]["estimated"] is None
     assert doc["exit_code"] is None and doc["exit_reason"] is None
     bare = made(status_row(state="stopped"), None, [started()])
-    assert bare["cost"] == {"reported": None, "estimated": None, "incomplete": None}
+    assert bare["cost"] == {"reported": None, "estimated": None, "incomplete": None, "sessions": 0}
 
 
 def test_std_ac8_a_real_run_gives_the_cost_of_its_status_row(repo: Path) -> None:  # STD-AC8
