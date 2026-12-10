@@ -9,6 +9,7 @@ A gate's deterministic check is the cheap half of every gate: a FAIL retries the
 - `budgets-and-failures.spec.md`: cause picks the counter (BUD-B1); trip back clears (BUD-B4)
 - `contracts.spec.md`: unit fields (CON-B5); input and routing declarations (CON-B9)
 - `finalizer-contract.spec.md`: finalizer contract
+- `gate-and-human.spec.md`: a result not decided (HUM-B27)
 - `judge-and-verdict.spec.md`: judge and verdict
 - `map-unit.spec.md`: map unit
 - `overview.spec.md`: paths inside the workspace (OVR-B12)
@@ -114,10 +115,10 @@ WHEN a check's context is built in a git repository THE engine SHALL set `git.ba
 
 ### CHK-B14 What a check returns
 
-WHEN a check returns ([SSN-B8](session-contract.spec.md)) THE engine SHALL take `result` (`PASS`, `MAYBE` or `FAIL`; with findings, the worse of `result` and the worst finding, a mismatch logged); `findings[]`, one per checked requirement with an optional `criterion` id (a finding naming an id the gate lacks kept without it), `status` (`pass`, `maybe`, `fail`, `n_a`, an `n_a` needing a `message` saying why the rule cannot apply here), `place` (path, path and line, or field), `fix` and `message` (one line each); `facts` (at most 20 slug keys with scrubbed values of at most 200 characters, extras dropped and values clipped with the count on the check record), stored for the unit and item on this visit and cleared with its artifacts by a trip back to or past it ([BUD-B4](budgets-and-failures.spec.md)); `runs[]`, added by the engine; `evidence`, bounded text for the judge; and `environmental` (the environment, not the work, failed: no interpreter, command refused, program missing, or a failure the check shows was there before the run's change, such as a command that fails the same at the run's base, CHK-B18), which escalates with no judge and no retry ([BUD](budgets-and-failures.spec.md)); and SHALL give facts to later checks as `ctx.facts`, to routes and switches, the finalizer ([FIN](finalizer-contract.spec.md)), the `facts` verb and the run detail document, never to a step prompt.
+WHEN a check returns ([SSN-B8](session-contract.spec.md)) THE engine SHALL take `result` (`PASS`, `FAIL` or `MAYBE`: not decided, [HUM-B27](gate-and-human.spec.md); the worse of it and the worst finding, mismatch logged); `reason` (why a `MAYBE` is not decided, one scrubbed line, 300 characters at most); `findings[]`, one per checked requirement with an optional `criterion` id (an id the gate lacks dropped), `status` (`pass`, `maybe`, `fail`, `n_a`, an `n_a` needing a `message` saying why), `place` (path, path and line, or field), `fix` and `message` (a line each); `facts` (at most 20 slug keys, scrubbed values of at most 200 characters, extras dropped and values clipped, counted on the check record), stored for the unit and item on this visit, cleared with its artifacts by a trip back to or past it ([BUD-B4](budgets-and-failures.spec.md)); `runs[]`, added by the engine; `evidence`, bounded text for the judge; and `environmental` (the environment, not the work, failed: no interpreter, command refused, program missing, or a failure the check shows was there before the run's change, such as one the same at the run's base, CHK-B18), which escalates with no judge and no retry ([BUD](budgets-and-failures.spec.md)); and SHALL give facts to later checks as `ctx.facts`, to routes and switches, the finalizer ([FIN](finalizer-contract.spec.md)), the `facts` verb and the run detail document, never to a step prompt.
 
-- GIVEN 25 facts WHEN stored THEN 20 are kept and the count of dropped entries is on the check record
-- GIVEN a command that exits 1 in the workspace and exits 1 at the base commit WHEN the check returns FAIL marked `environmental` with an evidence line naming both exits THEN the gate pauses as an escalation with no judge and no retry, and `runs` holds the workspace run and the base run, the base run `at_base: true`
+- GIVEN 25 facts WHEN stored THEN 20 are kept and the check record counts the 5 dropped
+- GIVEN a command that exits 1 in the workspace and at the base commit WHEN the check returns FAIL marked `environmental` naming both exits THEN the gate escalates with no judge and no retry, and `runs` holds both runs, the base run `at_base: true`
 
 ### CHK-B15 Check failures
 

@@ -9,14 +9,14 @@ The gate only routes. The human node is the single place a run pauses, and only 
 - `ask-unit.spec.md`: answering (ASK-B8)
 - `budgets-and-failures.spec.md`: a usage limit spends no counter (BUD-B17)
 - `caller-provenance.spec.md`: the caller block (PRV-B16); where the block is written (PRV-B17)
-- `check-contract-and-command-runs.spec.md`: the check record's failing criteria (CHK-B26); the session's call record (CHK-B24)
+- `check-contract-and-command-runs.spec.md`: the check record's failing criteria (CHK-B26); the session's call record (CHK-B24); what a check returns (CHK-B14); a run that did not start (CHK-B12)
 - `council-unit.spec.md`: no decision (CNL-B13)
 - `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24)
 - `durability-and-resume.spec.md`: durability and resume
 - `effort-ladder-and-model-escalation.spec.md`: escalation conditions (LAD-B12)
 - `flow-extensions.spec.md`: deadlines (FLX-B8); operator breakpoints (FLX-B10)
 - `independence-guard.spec.md`: what the guard discards (GRD-B2, GRD-B3, GRD-B4)
-- `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9); an unresolved gap (JDG-B13)
+- `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9); an unresolved gap (JDG-B13); a block's place and owner (JDG-B30)
 - `map-unit.spec.md`: what is refused (MAP-B11)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15); rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18)
 - `run-outcome.spec.md`: verifier classes (OUT-B10); one class per criterion (OUT-B12)
@@ -47,7 +47,7 @@ WHEN the human node interrupts THE engine SHALL print the payload (`kind`, `unit
 
 ### HUM-B7 What pauses as an escalation
 
-WHEN a gate meets an unresolved gap ([JDG-B13](judge-and-verdict.spec.md)), a workflow escalation rule, a check FAIL marked environmental, a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets, a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
+WHEN a gate meets an unresolved gap ([JDG-B13](judge-and-verdict.spec.md)), a workflow escalation rule, a check FAIL marked environmental, a failed or blocked attempt with cause `tool_access`, an upstream claim the judge could neither confirm nor refute ([JDG-B9](judge-and-verdict.spec.md)) or one on a gate with no judge, a defect attributed outside the allowed targets or placed nowhere in the step's artifact ([JDG-B30](judge-and-verdict.spec.md)), a check result not decided on a gate that cannot put it to a judge (HUM-B28), a council with no decision and `on_no_decision: escalate` ([CNL-B13](council-unit.spec.md)), or a wait or ask past its deadline applied with `escalate` ([FLX-B8](flow-extensions.spec.md)) THE gate SHALL pause with kind `escalation`.
 
 - GIVEN an attempt that was refused the `shell` tool WHEN its gate decides THEN the run pauses with kind `escalation` and the payload lists the refused names and the `--grant` or `--allow-command` that fixes each ([RST-B28, RST-B29, RST-B30](run-settings-and-overrides.spec.md))
 - GIVEN a check FAIL marked environmental WHEN the gate decides THEN no retry runs and the run pauses with kind `escalation`
@@ -222,6 +222,20 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 
 - GIVEN a refused read of a file outside the workspace and a refused shell call with arguments WHEN the payload and the `pause` record are written THEN neither holds the path, the arguments or any word of the command line that no declared prefix holds
 
+### HUM-B27 A check result not decided is neither a pass nor a failure
+
+WHEN a gate's check returns `MAYBE`, or a finding with status `maybe` and no failing finding, ([CHK-B14](check-contract-and-command-runs.spec.md)) THE gate SHALL read the result as not decided: never pass the unit on it, spend no retry and send nothing back on it, and write `not_decided`, the check's `reason`, else its `maybe` findings' messages, else a fixed line, in its `gate` record and in the payload of a pause it leads to.
+
+- GIVEN a check that returns `MAYBE` with no reason on a gate with no judge WHEN the gate decides THEN the run pauses, no retry is spent and the `gate` record holds `not_decided` with the fixed line
+- GIVEN a check that returns `PASS` WHEN the gate decides THEN its `gate` record holds no `not_decided`
+
+### HUM-B28 Where a result not decided goes
+
+WHEN a gate's check result is not decided (HUM-B27) THE gate SHALL escalate it as an environmental result (HUM-B21's entries taken from the `maybe` findings) when the check marks it `environmental` or one of its runs did not start or ended with no result ([CHK-B12](check-contract-and-command-runs.spec.md)); else run the gate's judge with the reason and each `maybe` finding as a point to grade itself, never as given; else pause with kind `escalation` and reason `not_decided`.
+
+- GIVEN a command that exits the same in the workspace and at the base before it runs anything, and a check that returns `MAYBE` marked `environmental` WHEN the gate decides THEN the run pauses with reason `environmental` and no judge session starts
+- GIVEN a check that returns a `maybe` finding of criterion `a` on a judged gate WHEN the judge runs THEN its prompt holds the reason and asks it to grade `a` itself, and the judge's grades decide the verdict
+
 ## Acceptance criteria
 
 - HUM-AC1 (HUM-B1): A source test asserts the interrupt is the first statement of the human node
@@ -243,3 +257,4 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 - HUM-AC17 (HUM-B22): A fixture check that returns 25 failing findings leaves a payload whose `blockers` holds the first 20 and whose `blockers_left_out` is 5, one that returns 20 leaves `blockers_left_out` 0, and a fixture judge whose UNVERIFIABLE blocker has 1500 characters of evidence with a planted API key pattern leaves a `problem` of 1000 characters that ends in `…` and holds no part of the key
 - HUM-AC18 (HUM-B23): A fixture judge that calls a tool outside its view set leaves a payload whose reason begins `guard:` and whose `guard` holds `outside_call`, the tool's name and `subagent` false; one that runs a shell command no declared prefix starts has `prefix` `undeclared`; and one whose session id equals the step's has `same_session` and no tool
 - HUM-AC19 (HUM-B24, HUM-B25, HUM-B26): A fixture session with one read refused outside the workspace leaves a payload entry of class `outside_workspace` and `path_class` `outside`, one refused inside it `inside_workspace` and `inside`, a refused shell call `command` with the longest declared prefix its command line starts with or `undeclared`, and a refused name of which the session's record holds no failed call `unclassified`; neither the payload nor the `pause` record holds a path or a command text beyond the prefix
+- HUM-AC20 (HUM-B27, HUM-B28): Engine fixture runs driven through `start` and `resume` with a scripted check and judge: a check that returns `MAYBE` with no edit, on a gate with no judge, pauses with reason `not_decided`, spends no retry and leaves a `gate` record and a payload with `not_decided`, and `proceed` then goes on; the same check on a judged gate starts one judge session whose prompt holds the reason; a `MAYBE` marked `environmental`, and one whose command did not start, pause with reason `environmental` and start no judge session

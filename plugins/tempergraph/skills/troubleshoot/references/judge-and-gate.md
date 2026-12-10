@@ -4,9 +4,9 @@ Each gated unit runs in order: the step, then the check (no model), then the jud
 
 | Record | Holds |
 |---|---|
-| `check` | The check's result (`PASS`, `FAIL`, `MAYBE`) and its findings, each naming a criterion. A failing check skips the judge |
-| `judgement` | One status per criterion (`MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`) with evidence, the confidence, and whether there was a gap |
-| `gate` | The verdict and why: proceed, retry, back to an earlier unit, or ask a person |
+| `check` | The check's result (`PASS`, `FAIL`, `MAYBE`) and its findings, each naming a criterion. A failing check skips the judge; `MAYBE` means not decided |
+| `judgement` | One status per criterion (`MET`, `PARTIAL`, `UNMET`, `N/A`, `UNVERIFIABLE`) with evidence, the confidence, whether there was a gap, the owner each blocker names (`marks`) and the judge's `remarks` |
+| `gate` | The verdict and why: proceed, retry, back to an earlier unit, or ask a person; `not_decided` with the check's reason when its result was not decided |
 | `pause`, `human` | What the run asks the person, and the decision given on resume, with its caller |
 
 ## Reading a verdict
@@ -15,6 +15,9 @@ Each gated unit runs in order: the step, then the check (no model), then the jud
 - An unmet warning passes, with a note the next step sees.
 - A blocker `UNVERIFIABLE` goes to a person.
 - The judge's `gap` flag decides no verdict: the grades do. A judgement with nothing unmet goes on, one whose only open point is a `PARTIAL` blocker is retried, and the flag is kept in the `judgement` record (`gap`, `gap_statement`) and counted by `report`. An unreadable or discarded judgement also goes to a person.
+- A check result `MAYBE` is not decided: never a pass, never a retry, never a trip back. A command that did not start or ended with no result, or a `MAYBE` the check marks `environmental`, pauses with reason `environmental`; on a judged gate the judge grades what the check could not decide; on a gate with no judge the run pauses with reason `not_decided`.
+- A blocker retries the step only when its defect is in the step's own artifact. One the judge did not open (marked `unread`, after its one re-read) or whose owner it could not tell pauses with reason `defect_not_placed`; one whose owner is the criterion itself pauses with reason `criterion_defect`.
+- A judge's `remarks` never block: they are kept in the `judgement` record and reach the next attempt or the next unit as notes.
 - A failed step never proceeds. A proceed straight after a failed step record is a defect to report, not a fact to explain.
 
 ## Retries and trips back

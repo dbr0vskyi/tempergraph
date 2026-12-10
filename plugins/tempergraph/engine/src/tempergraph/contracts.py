@@ -807,6 +807,7 @@ class Verdict(StrEnum):
 
 
 CriterionStatus = Literal["MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"]
+DefectOwner = Literal["step", "earlier", "criterion", "unknown"]  # JDG-B30: whose the defect of a block is
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -820,6 +821,7 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner: DefectOwner | None = None  # JDG-B30: None when the judge named none
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -830,6 +832,7 @@ class Judgement:
     gap_unread: bool = False
     confidence: float = 0.0
     summary: str = ""
+    remarks: tuple[str, ...] = ()  # JDG-B29: points that are no criterion's; they never change the verdict
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -851,6 +854,7 @@ class CheckResult:
     findings: list[CheckFinding] = field(default_factory=list)
     facts: dict[str, str] = field(default_factory=dict)
     runs: list[dict[str, Any]] = field(default_factory=list)
+    reason: str = ""  # HUM-B27: why a MAYBE result is not decided, one line
 
 
 # ---------------------------------------------------------------------------------------------

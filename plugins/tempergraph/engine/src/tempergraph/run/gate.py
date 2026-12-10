@@ -307,6 +307,9 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         facts = ((state.get("judgements") or {}).get(unit) or {}).get("guard_facts")
         if facts:
             out["guard"] = dict(facts)
+    held_nd = ((state.get("judgements") or {}).get(unit) or {}).get("not_decided")
+    if held_nd and kind == "escalation":  # HUM-B27: the reason the check gave for a result it did not decide
+        out["not_decided"] = str(held_nd)
     if reason == "tool_access":  # each refused or missing name and what fixes it (RST-B28, RST-B29, RST-B30)
         out["tool_access"] = list((((state.get("attempts") or {}).get(unit) or {}).get("tool_access")) or [])
     if reason == "check_repeat":  # BUD-B16: the failing findings the check returned twice in a row

@@ -74,7 +74,7 @@ WHEN an executor reads its session's stream THE executor SHALL push only these e
 
 ### SSN-B8 Judgement block
 
-WHEN the engine reads a judge's answer THE engine SHALL take the last fenced JSON block as the judgement, with `criteria[]` (each `{n, id, status, evidence, place, fix, defect_in, no_change}` and an optional `unread`, `status` one of `MET`, `PARTIAL`, `UNMET`, `N/A` or `UNVERIFIABLE`, `defect_in` an earlier artifact key, `no_change` true when the step's own output cannot fix it, `unread` true when the grade rests on a place the judge itself did not open, [JDG-B15](judge-and-verdict.spec.md)), `coverage` (`requirements`, `traced`, `orphans`), `gap` (something the judge needed was out of reach) with an optional `gap_unread`, `confidence` (0 to 1, anchors 0.95 verified, 0.85 checked, 0.7 partly inferred, 0.5 contested, with `source` `judge` or `engine_placeholder`) and a one-line `summary`.
+WHEN the engine reads a judge's answer THE engine SHALL take the last fenced JSON block as the judgement, with `criteria[]` (each `{n, id, status, evidence, place, fix, defect_in, no_change}` and an optional `unread` and `owner`, `status` one of `MET`, `PARTIAL`, `UNMET`, `N/A` or `UNVERIFIABLE`, `defect_in` an earlier artifact key, `no_change` true when the step's own output cannot fix it, `unread` true when the grade rests on a place the judge itself did not open, [JDG-B15](judge-and-verdict.spec.md), `owner` one of `step`, `earlier`, `criterion` or `unknown`, [JDG-B30](judge-and-verdict.spec.md)), `coverage` (`requirements`, `traced`, `orphans`), `gap` (something the judge needed was out of reach) with an optional `gap_unread`, `confidence` (0 to 1, anchors 0.95 verified, 0.85 checked, 0.7 partly inferred, 0.5 contested, with `source` `judge` or `engine_placeholder`), a one-line `summary` and an optional `remarks` list of lines that grade no criterion ([JDG-B29](judge-and-verdict.spec.md)).
 
 - GIVEN an answer with two fenced JSON blocks WHEN it is read THEN the second is the judgement
 - GIVEN a criterion with `no_change` true WHEN the gate reads it THEN the blocker is one the step's own output cannot fix
@@ -87,7 +87,7 @@ WHEN a gate decides THE engine SHALL derive one verdict of `PROCEED`, `RETRY`, `
 
 ### SSN-B10 Check result
 
-WHEN a check returns THE engine SHALL read `result` (`PASS`, `MAYBE` or `FAIL`), `evidence` (bounded text), `environmental`, `untracked_only`, `findings` (each `{criterion, status, place, fix, message, kind}`, `status` one of `pass`, `maybe`, `fail` or `n_a`, `kind` one of `substance`, `output_contract` or `other`, the default), `facts` (at most 20 slugs to strings of at most 200 characters), and add `runs` (the check's command runs); the rules are [CHK-B14](check-contract-and-command-runs.spec.md).
+WHEN a check returns THE engine SHALL read `result` (`PASS`, `MAYBE` or `FAIL`), an optional `reason` (why a `MAYBE` is not decided), `evidence` (bounded text), `environmental`, `untracked_only`, `findings` (each `{criterion, status, place, fix, message, kind}`, `status` one of `pass`, `maybe`, `fail` or `n_a`, `kind` one of `substance`, `output_contract` or `other`, the default), `facts` (at most 20 slugs to strings of at most 200 characters), and add `runs` (the check's command runs); the rules are [CHK-B14](check-contract-and-command-runs.spec.md).
 
 - GIVEN a finding with no `kind` WHEN it is read THEN its kind is `other`
 

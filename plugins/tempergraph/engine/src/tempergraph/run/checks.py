@@ -863,7 +863,8 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
                              fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind)
                 for f in res.findings]
     out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
-                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs))
+                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
+                      reason=clip(scrub(" ".join(str(res.reason or "").split())), 300))
     return out, notes
 
 
@@ -920,4 +921,31 @@ def to_json(res: CheckResult) -> dict[str, Any]:
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],
-            "facts": res.facts, "runs": res.runs}
+            "facts": res.facts, "runs": res.runs, **({"reason": res.reason} if res.reason else {})}
+
+
+NO_REASON = "the check returned MAYBE and gave no reason"
+
+
+def proved_nothing(run: Mapping[str, Any]) -> bool:
+    """HUM-B28: a command run that did not start, or that ended with no result (a signal or an exit code its prefix
+    does not count as a result). A run left to the gate, killed at its limit or that waited out the machine's turn has
+    a pause of its own (LTG, KIL, TRN) and is not one."""
+    if run.get("left_to_gate") or run.get("timed_out") or run.get("turn_spent"):
+        return False
+    return bool(run.get("not_started")) or run.get("finished") is False
+
+
+def not_decided(res: CheckResult) -> dict[str, Any] | None:
+    """HUM-B27, HUM-B28: what a result that is not decided (MAYBE) holds for the gate: its reason (the check's own,
+    else the messages of its `maybe` findings, else a fixed line), its `maybe` findings as blocker entries, and whether
+    it takes the route of an environmental result. None for a PASS or a FAIL."""
+    if res.result != "MAYBE":
+        return None
+    maybe = [f for f in res.findings if f.status == "maybe"]
+    reason = res.reason or "; ".join(f.message for f in maybe if f.message)[:300] or NO_REASON
+    return {"reason": reason,
+            "blockers": [{"criterion": f.criterion or "check", "place": f.place,
+                          "problem": f"not decided: {f.message or reason}", "fix": f.fix} for f in maybe]
+            or [{"criterion": "check", "problem": f"not decided: {reason}"}],
+            "environmental": bool(res.environmental) or any(proved_nothing(r) for r in res.runs)}
