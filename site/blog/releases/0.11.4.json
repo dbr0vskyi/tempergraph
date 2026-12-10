@@ -1,0 +1,18 @@
+{
+  "summary": "`run --check` now warns when the repository's `long_commands` declaration protects nothing. Nothing needs doing on upgrade.",
+  "highlights": [
+    "`run --check` reports a mistyped key, an unreadable or unsupported file and dropped entries, with a count and the position of the first one."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Checks",
+      "lines": [
+        {
+          "text": "Warn when a repository's long_commands declaration protects nothing",
+          "id": "E0.11.4-1"
+        }
+      ]
+    }
+  ]
+}

@@ -687,8 +687,12 @@ def cmd_run(env: Env, a: argparse.Namespace) -> int:
             counts: dict[str, int] = {}
             for f in rep.authoring_warnings:
                 counts[f.code] = counts.get(f.code, 0) + 1
+            from tempergraph.run.commands import long_commands_notice
+
+            notice = long_commands_notice(env.cwd)  # TRN-B27: a declaration that protects nothing is said, not silent
             doc.update(refusals=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.refusals],
-                       warnings=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.warnings],
+                       warnings=[{"code": f.code, "unit": f.unit, "message": f.message} for f in rep.warnings]
+                       + ([{"code": "long_commands_unused", "unit": None, "message": notice}] if notice else []),
                        authoring_warnings={"counts": counts, "total": sum(counts.values()),
                                            "command": f"tempergraph validate {spec.name}"},
                        judges=rep.judges, settings_digest=settled.resolved.digest)
