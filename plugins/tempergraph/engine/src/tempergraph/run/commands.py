@@ -118,6 +118,7 @@ class CommandRun:
     reported_failure: bool = False  # KIL-B20: a line of its output matches the `summary_pattern` of its prefix
     gate_limit_s: float | None = None  # CLRD-B6: the gate's limit the command's seconds were read against, None: no gate
     limit_read_from_s: float | None = None  # CLRD-B6: the recorded duration the seconds beyond the gate's limit came from
+    left_out: list[str] = field(default_factory=list)  # CRR-B4: the paths the call left out of the reuse key, sorted, once
 
     def to_json(self) -> dict[str, object]:
         return {"argv": list(self.argv), "program_path": self.program_path, "exit_code": self.exit_code,
@@ -129,6 +130,7 @@ class CommandRun:
                 "waited_s": round(self.waited_s, 3), "overlapped": self.overlapped,
                 "reported_failure": self.reported_failure,
                 "gate_limit_s": self.gate_limit_s, "limit_read_from_s": self.limit_read_from_s,
+                **({"left_out": list(self.left_out)} if self.left_out else {}),
                 **({"turn_spent": True} if self.turn_spent else {})}  # TRN-B7: no key for a run that had its turn
 
 

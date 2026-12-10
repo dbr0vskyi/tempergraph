@@ -204,7 +204,8 @@ class CheckContext:
         return resolve_command(self.allow, text, self.workdir)
 
     def run(self, cmd: ResolvedCommand | str, timeout_s: float | None = None, reuse: bool = False,
-            min_start_s: float = 0, at_base: bool = False, python_path: Sequence[str] = ()) -> CommandRun:
+            min_start_s: float = 0, at_base: bool = False, python_path: Sequence[str] = (),
+            leave_out: Sequence[str] = ()) -> CommandRun:
         if isinstance(cmd, str):
             got = self.resolve(cmd)
             if isinstance(got, CommandRefusal):
@@ -222,10 +223,11 @@ class CheckContext:
         if at_base:
             return self._run_at_base(cmd, timeout_s, reuse, min_start_s, pp)
         base, seconds, read_from, moved = self._prepare(cmd, timeout_s)
-        return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from), moved)
+        return self._keep_move(self._run_here(cmd, timeout_s, reuse, min_start_s, pp, base, seconds, read_from,
+                                              leave_out), moved)
 
     def _run_here(self, cmd: ResolvedCommand, timeout_s: float | None, reuse: bool, min_start_s: float, pp: list[str],
-                  base: float, seconds: float, read_from: float | None) -> CommandRun:
+                  base: float, seconds: float, read_from: float | None, leave_out: Sequence[str] = ()) -> CommandRun:
         """The command in the workspace, under the seconds `_prepare` gave it (`seconds`, read from `read_from` when
         that is not None); `base` is the limit heavy and long are read against (CLRD-B9)."""
         left = self.deadline_s
@@ -235,11 +237,14 @@ class CheckContext:
             r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp)
             self.runs.append(r)
             return r
-        key = reuse_key(cmd, self.workdir, pp) if reuse and self.reuse_store is not None else None
+        asked = reuse and self.reuse_store is not None
+        named = sorted(set(leave_out)) if asked else []  # CRR-B4: only a call that asked for reuse records its paths
+        key = reuse_key(cmd, self.workdir, pp, named) if asked else None
         if key is not None:
             hit = _stored(self.reuse_store, key)
             if hit is not None:
                 hit.python_path = pp
+                hit.left_out = named
                 self.runs.append(hit)
                 return hit
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
@@ -265,6 +270,7 @@ class CheckContext:
         finally:
             self._free(token)
         self._stamp(r, read_from)
+        r.left_out = named
         self.runs.append(r)
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
@@ -524,8 +530,25 @@ def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, unit: str, vi
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
 
 
-def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = ()) -> str:
+def _left_out_of(path: str, leave_out: Sequence[str]) -> bool:
+    """CRR-B3: whether `path` equals a named path or lies under it, by whole components. A malformed path (empty,
+    absolute, holding `..`) names no file of the workspace and leaves none out."""
+    parts = path.split("/")
+    for named in leave_out:
+        want = named.rstrip("/").split("/")
+        if not named or named.startswith("/") or ".." in want or "" in want:
+            continue
+        if parts[:len(want)] == want:
+            return True
+    return False
+
+
+def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = (),
+              leave_out: Sequence[str] = ()) -> str:
     """CHK-B12, CHK-B13: argv, working folder, resolved program and the content of the tree, no history.
+
+    `leave_out` names workspace paths (a folder stands for every file under it) that are part of the key as a sorted
+    list and whose files are not read (CRR-B1 to CRR-B3); none named adds nothing to the digest.
 
     The tree is every file git tracks and every untracked file git does not ignore (every file outside a git
     repository), outside the state root, each by path, bytes and executable bit, read once. A commit of unchanged
@@ -536,7 +559,12 @@ def reuse_key(cmd: ResolvedCommand, workdir: Path, python_path: Sequence[str] = 
     h.update(json.dumps([list(cmd.argv), cmd.cwd, prog]).encode())
     if python_path:
         h.update(json.dumps(["python_path", list(python_path)]).encode())
+    named = sorted(set(leave_out))
+    if named:
+        h.update(json.dumps(["left_out", named]).encode())
     for path in sorted(_tree_files(workdir)):
+        if named and _left_out_of(path, named):
+            continue
         f = workdir / path
         try:
             if not f.is_file():
@@ -580,6 +608,8 @@ def _stored(store: Path | None, key: str, at_base: bool = False) -> CommandRun |
                 continue
             r = row["run"]
             if r.get("outcome") == "killed":  # KIL-B3: a killed row is never returned as reused
+                continue
+            if r.get("finished") is False:  # CHK-B13: a run that did not finish is never returned
                 continue
             limit = r.get("limit_s")  # a row with no `outcome` is a finished run (KIL-B3)
             return CommandRun(argv=tuple(r.get("argv") or ()), program_path=str(r.get("program_path") or ""),
@@ -706,7 +736,8 @@ def command_run_from(doc: Mapping[str, Any]) -> CommandRun:
         turn_spent=bool(doc.get("turn_spent")), waited_s=float(doc.get("waited_s") or 0),
         overlapped=bool(doc.get("overlapped")), reported_failure=bool(doc.get("reported_failure")),
         gate_limit_s=float(doc["gate_limit_s"]) if doc.get("gate_limit_s") is not None else None,
-        limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None)
+        limit_read_from_s=float(doc["limit_read_from_s"]) if doc.get("limit_read_from_s") is not None else None,
+        left_out=[str(p) for p in doc.get("left_out") or []])
 
 
 def longer_limits(runs: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
