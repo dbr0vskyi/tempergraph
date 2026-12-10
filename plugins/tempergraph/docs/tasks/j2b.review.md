@@ -1,0 +1,7 @@
+# Review: j2b
+
+## Findings
+
+1. `plugins/tempergraph/engine/src/tempergraph/run/nodes.py:2326` blocking: the per-blocker `not_opened` list (and so the pause's `not_opened`, the stop document's "not opened" lines and the detail block's `not_opened`) is built only when `opened is not None`. A judgement that ends in `unread_place` through the judge's own `unread` mark alone, from a session with no count (no recorded calls, no recorded target, no read tool, no changed paths; for example the `unread=True` fixture in `test_judge_block_place.py::test_jbp_ac5_an_unread_blocker_alone_is_reread_once_and_pauses_with_unread_place`), reaches `derive` as `unread_place`, but `not_opened` stays empty. `gate.py:314-320` then gives the payload `not_opened: []`, and `why` and `status --detail` name no blocker and no file. JUO-B7 requires one entry for each listed blocker with its criterion and the files it cites that were not opened, with an empty list of files for a blocker that cites none. Task criterion 3 requires the pause or record to show each such blocker and the files not opened. In that case the cited files are known (`unopened.cited_files`) and none was counted as opened, so entries could still be written. No test covers a mark-only pause with no count: the pause and document tests all use sessions that have calls.
+
+2. `plugins/tempergraph/engine/src/tempergraph/run/nodes.py:2286` not blocking: `reread ={` is missing the space before `=`, which `ruff format` would change.
