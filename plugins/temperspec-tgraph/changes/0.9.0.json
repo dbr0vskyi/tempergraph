@@ -103,7 +103,7 @@
         "action": "none",
         "reason": "a repository that declares no collect_commands, or whose collection cannot be read, is checked by id as before; no setting, declaration or stored document of a run changes"
       },
-      "line": "The phase, code and outcome checks count a criterion as proved only by a collected test that is not skipped, where the repository's collection can be read.",
+      "line": "The phase, code and outcome checks count a criterion as proved only by a collected, unskipped test, where the collection can be read.",
       "group": "Plans",
       "proof": [
         "TRM-AC1",
@@ -127,7 +127,7 @@
     "summary": "The plan and expand checks now read a document in a plan's Docs to update only from a list item that begins with its path, so a sentence that says a file is not updated no longer fails the plan.",
     "highlights": [
       "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none.",
-      "The phase, code and outcome checks count a criterion as proved only by a collected test that is not skipped, where the repository's collection can be read."
+      "The phase, code and outcome checks count a criterion as proved only by a collected, unskipped test, where the collection can be read."
     ]
   }
 }
