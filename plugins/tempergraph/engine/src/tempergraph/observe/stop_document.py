@@ -1,4 +1,4 @@
-"""The stop document (STD-B1 to STD-B20): why a thread is not running and what continues it.
+"""The stop document (STD-B1 to STD-B33): why a thread is not running, what continues it and what it cost.
 
 One document model of a thread, built read-only from three sources: the status row, the checkpoint's snapshot and the
 run log. The log is folded with the detail document's `_Fold`, so the placement of a record on an attempt (RDD-B10),
@@ -21,14 +21,15 @@ from tempergraph.durability.checkpoint import Snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import params
-from tempergraph.observe.detail import _Fold, _snapshot
-from tempergraph.run.events import records
+from tempergraph.observe.detail import _budgets, _Fold, _sessions_of, _snapshot, _unit_cost
+from tempergraph.run.events import narrate, records, route_unit
 from tempergraph.security.scrub import clip
 from tempergraph.store.layout import run_dir
 
 TEXT_CLIP = 200
 SEGMENT_STARTED = "run_started"
 SEGMENT_EXIT = "run_exit"
+SHOWN = {"units": 4, "events": 6, "earlier": 2}  # STD-B26, STD-B27, STD-B29: the items a list shows at most
 
 
 def _text(v: Any) -> str | None:
@@ -175,22 +176,80 @@ def _gap_statement(recs: list[dict[str, Any]], unit: str, item: Any, number: Any
     return None
 
 
-def _gate_check(scoped: list[dict[str, Any]], unit: str, item: str | None) -> dict[str, Any] | None:
+def _output(root: Path, tid: str, recs: list[dict[str, Any]], unit: str, item: Any, child: str | None,
+            number: Any) -> str | None:
+    """STD-B14, STD-B23, STD-B31: the logs command that prints this check's full output, or None when none is there or
+    the folder the command reads could hold another check's output: an item's check (the logs verb reads no item's
+    folder), or a unit name that a check of another scope (the parent or another child) shares."""
+    if item is not None or any(r.get("kind") == "check" and r.get("unit") == unit and r.get("child") != child
+                               for r in recs):
+        return None
+    _, task = split_thread(tid)
+    base = run_dir(root, tid.partition("/")[0], task) / "checks" / unit
+    if number is not None:
+        folder = base / str(number)
+        return f"tempergraph logs {tid} --kind check --session {unit}.{number}" \
+            if folder.is_dir() and any(folder.iterdir()) else None
+    held = sorted(f.name for f in base.iterdir() if f.is_dir() and any(f.rglob("*"))) if base.is_dir() else []
+    if not held:
+        return None
+    return f"tempergraph logs {tid} --kind check --session {unit}" + (f".{held[0]}" if len(held) == 1 else "")
+
+
+def _gate(g: Any) -> dict[str, Any] | None:
+    """STD-B28: the gate record's verdict and the unit it routed to."""
+    if not isinstance(g, Mapping) or not (g.get("verdict") or g.get("token")):
+        return None
+    return {"verdict": _text(g.get("verdict") or g.get("token")), "route": _text(g.get("route_target"))}
+
+
+def _gate_check(root: Path, tid: str, recs: list[dict[str, Any]], scoped: list[dict[str, Any]], unit: str,
+                item: str | None, child: str | None) -> dict[str, Any] | None:
     """STD-B23: the check of the unit's last visit when that visit has no attempt (a gate with no step, whose check
-    record names no attempt); the attempt's number and the logs command are not recorded."""
+    record names no attempt); the attempt's number is not recorded."""
     entered = max((i for i, r in enumerate(scoped) if r.get("kind") == "unit_entered" and r.get("unit") == unit),
                   default=0)
-    for r in reversed(scoped[entered:]):
-        if r.get("kind") == "check" and r.get("unit") == unit and (item is None or r.get("item") == item):
+    visit = [r for r in scoped[entered:] if r.get("unit") == unit and (item is None or r.get("item") == item)]
+    for r in reversed(visit):
+        if r.get("kind") == "check":
+            g = next((x for x in reversed(visit) if x.get("kind") == "gate"), None)
             return {"number": None, "judge": None,
                     "check": {"result": r.get("result"), "environmental": r.get("environmental"),
                               "failed": [str(i) for i in r.get("failed") or []],
-                              "evidence": _text(r.get("evidence")), "output": None}}
+                              "evidence": _text(r.get("evidence")),
+                              "output": _output(root, tid, recs, unit, item, child, None)},
+                    "gate": _gate({"verdict": g.get("verdict"), "token": g.get("token"),
+                                   "route_target": route_unit(g.get("route_target"))} if g else None),
+                    "repeat_cause": None, "earlier": []}
     return None
 
 
+def _judge(jdg: Mapping[str, Any]) -> dict[str, Any]:
+    """STD-B15, STD-B32: the met count of the total; `unmet` holds no criterion marked N/A, which is counted apart."""
+    rows = jdg.get("criteria") or []
+    out: dict[str, Any] = {"met": jdg["met"], "total": jdg["total"],
+                           "unmet": [{"id": c.get("id") if c.get("id") else c.get("n"), "status": c.get("status")}
+                                     for c in rows if c.get("status") not in ("MET", "N/A")]}
+    na = sum(1 for c in rows if c.get("status") == "N/A")
+    if na:
+        out["not_applicable"] = na
+    return out
+
+
+def _earlier(att: Mapping[str, Any], recs: list[dict[str, Any]], unit: str, child: str | None) -> dict[str, Any]:
+    """STD-B29: one attempt before the newest, as one line's facts."""
+    chk, jdg, g = att.get("check") or {}, att.get("judge") or {}, att.get("gate")
+    number = att.get("attempt")
+    return {"number": number, "check": chk.get("result"),
+            "failed": _failed_ids(recs, unit, att.get("item"), number, child) if chk else [],
+            "met": jdg.get("met") if "met" in jdg else None, "total": jdg.get("total") if "met" in jdg else None,
+            "gate": (g or {}).get("verdict"), "route": (g or {}).get("route_target"),
+            "repeat_cause": att.get("repeat_cause")}
+
+
 def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpec, unit: str, item: str | None,
-             ) -> dict[str, Any] | None:
+             ) -> tuple[dict[str, Any] | None, int]:
+    """STD-B13 to STD-B16, STD-B23, STD-B28, STD-B29, STD-B31, STD-B32: the newest attempt and the earlier ones it does not show."""
     child: str | None = None
     if "/" in unit:  # SWF-B2, SWF-B8: a child's unit reads `<unit>/<child unit>`; its records carry `child`
         child, unit = unit.split("/", 1)
@@ -203,34 +262,38 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
         fold.feed(r)
     att = _newest(fold, unit, item)
     if att is None:
-        return _gate_check(scoped, unit, item)
+        return _gate_check(root, tid, recs, scoped, unit, item, child), 0
     number = att.get("attempt")
-    out: dict[str, Any] = {"number": number, "check": None, "judge": None}
+    g = att.get("gate")
+    out: dict[str, Any] = {"number": number, "check": None, "judge": None,
+                           "gate": _gate(g),
+                           "repeat_cause": _text(att.get("repeat_cause")), "earlier": []}
     chk = att.get("check")
     if chk:
-        _, task = split_thread(tid)
-        folder = run_dir(root, tid.partition("/")[0], task) / "checks" / unit / str(number)
-        ran = folder.is_dir() and any(folder.iterdir())
         out["check"] = {"result": chk.get("result"), "environmental": chk.get("environmental"),
                         "failed": _failed_ids(recs, unit, att.get("item"), number, child),
                         "evidence": _text(chk.get("evidence")),
-                        "output": f"tempergraph logs {tid} --kind check --session {unit}.{number}" if ran else None}
+                        "output": _output(root, tid, recs, unit, att.get("item"), child, number)}
     jdg = att.get("judge")
     if jdg and "met" in jdg:
-        out["judge"] = {"met": jdg["met"], "total": jdg["total"],
-                        "unmet": [{"id": c.get("id") if c.get("id") else c.get("n"), "status": c.get("status")}
-                                  for c in jdg.get("criteria") or [] if c.get("status") != "MET"]}
+        out["judge"] = _judge(jdg)
         if jdg.get("gap") is True and jdg.get("confidence_source") != "engine_placeholder":
             out["judge"]["gap_statement"] = _text(_gap_statement(recs, unit, att.get("item"), number, child))
-    return out
+    before = [] if fold._contest(unit) else [
+        a for a in fold.units[unit]["visits"][-1]["attempts"] if a.get("item") == att.get("item")]
+    at = next((i for i, a in enumerate(before) if a is att), None)
+    before = before[:at] if at is not None else []
+    out["earlier"] = [_earlier(a, recs, unit, child) for a in reversed(before)][:SHOWN["earlier"]]
+    return out, max(0, len(before) - SHOWN["earlier"])
 
 
 # -- the document ---------------------------------------------------------------------------------------------
 
 
-def _unit_item(row: Mapping[str, Any], recs: list[dict[str, Any]], spec: WorkflowSpec
+def _unit_item(row: Mapping[str, Any], recs: list[dict[str, Any]], spec: WorkflowSpec, snap: Snapshot
                ) -> tuple[str | None, str | None]:
-    """STD-B7: the unit (and the map's item) the thread stopped at."""
+    """STD-B7: the unit (and the map's item) the thread stopped at; for a stopped thread the unit its checkpoint's
+    stop names, whatever unit a later record names (a parallel block), and the newest record's only when it names none."""
     state = row.get("state")
     gates = row.get("pending_gates") or []
     if state == "paused" and gates:
@@ -242,6 +305,9 @@ def _unit_item(row: Mapping[str, Any], recs: list[dict[str, Any]], spec: Workflo
     if state == "unfinished":
         nxt = (row.get("next") or [None])[0]
         return (str(nxt).split(".", 1)[0] if nxt else None), None
+    stopped = ((snap.values or {}).get("run") or {}).get("stopped") if state == "stopped" else None
+    if isinstance(stopped, Mapping) and stopped.get("unit"):
+        return str(stopped["unit"]), None
     fold = _Fold(spec.units)
     for r in recs:
         if not r.get("child"):
@@ -277,7 +343,7 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     _, found = _segment(recs)
     ended: Mapping[str, Any] = found or {}
     lost = _lost(recs, bool(row.get("alive")))
-    unit, item = _unit_item(row, recs, spec)
+    unit, item = _unit_item(row, recs, spec, snap)
     pause_rec = None
     for r in recs:
         if r.get("kind") == "pause":
@@ -294,31 +360,107 @@ def assemble(root: Path, spec: WorkflowSpec, tid: str, row: Mapping[str, Any], s
     raw_cost = row.get("cost")
     cost: Mapping[str, Any] = raw_cost if isinstance(raw_cost, Mapping) else {}
     code = ended.get("exit_code")
+    attempt, earlier_left = _attempt(root, tid, recs, spec, unit, item) if unit else (None, 0)
+    fold = _Fold(spec.units)
+    for r in recs:
+        fold.feed(r)
+    units, sessions, spent = _units(fold)
+    events = [str(_text(narrate(r))) for r in recs[-SHOWN["events"]:]]
+    for name, n in (("units", len(units) - SHOWN["units"]), ("events", len(recs) - len(events)),
+                    ("earlier", earlier_left)):
+        if n > 0:
+            left_out[name] = n
     return {**base,
             "exit_code": code if isinstance(code, int) else None,
             "exit_reason": _text(ended.get("reason")),
             "unit": unit, "item": item, "runner_lost": lost,
             "hand_over": _hand_over(recs, tid, now) if lost else None,
             "pause": pause,
-            "attempt": _attempt(root, tid, recs, spec, unit, item) if unit else None,
+            "last_pause": None if row.get("state") == "paused" else _last_pause(recs),
+            "attempt": attempt,
             "cost": {"reported": cost.get("reported"), "estimated": cost.get("estimated"),
-                     "incomplete": cost.get("incomplete")},
+                     "incomplete": cost.get("incomplete"), "sessions": sessions if recs else None},
+            "units": units[:SHOWN["units"]],
+            "budgets": _budget_list(spec, snap, fold, spent),
+            "run": _run(row, recs, tid),
+            "events": events,
             "resume": _resume(row, tid, unit), "left_out": left_out}
+
+
+def _units(fold: _Fold) -> tuple[list[dict[str, Any]], int, float]:
+    """STD-B26: each unit that ran a session with its cost and its session count, the largest cost first (a unit
+    whose sessions reported no figure last, its cost not recorded); the run's session count; the figure spent."""
+    out: list[dict[str, Any]] = []
+    sessions = 0
+    spent = 0.0
+    for name, held in fold.units.items():
+        ran = _sessions_of(held)
+        if not ran:
+            continue
+        c = _unit_cost(ran)
+        known = c["reported"] is not None or c["estimated"] is not None
+        out.append({"unit": name, "cost": c["figure"] if known else None, "sessions": len(ran)})
+        sessions += len(ran)
+        spent += c["figure"]
+    out.sort(key=lambda u: (u["cost"] is None, -(u["cost"] or 0.0)))
+    return out, sessions, spent
+
+
+def _budget_list(spec: WorkflowSpec, snap: Snapshot, fold: _Fold, spent: float) -> list[dict[str, Any]]:
+    """STD-B26: each budget counter with what it used, its limit and the cause its record names; the run cost cap."""
+    held = _budgets(spec, snap.values or {}, fold.budgets, spent)
+    out = [{"name": name, "used": c.get("used"), "limit": c.get("limit"), "cause": _text(c.get("cause"))}
+           for name, c in held["counters"].items()]
+    cap = held["run_cost_cap"]
+    if cap.get("limit") is not None:
+        out.append({"name": "run_cost_cap", "used": round(spent, 6), "limit": cap["limit"], "cause": None})
+    return out
+
+
+def _run(row: Mapping[str, Any], recs: list[dict[str, Any]], tid: str) -> dict[str, Any]:
+    """STD-B27: the engine version of the newest segment, its number, the newest record's sequence number and the
+    command that prints the records from the first one the document shows."""
+    started: Mapping[str, Any] = next((r for r in reversed(recs) if r.get("kind") == SEGMENT_STARTED), {})
+    seq = recs[-1].get("seq") if recs else None
+    first = recs[max(0, len(recs) - SHOWN["events"])].get("seq") if recs else None
+    return {"engine": _text(started.get("engine_version") or row.get("engine")),
+            "segment": started.get("segment") if isinstance(started.get("segment"), int) else None,
+            "last_seq": seq if isinstance(seq, int) else None,
+            "read_on": f"tempergraph events {tid} --since {max(0, first - 1)}" if isinstance(first, int) else None}
+
+
+def _last_pause(recs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """STD-B30: the unit, kind and reason of the last pause a decision answered; None when no pause was answered."""
+    held: Mapping[str, Any] | None = None
+    answered: Mapping[str, Any] | None = None
+    for r in recs:
+        if r.get("kind") == "pause":
+            held = r
+        elif r.get("kind") == "human" and held is not None:
+            answered, held = held, None
+    if answered is None:
+        return None
+    unit = answered.get("unit")
+    if unit and answered.get("child"):
+        unit = f"{answered['child']}/{unit}"
+    return {"unit": _text(unit), "kind": _text(answered.get("pause_kind")), "reason": _text(answered.get("reason"))}
 
 
 # -- the two forms and the size bound (STD-B18, STD-B21, STD-B22) ------------------------------------------------------
 
 BOUND = 4000
-LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions")  # the order of STD-B21
+LISTS = ("resume", "failed", "unmet", "blockers", "tool_access", "questions", "budgets", "units", "earlier",
+         "events")  # the order of STD-B21
 NOT_RECORDED = "not recorded"
 
 
 def _holder(model: Mapping[str, Any], name: str) -> dict[str, Any] | None:
     """The dict that holds the list `name` in the model, or None when the model has no such place."""
-    if name == "resume":
+    if name in ("resume", "budgets", "units", "events"):
         return model if isinstance(model, dict) else None
     attempt = model.get("attempt") or {}
-    place = {"failed": attempt.get("check"), "unmet": attempt.get("judge")}.get(name, model.get("pause"))
+    place = {"failed": attempt.get("check"), "unmet": attempt.get("judge"), "earlier": attempt}.get(
+        name, model.get("pause"))
     return place if isinstance(place, dict) else None
 
 
@@ -333,6 +475,17 @@ def _item(name: str, item: Any) -> str:
         return f"{item['id']} {item['status']}"
     if name == "tool_access":
         return " ".join(f"{k}={v}" for k, v in item.items())
+    if name == "budgets":
+        return f"{item['name']}: {_shown(item['used'])} of {_shown(item['limit'])}, cause {_shown(item['cause'])}"
+    if name == "units":
+        return f"{item['unit']}: {_shown(item['cost'])} in {item['sessions']} sessions"
+    if name == "earlier":
+        failed = f" failed {', '.join(item['failed'])}" if item.get("failed") else ""
+        judged = f"judged {item['met']} of {item['total']} met" if item.get("met") is not None else "nothing was judged"
+        route = f" -> {item['route']}" if item.get("route") else ""
+        cause = f", repeat cause {item['repeat_cause']}" if item.get("repeat_cause") else ""
+        return (f"#{_shown(item['number'])}: check {_shown(item['check'])}{failed}; {judged}; "
+                f"gate {_shown(item['gate'])}{route}{cause}")
     if name == "questions":
         choices = f" choices: {', '.join(str(c) for c in item['choices'])};" if item.get("choices") else ""
         default = f" default: {item['default']};" if item.get("default") is not None else ""
@@ -346,6 +499,8 @@ def _shown(v: Any) -> str:
 
 
 def _lines(model: Mapping[str, Any]) -> list[str]:
+    if model.get("state") == "unreadable":  # STD-B33
+        return [f"{model['thread_id']} ({model['workflow']}) is unreadable ({model.get('error')}): no stop document"]
     if model.get("state") == "running":
         w = model.get("turn_wait")
         if isinstance(w, Mapping):
@@ -371,6 +526,9 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
     stop = f"stopped at: {model['unit']}" + (f" item {model['item']}" if model.get("item") else "") \
         if model.get("unit") else "stopped at: no unit"
     out.append(stop)
+    run = model.get("run") or {}
+    out.append(f"engine: {_shown(run.get('engine'))}, segment {_shown(run.get('segment'))}, "
+               f"last record {_shown(run.get('last_seq'))}")
     if model.get("runner_lost"):
         out.append("runner lost: yes" + (f"; hand over with: {model['hand_over']}" if model.get("hand_over") else ""))
     pause = model.get("pause")
@@ -382,6 +540,10 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
             out.append("guard: " + " ".join(f"{k}={v}" for k, v in pause["guard"].items() if not isinstance(v, bool))
                        + (f" subagent={str(pause['guard']['subagent']).lower()}" if "subagent" in pause["guard"] else ""))
         out += listed("questions:", "questions")
+    elif model.get("state") != "paused":
+        last = model.get("last_pause")
+        out.append("last answered pause: " + (f"{_shown(last.get('unit'))}, {_shown(last.get('kind'))}, reason "
+                                              f"{_shown(last.get('reason'))}" if last else "none"))
     if model.get("unit"):
         attempt = model.get("attempt")
         if attempt is None:
@@ -402,13 +564,23 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
             if judge is None:
                 out.append("nothing was judged")
             else:
-                out.append(f"judged: {judge['met']} of {judge['total']} met")
+                na = f", {judge['not_applicable']} not applicable" if judge.get("not_applicable") else ""
+                out.append(f"judged: {judge['met']} of {judge['total']} met{na}")
                 out += listed("unmet criteria:", "unmet")
                 if "gap_statement" in judge:
                     out.append(f"gap statement: {_shown(judge['gap_statement'])}")
+            gate = attempt.get("gate")
+            out.append("gate: " + (f"{_shown(gate.get('verdict'))}"
+                                   + (f" -> {gate['route']}" if gate.get("route") else "") if gate else NOT_RECORDED)
+                       + (f", repeat cause {attempt['repeat_cause']}" if attempt.get("repeat_cause") else ""))
+            out += listed("earlier attempts of this visit:", "earlier")
     cost = model.get("cost") or {}
     out.append(f"cost: reported {_shown(cost.get('reported'))}, estimated {_shown(cost.get('estimated'))}, "
-               f"incomplete {_shown(cost.get('incomplete'))}")
+               f"incomplete {_shown(cost.get('incomplete'))}, sessions {_shown(cost.get('sessions'))}")
+    out += listed("cost by unit:", "units") + listed("budgets:", "budgets")
+    out += listed("last records:", "events")
+    if run.get("read_on"):
+        out.append(f"read on: {run['read_on']}")
     out += listed("resume:", "resume")
     left = model.get("left_out") or {}
     counts = [f"{n} {left[n]}" for n in LISTS if left.get(n)]

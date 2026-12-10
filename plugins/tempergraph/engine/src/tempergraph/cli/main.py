@@ -1106,11 +1106,17 @@ def cmd_facts(env: Env, a: argparse.Namespace) -> int:
 
 
 def cmd_why(env: Env, a: argparse.Namespace) -> int:
-    """STD-B1 to STD-B5: the stop document of one thread; writes nothing and never hands a lost runner over."""
+    """STD-B1 to STD-B5, STD-B33: the stop document of one thread; writes nothing and never hands a lost runner over."""
     from tempergraph.observe import stop_document
 
     spec, tid = _one(env, a.selector)
-    model = stop_document.fit(stop_document.build(_root(env), spec, tid))
+    try:
+        model = stop_document.fit(stop_document.build(_root(env), spec, tid))
+    except Exception as exc:  # noqa: BLE001 - STD-B33: an unreadable thread is reported as `status` reports it
+        model = {"thread_id": tid, "workflow": spec.name, "state": "unreadable", "error": type(exc).__name__}
+        text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
+        env.out.write(text + "\n")
+        return int(ExitCode.INTERNAL)
     if model.get("state") == "none":
         raise UsageError(_no_thread(env, a.selector))
     text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
