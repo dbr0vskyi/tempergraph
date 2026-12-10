@@ -9,6 +9,7 @@ Two runs of the workflow can work on one repository at once, each on its own bra
 - `outcome-gate.spec.md`: a fact no step can change pauses the gate (OGT-B13)
 - `../../../tempergraph/docs/specs/gate-and-human.spec.md`: the decision `retry` (HUM-B12)
 - `../../../tempergraph/docs/specs/workspace-and-concurrency.spec.md`: the run's own base (WSP-B23)
+- `traceability-matrix.spec.md`: which test names a criterion at the head of the run's branch (TRM-B6)
 
 ## Does not own
 
@@ -71,7 +72,7 @@ WHEN `ts-traced` compares an edited spec with an earlier version to find the cri
 
 ### SBS-B7 An existing gap is a warning
 
-WHEN `ts-traced` asks for a test of a criterion on a line the run neither added nor reworded, and no test that is not skipped names that criterion at the run's own base or at the head of the run's branch, THE outcome check SHALL report the criterion as an existing gap, one warning that names its id, its spec and the words `existing gap`, and not as a failure of `ts-traced`.
+WHEN `ts-traced` asks for a test of a criterion on a line the run neither added nor reworded, and no test that is not skipped names that criterion at the run's own base (read from the test files of that commit) or at the head of the run's branch (read as [TRM-B6](traceability-matrix.spec.md) says), THE outcome check SHALL report the criterion as an existing gap, one warning that names its id, its spec and the words `existing gap`, and not as a failure of `ts-traced`.
 
 - GIVEN a criterion on a line the run left alone, which proves a behaviour the run changed and which no test that is not skipped names at the run's own base or at the head WHEN the outcome check runs THEN it reports one warning with the criterion's id, its spec and `existing gap`, `ts-traced` is not failed for it, no step is sent for it and no pause is made for it
 - GIVEN a criterion on a line the run left alone that a test that is not skipped names at the run's own base and none names at the head WHEN the outcome check runs THEN `ts-traced` fails naming it
