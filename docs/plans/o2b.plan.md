@@ -50,21 +50,59 @@ specs: [plugins/tempergraph/docs/specs/contracts.spec.md, plugins/tempergraph/do
 Goal: a wait that passes its time limit exits 124, `--timeout 0` waits with no limit, a negative `--timeout` is refused, no recorded exit reads as 124, and every test that pinned 5 at a timeout asserts 124. Files: `constants.py`, `durability/status.py`, `cli/main.py`, and the tests `test_wait_verb.py`, `test_wait_runner_frees_lock.py`, `test_wait_lock_release.py`, `test_operator_surface.py`, `test_command_turn_status.py`, `test_cli_help.py`, all under `plugins/tempergraph/engine/`.
 Weight: heavy (large-context)
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 1.1 | test | R1, R9 | `plugins/tempergraph/engine/tests/test_wait_verb.py` | WTV-AC3, WTV-AC4 | In `test_wait_timeout_names_the_running_threads_and_prints_no_stop_wtv_ac3`, `test_wait_does_not_end_on_the_pause_a_resume_is_answering_wtv_ac4` and `test_wait_text_form_wtv_ac5`, assert exit 124 (`ExitCode.WAIT_TIMEOUT`) and `exit_code` 124 at a timeout, keeping `reason` `timeout`, state `running`, empty `stops` and the `threads` entries; the lock-held wait of WTV-AC4 exits 124. Tests in other files that pin a signature: none for this row | |
+| 1.2 | test | R3, R8, R9 | `plugins/tempergraph/engine/tests/test_wait_verb.py` | WTV-AC6, WTV-AC8, DUR-AC3 | In `test_wait_default_timeout_and_refused_timeouts_wtv_ac6` assert 124 at 3,600 s with the default and 3,599 s still waiting, and refuse only `-5` (exit 2, no document, no call of `wait`, `wait_any` or `row`, the message saying the timeout must not be negative); add `test_wait_timeout_zero_waits_with_no_limit_wtv_ac8` that uses a fake clock past 3,601 s with a bound on the polls so an unbounded wait cannot hang, then pauses the thread and expects exit 3 with `reason` `state`, for one thread and for `--any`, and a paused thread with `--timeout 0` that exits 3 at its first poll; add a test that hashes the state root and the home folder around a plain `wait` ending at 124 and expects no change | |
+| 1.3 | test | R1, R2, R9 | `plugins/tempergraph/engine/tests/test_wait_runner_frees_lock.py` | DUR-AC18, CON-AC10 | In `test_wait_times_out_while_the_lock_stays_held_and_writes_nothing` assert `ExitCode.WAIT_TIMEOUT` for `wait` and `wait_any`; add `test_no_run_outcome_exits_124_con_ac10` that runs a pausing, a finishing and a failing fixture run through the CLI and expects each exit code to differ from 124, and keeps the failing run's wait at exit 5 (line 71 stays a run's own 5) | |
+| 1.4 | test | R1, R2, R9 | `plugins/tempergraph/engine/tests/test_wait_lock_release.py` | DUR-AC18, CON-AC10 | In `test_wait_times_out_on_a_held_lock_and_writes_nothing` assert `ExitCode.WAIT_TIMEOUT` (124); add `test_a_recorded_124_is_not_a_threads_exit_con_ac10` that writes `exit.json` with `exit_code` 124 for a stopped fixture thread and expects `wait` and `wait_any` to return the code the state gives, never 124 | |
+| 1.5 | test | R1, R9 | `plugins/tempergraph/engine/tests/test_operator_surface.py` | DUR-AC14 | In `test_wait_any_ignores_verdicts_and_times_out` expect `ExitCode.WAIT_TIMEOUT` and fix the comment to say exit 124; line 41 (a run's own 5) stays | |
+| 1.6 | test | R1, R9 | `plugins/tempergraph/engine/tests/test_command_turn_status.py` | DUR-AC21 | In `test_dur_ac21_a_resumed_thread_with_an_old_open_wait_shows_none` and `test_dur_ac21_wait_that_times_out_returns_the_same_turn_wait` expect `out.exit_code == 124` at the timeout | |
+| 1.7 | test | R2, R4, R9 | `plugins/tempergraph/engine/tests/test_cli_help.py` | CLI-AC24 | In `test_wait_help_shows_the_default_timeout_and_the_exit_codes` pin the words of 124 (the timeout passed with a thread still running) and of 5 (budget spent or infra failure, with no mention of the timeout), drop the check for "timeout passed with the run still alive", keep the default, "new gate verdict", "without --any" and no behaviour id | |
+| 1.8 | code | R2, R4 | `plugins/tempergraph/engine/src/tempergraph/constants.py` | | Add `WAIT_TIMEOUT = 124` to `ExitCode` with a comment that it belongs to a wait alone; in `WAIT_EXIT_MEANING` drop the timeout from the line of 5 and add a line for 124 saying the timeout passed with a thread still running | |
+| 1.9 | code | R1, R2, R3 | `plugins/tempergraph/engine/src/tempergraph/durability/status.py` | | In `wait` and `wait_any` return `ExitCode.WAIT_TIMEOUT` at the timeout, skip the time test when `timeout_s` is 0, and take a thread's recorded `exit_code` only when it is in `set(ExitCode)` and is not 124 | |
+| 1.10 | code | R3 | `plugins/tempergraph/engine/src/tempergraph/cli/main.py` | | In `cmd_wait` refuse `not (a.timeout >= 0)` with `UsageError("--timeout must not be negative")` before any thread is read (a `nan` is refused with the negative value), and let 0 through | |
+
 ### Phase 2: `--skip-stopped` and the help of `wait`
 
 Goal: `wait --any --skip-stopped` ends on the first of the threads that were running at its first poll, and `wait --help` names the option and states `--timeout 0` and the refusal of a negative value. Files: `durability/status.py` (`wait_any`), `cli/main.py` (the parser and `cmd_wait`), `constants.py`, and the tests `test_wait_verb.py` and `test_cli_help.py`.
 Weight: medium
+
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 2.1 | test | R5, R8, R9 | `plugins/tempergraph/engine/tests/test_wait_verb.py` | WTV-AC9, DUR-AC3 | Add `test_wait_any_skip_stopped_wtv_ac9` with the three scenarios of WTV-B13: a finished and a running thread, the running one pauses (exit 3, its `thread_id`, `stops` holds both, the finished entry `stopped_before_wait` true); the same with the second staying running and `--timeout 5` (exit 124, `reason` `timeout`); two finished threads (ends at the first poll with the first named exit code, both entries `stopped_before_wait` true); hash the state root and home folder around the three waits and expect no change; also assert that without `--skip-stopped` the first scenario ends at once on the finished thread | |
+| 2.2 | test | R4, R9 | `plugins/tempergraph/engine/tests/test_cli_help.py` | CLI-AC25 | Add `test_wait_help_says_what_timeout_zero_and_skip_stopped_do` that prints `wait --help` and expects "--timeout 0" waiting with no time limit, a negative value refused, `--skip-stopped` named with the leaving out of threads not running when the wait began, and no behaviour id | |
+| 2.3 | code | R5 | `plugins/tempergraph/engine/src/tempergraph/durability/status.py` | | Give `wait_any` a keyword `skip_stopped: bool = False`; after the first pass over every thread, when set, end only on a thread whose first state was `running`, or on any named thread when none was; make no extra `row` reads, so the iterator tests keep passing; `entries()` still lists every named thread | |
+| 2.4 | code | R4, R5 | `plugins/tempergraph/engine/src/tempergraph/cli/main.py` | | Add `--skip-stopped` (store_true) to the `wait` parser with help saying it leaves out the named threads that were not running when the wait began (for `--any`), extend the `--timeout` help with 0 meaning no time limit and a negative value refused, and pass `skip_stopped=a.skip_stopped` to `wait_any` in `cmd_wait` | |
 
 ### Phase 3: Documents and the change note
 
 Goal: every guide, skill and page that holds an exit table or tells how `wait` ends says 124, and one breaking change note names the callers. Files: the documents under Docs to update and `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json`.
 Weight: light
 
+| Row | Kind | Req | File | Proves | Change | Completed |
+|---|---|---|---|---|---|---|
+| 3.1 | docs | R6 | `plugins/tempergraph/docs/guides/running-workflows.guide.md` | | In "Watch and inspect" say that `wait` exits 124 at its time limit, that `--timeout 0` waits with no limit and a negative value is refused, that `wait --any --skip-stopped` leaves out threads not running at the start, and that a caller wrapping `wait` in `timeout(1)` gets 124 from either command; the "How a run ends" table keeps its row for 5 | |
+| 3.2 | docs | R6 | `plugins/tempergraph/skills/run/SKILL.md` | | Add a row `124` to the exit table: a `wait` timed out with the run still alive, not a failed run, wait again or tell the person; the 5 row keeps its words | |
+| 3.3 | docs | R6 | `plugins/tempergraph/skills/operate/SKILL.md` | | Add the 124 row to the exit table, and in step 3 and the `wait --any` bullet say that exit 5 of a wait is a run's infrastructure failure and 124 means keep waiting or tell the person | |
+| 3.4 | docs | R6 | `plugins/tempergraph/skills/troubleshoot/SKILL.md` | | Add a 124 row to the exit table: the exit of a `wait` whose timeout passed with a thread still running | |
+| 3.5 | docs | R6 | `site/docs/cli/index.md` | | Add the 124 row to the exit-code table (a `wait` timed out; a run did not fail) and keep 5 as a run's spent budget or infrastructure failure | |
+| 3.6 | docs | R6 | `site/docs/cli/wait.md` | | Add to the overlay the exit 124 at the time limit, `--timeout 0` for no limit and `--skip-stopped` with an example | |
+| 3.7 | docs | R7 | `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` | | Append one entry to `entries` with `audience` `operator`, `kind` `behaviour`, `breaking` true, `surface` `cli`, a `subject`, a `line` of at most 25 words, `group` `Run state`, `detect` and `migrate` (`action` `owner`, with a reason) as the breaking entry of 0.11.0 does, `proof` listing CON-AC10, WTV-AC3, WTV-AC8, WTV-AC9 and CLI-AC25, and a `note` that names every caller that tested a wait for 5 at a timeout (`WAIT_EXIT_MEANING`, the tests `test_wait_verb.py`, `test_wait_lock_release.py`, `test_wait_runner_frees_lock.py`, `test_operator_surface.py`, `test_command_turn_status.py`, `test_cli_help.py`, and the exit tables of the guide, three skills and the site) with what each does now | |
+
 ## 3. Verification
 
 - `cd plugins/tempergraph/engine && python -m pytest`
 - `cd plugins/tempergraph/engine && ruff check src tests`
 - `cd plugins/tempergraph/engine && mypy`
+
+| Criterion | Test | Command |
+|---|---|---|
+| AC 1 | `plugins/tempergraph/engine/tests/test_wait_verb.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 2 | `plugins/tempergraph/engine/tests/test_wait_verb.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 3 | `plugins/tempergraph/engine/tests/test_cli_help.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 4 | `plugins/tempergraph/engine/tests/test_wait_verb.py` | `cd plugins/tempergraph/engine && python -m pytest` |
+| AC 5 | `plugins/tempergraph/engine/tests/test_wait_verb.py` | `cd plugins/tempergraph/engine && python -m pytest` |
 
 ## 4. Docs to update
 
