@@ -401,3 +401,24 @@ def test_check_and_run_refuse_file_missing_at_base(repo: Path) -> None:  # CLI-A
     code2, out2, err2 = cli(repo, happy(), *args_run, catalog=cat)
     assert code2 == ExitCode.USAGE and err2
     assert "request_missing_at_base" in err2 or "task.md" in err2
+
+
+def test_trn_ac14_run_check_warns_of_a_declaration_that_protects_nothing(repo: Path) -> None:  # TRN-AC14, TRN-B27
+    def warned(doc: Any) -> list[str]:
+        f = repo / "tempergraph.commands.json"
+        f.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
+        code, out, _ = cli(repo, happy(), "run", "demo", "Release notes", "--check")
+        assert code == 0 and out["status"] == "ok"
+        return [w["message"] for w in out["warnings"] if w["code"] == "long_commands_unused"]
+
+    assert not (repo / "tempergraph.commands.json").exists()
+    code, out, _ = cli(repo, happy(), "run", "demo", "Release notes", "--check")
+    assert not [w for w in out["warnings"] if w["code"] == "long_commands_unused"]
+    assert not warned({"schema_version": 1, "long_commands": ["make test"]})
+    (m,) = warned({"schema_version": 1, "long_command": ["make test"]})
+    assert "long_command" in m
+    (m,) = warned({"schema_version": 1, "long_commands": ["ok", "rm -rf x; SECRETWORD", "fine", 3]})
+    assert "2 " in m and "position 2" in m and "SECRETWORD" not in m
+    assert len(warned("not json {")) == 1
+    assert len(warned({"schema_version": 2, "long_commands": ["make test"]})) == 1
+    assert len(warned({"schema_version": 1, "long_commands": "make test"})) == 1

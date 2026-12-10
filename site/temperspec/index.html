@@ -264,20 +264,60 @@
   <div class="wrap">
     <div class="section-head reveal">
       <div class="kicker">Run it</div>
-      <h2>Install the package, write the task, start the run.</h2>
-      <p>temperspec is a workflow package for the tempergraph engine. Install the engine first (<a href="../index.html#start">quick start</a>), then add temperspec from the same marketplace.</p>
+      <h2>Install it, register it, write the task, start the run.</h2>
+      <p>temperspec is a workflow package for the tempergraph engine. Three things have to be in place before a run: the engine, the temperspec plugin, and temperspec in the engine's list of workflows. Installing the plugin alone does not do the last one; a run then stops with <code>unknown workflow 'temperspec'</code>. You need macOS or Linux, Python 3.11+, git, and a signed-in <a href="https://docs.claude.com/en/docs/claude-code">Claude Code</a>. The repository you run it in needs a commit. For the draft pull request it also needs a remote named <code>origin</code> and the signed-in <a href="https://cli.github.com/"><code>gh</code></a> command; without them the run ends with the branch and the steps to finish by hand.</p>
     </div>
     <div class="grid g2">
-      <div class="code reveal"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div>
-<pre><code>claude plugin install temperspec-tgraph@tempergraph
+      <div class="code reveal"><div class="bar"><span>1. Install and register, once per machine</span><button class="copy" type="button">Copy</button></div>
+<pre><code><span class="c"># the plugins: the engine's installer and the temperspec package</span>
+claude plugin marketplace add dbr0vskyi/tempergraph
+claude plugin install tempergraph@tempergraph
+claude plugin install temperspec-tgraph@tempergraph
+
+<span class="c"># the engine: builds ~/.tempergraph, adds it to PATH, and registers</span>
+<span class="c"># every workflow plugin installed above (run it again after adding one)</span>
+LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
+"$LAUNCHER" install --add-to-path</code></pre></div>
+      <div class="code reveal"><div class="bar"><span>2. Check, in a new terminal</span><button class="copy" type="button">Copy</button></div>
+<pre><code>tempergraph list                  <span class="c"># must show temperspec</span>
+tempergraph executors --probe     <span class="c"># claude must be ready; if signed_out, run claude and sign in</span></code></pre></div>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <div class="code reveal"><div class="bar"><span>3. In your repository: write the task, check, run</span><button class="copy" type="button">Copy</button></div>
+<pre><code>echo '.tempergraph/' &gt;&gt; .gitignore    <span class="c"># once; run state stays out of git</span>
 
 <span class="c"># check first, with no spend; then start</span>
 tempergraph run temperspec --check "Add session expiry. AC 1: ..."
 tempergraph run temperspec "Add session expiry. AC 1: ..."
 
 <span class="c"># work in its own worktree, so your checkout stays free</span>
-tempergraph run temperspec tasks/i42.md --worktree --worktree-base head</code></pre></div>
-      <div class="table-wrap reveal">
+tempergraph run temperspec tasks/i42.md --worktree --worktree-base head
+
+<span class="c"># the run stopped with exit 3? it is waiting for you</span>
+tempergraph attention             <span class="c"># what waits, oldest first</span>
+tempergraph status temperspec/&lt;task id&gt; --detail
+tempergraph report                <span class="c"># how runs ended, and cost</span></code></pre></div>
+      <div class="reveal">
+        <p style="color:var(--ink-2)">The task is the request itself or the path of a file that holds it. Number the acceptance criteria (<code>AC 1</code>, <code>AC 2</code>): the proof table and the gates are built on them. A run spends model sessions, so it has a cost cap, and <code>--check</code> shows every refusal before anything is spent.</p>
+        <p style="color:var(--ink-2)">A pause is a question for you, with options and a default. Answer it in the terminal when <code>run</code> asks, or with <code>tempergraph resume temperspec &lt;thread&gt; --decision &lt;word&gt;</code>; the pause's own output prints the command. The <a href="{root}docs/running-workflows/index.html">running workflows guide</a> covers every pause. The result is the draft pull request, or the run's branch when it cannot open one.</p>
+        <p style="color:var(--ink-2)">The engine's improvement loop reads each run after it ends and files what it finds as issues in <code>dbr0vskyi/tempergraph</code>, from the account <code>gh</code> is signed in to. Add <code>--dry-run</code> to a run to record findings without filing them. <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/temperspec-tgraph/README.md#what-a-run-files">What a run files</a> has the rest.</p>
+      </div>
+    </div>
+    <div class="grid g2" style="margin-top:24px">
+      <div class="reveal">
+        <div class="kicker">Or with one prompt</div>
+        <h3>Let Claude do steps 1 and 2</h3>
+        <p style="color:var(--ink-2)">The same steps, in one request. Paste it into Claude Code in your repository. Claude runs each command and asks you once, before the one change to your shell's <code>PATH</code>.</p>
+      </div>
+      <div class="code reveal"><div class="bar"><span>prompt for Claude Code</span><button class="copy" type="button">Copy</button></div>
+<pre><code>Set up tempergraph on this machine from https://github.com/dbr0vskyi/tempergraph, with the temperspec workflow. Do these steps in order, run each command yourself, and stop and tell me if one fails:
+1. claude plugin marketplace add dbr0vskyi/tempergraph, then claude plugin install tempergraph@tempergraph and claude plugin install temperspec-tgraph@tempergraph.
+2. Find the installer: ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1. Run it with install --check --json, show me what it would do (the Python it found, where the engine goes, the PATH line and the file it goes in), and ask me once. On my yes, run it with install --add-to-path.
+3. Using the shim it wrote (~/.tempergraph/bin/tempergraph), run list and check that temperspec is registered, then executors --probe and tell me whether claude is ready.
+4. In the current repository, add .tempergraph/ to .gitignore and show me the change without committing it.
+5. Tell me the command that starts my first run, and that a new terminal is needed before tempergraph is on its PATH.</code></pre></div>
+    </div>
+    <div class="table-wrap reveal" style="margin-top:28px">
         <table class="status">
           <thead><tr><th>Skill</th><th>For your own session</th></tr></thead>
           <tbody>
@@ -289,7 +329,6 @@ tempergraph run temperspec tasks/i42.md --worktree --worktree-base head</code></
             <tr><td><code>review</code></td><td>A second look at a plan, or at a finished change against its specs</td></tr>
           </tbody>
         </table>
-      </div>
     </div>
     <p class="reveal" style="margin-top:28px">The rule files (<code>spec</code>, <code>plan</code>, <code>decision</code>, <code>research</code>, <code>task-notes</code>, <code>documents</code>, <code>extraction</code>) are installed into the repository the first time a run meets it, and the checks read the same formats. Everything else is in the <a href="https://github.com/dbr0vskyi/tempergraph/blob/main/plugins/temperspec-tgraph/README.md">package README</a>; features it still wants are <a href="https://github.com/dbr0vskyi/tempergraph/issues?q=is%3Aissue+is%3Aopen+label%3A%22area%3A+temperspec%22">issues labelled <code>area: temperspec</code></a>.</p>
 

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.5",
+  "entries": [
+    {
+      "id": "E0.11.5-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`audit prompts` flags dated prompt patterns",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the findings are info and hidden by default; no setting, declaration or workflow definition changes"
+      },
+      "proof": [
+        "PRA-AC9"
+      ],
+      "note": "The prompt audit has five info rules (PRA-B14): pressure words in capitals with no reason, a verification ritual that names no check, scripted reasoning, a standing mandate to delegate and an output cap no check enforces. The pattern set is versioned data: `audit.prompt_pattern_version` in `tempergraph.json` pins it, and 0 turns it off. A finding shows under `--all`, and `audit.ignore` with a reason silences one."
+    }
+  ]
+}

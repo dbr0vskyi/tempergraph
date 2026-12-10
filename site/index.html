@@ -611,15 +611,23 @@
           <h3>Install</h3>
           <div class="code"><div class="bar"><span>shell</span><button class="copy" type="button">Copy</button></div>
 <pre><code>claude plugin marketplace add dbr0vskyi/tempergraph
-claude plugin install tempergraph@tempergraph</code></pre></div>
+claude plugin install tempergraph@tempergraph
+claude plugin install release-notes-tgraph@tempergraph   <span class="c"># a workflow to run; each one is its own plugin</span>
+
+<span class="c"># the engine and the workflow registry; open a new terminal afterwards</span>
+LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
+"$LAUNCHER" install --add-to-path
+tempergraph list                   <span class="c"># the registered workflows</span>
+tempergraph executors --probe      <span class="c"># claude ready? if signed_out, run claude and sign in</span></code></pre></div>
+          <p style="color:var(--ink-2)">A workflow plugin is registered by the engine installer, not by <code>claude plugin install</code>: install the workflow plugins first, or run the installer again after adding one. Or, with the plugin installed and Claude Code restarted, say it in plain words:</p>
           <p class="prompt">Install tempergraph, and prepare this repository for it.</p>
-          <p style="color:var(--ink-2)">The engine alone is on <a href="https://pypi.org/project/tempergraph/">PyPI</a>: <code>python -m pip install tempergraph</code>.</p>
+          <p style="color:var(--ink-2)">The <a href="{root}docs/getting-started/index.html#install-with-one-prompt">getting started guide</a> has a single prompt that does the plugin steps too. The engine alone is on <a href="https://pypi.org/project/tempergraph/">PyPI</a> (<code>python -m pip install tempergraph</code>, in a virtual environment), and then a workflow is registered from a clone with <code>tempergraph workflows register &lt;folder&gt;</code>.</p>
         </div>
       </div>
       <div class="step-row reveal">
         <div>
           <h3>Run a workflow</h3>
-          <p style="color:var(--ink-2)">Install an example from the same marketplace, then ask. Claude checks the run first, with no spend, starts it, and hands every pause back to you.</p>
+          <p style="color:var(--ink-2)">With the example installed and registered as above, ask. Claude checks the run first, with no spend, starts it, and hands every pause back to you.</p>
           <p class="prompt">Run the release-notes workflow for v1.2.</p>
           <div class="code"><div class="bar"><span>or from the command line</span><button class="copy" type="button">Copy</button></div>
 <pre><code>tempergraph run release-notes --check v1.2   <span class="c"># preflight, no spend</span>

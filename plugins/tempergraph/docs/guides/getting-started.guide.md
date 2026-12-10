@@ -1,74 +1,109 @@
 # Getting started
 
-This guide takes you from nothing to a first run of an example workflow.
+This guide takes you from nothing to a first run of a workflow. The steps by hand come first, each with what it does and how to see that it worked. [Install with one prompt](#install-with-one-prompt) is an alternative for people who would rather paste a request into Claude Code.
 
 ## What you need
 
 - macOS or Linux
-- Python 3.11 or newer
-- git, and a git repository to run workflows in
-- [Claude Code](https://docs.claude.com/en/docs/claude-code), installed and signed in (`claude --version` prints a version)
+- Python 3.11 or newer (`python3 --version`)
+- git, and a git repository with at least one commit to run workflows in
+- [Claude Code](https://docs.claude.com/en/docs/claude-code), installed and signed in (`claude --version` prints a version; run `claude` once and sign in if it asks)
+- For a workflow that ends in a pull request, such as temperspec: a remote named `origin` and the [`gh` command](https://cli.github.com/), signed in. Without them a run still ends, with the branch and the steps to finish by hand.
 
 Every step runs on Claude Code. The other executors are designed but not built yet.
 
-## 1. Add the plugin marketplace
+## The parts, in four words
+
+- The **engine** is the `tempergraph` command. It runs workflows and keeps the state of every run.
+- A **plugin** is a package Claude Code installs. The `tempergraph` plugin carries the engine's installer and the skills that let you drive it in plain words.
+- A **workflow package** is a plugin whose name ends in `-tgraph` (`temperspec-tgraph`, `release-notes-tgraph`). It holds one workflow.
+- The **registry** is the engine's list of the workflows it can run (`tempergraph list`). Installing a workflow plugin does not put it there. The engine installer does, in step 3. A workflow that is not registered fails with `unknown workflow`.
+
+## 1. Add the plugin marketplace and install the plugins
 
 This repository is a Claude Code plugin marketplace named `tempergraph`.
 
 ```sh
 claude plugin marketplace add dbr0vskyi/tempergraph
 claude plugin install tempergraph@tempergraph
+claude plugin install temperspec-tgraph@tempergraph    # or any workflow plugin from the table below
 ```
 
-To work from a clone instead, run `git clone https://github.com/dbr0vskyi/tempergraph.git` and add the marketplace with `claude plugin marketplace add ./tempergraph`. Step 4 registers an example from such a clone.
-
-Optional plugins from the same marketplace:
+Install the workflow plugins you want before step 3, so the installer finds them. If you add one later, run step 3 again; it is safe to repeat.
 
 | Plugin | What it adds |
 |---|---|
-| `tempergraph-monitor` | Live runs, alerts, a per-step drill-down and cost, inside Claude Code |
+| `temperspec-tgraph` | The `temperspec` workflow: a task with acceptance criteria to specs, a plan, tested code and a draft pull request ([the temperspec page](https://tempergraph.dev/temperspec/)) |
 | `release-notes-tgraph` | Example workflow: one judged step that writes release notes since the last tag |
 | `doc-refresh-tgraph` | Example workflow: a script, a route on a value, a trip back, an approval and a finalizer |
+| `tempergraph-monitor` | Live runs, alerts, a per-step drill-down and cost, inside Claude Code |
+
+To work from a clone instead, run `git clone https://github.com/dbr0vskyi/tempergraph.git` and add the marketplace with `claude plugin marketplace add ./tempergraph`.
 
 ## 2. Install the engine
 
-In Claude Code, say:
-
-> Install tempergraph.
-
-The `install` skill checks your machine, then shows one plan: the Python it found, where the engine will live, and an optional change to your `PATH`. Say yes once and it installs, then probes that `claude` is installed, signed in and at a tested version. It never installs Claude Code or touches your credentials.
-
-The same steps by hand, where `<plugin>` is the installed plugin's folder:
+The plugin does not put a `tempergraph` command on your terminal's `PATH` yet. Its installer is in the plugin's folder, so find it and run it:
 
 ```sh
-<plugin>/bin/tempergraph install --check --json    # look, change nothing
-<plugin>/bin/tempergraph install --add-to-path     # install; drop --add-to-path to edit PATH yourself
-tempergraph executors --probe                       # in a new terminal: is claude ready?
+LAUNCHER=$(ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1)
+"$LAUNCHER" install --check --json       # look, change nothing
+"$LAUNCHER" install --add-to-path        # install; drop --add-to-path to edit PATH yourself
 ```
+
+(If you keep Claude Code's files elsewhere, replace `~/.claude` with your `CLAUDE_CONFIG_DIR`.) It builds the engine under `~/.tempergraph`, writes a `tempergraph` command there, and adds that folder to your shell's `PATH`. It never installs Claude Code or touches your credentials.
+
+Open a new terminal, then check:
+
+```sh
+tempergraph --help          # the verbs
+tempergraph list            # the registered workflows: temperspec, release-notes, … whichever plugins you installed
+tempergraph executors --probe    # is claude installed, signed in and at a tested version?
+```
+
+If `tempergraph list` is empty or lacks a workflow, you installed its plugin after the engine: run `"$LAUNCHER" install` again (or `tempergraph update`), and it registers every workflow plugin Claude Code holds. `tempergraph workflows register <folder>` is for a workflow folder of your own; it refuses a folder inside Claude Code's plugin cache and says so.
+
+If the probe says `signed_out`, run `claude` once, sign in, and probe again.
+
+The engine alone is also on PyPI: `python -m pip install tempergraph` inside a virtual environment. Then register a workflow from a clone: `tempergraph workflows register <clone>/plugins/temperspec-tgraph`. This route gives you the command but not the skills.
 
 ## 3. Prepare a repository
 
-Runs keep their state in `.tempergraph/` inside the repository. Make git ignore it once per repository:
-
-> Prepare this repository for tempergraph.
-
-The `bootstrap` skill adds the ignore rule to `.gitignore` and tells you to review and commit it. It never commits for you.
-
-## 4. Try an example
-
-Register an example workflow, look at it, then run it:
+Runs keep their state in `.tempergraph/` inside the repository. Make git ignore it once per repository, and commit that:
 
 ```sh
-tempergraph workflows register <clone>/plugins/release-notes-tgraph   # <clone>: your clone of this repository
-tempergraph list                          # the catalog
-tempergraph graph release-notes           # what it will do
+echo '.tempergraph/' >> .gitignore
+git add .gitignore && git commit -m "chore: ignore tempergraph run state"
+```
+
+The `bootstrap` skill does the same and also checks for a negated rule and tracked files (see the prompt below).
+
+## 4. Check a run, then start it
+
+```sh
+tempergraph graph release-notes              # what the workflow will do
 tempergraph run release-notes --check v1.2   # preflight: spends nothing
 tempergraph run release-notes v1.2
 ```
 
-Or ask Claude: "Run the release-notes workflow for v1.2." The `run` skill checks first, starts the run, and reports how it ended.
+`--check` prints a JSON status. `ok` means go; `error` lists refusals with their fix (`executor-probe-failed … signed_out` means the sign-in above). The same two commands work for any workflow in `tempergraph list`; for temperspec see [its page](https://tempergraph.dev/temperspec/#start).
 
 A run spends money on Claude Code sessions: one per step attempt plus one per judge. Each run has a cost cap; see `tempergraph config show <workflow>`.
+
+A run that stops with exit 3 is waiting for you: `tempergraph attention` says what waits, and [Running workflows](running-workflows.guide.md) shows how to answer. `tempergraph status <thread>` and `tempergraph report` show how a run ended and what it cost.
+
+## Install with one prompt
+
+This is an alternative to steps 1 to 3 when you work in Claude Code and want one request instead of several commands. Claude carries out the same steps and shows you the plan for the one change that touches your shell (the `PATH` line) before it makes it. Open Claude Code in the repository you want to use and paste:
+
+> Set up tempergraph on this machine from https://github.com/dbr0vskyi/tempergraph, with the temperspec workflow. Do these steps in order, run each command yourself, and stop and tell me if one fails:
+>
+> 1. `claude plugin marketplace add dbr0vskyi/tempergraph`, then `claude plugin install tempergraph@tempergraph` and `claude plugin install temperspec-tgraph@tempergraph`.
+> 2. Find the installer: `ls -d ~/.claude/plugins/cache/tempergraph/tempergraph/*/bin/tempergraph | sort -V | tail -1`. Run it with `install --check --json`, show me what it would do (the Python it found, where the engine goes, the `PATH` line and the file it goes in), and ask me once. On my yes, run it with `install --add-to-path`.
+> 3. Using the shim it wrote (`~/.tempergraph/bin/tempergraph`), run `list` and check that `temperspec` is registered, then `executors --probe` and tell me whether `claude` is ready.
+> 4. In the current repository, add `.tempergraph/` to `.gitignore` and show me the change without committing it.
+> 5. Tell me the command that starts my first run, and that a new terminal is needed before `tempergraph` is on its `PATH`.
+
+Swap `temperspec-tgraph` for `release-notes-tgraph` or `doc-refresh-tgraph` to start with an example. Once the plugin is installed and Claude Code has restarted, "Install tempergraph." and "Prepare this repository for tempergraph." do the same through the `install` and `bootstrap` skills, and "Run the release-notes workflow for v1.2." starts a run through the `run` skill.
 
 ## Next
 
