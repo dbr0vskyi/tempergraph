@@ -30,8 +30,9 @@ NINETEEN, TWENTY = "abcdefghijklmnopqrs", "abcdefghijklmnopqrst"
 
 def _decision(**kw: Any) -> filing.Decision:
     f = finding(**kw)
-    return filing.decide(filing.Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f)),
-                         [], REPO)
+    # the run's own repository is the one the report goes to: an unknown own repository would withhold a `path` (LRRP-B4)
+    return filing.decide(filing.Candidate(finding=f, confidence=0.9, attributed=True, declared=declared_names(f),
+                                          own_repository=REPO), [], REPO)
 
 
 def inject(monkeypatch: pytest.MonkeyPatch, writer: str, section: str, field: str, value: Any,

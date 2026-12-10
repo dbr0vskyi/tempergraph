@@ -541,13 +541,80 @@ def _latest(seg: Sequence[Mapping[str, Any]], unit: str, key: str, kind: str, na
     return NOT_RECORDED
 
 
+PATH_SHOWN_MIN = 40  # LRRP-B5, JDG-B29: a digest of a shorter text is never shown (`too short`)
+Emit = tuple[str, Any, "frozenset[str] | None"]  # a field an answer writes: its name, its value and the list that closes it
+
+
+def is_own(repo: str | None, own_repository: str | None) -> bool:
+    """LRRP-B1: the report goes to the repository the run worked in (equal without regard to case); an unknown own
+    repository or destination counts as another."""
+    return bool(repo and own_repository and repo.lower() == own_repository.lower())
+
+
+def _word(emits: list[Emit], field: str, word: str) -> str:
+    """A fixed word of the closed list, handed to the gate with `_` and shown with a space (LRF-B17)."""
+    emits.append((field, word, report_sets.closed(field)))
+    return word.replace("_", " ")
+
+
+def _text_part(cid: str, own: bool, texts: Mapping[str, str], names: frozenset[str], emits: list[Emit]) -> str:
+    """LRRP-B1: a criterion's id and its declared text in the run's own repository, `withheld` in another and
+    `not recorded` for a criterion declared with no text (or one the type refuses)."""
+    if not own:
+        return f"`{cid}` ({_word(emits, 'text_word', 'withheld')})"
+    allowed = frozenset(texts.values())
+    shown = report_fields.admit("package text", texts.get(cid), names, allowed) if cid in texts else None
+    if shown is None:
+        return f"`{cid}` ({_word(emits, 'text_word', 'not_recorded')})"
+    emits.append(("criterion_text", shown, allowed))
+    return f"`{cid}` ({shown})"
+
+
+def _place_part(cid: str, seg: Sequence[Mapping[str, Any]], units: Sequence[str], own: bool,
+                names: frozenset[str], emits: list[Emit]) -> str:
+    """LRRP-B2 to LRRP-B5: the place of a criterion from the latest blocking `judgement` of the segment that holds it
+    in `places`: path and line in the run's own repository; `withheld`, the line and the `path digest` (`too short`
+    below 40 characters) in another. Never read from a text of the run."""
+    nr = NOT_RECORDED
+    entry: Any = None
+    for r in reversed(seg):
+        if r.get("kind") == "judgement" and _unit_of(r) in units and cid in [str(x) for x in r.get("blockers") or ()]:
+            places = r.get("places")
+            entry = places.get(cid) if isinstance(places, Mapping) else None
+            break
+    path = entry.get("path") if isinstance(entry, Mapping) else None
+    line = entry.get("line") if isinstance(entry, Mapping) else None
+    if not isinstance(path, str) or report_fields.admit("number", line) is None \
+            or report_fields.admit("path", path, allowed={path}) is None:
+        return f"place of `{cid}` {nr}"
+    emits.append(("place_line", line, None))
+    if own:
+        emits.append(("place_path", path, frozenset({path})))
+        return f"place of `{cid}` `{path}` line {line}"
+    chars, digest = entry.get("chars"), entry.get("digest")
+    if isinstance(chars, int) and not isinstance(chars, bool) and chars >= PATH_SHOWN_MIN \
+            and report_fields.admit("digest", digest) is not None:
+        emits.append(("path_digest", digest, None))
+        tail = f"path digest `{digest}`"
+    else:
+        tail = f"path digest {_word(emits, 'digest_word', 'too_short')}"
+    return f"place of `{cid}` path {_word(emits, 'path_word', 'withheld')}, line {line}, {tail}"
+
+
 def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], units: Sequence[str], *,
             segment_started: str | None = None, facts: Mapping[str, str] | None = None,
-            declared: Any = None) -> dict[str, str]:
+            declared: Any = None, repo: str | None = None, own_repository: str | None = None,
+            emits: list[Emit] | None = None) -> dict[str, str]:
     """LRF-B10 to LRF-B17: the six answers (`what_happened`, `where`, `requirement`, `conditions`, `cost`, `answered`),
     each written from typed facts of the report's records or as `not recorded`. They read the same `environment` and
-    `run_facts` that `## Environment` and `## Run` show, so the lines and the sections cannot differ."""
+    `run_facts` that `## Environment` and `## Run` show, so the lines and the sections cannot differ. `repo` is the
+    repository the report goes to and `own_repository` the one the run worked in (LRRP-B1): the requirement shows a
+    criterion's declared text and the where its place only when they are one. The fields written are added to
+    `emits` for the gate."""
     from tempergraph.improve import causes, filing
+
+    emits = [] if emits is None else emits
+    own_repo = is_own(repo, own_repository)
 
     first = findings[0]
     seg = segment(records, segment_started)
@@ -581,15 +648,19 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
         return (f"`{u}` item {nr}, attempt {_latest(seg, u, 'attempt', 'number', names)}, "
                 f"visit {_latest(seg, u, 'visit', 'number', names)}")
 
-    where = "; ".join(place(u) for u in units) or nr
-
     base, _, detail = code.partition(":")
     ids: list[str] = []
     for f in findings:
         ids += _ids(f.get("failed"), names)
     if base == "judge_blocked" and report_fields.admit("id", detail, names) is not None:
         ids.append(detail)
-    requirement = _quoted(list(dict.fromkeys(ids))) or nr
+    ids = list(dict.fromkeys(ids))
+    texts = declared_texts(declared)
+    requirement = "; ".join(_text_part(i, own_repo, texts, names, emits) for i in ids) or nr
+    where_parts = [place(u) for u in units]
+    if units:  # a cause of the run's exit names no unit, so no place
+        where_parts += [_place_part(i, seg, units, own_repo, names, emits) for i in ids]
+    where = "; ".join(where_parts) or nr
 
     def one(v: Any) -> str:
         return f"`{v}`" if v not in (None, "", [], {}) else nr
@@ -625,14 +696,20 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
 
 def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], *, mode: str | None = None,
           judge_executor: str | None = None, segment_started: str | None = None,
-          facts: Mapping[str, str] | None = None, declared: Any = None) -> dict[str, Any]:
+          facts: Mapping[str, str] | None = None, declared: Any = None, repo: str | None = None,
+          own_repository: str | None = None) -> dict[str, Any]:
     """The context of one issue or comment: the findings' units, their environment, run facts and log lines. `declared`
-    is the ticket's declared names (workflow, units, criteria, checks, model aliases), or none (LRF-B3)."""
+    is the ticket's declared names (workflow, units, criteria, checks, model aliases), or none (LRF-B3). `repo` and
+    `own_repository` decide whether the answers show text and path or `withheld` (LRRP-B1); `answer_emits` holds the
+    fields they write, with the paths and texts that close them, for the gate."""
     first = findings[0]
+    emits: list[Emit] = []
     units = [u for u in dict.fromkeys(
         (f"{f['child']}/{f.get('unit') or '-'}" if f.get("child") else str(f.get("unit") or "")) for f in findings) if u]
     lines, left = log_lines(records, units, segment_started=segment_started, facts=facts, findings=findings,
                             declared=declared)
+    got_answers = answers(records, findings, units, segment_started=segment_started, facts=facts, declared=declared,
+                          repo=repo, own_repository=own_repository, emits=emits)
     return {"environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
                                        facts=facts, declared=declared),
             "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
@@ -640,5 +717,4 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
             "closed": {"models": reported_models(segment(records, segment_started), declared),
                        "tools": report_sets.tool_catalog() | declared_tools(declared),
                        "aliases": declared_aliases(declared)},  # the lists the writers hand the gate (LRF-B5, LRF-B22)
-            "answers": answers(records, findings, units, segment_started=segment_started, facts=facts,
-                               declared=declared)}
+            "answers": got_answers, "answer_emits": emits}

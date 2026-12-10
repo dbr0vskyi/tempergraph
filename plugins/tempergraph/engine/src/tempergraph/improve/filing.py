@@ -69,6 +69,7 @@ class Candidate:
     facts: Mapping[str, str] = field(default_factory=dict)  # what answered the finding's pause (SIL-B37), ids and enums
     threads_final: int | None = None  # FFD-B14: the workflow's threads that reached a final exit; None counts as none
     declared: Mapping[str, Any] | None = None  # the ticket's declared names: workflow, units, criteria, checks, aliases (LRF-B3)
+    own_repository: str | None = None  # the repository the run worked in (SIL-B57); a report to any other withholds text and path (LRRP-B1)
 
 
 @dataclass(kw_only=True)
@@ -445,7 +446,13 @@ def _context(ds: Sequence[Decision]) -> dict[str, Any]:
     return issue_context.build(c.records, [d.candidate.finding for d in ds], mode=c.mode,
                                judge_executor=c.judge_executor,
                                segment_started=str(c.finding.get("segment_started") or "") or None, facts=c.facts,
-                               declared=c.declared)
+                               declared=c.declared, repo=ds[0].repo, own_repository=c.own_repository)
+
+
+def _other_repository(ds: Sequence[Decision]) -> bool:
+    """LRRP-B4: the report goes to a repository other than the run's own; an unknown own repository counts as another."""
+    repo, own = ds[0].repo, ds[0].candidate.own_repository
+    return not (repo and own and repo.lower() == own.lower())
 
 
 def _fmt(v: Any) -> str:
@@ -604,6 +611,8 @@ def _six_lines(ctx: Mapping[str, Any], collector: Gate = None, section: str = "s
             _emit(collector, section, field, labels.get(field, "") if field.endswith("_label") else None)
         for key, _ in QUESTIONS:  # a line's typed parts are read for a credential shape
             collector.scan(section, f"{key}_label", str(got.get(key) or ""))
+        for field, value, allowed in ctx.get("answer_emits") or ():  # LRRP-B1 to B5: a declared text, a place, a fixed word
+            _emit(collector, section, field, value, allowed=allowed)
         for model in (ctx.get("environment") or {}).get("models") or []:  # LRF-B5: a model the run reported
             _emit(collector, section, "model", model, allowed=(ctx.get("closed") or {}).get("models", frozenset()))
         for pair in str((ctx.get("run") or {}).get("facts") or "").split():  # LRF-B4: a decision and its reason
@@ -1480,7 +1489,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
             results.append({"op": "comment_capped", "number": ident[1], "repo": repo, "fingerprint": fps[0]})
             return _Verdict("stop")
         names = _ds_names(ds)
-        gate = report_gate.Collector(names=names)  # LRG-B2: the gate reads what the writers emit, before any payload
+        gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # LRG-B2: the gate reads what the writers emit, before any payload
         text = comment_body(ds, collector=gate)
         problem = report_gate.check(gate, {"comment": text})
         if problem is not None:
@@ -1500,7 +1509,7 @@ def _decide(host: CodeHost, repo: str, key: str, ds: Sequence[Decision], fps: Se
         p = {"op": "comment", "repo": repo, "number": int(match["number"]), "fingerprint": fps[0], "body": text}
     else:
         names = _ds_names(ds)
-        gate = report_gate.Collector(names=names)  # the title, the labels and the body, then the comment the create carries
+        gate = report_gate.Collector(names=names, other_repository=_other_repository(ds))  # the title, the labels and the body, then the comment the create carries
         issue_title = title(f, names, collector=gate)
         issue_labels = _labels(f, ds[0].candidate.issue_labels, collector=gate)
         issue_body = body(ds, regression, related, collector=gate)

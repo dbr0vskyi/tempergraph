@@ -617,7 +617,8 @@ def process(t: Mapping[str, Any], registry: Registry, host: CodeHost) -> dict[st
     cands: list[filing.Candidate] = []
     context: dict[str, Any] = {"records": _records(root, wf, task), "mode": t.get("mode"),  # ISS-B8 to ISS-B10
                                "judge_executor": t.get("executor"),
-                               "declared": t.get("declared")}  # LRF-B3: none on a ticket of an earlier engine
+                               "declared": t.get("declared"),  # LRF-B3: none on a ticket of an earlier engine
+                               "own_repository": _own_repository(t, root)}  # LRRP-B1: the report's destination is read against it
     thread_findings = read_findings(root, wf, task)
     for f in mine:
         if f.get("lens") == "review":  # SRV-B28: a finding made of review observations never files, in any run
