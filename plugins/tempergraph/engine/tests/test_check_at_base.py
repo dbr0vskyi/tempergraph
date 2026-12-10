@@ -156,7 +156,7 @@ def test_a_run_killed_at_the_limit_is_recorded_and_never_reused(base_repo: tuple
 
 
 def test_a_run_at_the_base_is_shared_by_the_units_of_a_thread(base_repo: tuple[Path, str], tmp_path: Path) -> None:
-    # CHK-AC9: the key holds argv, program, python path and base commit, and neither unit nor visit
+    # CHK-AC9, AC 3: the key holds argv, program, python path and base commit, and neither unit nor visit
     repo, base = base_repo
     store = tmp_path / "runs.jsonl"
     cmd = "git show HEAD:README.md"

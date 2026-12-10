@@ -78,7 +78,7 @@ def test_a_change_outside_the_left_out_paths_starts_the_command(repo: Path, tmp_
     assert starts(repo, store, "a.md") is False  # the tree is as it was when the first run was recorded
 
 
-def test_a_change_at_a_left_out_path_is_answered_from_the_store(repo: Path, tmp_path: Path) -> None:  # CRR-AC2
+def test_a_change_at_a_left_out_path_is_answered_from_the_store(repo: Path, tmp_path: Path) -> None:  # CRR-AC2, AC 1
     store = tmp_path / "runs.jsonl"
     assert starts(repo, store, "a.md", "docs")
     (repo / "a.md").write_text("added")
@@ -180,7 +180,7 @@ class Writer:
         return answer(MET, tools=("Read",), session_id="j")
 
 
-def test_two_threads_of_one_workflow_do_not_share_a_stored_run(repo: Path) -> None:  # CRR-AC2
+def test_two_threads_of_one_workflow_do_not_share_a_stored_run(repo: Path) -> None:  # CRR-AC2, AC 2
     units = {"build": Step(prompt="Build {request}", tools=["read", "write"],
                            gate=Gate(check=leaving_check, judge=Judge(stance="V."), criteria=[crit("c1")]))}
     wf = named(Workflow(order=["build"], units=units, issue_repository="acme/x", allow_commands=(COMMAND,),

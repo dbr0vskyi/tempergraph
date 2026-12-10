@@ -71,7 +71,7 @@ def checks_of(repo: Path, plan: list[dict[str, Any]], task: str, monkeypatch: py
 
 def test_crr_ac4_the_record_lists_each_command_with_its_state_in_order(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # CRR-AC4, CRR-B5, CRR-B6: run, reused, killed and not started, in the order the check asked
+    # CRR-AC4, AC 4, CRR-B5, CRR-B6: run, reused, killed and not started, in the order the check asked
     rec = checks_of(repo, four(), "S-1", monkeypatch)
     cmds = rec["commands"]
     assert [c["state"] for c in cmds] == ["run", "reused", "killed", "not_started"]
