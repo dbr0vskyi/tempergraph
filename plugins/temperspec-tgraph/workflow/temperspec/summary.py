@@ -11,7 +11,6 @@ hand-over between steps and is named only by its path."""
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 from typing import Any
@@ -87,18 +86,7 @@ def _answers(ctx: Any) -> dict[str, Any] | None:
     """The answers the owner gave at the pause, by question name: None when the run made no pause or the answers file
     cannot be read (CONV-B8). A name the file lists under `defaulted` took its default and is no answer."""
     text, _ = _text(ctx, "answers")
-    if not text:
-        return None
-    try:
-        doc = json.loads(text)
-    except ValueError:
-        return None
-    given = doc.get("answers") if isinstance(doc, dict) else None
-    if not isinstance(given, dict):
-        return None
-    taken = doc.get("defaulted")
-    skip = {str(n) for n in taken} if isinstance(taken, list) else set()
-    return {str(k): v for k, v in given.items() if str(k) not in skip}
+    return fmt.owner_answered(text)
 
 
 def _decided(note_text: str, answers: dict[str, Any] | None) -> tuple[list[str], set[str]]:

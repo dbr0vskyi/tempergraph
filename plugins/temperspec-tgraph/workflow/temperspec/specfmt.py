@@ -5,6 +5,7 @@ fails when a rule and this module disagree on a heading or a pattern."""
 
 from __future__ import annotations
 
+import json
 import posixpath
 import re
 from collections.abc import Callable, Mapping, Sequence
@@ -551,6 +552,25 @@ def gap_rows(text: str) -> list[str]:
     """The lines of a triage note's Gaps section that open a gap row, unchanged and in order."""
     low = {k.lower(): v for k, v in sections(text).items()}
     return [ln for ln in low.get("gaps", []) if GAP_ROW.match(ln)]
+
+
+def owner_answered(text: str) -> dict[str, str] | None:
+    """The answers the owner gave at the pause, by question name, from the text of the ask's answers file as the
+    engine writes it (`answers`, and `defaulted` after an applied deadline): None when the text is empty or not in
+    that form. A name listed under `defaulted` took its default and is no answer. A list answer is joined by `, `."""
+    if not text:
+        return None
+    try:
+        doc = json.loads(text)
+    except ValueError:
+        return None
+    given = doc.get("answers") if isinstance(doc, dict) else None
+    if not isinstance(given, dict):
+        return None
+    taken = doc.get("defaulted")
+    skip = {str(n) for n in taken} if isinstance(taken, list) else set()
+    return {str(k): (", ".join(str(x) for x in v) if isinstance(v, list) else str(v))
+            for k, v in given.items() if str(k) not in skip}
 
 
 def parse_triage(text: str) -> Triage:

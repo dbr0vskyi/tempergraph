@@ -2,11 +2,11 @@
 
 ## Purpose
 
-The one pause a run makes for the owner. When the conversation value is `blocking` or `always` ([conversation](conversation.spec.md)), the run asks the owner every question it has for them in a single pause, after the reading sessions of discovery and before its writing session: each owner decision of the triage note is a typed choice question with its options and its default, each question that blocks the change and that a reading session could not answer is a question the owner answers in words, and `always` adds a question on the reading of each findable gap that no spec already answers. The owner is asked last, so that nothing is asked that the code or the documents answer. The owner, a script, or the agent that started the run answers by terminal, by file or by decision words; what the agent cannot answer stays open for a person; once the deadline has passed each open question takes its default. A run with nothing to ask makes no pause. Discovery closes each owner decision on its answer, or on its default when it has none, and says in its hand-off which it did. How an ask takes, checks and keeps answers and applies a deadline is the engine's ([ASK-B5](../../../tempergraph/docs/specs/ask-unit.spec.md), [FLX-B8](../../../tempergraph/docs/specs/flow-extensions.spec.md)) and is not restated here. Whoever starts a run and whoever answers its questions depend on it. Part of the [overview](overview.spec.md); the units are `owner_questions`, a script with no model session and no gate that lists the questions of the pause after the reading sessions and says whether there are any, which this spec describes, the route that pauses or skips ([ask_route](ask-route.spec.md)) and the pause itself ([ask_owner](ask-owner.spec.md)).
+The one pause a run makes for the owner. When the conversation value is `blocking` or `always` ([conversation](conversation.spec.md)), the run asks the owner every question it has for them in a single pause, after the reading sessions of discovery and before its writing session: each owner decision of the triage note is a typed choice question with its options and its default, each question that blocks the change and that a reading session could not answer is a question the owner answers in words, and `always` adds a question on the reading of each findable gap that no spec already answers. The owner is asked last, so that nothing is asked that the code or the documents answer. The owner, a script, or the agent that started the run answers by terminal, by file or by decision words; what the agent cannot answer stays open for a person; once the deadline has passed each open question takes its default. A run with nothing to ask makes no pause. Discovery is given the answers in its prompt, closes each owner decision on its answer, or on its default when it has none, and says in its hand-off which it did; its gate fails a hand-off that ends an answered question any other way. How an ask takes, checks and keeps answers and applies a deadline is the engine's ([ASK-B5](../../../tempergraph/docs/specs/ask-unit.spec.md), [FLX-B8](../../../tempergraph/docs/specs/flow-extensions.spec.md)) and is not restated here. Whoever starts a run and whoever answers its questions depend on it. Part of the [overview](overview.spec.md); the units are `owner_questions`, a script with no model session and no gate that lists the questions of the pause after the reading sessions and says whether there are any, which this spec describes, the route that pauses or skips ([ask_route](ask-route.spec.md)) and the pause itself ([ask_owner](ask-owner.spec.md)).
 
 ## Depends on
 
-- `../../../tempergraph/docs/specs/ask-unit.spec.md`: answering (ASK-B8); defaults at a deadline (ASK-B10)
+- `../../../tempergraph/docs/specs/ask-unit.spec.md`: answering (ASK-B8); defaults at a deadline (ASK-B10); the answers given to a later step and its judge as text (ASK-B3)
 
 ## Behaviours
 
@@ -100,6 +100,23 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - GIVEN a row that says `Shapes` whose reading session reported `Not answered` WHEN the reading sessions end THEN the pause holds no question for it
 - GIVEN `never` and a `Blocks` row reported `Not answered` WHEN the reading sessions end THEN the run makes no pause
 
+### OWQ-B12 A question the owner answered is not ended as assumed
+
+WHEN the discovery step hands over a hand-off whose line for a question the owner answered at the pause states an assumption, says that the question took its default, or names an option of its owner decision other than the one the owner chose THE discovery gate SHALL fail with a finding that names the question.
+
+- GIVEN `u3` answered `b` at the pause WHEN the hand-off says `- U3: Assumed: 2. If wrong: scripts miss the failure` under `Uncertainties closed` THEN the discovery gate fails with a finding that names `u3`
+- GIVEN `g2` answered `b` WHEN the hand-off says `- G2: default taken a` or `- G2: answered a` under `Decisions` THEN the discovery gate fails with a finding that names `g2`
+- GIVEN `u3` answered `b` WHEN the hand-off says `- U3: Owner: b (78)` and `- U3: answered b` THEN the hand-off passes for `u3`
+- GIVEN `u2` taken at the deadline with its default, or a question left out of a pause of 20 WHEN the hand-off says `- U2: Assumed: three attempts. If wrong: one constant changes` THEN the hand-off passes for `u2`
+- GIVEN a run that made no pause WHEN the hand-off ends a question as assumed THEN the gate grades nothing for this rule
+
+### OWQ-B13 The writing session and its judge are told the answers are in their prompt
+
+WHEN the writing session of discovery or its judge starts after a pause the owner answered THE workflow SHALL give it, in its prompt, each question's name with its answer and the names that took their default, and SHALL tell it that the answers are given there, naming no file to open for them.
+
+- GIVEN `g2` answered `b` and `g1` taken at the deadline WHEN the writing session of discovery starts THEN its prompt holds `g2: b` and `g1` among the names that took their default, and no path under the run's state folder
+- GIVEN the same answers WHEN the judge of discovery starts THEN its prompt holds `g2: b` and no path under the run's state folder
+
 ## Acceptance criteria
 
 - OWQ-AC1 (OWQ-B1): A run on `blocking` whose triage note holds three owner decisions pauses once with three questions, after its reading sessions have ended and before any writing session of discovery starts; a run on `always` whose note holds no owner decision and two findable gaps that no spec answers pauses once with two questions; after two of three questions are answered by decision words the run is still in that pause, open for the third
@@ -113,3 +130,5 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
 - OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`
+- OWQ-AC12 (OWQ-B12): After a pause that the owner answered, the discovery check fails a hand-off that ends an answered question with `Assumed:`, with `default taken` or with another option's label, with a finding that names the question, and passes a hand-off that ends it on the answer and ends a question that took its default as assumed
+- OWQ-AC13 (OWQ-B13): After a pause that the owner answered, the rendered prompt of the discovery writing session and of its judge holds each answer with its question's name and no path under the run's state folder, and neither brief tells the session to open a file for the answers

@@ -1024,7 +1024,7 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
-    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain,
+    ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain, ts-dis-answered,
     ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
@@ -1048,6 +1048,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _answered(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _prompt_says("ts-dis-preview")
@@ -1397,6 +1398,65 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
         elif end.group(1).lower() == "assumed" and not fmt.IF_WRONG.search(mine[0]):
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
+    return found or [_ok(crit, path)]
+
+
+# A hand-off line that ends a question on its default (OWQ-B12): `default taken a`, `took its default`.
+TOOK_DEFAULT = re.compile(r"\bdefault\s+taken\b|\btook\s+(?:its|the|their)\s+default\b", re.I)
+# The option a line names after `answered` or `Owner:`: one label, alone or before `)`, `.`, `,`, `;` or a space.
+NAMED_OPTION = re.compile(r"\b(?:answered|owner\s*:)\s*`?\(?([a-z])\)?`?(?=[\s.,;:)]|$)", re.I)
+DECISIONS_HEADING = "Decisions"
+
+
+def _owner_answers(ctx: Any) -> dict[str, str] | None:
+    """The answers the owner gave at the run's pause, by question name, read from the ask's answers file, which the
+    check process may open wherever the engine keeps it; None when the run made no pause or the file is unreadable."""
+    path = checks.artifact_path(ctx, "answers")
+    if not path:
+        return None
+    try:
+        text = (Path(ctx.workdir) / path).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    return fmt.owner_answered(text)
+
+
+def _answered(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-answered (OWQ-B12): a line of the hand-off's `Uncertainties closed` or `Decisions` that ends a question
+    the owner answered at the pause by an assumption, by its default or by another option of the triage note's owner
+    decision fails, naming the question. A question that took its default, or that the pause did not hold, may be
+    ended as assumed."""
+    crit = "ts-dis-answered"
+    answers = _owner_answers(ctx)
+    if not answers:
+        return [_find("n_a", crit, path, "the run made no pause, or the owner answered no question at it")]
+    note_text, _ = _read(ctx, "triage_note")
+    options = {e.gap.upper(): {lab for lab, _ in e.options if lab} for e in fmt.parse_triage(note_text or "").owners}
+    secs = {k.lower(): v for k, v in fmt.sections(text).items()}
+    lines = [(CLOSED_HEADING, ln) for ln in secs.get(CLOSED_HEADING.lower(), [])]
+    lines += [(DECISIONS_HEADING, ln) for ln in secs.get(DECISIONS_HEADING.lower(), [])]
+    found: list[CheckFinding] = []
+    for name, value in answers.items():
+        qid = name.upper()
+        mine = [(h, ln) for h, ln in lines
+                if re.match(rf"^\s*(?:[-*]\s+)?[`*]*{re.escape(qid)}[`*]*\s*:", ln, re.I)]
+        shown = value if len(value) <= 80 else value[:77] + "..."
+        for heading, line in mine:
+            end = CLOSED_ROW.search(line)
+            named = NAMED_OPTION.search(line)
+            labels = options.get(qid, set())
+            if heading == CLOSED_HEADING and end is not None and end.group(1).lower() == "assumed":
+                said = "states an assumption"
+            elif TOOK_DEFAULT.search(line):
+                said = "says it took its default"
+            elif named and labels and named.group(1).lower() in labels and named.group(1).lower() != value.lower():
+                said = f"names option `{named.group(1).lower()}`"
+            else:
+                continue
+            found.append(_find("fail", crit, qid, f"the owner answered question `{name}` with `{shown}` at the pause, "
+                               f"and its line under `## {heading}` {said}",
+                               f"end {qid} on the owner's answer: `Owner: {shown}`, or `answered {shown}` under "
+                               f"`## {DECISIONS_HEADING}`, and state that answer in the documents"))
     return found or [_ok(crit, path)]
 
 

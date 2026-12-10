@@ -1132,6 +1132,17 @@
           }
         },
         {
+          "id": "ts-dis-answered",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The discovery check fails a hand-off whose line for a question the owner answered at the pause states an assumption, says the question took its default or names another option of its owner decision, with a finding that names the question, while a question that took its default or that the pause did not hold may be ended as assumed (OWQ-B12)",
+          "check_method": "Read the ask's answers file and, for each question it holds that took no default, the lines of the hand-off's Uncertainties closed and Decisions that name its id: fail an Assumed line, a default taken and another option's label",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
           "id": "ts-dis-architectural",
           "severity": "blocker",
           "verified_by": "check",
