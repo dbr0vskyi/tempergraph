@@ -308,6 +308,14 @@ EXIT_FOR = {"finished": ExitCode.FINISHED, "paused": ExitCode.PAUSED, "stopped":
             "unfinished": ExitCode.STOPPED, "none": ExitCode.USAGE}
 
 
+def _recorded_or_state(r: dict[str, Any]) -> ExitCode:
+    """A thread's recorded exit code, or the one its state gives; 124 belongs to a wait alone, so a record of it is not read."""
+    code = r.get("exit_code")
+    if isinstance(code, int) and code in set(ExitCode) and code != ExitCode.WAIT_TIMEOUT:
+        return ExitCode(code)
+    return EXIT_FOR.get(r["state"], ExitCode.INTERNAL)
+
+
 def _signature(paths: list[Path]) -> tuple[tuple[int, int], ...]:
     sig = []
     for p in paths:
@@ -361,13 +369,11 @@ def wait(state_root: Path, spec: WorkflowSpec, tid: str, timeout_s: float, *, po
                 return WaitOutcome(state=r["state"], exit_code=ExitCode.FINISHED, row=r, reason="verdict",
                                    threads=entry(r["state"]))
             if r["state"] != "running":
-                code = r.get("exit_code")
-                exit_code = ExitCode(code) if isinstance(code, int) and code in set(ExitCode) else EXIT_FOR.get(
-                    r["state"], ExitCode.INTERNAL)
+                exit_code = _recorded_or_state(r)
                 return WaitOutcome(state=r["state"], exit_code=exit_code, row=r, reason="state",
                                    threads=entry(r["state"]))
-        if clock() - start >= timeout_s:
-            return WaitOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, row=last, reason="timeout",
+        if timeout_s and clock() - start >= timeout_s:  # 0 is no time limit
+            return WaitOutcome(state="running", exit_code=ExitCode.WAIT_TIMEOUT, row=last, reason="timeout",
                                threads=entry(last.get("state", "running")) if last else [])
         sleep(poll_s)
 
@@ -423,12 +429,10 @@ def wait_any(state_root: Path, threads: list[tuple[WorkflowSpec, str]], timeout_
         for _, tid in threads:
             if tid in states and states[tid] != "running":
                 r = rows[tid]
-                code = r.get("exit_code")
-                exit_code = ExitCode(code) if isinstance(code, int) and code in set(ExitCode) else EXIT_FOR.get(
-                    r["state"], ExitCode.INTERNAL)
+                exit_code = _recorded_or_state(r)
                 return WaitAnyOutcome(state=r["state"], exit_code=exit_code, row=r, reason="state",
                                       threads=entries())
-        if clock() - start >= timeout_s:
-            return WaitAnyOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, reason="timeout",
+        if timeout_s and clock() - start >= timeout_s:  # 0 is no time limit
+            return WaitAnyOutcome(state="running", exit_code=ExitCode.WAIT_TIMEOUT, reason="timeout",
                                   threads=entries())
         sleep(poll_s)

@@ -97,7 +97,7 @@ def test_wait_any_returns_the_first_thread_that_is_not_running(repo: Path) -> No
 
 
 def test_wait_any_ignores_verdicts_and_times_out(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # DUR-AC14 (DUR-B16): a running thread whose verdict changes does not end the wait; the timeout does, with exit 5
+    # DUR-AC14 (DUR-B16): a running thread whose verdict changes does not end the wait; the timeout does, with exit 124
     from tempergraph.durability import status as st
 
     spec = two_step()
@@ -107,5 +107,5 @@ def test_wait_any_ignores_verdicts_and_times_out(repo: Path, monkeypatch: pytest
     sigs = iter(range(100))
     monkeypatch.setattr(st, "_signature", lambda paths: (next(sigs),))
     out = wait_any(repo / ".tempergraph", [(spec, "demo/R-1")], 2.5, clock=lambda: next(ticks), sleep=lambda s: None)
-    assert out.exit_code == ExitCode.BUDGET_OR_INFRA and out.reason == "timeout" and out.state == "running"
+    assert out.exit_code == ExitCode.WAIT_TIMEOUT and out.reason == "timeout" and out.state == "running"
     assert out.threads == [{"thread_id": "demo/R-1", "state": "running"}]

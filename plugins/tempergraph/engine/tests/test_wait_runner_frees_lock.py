@@ -100,10 +100,22 @@ def test_wait_times_out_while_the_lock_stays_held_and_writes_nothing(repo: Path,
     before = hash_tree(root)
     out = wait(root, two_step(), "demo/L-1", 5, clock=polls.clock, sleep=polls.sleep)
     any_out = wait_any(root, [(two_step(), "demo/L-1")], 5, clock=polls.clock, sleep=polls.sleep)
-    assert (out.state, out.exit_code, out.reason) == ("running", ExitCode.BUDGET_OR_INFRA, "timeout")
-    assert (any_out.state, any_out.exit_code, any_out.reason) == ("running", ExitCode.BUDGET_OR_INFRA, "timeout")
+    assert (out.state, out.exit_code, out.reason) == ("running", ExitCode.WAIT_TIMEOUT, "timeout")
+    assert (any_out.state, any_out.exit_code, any_out.reason) == ("running", ExitCode.WAIT_TIMEOUT, "timeout")
     assert hash_tree(root) == before
     kept[0]()
+
+
+@pytest.mark.parametrize(("executor", "code"), [
+    (pausing, ExitCode.PAUSED), (happy, ExitCode.FINISHED), (failing, ExitCode.BUDGET_OR_INFRA)])
+def test_no_run_outcome_exits_124_con_ac10(repo: Path, kept: list[Callable[[], None]],
+                                           executor: Callable[[], ScriptedExecutor], code: ExitCode) -> None:
+    # CON-AC10 (CON-B13): 124 belongs to a wait alone; a run's own exit and the wait over it never read as 124
+    got = cli(repo, executor(), "run", "demo", "notes", "--task-id", "N-1")[0]
+    assert got == code and got != 124
+    polls = Polls(kept[0])
+    out = wait(state_root_path(repo), two_step(), "demo/N-1", 20, clock=polls.clock, sleep=polls.sleep)
+    assert out.exit_code == code and out.exit_code != 124 and out.reason == "state"
 
 
 def test_wait_any_returns_the_second_thread_when_its_runner_frees_its_lock(

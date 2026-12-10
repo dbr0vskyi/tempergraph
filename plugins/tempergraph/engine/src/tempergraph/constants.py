@@ -25,6 +25,7 @@ class ExitCode(IntEnum):
     STOPPED = 4
     BUDGET_OR_INFRA = 5  # budget spent or infra failure
     ADVISORY = 6  # an advisory verb found issues at the level asked for
+    WAIT_TIMEOUT = 124  # a wait's time limit passed with a thread still running; belongs to `wait` alone
     NOT_INSTALLED = 127  # engine not installed (shim)
 
 
@@ -37,7 +38,8 @@ WAIT_EXIT_MEANING: dict[ExitCode, str] = {
     ExitCode.USAGE: "usage or preflight refusal, nothing waited for",
     ExitCode.PAUSED: "paused for a person",
     ExitCode.STOPPED: "stopped",
-    ExitCode.BUDGET_OR_INFRA: "budget spent or infra failure (also the timeout passed with the run still alive)",
+    ExitCode.BUDGET_OR_INFRA: "budget spent or infra failure",
+    ExitCode.WAIT_TIMEOUT: "timeout passed with a thread still running",
 }
 
 # Schema versions of persisted documents (CON-B14, CON-B1, CON-B15).

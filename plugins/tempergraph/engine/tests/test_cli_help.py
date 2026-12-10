@@ -85,10 +85,11 @@ def test_wait_help_shows_the_default_timeout_and_the_exit_codes(capsys: pytest.C
     for code, words in (
         ("0", "finished"), ("2", "usage or preflight refusal"), ("3", "paused for a person"),
         ("4", "stopped"), ("5", "budget spent or infra failure"),
+        ("124", "timeout passed with a thread still running"),
     ):
         assert f"{code} {words}" in flat, code
     assert "new gate verdict" in flat and "without --any" in flat
-    assert "timeout passed with the run still alive" in flat
+    assert "5 budget spent or infra failure (also" not in flat  # 5 is no timeout
     assert not SPEC_REF.search(printed)
 
 

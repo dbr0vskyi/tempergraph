@@ -115,12 +115,12 @@ def test_wait_timeout_names_the_running_threads_and_prints_no_stop_wtv_ac3(
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "C-2")[0] == ExitCode.PAUSED
     clocked(monkeypatch, Polls())
     code, doc, err = cli(repo, None, "wait", "demo/C-1", "--timeout", "5")
-    assert code == ExitCode.BUDGET_OR_INFRA, err
-    assert (doc["reason"], doc["state"], doc["exit_code"], doc["stops"]) == ("timeout", "running", 5, [])
+    assert code == ExitCode.WAIT_TIMEOUT == 124, err
+    assert (doc["reason"], doc["state"], doc["exit_code"], doc["stops"]) == ("timeout", "running", 124, [])
     assert doc["threads"] == [{"thread_id": "demo/C-1", "state": "running"}]
     clocked(monkeypatch, Polls())
     code, doc, err = cli(repo, None, "wait", "--any", "demo/C-1", "demo/C-2", "--timeout", "5")
-    assert code == ExitCode.BUDGET_OR_INFRA, err
+    assert code == ExitCode.WAIT_TIMEOUT, err
     assert (doc["reason"], doc["state"], doc["stops"], doc["thread_id"]) == ("timeout", "running", [], None)
     assert doc["threads"] == [{"thread_id": "demo/C-1", "state": "running"},
                               {"thread_id": "demo/C-2", "state": "running"}]
@@ -149,7 +149,7 @@ def test_wait_does_not_end_on_the_pause_a_resume_is_answering_wtv_ac4(
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "D-1")[0] == ExitCode.PAUSED
     clocked(monkeypatch, Polls())
     code, doc, err = cli(repo, None, "wait", "demo/D-1", "--timeout", "5")
-    assert code == ExitCode.BUDGET_OR_INFRA, err
+    assert code == ExitCode.WAIT_TIMEOUT, err  # the lock is held: still exit 124
     assert (doc["state"], doc["reason"], doc["stops"]) == ("running", "timeout", [])
     clocked(monkeypatch, Polls(kept[0]))  # the resumed run pauses at a later gate and frees its lock
     code, doc, err = cli(repo, None, "wait", "demo/D-1", "--timeout", "5")
@@ -179,7 +179,7 @@ def test_wait_text_form_wtv_ac5(repo: Path, kept: list[Callable[[], None]], monk
     assert code == ExitCode.USAGE  # no such thread: refused before any wait (WTV-B11)
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "E-4")[0] == ExitCode.PAUSED
     code, out, err = cli(repo, None, "wait", "--text", "--any", ids[0], "demo/E-4", "--timeout", "5")
-    assert code == ExitCode.BUDGET_OR_INFRA and isinstance(out, str), err
+    assert code == ExitCode.WAIT_TIMEOUT and isinstance(out, str), err
     lines = out.splitlines()
     assert lines[0].startswith("timeout:") and "5" in lines[0]
     assert lines[1] == f"running: {ids[0]} demo/E-4" and "stopped_before_wait" not in out
@@ -209,9 +209,9 @@ def test_wait_default_timeout_and_refused_timeouts_wtv_ac6(
     monkeypatch.setattr(st, "wait", lambda root, spec, tid, timeout, **k: recorder(
         root, spec, tid, timeout, clock=polls.clock, sleep=polls.sleep))
     code, doc, err = cli(repo, None, "wait", "demo/F-1")
-    assert asked == [3600.0] and code == ExitCode.BUDGET_OR_INFRA, err
+    assert asked == [3600.0] and code == ExitCode.WAIT_TIMEOUT, err
     assert doc["reason"] == "timeout" and polls.n == 3600  # still waiting at 3,599 s, over at 3,600 s
-    # a timeout of 0 or less is refused before any thread is read
+    # a negative timeout is refused before any thread is read (0 means no limit, WTV-AC8)
     calls: list[str] = []
 
     def spy(name: str) -> Callable[..., Any]:
@@ -222,14 +222,55 @@ def test_wait_default_timeout_and_refused_timeouts_wtv_ac6(
 
     for name in ("wait", "wait_any", "row"):
         monkeypatch.setattr(st, name, spy(name))
-    for bad in ("0", "-5"):
+    for bad in ("-5",):
         code, doc, err = cli(repo, None, "wait", "demo/F-1", "--timeout", bad)
-        assert code == ExitCode.USAGE and doc is None and "positive" in err
+        assert code == ExitCode.USAGE and doc is None and "must not be negative" in err
     assert calls == []
     monkeypatch.undo()
     kept[0]()
     code, doc, err = cli(repo, None, "wait", "demo/F-1", "--timeout", "5")
     assert code == ExitCode.PAUSED, err
+
+
+def test_wait_timeout_zero_waits_with_no_limit_wtv_ac8(
+        repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
+    # WTV-AC8 (WTV-B9, WTV-B12): 0 is no time limit; a bound on the polls keeps an unbounded wait from hanging the suite
+    for i in range(1, 5):
+        assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", f"H-{i}")[0] == ExitCode.PAUSED
+
+    class Bounded(Polls):
+        def sleep(self, _s: float) -> None:
+            self.n += 1
+            if self.n == 3700 and self.free is not None:  # past 3,601 s with no limit: the thread pauses
+                self.free()
+            assert self.n < 4000, "an unbounded wait kept polling"
+
+    for argv, free in ((("demo/H-1",), kept[0]), (("--any", "demo/H-3", "demo/H-4"), kept[2])):
+        polls = Bounded(free)
+        clocked(monkeypatch, polls)
+        code, doc, err = cli(repo, None, "wait", *argv, "--timeout", "0")
+        assert code == ExitCode.PAUSED, err
+        assert doc["reason"] == "state" and polls.n >= 3700
+    # a paused thread ends a wait with no limit at its first poll
+    kept[1]()
+    polls = Polls()
+    clocked(monkeypatch, polls)
+    code, doc, err = cli(repo, None, "wait", "demo/H-2", "--timeout", "0")
+    assert code == ExitCode.PAUSED and polls.n == 0, err
+    kept[3]()
+
+
+def test_wait_that_times_out_writes_nothing_wtv_ac1(
+        repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
+    # WTV-AC1, DUR-AC3: a plain wait that ends at 124 leaves every file hash unchanged
+    assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "I-1")[0] == ExitCode.PAUSED
+    clocked(monkeypatch, Polls())
+    root, home = state_root_path(repo), Path.home()
+    before = (hash_tree(root), hash_tree(home))
+    code, doc, err = cli(repo, None, "wait", "demo/I-1", "--timeout", "5")
+    assert code == ExitCode.WAIT_TIMEOUT, err
+    assert (hash_tree(root), hash_tree(home)) == before
+    kept[0]()
 
 
 def test_wait_refuses_names_that_select_no_thread_wtv_ac7(

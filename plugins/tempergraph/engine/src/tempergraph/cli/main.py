@@ -1157,8 +1157,8 @@ def cmd_wait(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.cli import wait_output
     from tempergraph.durability.status import _threads, wait
 
-    if a.timeout <= 0:
-        raise UsageError("--timeout must be positive")
+    if not a.timeout >= 0:  # a negative value and nan; 0 is no time limit
+        raise UsageError("--timeout must not be negative")
     if not a.any and len(a.selectors) > 1:
         raise UsageError("wait names one thread; several threads need --any (DUR-B16)")
     pairs: list[tuple[WorkflowSpec, str]] = []

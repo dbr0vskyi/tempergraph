@@ -109,7 +109,7 @@ def test_dur_ac21_a_resumed_thread_with_an_old_open_wait_shows_none(repo: Path) 
                       sleep=lambda _s: None)
     assert r["state"] == "running" and "turn_wait" not in r
     assert "turn_wait" not in model and "waits" not in stop_document.to_text(model)
-    assert out.exit_code == 5 and "turn_wait" not in out.row
+    assert out.exit_code == 124 and "turn_wait" not in out.row
     append(log, waiting(T3, "pytest", None))  # a wait of the resumed runner is shown again
     with alive(repo):
         assert row(repo)["turn_wait"] == {"prefix": "pytest", "cwd": None, "since": T3}
@@ -122,7 +122,7 @@ def test_dur_ac21_wait_that_times_out_returns_the_same_turn_wait(repo: Path) -> 
     with alive(repo):
         out = st.wait(state_root_path(repo), two_step(), "demo/T-1", 5, clock=lambda: float(next(ticks)),
                       sleep=lambda _s: None)
-    assert out.exit_code == 5 and out.reason == "timeout"
+    assert out.exit_code == 124 and out.reason == "timeout"
     assert out.row["turn_wait"] == {"prefix": "make test", "cwd": "sub", "since": T1}
 
 
