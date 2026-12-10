@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import posixpath
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -96,6 +97,122 @@ def read_collection(ctx: Any, quick: bool = False) -> Collection:
     if not out.tests:
         out.reason = "the collection commands printed no line of the form path::name"
     return out
+
+
+ENTRY_NONE = "no lead found"
+ENTRY_AROUND = "around the entry"
+DIRECTORY = ".tempergraph/traceability"
+COLUMNS = ("Criterion", "Behaviours", "Test", "Entry")
+
+
+@dataclass
+class Row:
+    """One pair of an asked criterion and a collected test that carries it (TRM-B1)."""
+    criterion: str
+    behaviours: list[str]
+    file: str
+    test: str
+    skipped: bool
+    entry: str
+
+
+@dataclass
+class Matrix:
+    rows: list[Row] = field(default_factory=list)
+
+    def proved(self, criterion: str) -> bool:
+        """TRM-B6: a criterion is proved only by a row that is not skipped."""
+        return any(r.criterion == criterion and not r.skipped for r in self.rows)
+
+    def has_row(self, criterion: str) -> bool:
+        return any(r.criterion == criterion for r in self.rows)
+
+
+def behaviours_of(spec_text: str, criterion: str) -> list[str]:
+    """TRM-B3: the ids in the brackets of a spec criterion's line; none for a criterion of the task."""
+    m = re.search(rf"^\s*-\s+{re.escape(criterion)}\s*\(([^)]*)\)", spec_text, re.M)
+    return re.findall(r"[A-Z][A-Z0-9]*-B\d+", m.group(1)) if m else []
+
+
+def _name_pattern(criterion: str) -> re.Pattern[str]:
+    slug = re.sub(r"[^a-z0-9]+", "_", criterion.lower()).strip("_")
+    return re.compile(rf"(?<![a-z0-9]){re.escape(slug)}(?!\d)")
+
+
+def entry_of(lead: tuple[str, str] | None) -> str:
+    """TRM-B4, TRM-B5: `around the entry` naming what makes the test a lead, else `no lead found`."""
+    if lead is None:
+        return ENTRY_NONE
+    kind, what = lead
+    return f"{ENTRY_AROUND} (replaces `{what}`)" if kind == "function" else f"{ENTRY_AROUND} (writes `{what}` by hand)"
+
+
+def build_matrix(asked: dict[str, list[str]], tests: list[Collected], read: Callable[[str], str | None],
+                 spans: Callable[[str, str], list[tuple[str, bool, bool]]],
+                 leads: dict[tuple[str, str], tuple[str, str]],
+                 where: dict[str, set[str]] | None = None) -> Matrix:
+    """TRM-B1 to TRM-B5: a row for each asked criterion (with its behaviours) and each collected test that carries
+    it, in the criterion's files when `where` names them. `spans(text, criterion)` is the checks' reader of a test
+    file; a test whose text is not found carries a criterion only by its name. Nothing is read from a file a step
+    wrote."""
+    matrix = Matrix()
+    texts: dict[str, str | None] = {}
+    for cid, behaviours in asked.items():
+        pattern = _name_pattern(cid)
+        for test in tests:
+            if where is not None and cid in where and test.file not in where[cid]:
+                continue
+            if test.file not in texts:
+                texts[test.file] = read(test.file)
+            text = texts[test.file]
+            named = bool(pattern.search(test.name.lower()))
+            skipped = False
+            if text is not None:
+                mine = [s for s in spans(text, cid) if s[0] == test.name]
+                named = named or any(s[1] for s in mine)
+                skipped = any(s[2] for s in mine) or any(
+                    s[2] for s in spans(text, test.name) if s[0] == test.name)
+            if named:
+                matrix.rows.append(Row(cid, list(behaviours), test.file, test.name, skipped,
+                                       entry_of(leads.get((test.file, test.name)))))
+    return matrix
+
+
+def render(matrix: Matrix) -> str:
+    """TRM-B10: a text table with the columns criterion, behaviours, test and entry."""
+    def cell(x: str) -> str:
+        return x.replace("|", "\\|").replace("\n", " ")
+    out = ["| " + " | ".join(COLUMNS) + " |", "|" + "---|" * len(COLUMNS)]
+    for r in matrix.rows:
+        test = f"{r.file}::{r.test}" + (" (skipped)" if r.skipped else "")
+        out.append("| " + " | ".join(cell(x) for x in (r.criterion, ", ".join(r.behaviours) or "-", test, r.entry)) + " |")
+    return "\n".join(out) + "\n"
+
+
+def write_document(workdir: Path, check: str, matrix: Matrix) -> str:
+    """TRM-B10, TRM-B12: write the matrix to `.tempergraph/traceability/<check>.md`, rewriting what is there and
+    reading none of it; returns the path relative to the workspace."""
+    rel = f"{DIRECTORY}/{check}.md"
+    target = workdir / rel
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(f"# Traceability matrix: {check}\n\n" + render(matrix), encoding="utf-8")
+    return rel
+
+
+def record_time(workdir: Path, check: str, seconds: float, item: str | None = None) -> None:
+    """TRM-B13: add the seconds of a check (and of a phase item) to `.tempergraph/traceability/time.json`, with the
+    total of all entries. An entry of the same key adds up."""
+    target = workdir / DIRECTORY / "time.json"
+    try:
+        doc = json.loads(target.read_text(encoding="utf-8"))
+        entries = {str(k): float(v) for k, v in doc.get("entries", {}).items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        entries = {}
+    key = f"{check}:{item}" if item else check
+    entries[key] = round(entries.get(key, 0.0) + float(seconds), 3)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    total = round(sum(entries.values()), 3)
+    target.write_text(json.dumps({"entries": entries, "total_s": total}, indent=2) + "\n", encoding="utf-8")
 
 
 def _failure(text: str, run: Any) -> str:
