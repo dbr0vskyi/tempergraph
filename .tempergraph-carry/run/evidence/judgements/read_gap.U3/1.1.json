@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "unit": "read_gap",
+  "item": "U3",
+  "visit": 1,
+  "attempt": 1,
+  "blockers": [
+    {
+      "criterion": "ts-rdg-cited",
+      "evidence": "PARTIAL: Most claims name a file with lines (task :27/:35/:41, parallel-reading.spec.md:60/74, checks.py:468,621-625). The research note is cited as `spec-format-decision-and-discovery-formats.rsrch.md:42`, which does not exist. The real file is `spec-decision-and-discovery-formats.rsrch.md`, and the figures are at its line 42.",
+      "fix": "Correct the path to plugins/temperspec-tgraph/docs/research/spec-decision-and-discovery-formats.rsrch.md:42.",
+      "status": "PARTIAL",
+      "place": "findings sentence on the 137 specs / 1,625 behaviours research note path",
+      "marks": {},
+      "clipped": false
+    }
+  ]
+}
