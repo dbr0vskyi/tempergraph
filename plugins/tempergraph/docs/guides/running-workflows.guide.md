@@ -44,7 +44,8 @@ Useful options on `run`:
 | 2 | Refused; nothing ran or was spent | Follow the message; `run --check` shows the same refusal |
 | 3 | Paused for a person | Decide, then resume (below) |
 | 4 | Stopped or drained | Resume with the command the message gives |
-| 5 | Retries spent, timeout, loop budget or infrastructure failure | Not a success. Read the logs, then rerun or fix the workflow |
+| 5 | Retries spent, a run's own timeout, loop budget or infrastructure failure (never a `wait`'s time limit) | Not a success. Read the logs, then rerun or fix the workflow |
+| 124 | A `wait` whose time limit passed with a thread still running (`wait` alone) | The run did not fail. Wait again, or tell the person; `--timeout 0` waits with no limit |
 | 127 | Engine not installed | See [Getting started](getting-started.guide.md) |
 
 At exit 3 and exit 5 the run also prints the reads that explain it, after the resume command: `tempergraph status <thread> --detail --unit <step>` and `tempergraph attention` for a pause, `tempergraph status <thread> --detail` and `tempergraph logs <thread>` for exit 5 (as `next` with `--json`). For a paused thread `tempergraph status <thread> --detail` always holds a `pause` block (the unit, the kind, the reason, each blocker, the refused tool access and the guard's facts) with a `lines` list that reads as the pause's facts, one numbered line each.
@@ -113,6 +114,8 @@ tempergraph stop <thread> [--now]              # drain after the current step, o
 ```
 
 A thread is named `<workflow>/<task id>` or by its alias; a bare task id is refused with the threads it could mean. `wait` also returns when a running thread records a new gate verdict; `wait --any` returns only when a thread pauses or ends.
+
+A `wait` whose time limit passes with a thread still running exits 124, not 5: 5 is a run's own spent budget or infrastructure failure, so the exit code alone tells a timed-out wait from a failed run. `--timeout 0` waits with no time limit, and a negative `--timeout` is refused with exit 2. `wait --any --skip-stopped` leaves out the named threads that were not running when the wait began, so it ends on the first of the others. A caller that wraps `wait` in `timeout(1)` gets 124 from either command, so read the document `wait` prints to tell them apart.
 
 A thread stopped by `stop` (drain or `--now`) shows in `tempergraph status` as `unfinished` with its `resume` command, and `tempergraph resume <workflow> <thread>` with no `--decision` continues it from the interrupted or next attempt. A thread stopped by a person's decision or a spent budget is refused that plain resume: the message names the unit and the reason, and it re-opens only with `--decision retry`, `back:<unit>` or `rewind:<unit>`.
 

@@ -20,6 +20,7 @@ A run is a durable thread in a per-workflow SQLite checkpoint under the state ro
 - `runs-without-a-final-exit.spec.md`: a lost runner is a final exit (SIL-B29)
 - `schedule-ticks-and-unattended-fires.spec.md`: scheduled-run ledger (TCK-B23); what a scheduled run adds elsewhere (TCK-B24)
 - `state-and-run-migration.spec.md`: what a thread records (MIG-B8); a thread at its next resume (MIG-B12); one database per checkpoint format (MIG-B13); clearing a pin (MIG-B14)
+- `wait-verb.spec.md`: the threads a `wait --any` watches (WTV-B13)
 - `workspace-and-concurrency.spec.md`: the run lock a thread holds while it runs (WSP-B9)
 
 ## Behaviours
@@ -112,17 +113,17 @@ WHEN `status` prints a thread whose loop child has ended THE engine SHALL add `f
 
 ### DUR-B5 Wait
 
-WHEN `wait` names a thread THE engine SHALL exit when the run pauses, completes, fails or records a new gate verdict, or when the timeout passes, with the run's own exit code when it is recorded in the run folder's `exit.json` ([LOS-B7, LOS-B8, LOS-B9](local-observability-store.spec.md)), else 3 paused, 0 finished, 4 stopped or unfinished, 0 with the row for a new verdict on a running thread, and 5 with state `running` at the timeout, rebuilding a row only when a file or the lock changed.
+WHEN `wait` names a thread THE engine SHALL exit when the run pauses, completes, fails or records a new gate verdict, or when the timeout passes, with the run's own exit code when it is recorded in the run folder's `exit.json` ([LOS-B7, LOS-B8, LOS-B9](local-observability-store.spec.md)), else 3 paused, 0 finished, 4 stopped or unfinished, 0 with the row for a new verdict on a running thread, and 124 with state `running` at the timeout, rebuilding a row only when a file or the lock changed.
 
 - GIVEN a run that pauses WHEN `wait` is waiting on it THEN `wait` exits 3
-- GIVEN `wait --timeout 5` on a running thread with no change WHEN 5 s pass THEN it exits 5 with state `running`
+- GIVEN `wait --timeout 5` on a running thread with no change WHEN 5 s pass THEN it exits 124 with state `running`
 
 ### DUR-B16 Wait for the first of several threads
 
-WHEN `wait --any` names one or more threads THE engine SHALL exit when the first of them is not running (paused, finished, stopped or unfinished), with that thread's exit code as DUR-B5 gives it and its row, or with 5 and state `running` when the timeout passes, without ending the wait on a new gate verdict of a running thread.
+WHEN `wait --any` names one or more threads THE engine SHALL exit when the first of the threads it watches (every named thread unless [WTV-B13](wait-verb.spec.md) says otherwise) is not running (paused, finished, stopped or unfinished), with that thread's exit code as DUR-B5 gives it and its row, or with 124 and state `running` when the timeout passes, without ending the wait on a new gate verdict of a running thread.
 
 - GIVEN two named threads, one running and one that pauses WHEN `wait --any` is waiting THEN it exits 3 with the paused thread's row
-- GIVEN one named thread that records a new gate verdict and keeps running WHEN `wait --any --timeout 5` waits THEN it exits 5 with state `running` after 5 s
+- GIVEN one named thread that records a new gate verdict and keeps running WHEN `wait --any --timeout 5` waits THEN it exits 124 with state `running` after 5 s
 - GIVEN two named threads WHEN `wait` runs without `--any` THEN it exits 2
 
 ### DUR-B18 A wait ends when its thread's run lock is released
@@ -131,13 +132,13 @@ WHEN the run lock ([WSP-B9](workspace-and-concurrency.spec.md)) of a thread that
 
 - GIVEN a `wait` on a running thread whose run has written its last record and ends paused WHEN the run releases its lock and no file of the state root is written afterwards THEN the `wait` exits 3 with the thread's row at its next poll
 - GIVEN `wait a b --any` on two running threads WHEN the run of `a` releases its lock while `b` keeps its lock and nothing is written THEN the `wait` exits at its next poll with the exit code and row of `a`, naming `a`
-- GIVEN a thread whose run keeps its lock and writes nothing WHEN `wait --timeout 5` has waited 5 s THEN it exits 5 with state `running`
+- GIVEN a thread whose run keeps its lock and writes nothing WHEN `wait --timeout 5` has waited 5 s THEN it exits 124 with state `running`
 
 ### DUR-B21 A wait for the machine's turn on the status row
 
 WHEN `status` or `wait` prints the row of a thread whose run is alive and has a wait for the machine's turn that has begun and not ended ([TRN-B15](command-turns.spec.md)) THE engine SHALL add `turn_wait` to the row, holding the command's `prefix` and `cwd`, `since`, the `ts` of the record that began the oldest such wait, and the `place`, `ahead`, `holder` and `holder_prefix` of the latest record of that wait that holds them ([TRQ-B3](command-turn-queue.spec.md)).
 
-- GIVEN a running thread whose long command waits for another run's command with one other run waiting ahead of it WHEN `status --json` runs, and when `wait --timeout 5` waits on it and exits 5 with state `running`, THEN each row holds `turn_wait` with the command's `prefix`, its `cwd`, a `since` equal to the `ts` of the `waiting` record, `place` 2, `ahead` 1 and the `holder` and `holder_prefix` of that record
+- GIVEN a running thread whose long command waits for another run's command with one other run waiting ahead of it WHEN `status --json` runs, and when `wait --timeout 5` waits on it and exits 124 with state `running`, THEN each row holds `turn_wait` with the command's `prefix`, its `cwd`, a `since` equal to the `ts` of the `waiting` record, `place` 2, `ahead` 1 and the `holder` and `holder_prefix` of that record
 - GIVEN a thread whose open wait has no record that holds `place` WHEN `status --json` runs THEN its `turn_wait` holds `prefix`, `cwd` and `since` and no `place`, `ahead`, `holder` or `holder_prefix`
 - GIVEN the first thread after its command took the turn, a thread that never waited and a thread whose runner was lost during a wait WHEN `status --json` runs THEN no row holds `turn_wait`
 
@@ -175,9 +176,9 @@ WHEN a start gives `--alias <name>` THE engine SHALL keep it in `runs/aliases.js
 - DUR-AC11 (DUR-B13): The `status` row of a fixture thread paused for a usage limit holds `usage_limit_resets_at` equal to the reset its stand-in executor reported (the latest of them when several gates of a parallel block are paused for it), null when it reported none, and the row of that thread while it runs after a `resume` holds no such key
 - DUR-AC12 (DUR-B14): A fixture thread a person stopped and a fixture thread stopped with its budget spent are each refused on `resume` with exit 2 and a message naming the unit and the reason `person` or `budget`, writing nothing, and a `retry` resume of each is accepted
 - DUR-AC13 (DUR-B15): The `status --json` row of a fixture thread stopped by request holds a `resume` command that a plain `resume` accepts, and the rows of a fixture paused thread and a fixture running thread hold none
-- DUR-AC14 (DUR-B16): `wait --any` over a fixture finished thread and a fixture paused thread exits with the code and row of the first named thread that is not running, a running fixture thread whose verdict changes does not end it before the timeout, which exits 5 with state `running`, and `wait` naming two threads without `--any` exits 2
+- DUR-AC14 (DUR-B16): `wait --any` over a fixture finished thread and a fixture paused thread exits with the code and row of the first named thread that is not running, a running fixture thread whose verdict changes does not end it before the timeout, which exits 124 with state `running`, and `wait` naming two threads without `--any` exits 2
 - DUR-AC15 (DUR-B17): The `status --json` row of a fixture thread whose loop child ended holds `filing`, `filing_source`, `capped` and `issue_cap` equal to those of its newest `loop_summary` record, `capped` also when it is 0 and `issue_cap` also when it is 0 or `none`, and the row of a thread with no loop child holds none of the four
 - DUR-AC16 (DUR-B18, DUR-B5): A `wait` on a fixture running thread, with no file of the state root written after the release of the thread's lock, exits at its next poll after the release with 3 for a thread left paused, 0 for a thread that finished, 5 for a run that ended in an infrastructure failure and 4 for a thread that was stopped
 - DUR-AC17 (DUR-B18, DUR-B16): A `wait --any` over two fixture running threads exits at its next poll after the release of the first lock to be released, naming that thread and giving its exit code and row, while the other thread keeps its lock and nothing is written
-- DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 5 with state `running` and leaves the state root unchanged
-- DUR-AC21 (DUR-B21): The `status --json` row of a fixture running thread whose long command waits for the machine's turn holds `turn_wait` with `prefix`, `cwd`, a `since` equal to the `ts` of its `waiting` record and the `place`, `ahead`, `holder` and `holder_prefix` of its latest record, and none of those four when its records hold none, the `row` of a `wait --timeout 5` on it that exits 5 holds the same `turn_wait`, and the rows of a fixture thread that never waited, of one whose wait has ended and of one whose runner was lost during a wait hold none
+- DUR-AC18 (DUR-B18, DUR-B5): A `wait --timeout 5` on a fixture running thread whose lock is held to the end exits 124 with state `running` and leaves the state root unchanged
+- DUR-AC21 (DUR-B21): The `status --json` row of a fixture running thread whose long command waits for the machine's turn holds `turn_wait` with `prefix`, `cwd`, a `since` equal to the `ts` of its `waiting` record and the `place`, `ahead`, `holder` and `holder_prefix` of its latest record, and none of those four when its records hold none, the `row` of a `wait --timeout 5` on it that exits 124 holds the same `turn_wait`, and the rows of a fixture thread that never waited, of one whose wait has ended and of one whose runner was lost during a wait hold none

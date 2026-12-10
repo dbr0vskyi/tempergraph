@@ -231,7 +231,10 @@ def _parser() -> _Parser:
     wa.add_argument("--any", action="store_true",
                     help="watch every named thread and return when the first one stops running")
     wa.add_argument("--timeout", type=float, default=WAIT_DEFAULT_TIMEOUT_S,
-                    help=f"seconds to wait before giving up (default {WAIT_DEFAULT_TIMEOUT_S:g})")
+                    help=f"seconds to wait before giving up (default {WAIT_DEFAULT_TIMEOUT_S:g}); "
+                         "0 waits with no time limit; a negative value is refused")
+    wa.add_argument("--skip-stopped", action="store_true",
+                    help="with --any, leave out the named threads that were not running when the wait began")
     wa.add_argument("--text", action="store_true", help="print the result as text, the reason first")
     hp = sub.add_parser("help", help="this list of verbs, grouped")
     hp.add_argument("--json", action="store_true",
@@ -1157,8 +1160,8 @@ def cmd_wait(env: Env, a: argparse.Namespace) -> int:
     from tempergraph.cli import wait_output
     from tempergraph.durability.status import _threads, wait
 
-    if a.timeout <= 0:
-        raise UsageError("--timeout must be positive")
+    if not a.timeout >= 0:  # a negative value and nan; 0 is no time limit
+        raise UsageError("--timeout must not be negative")
     if not a.any and len(a.selectors) > 1:
         raise UsageError("wait names one thread; several threads need --any (DUR-B16)")
     pairs: list[tuple[WorkflowSpec, str]] = []
@@ -1171,7 +1174,7 @@ def cmd_wait(env: Env, a: argparse.Namespace) -> int:
     if a.any:  # DUR-B16: the first named thread that stops running, verdicts not counted
         from tempergraph.durability.status import wait_any
 
-        outcome: Any = wait_any(_root(env), pairs, a.timeout)
+        outcome: Any = wait_any(_root(env), pairs, a.timeout, skip_stopped=a.skip_stopped)
     else:
         outcome = wait(_root(env), pairs[0][0], pairs[0][1], a.timeout)
     if a.text:

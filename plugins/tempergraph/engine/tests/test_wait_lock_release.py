@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +11,7 @@ import pytest
 from tempergraph.constants import ExitCode
 from tempergraph.durability.lock import RunLock, is_held
 from tempergraph.durability.status import status, wait, wait_any
-from tempergraph.store.layout import lock_path
+from tempergraph.store.layout import lock_path, run_dir
 
 from .conftest import hash_tree
 from .fixtures.workflows import two_step
@@ -116,7 +117,21 @@ def test_wait_times_out_on_a_held_lock_and_writes_nothing(root: Path) -> None:  
         out = wait(root, spec, "demo/t", 5, clock=fake.clock, sleep=fake.sleep)
         status(root, {spec.name: spec})
         after = hash_tree(root)
-    assert out.exit_code == ExitCode.BUDGET_OR_INFRA
+    assert out.exit_code == ExitCode.WAIT_TIMEOUT == 124
     assert out.state == "running"
     assert out.reason == "timeout"
     assert after == before
+
+
+@pytest.mark.parametrize("script", [{"draft": ["ESCALATE"]}, {}, {"draft": ["STOP"]}])
+def test_a_recorded_124_is_not_a_threads_exit_con_ac10(root: Path, script: dict[str, list[str]]) -> None:  # noqa: F811
+    # CON-AC10 (CON-B13): an `exit.json` that says 124 never reads as a thread's own exit code
+    spec = two_step()
+    drive(root, "t", script)
+    folder = run_dir(root, spec.name, "t")
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "exit.json").write_text(json.dumps({"exit_code": 124}), encoding="utf-8")
+    expected = wait(root, spec, "demo/t", 5, clock=Clock().clock, sleep=Clock().sleep)
+    assert expected.reason == "state" and expected.exit_code != 124 and expected.exit_code in set(ExitCode)
+    any_out = wait_any(root, [(spec, "demo/t")], 5, clock=Clock().clock, sleep=Clock().sleep)
+    assert any_out.reason == "state" and any_out.exit_code == expected.exit_code

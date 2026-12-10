@@ -415,6 +415,29 @@
       "line": "A judge that read none of the files it cites is asked again once; a block still resting on unread files pauses, no retry spent.",
       "group": "Checks",
       "note": "The engine counts, from a judge session's recorded calls, the files its grades cite that the session opened. A blocking grade that cites files, from a session that opened none of them nor any changed path, starts the judge's one re-read whether or not the judge set `unread`. A session with no recorded calls is not counted and starts none. When every failing blocker of the judgement the verdict comes from rests on an unopened place, by the judge's mark or the count, the run pauses as an escalation with reason `unread_place`, naming each blocker and the files not opened, and spends no retry; a failing blocker that rests on an opened place keeps the retry. The `judgement` record gains `cited` and `reread_trigger` (`mark`, `count` or `both`). Proof: JUO-AC1 to JUO-AC11."
+    },
+    {
+      "id": "E0.12.0-21",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": true,
+      "surface": "cli",
+      "subject": "A `wait` that passes its time limit now exits 124 instead of 5, `--timeout 0` waits with no limit, and `wait --any --skip-stopped` leaves out stopped threads.",
+      "detect": [],
+      "migrate": {
+        "action": "owner",
+        "reason": "a caller outside this repository that tests the exit code of `wait` for 5 to find a timeout must test for 124; 5 of a wait now means only a run's spent budget or infrastructure failure"
+      },
+      "proof": [
+        "CON-AC10",
+        "WTV-AC3",
+        "WTV-AC8",
+        "WTV-AC9",
+        "CLI-AC25"
+      ],
+      "line": "`wait` now exits 124, not 5, when its time limit passes; `--timeout 0` waits with no limit; `--skip-stopped` is new.",
+      "group": "Run state",
+      "note": "A `wait` or `wait --any` that ends because its time limit passed now exits 124 (it exited 5), also when the thread's run lock is held; its document keeps `reason` `timeout`. Exit 5 of a wait is only a run's spent budget or infrastructure failure, read from the run's `exit.json`, and no recorded 124 is read as a thread's own code. `--timeout 0` waits with no time limit and a negative `--timeout` is refused with exit 2. `wait --any --skip-stopped` ends on the first of the named threads that were running at its first poll, or of all of them when none was. Callers that tested a wait for 5 at a timeout and what each does now: the `WAIT_EXIT_MEANING` help constant puts the timeout on 124 and leaves 5 for budget or infrastructure failure; the tests `test_wait_verb.py`, `test_wait_lock_release.py`, `test_wait_runner_frees_lock.py`, `test_operator_surface.py` and `test_command_turn_status.py` assert 124 at a timeout; `test_cli_help.py` pins the help words of 124 and 5; the exit tables of the running guide, the `run`, `operate` and `troubleshoot` skills and the site's CLI page and `wait` page list 124 as a wait's timeout and keep 5 for a run's failure. Hooks and scripts of this repository test no wait for 5."
     }
   ],
   "release": {
@@ -429,6 +452,14 @@
       "The machine's turn goes to the run that has waited longest, and `status` shows each run's place.",
       "`evals sheet` lists the labels an agent prepared and `evals confirm` confirms them in bulk; a relayed confirmation must name `evals confirm`.",
       "The improvement loop's issues and comments name only ids the workflow declares or the engine assigns, words of closed lists, numbers and hashes, and refuse a credential shape; what it records is unchanged."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.12.0-21"
+        ],
+        "text": "If a script or a session of yours tests the exit code of `wait` for 5 to find that the wait timed out, test for 124 instead. 5 of a wait now means only a run's spent budget or infrastructure failure."
+      }
     ]
   }
 }

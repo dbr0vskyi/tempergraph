@@ -85,10 +85,22 @@ def test_wait_help_shows_the_default_timeout_and_the_exit_codes(capsys: pytest.C
     for code, words in (
         ("0", "finished"), ("2", "usage or preflight refusal"), ("3", "paused for a person"),
         ("4", "stopped"), ("5", "budget spent or infra failure"),
+        ("124", "timeout passed with a thread still running"),
     ):
         assert f"{code} {words}" in flat, code
     assert "new gate verdict" in flat and "without --any" in flat
-    assert "timeout passed with the run still alive" in flat
+    assert "5 budget spent or infra failure (also" not in flat  # 5 is no timeout
+    assert not SPEC_REF.search(printed)
+
+
+def test_wait_help_says_what_timeout_zero_and_skip_stopped_do(capsys: pytest.CaptureFixture[str]) -> None:
+    # CLI-AC25 (CLI-B34), AC 2: --timeout 0, a negative value and --skip-stopped in `wait --help`
+    assert main(["wait", "--help"]) == 0
+    printed = capsys.readouterr().out
+    flat = " ".join(printed.split())
+    assert "--timeout" in flat and "0 waits with no time limit" in flat
+    assert "negative" in flat and "refused" in flat
+    assert "--skip-stopped" in flat and "not running when the wait began" in flat
     assert not SPEC_REF.search(printed)
 
 
