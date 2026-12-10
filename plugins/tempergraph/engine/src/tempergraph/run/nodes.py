@@ -652,7 +652,9 @@ class EngineNodes:
         retry = not first and bool(prev)
         prev_unit = self._previous_unit(unit, path_units)
         prev_judged = ((state.get("judgements") or {}).get(prev_unit) or {}) if prev_unit else {}
-        notes = tuple(prev_judged.get("notes") or ()) if first else ()
+        # JDG-B29: a judge's remarks reach the next unit's first attempt, or this unit's next attempt, as notes
+        notes = (*(prev_judged.get("notes") or ()), *(prev_judged.get("remarks") or ())) if first else tuple(
+            judged.get("remarks") or ()) if prev else ()
         lessons_text = lessonsmod.block(lessonsmod.load(spec, unit))
         prior_check = prev.get("check") if retry else None  # BUD-B16: the previous attempt's failing check, same visit and item
         # what the attempt's prompt is made from; a refused attempt keeps it, because the judge node overwrites the
@@ -1716,13 +1718,16 @@ class EngineNodes:
         busy, busy_runs = ([], []) if killed else checkmod.turn_spent_commands(  # TRN-B9: a kill wins (KIL-B4)
             cres.runs, self.ctx.command_turn_wait_s)
         longer = checkmod.longer_limits(cres.runs)  # CLRD-B7: the commands given more than the gate's limit
+        undecided = None if killed or busy else checkmod.not_decided(  # HUM-B27, HUM-B28
+            cres, None if g.judge is None else [c.id for c in judged(g).criteria])
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
-                           **({"longer_limits": longer} if longer else {}))
+                           **({"longer_limits": longer} if longer else {}),
+                           **({"not_decided": undecided} if undecided else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"
             att["command_killed"] = killed
@@ -1764,10 +1769,20 @@ class EngineNodes:
                                                   "blockers": blockers or [{"criterion": "check",
                                                                             "problem": "check FAIL"}]}}
             return write
+        if undecided is not None and undecided["route"] != "judge":  # HUM-B28: no pass, no retry, no trip back
+            env = undecided["route"] == "environment"
+            if env:
+                att["escalate"] = "environmental"
+            write["judgements"] = {unit: {
+                "verdict": str(Verdict.ESCALATE), "reason": "environmental" if env else "not_decided",
+                "not_decided": undecided, "confidence": 1.0, "confidence_source": "engine_placeholder",
+                "blockers": [{"criterion": i["criterion"] or "check", "problem": f"not decided: {i['reason']}"}
+                             for i in undecided["items"]]}}
+            return write
         if g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
-        write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
+        write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir, undecided=undecided)}
         if u.step is not None and (u.step.effort_ladder or u.step.escalation is not None or any(
                 sw.switch is not None and unit in sw.switch.rearm_units() for sw in spec.units.values())):
             level = (write["judgements"][unit].get("risk") or {}).get("level")  # a level is its own binding
@@ -2087,7 +2102,8 @@ class EngineNodes:
         return {"changed_paths": kept[:200], "changed_base": base, "changed_left_out": len(listed) - len(kept)}
 
     def _judge_session(self, unit: str, state: Mapping[str, Any], att: Mapping[str, Any], cres: CheckResult | None,
-                       workdir: Path, claim: tuple[str, str] | None = None) -> dict[str, Any]:
+                       workdir: Path, claim: tuple[str, str] | None = None,
+                       undecided: Mapping[str, Any] | None = None) -> dict[str, Any]:
         spec = self.ctx.spec
         u = spec.units[unit]
         g = u.gate
@@ -2148,7 +2164,8 @@ class EngineNodes:
             workspace_facts={"branch": gitmod.branch(workdir), "changed": len(gitmod.changed_paths(workdir))},
             feedback=str(((state.get("feedback") or {}).get(unit) or {}).get("text") or ""),
             rulings=tuple(gatemod.active_rulings(spec, state, unit)),
-            visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or "")))
+            visit_reason=str(((state.get("visits") or {}).get(unit) or {}).get("reason") or ""),
+            not_decided=tuple(dict(i) for i in (undecided or {}).get("items") or ())))
         alias = j.model or "inherit"  # resolved on the judge chain alone (RST-B22, RST-B23, CON-B3)
         attempt = int(att.get("attempt", 1))
         iid = att.get("item")
@@ -2274,7 +2291,8 @@ class EngineNodes:
                     # a `defect_in` that is no id names no output: a judge's sentence never reaches the record
                     **({"defect_in": b["defect_in"]} if ID_SHAPE.match(str(b.get("defect_in") or "")) else {}),
                     **({"no_change": True} if b.get("no_change") else {}),
-                    **({"unread": True} if b.get("unread") else {})}) for b in outcome.blockers) if m},
+                    **({"unread": True} if b.get("unread") else {}),
+                    **({"owner": b["owner"]} if b.get("owner") else {})}) for b in outcome.blockers) if m},
             confidence=outcome.confidence,
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
@@ -2282,11 +2300,14 @@ class EngineNodes:
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
             **({"gap_statement": statement} if statement else {}),
+            **({"remarks": outcome.remarks} if outcome.remarks else {}),  # JDG-B29
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),
             **({"level": risk["level"]} if risk is not None else {}))
         self._keep_evidence(unit, att, outcome.blockers)
         out.update(outcome.to_json())
+        if undecided:  # HUM-B27: the gate's record says what the check left open, and why
+            out["not_decided"] = dict(undecided)
         out["guard"] = gr.status
         if guard_facts:
             out["guard_facts"] = guard_facts
@@ -2427,6 +2448,8 @@ class EngineNodes:
         self.ctx.log.write("gate", unit=unit, item=((state.get("attempts") or {}).get(unit) or {}).get("item"),
                            verdict=((state.get("judgements") or {}).get(unit) or {}).get("verdict"),
                            token=r["token"], route_target=r["node"], cost_so_far=so_far,
+                           **(lambda nd: {"not_decided": nd} if nd else {})(  # HUM-B27: the gate's record says so
+                               ((state.get("judgements") or {}).get(unit) or {}).get("not_decided")),
                            **(lambda c: {"changed": c} if isinstance(c, bool) else {})(  # EVT-B29: this attempt's own
                                ((state.get("attempts") or {}).get(unit) or {}).get("changed")))
         if r["token"] == "BACK":

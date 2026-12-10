@@ -807,6 +807,8 @@ class Verdict(StrEnum):
 
 
 CriterionStatus = Literal["MET", "PARTIAL", "UNMET", "N/A", "UNVERIFIABLE"]
+DefectOwner = Literal["step", "earlier", "criterion", "unknown"]
+NotDecided = Literal["fact", "command", "person"]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -820,6 +822,7 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner: DefectOwner = "step"  # JDG-B30: whose artifact holds the defect; `defect_in` names an earlier one
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -830,6 +833,7 @@ class Judgement:
     gap_unread: bool = False
     confidence: float = 0.0
     summary: str = ""
+    remarks: tuple[str, ...] = ()  # JDG-B29: advice no criterion requires; never a verdict's cause
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -840,6 +844,7 @@ class CheckFinding:
     fix: str = ""
     message: str = ""
     kind: Literal["substance", "output_contract"] | None = None  # LAD-B10: what the failing finding verified
+    not_decided: NotDecided | None = None  # HUM-B27: what a `maybe` rests on; None lets the engine tell
 
 
 @dataclass(kw_only=True)
@@ -851,6 +856,8 @@ class CheckResult:
     findings: list[CheckFinding] = field(default_factory=list)
     facts: dict[str, str] = field(default_factory=dict)
     runs: list[dict[str, Any]] = field(default_factory=list)
+    reason: str = ""  # HUM-B27: why a MAYBE result is not decided
+    not_decided: NotDecided | None = None  # HUM-B27: what a MAYBE result rests on; None lets the engine tell
 
 
 # ---------------------------------------------------------------------------------------------

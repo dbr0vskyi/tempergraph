@@ -107,9 +107,11 @@ def result_from(doc: dict[str, Any]) -> CheckResult:
         environmental=bool(doc.get("environmental")), untracked_only=bool(doc.get("untracked_only")),
         findings=[CheckFinding(status=f.get("status", "maybe"), criterion=f.get("criterion"),
                                place=f.get("place", ""), fix=f.get("fix", ""), message=f.get("message", ""),
-                               kind=f.get("kind") if f.get("kind") in ("substance", "output_contract") else None)
+                               kind=f.get("kind") if f.get("kind") in ("substance", "output_contract") else None,
+                               not_decided=f.get("not_decided") if f.get("not_decided") in checkmod.NOT_DECIDED_WORDS else None)
                   for f in doc.get("findings") or []],
-        facts=dict(doc.get("facts") or {}), runs=list(doc.get("runs") or []))
+        facts=dict(doc.get("facts") or {}), runs=list(doc.get("runs") or []), reason=str(doc.get("reason") or ""),
+        not_decided=doc.get("not_decided") if doc.get("not_decided") in checkmod.NOT_DECIDED_WORDS else None)
 
 
 def main() -> int:

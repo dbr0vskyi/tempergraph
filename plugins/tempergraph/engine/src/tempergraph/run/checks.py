@@ -860,11 +860,46 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
         else:
             notes.append(f"fact_key_invalid: {clip(str(k), 40)}")
     findings = [CheckFinding(status=f.status, criterion=f.criterion, place=clip(scrub(f.place), 200),
-                             fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind)
-                for f in res.findings]
+                             fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind,
+                             not_decided=_route_word(f.not_decided)) for f in res.findings]
     out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
-                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs))
+                      untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs),
+                      reason=clip(scrub(res.reason), 200), not_decided=_route_word(res.not_decided))
     return out, notes
+
+
+NOT_DECIDED_WORDS = ("fact", "command", "person")
+NOT_DECIDED_ITEMS = 20
+
+
+def _route_word(word: Any) -> Any:
+    return word if word in NOT_DECIDED_WORDS else None
+
+
+def not_decided(res: CheckResult, judged_ids: Sequence[str | None] | None) -> dict[str, Any] | None:
+    """HUM-B27, HUM-B28: what the gate does with a result that is not decided (MAYBE, after `normalise`).
+
+    `judged_ids`: the ids of the criteria the gate's judge grades, None for a gate with no judge. Returns None for a
+    decided result, else `route` (`judge`, `environment` or `person`) and `items`, each a criterion (or None) and
+    its reason. A command that could not start, or one the check says proved nothing, takes the environmental
+    route; a fact the judge can read goes to the judge; anything else asks a person."""
+    if res.result != "MAYBE":
+        return None
+    rows = [(f.criterion, f.message or f.place or "the check gave no reason", f.not_decided)
+            for f in res.findings if f.status == "maybe"]
+    if not rows:
+        first = next((ln.strip() for ln in res.evidence.splitlines() if ln.strip()), "")
+        rows = [(None, res.reason or clip(first, 200) or "the check gave no reason", res.not_decided)]
+    unstarted = any(r.get("not_started") and not r.get("left_to_gate") and not r.get("reused") for r in res.runs)
+    words = [word or ("command" if unstarted else "fact") for _, _, word in rows]
+    if res.not_decided == "command" or "command" in words:
+        route = "environment"
+    elif judged_ids is not None and all(
+            w == "fact" and (c is None or c in judged_ids) for (c, _, _), w in zip(rows, words, strict=True)):
+        route = "judge"
+    else:
+        route = "person"
+    return {"route": route, "items": [{"criterion": c, "reason": why} for c, why, _ in rows[:NOT_DECIDED_ITEMS]]}
 
 
 def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]]:
@@ -919,5 +954,8 @@ def to_json(res: CheckResult) -> dict[str, Any]:
     return {"result": res.result, "evidence": res.evidence, "environmental": res.environmental,
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
-                          "message": f.message, "kind": f.kind} for f in res.findings],
-            "facts": res.facts, "runs": res.runs}
+                          "message": f.message, "kind": f.kind,
+                          **({"not_decided": f.not_decided} if f.not_decided else {})} for f in res.findings],
+            "facts": res.facts, "runs": res.runs,
+            **({"reason": res.reason} if res.reason else {}),
+            **({"not_decided": res.not_decided} if res.not_decided else {})}

@@ -9,7 +9,7 @@ The gate only routes. The human node is the single place a run pauses, and only 
 - `ask-unit.spec.md`: answering (ASK-B8)
 - `budgets-and-failures.spec.md`: a usage limit spends no counter (BUD-B17)
 - `caller-provenance.spec.md`: the caller block (PRV-B16); where the block is written (PRV-B17)
-- `check-contract-and-command-runs.spec.md`: the check record's failing criteria (CHK-B26); the session's call record (CHK-B24)
+- `check-contract-and-command-runs.spec.md`: the check record's failing criteria (CHK-B26); the session's call record (CHK-B24); what a check returns (CHK-B14)
 - `council-unit.spec.md`: no decision (CNL-B13)
 - `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24)
 - `durability-and-resume.spec.md`: durability and resume
@@ -222,6 +222,21 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 
 - GIVEN a refused read of a file outside the workspace and a refused shell call with arguments WHEN the payload and the `pause` record are written THEN neither holds the path, the arguments or any word of the command line that no declared prefix holds
 
+### HUM-B27 A check result that is not decided
+
+WHEN a check returns `MAYBE` or a finding `maybe` and no finding `fail` ([CHK-B14](check-contract-and-command-runs.spec.md)) THE gate SHALL treat the result as not decided, never as a pass, a failure of the step, a spent retry or a trip back, and write `not_decided` in the `check` and `gate` records: its `route` (HUM-B28) and `items`, each a criterion or null with its reason, a finding's `message` or the result's `reason`, else its evidence's first line.
+
+- GIVEN a gate with no judge whose check returns `MAYBE` WHEN the gate decides THEN the run does not go on, no retry is spent and the `gate` record holds `not_decided` with the reason
+- GIVEN a check that returns `MAYBE` and a finding `fail` WHEN the gate decides THEN the result is a FAIL
+
+### HUM-B28 Where a result that is not decided goes
+
+WHEN a gate meets a result that is not decided THE gate SHALL send it by the first route that applies: `environment` when an open point says `not_decided: command` (a command that proved nothing) or a command of the check did not start, pausing as an environmental result does; `judge` when its judge grades every open point's criterion and none says `person`, the judge told each point and its reason; else `person`, a pause of kind `escalation` with reason `not_decided`.
+
+- GIVEN a command that ends before it runs anything, the same way in the workspace and at the base, and a check that returns `MAYBE` with `not_decided: command` WHEN the gate decides THEN it pauses with reason `environmental` and its record's route is `environment`
+- GIVEN a `maybe` finding of a criterion the gate's judge grades WHEN the judge runs THEN its prompt lists the point with its reason and does not show the criterion as verified
+- GIVEN a `maybe` finding with no criterion and a gate with no judge WHEN the gate decides THEN the run pauses with reason `not_decided`
+
 ## Acceptance criteria
 
 - HUM-AC1 (HUM-B1): A source test asserts the interrupt is the first statement of the human node
@@ -243,3 +258,5 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 - HUM-AC17 (HUM-B22): A fixture check that returns 25 failing findings leaves a payload whose `blockers` holds the first 20 and whose `blockers_left_out` is 5, one that returns 20 leaves `blockers_left_out` 0, and a fixture judge whose UNVERIFIABLE blocker has 1500 characters of evidence with a planted API key pattern leaves a `problem` of 1000 characters that ends in `…` and holds no part of the key
 - HUM-AC18 (HUM-B23): A fixture judge that calls a tool outside its view set leaves a payload whose reason begins `guard:` and whose `guard` holds `outside_call`, the tool's name and `subagent` false; one that runs a shell command no declared prefix starts has `prefix` `undeclared`; and one whose session id equals the step's has `same_session` and no tool
 - HUM-AC19 (HUM-B24, HUM-B25, HUM-B26): A fixture session with one read refused outside the workspace leaves a payload entry of class `outside_workspace` and `path_class` `outside`, one refused inside it `inside_workspace` and `inside`, a refused shell call `command` with the longest declared prefix its command line starts with or `undeclared`, and a refused name of which the session's record holds no failed call `unclassified`; neither the payload nor the `pause` record holds a path or a command text beyond the prefix
+- HUM-AC20 (HUM-B27): A fixture check that returns `MAYBE` with a reason at a gate with no judge pauses the run, spends no retry and runs no retry of the step, and its `check` and `gate` records hold `not_decided` with that reason; a `MAYBE` beside a failing finding retries as a FAIL
+- HUM-AC21 (HUM-B28): A fixture check whose command ends the same in the workspace and at the base before it runs anything and that returns `MAYBE` with `not_decided: command`, and one whose command does not start, each pause with reason `environmental` and no judge session; a `maybe` finding of a judged criterion reaches the judge's prompt with its reason; a `maybe` the judge cannot grade pauses with reason `not_decided`

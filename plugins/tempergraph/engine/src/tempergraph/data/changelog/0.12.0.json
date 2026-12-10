@@ -185,6 +185,32 @@
       "line": "An engine version with notes and no date no longer fails the site build; it stays off the blog until it is released.",
       "group": "Site",
       "note": "The site build leaves an engine version that has change notes and no date out of the blog and reports no problem about it, and it takes a release post's title and intro from the `release` of the notes."
+    },
+    {
+      "id": "E0.12.0-10",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a check result that is not decided is never a pass and takes one route for every workflow; a judge's remarks never block; a judge's block names the place and the owner of its defect, and a block that names no place in the step's artifact asks a person instead of retrying the step",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "no transform; to act by hand: a script or person that reads pause reasons must accept the new words `not_decided`, `no_place` and `criterion`; a gate with no judge whose check returns MAYBE now pauses instead of going on, and a check may say `not_decided: command` to have a command that proved nothing take the environmental route"
+      },
+      "proof": [
+        "HUM-AC20",
+        "HUM-AC21",
+        "JDG-AC11",
+        "JDG-AC13",
+        "JDG-AC20",
+        "JDG-AC21",
+        "JDG-AC22",
+        "JDG-AC23"
+      ],
+      "line": "A check that cannot decide no longer passes a gate; a judge's advice never blocks, and an unplaced defect asks a person.",
+      "group": "Checks",
+      "note": "A check's `MAYBE`, or a finding `maybe` with no failing finding, is now read as not decided: never a pass, never a failure of the step, no retry spent and no trip back. A check may give the whole result a `reason` and say on the result or a finding what it rests on with `not_decided` (`fact`, `command` or `person`). The gate takes the first route that applies: a command that did not start, or one the check says proved nothing (`not_decided: command`), pauses as an environmental result; an open point of a criterion the gate's judge grades is put to the judge with its reason, and a criterion the check marked as its own is no longer shown to the judge as verified; anything else, including a MAYBE at a gate with no judge, which used to go on, pauses with kind `escalation` and reason `not_decided`. The `check` and `gate` records hold `not_decided` with the route and each point's reason. A judge's answer may carry `remarks`, advice no criterion requires: they never change the verdict, are kept (at most 10, one scrubbed line of at most 300 characters each) in the `judgement` record, and reach the next attempt of the unit or the next unit's first attempt as notes. Each failing criterion may now name its `owner`: `step`, `earlier` (with `defect_in`), `criterion` or `unknown`. A judgement whose failing blockers all have the owner `criterion` pauses with the reason `criterion`; one whose failing blockers all name no place in the step's artifact (owner `unknown`, or marked `unread` and still so after the one re-read) pauses with the reason `no_place`, spending no retry; a judgement with one blocker of the step beside them is retried as before. A judgement whose failing blockers are all marked `unread` now gets its one re-read although an unmarked `gap` is set beside them. A blocker graded UNVERIFIABLE, an unreadable or discarded judgement and the gap flag decide as before."
     }
   ],
   "release": {
