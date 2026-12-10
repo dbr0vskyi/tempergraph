@@ -550,7 +550,8 @@ def _regenerated(ctx: Any) -> list[str]:
 def _reading_lines(ctx: Any) -> list[str]:
     """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
     source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
-    sources = [p for p in ctx.git.changed_paths if not p.startswith(".claude/rules/") and not p.endswith(".md")]
+    sources = [p for p in ctx.git.changed_paths
+               if not p.startswith((".claude/rules/", traceability.DIRECTORY)) and not p.endswith(".md")]
     if _prepared_commands(ctx):
         sources = [p for p in sources if p != routing.COMMANDS_FILE]
     written = _regenerated(ctx)

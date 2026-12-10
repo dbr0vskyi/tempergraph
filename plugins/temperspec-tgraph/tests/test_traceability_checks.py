@@ -4,9 +4,11 @@ where it cannot or on the quick lane. Every test builds its own scratch workspac
 
 from __future__ import annotations
 
+import dataclasses
 import importlib
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -241,12 +243,19 @@ SECOND = "tests/test_config.py::test_missing_config_exits_with_code_2"
 CHANGED = ("src/tool/config.py", "tests/test_config.py", "README.md")
 
 
-def _code(tmp_path: Path, name: str, collect: list[str] | None, lines: list[str] | None = None, code: int = 0) -> tuple[Path, Any]:
+def _code(tmp_path: Path, name: str, collect: list[str] | None, lines: list[str] | None = None, code: int = 0, *,
+          setup: Callable[[Path], None] | None = None, changed: tuple[str, ...] = CHANGED,
+          clean: bool = True) -> tuple[Path, Any]:
     work = tmp_path / name
     _copy(CASES / "1-done", work)
     _declare(work, collect, lines, code)
+    if setup is not None:
+        setup(work)
     artifacts = {OWNER[p.stem]: {p.stem: p.name} for p in work.glob("*.md") if p.stem in OWNER}
-    return work, checks.code_check(_ctx("code", work, artifacts, {"triage": {"route": "plan"}}, CHANGED))
+    ctx = _ctx("code", work, artifacts, {"triage": {"route": "plan"}}, changed)
+    if not clean:
+        ctx.git = dataclasses.replace(ctx.git, clean=False)
+    return work, checks.code_check(ctx)
 
 
 def test_trm_ac6_the_code_check_reads_the_collection(tmp_path: Path) -> None:
@@ -281,3 +290,162 @@ def test_trm_ac8_a_quick_lane_run_runs_no_collection(tmp_path: Path) -> None:
     res = checks.code_check(ctx)
     assert not (work / "ran").exists()
     assert "quick lane" in str(res.evidence) and "matrix not built" in str(res.evidence)
+
+
+def test_trm_ac8_a_quick_lane_run_runs_no_collection_for_the_outcome_check(tmp_path: Path) -> None:
+    """TRM-AC8: the outcome check runs no collection command and builds no matrix on the quick lane, `ts-traced`
+    reads the test files of the workspace by id (the declared collection lists only one of the two tests), and
+    the evidence says the run is on the quick lane."""
+    work = _traced_work(tmp_path, "quick-outcome", [LISTER], ["tests/test_cfg.py::test_one"])
+    _put(work, "triage_note.md", (CASES / "3-quick" / "triage_note.md").read_text(encoding="utf-8"))
+    ctx = _ctx("outcome", work, {"triage": {"triage_note": "triage_note.md"}}, {"triage": {"route": "quick"}},
+               changed=("s.spec.md", "tests/test_cfg.py"))
+    res = checks.outcome_check(ctx)
+    traced = [f for f in res.findings if f.criterion == "ts-traced"]
+    assert [f.status for f in traced] == ["pass"], _statuses(traced)
+    assert not (work / "ran").exists()
+    assert not (work / ".tempergraph" / "traceability").exists()
+    assert "matrix not built: the run is on the quick lane" in str(res.evidence)
+
+
+# -- the matrix is a document the code check writes (AC 1, AC 5) ------------------------------------------------------
+
+TWICE = '''
+
+# AC 1
+def test_missing_config_names_the_file_a_second_time():
+    assert True
+
+
+# AC 1
+def test_missing_config_the_collection_does_not_list():
+    assert True
+'''
+
+
+def _document_rows(work: Path, check: str = "code") -> list[tuple[str, str, str]]:
+    """(criterion, test, entry) of each row of the matrix document of a check, read as a person reads it."""
+    lines = (work / f".tempergraph/traceability/{check}.md").read_text(encoding="utf-8").splitlines()
+    cells = [[c.strip() for c in line.split("|")[1:-1]] for line in lines if line.startswith("| ") and "---" not in line]
+    return [(row[0], row[2], row[3]) for row in cells[1:]]  # the first row holds the column names
+
+
+def test_trm_ac1_the_code_check_writes_a_row_for_each_collected_test_that_carries_a_criterion(tmp_path: Path) -> None:
+    """TRM-AC1, AC 1: two collected tests carry `AC 1`; a third function that carries it and the collection does not
+    list has no row. Each row holds the criterion, the test with its file and how the test enters the code."""
+    second = "tests/test_config.py::test_missing_config_names_the_file_a_second_time"
+
+    def add(work: Path) -> None:
+        tests = work / "tests/test_config.py"
+        tests.write_text(tests.read_text(encoding="utf-8") + TWICE, encoding="utf-8")
+
+    work, res = _code(tmp_path, "rows", [LISTER], [FIRST, SECOND, second], setup=add)
+    assert "matrix built: .tempergraph/traceability/code.md" in str(res.evidence)
+    rows = _document_rows(work)
+    assert sorted(t for c, t, _ in rows if c == "AC 1") == sorted([FIRST, second]), rows
+    assert not any("collection_does_not_list" in t for _, t, _ in rows), rows
+    assert [c for c, t, _ in rows if t == SECOND] == ["AC 2"], rows
+    assert all(entry in ("no lead found", "around the entry") or entry.startswith("around the entry (") for _, _, entry in rows)
+    header = (work / ".tempergraph/traceability/code.md").read_text(encoding="utf-8")
+    assert "| Criterion | Behaviours | Test | Entry |" in header
+
+
+def test_trm_ac10_the_code_check_writes_the_document_and_a_step_cannot(tmp_path: Path) -> None:
+    """TRM-AC10, TRM-AC12, TRM-AC13, AC 5: a file a step left at the place of the document is rewritten by the
+    check and read by none, and the seconds of the check are recorded for the run."""
+    def step_wrote(work: Path) -> None:
+        _put(work, ".tempergraph/traceability/code.md", "written by a step: AC 1 is proved by tests/test_config.py::test_ghost\n")
+
+    work, res = _code(tmp_path, "step-wrote", [LISTER], [FIRST], setup=step_wrote)
+    text = (work / ".tempergraph/traceability/code.md").read_text(encoding="utf-8")
+    assert "written by a step" not in text and "test_ghost" not in text, text
+    assert _document_rows(work) == [("AC 1", FIRST, "no lead found")]
+    bad = _fails(res, "ts-code-proof")
+    assert bad and "AC 2" in bad[0].message and all("AC 1" not in f.message for f in bad)  # the check read the collection
+    record = json.loads((work / ".tempergraph/traceability/time.json").read_text(encoding="utf-8"))
+    assert "code" in record["entries"] and record["total_s"] >= 0, record
+
+
+# -- the lead of a test reaches the entry column (TRM-AC4, TRM-AC5) ----------------------------------------------------
+
+LEAD_TESTS = '''
+
+# AC 1
+def test_missing_config_with_a_stand_in():
+    with patch("tool.config.parse_config"):
+        assert True
+
+
+# AC 2
+def test_missing_config_with_a_clock():
+    with patch("time.monotonic"):
+        assert True
+'''
+
+
+def _with_lead_tests(work: Path) -> None:
+    """A source file of the change that defines `parse_config`, and two tests the change adds: one patches it, one
+    patches only the clock, which no source file of the change defines."""
+    source = work / "src/tool/config.py"
+    source.write_text(source.read_text(encoding="utf-8") + "\n\ndef parse_config(text):\n    return text\n", encoding="utf-8")
+    tests = work / "tests/test_config.py"
+    tests.write_text(tests.read_text(encoding="utf-8") + LEAD_TESTS, encoding="utf-8")
+
+
+def test_trm_ac4_a_lead_found_by_the_code_check_enters_around_the_entry(tmp_path: Path) -> None:
+    """TRM-AC4, TRM-AC5: the check reads the lead in the test files itself; the matrix document it writes says
+    `around the entry` and names the replaced function for the test that patches it, `no lead found` for the one
+    that patches only the clock, and no entry says that a test starts at a public entry point."""
+    stand_in, clock = "test_missing_config_with_a_stand_in", "test_missing_config_with_a_clock"
+    listed = [FIRST, SECOND, f"tests/test_config.py::{stand_in}", f"tests/test_config.py::{clock}"]
+    work, res = _code(tmp_path, "leads", [LISTER], listed, setup=_with_lead_tests)
+    assert "matrix built: .tempergraph/traceability/code.md" in str(res.evidence)
+    rows = {line.split("|")[3].strip().split("::")[1]: line.split("|")[4].strip()
+            for line in (work / ".tempergraph/traceability/code.md").read_text(encoding="utf-8").splitlines()
+            if line.startswith("| AC ")}
+    assert rows[stand_in] == "around the entry (replaces `parse_config`)", rows
+    assert rows[clock] == "no lead found", rows
+    assert rows["test_missing_config_prints_one_line_naming_the_file"] == "no lead found", rows
+    assert not any("public entry point" in entry for entry in rows.values()), rows
+    assert any(f.criterion == "ts-code-leads" and f.status == "maybe" and stand_in in f.place
+               for f in res.findings), _statuses(res.findings)
+
+
+# -- the matrix document is no change of the run (TRM-AC11) -----------------------------------------------------------
+
+DOCUMENT = (".tempergraph/traceability/code.md", ".tempergraph/traceability/time.json")
+
+
+def _names_the_document(finding: Any) -> bool:
+    return any(".tempergraph" in str(part) or "traceability" in str(part)
+               for part in (finding.place, finding.message, finding.fix))
+
+
+def test_trm_ac11_the_code_check_names_no_path_of_the_matrix_document(tmp_path: Path) -> None:
+    """TRM-AC11: the code check wrote the document; `ts-code-commit` (a failing one here, the workspace being
+    unclean) and every other finding name no path of it, and the changed paths of the evidence do not list it."""
+    work, res = _code(tmp_path, "document", [LISTER], [FIRST, SECOND], changed=(*CHANGED, *DOCUMENT), clean=False)
+    assert (work / ".tempergraph/traceability/code.md").is_file()
+    commit = [f for f in res.findings if f.criterion == "ts-code-commit"]
+    assert [f.status for f in commit] == ["fail"], _statuses(commit)
+    assert not [f for f in res.findings if _names_the_document(f)]
+    changed = [x for x in str(res.evidence).splitlines() if x.startswith("Changed")]
+    assert any(x.startswith("Changed paths since the run's base") for x in changed), changed
+    assert all(".tempergraph" not in x for x in changed), changed
+
+
+def test_trm_ac11_the_outcome_check_names_no_path_of_the_matrix_document(tmp_path: Path) -> None:
+    """TRM-AC11: the outcome check wrote its document; `ts-committed` (failing here) and every other finding name
+    no path of it, and the changed paths of the evidence do not list it."""
+    work = _traced_work(tmp_path, "outcome-document", [LISTER], BOTH)
+    ctx = _ctx("outcome", work, {}, {"triage": {"route": "plan"}},
+               changed=("s.spec.md", "tests/test_cfg.py", ".tempergraph/traceability/outcome.md"))
+    ctx.git = dataclasses.replace(ctx.git, clean=False)
+    res = checks.outcome_check(ctx)
+    assert (work / ".tempergraph/traceability/outcome.md").is_file()
+    committed = [f for f in res.findings if f.criterion == "ts-committed"]
+    assert [f.status for f in committed] == ["fail"], _statuses(committed)
+    assert not [f for f in res.findings if _names_the_document(f)]
+    changed = [x for x in str(res.evidence).splitlines() if x.startswith("Changed")]
+    assert any(x.startswith("Changed paths since the run's base") for x in changed), changed
+    assert all(".tempergraph" not in x for x in changed), changed
