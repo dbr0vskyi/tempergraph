@@ -121,6 +121,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [engine-workflow-boundary.spec.md](engine-workflow-boundary.spec.md) EWB: what the engine may know of a workflow package, the identifiers it holds none of, and the approaches it follows and avoids when a workflow asks for a change.
 - [killed-commands.spec.md](killed-commands.spec.md) KIL: a command killed at its limit: its row, its pause, `retry` that runs it alone, and the counter of those runs.
 - [stop-document.spec.md](stop-document.spec.md) STD: why a thread is not running, as the one document the `why` verb prints.
+- [stop-document-run.spec.md](stop-document-run.spec.md) STD: the run facts of the stop document: budgets, cost, engine, last records, gate and last answered pause.
 - [detached-runs.spec.md](detached-runs.spec.md) DTR: a run started with `--detach`.
 - [commands-left-to-the-gate.spec.md](commands-left-to-the-gate.spec.md) LTG: what a check preview prints for a command it did not finish, which commands it does not start, and what the gate then starts.
 - [command-turns.spec.md](command-turns.spec.md) TRN: the machine's turn for long commands.

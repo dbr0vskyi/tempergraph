@@ -36,7 +36,7 @@ The stop document says why a thread is not running and what continues it: its st
 
 ### STD-B1 The verb prints the stop document
 
-WHEN `why <selector> [--json]` names a thread that is not running THE engine CLI SHALL print its stop document as text, or with `--json` as one JSON document with `schema_version` 1 and the keys `thread_id`, `workflow`, `state`, `exit_code`, `exit_reason`, `unit`, `item`, `runner_lost`, `hand_over`, `pause`, `attempt`, `cost`, `resume` and `left_out`, and exit 0.
+WHEN `why <selector> [--json]` names a thread that is not running THE engine CLI SHALL print its stop document as text, or with `--json` as one JSON document with `schema_version` 1 and the keys `thread_id`, `workflow`, `state`, `exit_code`, `exit_reason`, `unit`, `item`, `runner_lost`, `hand_over`, `pause`, `attempt`, `cost`, `resume` and `left_out`, and exit 0, and the keys that `stop-document-run.spec.md` adds.
 
 - GIVEN a thread paused at an escalation WHEN `why <thread>` runs THEN it prints the text form and exits 0
 - GIVEN that thread WHEN `why <thread> --json` runs THEN it prints one JSON document whose first key is `schema_version`
@@ -134,17 +134,19 @@ WHEN the stop names a unit THE stop document SHALL give in `attempt` the unit's 
 
 ### STD-B14 The check of that attempt
 
-WHEN the newest attempt has a check record THE stop document SHALL give in `attempt.check` its `result`, its `environmental` mark, the criterion ids it names as failed in `failed` (CHK-B26), its `evidence` clipped as STD-B20 says and, when the check ran a command (LOS-B8), in `output` the command `tempergraph logs <thread> --kind check --session <unit>.<attempt>` that prints the full output (LOS-B14).
+WHEN the newest attempt has a check record THE stop document SHALL give in `attempt.check` its `result`, its `environmental` mark, the criterion ids it names as failed in `failed` (CHK-B26), its `evidence` clipped as STD-B20 says and, when the check ran a command (LOS-B8), in `output` the command `tempergraph logs <thread> --kind check --session <unit>.<attempt>` that prints the full output (LOS-B14); the text form says `none available` when `output` is null.
 
 - GIVEN an attempt whose check FAILed the criteria `c1` and `c2` after running a command WHEN built THEN `attempt.check` holds the result `FAIL`, the ids `c1` and `c2` in `failed`, its evidence clipped to 200 characters and the logs command of that attempt in `output`
 - GIVEN a check that ran no command WHEN built THEN `attempt.check.output` is null
+- GIVEN a pause inside a sub-workflow's child ([SWF-B2](subworkflow-unit.spec.md)), whose check output the run folder keeps beside that of a parent unit of the same name WHEN built THEN `output` is null and no other check's output is named
 
 ### STD-B15 The judgement of that attempt
 
-WHEN the newest attempt has a judgement record THE stop document SHALL give in `attempt.judge` its `met` count of its `total` criteria and, in `unmet`, each criterion that is not met with its id, or its number when it has none, and its status.
+WHEN the newest attempt has a judgement record THE stop document SHALL give in `attempt.judge` its `met` count of its `total` criteria and, in `unmet`, each criterion that is neither met nor marked `N/A` with its id, or its number when it has none, and its status, and in `not_applicable` the count of those marked `N/A`.
 
 - GIVEN a judgement of six criteria in which `c3` is UNVERIFIABLE and `c5` is UNMET WHEN built THEN `attempt.judge` gives 4 met of 6 and lists `c3` UNVERIFIABLE and `c5` UNMET in `unmet`
 - GIVEN a judgement that met every criterion WHEN built THEN it gives 6 met of 6 and `unmet` is empty
+- GIVEN a judgement of three criteria graded MET, `N/A` and UNMET WHEN built THEN `unmet` lists the UNMET one only and `not_applicable` is 1
 
 ### STD-B16 What the attempt lacks is said
 
@@ -185,7 +187,7 @@ WHEN text taken from a run, a payload or an evidence file is put in the document
 
 ### STD-B21 What is left out is counted
 
-WHEN the document does not show every item of a list THE engine SHALL give in `left_out`, under the list's name (`resume`, `failed`, `unmet`, `blockers`, `tool_access` or `questions`), the number of items it does not show, counting among the blockers those the pause itself left out ([HUM-B22](gate-and-human.spec.md)), and end the text form with one line that gives the same counts.
+WHEN the document does not show every item of a list THE engine SHALL give in `left_out`, under the list's name (`resume`, `failed`, `unmet`, `blockers`, `tool_access`, `questions`, `budgets`, `units`, `earlier` or `events`), the number of items it does not show, counting among the blockers those the pause itself left out ([HUM-B22](gate-and-human.spec.md)), and end the text form with one line that gives the same counts.
 
 - GIVEN a pause whose payload lists 20 blockers and left 5 out, and a text form that holds all 20 WHEN built THEN `left_out.blockers` is 5 and the last line of the text says so
 - GIVEN a document that shows every item of every list WHEN built THEN `left_out` is empty and the text has no such line
@@ -200,9 +202,10 @@ WHEN the text form would take more than 4,000 characters THE engine SHALL leave 
 
 ### STD-B23 The check of a gate that has no attempt
 
-WHEN the last visit of the unit the stop names has no attempt and a check record THE stop document SHALL give in `attempt` the newest check record of that visit as STD-B14 gives a check, with `attempt.number`, `attempt.check.output` and `attempt.judge` null.
+WHEN the last visit of the unit the stop names has no attempt and a check record THE stop document SHALL give in `attempt` the newest check record of that visit as STD-B14 gives a check, with `attempt.number` and `attempt.judge` null, and in `attempt.check.output` the command `tempergraph logs <thread> --kind check --session <unit>` when the check ran a command, null otherwise.
 
 - GIVEN a thread paused at a gate that has no step, whose check FAILed the criteria `c1` and `c2` WHEN built THEN `attempt.check` holds the result `FAIL` and the ids `c1` and `c2`, and the text says the attempt's number is not recorded
+- GIVEN such a gate whose check ran a command WHEN built THEN `output` is the logs command of the unit, and running it prints the check's output
 - GIVEN a unit whose last visit has neither an attempt nor a check record WHEN built THEN `attempt` is null
 
 ### STD-B24 A running thread says that it waits for the machine's turn
@@ -223,20 +226,20 @@ WHEN a judgement the engine read for the newest attempt sets the gap flag THE st
 
 ## Acceptance criteria
 
-- STD-AC1 (STD-B1, STD-B2): `why` prints the text form of a fixture paused, stopped, unfinished and finished thread with exit 0 and, with `--json`, one JSON document whose first key is `schema_version`; for a fixture running thread it prints one line that says so and, with `--json`, no key beyond `schema_version`, `thread_id`, `workflow` and `state`
+- STD-AC1 (STD-B1, STD-B2): `why` prints the text form of a fixture paused, stopped, unfinished and finished thread with exit 0 and, with `--json`, one JSON document whose first key is `schema_version`; for a running thread it prints one line and, with `--json`, no key beyond `schema_version`, `thread_id`, `workflow` and `state`
 - STD-AC2 (STD-B3): With the hash and size of every file of a fixture state root and home folder taken before and after, `why` on a fixture running, paused, stopped, finished and lost-runner thread leaves them unchanged, adds no line to any log and starts no process
 - STD-AC3 (STD-B4, STD-B5): A fixture thread killed before its `run_exit` is reported as a lost runner; the document names `tempergraph status <thread>` when its newest record is 6 days old and no verb when it is 8 days old, and a later `status` still hands it over once
 - STD-AC4 (STD-B6, STD-B7): Fixture threads paused at a gate and at one item of a map, stopped by a person, left unfinished by a stop request (RCT-B1), lost after a resume and finished show the state, exit code, exit reason, unit and item that STD-B6 and STD-B7 give, the lost one showing no exit code and no exit reason
 - STD-AC5 (STD-B8, STD-B9): Fixture threads paused at each pause kind, with two gates pending, stopped by a person, left unfinished by a stop request and finished show the `pause` and `resume` that STD-B8 and STD-B9 give, and a fixture thread whose pause was answered and which then stopped has `pause` null
 - STD-AC6 (STD-B10, STD-B11, STD-B12): A fixture pause with two findings gives two numbered lines, one on a refused read gives its name, class and path class, one on a discarded judgement gives its guard, one at an ask gives its unanswered questions only, and one at an approval gives none of them
-- STD-AC7 (STD-B13, STD-B14, STD-B15, STD-B16): A fixture unit whose attempt 1 was judged and whose attempt 2 failed for an infrastructure cause gives attempt 2 with `no check recorded` and `nothing was judged`; an attempt whose check failed two criteria and whose judgement left two unmet gives the result, the two ids, its clipped evidence, the logs command and the two criteria; a spent retry budget after a judged attempt does not say `nothing was judged`
+- STD-AC7 (STD-B13, STD-B14, STD-B15, STD-B16): A fixture unit whose attempt 1 was judged and whose attempt 2 failed for an infrastructure cause gives attempt 2 with `no check recorded` and `nothing was judged`; an attempt whose check failed two criteria and whose judgement left two unmet gives the result, the ids, clipped evidence, logs command and the two criteria; a spent retry budget after a judged attempt does not say `nothing was judged`
 - STD-AC8 (STD-B17, STD-B19): The document of a fixture thread gives the reported and estimated cost of its status row and whether it is incomplete, and shows the exit code of a thread with no `run_exit` and the cost of a thread whose sessions reported none as not recorded, never as 0
 - STD-AC9 (STD-B18): For a fixture pause with blockers and for a fixture ask, every fact of the text form is in the JSON form with the same value, and the JSON form holds no other fact
 - STD-AC10 (STD-B20): A canary token in a blocker, a question and an evidence line is in no output of `why`, a 500-character text is cut to 200 characters ending in `…`, and a 300-character resume command is printed whole
-- STD-AC11 (STD-B22): The text form of a fixture thread paused at an escalation of each reason that HUM-B7, HUM-B14, HUM-B21, HUM-B23, BUD-B11, BUD-B16 and KIL-B4 give, at a budget (HUM-B8), an approval (HUM-B9), an event wait, an ask and a breakpoint (HUM-B10) has at most 4,000 characters, also when its pause holds 20 blockers of 1,000 characters, or 20 questions of 500 characters
-- STD-AC12 (STD-B22): The text form of a fixture thread stopped by a person (HUM-B12), at a spent retry or loop budget or after spent infrastructure tries (BUD-B8), at the attempt cap (CMP-B5) or at the run cost cap (BUD-B9), left unfinished by a stop request (RCT-B1), lost (SIL-B29) or finished has at most 4,000 characters
-- STD-AC13 (STD-B21, STD-B22): For a fixture pause of 25 blockers of 1,000 characters, of which the gate lists 20, and for a fixture ask of 20 questions of 500 characters, `left_out` plus the items shown equals the items the pause holds and the last line of the text form gives the counts, and a fixture document that fits has no `left_out` entry and no such line
+- STD-AC11 (STD-B22): The text form of a fixture thread paused at an escalation of each reason that HUM-B7, HUM-B14, HUM-B21, HUM-B23, BUD-B11, BUD-B16 and KIL-B4 give, at a budget, an approval, an event wait, an ask and a breakpoint has at most 4,000 characters, also with 20 blockers of 1,000 characters or 20 questions of 500 characters
+- STD-AC12 (STD-B22): The text form of a fixture thread stopped by a person, at a spent retry or loop budget or after spent infrastructure tries (BUD-B8), at the attempt cap (CMP-B5) or the run cost cap (BUD-B9), left unfinished by a stop request (RCT-B1), lost (SIL-B29) or finished has at most 4,000 characters
+- STD-AC13 (STD-B21, STD-B22): For a fixture pause of 25 blockers of 1,000 characters, of which the gate lists 20, and for a fixture ask of 20 questions of 500 characters, `left_out` plus the items shown equals the items the pause holds and the last line of the text form gives the counts, a fixture document that fits has no `left_out` entry and no such line
 - STD-AC14 (STD-B13): The attempt of a fixture map paused at its item `i2` after `i1` ran later is the newest of `i2`; that of a fixture contest whose pick kept its second slot is that slot's, and the first slot's when the pick kept none; and that of a fixture pause inside a sub-workflow's child is the newest of the child's unit
 - STD-AC15 (STD-B23): A thread a real run paused at a gate that has no step gives that gate's check result in `attempt.check` with a null `attempt.number`; fixture records of such a gate whose check failed two criteria give the two ids; and a visit with no attempt and no check record gives a null `attempt`
-- STD-AC16 (STD-B24): `why` on a fixture running thread whose long command waits for the machine's turn prints one line that says so with the command's prefix, the instant the wait began, its place and the holder, `--json` adds `turn_wait` with the keys and values of its status row's `turn_wait`, a fixture running thread that waits for no turn gets neither, and the state root keeps its hashes (STD-B3)
-- STD-AC17 (STD-B25): The document of a fixture thread paused at a blocker graded UNVERIFIABLE by a scripted judge that set the gap flag with a statement holding a planted API key pattern gives, in both forms, `attempt.judge.gap_statement` with that statement scrubbed and clipped to 200 characters beside the criterion in `unmet`; a judgement that set the flag with no statement gives `not recorded`; and a judgement that did not set the flag, and an unparsed one, give no `gap_statement`
+- STD-AC16 (STD-B24): `why` on a fixture running thread whose long command waits for the machine's turn prints one line with the command's prefix, the instant the wait began, its place and the holder, `--json` adds `turn_wait` with the keys and values of the row's `turn_wait`, a running thread that waits for no turn gets neither, and the state root keeps its hashes (STD-B3)
+- STD-AC17 (STD-B25): A fixture thread paused at a blocker graded UNVERIFIABLE by a scripted judge that set the gap flag with a statement holding a planted API key pattern gives in both forms `attempt.judge.gap_statement` scrubbed and clipped to 200 characters beside the criterion in `unmet`; a flag set with no statement gives `not recorded`; a judgement without the flag, and an unparsed one, give no `gap_statement`

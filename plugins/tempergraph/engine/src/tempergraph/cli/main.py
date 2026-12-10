@@ -1115,7 +1115,7 @@ def cmd_why(env: Env, a: argparse.Namespace) -> int:
         raise UsageError(_no_thread(env, a.selector))
     text = stop_document.to_json(model) if a.json else stop_document.to_text(model)
     env.out.write(text if text.endswith("\n") else text + "\n")
-    return 0
+    return int(ExitCode.INTERNAL) if model.get("state") == "unreadable" else 0
 
 
 def cmd_graph(env: Env, a: argparse.Namespace) -> int:
