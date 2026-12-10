@@ -18,6 +18,6 @@ The `tempergraph` command drives everything the engine does: it starts and answe
 | 2 | Refused; nothing ran or was spent | Follow the message; `run --check` shows the same refusal |
 | 3 | Paused for a person | Decide, then [resume](resume.md) |
 | 4 | Stopped or drained | Resume with the command the message gives |
-| 5 | Retries spent, timeout, loop budget or infrastructure failure | Not a success. Read the logs, then rerun or fix the workflow |
+| 5 | Retries spent, a run's own timeout, loop budget or infrastructure failure (never a `wait`'s time limit) | Not a success. Read the logs, then rerun or fix the workflow |
 | 124 | A `wait` timed out with a thread still running; no run failed | Wait again, or read the thread with `status` |
 | 127 | Engine not installed | See [Getting started](../getting-started) |
