@@ -118,10 +118,11 @@ WHEN a thread's state or a person's decision is written THE engine SHALL use onl
 
 ### CON-B13 Exit codes
 
-WHEN the engine CLI exits THE engine CLI SHALL exit with `0` finished, `1` internal error, `2` usage or preflight refusal with nothing spent or created, `3` paused for a person, `4` stopped, `5` budget spent or infra failure, `6` an advisory verb found issues (`audit --fail-on`, [AUD](workflow-audit.spec.md)), or `127` engine not installed (the shim).
+WHEN the engine CLI exits THE engine CLI SHALL exit with `0` finished, `1` internal error, `2` usage or preflight refusal with nothing spent or created, `3` paused for a person, `4` stopped, `5` budget spent or infra failure, `6` an advisory verb found issues (`audit --fail-on`, [AUD](workflow-audit.spec.md)), `124` a `wait` whose timeout passed with a thread still running ([DUR-B5, DUR-B16](durability-and-resume.spec.md)), or `127` engine not installed (the shim).
 
 - GIVEN a run that pauses at an approval WHEN the process ends THEN it exits 3
 - GIVEN a run whose infra tries are spent WHEN it ends THEN it exits 5
+- GIVEN a thread that stays running and a thread whose run ended in an infrastructure failure WHEN `wait --timeout 5` names each in turn THEN the first exits 124 after 5 s and the second exits 5 at once
 
 ### CON-B14 Persisted documents are versioned
 
@@ -162,3 +163,4 @@ WHEN a criterion is declared THE engine SHALL read, besides the fields of CON-B7
 - CON-AC7 (CON-B9): A workflow whose input examples do not resolve fails validation, and a `needs` answer carries its questions
 - CON-AC8 (CON-B12): A fresh `run` on a thread not in state `none` exits 2, and every recorded state and decision is one CON-B12 names
 - CON-AC9 (CON-B16): The builders of `tempergraph.api` accept a criterion that declares `consumer`, `check_reads` and `about_package` and the criterion holds the three, a criterion that declares none holds no `consumer`, no `check_reads` and `about_package` false, and a `check_reads` other than `field` or `prose` fails validation
+- CON-AC10 (CON-B13): `wait --timeout 5` over a fixture thread that stays running exits 124 after 5 s, `wait` over a fixture thread whose run ended in an infrastructure failure exits 5, and a fixture run that finishes, one that pauses, one that is stopped, one that spends its budget and one that fails for infrastructure each end with an exit code other than 124
