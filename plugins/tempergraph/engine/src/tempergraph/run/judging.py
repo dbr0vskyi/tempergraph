@@ -116,6 +116,17 @@ def brief_digest(stance: str, brief: str) -> str:
     return hashlib.sha256(json.dumps([stance.strip(), brief.strip()]).encode()).hexdigest()[:16]
 
 
+def text_digest(text: str) -> tuple[str, int]:
+    """JDG-B29: the first 16 hexadecimal digits of the SHA-256 of `text` after the scrubber, each run of blanks one
+    space and the ends trimmed, with the number of characters hashed."""
+    import hashlib
+
+    from tempergraph.security.scrub import scrub
+
+    one = re.sub(r"\s+", " ", scrub(text or "")).strip()
+    return hashlib.sha256(one.encode()).hexdigest()[:16], len(one)
+
+
 def judged(g: Any) -> Any:
     """The gate as its judge sees it (OUT-B10, OUT-B12): without the criteria a person signs or nobody verifies, which
     go to the approval payload or the outcome record. A gate with nothing else keeps its criteria."""

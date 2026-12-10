@@ -76,6 +76,7 @@ from tempergraph.run.judging import (
     reread_needed,
     reread_prompt,
     reread_trigger,
+    text_digest,
 )
 from tempergraph.run.log import CostTotals, RunLog, cost_so_far, estimate, session_sink
 from tempergraph.run.session_record import read_session
@@ -98,6 +99,22 @@ def check_evidence(evidence: str | None) -> str:
         return ""
     first = next((ln for ln in (evidence or "").splitlines() if ln.strip()), "")
     return f"{clip(first, 1000)}\n{whole}"
+
+
+def _blocker_digests(blockers: Sequence[Mapping[str, Any]], workdir: Path) -> dict[str, Any]:
+    """JDG-B29, JBP-B6: `digests` (the finding text of each blocker) and `places` (each blocker whose place is a tracked
+    file with a line), as digests and counts only; no text of the run is in the result."""
+    digests: dict[str, Any] = {}
+    places: dict[str, Any] = {}
+    for b in blockers:
+        cid = str(b["criterion"])
+        digest, chars = text_digest(str(b.get("evidence") or b.get("problem") or ""))
+        digests[cid] = {"digest": digest, "chars": chars}
+        found = gitmod.tracked_place(workdir, str(b.get("place") or ""))
+        if found is not None:
+            pdigest, pchars = text_digest(found[0])
+            places[cid] = {"path": found[0], "line": found[1], "digest": pdigest, "chars": pchars}
+    return {"digests": digests, "places": places}
 
 
 def _output_blocker(issue: str) -> dict[str, Any]:
@@ -2356,7 +2373,7 @@ class EngineNodes:
                     **({"no_change": True} if b.get("no_change") else {}),
                     **({"unread": True} if b.get("unread") else {}),
                     **({"owner_unknown": True} if b.get("owner_unknown") else {})}) for b in outcome.blockers) if m},
-            confidence=outcome.confidence,
+            confidence=outcome.confidence, **_blocker_digests(outcome.blockers, workdir),
             confidence_source=outcome.confidence_source, gap=outcome.gap, guard=gr.status, views=list(views.tools),
             judge_executor=judge_name, brief_digest=brief_digest(stance, brief),
             criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
