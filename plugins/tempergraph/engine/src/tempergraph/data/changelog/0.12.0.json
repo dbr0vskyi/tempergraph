@@ -415,6 +415,22 @@
       "line": "A judge that read none of the files it cites is asked again once; a block still resting on unread files pauses, no retry spent.",
       "group": "Checks",
       "note": "The engine counts, from a judge session's recorded calls, the files its grades cite that the session opened. A blocking grade that cites files, from a session that opened none of them nor any changed path, starts the judge's one re-read whether or not the judge set `unread`. A session with no recorded calls is not counted and starts none. When every failing blocker of the judgement the verdict comes from rests on an unopened place, by the judge's mark or the count, the run pauses as an escalation with reason `unread_place`, naming each blocker and the files not opened, and spends no retry; a failing blocker that rests on an opened place keeps the retry. The `judgement` record gains `cited` and `reread_trigger` (`mark`, `count` or `both`). Proof: JUO-AC1 to JUO-AC11."
+    },
+    {
+      "id": "E0.12.0-21",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A command call may name workspace paths left out of the stored-result key, a base-commit result is shared by the units of a thread, and each check record lists per command whether it ran, was reused, was killed or did not start.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a call without `leave_out` has the key it had; the `check` record and the detail and stop documents gain keys and no setting, record or workflow changes"
+      },
+      "line": "A command may leave named paths out of its stored-result key, and the stop document and `status --detail` show a reused command as reused.",
+      "group": "Checks",
+      "note": "A call of `run` with `reuse=True` may name `leave_out`, workspace paths (a folder stands for every file under it); a stored run is returned when every file outside them is as it was, and the paths are part of the key and of the row's `left_out`. The key of a run at the base holds argv, program, Python path and the base commit, with no unit and no visit, so another unit's check of the same thread is answered from it without a checkout. The `check` record gains `commands` (state, prefix, folder, `at_base` and `left_out` where named, no argument text), `command_count` and `command_digest`, written only when the check asked for a command; the stop document counts the commands by state in `attempt.check.commands` and one text line, and `status --detail` gives the attempt's `check` the three keys. Proof: CRR-AC1 to CRR-AC4, STD-AC20, RDD-AC15, CHK-AC9."
     }
   ],
   "release": {

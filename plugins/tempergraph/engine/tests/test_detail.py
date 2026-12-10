@@ -510,6 +510,28 @@ def test_stale_plan(repo: Path) -> None:
     assert doc is not None and doc["plan_stale"] is True
 
 
+def test_an_attempts_check_lists_its_commands_and_shows_a_reused_one_RDD_AC15(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # RDD-AC15, AC 5
+    from .test_check_record_commands import LOG, call, checks_of, flow
+
+    spec = flow()
+    rec = checks_of(repo, [call(LOG, reuse=True), call(LOG, reuse=True)], "S-1", monkeypatch, spec)
+    doc = detail(state_root_path(repo), spec, "demo/S-1")
+    assert doc is not None
+    (unit,) = [u for u in doc["units"] if u["name"] == "build"]
+    check = [a for v in unit["visits"] for a in v["attempts"]][-1]["check"]
+    assert [c["state"] for c in check["commands"]] == ["run", "reused"]
+    assert check["command_count"] == 2 and check["command_digest"] == rec["command_digest"]
+    # a record that lists no commands gives none of the three keys
+    none = checks_of(repo, [], "S-2", monkeypatch, spec)
+    assert "commands" not in none
+    doc = detail(state_root_path(repo), spec, "demo/S-2")
+    assert doc is not None
+    (unit,) = [u for u in doc["units"] if u["name"] == "build"]
+    check = [a for v in unit["visits"] for a in v["attempts"]][-1]["check"]
+    assert not any(k in check for k in ("commands", "command_count", "command_digest"))
+
+
 def test_status_detail_verb(repo: Path) -> None:
     fixture_run(repo)
     root = state_root_path(repo)

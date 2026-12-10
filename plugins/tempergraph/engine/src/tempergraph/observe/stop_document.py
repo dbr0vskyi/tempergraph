@@ -194,6 +194,17 @@ def _check_output(root: Path, tid: str, recs: list[dict[str, Any]], unit: str, n
     return f"tempergraph logs {tid} --kind check --session {unit}.{number}"
 
 
+COMMAND_STATES = ("run", "reused", "killed", "not_started")
+
+
+def _command_counts(commands: Any) -> dict[str, int] | None:
+    """STD-B28: a check's commands as counts by state; None when the record lists none."""
+    if not isinstance(commands, list) or not commands:
+        return None
+    states = [c.get("state") for c in commands if isinstance(c, dict)]
+    return {"count": len(commands), **{s: states.count(s) for s in COMMAND_STATES}}
+
+
 def _gate_check(root: Path, tid: str, recs: list[dict[str, Any]], scoped: list[dict[str, Any]], unit: str,
                 item: str | None, child: str | None) -> dict[str, Any] | None:
     """STD-B23: the check of the unit's last visit when that visit has no attempt (a gate with no step, whose check
@@ -203,11 +214,14 @@ def _gate_check(root: Path, tid: str, recs: list[dict[str, Any]], scoped: list[d
                   default=0)
     for r in reversed(scoped[entered:]):
         if r.get("kind") == "check" and r.get("unit") == unit and (item is None or r.get("item") == item):
-            return {"number": None, "judge": None, "gate": None, "repeat_cause": None, "earlier": [],
-                    "check": {"result": r.get("result"), "environmental": r.get("environmental"),
-                              "failed": [str(i) for i in r.get("failed") or []],
-                              "evidence": _text(r.get("evidence")),
-                              "output": _check_output(root, tid, recs, unit, 1, child)}}
+            check = {"result": r.get("result"), "environmental": r.get("environmental"),
+                     "failed": [str(i) for i in r.get("failed") or []],
+                     "evidence": _text(r.get("evidence")),
+                     "output": _check_output(root, tid, recs, unit, 1, child)}
+            counts = _command_counts(r.get("commands"))
+            if counts:
+                check["commands"] = counts
+            return {"number": None, "judge": None, "gate": None, "repeat_cause": None, "earlier": [], "check": check}
     return None
 
 
@@ -263,6 +277,9 @@ def _attempt(root: Path, tid: str, recs: list[dict[str, Any]], spec: WorkflowSpe
                         "failed": _failed_ids(recs, unit, att.get("item"), number, child),
                         "evidence": _text(chk.get("evidence")),
                         "output": _check_output(root, tid, recs, unit, number, child)}
+        counts = _command_counts(chk.get("commands"))
+        if counts:
+            out["check"]["commands"] = counts
     jdg = att.get("judge")
     if jdg and "met" in jdg:
         graded = jdg.get("criteria") or []
@@ -565,6 +582,10 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
                 out.append("no check recorded")
             else:
                 out.append(f"check: {_shown(check.get('result'))}, environmental {_shown(check.get('environmental'))}")
+                if check.get("commands"):
+                    counts = check["commands"]
+                    shown = ", ".join(f"{counts[s]} {s.replace('_', ' ')}" for s in COMMAND_STATES if counts.get(s))
+                    out.append(f"commands: {counts['count']} ({shown})")
                 out += listed("failed criteria:", "failed")
                 if check.get("evidence"):
                     out.append(f"evidence: {check['evidence']}")

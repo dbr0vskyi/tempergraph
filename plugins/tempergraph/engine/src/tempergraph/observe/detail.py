@@ -308,6 +308,9 @@ class _Fold:
             att["check"] = {"result": r.get("result"), "environmental": r.get("environmental"),
                             "duration_s": r.get("duration_s"), "output_path": r.get("output_path"),
                             "evidence": _text(r.get("evidence"), EVIDENCE_CLIP)}
+            for key in ("commands", "command_count", "command_digest"):
+                if key in r:
+                    att["check"][key] = r[key]
 
     def _on_judgement(self, r: Mapping[str, Any], unit: str | None) -> None:
         att = self._open(unit, r.get("item"), r.get("attempt")) if unit else None

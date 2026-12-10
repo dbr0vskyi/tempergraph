@@ -420,6 +420,40 @@ def test_std_ac15_a_failed_check_of_a_gate_with_no_attempt_gives_its_ids_and_no_
     assert made(status_row(gate()), recs=bare)["attempt"] is None
 
 
+def commands_of(*states: str) -> dict[str, Any]:
+    return {"commands": [{"state": s, "prefix": "git log", "cwd": ".", "at_base": False} for s in states],
+            "command_count": len(states), "command_digest": "d" * 64}
+
+
+def test_std_ac20_a_real_pause_after_a_check_with_a_run_and_a_reused_command_counts_them(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # STD-AC20, AC 5
+    from .test_check_record_commands import LOG, PLAN_ENV, call, flow
+
+    monkeypatch.setenv(PLAN_ENV, json.dumps([call(LOG, reuse=True), call(LOG, reuse=True)]))
+    spec = flow()
+    ex = standin("claude", steps=[DRAFT] * 3, judges=[judge(verdict_block("UNVERIFIABLE"))] * 3)
+    assert go(repo, ex, spec, task="C-1").exit_code is ExitCode.PAUSED
+    doc = stop_document.fit(build(state_root_path(repo), spec, "demo/C-1", now=NOW))
+    assert doc["attempt"]["check"]["commands"] == {"count": 2, "run": 1, "reused": 1, "killed": 0, "not_started": 0}
+    assert "commands: 2 (1 run, 1 reused)" in stop_document.to_text(doc)
+
+
+def test_std_ac20_a_check_record_with_no_commands_gives_no_commands_key_and_no_line() -> None:  # STD-AC20, AC 5
+    recs = [started(), *attempt_records(failed=["c1"]), exited(5, "x")]
+    doc = made(status_row(state="stopped"), stopped_snap(), recs)
+    assert "commands" not in doc["attempt"]["check"]
+    assert "commands:" not in stop_document.to_text(doc)
+
+
+def test_std_ac20_a_gate_with_no_attempt_counts_the_reused_command_of_its_check_record() -> None:  # STD-AC20, AC 5
+    recs = [started(), rec("unit_entered", 2, unit="review", visit=1),
+            rec("check", 3, unit="review", result="PASS", failed=[], **commands_of("run", "reused", "killed")),
+            rec("pause", 4, unit="review", pause_kind="escalation", reason="x"), exited(3, "escalation")]
+    doc = made(status_row(gate()), recs=recs)
+    assert doc["attempt"]["check"]["commands"] == {"count": 3, "run": 1, "reused": 1, "killed": 1, "not_started": 0}
+    assert "commands: 3 (1 run, 1 reused, 1 killed)" in stop_document.to_text(doc)
+
+
 # -- STD-AC8: cost and what is not recorded -------------------------------------------------------------------------
 
 
