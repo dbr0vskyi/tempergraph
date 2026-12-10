@@ -43,6 +43,20 @@ def test_juo_ac6_the_pause_holds_the_question_and_the_files_not_opened(repo: Pat
     assert entries == {"c-file": [CANARY], "c-two": []}  # notes.md was opened and is left out; no file, no files
 
 
+def test_juo_ac6_a_mark_alone_from_sessions_with_no_count_still_lists_each_blocker_and_its_cited_files(
+        repo: Path) -> None:
+    # JUO-AC6 (JUO-B7); task AC 3: no recorded call, so no count and no `cited`; the cited files were not counted opened
+    text = block([row(1, "PARTIAL", place="notes.md", fix=f"see {CANARY}", unread=True),
+                  row(2, "PARTIAL", place="the design", unread=True)], confidence=0.8)
+    ex = standin("claude", steps=[writes("notes.md", CANARY)] * 2 + [REVIEW] * 2,
+                 judges=[judge(text), judge(text), *[judge(CLEAN)] * 4])
+    payload = go(repo, ex, two_blockers()).payload
+    assert payload["reason"] == "unread_place" and payload["question"] == QUESTION
+    entries = {e["criterion"]: e["files"] for e in payload["not_opened"]}
+    assert entries == {"c-file": ["notes.md", CANARY], "c-two": []}
+    assert all("cited" not in r for r in records(repo) if r["kind"] == "judgement")
+
+
 def test_juo_ac6_at_most_twenty_files_each_cut_to_two_hundred_characters(repo: Path) -> None:
     # JUO-AC6; task AC 3
     names = tuple(f"f{i:02d}.md" for i in range(25))

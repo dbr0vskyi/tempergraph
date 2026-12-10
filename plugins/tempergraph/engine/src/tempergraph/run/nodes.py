@@ -2323,23 +2323,25 @@ class EngineNodes:
                          workspace=workdir)
         cited: dict[str, dict[str, int]] = {}
         not_opened: list[dict[str, Any]] = []
+        ids = {str(b["criterion"]) for b in outcome.blockers}
         if judgement is not None and opened is not None:  # JUO-B8: the counts of the session that gave the judgement
             m = marked_reading(judgement, g, cres, opened=opened, changed=changed, workspace=workdir)
-            ids = {str(b["criterion"]) for b in outcome.blockers}
             for i, c in enumerate(g.criteria, 1):
                 cid = c.id or str(i)
                 if cid in ids:
                     files, hit = m.counted.get(i, (0, 0))
                     cited[cid] = {"files": files, "opened": hit}
-            if outcome.reason == "unread_place":  # JUO-B6, JUO-B7: for the gate's payload only
-                skip = tuple(getattr(g, "judge_may_skip", ()) or ())
-                by_n = {f.n: f for f in judgement.criteria}
-                for i, c in enumerate(g.criteria, 1):
-                    cid = c.id or str(i)
-                    if cid in ids:
-                        f = by_n.get(i)
-                        named = unopened.cited_files(f.place, f.fix, workdir, skip) if f is not None else []
-                        not_opened.append({"criterion": cid, "files": [x for x in named if x not in opened]})
+        if judgement is not None and outcome.reason == "unread_place":  # JUO-B6, JUO-B7: for the gate's payload only
+            # a session with no count (JUO-B3) opened no file that was counted, so every cited file was not opened
+            seen = opened if opened is not None else frozenset()
+            skip = tuple(getattr(g, "judge_may_skip", ()) or ())
+            by_n = {f.n: f for f in judgement.criteria}
+            for i, c in enumerate(g.criteria, 1):
+                cid = c.id or str(i)
+                if cid in ids:
+                    f = by_n.get(i)
+                    named = unopened.cited_files(f.place, f.fix, workdir, skip) if f is not None else []
+                    not_opened.append({"criterion": cid, "files": [x for x in named if x not in seen]})
         guard_facts: dict[str, Any] | None = None
         if judgement is None and gr.status == "discarded":
             outcome.reason = f"guard:{gr.reason}"
