@@ -1,7 +1,7 @@
 ---
 task: q6b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/temperspec-tgraph/docs/specs/traceability-matrix.spec.md, plugins/temperspec-tgraph/docs/specs/repository-commands.spec.md, plugins/temperspec-tgraph/docs/specs/criterion-tests.spec.md, plugins/temperspec-tgraph/docs/specs/side-by-side-runs.spec.md, plugins/temperspec-tgraph/docs/specs/code.spec.md, plugins/temperspec-tgraph/docs/specs/phase.spec.md, plugins/temperspec-tgraph/docs/specs/overview.spec.md]
 ---
 
