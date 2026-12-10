@@ -33,7 +33,7 @@ def _spec_text(spec: str, criterion: str) -> str:
     return match.group(1).strip()
 
 
-def test_crt_ac17_brief_asks_the_judge_to_answer_each_lead():
+def test_crt_ac17_brief_asks_the_judge_to_answer_each_lead():  # CRT-AC17
     brief = (ROOT / "judges" / "code.md").read_text(encoding="utf-8")
     leads = next(line for line in brief.splitlines() if line.startswith("- Leads and named tests"))
     assert "around the entry" in leads
@@ -42,7 +42,7 @@ def test_crt_ac17_brief_asks_the_judge_to_answer_each_lead():
     assert "asked nothing" in leads
 
 
-def test_trm_ac6_declared_texts_equal_the_specs():
+def test_trm_ac6_declared_texts_equal_the_specs():  # TRM-AC6
     declared = _declared_texts()
     for criterion, spec in (
         ("ts-phs-proof", "phase.spec.md"),
