@@ -314,7 +314,7 @@ class CheckContext:
             return self._added(self._left(cmd, timeout_s, left, pp, True))
         if left < min_start_s or left <= 0 or not gitmod.is_commit_id(base):
             return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
-        key = base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp) \
+        key = base_reuse_key(cmd, self.workdir, base, pp) \
             if reuse and self.reuse_store is not None else None
         if key is not None:
             hit = _stored(self.reuse_store, key, at_base=True)
@@ -356,7 +356,7 @@ class CheckContext:
         if r.timed_out:  # KIL-B1: a kill leaves its row whether or not reuse was asked
             if self.reuse_store is not None:
                 store_killed(self.reuse_store,
-                             key or base_reuse_key(cmd, self.workdir, base, self.unit, self.visit, pp), r, at_base=True,
+                             key or base_reuse_key(cmd, self.workdir, base, pp), r, at_base=True,
                              meta=self._preview_meta(), unit=self._unit())
         elif r.finished:  # KIL-B22
             self._row(key, cmd, r, True)
@@ -519,12 +519,11 @@ class CheckContext:
         self.base_checkout = self._base_workdir = self._own_dir = None
 
 
-def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, unit: str, visit: int,
-                   python_path: Sequence[str] = ()) -> str:
-    """CHK-B20: argv, resolved program, the command's folder, the base commit, the unit, the visit and the python
-    path (CRE-B6); never the workspace's head, status or files."""
+def base_reuse_key(cmd: ResolvedCommand, workdir: Path, base: str, python_path: Sequence[str] = ()) -> str:
+    """CHK-B20: argv, resolved program, the command's folder, the base commit and the python path (CRE-B6); no unit
+    and no visit, so the units of a thread share a result; never the workspace's head, status or files."""
     prog = shutil.which(cmd.argv[0]) if cmd.argv else None
-    parts: list[Any] = ["at_base", list(cmd.argv), cmd.cwd, prog, base, unit, visit]
+    parts: list[Any] = ["at_base", list(cmd.argv), cmd.cwd, prog, base]
     if python_path:
         parts.append(list(python_path))
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
@@ -795,7 +794,7 @@ def run_alone(ctx: CheckContext, killed: Mapping[str, Any], out_path: Path, time
     if at_base:
         for path in {str(ctx.workdir), str(ctx.workdir.resolve())}:
             r.tail, r.program_path = r.tail.replace(path, "<workdir>"), r.program_path.replace(path, "<workdir>")
-    key = base_reuse_key(cmd, ctx.workdir, base, ctx.unit, ctx.visit, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
+    key = base_reuse_key(cmd, ctx.workdir, base, pp) if at_base else reuse_key(cmd, ctx.workdir, pp)
     _store(ctx.reuse_store, key, r, at_base=at_base, unit=ctx._unit(),
            no_reuse=bool(r.finished and r.exit_code in ctx.no_reuse_exit_codes.get(cmd.prefix, ())))
     return r
