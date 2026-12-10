@@ -15,15 +15,8 @@
 ## Intent
 
 - Goal: a judge grade that was not shown to rest on a place the judge read stops costing a paid step retry and stops reaching an operator without the facts to answer. The engine's own record of the judge's reads, and not only the judge's mark, decides that a grade rests on an unread place.
-- In scope:
-  - the engine's count of opened cited files as a second trigger of the one re-read;
-  - the record of what started the re-read and of the per-blocker opened counts;
-  - a verdict with no step retry for a blocker that still rests on an unopened place after the re-read;
-  - the pause, the stop document and `status --detail` showing why and which files;
-  - the loop's report fields and closed sets;
-  - specs, the five named tests and any further test the change makes false, the pause references and guide, one change note in `0.12.0.json`;
-  - verifying phase 1 and keeping what holds.
-- Out of scope: "the criterion itself" as a third owner (#402); the "not decided" check result and its routes (#416, #416's follow-ups); changing what a judge is told to read or any workflow judge brief; the recurrence count of #393 (read from the loop's records after landing); a second re-read; any way for a judge to choose a route; any workflow-named code or test; editing `session-review.spec.md` (at 30,711 of 30,720 bytes) without a split first.
+- In scope: the engine's count of opened cited files as a second trigger of the one re-read; the record of what started the re-read and of the per-blocker opened counts; a verdict with no step retry for a blocker that still rests on an unopened place after the re-read; the pause, the stop document and `status --detail` showing why and which files; the loop's report fields and closed sets; the specs, the five named tests and any further test the change makes false, the pause references and guide, and one change note in `0.12.0.json`; verifying phase 1 and keeping what holds.
+- Out of scope: "the criterion itself" as a third owner (#402); the "not decided" check result and its routes (#416 and its follow-ups); changing what a judge is told to read or any workflow judge brief; the recurrence count of #393 (read from the loop's records after landing); a second re-read; any way for a judge to choose a route; any workflow-named code or test; editing `session-review.spec.md` (at 30,711 of 30,720 bytes) without a split first.
 - Assumptions:
   - A1: phase 1's specs (JUO-B1 to JUO-B11, JUO-AC1 to JUO-AC11 and the edits to JDG-B13, B17, B18, B20, JBP-B4, B5, HUM-B7) state criteria 1 to 4. If wrong: a spec is reworded in this run, which changes the route of that gap to a full discovery.
   - A2: the first run's owner answers stand: the reason is `unread_place`, and one escalation pause for each such attempt with no retry budget used. If wrong: JUO-B5, JUO-B6, HUM-B7 and the pause table are rewritten.
