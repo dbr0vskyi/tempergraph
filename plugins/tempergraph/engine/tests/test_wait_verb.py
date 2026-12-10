@@ -273,6 +273,58 @@ def test_wait_that_times_out_writes_nothing_wtv_ac1(
     kept[0]()
 
 
+def test_wait_any_skip_stopped_wtv_ac9(
+        repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
+    # WTV-AC9 (WTV-B13), DUR-AC3: --skip-stopped leaves out threads not running at the first poll
+    def start(run_id: str, executor: Callable[[], Any]) -> None:
+        assert cli(repo, executor(), "run", "demo", "notes", "--task-id", run_id)[0] in (0, ExitCode.PAUSED)
+
+    start("S-1", happy)
+    start("S-2", pausing)
+    start("S-3", happy)
+    start("S-4", pausing)
+    start("S-5", happy)
+    start("S-6", happy)
+    for i in (0, 2, 4, 5):  # free the finished threads' locks; S-2 (1) and S-4 (3) stay running
+        kept[i]()
+    for t in range(1, 7):  # as WTV-AC1: the first read of each thread is done before the hashes
+        cli(repo, None, "why", f"demo/S-{t}", "--json")
+    root, home = state_root_path(repo), Path.home()
+    before = (hash_tree(root), hash_tree(home))
+    # without the option the finished first thread ends the wait at once
+    polls = Polls()
+    clocked(monkeypatch, polls)
+    code, doc, err = cli(repo, None, "wait", "--any", "demo/S-1", "demo/S-2", "--timeout", "5")
+    assert code == 0 and doc["thread_id"] == "demo/S-1" and polls.n == 0, err
+    # the running thread pauses: the wait ends on it, both stops are listed
+    def pause_s2() -> None:  # the runner frees its lock (that is the runner's write, not the wait's)
+        kept[1]()
+        nonlocal before
+        before = (hash_tree(root), hash_tree(home))
+
+    polls = Polls(pause_s2)
+    clocked(monkeypatch, polls)
+    code, doc, err = cli(repo, None, "wait", "--any", "--skip-stopped", "demo/S-1", "demo/S-2", "--timeout", "5")
+    assert code == ExitCode.PAUSED and doc["thread_id"] == "demo/S-2" and doc["reason"] == "state", err
+    assert (hash_tree(root), hash_tree(home)) == before
+    assert len(doc["stops"]) == 2
+    assert doc["threads"][0] == {"thread_id": "demo/S-1", "state": "finished", "stopped_before_wait": True}
+    assert doc["threads"][1]["thread_id"] == "demo/S-2" and doc["threads"][1]["state"] == "paused"
+    # the other stays running: the timeout ends the wait
+    clocked(monkeypatch, Polls())
+    code, doc, err = cli(repo, None, "wait", "--any", "--skip-stopped", "demo/S-3", "demo/S-4", "--timeout", "5")
+    assert code == ExitCode.WAIT_TIMEOUT and doc["reason"] == "timeout" and doc["state"] == "running", err
+    # none was running: every named thread counts, the first poll ends the wait with the first thread's code
+    polls = Polls()
+    clocked(monkeypatch, polls)
+    code, doc, err = cli(repo, None, "wait", "--any", "--skip-stopped", "demo/S-5", "demo/S-6", "--timeout", "5")
+    assert code == 0 and doc["thread_id"] == "demo/S-5" and polls.n == 0, err
+    assert [t.get("stopped_before_wait") for t in doc["threads"]] == [True, True]
+    after = (hash_tree(root), hash_tree(home))
+    assert after == before
+    kept[3]()
+
+
 def test_wait_refuses_names_that_select_no_thread_wtv_ac7(
         repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
     # WTV-AC7 (WTV-B11, WTV-B4)

@@ -93,6 +93,17 @@ def test_wait_help_shows_the_default_timeout_and_the_exit_codes(capsys: pytest.C
     assert not SPEC_REF.search(printed)
 
 
+def test_wait_help_says_what_timeout_zero_and_skip_stopped_do(capsys: pytest.CaptureFixture[str]) -> None:
+    # CLI-AC25 (CLI-B34), AC 2: --timeout 0, a negative value and --skip-stopped in `wait --help`
+    assert main(["wait", "--help"]) == 0
+    printed = capsys.readouterr().out
+    flat = " ".join(printed.split())
+    assert "--timeout" in flat and "0 waits with no time limit" in flat
+    assert "negative" in flat and "refused" in flat
+    assert "--skip-stopped" in flat and "not running when the wait began" in flat
+    assert not SPEC_REF.search(printed)
+
+
 def _tree_names(doc: dict) -> set[tuple[str, ...]]:
     out = set()
 

@@ -389,7 +389,7 @@ class WaitAnyOutcome:
 
 def wait_any(state_root: Path, threads: list[tuple[WorkflowSpec, str]], timeout_s: float, *, poll_s: float = 0.5,
              clock: Callable[[], float] = time.monotonic,
-             sleep: Callable[[float], None] = time.sleep) -> WaitAnyOutcome:
+             sleep: Callable[[float], None] = time.sleep, skip_stopped: bool = False) -> WaitAnyOutcome:
     """DUR-B16: block until the first of several threads is not running (a pause or any end), or the timeout passes.
 
     A new gate verdict on a running thread does not end the wait. Each thread's row is rebuilt only when one of its
@@ -426,7 +426,11 @@ def wait_any(state_root: Path, threads: list[tuple[WorkflowSpec, str]], timeout_
             r = rows[tid] = row(state_root, spec, tid)
             states[tid] = r["state"]
             first_states.setdefault(tid, r["state"])
+        # WTV-B13: with skip_stopped only threads running at the first poll can end the wait (all, when none ran)
+        watch_all = not skip_stopped or not any(s == "running" for s in first_states.values())
         for _, tid in threads:
+            if not watch_all and first_states.get(tid) != "running":
+                continue
             if tid in states and states[tid] != "running":
                 r = rows[tid]
                 exit_code = _recorded_or_state(r)
