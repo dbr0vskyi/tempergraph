@@ -114,6 +114,10 @@ def _pause(first: Mapping[str, Any], snap: Snapshot, rec: Mapping[str, Any] | No
     blockers = [b for b in p.get("blockers") or [] if isinstance(b, Mapping)]
     if blockers:
         out["blockers"] = [_finding_line(n, b) for n, b in enumerate(blockers, 1)]
+    if reason == "unread_place":  # JUO-B10: the question and, for each blocker, the files the judge did not open
+        out["question"] = _text(p.get("question"))
+        out["not_opened"] = [{"criterion": _text(e.get("criterion")), "files": [_text(f) for f in e.get("files") or []]}
+                             for e in p.get("not_opened") or [] if isinstance(e, Mapping)]
     access = []
     for t in p.get("tool_access") or []:
         if isinstance(t, Mapping):
@@ -540,7 +544,12 @@ def _lines(model: Mapping[str, Any]) -> list[str]:
     if pause:
         out.append(f"pause: {_shown(pause.get('kind'))}, reason {_shown(pause.get('reason'))}")
         out.append(f"decisions: {', '.join(pause.get('decisions') or [])}")
-        out += listed("blockers:", "blockers") + listed("tool access:", "tool_access")
+        if pause.get("question"):
+            out.append(f"question: {pause['question']}")
+        out += listed("blockers:", "blockers")
+        for e in pause.get("not_opened") or []:
+            out.append(f"not opened, {e['criterion']}: {', '.join(e['files']) or 'no file cited'}")
+        out += listed("tool access:", "tool_access")
         if pause.get("guard"):
             out.append("guard: " + " ".join(f"{k}={v}" for k, v in pause["guard"].items() if not isinstance(v, bool))
                        + (f" subagent={str(pause['guard']['subagent']).lower()}" if "subagent" in pause["guard"] else ""))

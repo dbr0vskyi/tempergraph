@@ -102,9 +102,11 @@ def test_jbp_ac4_an_owner_unknown_blocker_names_no_place_whatever_its_place_says
     assert o.verdict is Verdict.ESCALATE and o.reason == "no_place"
 
 
-def test_jbp_ac4_an_unread_blocker_keeps_its_verdict_of_jdg_b13() -> None:
+def test_jbp_ac4_an_unread_blocker_keeps_its_verdict_of_jdg_b13() -> None:  # JUO-AC5: JUO-B5 replaces the retry
     o = outcome([row(1, "PARTIAL", place="notes.md", unread=True), row(2, "MET")])
-    assert o.verdict is Verdict.RETRY
+    assert o.verdict is Verdict.ESCALATE and o.reason == "unread_place"
+    beside = outcome([row(1, "PARTIAL", place="notes.md", unread=True), row(2, "UNMET")])
+    assert beside.verdict is Verdict.RETRY
 
 
 def drive(repo: Path, judges: list[str], steps: int = 2) -> tuple[Any, ScriptedExecutor]:
@@ -127,11 +129,13 @@ def test_jbp_ac5_an_owner_unknown_blocker_pauses_with_no_place(repo: Path) -> No
     assert "judge_reread" not in request_kinds(ex)
 
 
-def test_jbp_ac5_an_unread_blocker_alone_is_reread_once_and_retried(repo: Path) -> None:  # AC 5
+def test_jbp_ac5_an_unread_blocker_alone_is_reread_once_and_pauses_with_unread_place(repo: Path) -> None:  # JUO-AC5
     first = block([row(1, "PARTIAL", unread=True, fix="open notes.md"), row(2, "MET")], confidence=0.8)
-    _, ex = drive(repo, [first, first])
-    assert request_kinds(ex)[:4] == ["step", "judge", "judge_reread", "retry"]
-    assert request_kinds(ex).count("judge_reread") == 1
+    out, ex = drive(repo, [first, first])
+    assert request_kinds(ex)[:3] == ["step", "judge", "judge_reread"]
+    assert request_kinds(ex).count("judge_reread") == 1 and "retry" not in request_kinds(ex)
+    assert out.exit_code is ExitCode.PAUSED and out.payload["reason"] == "unread_place"
+    assert out.payload["reason"] != "no_place"
 
 
 def test_jbp_ac5_an_unmarked_blocker_beside_an_owner_unknown_one_is_retried(repo: Path) -> None:

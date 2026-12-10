@@ -678,6 +678,12 @@ def _pause(spec: WorkflowSpec, row: Mapping[str, Any], snap: Snapshot, rec: Mapp
                 "overlapped" if c.get("overlapped") else "",
                 "reported a failure" if c.get("reported_failure") else "",
                 f"output {c['output_path']}" if c.get("output_path") else "") if x))
+    if p.get("reason") == "unread_place":  # JUO-B11: each blocker's criterion and the files the judge did not open
+        block["not_opened"] = [
+            {"criterion": scrub(str(e.get("criterion"))), "files": [scrub(str(f)) for f in e.get("files") or []]}
+            for e in p.get("not_opened") or [] if isinstance(e, Mapping)]
+        lines += [f"not opened, {e['criterion']}: {', '.join(e['files']) or 'no file cited'}"
+                  for e in block["not_opened"]]
     block["lines"] = lines
     return block
 

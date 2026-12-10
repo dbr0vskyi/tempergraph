@@ -25,6 +25,9 @@ ESCALATE_CAUSES = frozenset({"auth", "refused", "tool_access", "environmental", 
 HUMAN_CAP = 100
 BLOCKERS_SHOWN = 20
 BLOCKER_CHARS = 1000
+UNOPENED_FILES = 20  # JUO-B6: files shown for each blocker of an `unread_place` pause
+UNOPENED_CHARS = 200
+UNREAD_PLACE_QUESTION = "no retry was started: the judge did not open the places its grades rest on"
 BLOCKER_TEXT = ("criterion", "place", "problem", "fix")
 REASON_OPTION = "--reason <engine_defect|judge_error|environment|plan|request|other>"  # CLI-B24, CLI-B30, HUM-B20
 
@@ -308,6 +311,13 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
         facts = ((state.get("judgements") or {}).get(unit) or {}).get("guard_facts")
         if facts:
             out["guard"] = dict(facts)
+    if reason == "unread_place":  # JUO-B6, JUO-B7: why no retry started and, for each listed blocker, the files not opened
+        held = ((state.get("judgements") or {}).get(unit) or {}).get("not_opened") or []
+        shown_ids = {str(b.get("criterion")) for b in shown}
+        out["question"] = UNREAD_PLACE_QUESTION
+        out["not_opened"] = [
+            {"criterion": str(e.get("criterion")), "files": [_file_name(str(f)) for f in list(e.get("files") or [])[:UNOPENED_FILES]]}
+            for e in held if not shown_ids or str(e.get("criterion")) in shown_ids]
     if reason == "tool_access":  # each refused or missing name and what fixes it (RST-B28, RST-B29, RST-B30)
         out["tool_access"] = list((((state.get("attempts") or {}).get(unit) or {}).get("tool_access")) or [])
     if reason == "check_repeat":  # BUD-B16: the failing findings the check returned twice in a row
@@ -332,6 +342,12 @@ def _bounded(text: str) -> str:
     """HUM-B22: scrubbed and cut to BLOCKER_CHARS with a final `…`; the lines of a fix or a problem are kept."""
     one = scrub(text)
     return one if len(one) <= BLOCKER_CHARS else one[:BLOCKER_CHARS - 1] + "…"
+
+
+def _file_name(text: str) -> str:
+    """JUO-B6: a file name scrubbed and cut to UNOPENED_CHARS with a final `…`."""
+    one = scrub(text)
+    return one if len(one) <= UNOPENED_CHARS else one[:UNOPENED_CHARS - 1] + "…"
 
 
 def _finding_line(b: Mapping[str, Any]) -> str:

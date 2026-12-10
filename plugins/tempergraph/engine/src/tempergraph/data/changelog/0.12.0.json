@@ -382,7 +382,7 @@
       },
       "line": "A check result `MAYBE` is never a pass or a retry: it goes to the environmental route, the judge or a person.",
       "group": "Checks",
-      "note": "A check's `maybe` finding or `MAYBE` result is not decided, with a reason (the finding's message or the result's new `reason`), kept on the `check` record as `not_decided`. The gate takes the environmental route when the result is marked environmental or a command did not start or finish, the judge's route when its judge grades the criterion of each `maybe` finding, and a person's otherwise (pause reason `not_decided`). No retry is spent. A judge's answer may hold `remarks`, kept on the `judgement` record and given to the next attempt or unit as notes; they decide nothing. A judge may mark a criterion `owner_unknown`: when every failing blocker is so marked the run pauses with reason `no_place` and no retry is spent. A blocker marked `unread` still retries after its one re-read. Proof: NDC-AC1 to NDC-AC5, RMK-AC1 to RMK-AC5, JBP-AC1 to JBP-AC5."
+      "note": "A check's `maybe` finding or `MAYBE` result is not decided, with a reason (the finding's message or the result's new `reason`), kept on the `check` record as `not_decided`. The gate takes the environmental route when the result is marked environmental or a command did not start or finish, the judge's route when its judge grades the criterion of each `maybe` finding, and a person's otherwise (pause reason `not_decided`). No retry is spent. A judge's answer may hold `remarks`, kept on the `judgement` record and given to the next attempt or unit as notes; they decide nothing. A judge may mark a criterion `owner_unknown`: when every failing blocker is so marked the run pauses with reason `no_place` and no retry is spent. A blocker marked `unread` is read again once; E0.12.0-20 says what its verdict is then. Proof: NDC-AC1 to NDC-AC5, RMK-AC1 to RMK-AC5, JBP-AC1 to JBP-AC5."
     },
     {
       "id": "E0.12.0-19",
@@ -399,6 +399,22 @@
       "line": "`wait` now prints why each stopped thread stopped and which still run, with `--text` for text; its help states the timeout and exit codes.",
       "group": "Run state",
       "note": "The `wait` document gains `stops` (the `why` document of each named thread that is not running) and `threads` (one entry per named thread, with `stopped_before_wait` on each thread that is not running), in the single-thread form too; `--text` prints the reason first, then the running threads, then each stop document. `wait --any` reads every named thread at its first poll. `wait --help` states the default of `--timeout` and the exit codes 0, 2, 3, 4 and 5. Proof: WTV-AC1 to WTV-AC7, CLI-AC24."
+    },
+    {
+      "id": "E0.12.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A judge that graded without opening the files its grade cites is asked again once, and a block that still rests only on unopened places pauses instead of retrying the step.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new pause reason `unread_place` and new `judgement` record keys `cited` and `reread_trigger`; a record written before them still loads and no setting or workflow changes"
+      },
+      "line": "A judge that read none of the files it cites is asked again once; a block still resting on unread files pauses, no retry spent.",
+      "group": "Checks",
+      "note": "The engine counts, from a judge session's recorded calls, the files its grades cite that the session opened. A blocking grade that cites files, from a session that opened none of them nor any changed path, starts the judge's one re-read whether or not the judge set `unread`. A session with no recorded calls is not counted and starts none. When every failing blocker of the judgement the verdict comes from rests on an unopened place, by the judge's mark or the count, the run pauses as an escalation with reason `unread_place`, naming each blocker and the files not opened, and spends no retry; a failing blocker that rests on an opened place keeps the retry. The `judgement` record gains `cited` and `reread_trigger` (`mark`, `count` or `both`). Proof: JUO-AC1 to JUO-AC11."
     }
   ],
   "release": {
