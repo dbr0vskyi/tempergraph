@@ -271,13 +271,13 @@ U1 = "- U1: Assumed: refresh counts. If wrong: one constant\n"  # no answer: it 
 U3 = "- U3: Owner: b\n"
 
 
-def test_owq_ac9_an_answered_question_recorded_as_assumed_fails_and_names_it(tmp_path: Path) -> None:
+def test_owq_ac12_an_answered_question_recorded_as_assumed_fails_and_names_it(tmp_path: Path) -> None:
     res = _against(tmp_path, HEAD + U1 + "- U2: Assumed: three attempts. If wrong: one constant\n" + U3)
     bad = [f for f in res if f.status == "fail"]
     assert [f.place for f in bad] == ["U2"] and "owner answered" in bad[0].message
 
 
-def test_owq_ac9_a_decision_that_takes_the_default_or_another_value_fails(tmp_path: Path) -> None:
+def test_owq_ac12_a_decision_that_takes_the_default_or_another_value_fails(tmp_path: Path) -> None:
     ok = HEAD + U1 + "- U2: Owner: three attempts\n" + U3
     default = _against(tmp_path / "a", ok + "\n## Decisions\n\n- U3 took its default a\n")
     assert [f.place for f in default if f.status == "fail"] == ["U3"]
@@ -286,13 +286,13 @@ def test_owq_ac9_a_decision_that_takes_the_default_or_another_value_fails(tmp_pa
     assert [f.place for f in bad] == ["U2"] and "another value" in bad[0].message
 
 
-def test_owq_ac9_the_owner_answers_and_the_unanswered_assumption_pass(tmp_path: Path) -> None:
+def test_owq_ac12_the_owner_answers_and_the_unanswered_assumption_pass(tmp_path: Path) -> None:
     good = HEAD + U1 + "- U2: Owner: three attempts\n" + U3 + "\n## Decisions\n\n- U3 answered b by the owner\n"
     assert [f.status for f in _against(tmp_path / "a", good)] == ["pass"]
     assert [f.status for f in _against(tmp_path / "b", HEAD + U1 + "- U2: Assumed: x. If wrong: y\n" + U3, None)] == ["pass"]
 
 
-def test_owq_ac9_the_prompt_and_its_judge_say_the_answers_are_given(tmp_path: Path) -> None:
+def test_owq_ac12_the_prompt_and_its_judge_say_the_answers_are_given(tmp_path: Path) -> None:
     prompt = (ROOT / "prompts" / "discovery.md").read_text(encoding="utf-8")
     judge = (ROOT / "judges" / "discovery.md").read_text(encoding="utf-8")
     assert "given here in full and not in a file to open" in prompt and "an answers file" not in prompt

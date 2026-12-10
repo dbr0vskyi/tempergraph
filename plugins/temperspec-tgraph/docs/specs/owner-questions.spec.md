@@ -100,6 +100,16 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - GIVEN a row that says `Shapes` whose reading session reported `Not answered` WHEN the reading sessions end THEN the pause holds no question for it
 - GIVEN `never` and a `Blocks` row reported `Not answered` WHEN the reading sessions end THEN the run makes no pause
 
+### OWQ-B12 The hand-off never records an answered question as assumed
+
+WHEN the discovery check reads a hand-off of a run whose pause the owner answered THE discovery check SHALL fail a line under `Uncertainties closed` or `Decisions` that records a question with an answer as an assumption or a default, or gives it another value than the answer, with a finding that names the question; a question with no answer, or one a deadline answered with its default, may be recorded as assumed.
+
+- GIVEN `u2` answered `three attempts` and the hand-off line `U2: Assumed: three attempts` WHEN the check runs THEN it fails with a finding that names U2
+- GIVEN `u2` answered `three attempts` and the hand-off line `U2: Owner: five attempts` WHEN the check runs THEN it fails with a finding that names U2
+- GIVEN `u1` taken at the deadline with its default and the hand-off line `U1: Assumed: …. If wrong: …` WHEN the check runs THEN it passes for U1
+
+The discovery prompt and its judge's brief give the session each question's name and answer, and the names answered by a default, in the prompt itself, and tell it to open no file for them.
+
 ## Acceptance criteria
 
 - OWQ-AC1 (OWQ-B1): A run on `blocking` whose triage note holds three owner decisions pauses once with three questions, after its reading sessions have ended and before any writing session of discovery starts; a run on `always` whose note holds no owner decision and two findable gaps that no spec answers pauses once with two questions; after two of three questions are answered by decision words the run is still in that pause, open for the third
@@ -113,3 +123,4 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
 - OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`
+- OWQ-AC12 (OWQ-B12): A hand-off that records an answered question as assumed, as a default, or with another value fails the discovery check with a finding that names the question, while an unanswered or defaulted question may be assumed; the rendered prompt of the discovery step holds the answers and names no file to open
