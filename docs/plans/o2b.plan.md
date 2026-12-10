@@ -25,6 +25,7 @@ specs: [plugins/tempergraph/docs/specs/contracts.spec.md, plugins/tempergraph/do
   - A thread that is stopped at the first poll and runs again, and a paused thread whose lock a resume holds: no requirement; WTV-B5 already reads the second as running.
   - The wait document keeps `schema_version` 1 (R1): `exit_code` keeps its meaning and takes the new value 124.
   - Skill wording, the `timeout(1)` remark: R6. Version numbers, change-note ids, stamps, `authoring.json`, the diagram and the outcome revision: no row (the task leaves them to merge and to the regeneration).
+- Complexity: `complex`. The change reaches three source files, at least six test files, six documents and one change note (more than 10 files and more than 12 rows once written), so the plan carries phases only and the expand step writes the rows. Phase 1 is `heavy (large-context)`: it needs `durability/status.py`, `cli/main.py` and six test files read together, which is the largest reading set of the plan.
 - A person's step after the run: `python site/build.py` is not a declared command, so no row runs it; run it before the commit that touches `site/`.
 - No file under `.claude/` changes.
 
@@ -47,7 +48,7 @@ specs: [plugins/tempergraph/docs/specs/contracts.spec.md, plugins/tempergraph/do
 ### Phase 1: The exit code 124 and the wait with no limit
 
 Goal: a wait that passes its time limit exits 124, `--timeout 0` waits with no limit, a negative `--timeout` is refused, no recorded exit reads as 124, and every test that pinned 5 at a timeout asserts 124. Files: `constants.py`, `durability/status.py`, `cli/main.py`, and the tests `test_wait_verb.py`, `test_wait_runner_frees_lock.py`, `test_wait_lock_release.py`, `test_operator_surface.py`, `test_command_turn_status.py`, `test_cli_help.py`, all under `plugins/tempergraph/engine/`.
-Weight: medium
+Weight: heavy (large-context)
 
 ### Phase 2: `--skip-stopped` and the help of `wait`
 
