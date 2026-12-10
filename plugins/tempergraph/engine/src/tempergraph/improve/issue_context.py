@@ -706,8 +706,11 @@ def _judge_files(seg: Sequence[Mapping[str, Any]], at: int, r: Mapping[str, Any]
     session key is `<unit>.<item>.<attempt>.judge`; None when there is none or it holds no `changed_base`."""
     from tempergraph.store.layout import session_key
 
+    attempt = r.get("attempt")
+    if not isinstance(attempt, (int, float, str)):
+        return None
     try:
-        want = session_key(str(r.get("unit") or ""), int(r.get("attempt")), "judge", item=r.get("item") or None)
+        want = session_key(str(r.get("unit") or ""), int(attempt), "judge", item=r.get("item") or None)
     except (TypeError, ValueError):
         return None
     for q in reversed(seg[:at]):
@@ -770,8 +773,9 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
             continue
         for cid in (c for c in sorted(cids) if c in blocked):
             _, prev, pvisit = before
-            d_now, d_was = (x.get("digests") if isinstance(x.get("digests"), Mapping) else {} for x in (r, prev))
-            now, was = d_now.get(cid), d_was.get(cid)
+            d_now, d_was = r.get("digests"), prev.get("digests")
+            now = d_now.get(cid) if isinstance(d_now, Mapping) else None
+            was = d_was.get(cid) if isinstance(d_was, Mapping) else None
             if cid not in [str(x) for x in prev.get("blockers") or ()]:
                 finding = "no_earlier_finding"
             elif isinstance(now, Mapping) and isinstance(was, Mapping) and now.get("digest") and was.get("digest"):

@@ -15,7 +15,7 @@ from tempergraph.improve.filing import Candidate, Outbox
 from .test_filing import NOW
 from .test_loop_report_fields import REPO, _candidate, _finding_for
 from .test_report_pairs import D1, LONG, _judgement, _records
-from .test_report_requirement_place import CANARY, _both, _cand, _places
+from .test_report_requirement_place import CANARY, _cand, _places
 
 TEXTS = {
     "finding": "zq9canaryFINDINGtext",
