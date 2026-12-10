@@ -4,6 +4,8 @@ Ready (2026-12-02), to start once `o2-wait-for-agents.md` is merged. Slice 2 of 
 
 If a criterion conflicts with an accepted decision record or spec, stop and ask the owner.
 
+Note of 2026-12-10 (start of the run): `o2-wait-for-agents.md` is merged (trunk `f81a6bc70`, engine 0.12.0 unreleased), so the order condition holds; `wait` now prints the stop documents of the threads that stopped (`stops`, `threads`, `--text`). Facts measured for this request before that merge are measured again at discovery on the base, and line numbers have moved. The engine on trunk is 0.12.0 and unreleased, so the change adds one note to `plugins/tempergraph/engine/src/tempergraph/data/changelog/0.12.0.json` with a human `line` of at most 25 words (the engine suite fails a longer one) and a `group`; this change breaks a caller that tests for exit code 5 at a timeout, so the note says so in the form the change-note rules ask of a breaking entry. Its id is assigned at merge. Existing assertions that pin exit code 5 for a wait's timeout change with the owner's decision above and are listed in the report; a change to any other existing assertion is a finding.
+
 ## Owner decision of 2026-12-02
 
 `wait` at its time limit gets its own exit code, 124; `reason: timeout` is kept; `--timeout 0` means no limit. The exit-code contract (CON-B12, CON-B13) is changed in this slice, and the callers that test for 5 are named in the change note. Recorded on #320.
