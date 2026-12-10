@@ -33,6 +33,8 @@ Read the JSON the run printed (`payload`). Show, in this order:
      is the check's reason;
    - a no-place pause (reason `no_place`): the judge could not tell whose artifact holds the defect, so a retry
      could not act on it; no retry was spent; show each blocker;
+   - an unread-place pause (reason `unread_place`): the judge did not open the places its grades rest on; no retry
+     was spent; show the question and each blocker with the files not opened;
    - a `BLOCKED` line: only a person can provide what the step asks for.
 2. **The blockers**, one line each, with the criterion they fail, as the payload gives them.
 3. **Where the output is**: the workspace path and the artifact keys.
