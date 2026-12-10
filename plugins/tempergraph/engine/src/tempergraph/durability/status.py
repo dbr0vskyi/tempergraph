@@ -301,6 +301,7 @@ class WaitOutcome:
     exit_code: ExitCode
     row: dict[str, Any] = field(default_factory=dict)
     reason: str = ""
+    threads: list[dict[str, Any]] = field(default_factory=list)
 
 
 EXIT_FOR = {"finished": ExitCode.FINISHED, "paused": ExitCode.PAUSED, "stopped": ExitCode.STOPPED,
@@ -338,23 +339,36 @@ def wait(state_root: Path, spec: WorkflowSpec, tid: str, timeout_s: float, *, po
     sig: tuple[Any, ...] | None = None
     first_verdict: Any = None
     last: dict[str, Any] = {}
+    first_state: str | None = None
+
+    def entry(state: str) -> list[dict[str, Any]]:
+        e: dict[str, Any] = {"thread_id": tid, "state": state}
+        if state != "running":
+            e["stopped_before_wait"] = first_state != "running"
+        return [e]
+
     while True:
         now_sig = _observed(watched, lock)
         if now_sig != sig:
             sig = now_sig
             r = last = row(state_root, spec, tid)
+            if first_state is None:
+                first_state = r["state"]
             verdict = r.get("last_verdict")
             if first_verdict is None:
                 first_verdict = verdict if verdict is not None else ""
             elif verdict is not None and verdict != first_verdict:
-                return WaitOutcome(state=r["state"], exit_code=ExitCode.FINISHED, row=r, reason="verdict")
+                return WaitOutcome(state=r["state"], exit_code=ExitCode.FINISHED, row=r, reason="verdict",
+                                   threads=entry(r["state"]))
             if r["state"] != "running":
                 code = r.get("exit_code")
                 exit_code = ExitCode(code) if isinstance(code, int) and code in set(ExitCode) else EXIT_FOR.get(
                     r["state"], ExitCode.INTERNAL)
-                return WaitOutcome(state=r["state"], exit_code=exit_code, row=r, reason="state")
+                return WaitOutcome(state=r["state"], exit_code=exit_code, row=r, reason="state",
+                                   threads=entry(r["state"]))
         if clock() - start >= timeout_s:
-            return WaitOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, row=last, reason="timeout")
+            return WaitOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, row=last, reason="timeout",
+                               threads=entry(last.get("state", "running")) if last else [])
         sleep(poll_s)
 
 
@@ -384,22 +398,37 @@ def wait_any(state_root: Path, threads: list[tuple[WorkflowSpec, str]], timeout_
                         run_dir(state_root, spec.name, task) / "run.jsonl"])
     sigs: list[tuple[Any, ...] | None] = [None] * len(threads)
     states: dict[str, str] = {}
+    rows: dict[str, dict[str, Any]] = {}
+    first_states: dict[str, str] = {}
     start = clock()
+
+    def entries() -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        for _, t in threads:
+            e: dict[str, Any] = {"thread_id": t, "state": states.get(t)}
+            if t in states and states[t] != "running":
+                e["stopped_before_wait"] = first_states[t] != "running"
+            out.append(e)
+        return out
+
     while True:
         for i, (spec, tid) in enumerate(threads):
             now_sig = _observed(watched[i], locks[i])
             if now_sig == sigs[i]:
                 continue
             sigs[i] = now_sig
-            r = row(state_root, spec, tid)
+            r = rows[tid] = row(state_root, spec, tid)
             states[tid] = r["state"]
-            if r["state"] != "running":
+            first_states.setdefault(tid, r["state"])
+        for _, tid in threads:
+            if tid in states and states[tid] != "running":
+                r = rows[tid]
                 code = r.get("exit_code")
                 exit_code = ExitCode(code) if isinstance(code, int) and code in set(ExitCode) else EXIT_FOR.get(
                     r["state"], ExitCode.INTERNAL)
                 return WaitAnyOutcome(state=r["state"], exit_code=exit_code, row=r, reason="state",
-                                      threads=[{"thread_id": t, "state": states.get(t)} for _, t in threads])
+                                      threads=entries())
         if clock() - start >= timeout_s:
             return WaitAnyOutcome(state="running", exit_code=ExitCode.BUDGET_OR_INFRA, reason="timeout",
-                                  threads=[{"thread_id": t, "state": states.get(t)} for _, t in threads])
+                                  threads=entries())
         sleep(poll_s)

@@ -147,3 +147,4 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [not-decided-check-results.spec.md](not-decided-check-results.spec.md) NDC: what a check's not-decided answer is, the three routes a gate takes for it, the pause it ends in and what the check's record says.
 - [judge-remarks.spec.md](judge-remarks.spec.md) RMK: a judge's remarks: how they are read and kept, that they decide nothing and how they reach the next attempt or unit as notes.
 - [judge-block-place.spec.md](judge-block-place.spec.md) JBP: the owner and place a judge's block names, and the pause for a block that names no place in the step's artifact.
+- [wait-verb.spec.md](wait-verb.spec.md) WTV: what `wait` takes and prints when it ends: its timeout and the names it accepts, the JSON and text forms, the stop document of each named thread that is not running, the threads that still run and whether each stop came before the wait began.

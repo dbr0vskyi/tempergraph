@@ -116,8 +116,48 @@ def test_wait_any_returns_the_second_thread_when_its_runner_frees_its_lock(
     out = wait_any(root, [(spec, "demo/A-1"), (spec, "demo/A-2")], 20, clock=polls.clock, sleep=polls.sleep)
     assert (out.state, out.exit_code, out.reason) == ("paused", ExitCode.PAUSED, "state"), out
     assert out.row["thread_id"] == "demo/A-2" and polls.n <= 2
-    assert out.threads == [{"thread_id": "demo/A-1", "state": "running"}, {"thread_id": "demo/A-2", "state": "paused"}]
+    # WTV-AC2: the paused entry says it was not stopped when the wait began; the running entry holds no flag
+    assert out.threads == [{"thread_id": "demo/A-1", "state": "running"},
+                           {"thread_id": "demo/A-2", "state": "paused", "stopped_before_wait": False}]
     still_running()
+
+
+def test_wait_any_first_named_pauses_after_the_first_poll_wtv_ac2(repo: Path,
+                                                                  kept: list[Callable[[], None]]) -> None:
+    # WTV-AC2: the first named thread pauses after the first poll; the other still runs and has no flag
+    assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "F-1")[0] == ExitCode.PAUSED
+    assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "F-2")[0] == ExitCode.PAUSED
+    first, other = kept
+    root, spec, polls = state_root_path(repo), two_step(), Polls(first)
+    out = wait_any(root, [(spec, "demo/F-1"), (spec, "demo/F-2")], 20, clock=polls.clock, sleep=polls.sleep)
+    assert (out.exit_code, out.reason, out.row["thread_id"]) == (ExitCode.PAUSED, "state", "demo/F-1"), out
+    assert out.threads == [{"thread_id": "demo/F-1", "state": "paused", "stopped_before_wait": False},
+                           {"thread_id": "demo/F-2", "state": "running"}]
+    other()
+
+
+def test_wait_any_over_threads_that_ended_before_the_call_wtv_ac1(repo: Path) -> None:
+    # WTV-AC1 (WTV-B4): both ended before the call; the wait ends at the first poll with the first named exit code
+    assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "G-1")[0] == ExitCode.PAUSED
+    assert cli(repo, happy(), "run", "demo", "notes", "--task-id", "G-2")[0] == 0
+    root, spec, polls = state_root_path(repo), two_step(), Polls()
+    out = wait_any(root, [(spec, "demo/G-1"), (spec, "demo/G-2")], 20, clock=polls.clock, sleep=polls.sleep)
+    assert (out.exit_code, out.reason, out.row["thread_id"], polls.n) == (ExitCode.PAUSED, "state", "demo/G-1", 0)
+    assert out.threads == [{"thread_id": "demo/G-1", "state": "paused", "stopped_before_wait": True},
+                           {"thread_id": "demo/G-2", "state": "finished", "stopped_before_wait": True}]
+
+
+def test_wait_of_one_thread_gives_one_threads_entry_wtv_ac1(repo: Path, kept: list[Callable[[], None]]) -> None:
+    # WTV-AC1, WTV-AC2: one entry; the flag is False for a thread that stopped during the wait, True before it
+    assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "H-1")[0] == ExitCode.PAUSED
+    root, spec = state_root_path(repo), two_step()
+    polls = Polls(kept[0])
+    out = wait(root, spec, "demo/H-1", 20, clock=polls.clock, sleep=polls.sleep)
+    assert out.threads == [{"thread_id": "demo/H-1", "state": "paused", "stopped_before_wait": False}]
+    assert cli(repo, happy(), "run", "demo", "notes", "--task-id", "H-2")[0] == 0
+    kept[1]()  # the finished run's lock is freed before the wait begins
+    done = wait(root, spec, "demo/H-2", 20, clock=Polls().clock, sleep=Polls().sleep)
+    assert done.threads == [{"thread_id": "demo/H-2", "state": "finished", "stopped_before_wait": True}]
 
 
 def test_wait_any_returns_a_thread_that_ends_when_its_runner_frees_its_lock(

@@ -28,6 +28,18 @@ class ExitCode(IntEnum):
     NOT_INSTALLED = 127  # engine not installed (shim)
 
 
+# Seconds `wait` waits before giving up when `--timeout` is not given.
+WAIT_DEFAULT_TIMEOUT_S = 3600.0
+
+# What each exit code of `wait` means, in the words of the exit-code table (CON-B13).
+WAIT_EXIT_MEANING: dict[ExitCode, str] = {
+    ExitCode.FINISHED: "finished (for one thread without --any, also a new gate verdict)",
+    ExitCode.USAGE: "usage or preflight refusal, nothing waited for",
+    ExitCode.PAUSED: "paused for a person",
+    ExitCode.STOPPED: "stopped",
+    ExitCode.BUDGET_OR_INFRA: "budget spent or infra failure (also the timeout passed with the run still alive)",
+}
+
 # Schema versions of persisted documents (CON-B14, CON-B1, CON-B15).
 SCHEMA = {
     "run_log": 1,

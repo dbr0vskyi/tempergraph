@@ -383,6 +383,22 @@
       "line": "A check result `MAYBE` is never a pass or a retry: it goes to the environmental route, the judge or a person.",
       "group": "Checks",
       "note": "A check's `maybe` finding or `MAYBE` result is not decided, with a reason (the finding's message or the result's new `reason`), kept on the `check` record as `not_decided`. The gate takes the environmental route when the result is marked environmental or a command did not start or finish, the judge's route when its judge grades the criterion of each `maybe` finding, and a person's otherwise (pause reason `not_decided`). No retry is spent. A judge's answer may hold `remarks`, kept on the `judgement` record and given to the next attempt or unit as notes; they decide nothing. A judge may mark a criterion `owner_unknown`: when every failing blocker is so marked the run pauses with reason `no_place` and no retry is spent. A blocker marked `unread` still retries after its one re-read. Proof: NDC-AC1 to NDC-AC5, RMK-AC1 to RMK-AC5, JBP-AC1 to JBP-AC5."
+    },
+    {
+      "id": "E0.12.0-19",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`wait` prints why each named thread stopped and which still run, and `wait --help` states its default timeout and exit codes.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the `wait` document gains keys and `schema_version` stays 1; no setting, record or document of a workflow changes"
+      },
+      "line": "`wait` now prints why each stopped thread stopped and which still run, with `--text` for text; its help states the timeout and exit codes.",
+      "group": "Run state",
+      "note": "The `wait` document gains `stops` (the `why` document of each named thread that is not running) and `threads` (one entry per named thread, with `stopped_before_wait` on each thread that is not running), in the single-thread form too; `--text` prints the reason first, then the running threads, then each stop document. `wait --any` reads every named thread at its first poll. `wait --help` states the default of `--timeout` and the exit codes 0, 2, 3, 4 and 5. Proof: WTV-AC1 to WTV-AC7, CLI-AC24."
     }
   ],
   "release": {
