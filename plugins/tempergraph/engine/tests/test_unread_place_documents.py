@@ -7,13 +7,13 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.catalog import Catalog
+from tempergraph.executors.standins import standin
 
 from .test_cli import cli
 from .test_judge_block_place import block, row
 from .test_judge_reread import CLEAN, two_blockers
 from .test_run import REVIEW, go, judge
 from .test_unread_place_run import one, partial, search, session, writes
-from tempergraph.executors.standins import standin
 
 QUESTION = "no retry was started: the judge did not open the places its grades rest on"
 
@@ -76,7 +76,9 @@ def test_juo_ac11_detail_holds_the_question_the_blockers_and_the_files_not_opene
 
 
 def test_juo_ac11_the_pause_block_of_an_approval_holds_no_not_opened() -> None:
-    from .test_detail_pause_block import block as pause_block, interrupt, payload, row as status_row
+    from .test_detail_pause_block import block as pause_block
+    from .test_detail_pause_block import interrupt, payload
+    from .test_detail_pause_block import row as status_row
 
     got = pause_block(interrupt(payload(kind="approval", reason="approval")), status_row({"unit": "review"}))
     assert got is not None and "not_opened" not in got

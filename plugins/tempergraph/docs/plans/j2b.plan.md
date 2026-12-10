@@ -1,7 +1,7 @@
 ---
 task: j2b
 complexity: complex
-status: in-progress
+status: completed
 specs: [plugins/tempergraph/docs/specs/judge-unopened-places.spec.md, plugins/tempergraph/docs/specs/judge-and-verdict.spec.md, plugins/tempergraph/docs/specs/judge-block-place.spec.md, plugins/tempergraph/docs/specs/gate-and-human.spec.md, plugins/tempergraph/docs/specs/judge-read-share.spec.md, plugins/tempergraph/docs/specs/loop-report-fields.spec.md, plugins/tempergraph/docs/specs/stop-document.spec.md, plugins/tempergraph/docs/specs/run-detail-document.spec.md]
 ---
 
