@@ -77,5 +77,10 @@
     "date": "2026-12-09",
     "title": "A repository's long_commands that protect nothing are reported",
     "intro": "`run --check` now warns when a `tempergraph.commands.json` holds a typo, an unreadable file or an entry that is dropped, so a long-command declaration no longer fails silently."
+  },
+  "0.11.5": {
+    "date": "2026-12-09",
+    "title": "The prompt audit flags dated prompt patterns",
+    "intro": "`audit prompts` now has five info rules for pressure words, verification rituals, scripted reasoning, standing delegation and unenforced output caps, versioned so a package can pin or turn them off."
   }
 }

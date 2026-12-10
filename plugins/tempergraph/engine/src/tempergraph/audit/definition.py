@@ -284,6 +284,7 @@ class Definition:
         self._frontmatter(root)
         self._step_files(root)
         self._structure()
+        self._patterns(root)
 
     def _structure(self) -> None:
         """PRA-B13: how each model-facing file is built, against the audit's parameters; advisory only."""
@@ -302,6 +303,25 @@ class Definition:
             self.add("prompt-repeated-text", None, f"a sentence is repeated in {len(where)} files: "
                      f"{sentence[:80]!r}", item=sentence[:80], file=where[0],
                      evidence={"files": where, "chars": len(sentence)})
+
+    def _patterns(self, root: Path | None) -> None:
+        """PRA-B14: the dated prompt patterns of the pattern-set version, advisory (info) and one finding per file."""
+        from tempergraph.audit import prompt_patterns as pp
+        from tempergraph.audit.text_health import model_facing
+
+        version = pp.version_of(root)
+        for file, tf in model_facing(self.spec).items():
+            units = [u.split(":")[0] for u in tf.used_by]
+            enforced = any((u_ := self.spec.units.get(n)) is not None and u_.gate.check is not None for n in units)
+            kinds = tuple(k for k in pp.SETS.get(version, ()) if k != "cap" or (units and not enforced))
+            for kind in kinds:
+                hits = pp.find(tf.text, version, (kind,))
+                if hits:
+                    self.add(pp.RULES[kind], units[0] if units else None, f"{file} line {hits[0].line}: "
+                             f"{hits[0].text!r} ({len(hits)} found, pattern set {version})", item=file,
+                             file=None if file.startswith("inline:") else file, line=hits[0].line,
+                             evidence={"rule_version": version, "count": len(hits),
+                                       "lines": [h.line for h in hits][:10]})
 
     def _step_files(self, root: Path | None) -> None:
         """PRA-B7: every `step_files` pattern of the package's manifest matches a file of the package."""
