@@ -123,6 +123,25 @@ def test_crr_ac4_the_same_commands_give_the_same_digest_and_a_different_list_ano
         assert CANARY not in json.dumps({k: rec[k] for k in KEYS})  # no argument text in what the record adds
 
 
+def test_crr_ac4_a_command_with_a_folder_keeps_its_digest_and_entry_fields_when_it_does_not_start(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # CRR-AC4, CRR-B6, CRR-B7: a command run in a folder gives the same digest, prefix and folder whether it ran, did not
+    # start for lack of time, or was asked at the base and did not start
+    (repo / "sub").mkdir()
+    in_sub = f"cd sub && {STATUS}"
+    ran = checks_of(repo, [call(in_sub)], "S-7", monkeypatch)
+    skipped = checks_of(repo, [call(in_sub, min_start_s=10**9)], "S-8", monkeypatch)
+    at_base = checks_of(repo, [call(in_sub, min_start_s=10**9, at_base=True)], "S-9", monkeypatch)
+    assert [c["state"] for c in ran["commands"]] == ["run"]
+    assert [c["state"] for c in skipped["commands"]] == ["not_started"]
+    assert [c["state"] for c in at_base["commands"]] == ["not_started"]
+    for rec in (ran, skipped):
+        assert (rec["commands"][0]["prefix"], rec["commands"][0]["cwd"]) == ("git", "sub")
+    assert (at_base["commands"][0]["prefix"], at_base["commands"][0]["cwd"]) == ("git", "sub")
+    assert skipped["command_digest"] == ran["command_digest"]
+    assert at_base["command_digest"] != ran["command_digest"]  # the at_base flag is part of the list
+
+
 def test_crr_ac4_a_check_that_asked_for_no_command_holds_none_of_the_keys(
         repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # CRR-AC4, CRR-B7

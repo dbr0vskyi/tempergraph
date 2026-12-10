@@ -215,7 +215,7 @@ class CheckContext:
         if python_path_outside(python_path, self.workdir, exists=not at_base):
             listed = [python_path] if isinstance(python_path, str) else [str(p) for p in python_path]
             return CommandRun(argv=cmd.argv, not_started=True, at_base=at_base, python_path=listed,
-                              extra={"refused": "python path outside the workspace"})
+                              prefix=cmd.prefix, cwd=cmd.cwd or None, extra={"refused": "python path outside the workspace"})
         pp = list(python_path)
         held = self._alone_hit(cmd, at_base, pp)  # KIL-B10: before the key and the store, whatever the exit code
         if held is not None:
@@ -234,7 +234,7 @@ class CheckContext:
         if left < min_start_s or left <= 0:
             if self.preview:  # LTG-B1: a preview leaves a command it has no time for to the gate
                 return self._added(self._left(cmd, timeout_s, left, pp, False))
-            r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp)
+            r = CommandRun(argv=cmd.argv, not_started=True, python_path=pp, prefix=cmd.prefix, cwd=cmd.cwd or None)
             self.runs.append(r)
             return r
         asked = reuse and self.reuse_store is not None
@@ -313,7 +313,7 @@ class CheckContext:
         if self.preview and (left < min_start_s or left <= 0):  # LTG-B1: only for lack of time at the base
             return self._added(self._left(cmd, timeout_s, left, pp, True))
         if left < min_start_s or left <= 0 or not gitmod.is_commit_id(base):
-            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
+            return self._added(self._unstarted(cmd, pp))
         key = base_reuse_key(cmd, self.workdir, base, pp) \
             if reuse and self.reuse_store is not None else None
         if key is not None:
@@ -323,13 +323,12 @@ class CheckContext:
                 return self._added(hit)
         try:
             if cmd.cwd and not gitmod.folder_in_commit(self.workdir, base, cmd.cwd):
-                return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
+                return self._added(self._unstarted(cmd, pp))
             where = self._checkout(base)
         except (gitmod.GitError, OSError):
-            return self._added(CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp))
+            return self._added(self._unstarted(cmd, pp))
         if python_path_outside(pp, where):  # CRE-B7: the folders are the base checkout's own, never the workspace's
-            return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp,
-                              extra={"refused": "python path outside the workspace"})
+            return self._unstarted(cmd, pp, extra={"refused": "python path outside the workspace"})
         out_dir = self.out_dir or (self.workdir / ".tempergraph-check")
         limit = seconds if read_from is not None else (min(timeout_s, left) if timeout_s else left)
         waited = 0.0
@@ -361,6 +360,13 @@ class CheckContext:
         elif r.finished:  # KIL-B22
             self._row(key, cmd, r, True)
         return r
+
+    @staticmethod
+    def _unstarted(cmd: ResolvedCommand, pp: list[str], extra: dict[str, Any] | None = None) -> CommandRun:
+        """CRR-B7: the run of a command at the base that did not start, with the prefix and folder a run holds, so the
+        digest of the check's commands is the same whatever their states."""
+        return CommandRun(argv=cmd.argv, not_started=True, at_base=True, python_path=pp, prefix=cmd.prefix,
+                          cwd=cmd.cwd or None, extra=extra or {})
 
     def _preview_meta(self) -> dict[str, Any] | None:
         """KIL-B1, LTG-B2: the fields a preview's killed row holds, so a later preview of the visit leaves the command."""
