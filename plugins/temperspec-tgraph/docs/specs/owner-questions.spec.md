@@ -81,6 +81,7 @@ WHEN the discovery step closes the gaps of a run whose pause the owner answered 
 
 - GIVEN the owner decision of G2 answered `b` in a file given with `resume --answers FILE`, while its default is `a` WHEN discovery closes G2 THEN the spec it writes states the behaviour of option `b` and holds no open question for the decision
 - GIVEN the owner decision of G2 answered `b` with `--decision answer:g2=b` WHEN discovery closes G2 THEN the spec it writes states the behaviour of option `b` and holds no open question for the decision
+- GIVEN G2 answered `b` and a hand-off that lists G2 as assumed, as a default taken or with another value WHEN the discovery gate's check reads the hand-off THEN it fails with a finding that names G2, while a question that took its default may be listed as assumed
 - GIVEN an owner decision with no answer, because the deadline took its default or because the pause held only 20 questions WHEN discovery closes its gap THEN the spec states the behaviour of the default and holds no open question for the decision
 
 ### OWQ-B10 The hand-off says how each owner decision was closed
@@ -110,6 +111,6 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - OWQ-AC6 (OWQ-B6): A pause for 22 owner decisions holds 20 questions; a pause for 15 owner decisions and 10 readings holds the 15 and five readings
 - OWQ-AC7 (OWQ-B7): The pause shows a deadline 86,400 seconds after it began, or 3,600 seconds after it with `--set ask_owner.deadline_s=3600`, and `resume --apply-deadline` before the deadline is refused with exit code 2
 - OWQ-AC8 (OWQ-B8): After the deadline, `resume --apply-deadline` takes the run on to discovery with the answers already given and the default of each open question
-- OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
+- OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it, as lines of question name and answer in the prompt and in the judge's brief, with no path to a file
 - OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`

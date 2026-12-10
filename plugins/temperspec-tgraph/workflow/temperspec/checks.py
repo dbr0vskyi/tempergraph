@@ -1048,6 +1048,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _against_answers(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _prompt_says("ts-dis-preview")
@@ -1398,6 +1399,59 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
     return found or [_ok(crit, path)]
+
+
+# A line that gives an answered question the default or an assumption instead of the answer.
+TAKEN_DEFAULT = re.compile(r"\bdefault\s+taken\b|\b(?:took|takes|taken|taking)\s+(?:its|the|their)\s+default\b|"
+                           r"\bdefaulted\b", re.I)
+
+
+def _owner_answers(ctx: Any) -> dict[str, str]:
+    """name -> answer of each question the owner answered; a name under `defaulted` took its default and is no
+    answer. Empty when the run made no pause or the file cannot be read."""
+    text, _ = _read(ctx, "answers")
+    try:
+        doc = json.loads(text or "")
+    except ValueError:
+        return {}
+    given = doc.get("answers") if isinstance(doc, dict) else None
+    if not isinstance(given, dict):
+        return {}
+    taken = doc.get("defaulted")
+    skip = {str(n).lower() for n in taken} if isinstance(taken, list) else set()
+    return {str(k).lower(): ", ".join(map(str, v)) if isinstance(v, list) else str(v).strip()
+            for k, v in given.items() if str(k).lower() not in skip and str(v).strip()}
+
+
+def _against_answers(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-uncertain: a line of `Uncertainties closed` or `Decisions` that leads with the name of a question the
+    owner answered says `Assumed:`, says a default was taken, or holds neither the answer nor the words of the
+    option it names, is a finding that names the question. A question answered by a default may be assumed."""
+    crit = "ts-dis-uncertain"
+    answers = _owner_answers(ctx)
+    if not answers:
+        return []
+    note_text, _ = _read(ctx, "triage_note")
+    options = {e.gap.lower(): {lab.lower(): words for lab, words in e.options}
+               for e in fmt.parse_triage(note_text or "").owners}
+    sections = {k.lower(): v for k, v in fmt.sections(text).items()}
+    lines = [ln for h in (CLOSED_HEADING, "Decisions") for ln in sections.get(h.lower(), [])]
+    found: list[CheckFinding] = []
+    for name, value in sorted(answers.items()):
+        lead = re.compile(rf"^[\s>*_`-]*{re.escape(name)}(?![\w-])", re.I)
+        shown = {value.lower(), options.get(name, {}).get(value.lower(), "").lower()} - {""}
+        for ln in (ln for ln in lines if lead.match(ln)):
+            low = ln.lower()
+            said = ("assumes it" if re.search(r"\bassumed\s*:", ln, re.I) else
+                    "takes the default" if TAKEN_DEFAULT.search(ln) else
+                    "" if any(re.search(rf"(?<![\w]){re.escape(v)}(?![\w])", low) for v in shown) else
+                    "does not give the answer")
+            if said:
+                found.append(_find("fail", crit, name.upper(), f"the owner answered {name.upper()} `{value}` and the "
+                                   f"hand-off {said}: `{ln.strip()[:160]}`",
+                                   f"close {name.upper()} with `Owner:` and the answer `{value}`, and write the "
+                                   "documents on it"))
+    return found
 
 
 def _architectural_handoff(ctx: Any, text: str, path: str) -> list[CheckFinding]:
