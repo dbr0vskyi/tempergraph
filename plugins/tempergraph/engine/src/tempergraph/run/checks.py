@@ -882,6 +882,34 @@ def command_counts(runs: Sequence[Mapping[str, Any]]) -> dict[str, int]:
     return out
 
 
+def command_entries(runs: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], int, str | None]:
+    """CRR-B5, CRR-B6: one entry for each command a check asked for, in order, `(commands, count, digest)`. An entry
+    holds `state` (`killed`, `reused`, `not_started` or `run`), `prefix`, `cwd`, `at_base` and `left_out` when the run
+    holds it, and no argument text; the digest is the SHA-256 of the argument lists, folders, python paths and
+    `at_base` flags in order, so it follows the list and not the states."""
+    entries: list[dict[str, Any]] = []
+    for r in runs:
+        state = ("killed" if r.get("timed_out") else "reused" if r.get("reused")
+                 else "not_started" if r.get("not_started") else "run")
+        entry: dict[str, Any] = {"state": state, "prefix": str(r.get("prefix") or ""), "cwd": r.get("cwd") or None,
+                                 "at_base": bool(r.get("at_base"))}
+        if r.get("left_out"):
+            entry["left_out"] = [str(p) for p in r["left_out"]]
+        entries.append(entry)
+    if not runs:
+        return [], 0, None
+    parts = [[[str(a) for a in r.get("argv") or []], r.get("cwd") or None,
+              [str(p) for p in r.get("python_path") or []], bool(r.get("at_base"))] for r in runs]
+    digest = hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode("utf-8")).hexdigest()
+    return entries, len(entries), digest
+
+
+def command_fields(runs: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """The keys a `check` record adds for its commands: all three, or none when the check asked for no command."""
+    entries, count, digest = command_entries(runs)
+    return {"commands": entries, "command_count": count, "command_digest": digest} if entries else {}
+
+
 def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     """CHK-B14: the worse of `result` and the worst finding; bounded, scrubbed facts."""
     notes: list[str] = []
