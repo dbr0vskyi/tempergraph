@@ -214,6 +214,14 @@ WHEN a judge prompt is rendered THE engine SHALL tell the judge in its answer fo
 
 - GIVEN any judged gate WHEN its prompt is rendered THEN the answer format carries those three instructions and its template holds `gap` false
 
+### JDG-B29 The judgement record holds a digest of each blocker's finding text
+
+WHEN a `judgement` record is written THE engine SHALL put in it `digests`, an object that holds for each blocker, under its criterion id (its number when it has none), `digest`, the first 16 hexadecimal digits of the SHA-256 of the evidence the judge gave for it, after the scrubber ([SEC-B8](security.spec.md)), each run of blanks made one space and the blanks at its ends dropped, and `chars`, the number of characters hashed, and no text.
+
+- GIVEN a blocker whose evidence is 45 characters long WHEN the record is written THEN `digests` holds under its criterion 16 hexadecimal digits and `chars` 45
+- GIVEN two blockers whose evidence texts differ only in the blanks between words WHEN the record is written THEN their digests are equal
+- GIVEN a judgement that blocks on no criterion WHEN the record is written THEN `digests` is an empty object
+
 ## Acceptance criteria
 
 - JDG-AC1 (JDG-B8, JDG-B10, JDG-B13): Every derivation rule has a test with a scripted judge answer
@@ -235,3 +243,4 @@ WHEN a judge prompt is rendered THE engine SHALL tell the judge in its answer fo
 - JDG-AC17 (JDG-B26): A scripted judge answer that sets `gap` beside every criterion MET with evidence is derived as PROCEED with no pause, beside one blocker PARTIAL with a `fix` as RETRY, and beside one blocker UNVERIFIABLE as ESCALATE with the reason `unresolved_gap`, each with the verdict and reason of the same answer with `gap` unset
 - JDG-AC18 (JDG-B27): A fixture judge that sets `gap` with a two-line `summary` holding a token matching an API key pattern leaves a `judgement` record with `gap` true and a one-line `gap_statement` of at most 300 characters that holds no part of the token, one whose judge was re-read leaves the statement of the re-read's judgement, and a judge that sets no `gap`, or sets it with no `summary`, leaves no `gap_statement`
 - JDG-AC19 (JDG-B28): The prompt of every judged gate tells the judge to grade UNVERIFIABLE a criterion whose grade rests on something out of its tools' reach, to say in `summary` what was out of reach when it sets `gap`, and that `gap` decides no verdict
+- JDG-AC20 (JDG-B29): A fixture judge that blocks on one criterion with an evidence text of 45 characters and on another with a text that differs from a third blocker's only in blanks leaves a `judgement` record whose `digests` holds for each blocker 16 hexadecimal digits and the number of characters hashed, equal digests for the texts that differ only in blanks and no evidence text in any key of the record; a judgement with no blocker leaves an empty `digests`, one that holds a token matching an API key pattern in its evidence leaves a digest of the scrubbed text, and one whose judge was re-read leaves the digests of the re-read's judgement
