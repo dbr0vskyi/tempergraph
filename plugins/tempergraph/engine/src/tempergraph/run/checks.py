@@ -862,7 +862,9 @@ def normalise(res: CheckResult) -> tuple[CheckResult, list[str]]:
     findings = [CheckFinding(status=f.status, criterion=f.criterion, place=clip(scrub(f.place), 200),
                              fix=clip(scrub(f.fix), 200), message=clip(scrub(f.message), 200), kind=f.kind)
                 for f in res.findings]
-    out = CheckResult(result=worst, evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
+    reason = res.reason or next((f.message for f in res.findings if f.status == "maybe" and f.message), "")
+    out = CheckResult(result=worst, reason=clip(scrub(reason), 200) if worst == "MAYBE" else "",
+                      evidence=scrub(res.evidence)[:8000], environmental=res.environmental,
                       untracked_only=res.untracked_only, findings=findings, facts=facts, runs=list(res.runs))
     return out, notes
 
@@ -887,6 +889,12 @@ def run_check(gate: GateSpec, ctx: CheckContext) -> tuple[CheckResult, list[str]
         return normalise(res)
     finally:
         ctx.cleanup()  # CHK-B21: the base checkout is removed whether the check returned or raised
+
+
+def proved_nothing(res: CheckResult) -> bool:
+    """HUM-B27: a result no command of it finished, or one marked environmental: the route of an environmental result."""
+    runs = [r for r in res.runs if not r.get("at_base")]
+    return res.environmental or (bool(runs) and not any(r.get("finished") and not r.get("not_started") for r in runs))
 
 
 def failing(res: CheckResult) -> list[dict[str, str]]:
@@ -916,7 +924,7 @@ def repeat_key(findings: Sequence[Mapping[str, Any]], evidence: str) -> tuple[An
 
 
 def to_json(res: CheckResult) -> dict[str, Any]:
-    return {"result": res.result, "evidence": res.evidence, "environmental": res.environmental,
+    return {"result": res.result, "reason": res.reason, "evidence": res.evidence, "environmental": res.environmental,
             "untracked_only": res.untracked_only,
             "findings": [{"status": f.status, "criterion": f.criterion, "place": f.place, "fix": f.fix,
                           "message": f.message, "kind": f.kind} for f in res.findings],

@@ -653,6 +653,8 @@ class EngineNodes:
         prev_unit = self._previous_unit(unit, path_units)
         prev_judged = ((state.get("judgements") or {}).get(prev_unit) or {}) if prev_unit else {}
         notes = tuple(prev_judged.get("notes") or ()) if first else ()
+        remarks = tuple(prev_judged.get("remarks") or ()) if first else tuple(judged.get("remarks") or ())  # JDG-B29
+        notes = (*notes, *remarks)
         lessons_text = lessonsmod.block(lessonsmod.load(spec, unit))
         prior_check = prev.get("check") if retry else None  # BUD-B16: the previous attempt's failing check, same visit and item
         # what the attempt's prompt is made from; a refused attempt keeps it, because the judge node overwrites the
@@ -1722,6 +1724,8 @@ class EngineNodes:
                            failed=checkmod.failed_ids(cres),
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
+                           **({"not_decided": cres.reason or "the check did not decide"}
+                              if cres.result == "MAYBE" and not (killed or busy) else {}),  # HUM-B27
                            **({"longer_limits": longer} if longer else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"
@@ -1764,10 +1768,19 @@ class EngineNodes:
                                                   "blockers": blockers or [{"criterion": "check",
                                                                             "problem": "check FAIL"}]}}
             return write
+        undecided = cres.reason or "the check did not decide" if cres.result == "MAYBE" else ""
+        if undecided and (checkmod.proved_nothing(cres) or g.judge is None):  # HUM-B27: no judge can read it
+            cause = "environmental" if checkmod.proved_nothing(cres) else "not_decided"
+            att["escalate"] = cause
+            write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": cause,
+                                          "not_decided": undecided, "blockers": []}}
+            return write
         if g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
+        if undecided:  # HUM-B27: the judge reads what the check could not, and the record says so
+            write["judgements"][unit]["not_decided"] = undecided
         if u.step is not None and (u.step.effort_ladder or u.step.escalation is not None or any(
                 sw.switch is not None and unit in sw.switch.rearm_units() for sw in spec.units.values())):
             level = (write["judgements"][unit].get("risk") or {}).get("level")  # a level is its own binding

@@ -222,6 +222,16 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 
 - GIVEN a refused read of a file outside the workspace and a refused shell call with arguments WHEN the payload and the `pause` record are written THEN neither holds the path, the arguments or any word of the command line that no declared prefix holds
 
+### HUM-B27 A result that is not decided never passes and never retries
+
+WHEN an attempt's check returns `MAYBE`, "not decided" with a `reason` (else the first `maybe` finding's message; [CHK-B14](check-contract-and-command-runs.spec.md)), THE gate SHALL treat it as no pass and not as the step's failure, spend no retry, send the step back nowhere and write the reason as `not_decided` on the check record and the judgement; take the route of an environmental result when the result is `environmental` or none of the commands it ran in the workspace finished; otherwise, with a judge, put the fact and the reason to the judge; otherwise pause as an escalation with the reason `not_decided`. A judgement that is ESCALATE with the reason `criterion_defect` or `place_unnamed` ([JDG-B30](judge-and-verdict.spec.md)) pauses the same way.
+
+- GIVEN a `MAYBE` with a reason and a gate with a judge WHEN the gate decides THEN the judge's prompt holds the reason and the check record has `not_decided`
+- GIVEN a script unit with no judge whose check returns `MAYBE` WHEN the gate decides THEN the run pauses with the reason `not_decided` and no retry is spent
+- GIVEN a `MAYBE` marked `environmental` WHEN the gate decides THEN it escalates as an environmental result with no judge session
+- GIVEN a judgement ESCALATE with the reason `place_unnamed` WHEN the gate decides THEN it pauses and the retry counter is unchanged
+
+
 ## Acceptance criteria
 
 - HUM-AC1 (HUM-B1): A source test asserts the interrupt is the first statement of the human node
@@ -243,3 +253,4 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 - HUM-AC17 (HUM-B22): A fixture check that returns 25 failing findings leaves a payload whose `blockers` holds the first 20 and whose `blockers_left_out` is 5, one that returns 20 leaves `blockers_left_out` 0, and a fixture judge whose UNVERIFIABLE blocker has 1500 characters of evidence with a planted API key pattern leaves a `problem` of 1000 characters that ends in `…` and holds no part of the key
 - HUM-AC18 (HUM-B23): A fixture judge that calls a tool outside its view set leaves a payload whose reason begins `guard:` and whose `guard` holds `outside_call`, the tool's name and `subagent` false; one that runs a shell command no declared prefix starts has `prefix` `undeclared`; and one whose session id equals the step's has `same_session` and no tool
 - HUM-AC19 (HUM-B24, HUM-B25, HUM-B26): A fixture session with one read refused outside the workspace leaves a payload entry of class `outside_workspace` and `path_class` `outside`, one refused inside it `inside_workspace` and `inside`, a refused shell call `command` with the longest declared prefix its command line starts with or `undeclared`, and a refused name of which the session's record holds no failed call `unclassified`; neither the payload nor the `pause` record holds a path or a command text beyond the prefix
+- HUM-AC20 (HUM-B27): A fixture check that returns `MAYBE` reaches its judge with the reason, asks a person with no judge, and escalates as environmental when marked so, none spending a retry

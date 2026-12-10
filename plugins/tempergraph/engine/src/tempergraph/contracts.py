@@ -820,11 +820,13 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner: Literal["step", "earlier", "criterion", "unknown"] | None = None  # JDG-B30: whose defect a block is
 
 
 @dataclass(frozen=True, kw_only=True)
 class Judgement:
     criteria: tuple[CriterionFinding, ...]
+    remarks: tuple[str, ...] = ()  # JDG-B29: notes that decide nothing
     coverage: Mapping[str, int] = field(default_factory=dict)
     gap: bool = False
     gap_unread: bool = False
@@ -844,8 +846,9 @@ class CheckFinding:
 
 @dataclass(kw_only=True)
 class CheckResult:
-    result: Literal["PASS", "MAYBE", "FAIL"]
+    result: Literal["PASS", "MAYBE", "FAIL"]  # MAYBE is "not decided" (HUM-B27)
     evidence: str = ""
+    reason: str = ""  # why the check did not decide (HUM-B27)
     environmental: bool = False
     untracked_only: bool = False
     findings: list[CheckFinding] = field(default_factory=list)
