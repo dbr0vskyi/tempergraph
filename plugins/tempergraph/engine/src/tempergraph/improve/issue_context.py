@@ -694,6 +694,115 @@ def answers(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str
             "cost": cost, "answered": answered}
 
 
+PAIRS_SHOWN = 20  # LFF-B14: the most pairs of consecutive judgements one report shows
+
+
+def _number_of(v: Any) -> int | float | None:
+    return v if report_fields.admit("number", v) is not None and not isinstance(v, bool) else None
+
+
+def _judge_files(seg: Sequence[Mapping[str, Any]], at: int, r: Mapping[str, Any]) -> int | None:
+    """LFF-B19: the number of files the judge was given, from the latest judge `agent_run` before the judgement whose
+    session key is `<unit>.<item>.<attempt>.judge`; None when there is none or it holds no `changed_base`."""
+    from tempergraph.store.layout import session_key
+
+    try:
+        want = session_key(str(r.get("unit") or ""), int(r.get("attempt")), "judge", item=r.get("item") or None)
+    except (TypeError, ValueError):
+        return None
+    for q in reversed(seg[:at]):
+        key = str(q.get("session_key") or "")
+        if q.get("kind") == "agent_run" and _unit_of(q) == _unit_of(r) and (key == want or key.endswith("." + want)):
+            paths = q.get("changed_paths")
+            return len(paths) if q.get("changed_base") and isinstance(paths, list) else None
+    return None
+
+
+def _changes(before: Mapping[str, Any], after: Mapping[str, Any], names: frozenset[str]) -> list[tuple[str, str, str]] | None:
+    """LFF-B18: the criteria whose status changed, as (id, from, to); None when either judgement holds no statuses. A
+    status the `enum` type refuses (`N/A`) is not shown."""
+    a, b = _graded(before.get("statuses"), names), _graded(after.get("statuses"), names)
+    if not a or not b:
+        return None
+    was = dict(a)
+    return [(i, was[i], s) for i, s in b if i in was and was[i] != s and "/" not in was[i] + s]
+
+
+def _marks(r: Mapping[str, Any], cid: str, outputs: frozenset[str], names: frozenset[str]) -> list[str] | None:
+    """LFF-B20: the marks of the judgement on the criterion (`defect_in:<output>`, `no_change`, `unread`); an empty
+    list when it holds none; None when the record holds no `marks`. A `defect_in` is shown only as a declared output."""
+    marks = r.get("marks")
+    if not isinstance(marks, Mapping):
+        return None
+    m = marks.get(cid)
+    m = m if isinstance(m, Mapping) else {}
+    out = [f"defect_in:{m['defect_in']}"] if isinstance(m.get("defect_in"), str) and m["defect_in"] in outputs \
+        and report_fields.admit("id", m["defect_in"], names) is not None else []
+    return out + [w for w in ("no_change", "unread") if m.get(w) is True]
+
+
+def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], units: Sequence[str],
+          names: frozenset[str], declared: Any = None) -> list[dict[str, Any]]:
+    """LFF-B14 to LFF-B21: for each pair of consecutive judgements of a unit and item (across visits) whose later one
+    blocked on the criterion the cause names, at most the latest `PAIRS_SHOWN`, the comparison of the finding (by the
+    digests the records hold), the judged artifact (head commit and `dirty`), the criteria whose status changed, the
+    files the judge was given, the later judgement's marks and its confidence. A part its records do not hold is None
+    (shown as `not recorded`); no text of the run is read."""
+    out: list[dict[str, Any]] = []
+    outputs = frozenset(s for s in _strings(declared.get("outputs")) if s) if isinstance(declared, Mapping) else frozenset()
+    cids = {str(f["cause"]).partition(":")[2] for f in findings
+            if str(f.get("cause") or "").startswith("judge_blocked:")}
+    want = set(units)
+    in_visit: dict[str, Any] = {}
+    last: dict[tuple[str, str], tuple[int, Mapping[str, Any], Any]] = {}
+    for n, r in enumerate(seg):
+        kind = r.get("kind")
+        if kind == "unit_entered" and "visit" in r:
+            in_visit[_unit_of(r)] = r["visit"]
+        if kind != "judgement" or _unit_of(r) not in want:
+            continue
+        visit = r["visit"] if "visit" in r else in_visit.get(_unit_of(r))
+        key = (_unit_of(r), str(r.get("item") or ""))
+        before = last.get(key)
+        last[key] = (n, r, visit)
+        blocked = [str(x) for x in r.get("blockers") or ()]
+        if before is None:
+            continue
+        for cid in (c for c in sorted(cids) if c in blocked):
+            _, prev, pvisit = before
+            d_now, d_was = (x.get("digests") if isinstance(x.get("digests"), Mapping) else {} for x in (r, prev))
+            now, was = d_now.get(cid), d_was.get(cid)
+            if cid not in [str(x) for x in prev.get("blockers") or ()]:
+                finding = "no_earlier_finding"
+            elif isinstance(now, Mapping) and isinstance(was, Mapping) and now.get("digest") and was.get("digest"):
+                finding = "same" if now["digest"] == was["digest"] else "different"
+            else:
+                finding = None
+            digest = now.get("digest") if isinstance(now, Mapping) and report_fields.admit(
+                "digest", now.get("digest")) is not None else None
+            chars = now.get("chars") if isinstance(now, Mapping) else None
+            shown = digest if isinstance(chars, int) and not isinstance(chars, bool) and chars >= PATH_SHOWN_MIN else None
+            h1, h2 = prev.get("head_commit"), r.get("head_commit")
+            if not h1 or not h2:
+                artifact = None
+            elif h1 != h2:
+                artifact = "different"
+            elif "dirty" not in prev or "dirty" not in r:
+                artifact = None
+            else:
+                artifact = "same" if prev["dirty"] == r["dirty"] else "different"
+            out.append({
+                "unit": _unit_of(r), "criterion": cid, "from_attempt": _number_of(prev.get("attempt")),
+                "from_visit": _number_of(pvisit), "to_attempt": _number_of(r.get("attempt")),
+                "to_visit": _number_of(visit), "finding": finding,
+                "digest": shown if finding in ("same", "different") else None,
+                "digest_short": finding in ("same", "different") and digest is not None and shown is None,
+                "artifact": artifact, "changes": _changes(prev, r, names),
+                "files": _judge_files(seg, n, r), "marks": _marks(r, cid, outputs, names),
+                "confidence": _number_of(r.get("confidence"))})
+    return out[-PAIRS_SHOWN:]
+
+
 def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], *, mode: str | None = None,
           judge_executor: str | None = None, segment_started: str | None = None,
           facts: Mapping[str, str] | None = None, declared: Any = None, repo: str | None = None,
@@ -717,4 +826,6 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
             "closed": {"models": reported_models(segment(records, segment_started), declared),
                        "tools": report_sets.tool_catalog() | declared_tools(declared),
                        "aliases": declared_aliases(declared)},  # the lists the writers hand the gate (LRF-B5, LRF-B22)
-            "answers": got_answers, "answer_emits": emits}
+            "answers": got_answers, "answer_emits": emits,
+            "pairs": pairs(segment(records, segment_started), findings, units,
+                           names_of(records, declared, findings=findings, units=units), declared)}

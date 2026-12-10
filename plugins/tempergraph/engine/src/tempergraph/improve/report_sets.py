@@ -105,6 +105,7 @@ _BY_KEY: dict[str, frozenset[str]] = {
     "text_word": FIXED_WORDS, "path_word": FIXED_WORDS, "digest_word": FIXED_WORDS, "finding_comparison": FIXED_WORDS,
     "artifact_comparison": FIXED_WORDS, "marks_word": FIXED_WORDS, "files_word": FIXED_WORDS,
     "changed_word": FIXED_WORDS, "confidence_word": FIXED_WORDS,
+    "status_from": STATUSES, "status_to": STATUSES, "mark": frozenset({"no_change", "unread"}),  # a pair line's parts
 }
 
 

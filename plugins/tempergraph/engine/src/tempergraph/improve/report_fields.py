@@ -144,7 +144,13 @@ def _table() -> dict[tuple[str, str], str]:
     add("evidence", {"unit": "id", "count": "number", "fingerprint": "digest", "repeat_class": "enum",
                      "signal": "enum", "signal_count": "number", "failed": "id", "error_class": "enum",
                      "session": "id", "changed_read": "number", "changed_total": "number", "prior_overlap": "number",
-                     "pattern": "enum", "pattern_count": "number"})
+                     "pattern": "enum", "pattern_count": "number",
+                     # one line for each pair of consecutive judgements (LFF-B14 to LFF-B21)
+                     "from_attempt": "number", "from_visit": "number", "to_attempt": "number", "to_visit": "number",
+                     "finding_comparison": "enum", "artifact_comparison": "enum", "marks_word": "enum",
+                     "files_word": "enum", "changed_word": "enum", "confidence_word": "enum", "digest_word": "enum",
+                     "finding_digest": "digest", "path_digest": "digest", "criterion": "id", "status_from": "enum",
+                     "status_to": "enum", "files": "number", "mark": "enum", "defect_in": "id", "confidence": "number"})
     add("what was answered", {"unit": "id", "decision": "enum", "reason": "enum", "criterion": "id",
                               "count": "number", "items": "number", "wait_s_median": "number", "from_unit": "id",
                               "runs": "number", "text": "engine text"})

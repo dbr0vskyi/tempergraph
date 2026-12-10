@@ -124,9 +124,14 @@ def test_lrf_ac9_every_enum_model_name_and_tool_name_field_of_the_table_is_put_t
              "summary.digest_word", "comment.digest_word", "evidence.finding_comparison",
              "evidence.artifact_comparison", "evidence.marks_word", "evidence.files_word", "evidence.changed_word",
              "evidence.confidence_word"}
+    fixed |= {"evidence.digest_word"}
     own_words |= fixed
     for field in fixed:
         assert report_sets.closed(field.split(".")[1]) is report_sets.FIXED_WORDS, field
+    # the statuses and marks of a pair line: the engine's own status words and mark words
+    own_words |= {"evidence.status_from", "evidence.status_to", "evidence.mark"}
+    assert report_sets.closed("status_from") is report_sets.closed("status_to") is report_sets.STATUSES
+    assert report_sets.closed("mark") == {"no_change", "unread"}
     left = {f for f in owned - named - own_words}
     assert not left, sorted(left)
 

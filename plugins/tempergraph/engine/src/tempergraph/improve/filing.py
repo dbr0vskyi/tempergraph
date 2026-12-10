@@ -741,7 +741,75 @@ def _repeat(f: Mapping[str, Any], collector: Gate = None) -> str:
     return f"repeat class `{cls}`" + (", signals " + ", ".join(words) if words else "")
 
 
-def _figures(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
+def _fixed(collector: Gate, field: str, word: str) -> str:
+    """A fixed word of the closed list, handed to the gate with `_` and shown with a space (LRF-B17)."""
+    _emit(collector, SECTION_FIGURES, field, word, allowed=report_sets.FIXED_WORDS)
+    return word.replace("_", " ")
+
+
+def _number_or_nr(collector: Gate, field: str, v: Any) -> str:
+    _emit(collector, SECTION_FIGURES, field, v)
+    return str(v) if v is not None else "not recorded"
+
+
+def _pair_line(p: Mapping[str, Any], collector: Gate = None) -> str:
+    """LFF-B14 to LFF-B21: one pair of consecutive judgements as ids, fixed words, statuses, digests and numbers;
+    a part its records do not hold reads `not recorded`. No text of the run is in it."""
+    section = SECTION_FIGURES
+    _emit(collector, section, "unit", p.get("unit"))
+    _emit(collector, section, "criterion", p.get("criterion"))
+    head = (f"- judgement pair `{p.get('unit')}` attempt {_number_or_nr(collector, 'from_attempt', p.get('from_attempt'))} "
+            f"visit {_number_or_nr(collector, 'from_visit', p.get('from_visit'))} to attempt "
+            f"{_number_or_nr(collector, 'to_attempt', p.get('to_attempt'))} visit "
+            f"{_number_or_nr(collector, 'to_visit', p.get('to_visit'))} on `{p.get('criterion')}`")
+    found = p.get("finding")
+    finding = f"finding {_fixed(collector, 'finding_comparison', found or 'not_recorded')}"
+    if p.get("digest"):
+        _emit(collector, section, "finding_digest", p["digest"])
+        finding += f", finding digest `{p['digest']}`"
+    elif p.get("digest_short"):
+        finding += f", finding digest {_fixed(collector, 'digest_word', 'too_short')}"
+    artifact = f"artifact {_fixed(collector, 'artifact_comparison', p.get('artifact') or 'not_recorded')}"
+    changes = p.get("changes")
+    if changes is None:
+        changed = _fixed(collector, "changed_word", "not_recorded")
+    elif not changes:
+        changed = _fixed(collector, "changed_word", "none")
+    else:
+        parts = []
+        for cid, a, b in changes:
+            _emit(collector, section, "criterion", cid)
+            _emit(collector, section, "status_from", a, allowed=report_sets.closed("status_from"))
+            _emit(collector, section, "status_to", b, allowed=report_sets.closed("status_to"))
+            parts.append(f"`{cid}` {a} to {b}")
+        changed = ", ".join(parts)
+    if p.get("files") is None:
+        files = _fixed(collector, "files_word", "not_recorded")
+    else:
+        files = _number_or_nr(collector, "files", p["files"])
+    marks = p.get("marks")
+    if marks is None:
+        shown = _fixed(collector, "marks_word", "not_recorded")
+    elif not marks:
+        shown = _fixed(collector, "marks_word", "none")
+    else:
+        words = []
+        for m in marks:
+            if m.startswith("defect_in:"):
+                _emit(collector, section, "defect_in", m.partition(":")[2])
+                words.append(f"defect_in `{m.partition(':')[2]}`")
+            else:
+                _emit(collector, section, "mark", m, allowed=report_sets.closed("mark"))
+                words.append(m.replace("_", " "))
+        shown = ", ".join(words)
+    if p.get("confidence") is None:
+        conf = _fixed(collector, "confidence_word", "not_recorded")
+    else:
+        conf = _number_or_nr(collector, "confidence", p["confidence"])
+    return f"{head}: {finding}; {artifact}; statuses changed {changed}; files {files}; marks {shown}; confidence {conf}."
+
+
+def _figures(ds: Sequence[Decision], collector: Gate = None, ctx: Mapping[str, Any] | None = None) -> list[str]:
     section = SECTION_FIGURES
     rows = []
     names = _ds_names(ds)
@@ -768,6 +836,7 @@ def _figures(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
                 _emit(collector, section, "pattern", k, allowed=report_sets.closed("pattern"))
                 _emit(collector, section, "pattern_count", v)
         rows.append(row + ".")
+    rows += [_pair_line(p, collector) for p in (ctx or {}).get("pairs") or ()]  # LFF-B14: the latest 20 pairs
     return rows
 
 
@@ -845,7 +914,7 @@ def body(d: Decision | Sequence[Decision], regression_of: int | None = None, rel
     run = _run_rows(ctx, collector)
     steps = _steps(ds, collector)
     log = _log_rows(ctx, collector)
-    figures = _figures(ds, collector)
+    figures = _figures(ds, collector, ctx)
     answered = (["## What was answered", *_answered(ds, collector), ""]
                 if str(f.get("cause") or "").split(":", 1)[0] in {*COUNT_CAUSES, THREAD_COUNT_CAUSE} else [])
     for fp in fps:
@@ -886,7 +955,7 @@ def comment_body(ds: Sequence[Decision], collector: Gate = None) -> str:
             *six, "", "## Environment", *_env_rows(ctx, f, collector), "",
             "## Run", *(_run_rows(ctx, collector) or ["- " + NO_RUN_RECORD]), "",
             "## Steps to reproduce", *_steps(ds, collector), "", "## Run log", *_log_rows(ctx, collector), "",
-            "## Evidence", *_figures(ds, collector)]
+            "## Evidence", *_figures(ds, collector, ctx)]
     return "\n".join(rows)
 
 
