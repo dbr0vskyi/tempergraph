@@ -898,6 +898,23 @@ def failing(res: CheckResult) -> list[dict[str, str]]:
 MAX_FAILED = 20
 
 
+def not_decided(res: CheckResult) -> list[dict[str, str]]:
+    """HUM-B27: what a check left not decided, as `criterion` and `reason` rows: each `maybe` finding (its message is
+    the reason) and, for a `MAYBE` result with no such finding, one row of criterion `check` with the evidence's first
+    line. Nothing for a PASS or a FAIL."""
+    if res.result != "MAYBE":
+        return []
+    rows = [{"criterion": f.criterion or "check", "reason": f.message or ""} for f in res.findings
+            if f.status == "maybe"]
+    return rows or [{"criterion": "check", "reason": clip((res.evidence or "").strip().splitlines()[0]
+                                                           if (res.evidence or "").strip() else "", 200)}]
+
+
+def proved_nothing(res: CheckResult) -> bool:
+    """HUM-B27: a command of the check did not start, so its result proves nothing about the work."""
+    return any(r.get("not_started") for r in res.runs)
+
+
 def failed_ids(res: CheckResult) -> list[str]:
     """CHK-B26: the criterion ids of the findings with status `fail`, each once, in the check's order, at most 20."""
     out: list[str] = []

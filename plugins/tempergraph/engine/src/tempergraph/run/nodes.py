@@ -652,7 +652,9 @@ class EngineNodes:
         retry = not first and bool(prev)
         prev_unit = self._previous_unit(unit, path_units)
         prev_judged = ((state.get("judgements") or {}).get(prev_unit) or {}) if prev_unit else {}
-        notes = tuple(prev_judged.get("notes") or ()) if first else ()
+        notes = tuple([*(prev_judged.get("notes") or ()), *(prev_judged.get("remarks") or ())]) if first else ()
+        if retry:  # JDG-B29: the remarks of the judgement that sent this attempt back
+            notes = tuple(str(r) for r in judged.get("remarks") or ())
         lessons_text = lessonsmod.block(lessonsmod.load(spec, unit))
         prior_check = prev.get("check") if retry else None  # BUD-B16: the previous attempt's failing check, same visit and item
         # what the attempt's prompt is made from; a refused attempt keeps it, because the judge node overwrites the
@@ -1719,7 +1721,7 @@ class EngineNodes:
         self.ctx.log.write("check", unit=unit, item=iid, attempt=att.get("attempt") if iid else None,  # per item
                            result="FAIL" if killed or busy else cres.result,
                            environmental=True if killed or busy else cres.environmental,
-                           failed=checkmod.failed_ids(cres),
+                           failed=checkmod.failed_ids(cres), not_decided=checkmod.not_decided(cres) or None,
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
                            **({"longer_limits": longer} if longer else {}))
@@ -1764,10 +1766,22 @@ class EngineNodes:
                                                   "blockers": blockers or [{"criterion": "check",
                                                                             "problem": "check FAIL"}]}}
             return write
+        undecided = checkmod.not_decided(cres)
+        if undecided and (checkmod.proved_nothing(cres) or g.judge is None):
+            # HUM-B27: a command that proved nothing takes the route of an environmental result, a gate with no judge
+            # asks a person; neither passes, spends a retry or sends the step back
+            cause = "environmental" if checkmod.proved_nothing(cres) else "not_decided"
+            att["escalate"] = cause
+            write["judgements"] = {unit: {"verdict": str(Verdict.ESCALATE), "reason": cause, "not_decided": undecided,
+                                          "blockers": [{"criterion": r["criterion"], "problem": "not decided: "
+                                                        + (r["reason"] or "no reason given")} for r in undecided]}}
+            return write
         if g.judge is None:  # a script unit gated by its check alone
             write["judgements"] = {unit: {"verdict": str(Verdict.PROCEED), "reason": "check_only"}}
             return write
         write["judgements"] = {unit: self._judge_session(unit, state, att, cres, workdir)}
+        if undecided:  # HUM-B27: the judge was given the fact and the reason; the record says what was not decided
+            write["judgements"][unit]["not_decided"] = undecided
         if u.step is not None and (u.step.effort_ladder or u.step.escalation is not None or any(
                 sw.switch is not None and unit in sw.switch.rearm_units() for sw in spec.units.values())):
             level = (write["judgements"][unit].get("risk") or {}).get("level")  # a level is its own binding
@@ -2281,6 +2295,8 @@ class EngineNodes:
             criteria_digest=criteria_digest(g.criteria), head_commit=before.head, dirty=before.dirty,
             **({"claim": claim[0]} if claim else {}),
             **({"reread": reread} if reread is not None else {}),
+            **({"remarks": len(outcome.remarks)} if outcome.remarks else {}),
+            **({"owners": {str(b["criterion"]): b["owner"] for b in outcome.blockers}} if outcome.blockers else {}),
             **({"gap_statement": statement} if statement else {}),
             **({"deferred": [{"capability": d.capability, "reason": d.reason} for d in views.deferred]}
                if views.deferred else {}),

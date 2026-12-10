@@ -820,11 +820,13 @@ class CriterionFinding:
     defect_in: str | None = None
     no_change: bool = False
     unread: bool = False
+    owner: str | None = None  # JDG-B30: `criterion` when the judge says the criterion itself is the defect
 
 
 @dataclass(frozen=True, kw_only=True)
 class Judgement:
     criteria: tuple[CriterionFinding, ...]
+    remarks: tuple[str, ...] = ()  # JDG-B29: points that block nothing
     coverage: Mapping[str, int] = field(default_factory=dict)
     gap: bool = False
     gap_unread: bool = False
