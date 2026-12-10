@@ -49,6 +49,7 @@ catalog.
 | 3 | Paused for a person | Walk them through it ([references/pauses.md](references/pauses.md)) |
 | 4 | Stopped or drained | Say why and offer the resume command the message gives |
 | 5 | Retries spent, timeout, loop budget, or infra failure | Never call it a success; after an infra failure never offer `proceed` |
+| 124 | A `wait` timed out with the run still alive; the run did not fail | Wait again or tell the person; never report a failed run |
 | 127 | Engine not installed | Send the person to the install skill |
 
 ## Read-only questions

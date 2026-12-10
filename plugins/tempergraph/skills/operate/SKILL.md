@@ -18,7 +18,8 @@ verbs, never with scripts of your own.
 - **Check before spend.** `tempergraph run <workflow> --check …` first, with the exact arguments.
 - **Wait, do not poll.** Start each run in the background with `--json` and wait for the process to exit; a
   pause exits too. For several live threads use one `tempergraph wait <thread> <thread> --any`; it returns on
-  the first pause or end, not on each gate verdict. Never loop over log files or exit files.
+  the first pause or end, not on each gate verdict; add `--skip-stopped` to leave out threads that were not
+  running when the wait began. A wait that times out exits 124: keep waiting or tell the person. Never loop over log files or exit files.
 - **Read through the verbs.** `tempergraph status <thread> --detail --unit <unit>`, `tempergraph logs <thread>
   --kind check`, `tempergraph events <thread>`, `tempergraph facts <thread>`. Raw files under `.tempergraph/`
   are the last resort.
@@ -38,7 +39,7 @@ verbs, never with scripts of your own.
    - answer with `tempergraph resume <workflow> <thread> --decision <word> --reason <engine_defect|judge_error|environment|plan|request|other> --as-agent`,
      with `--feedback '…'` saying what to change on `retry`. The engine refuses an agent's decision at a
      pause without `--reason` (exit 2, before any change). A usage-limit pause takes no decision.
-3. **On exit 5**, read `tempergraph status <thread> --detail` and `tempergraph logs <thread>`, then hand the
+3. **On exit 5** (of a run, or of a `wait` over a run that failed; a `wait` that timed out is 124), read `tempergraph status <thread> --detail` and `tempergraph logs <thread>`, then hand the
    cause to the troubleshoot skill or to the person. Do not retry an infrastructure failure more than once.
 4. **On exit 0**, report the outcome, cost and branch, then `tempergraph improve review show <thread>` for
    what the loop recorded about the run.
@@ -54,4 +55,5 @@ verbs, never with scripts of your own.
 | 3 | Paused | Step 2 |
 | 4 | Stopped or drained | `tempergraph resume <workflow> <thread> --as-agent` continues a drained thread |
 | 5 | Budget spent or infrastructure failure | Step 3 |
+| 124 | A `wait` timed out with a thread still running; no run failed | Keep waiting or tell the person |
 | 127 | Engine not installed | Send the person to the install skill |

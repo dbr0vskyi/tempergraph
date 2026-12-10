@@ -399,6 +399,29 @@
       "line": "`wait` now prints why each stopped thread stopped and which still run, with `--text` for text; its help states the timeout and exit codes.",
       "group": "Run state",
       "note": "The `wait` document gains `stops` (the `why` document of each named thread that is not running) and `threads` (one entry per named thread, with `stopped_before_wait` on each thread that is not running), in the single-thread form too; `--text` prints the reason first, then the running threads, then each stop document. `wait --any` reads every named thread at its first poll. `wait --help` states the default of `--timeout` and the exit codes 0, 2, 3, 4 and 5. Proof: WTV-AC1 to WTV-AC7, CLI-AC24."
+    },
+    {
+      "id": "E0.12.0-20",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": true,
+      "surface": "cli",
+      "subject": "A `wait` that passes its time limit now exits 124 instead of 5, `--timeout 0` waits with no limit, and `wait --any --skip-stopped` leaves out stopped threads.",
+      "detect": [],
+      "migrate": {
+        "action": "owner",
+        "reason": "a caller outside this repository that tests the exit code of `wait` for 5 to find a timeout must test for 124; 5 of a wait now means only a run's spent budget or infrastructure failure"
+      },
+      "proof": [
+        "CON-AC10",
+        "WTV-AC3",
+        "WTV-AC8",
+        "WTV-AC9",
+        "CLI-AC25"
+      ],
+      "line": "`wait` now exits 124, not 5, when its time limit passes; `--timeout 0` waits with no limit; `--skip-stopped` is new.",
+      "group": "Run state",
+      "note": "A `wait` or `wait --any` that ends because its time limit passed now exits 124 (it exited 5), also when the thread's run lock is held; its document keeps `reason` `timeout`. Exit 5 of a wait is only a run's spent budget or infrastructure failure, read from the run's `exit.json`, and no recorded 124 is read as a thread's own code. `--timeout 0` waits with no time limit and a negative `--timeout` is refused with exit 2. `wait --any --skip-stopped` ends on the first of the named threads that were running at its first poll, or of all of them when none was. Callers that tested a wait for 5 at a timeout and what each does now: the `WAIT_EXIT_MEANING` help constant puts the timeout on 124 and leaves 5 for budget or infrastructure failure; the tests `test_wait_verb.py`, `test_wait_lock_release.py`, `test_wait_runner_frees_lock.py`, `test_operator_surface.py` and `test_command_turn_status.py` assert 124 at a timeout; `test_cli_help.py` pins the help words of 124 and 5; the exit tables of the running guide, the `run`, `operate` and `troubleshoot` skills and the site's CLI page and `wait` page list 124 as a wait's timeout and keep 5 for a run's failure. Hooks and scripts of this repository test no wait for 5."
     }
   ],
   "release": {
