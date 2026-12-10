@@ -8,8 +8,9 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.executors.standins import standin
-from tempergraph.improve import report_fields, report_sets
+from tempergraph.improve import loop_report, report_fields, report_sets
 from tempergraph.run import gate
+from tempergraph.store.layout import state_root_path
 
 from .test_judge_block_place import block, row
 from .test_judge_reread import CLEAN, two_blockers
@@ -57,6 +58,8 @@ def test_juo_ac6_the_file_names_reach_no_pause_judgement_or_report_field(repo: P
     for r in records(repo):
         if r["kind"] in ("pause", "judgement"):
             assert CANARY not in json.dumps(r) and "not_opened" not in r
+    doc = loop_report.report(state_root_path(repo), ["demo"], None)
+    assert CANARY not in json.dumps(doc) and "not_opened" not in json.dumps(doc)
 
 
 def test_juo_ac6_a_no_place_pause_holds_neither_key(repo: Path) -> None:
