@@ -2306,7 +2306,8 @@ def _matrix(ctx: Any, check: str, asked: dict[str, list[str]], where: dict[str, 
     got = traceability.read_collection(ctx)
     work = Path(ctx.workdir)
     if got.reason:
-        traceability.record_time(work, check, got.seconds, item)
+        if got.seconds:  # TRM-B13: a collection that ran, read or not; none ran when no command is declared
+            traceability.record_time(work, check, got.seconds, item)
         return None, f"matrix not built: {got.reason}"
     marked = {(lead.file, lead.test): (lead.kind, lead.what) for lead in (_leads(ctx) if leads is None else leads)}
     matrix = traceability.build_matrix(asked, got.tests, lambda f: _read_path(ctx, f), _test_spans, marked, where)

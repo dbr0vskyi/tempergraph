@@ -105,7 +105,7 @@ def test_trm_ac5_a_test_that_is_no_lead_has_no_lead_found_and_none_says_public_e
 
 
 def test_trm_ac10_the_document_is_a_table_rewritten_by_each_build(work: Path) -> None:
-    """TRM-AC10 (TRM-B10)."""
+    """TRM-AC10 (TRM-B10), AC 5."""
     _put(work, "tests/test_a.py", "def test_crt_ac1_one():\n    pass\n\n\ndef test_crt_ac1_two():\n    pass\n")
     both = [Collected("tests/test_a.py", "test_crt_ac1_one"), Collected("tests/test_a.py", "test_crt_ac1_two")]
     path = traceability.write_document(work, "code", _build(work, {"CRT-AC1": ["CRT-B1"]}, both))

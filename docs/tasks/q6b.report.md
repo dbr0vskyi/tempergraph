@@ -12,14 +12,14 @@
 
 ## Verification
 
-The phases' own runs, as their notes report them (the one run through the preview is the gate's evidence):
+The runs of the phases and of this visit, as the session saw them (the one run through the preview is the gate's evidence):
 
-- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_collection.py`: 7 passed in phase 1 and again in phase 2.
-- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_matrix.py`: 8 passed in phase 2.
-- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_checks.py`: 13 passed in phase 3.
-- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_brief.py`: 3 passed in phase 4.
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_collection.py`: 7 passed in phase 1 and again in phase 2; passed in the run of this visit with the other three traceability files and `tests/test_code_base.py` (43 passed together).
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_matrix.py`: 8 passed in phase 2, and in the run of this visit.
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_checks.py`: 13 passed in phase 3, and in the run of this visit.
+- `cd plugins/temperspec-tgraph && python -m pytest tests/test_traceability_brief.py`: 3 passed in phase 4, and in the run of this visit.
 - `cd plugins/temperspec-tgraph && ruff check .`: the new files were clean in phases 1 and 2; one unused `Callable` import was fixed in phase 2.
-- `cd plugins/temperspec-tgraph && python -m pytest`: not run in full by a phase. Phase 3 ran `tests/test_criterion_tests.py` (it failed once, then passed after the fix below) and `tests/test_phase_coding.py` (passed). `tests/test_side_by_side_runs.py` was cut off at the time limit and was not seen finishing. The gate runs the full suite.
+- `cd plugins/temperspec-tgraph && python -m pytest`: not run in full by the session. The gate's full run of the previous attempt had 2 failures; the one it named is `tests/test_code_base.py::test_a_command_that_fails_the_same_at_the_base_is_environmental`, found and fixed (see Deviations). The other failure was not named in the gate's evidence. To look for it the session ran, as plain commands, the test files that read the checks or `outcome.json` over scratch repositories (about 30 files, among them `tests/test_side_by_side_runs.py`, `tests/test_outcome_pause.py`, `tests/test_phase_coding.py`, `tests/test_criterion_tests.py`, `tests/test_file_removal*.py`, `tests/test_regeneration*.py`, `tests/test_independent_review.py` and `tests/test_judge_reading.py`): every one passed after the fix (1,033 tests in five runs, with the traceability files). The second failure of the gate's run is therefore not identified; it may have been the same untracked `.tempergraph/` in another test, now fixed, or a test that fails only under the load of the full run.
 
 This repository's `tempergraph.commands.json` declares no `collect_commands` (the open question of the hand-off was taken as `a`, so the file is not edited). The matrix is therefore not built on this repository's own runs until it declares one. Where no command is declared the three checks read ids as they do today, which the existing tests of the three criteria (`tests/test_criterion_tests.py`, `tests/test_phase_coding.py`, `tests/test_side_by_side_runs.py`, `tests/test_outcome_pause.py`, `tests/test_outcome_pause_run.py`, `tests/test_gate_criteria.py`, `tests/test_temperspec.py`) prove. None of them needed a change.
 
@@ -32,5 +32,7 @@ This repository's `tempergraph.commands.json` declares no `collect_commands` (th
 - The phase check passes the whole plan's specs to `_proof` as an argument for behaviours, instead of changing the phase plan's `specs` field, so the `Related specs` evidence line is unchanged.
 - In `_result`, the matrix line is placed before the `Criterion tests` line, which `tests/test_criterion_tests.py` pins as last. This fixed a first failing run.
 - The comment ids `CRT-AC17` and `TRM-AC6` were added to the tests of `tests/test_traceability_brief.py` so the criterion ids are carried.
+- Fix of the gate's finding on the full suite: `checks._matrix` wrote `.tempergraph/traceability/time.json` even when no collection command is declared, so `tests/test_code_base.py::test_a_command_that_fails_the_same_at_the_base_is_environmental` saw an untracked `.tempergraph/` in its scratch repository. TRM-B13 asks for the seconds only when a check runs the collection commands or builds the matrix, so the failed-collection branch now records the time only when a command ran (seconds above 0). `checks.py` changed beside the plan's rows 3.2 to 3.6, in the same file.
+- Fix of the gate's finding `ts-code-named`: the task criteria `AC 2` to `AC 5` are now named in a comment or docstring of the test that the Rows table names (`# CRT-AC17, AC 2`, `TRM-AC6, AC 3`, `TRM-AC7 (TRM-B7), AC 4`, `TRM-AC10 (TRM-B10), AC 5`), because the check reads the task id `AC <n>` and not the spec id. The four test files are the files of rows 4.1, 3.1, 1.1 and 2.1.
 - Step 7, specs outside the plan's front matter: the phases found none made false by the change, but they did not search the spec folders beyond the plan's named specs. I did not search further at the join.
 - No row is left unmarked.

@@ -33,7 +33,7 @@ def _spec_text(spec: str, criterion: str) -> str:
     return match.group(1).strip()
 
 
-def test_crt_ac17_brief_asks_the_judge_to_answer_each_lead():  # CRT-AC17
+def test_crt_ac17_brief_asks_the_judge_to_answer_each_lead():  # CRT-AC17, AC 2
     brief = (ROOT / "judges" / "code.md").read_text(encoding="utf-8")
     leads = next(line for line in brief.splitlines() if line.startswith("- Leads and named tests"))
     assert "around the entry" in leads

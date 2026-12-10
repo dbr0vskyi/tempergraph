@@ -250,7 +250,7 @@ def _code(tmp_path: Path, name: str, collect: list[str] | None, lines: list[str]
 
 
 def test_trm_ac6_the_code_check_reads_the_collection(tmp_path: Path) -> None:
-    """TRM-AC6: must-fail (the test that carries AC 2 is not collected) and must-pass (both are)."""
+    """TRM-AC6, AC 3: must-fail (the test that carries AC 2 is not collected) and must-pass (both are)."""
     _, res = _code(tmp_path, "fail", [LISTER], [FIRST])
     bad = _fails(res, "ts-code-proof")
     assert bad and "AC 2" in bad[0].message and all("AC 1" not in f.message for f in bad)

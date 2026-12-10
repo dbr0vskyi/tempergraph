@@ -113,7 +113,7 @@ def test_rcm_ac11_an_absolute_path_or_a_path_naming_no_file_is_no_test(work: Pat
 
 
 def test_trm_ac7_a_collection_that_cannot_be_read_says_why(work: Path) -> None:
-    """TRM-AC7 (TRM-B7): no `collect_commands`, an exit code 2, no `path::name` line, a refused command and a command
+    """TRM-AC7 (TRM-B7), AC 4: no `collect_commands`, an exit code 2, no `path::name` line, a refused command and a command
     left to the gate each give no tests, a reason and the seconds the commands ran."""
     _put(work, "tests/test_a.py", "")
     _declare(work, ["python3 list_tests.py"], None)
