@@ -1,5 +1,7 @@
 # Loop reports go upstream by default, in a published form behind a gate
 
+Narrowed by [`a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding`](a-report-to-the-runs-own-repository-may-hold-the-path-of-a-finding.adr.md): that record narrows constraint C2 for a report filed to the run's own repository, which may hold the path of a blocking finding; the rest of this record stands.
+
 ## Context
 
 The improvement loop files what it finds as issues. The written rules held a report back: ids and numbers only, a cap of 3 new issues a day. The owner decided otherwise on 2026-12-02: "without findings for engine it will not progress/be improved, it should be enabled by default; with option to disable or enable with confirmation/review. let agents to report, especially if it is orchestrator on top of tempergraph [...] we need to do it right, not to force users disable it or being afraid of it." On 2026-12-03 he added, in his words: the identifiers stay ("keep everywhere"); a report may carry "both", ids and a cause sentence; "do not set cap."; "notice every time, non blocking always"; a repeat is filed "if retry was caused by something we could fix to avoid next time" and not when it "forced step to polish the work"; a cause of the machine is filed when "potentially fixable" and left out when "completely locally"; the first line is the "shorter line"; filing is enabled now, without waiting for the graded sample: "we should test sooner to fail fast and get data".
