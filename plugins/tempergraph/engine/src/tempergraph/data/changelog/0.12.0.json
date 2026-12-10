@@ -436,6 +436,14 @@
       "The machine's turn goes to the run that has waited longest, and `status` shows each run's place.",
       "`evals sheet` lists the labels an agent prepared and `evals confirm` confirms them in bulk; a relayed confirmation must name `evals confirm`.",
       "The improvement loop's issues and comments name only ids the workflow declares or the engine assigns, words of closed lists, numbers and hashes, and refuse a credential shape; what it records is unchanged."
+    ],
+    "upgrade": [
+      {
+        "ids": [
+          "E0.12.0-20"
+        ],
+        "text": "If a script or a session of yours tests the exit code of `wait` for 5 to find that the wait timed out, test for 124 instead. 5 of a wait now means only a run's spent budget or infrastructure failure."
+      }
     ]
   }
 }

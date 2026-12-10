@@ -110,7 +110,7 @@ def test_wait_any_first_named_pauses_during_the_wait_wtv_ac2(
 
 def test_wait_timeout_names_the_running_threads_and_prints_no_stop_wtv_ac3(
         repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
-    # WTV-AC3 (WTV-B1, WTV-B2, WTV-B3), AC 2: a timeout, in both forms of wait
+    # WTV-AC3 (WTV-B1, WTV-B2, WTV-B3), AC 1: a timeout, in both forms of wait
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "C-1")[0] == ExitCode.PAUSED
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "C-2")[0] == ExitCode.PAUSED
     clocked(monkeypatch, Polls())
@@ -234,7 +234,7 @@ def test_wait_default_timeout_and_refused_timeouts_wtv_ac6(
 
 def test_wait_timeout_zero_waits_with_no_limit_wtv_ac8(
         repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
-    # WTV-AC8 (WTV-B9, WTV-B12): 0 is no time limit; a bound on the polls keeps an unbounded wait from hanging the suite
+    # WTV-AC8 (WTV-B9, WTV-B12), AC 2: 0 is no time limit; a bound on the polls keeps an unbounded wait from hanging the suite
     for i in range(1, 5):
         assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", f"H-{i}")[0] == ExitCode.PAUSED
 
@@ -262,7 +262,7 @@ def test_wait_timeout_zero_waits_with_no_limit_wtv_ac8(
 
 def test_wait_that_times_out_writes_nothing_wtv_ac1(
         repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
-    # WTV-AC1, DUR-AC3: a plain wait that ends at 124 leaves every file hash unchanged
+    # WTV-AC1, DUR-AC3, AC 5: a plain wait that ends at 124 leaves every file hash unchanged
     assert cli(repo, pausing(), "run", "demo", "notes", "--task-id", "I-1")[0] == ExitCode.PAUSED
     clocked(monkeypatch, Polls())
     root, home = state_root_path(repo), Path.home()
@@ -275,7 +275,7 @@ def test_wait_that_times_out_writes_nothing_wtv_ac1(
 
 def test_wait_any_skip_stopped_wtv_ac9(
         repo: Path, kept: list[Callable[[], None]], monkeypatch: pytest.MonkeyPatch) -> None:
-    # WTV-AC9 (WTV-B13), DUR-AC3: --skip-stopped leaves out threads not running at the first poll
+    # WTV-AC9 (WTV-B13), DUR-AC3, AC 4: --skip-stopped leaves out threads not running at the first poll
     def start(run_id: str, executor: Callable[[], Any]) -> None:
         assert cli(repo, executor(), "run", "demo", "notes", "--task-id", run_id)[0] in (0, ExitCode.PAUSED)
 
