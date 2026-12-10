@@ -91,6 +91,21 @@ WHEN the discovery step ends in a run whose triage note lists an owner decision 
 - GIVEN G21 left out of a pause of 20 questions WHEN the hand-off is written THEN `Decisions` says that G21 took its default
 - GIVEN `never` and G1 taken with its default `a` WHEN the hand-off is written THEN `Decisions` says that G1 took its default `a`
 
+### OWQ-B12 The hand-off keeps the owner's answers
+
+WHEN the hand-off of discovery records an assumption, a default taken, an open question or an option other than the answer for a question the owner answered at the pause THE discovery check SHALL fail the step with a finding that names the question.
+
+- GIVEN U4 answered `b` WHEN `Uncertainties closed` says `U4: Assumed: …` THEN the check fails and its finding names U4
+- GIVEN G2 answered `b` WHEN `Decisions` says that G2 took its default `a`, or was answered `a` THEN the check fails and its finding names G2
+- GIVEN G1 taken at the deadline with its default WHEN `Uncertainties closed` says `G1: Assumed: …` with what it costs if wrong THEN the check passes for G1
+
+### OWQ-B13 The answers reach discovery as text
+
+WHEN the discovery step or its judge starts after the pause THE workflow SHALL give it each question's name with the owner's answer, and the names a deadline answered with the default, as text in its brief, and tell it of no file to open for them.
+
+- GIVEN G2 answered `b` WHEN the discovery session starts THEN its brief holds `g2: b` and no path of the run's state
+- GIVEN G1 taken at the deadline WHEN the judge of discovery starts THEN its brief names G1 among those that took their default
+
 ### OWQ-B11 A blocking question the reading could not answer is asked in words
 
 WHEN a run whose conversation value is `blocking` or `always` ends its reading sessions, and the reading session of an uncertainty row that says `Blocks` reported `Not answered` THE workflow SHALL put into the pause, after the owner decisions, one text question named by the row's id in lower case, whose wording gives the row and whose default is to take the reading that changes the least of what exists.
@@ -113,3 +128,5 @@ WHEN a run whose conversation value is `blocking` or `always` ends its reading s
 - OWQ-AC9 (OWQ-B9): The discovery prompt names the owner's answers and tells the session to close each owner decision on its answer instead of its default, and on its default when it has no answer, with no open question left in the spec; an answer given with `resume --answers FILE` and one given with `--decision answer:g2=b` each reach it
 - OWQ-AC10 (OWQ-B10): The discovery prompt tells the session to list under `Decisions` in the hand-off each owner decision of the triage note as answered, with the option chosen, or as a default taken, under each of the three conversation values
 - OWQ-AC11 (OWQ-B11): The list of questions holds one text question, named by the lower-case row id and defaulting to the reading that changes the least, for an uncertainty row that says `Blocks` whose reading session reported `Not answered`, and none for such a row reported `Answered`, for a row that says `Shapes`, or on `never`
+- OWQ-AC12 (OWQ-B12): After a pause, the discovery check fails a hand-off that records `Assumed:`, a default taken, an open question or another option for an answered question, with a finding that names the question, and passes one that records `Assumed:` for a question that took its default
+- OWQ-AC13 (OWQ-B13): After an answered pause, the rendered brief of the discovery step and that of its judge hold each answered question's name and answer and no path under the state root, and neither tells the session to open a file of answers

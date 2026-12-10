@@ -14,7 +14,7 @@ Findings of the reading sessions, one line for each gap row and each open questi
 
 {gap_finding}
 
-The owner's answers to the questions of the pause (an answers file with each question's name and answer, and the names a deadline answered with the default under `defaulted`), or `none` when the run made no pause:
+The owner's answers to the questions of the pause, given here in full as text: one `name: answer` line for each question (the name is the row's id in lower case), then, after a deadline, a line that lists the names that took their default instead of an answer; `none` when the run made no pause. There is no file of answers to open:
 
 {answers}
 
@@ -43,7 +43,7 @@ You do not own:
 2. For each gap, read the existing documents the note names and the code the gap concerns. A claim about the code is a hypothesis until you have read it in the code. Read narrowly: search for ids and names with grep first, read the line ranges you need instead of whole files, and stop reading once each gap has its answer. A finding is a claim to confirm in the file it names before a document rests on it. When the findings say `none`, no reading session ran: read each gap's documents and the code it concerns yourself.
 3. Give every uncertainty row that says `Blocks` or `Shapes` its end before you write a behaviour that rests on it, and write the end under `## Uncertainties closed` in the hand-off, led by the row's id:
    - `Answered:` when a finding, or your own reading, shows the answer in a file. Confirm it in that file and name the path and lines.
-   - `Owner:` when the owner's answers hold it, with the answer.
+   - `Owner:` when the owner's answers hold it, with the answer. A question the owner answered is always closed this way, on that answer: never `Assumed:`, a default or another option, in the hand-off and in every document; the check fails a hand-off that does otherwise. Only a question that took its default, or that nobody asked, may be assumed.
    - `Assumed:` when neither does and the Limits let the run go on: the reading that changes the least of what exists, with `If wrong:` and what it costs. An assumption is visible; a behaviour that silently picks one reading is not.
 4. Close each gap with the document its kind asks for:
    - `spec gap`: a new spec, or new behaviours in the spec that owns the capability.

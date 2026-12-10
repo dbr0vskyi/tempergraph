@@ -24,12 +24,33 @@
         "PDL-AC5"
       ],
       "note": "The plan check of a simple plan (`ts-plan-links`) and the expand check (`ts-exp-links`) took the first path in a code span from every line of the section Docs to update, so a correct plan that said in a sentence that a file is not updated failed for that file (thread m2: \"None.\" followed by a sentence naming generated files, 2 fires and 1 pause). They now read a list item that begins with a path, in a code span or as a bare `.md` file name, and no other line: a sentence, a paragraph, a table row or an item that begins with other words lists no document, and `None` in any case, with or without a reason or a sentence, lists none. A listed document with no `docs` row still fails, now with a finding that names the path and says the document would be left as it was although the change makes it false, and its fix says to give it a `docs` row or take the item out. The plan rule, the plan brief and the expand brief state this form and the one way to say that no document is updated. A plan that lists a document by a sentence or a table row is no longer asked for a `docs` row for it (PDL-B1 to PDL-B5)."
+    },
+    {
+      "id": "E0.9.0-2",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the discovery check fails a hand-off that records an assumption, a default or another option for a question the owner answered, and the discovery briefs give the answers as text",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one discovery criterion is added (ts-dis-answered) and two briefs are reworded; no setting, declaration or stored document of a run changes, and a run that made no pause is checked as before"
+      },
+      "line": "Discovery's check fails a hand-off that does not close a question the owner answered on that answer.",
+      "group": "Discovery",
+      "proof": [
+        "OWQ-AC12",
+        "OWQ-AC13"
+      ],
+      "note": "The discovery check accepted `Assumed:` for any question and never compared the hand-off with the owner's answers, so a hand-off could record an assumption or the default for an answered question and every gate passed it. The new criterion ts-dis-answered reads the answers of the pause, leaves out the names a deadline filled with their default, and fails a hand-off whose `Uncertainties closed`, `Decisions` or `Open questions` records `Assumed:`, a default taken, `Until answered:` or another option label for an answered question, with a finding that names the question and the answer; a question that took its default may still be recorded as assumed, and a run with no pause has nothing to compare (n_a). The discovery brief called what it gives the session an answers file, and sessions tried to open it and were refused: the brief and its judge's brief now say that the answers are given in full as text, one `name: answer` line for each question and the names that took their default, and that there is no file to open (OWQ-B12, OWQ-B13)."
     }
   ],
   "release": {
-    "summary": "The plan and expand checks now read a document in a plan's Docs to update only from a list item that begins with its path, so a sentence that says a file is not updated no longer fails the plan.",
+    "summary": "The plan and expand checks now read a document in a plan's Docs to update only from a list item that begins with its path, so a sentence that says a file is not updated no longer fails the plan. Discovery now keeps the owner's answers: its check fails a hand-off that assumes or defaults an answered question.",
     "highlights": [
-      "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none."
+      "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none.",
+      "Discovery's check fails a hand-off that does not close a question the owner answered on that answer."
     ]
   }
 }

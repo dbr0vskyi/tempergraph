@@ -1025,7 +1025,7 @@ def _names(ctx: Any, criterion: str) -> list[CheckFinding]:
 def discovery_check(ctx: Any) -> Any:
     """ts-dis-form, ts-dis-budget, ts-dis-over, ts-dis-names, ts-dis-links, ts-dis-named, ts-dis-literal,
     ts-dis-wording, ts-dis-specname, ts-dis-depends, ts-dis-adrform, ts-dis-adrbody, ts-dis-adrpointer, ts-dis-adrlead, ts-dis-adrspecs, ts-dis-adrpair, ts-dis-adrunread, ts-dis-reading, ts-dis-uncertain,
-    ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
+    ts-dis-answered, ts-dis-narrow, ts-dis-ruleread, ts-dis-commit.
 
     In a preview (the session's own call, before it hands anything over and before the commit that follows it) the
     hand-off is read from the path the state holds, else `<task id>.handoff.md` beside the triage note (or in
@@ -1048,6 +1048,7 @@ def discovery_check(ctx: Any) -> Any:
     found += _decision_pairs(ctx, "ts-dis-adrspecs", "ts-dis-adrpair", "ts-dis-adrunread")
     found += _reading(ctx, text, path)
     found += _uncertain(ctx, text, path)
+    found += _against_answers(ctx, text, path)
     found += _architectural_handoff(ctx, text, path)
     found += _prompt_says("ts-dis-narrow")
     found += _prompt_says("ts-dis-preview")
@@ -1397,6 +1398,75 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
         elif end.group(1).lower() == "assumed" and not fmt.IF_WRONG.search(mine[0]):
             found.append(_find("fail", crit, u.id, f"the assumption taken for {u.id} does not say what it costs if it "
                                "is wrong", "end the line with `If wrong: <what it costs>`"))
+    return found or [_ok(crit, path)]
+
+
+# The hand-off sections where a question of the pause is ended, and what in their lines says that it was not ended on
+# the owner's answer: an assumption, a default taken, an open question kept until an answer, or another option label.
+ANSWERED_SECTIONS = (CLOSED_HEADING, "Decisions", "Open questions")
+NOT_THE_ANSWER = re.compile(r"\bAssumed\s*:|\bdefault taken\b|\btook (?:its|the) default\b|"
+                            r"\b(?:taken|closed|kept|left) (?:on|at|with) (?:its|the) default\b|\bUntil answered\s*:",
+                            re.I)
+# The option label a line says it closed on: `Owner: b`, `Owner: b) 78`, `answered `b``, `answered b (78)`.
+CHOSEN_LABEL = re.compile(r"\b(?:Owner\s*:|answered)\s*(?:option\s+)?`?\(?([a-z])(?=[)`.,;:]|\s*$|\s+\()", re.I)
+
+
+def _answers_given(ctx: Any) -> tuple[dict[str, str] | None, str]:
+    """The answers the owner gave at the pause, by question name, with the names a deadline filled with their default
+    left out; (None, why) when the run made no pause or the file is not the form the engine writes. The answers file
+    sits under the run's state, outside the workspace, so it is opened by its path and not through the workspace."""
+    path = checks.artifact_path(ctx, "answers")
+    if not path:
+        return None, "the run made no pause for the owner"
+    try:
+        doc = json.loads((Path(ctx.workdir) / path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, "the answers of the pause cannot be read"
+    given, held = (doc.get("answers"), doc.get("defaulted", [])) if isinstance(doc, dict) else (None, None)
+    if not isinstance(given, dict) or not isinstance(held, list):
+        return None, "the answers of the pause are not in the form the engine writes"
+    taken = {str(n) for n in held}
+    return {str(k): ", ".join(map(str, v)) if isinstance(v, list) else str(v)
+            for k, v in given.items() if str(k) not in taken}, ""
+
+
+def _against_answers(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-answered: no line of the hand-off's `Uncertainties closed`, `Decisions` or `Open questions` that names a
+    question the owner answered states an assumption, a default or an option other than the answer. A question that
+    took its default at the deadline, or that the pause did not hold, may still be recorded as assumed."""
+    crit = "ts-dis-answered"
+    answered, why = _answers_given(ctx)
+    if answered is None:
+        return [_find("n_a", crit, path, why)]
+    note_text, _ = _read(ctx, "triage_note")
+    note = fmt.parse_triage(note_text or "")
+    options = {e.gap: {label.lower() for label, _ in e.options if label} for e in note.owners}
+    secs = {k.lower(): v for k, v in fmt.sections(text).items()}
+    found: list[CheckFinding] = []
+    for name, value in answered.items():
+        qid = name.upper()
+        if qid not in options and value.lower() in ("right", "wrong"):
+            continue  # the reading of a gap called right or wrong is no decision the hand-off records
+        labels = options.get(qid, set())
+        said = f"the owner answered {qid} with `{value}`"
+        for heading in ANSWERED_SECTIONS:
+            for line in secs.get(heading.lower(), []):
+                if not re.search(rf"(?<![\w-]){re.escape(qid)}(?![\w-])", line):
+                    continue
+                where, shown = f"## {heading}", line.strip()[:160]
+                if heading == "Open questions" and not re.fullmatch(r"\W*none\W*", line, re.I):
+                    found.append(_find("fail", crit, qid, f"{said}, and `{where}` still lists it as open: `{shown}`",
+                                       f"close {qid} on the owner's answer `{value}` and drop it from `{where}`"))
+                elif (m := NOT_THE_ANSWER.search(line)) is not None:
+                    found.append(_find("fail", crit, qid, f"{said}, and `{where}` records `{m.group(0).strip()}` "
+                                       f"for it: `{shown}`", f"close {qid} on the owner's answer: `Owner: {value}` "
+                                       f"under `{CLOSED_HEADING}`, `answered {value}` under `Decisions`, and the "
+                                       "documents on that answer"))
+                elif labels and value.lower() in labels and (c := CHOSEN_LABEL.search(line)) is not None \
+                        and c.group(1).lower() != value.lower():
+                    found.append(_find("fail", crit, qid, f"{said}, and `{where}` records option "
+                                       f"`{c.group(1)}`: `{shown}`", f"close {qid} on option `{value}`, in the "
+                                       "hand-off and in the documents"))
     return found or [_ok(crit, path)]
 
 

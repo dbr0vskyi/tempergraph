@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "unit": "ask_owner",
+  "complete": true,
+  "answers": {
+    "u1": "b",
+    "u2": "a",
+    "g1": "a"
+  },
+  "defaulted": [
+    "u2",
+    "g1"
+  ]
+}

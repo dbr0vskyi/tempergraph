@@ -1132,6 +1132,17 @@
           }
         },
         {
+          "id": "ts-dis-answered",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "The discovery check fails a hand-off whose Uncertainties closed, Decisions or Open questions records an assumption, a default taken, an open question or another option for a question the owner answered at the pause, with a finding that names the question; a question that took its default, or that the pause did not hold, may still be recorded as assumed",
+          "check_method": "The check takes the answers of the pause, leaves out the names that took their default, and for each answered question reads the lines of the hand-off's Uncertainties closed, Decisions and Open questions that name its id: none says Assumed, a default taken or Until answered, none lists it as open, and none closes an owner decision on another option label",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:discovery_check"
+          }
+        },
+        {
           "id": "ts-dis-architectural",
           "severity": "blocker",
           "verified_by": "check",
