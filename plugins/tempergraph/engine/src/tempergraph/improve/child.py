@@ -245,18 +245,29 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
     for m in [*spec.model_profile, *spec.model_profile.values(), *(u.step.model for u in spec.units.values() if u.step)]:
         aliases += [x for x in (m if isinstance(m, tuple | list) else (m,)) if isinstance(x, str)]
     units = [*spec.units, *([flow.OUTCOME_UNIT] if spec.outcome is not None else [])]
+    kids: list[subworkflow.Child] = []
     for name in subworkflow.units_of(spec):  # a sub-workflow's units, `<child>/<unit>`, as `record.py` reads a child
         rec = spec.units[name].subworkflow
         kid = subworkflow.read_child(rec.workflow) if rec is not None else None
         if isinstance(kid, subworkflow.Child):
+            kids.append(kid)
             units += [f"{name}/{u}" for u in kid.spec.units]
             kid_criteria, kid_checks = own(kid.spec)  # SWF-B9: a finding about the child's unit names the child's ids
             criteria += kid_criteria
             checks += kid_checks
     tools = [t for u in spec.units.values() if u.step for t in u.step.tools]  # LRF-B22: what the workflow grants
+    outputs = [k for u in spec.units.values() for k in ((u.step.produces if u.step else {}) or
+                                                        (u.script.produces if u.script else {}))]  # what units produce
+    outputs += [k for u in spec.units.values() if u.subworkflow is not None for k in u.subworkflow.produces]
+    texts: dict[str, str] = {}  # LRF-B17: a criterion's id to its non-empty declared text (CON-B7)
+    for s in [spec, *(k.spec for k in kids)]:
+        for d in unit_decls(s).values():
+            texts.update({str(c["id"]): str(c["text"]) for c in d["criteria"] if str(c.get("text") or "").strip()})
+        if s.outcome is not None:
+            texts.update({str(c.id): str(c.text) for c in s.outcome.final if str(c.text or "").strip()})
     return {"workflow": spec.name, "units": units, "criteria": list(dict.fromkeys(criteria)),
             "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases)),
-            "tools": list(dict.fromkeys(tools))}
+            "tools": list(dict.fromkeys(tools)), "texts": texts, "outputs": list(dict.fromkeys(outputs))}
 
 
 def started_for(root: Path, workflow: str, task_id: str, thread: str, trigger: str, home: Path | None = None) -> bool:

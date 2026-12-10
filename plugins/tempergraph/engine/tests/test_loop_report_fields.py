@@ -14,8 +14,8 @@ SECTIONS = ("title", "labels", "summary", "environment", "run", "steps", "run lo
             "what was answered", "fingerprint", "remedy", "comment")
 
 
-def test_lrf_ac1_the_types_are_the_closed_list_of_eleven() -> None:  # LRF-AC1
-    assert report_fields.TYPES == ("id", "enum", "number", "flag", "time", "version", "digest", "model name",
+def test_lrf_ac1_the_types_are_the_closed_list_of_twelve() -> None:  # LRF-AC1; LRF-B2 adds `path`
+    assert report_fields.TYPES == ("id", "enum", "number", "flag", "time", "version", "digest", "path", "model name",
                                    "tool name", "engine text", "package text")
 
 

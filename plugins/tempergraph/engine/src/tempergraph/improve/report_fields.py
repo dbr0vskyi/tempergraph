@@ -12,8 +12,9 @@ import re
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from typing import Any
 
-TYPES = ("id", "enum", "number", "flag", "time", "version", "digest", "model name", "tool name", "engine text",
-         "package text")
+TYPES = ("id", "enum", "number", "flag", "time", "version", "digest", "path", "model name", "tool name",
+         "engine text", "package text")
+PATH_MAX = 200  # LRF-B2: the most characters of a `path`
 
 _WORD = re.compile(r"^[A-Za-z0-9_.:+\-]{1,64}$")
 _VERSION = re.compile(r"^[0-9][A-Za-z0-9.+\-_]{0,63}$")
@@ -49,7 +50,7 @@ def _fixed_words(value: Any, names: frozenset[str]) -> bool:
 
 _RUN = re.compile(r"[A-Za-z0-9]{20,}")
 _PREFIXES = ("sk-", "ghp_", "xox", "AKIA", "eyJ")
-_CREDENTIAL_TYPES = ("id", "enum", "model name", "tool name", "engine text", "package text")
+_CREDENTIAL_TYPES = ("id", "enum", "model name", "tool name", "engine text", "package text", "path")
 
 
 def credential_shaped(value: Any) -> bool:
@@ -66,10 +67,17 @@ def admit(kind: str, value: Any, names: frozenset[str] = frozenset(),
           allowed: Collection[str] | None = None) -> Any | None:
     """The value as written when `kind` admits it, else None. `names` is what the run declares or records for an
     `id`, and the values of the run that fixed text must not hold. For `enum`, `model name` and `tool name` the value
-    must also be a word of `allowed` when it is given (LRF-B4, LRF-B5, LRF-B22); None keeps the form alone. A value
+    must also be a word of `allowed` when it is given (LRF-B4, LRF-B5, LRF-B22); None keeps the form alone. A `path`
+    is admitted only as a value of `allowed` (the places a record holds) in at most 200 characters (LRF-B2), and a
+    `package text` with `allowed` only as a declared text, with no 12-word or run-name rule (LRF-B7, LRF-B17). A value
     shaped like a credential is refused for the string types and for no other (LRG-B1, LRG-B3)."""
     if kind in _CREDENTIAL_TYPES and credential_shaped(value):
         return None
+    if kind == "path":
+        return value if isinstance(value, str) and 0 < len(value) <= PATH_MAX and allowed is not None \
+            and value in allowed else None
+    if kind == "package text" and allowed is not None:
+        return value if isinstance(value, str) and value in allowed and len(value) <= 500 and "@" not in value else None
     if kind == "id":
         return value if _id(value, names) else None
     if kind in ("enum", "model name", "tool name"):
@@ -99,6 +107,9 @@ _ANSWERS = {
     "model": "model name", "cost_label": "engine text", "run_cost_usd": "number", "unit_cost_usd": "number",
     "answered_label": "engine text", "decision": "enum", "operator_reason": "enum", "feedback_given": "flag",
     "not_recorded": "engine text",
+    # the requirement's declared text and the where's place (LRRP-B1 to B5)
+    "criterion_text": "package text", "place_path": "path", "place_line": "number", "path_digest": "digest",
+    "chars": "number",
 }
 
 

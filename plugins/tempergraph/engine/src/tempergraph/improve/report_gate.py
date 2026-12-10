@@ -27,10 +27,12 @@ class _Emission:
 
 class Collector:
     """The fields and values the writers of one report emitted, in report order, and the one set of names an `id` of
-    the report may hold: what the workflow declares plus what the engine assigns (LRF-B3)."""
+    the report may hold: what the workflow declares plus what the engine assigns (LRF-B3). `other_repository` says the
+    report goes to a repository other than the one the run worked in: no `path` field may be written there (LRRP-B2)."""
 
-    def __init__(self, names: frozenset[str]) -> None:
+    def __init__(self, names: frozenset[str], other_repository: bool = False) -> None:
         self.names = names
+        self.other_repository = other_repository
         self.emissions: list[_Emission] = []
 
     def emit(self, section: str, field: str, value: Any = None, allowed: Collection[str] | None = None,
@@ -45,11 +47,13 @@ class Collector:
         self.emissions.append(_Emission(section, field, text, None, scan=True))
 
 
-def _problem(e: _Emission, names: frozenset[str]) -> str | None:
+def _problem(e: _Emission, names: frozenset[str], other_repository: bool = False) -> str | None:
     kind = report_fields.FIELDS.get((e.section, e.field))
     if kind is None:
         return "undeclared_field"
     kind = e.kind or kind
+    if kind == "path" and other_repository:
+        return "refused_value"  # LRRP-B2: a path is in no report to another repository, whatever its value
     if e.value is None:
         return None
     if e.scan:
@@ -57,7 +61,8 @@ def _problem(e: _Emission, names: frozenset[str]) -> str | None:
         words = [w.strip("`,;.()") for w in str(e.value).split()]
         bad = any(report_fields.credential_shaped(w) and report_fields.admit("digest", w) is None for w in words)
         return "refused_value" if bad else None
-    if kind in ("engine text", "package text") and isinstance(e.value, str):
+    if kind in ("engine text", "package text") and isinstance(e.value, str) and not (
+            kind == "package text" and e.allowed is not None):  # a declared text is read by `admit` (LRF-B17)
         # fixed words with no value of the run inside; a sentence of the engine's own is read for a credential shape
         return "refused_value" if report_fields.credential_shaped(e.value) or "@" in e.value else None
     return None if report_fields.admit(kind, e.value, names, e.allowed) is not None else "refused_value"
@@ -74,7 +79,7 @@ def check(collector: Collector, text: Mapping[str, str] | None = None) -> tuple[
     built title, labels, body and comment as strings, keyed by the part; a credential shape in one is refused with
     the field `text` and the part as the section, and no part of the value (LRG-B2)."""
     for e in collector.emissions:
-        op = _problem(e, collector.names)
+        op = _problem(e, collector.names, collector.other_repository)
         if op is not None:
             return op, e.field, e.section
     for part, value in (text or {}).items():

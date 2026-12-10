@@ -48,7 +48,16 @@ def _strings(v: Any) -> Iterable[str]:
             yield from _strings(x)
 
 
-DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases")  # the ticket keys whose strings are ids
+DECLARED_ID_KEYS = ("workflow", "units", "criteria", "checks", "aliases", "outputs")  # the ticket keys of ids
+
+
+def declared_texts(declared: Any) -> dict[str, str]:
+    """LRF-B17: the criterion id to the non-empty text the run's workflow declares for it, as the ticket's `texts`
+    holds them; none for a ticket of an earlier engine. A text is no id: `declared_set` never counts it."""
+    got = declared.get("texts") if isinstance(declared, Mapping) else None
+    if not isinstance(got, Mapping):
+        return {}
+    return {k: v for k, v in got.items() if isinstance(k, str) and isinstance(v, str) and v.strip()}
 
 
 def declared_set(declared: Any) -> frozenset[str]:
