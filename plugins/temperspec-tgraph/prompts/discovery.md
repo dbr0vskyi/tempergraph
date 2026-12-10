@@ -14,7 +14,7 @@ Findings of the reading sessions, one line for each gap row and each open questi
 
 {gap_finding}
 
-The owner's answers to the questions of the pause (an answers file with each question's name and answer, and the names a deadline answered with the default under `defaulted`), or `none` when the run made no pause:
+The owner's answers to the questions of the pause, given here in full and not in a file to open: each question's name and answer, and the names a deadline answered with the default under `defaulted`; or `none` when the run made no pause. A question named here with an answer is closed on that answer: the hand-off and every document you write state it as the owner's answer, never as an assumption, a default or another value, and a record the base branch holds as accepted is not rewritten for it (add a pointer line or a superseding record, or ask the owner). Only a question with no answer, or one named under `defaulted`, may be recorded as assumed or as its default:
 
 {answers}
 

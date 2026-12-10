@@ -247,3 +247,56 @@ def test_the_outcome_record_holds_the_criteria_and_their_revision() -> None:
     assert (discovery["ts-dis-uncertain"]["severity"], discovery["ts-dis-uncertain"]["verified_by"]) == ("blocker", "check")
     entry = next(r for r in o["revisions"] if "discovery of intent" in r.get("note", ""))
     assert entry["origin"] == "authored" and o["revision"] >= entry["revision"] == 27
+
+
+# -- the hand-off against the owner's answers (ts-dis-uncertain) ----------------------------------------------------
+
+
+NOTE_ASKED = _note(U_CODE + U_BLOCK + U_OWNER, owner=ENTRY)
+ANSWERS = json.dumps({"answers": {"u2": "three attempts", "u3": "b"}, "defaulted": ["u1"]})
+
+
+def _against(tmp_path: Path, handoff: str, answers: str | None = ANSWERS) -> list[Any]:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "triage_note.md").write_text(NOTE_ASKED, encoding="utf-8")
+    ctx = conversation._context(tmp_path)
+    if answers is not None:
+        (tmp_path / "answers.json").write_text(answers, encoding="utf-8")
+        ctx.artifacts["ask_owner"] = {"answers": "answers.json"}
+    return checks._uncertain(ctx, handoff, "h.md")
+
+
+HEAD = "## Uncertainties closed\n\n"
+U1 = "- U1: Assumed: refresh counts. If wrong: one constant\n"  # no answer: it took the default
+U3 = "- U3: Owner: b\n"
+
+
+def test_owq_ac9_an_answered_question_recorded_as_assumed_fails_and_names_it(tmp_path: Path) -> None:
+    res = _against(tmp_path, HEAD + U1 + "- U2: Assumed: three attempts. If wrong: one constant\n" + U3)
+    bad = [f for f in res if f.status == "fail"]
+    assert [f.place for f in bad] == ["U2"] and "owner answered" in bad[0].message
+
+
+def test_owq_ac9_a_decision_that_takes_the_default_or_another_value_fails(tmp_path: Path) -> None:
+    ok = HEAD + U1 + "- U2: Owner: three attempts\n" + U3
+    default = _against(tmp_path / "a", ok + "\n## Decisions\n\n- U3 took its default a\n")
+    assert [f.place for f in default if f.status == "fail"] == ["U3"]
+    other = _against(tmp_path / "b", HEAD + U1 + "- U2: Owner: five attempts\n" + U3)
+    bad = [f for f in other if f.status == "fail"]
+    assert [f.place for f in bad] == ["U2"] and "another value" in bad[0].message
+
+
+def test_owq_ac9_the_owner_answers_and_the_unanswered_assumption_pass(tmp_path: Path) -> None:
+    good = HEAD + U1 + "- U2: Owner: three attempts\n" + U3 + "\n## Decisions\n\n- U3 answered b by the owner\n"
+    assert [f.status for f in _against(tmp_path / "a", good)] == ["pass"]
+    assert [f.status for f in _against(tmp_path / "b", HEAD + U1 + "- U2: Assumed: x. If wrong: y\n" + U3, None)] == ["pass"]
+
+
+def test_owq_ac9_the_prompt_and_its_judge_say_the_answers_are_given(tmp_path: Path) -> None:
+    prompt = (ROOT / "prompts" / "discovery.md").read_text(encoding="utf-8")
+    judge = (ROOT / "judges" / "discovery.md").read_text(encoding="utf-8")
+    assert "given here in full and not in a file to open" in prompt and "an answers file" not in prompt
+    assert "{answers}" in prompt and "open no file outside your workspace" in judge
+    rendered = prompt.replace("{answers}", ANSWERS)
+    block = rendered.split("or `none` when the run made no pause", 1)[1].split("## What is yours")[0]
+    assert "three attempts" in block and "/state/" not in block and "answers.json" not in block

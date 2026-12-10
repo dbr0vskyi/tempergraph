@@ -1370,6 +1370,60 @@ CLOSED_HEADING = "Uncertainties closed"
 CLOSED_ROW = re.compile(r"\b(Answered|Owner|Assumed)\b\s*:", re.I)
 
 
+# A line that records a question as taken on an assumption or a default.
+TAKEN_ON = re.compile(r"\bassum(?:ed|ption)\b|\bdefaulted\b|\bby default\b|\b(?:took|takes|taken|take|used|uses)\b"
+                      r"[^.;]{0,20}\bdefault\b|\bdefault\b[^.;]{0,12}\b(?:taken|used|applies)\b", re.I)
+
+
+def _owner_answers(ctx: Any) -> dict[str, str]:
+    """The answers the owner gave at the pause, by lower-case question name; a name answered by a default is left
+    out. Empty when the run made no pause or the file cannot be read."""
+    text, _ = _read(ctx, "answers")
+    try:
+        doc = json.loads(text or "")
+    except ValueError:
+        return {}
+    given = doc.get("answers") if isinstance(doc, dict) else None
+    if not isinstance(given, dict):
+        return {}
+    taken = doc.get("defaulted")
+    skip = {str(n).lower() for n in taken} if isinstance(taken, list) else set()
+    return {str(k).lower(): str(v).strip() for k, v in given.items() if str(k).lower() not in skip and str(v).strip()}
+
+
+def _states(line: str, answer: str) -> bool:
+    flat = " ".join(line.split()).lower()
+    want = " ".join(answer.split()).lower()
+    return want in flat if len(want) > 1 else re.search(rf"(?<![\w-]){re.escape(want)}(?![\w-])", flat) is not None
+
+
+def _against_answers(ctx: Any, text: str, path: str) -> list[CheckFinding]:
+    """ts-dis-uncertain: a line of `Uncertainties closed` or `Decisions` for a question the owner answered says
+    neither an assumption nor a default, and states the owner's answer; a question the owner did not answer is
+    not looked at."""
+    crit = "ts-dis-uncertain"
+    answers = _owner_answers(ctx)
+    if not answers:
+        return []
+    low = {k.lower(): v for k, v in fmt.sections(text).items()}
+    found: list[CheckFinding] = []
+    for name, answer in answers.items():
+        for heading in (CLOSED_HEADING, "Decisions"):
+            for ln in low.get(heading.lower(), []):
+                if not re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", ln, re.I):
+                    continue
+                if TAKEN_ON.search(ln):
+                    found.append(_find("fail", crit, name.upper(), f"`## {heading}` records {name.upper()} as an "
+                                       f"assumption or a default, and the owner answered it: `{answer}`",
+                                       f"write the owner's answer `{answer}` for {name.upper()}, not an assumption "
+                                       "or a default"))
+                elif not _states(ln, answer):
+                    found.append(_find("fail", crit, name.upper(), f"`## {heading}` gives {name.upper()} another "
+                                       f"value than the owner's answer `{answer}`",
+                                       f"write the owner's answer `{answer}` for {name.upper()}"))
+    return found
+
+
 def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
     """ts-dis-uncertain: every open question of the triage note that blocks or shapes the change has one line under
     the hand-off's `Uncertainties closed` that names its id and says how it ended: `Answered:` with where it was
@@ -1377,13 +1431,15 @@ def _uncertain(ctx: Any, text: str, path: str) -> list[CheckFinding]:
     crit = "ts-dis-uncertain"
     note_text, note_path = _read(ctx, "triage_note")
     working = fmt.parse_triage(note_text or "").working
+    against = _against_answers(ctx, text, path)
     if not working:
-        return [_find("n_a", crit, path, "the triage note has no open question that blocks or shapes the change")]
+        return against or [_find("n_a", crit, path, "the triage note has no open question that blocks or shapes the "
+                                 "change")]
     lines = {k.lower(): v for k, v in fmt.sections(text).items()}.get(CLOSED_HEADING.lower())
     if lines is None:
         return [_find("fail", crit, path, f"hand-off section `## {CLOSED_HEADING}` is missing",
                       f"add `## {CLOSED_HEADING}` with one line for each of {', '.join(u.id for u in working)}")]
-    found: list[CheckFinding] = []
+    found: list[CheckFinding] = list(against)
     for u in working:
         mine = [ln for ln in lines if re.search(rf"(?<![\w-]){u.id}(?![\w-])", ln)]
         if not mine:
