@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.11.4",
+  "entries": [
+    {
+      "id": "E0.11.4-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a step prompt states the limits of its attempt",
+      "detect": [],
+      "migrate": {"action": "none", "reason": "the prompt only shows limits that are already enforced; no setting, declaration or workflow definition changes"},
+      "proof": ["PRM-AC12"],
+      "note": "A step prompt now holds one section, \"Limits of this attempt\", with the session's wall-clock timeout, the idle limit, the turn cap and the cost cap when set and, for a step that runs the check preview, the seconds the gate gives its commands and that a command that reaches them is ended and left to the gate (PRM-B16). Nothing is lowered."
+    }
+  ]
+}

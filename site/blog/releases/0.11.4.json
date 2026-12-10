@@ -1,0 +1,18 @@
+{
+  "summary": "A step prompt now states the limits its attempt runs under. Nothing needs doing on upgrade.",
+  "highlights": [
+    "The prompt lists the session timeout, idle limit, turn and cost caps when set, and the gate's command limit for a step with the check preview."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Prompts",
+      "lines": [
+        {
+          "text": "State the attempt's limits in one fixed section of the step prompt",
+          "id": "E0.11.4-1"
+        }
+      ]
+    }
+  ]
+}

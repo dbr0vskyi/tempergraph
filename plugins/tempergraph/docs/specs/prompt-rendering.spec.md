@@ -26,7 +26,7 @@ WHEN a step is rendered for different executors THE renderer SHALL produce promp
 
 ### PRM-B6 Sections and their order
 
-WHEN a step prompt is rendered THE renderer SHALL write, in this order and each only when its condition holds: the step's template ([CON-B8](contracts.spec.md)); item and event sections (item id, index and count; an event value cut at 4000 characters); commands you may run (declared prefixes, or `self_check`); check your work before you end, with the `self-check` command and what it reports ([CHK-B17](check-contract-and-command-runs.spec.md)); tools for this step; lessons from earlier runs, active entries in id order with their ids ([LSN-B8, LSN-B2](workflow-lessons.spec.md)); the artifact contract, one line per declared key and kind; how this output will be judged (criterion texts only); the blocked line and, when allowed, the upstream line; notes from the previous judgement (unmet warnings of the last pass); the reason for this visit and who sent it; the rejection reason on a retry; human feedback ([RRN-B14, RRN-B15](reruns-and-feedback.spec.md)); and rulings from a person.
+WHEN a step prompt is rendered THE renderer SHALL write, in this order and each only when its condition holds: the step's template ([CON-B8](contracts.spec.md)); item and event sections (item id, index and count; an event value cut at 4000 characters); commands you may run (declared prefixes, or `self_check`); check your work before you end, with the `self-check` command and what it reports ([CHK-B17](check-contract-and-command-runs.spec.md)); tools for this step; limits of this attempt ([PRM-B16](#prm-b16-the-limits-section)); lessons from earlier runs, active entries in id order with their ids ([LSN-B8, LSN-B2](workflow-lessons.spec.md)); the artifact contract, one line per declared key and kind; how this output will be judged (criterion texts only); the blocked line and, when allowed, the upstream line; notes from the previous judgement (unmet warnings of the last pass); the reason for this visit and who sent it; the rejection reason on a retry; human feedback ([RRN-B14, RRN-B15](reruns-and-feedback.spec.md)); and rulings from a person.
 
 - GIVEN a step with commands and `self_check` WHEN rendered THEN the commands section comes before the self-check section, and both after the template
 - GIVEN active lessons for the unit WHEN its judge's prompt is rendered THEN no lesson appears in it
@@ -116,6 +116,17 @@ WHEN a step prompt holds the section "Check your work before you end" THE render
 - GIVEN the same step WHEN rendered THEN the sentences it adds name no workflow, step or path (PRM-B14)
 - GIVEN a step with no `self_check` WHEN rendered THEN the prompt holds no such sentence
 
+### PRM-B16 The limits section
+
+WHEN a step prompt is rendered for an attempt THE renderer SHALL write one section "Limits of this attempt", after the tools block, with one line for each limit the attempt is bound by that is set, each number with its unit: the session's wall-clock timeout in seconds, the idle limit in seconds, the turn cap in turns and the cost cap in USD; for a step whose prompt holds the check preview ([CHK-B17](check-contract-and-command-runs.spec.md)) also the seconds the gate gives its check's commands ([CLIM-B1](check-time-limit.spec.md)) and that a command that reaches them is ended and left to the gate ([LTG-B5](commands-left-to-the-gate.spec.md)); the section opens by saying the limits are backstops already enforced and that nothing in the prompt lowers them; a limit that is not set is not mentioned, and with none set there is no section.
+
+- GIVEN a timeout of 900 s, an idle limit of 120 s, a turn cap of 40, a cost cap of 2.5 USD and a preview WHEN rendered THEN the section holds five lines, each naming its number and unit once
+- GIVEN only a timeout WHEN rendered THEN the section holds that one line and no turn, cost, idle or command line
+- GIVEN no limit set WHEN rendered THEN the prompt holds no such section
+- GIVEN a gate with a command limit of 2 s and a step with the preview WHEN the attempt's prompt is rendered THEN the section says the gate gives 2 seconds in all
+- GIVEN the same step without a preview WHEN rendered THEN no gate limit line is written
+- GIVEN any executor WHEN rendered THEN the section is the same text (PRM-B1), and it names no workflow, step or path (PRM-B14)
+
 ## Acceptance criteria
 
 - PRM-AC1 (PRM-B6, PRM-B3): Golden tests render every section combination of PRM-B6 for all four executors
@@ -129,3 +140,4 @@ WHEN a step prompt holds the section "Check your work before you end" THE render
 - PRM-AC9 (PRM-B12, PRM-B13): An unreadable template fails with `prompt_not_delivered` outside the retry budget, and an over-cap prompt fails before launch
 - PRM-AC10 (PRM-B14): A scan of the engine's prompt text finds no workflow, step or path name
 - PRM-AC11 (PRM-B15): The rendered prompt of a fixture step with `self_check` says in its self-check section that a command reported as left to the gate is run by the gate after the session, is neither waited for nor previewed a second time, and that its failure comes back as the gate's finding; the prompt of a fixture step with no `self_check` holds no such sentence
+- PRM-AC12 (PRM-B16): Fixture renders hold one line with its unit for each set limit and none for an unset one, no section when none is set, the same text on all four executors, and a fixture run whose gate gives its commands 2 s shows "2 seconds" in the prompt of a step with the preview and no gate line in one without

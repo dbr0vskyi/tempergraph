@@ -28,6 +28,17 @@ class Blocker:
 
 
 @dataclass(frozen=True, kw_only=True)
+class AttemptLimits:
+    """The limits this attempt runs under (PRM-B16); a field left None is not set and not mentioned."""
+
+    timeout_s: int | None = None
+    idle_s: int | None = None
+    turn_cap: int | None = None
+    cost_cap_usd: float | None = None
+    command_limit_s: int | None = None  # the gate's command limit, for a step that runs the check preview
+
+
+@dataclass(frozen=True, kw_only=True)
 class AttemptContext:
     template: str
     fields: Mapping[str, str | None]
@@ -47,6 +58,7 @@ class AttemptContext:
     grants: tuple[str, ...] = ()  # capabilities granted for this run (RST-B28, RST-B29, RST-B30)
     lessons: str = ""  # the rendered lessons block (LSN-B8, LSN-B2); the step only, never a judge
     self_check: str = ""  # the check preview's command for this attempt (CHK-B17)
+    limits: AttemptLimits | None = None  # the attempt's resolved limits (PRM-B16)
 
 
 @dataclass
@@ -80,6 +92,8 @@ def render_step(unit: str, spec: UnitSpec, ctx: AttemptContext, caps: Capabiliti
     tools = list(dict.fromkeys(tuple(step.tools) + ctx.grants))
     if tools:
         add("tools", _tools_block(tools, caps, preview=bool(ctx.self_check)))
+    if (limits := _limits_block(ctx.limits, preview=bool(ctx.self_check))):  # PRM-B16
+        add("limits", limits)
     if ctx.lessons:
         add("lessons", ctx.lessons)
     if step.produces:
@@ -107,6 +121,27 @@ def render_step(unit: str, spec: UnitSpec, ctx: AttemptContext, caps: Capabiliti
     if ctx.rulings:
         add("rulings", "## Rulings from a person (apply on every attempt)\n" + "\n".join(f"- {r}" for r in ctx.rulings))
     return RenderedPrompt(text="\n\n".join(parts) + "\n", missing_fields=missing, sections=sections)
+
+
+def _limits_block(limits: AttemptLimits | None, *, preview: bool) -> str:
+    if limits is None:
+        return ""
+    lines: list[str] = []
+    if limits.timeout_s is not None:
+        lines.append(f"- This session ends after {limits.timeout_s} seconds of wall-clock time.")
+    if limits.idle_s is not None:
+        lines.append(f"- It also ends after {limits.idle_s} seconds with no output.")
+    if limits.turn_cap is not None:
+        lines.append(f"- It is capped at {limits.turn_cap} turns.")
+    if limits.cost_cap_usd is not None:
+        lines.append(f"- It is capped at {limits.cost_cap_usd:g} USD of model spend.")
+    if preview and limits.command_limit_s is not None:
+        lines.append(f"- The gate gives its check commands {limits.command_limit_s} seconds in all; a command that "
+                     "reaches it is ended and left to the gate.")
+    if not lines:
+        return ""
+    return ("## Limits of this attempt\nThese limits are backstops that are already enforced; nothing here lowers "
+            "them.\n" + "\n".join(lines))
 
 
 def _tools_block(tools: list[str], caps: Capabilities, preview: bool = False) -> str:
