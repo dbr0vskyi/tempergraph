@@ -6,6 +6,7 @@ One versioned JSON document that describes a single thread in full: the declared
 
 ## Depends on
 
+- `command-run-reuse.spec.md`: the commands a check record lists, their states, count and digest (CRR-B5, CRR-B6, CRR-B7)
 - `contest-unit.spec.md`: pick by rule (CTS-B1)
 - `durability-and-resume.spec.md`: cut-off attempt (DUR-B2)
 - `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14); the lines of a visit's reason (HUM-B16); the pause's blockers, guard facts and refused tools (HUM-B21 to HUM-B25)
@@ -143,6 +144,13 @@ WHEN the detail is built for a paused thread THE engine SHALL give the `pause` b
 - GIVEN a pause on a judgement the guard discarded because a judge called a tool outside its view set WHEN the detail is built THEN `pause.lines` holds one line with the reason, the tool's name and the subagent flag of `guard`
 - GIVEN a thread paused at the approval of a step WHEN the detail is built THEN `pause.lines` is empty
 
+### RDD-B25 The commands of an attempt's check
+
+WHEN the detail is built for an attempt whose `check` record lists its commands ([CRR-B6](command-run-reuse.spec.md), [CRR-B7](command-run-reuse.spec.md)) THE engine SHALL give the attempt's `check` the record's `commands`, `command_count` and `command_digest`, so that each command shows its state ([CRR-B5](command-run-reuse.spec.md)).
+
+- GIVEN an attempt whose check asked for two commands, the second answered from an earlier run WHEN the detail is built THEN its `check` holds `commands` with two entries whose states are `run` and `reused`, `command_count` 2 and the record's `command_digest`
+- GIVEN an attempt whose check record lists no commands WHEN the detail is built THEN its `check` holds none of the three keys
+
 ### RDD-B14 Health
 
 WHEN `health` is built THE engine SHALL set `alive` from the lock probe ([DUR](durability-and-resume.spec.md)), `silent_s` since the segment's newest run-log record or activity line, `suspect_stall` when alive and the open session's `last_event_age_s` is at least 80 % of its idle limit, `orphaned` when not alive with state `running` in the checkpoint's last view and no `run_exit` for the segment, `waiting_for_person_s` since the open `pause` record, `burn_usd_per_h` as the segment's estimated cost over its wall time, and `cap_eta_min` until the run cost cap at that burn (null without a cap).
@@ -187,3 +195,4 @@ WHEN the detail of a live run is built 100 times THE engine SHALL leave the stat
 - RDD-AC12 (RDD-B22): The detail of a fixture thread paused by a check FAIL marked environmental with two failing findings holds in `pause` the reason `environmental`, the two `blockers` and `blockers_left_out` 0, and the `pause` blocks of fixture threads paused for a refused read, on a discarded judgement, by a repeated check failure, at a contest unit, at an ask, at one item of a map and at an offered escalation each hold their own `tool_access`, `guard`, `repeated`, `winner`, `questions`, `item` and `escalation`
 - RDD-AC13 (RDD-B23): The detail of a fixture thread paused at any gate escalation that holds blockers, by any check FAIL marked environmental, at an approval, at an input pause, at one item of a concurrent map, inside a sub-workflow's child run and before a unit by an operator's breakpoint holds a `pause` that is not null with `unit`, `kind`, `reason` and `decisions` set, and the detail of a fixture thread whose checkpoint holds no pending payload gives them from the pause the checkpoint's state records for the unit, or when it records none from the thread's latest `pause` record
 - RDD-AC14 (RDD-B24): The detail of a fixture thread paused with two failing findings, the first with a criterion, a place, a problem and a fix and the second with a criterion and a problem only, holds in `pause.lines` two numbered lines, the first with all four parts and the second with its two; that of a thread paused on a judgement the guard discarded holds one line with the values of its `guard`; that of a thread paused for a refused read holds one line with the entry's name, class and `path_class`; and that of a thread paused at an approval holds `lines` empty
+- RDD-AC15 (RDD-B25): The detail of a thread a real run ran with a check that ran one command and answered another from an earlier run holds in the attempt's `check` two `commands` entries with the states `run` and `reused`, `command_count` 2 and the digest of the log record, and that of a fixture attempt whose check record lists no commands holds none of the three keys

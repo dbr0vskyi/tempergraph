@@ -1,5 +1,7 @@
 # A stored command run is keyed on the tree's content, not on the commit
 
+Widened by [`a-stored-command-run-leaves-out-the-paths-a-check-names`](a-stored-command-run-leaves-out-the-paths-a-check-names.adr.md): with no path named, this record's key and rule hold unchanged; with paths named by a check, the key is computed over the tree without them.
+
 ## Context
 
 [ADR `checks-get-a-context-and-an-engine-command-runner`](checks-get-a-context-and-an-engine-command-runner.adr.md) gave a check's command runner reuse "keyed by the tree" and named the key in its risk note: head, status and the digest of changed and untracked files. This record refines that key. ADR `checks-get-a-context-and-an-engine-command-runner`'s decision stands, and the record is not edited.
