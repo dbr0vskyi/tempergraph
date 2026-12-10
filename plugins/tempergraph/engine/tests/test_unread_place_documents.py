@@ -46,6 +46,7 @@ def why(repo: Path, *extra: str) -> Any:
 
 
 def test_juo_ac10_why_gives_the_question_and_the_files_not_opened_in_both_forms(repo: Path) -> None:
+    # JUO-AC10; task AC 4
     paused_unread(repo)
     pause = why(repo, "--json")["pause"]
     assert pause["question"] == QUESTION
@@ -58,6 +59,7 @@ def test_juo_ac10_why_gives_the_question_and_the_files_not_opened_in_both_forms(
 
 
 def test_juo_ac10_why_of_a_no_place_pause_has_neither_key_nor_line(repo: Path) -> None:
+    # JUO-AC10; task AC 4
     paused_no_place(repo)
     pause = why(repo, "--json")["pause"]
     assert "question" not in pause and "not_opened" not in pause
@@ -65,6 +67,7 @@ def test_juo_ac10_why_of_a_no_place_pause_has_neither_key_nor_line(repo: Path) -
 
 
 def test_juo_ac11_detail_holds_the_question_the_blockers_and_the_files_not_opened(repo: Path) -> None:
+    # JUO-AC11; task AC 4
     paused_unread(repo)
     code, doc, err = cli(repo, None, "status", "demo/T-1", "--detail", "--json", catalog=catalog())
     assert code == 0, err
@@ -76,6 +79,7 @@ def test_juo_ac11_detail_holds_the_question_the_blockers_and_the_files_not_opene
 
 
 def test_juo_ac11_the_pause_block_of_an_approval_holds_no_not_opened() -> None:
+    # JUO-AC11; task AC 4
     from .test_detail_pause_block import block as pause_block
     from .test_detail_pause_block import interrupt, payload
     from .test_detail_pause_block import row as status_row
@@ -85,6 +89,7 @@ def test_juo_ac11_the_pause_block_of_an_approval_holds_no_not_opened() -> None:
 
 
 def test_juo_ac11_the_pause_block_of_a_no_place_pause_holds_no_not_opened(repo: Path) -> None:
+    # JUO-AC11; task AC 4
     paused_no_place(repo)
     code, doc, err = cli(repo, None, "status", "demo/T-1", "--detail", "--json", catalog=catalog())
     assert code == 0, err

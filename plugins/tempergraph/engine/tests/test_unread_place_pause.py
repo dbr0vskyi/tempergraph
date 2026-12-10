@@ -35,6 +35,7 @@ def pause_of(repo: Path, fix: str, names: tuple[str, ...] = ()) -> dict[str, Any
 
 
 def test_juo_ac6_the_pause_holds_the_question_and_the_files_not_opened(repo: Path) -> None:
+    # JUO-AC6; task AC 3
     payload = pause_of(repo, f"see {CANARY} and notes.md", (CANARY,))
     assert payload["reason"] == "unread_place"
     assert payload["question"] == QUESTION
@@ -43,6 +44,7 @@ def test_juo_ac6_the_pause_holds_the_question_and_the_files_not_opened(repo: Pat
 
 
 def test_juo_ac6_at_most_twenty_files_each_cut_to_two_hundred_characters(repo: Path) -> None:
+    # JUO-AC6; task AC 3
     names = tuple(f"f{i:02d}.md" for i in range(25))
     payload = pause_of(repo, "see " + " ".join(names), names)
     files = payload["not_opened"][0]["files"]
@@ -54,6 +56,7 @@ def test_juo_ac6_at_most_twenty_files_each_cut_to_two_hundred_characters(repo: P
 
 
 def test_juo_ac6_the_file_names_reach_no_pause_judgement_or_report_field(repo: Path) -> None:
+    # JUO-AC6; task AC 3
     pause_of(repo, f"see {CANARY}", (CANARY,))
     for r in records(repo):
         if r["kind"] in ("pause", "judgement"):
@@ -63,12 +66,14 @@ def test_juo_ac6_the_file_names_reach_no_pause_judgement_or_report_field(repo: P
 
 
 def test_juo_ac6_a_no_place_pause_holds_neither_key(repo: Path) -> None:
+    # JUO-AC6; task AC 3
     out, _ = drive(repo, [one([partial(owner_unknown=True)], search())])
     assert out.payload["reason"] == "no_place"
     assert "question" not in out.payload and "not_opened" not in out.payload
 
 
 def test_juo_ac6_an_approval_holds_neither_key() -> None:
+    # JUO-AC6; task AC 3
     spec = two_blockers()
     state = {"judgements": {"draft": {"not_opened": [{"criterion": "c-file", "files": ["a.md"]}]}}}
     for reason in ("approval", "no_place"):
@@ -78,6 +83,7 @@ def test_juo_ac6_an_approval_holds_neither_key() -> None:
 
 
 def test_juo_ac9_the_report_shows_the_reason_and_the_words_of_reread_trigger_as_written() -> None:
+    # JUO-AC9; task AC 2
     assert "unread_place" in report_sets.closed("reason")
     assert report_sets.closed("reread_trigger") == frozenset({"mark", "count", "both"})
     assert report_fields.admit("enum", "unread_place", allowed=report_sets.closed("reason")) == "unread_place"
@@ -86,6 +92,7 @@ def test_juo_ac9_the_report_shows_the_reason_and_the_words_of_reread_trigger_as_
 
 
 def test_juo_ac9_a_run_paused_with_unread_place_records_a_reason_the_closed_list_holds(repo: Path) -> None:
+    # JUO-AC9; task AC 2
     pause_of(repo, "see notes.md")
     reasons = {r.get("reason") for r in records(repo) if r["kind"] == "pause"}
     assert "unread_place" in reasons and reasons <= report_sets.closed("reason")

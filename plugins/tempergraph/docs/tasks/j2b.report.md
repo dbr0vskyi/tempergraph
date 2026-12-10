@@ -43,4 +43,6 @@
 - Row 2.1: the approval case calls `pause_payload` directly with kind `approval`, because no cheap stand-in reaches an approval pause. The canary check on records covers the `pause` and `judgement` records and the loop report only, since the canary also appears in `agent_run` records.
 - Row 3.2: the approval case is checked with the existing payload and interrupt helpers on the `pause` block, not with a real approval run; a real `no_place` run is also covered.
 - Phase 4 note: the earlier phase note about the position of the `unread_place` row in the guide was a mistake; the row sits after the `no_place` row, as the plan says. The phase had edited only the cell structure of rows 4.1 to 4.4 of the plan.
+- Join visit after a gate finding (`ts-code-named`): the three new test files carried the criterion ids only in their module docstrings. Each test of `test_unread_place_run.py`, `test_unread_place_pause.py` and `test_unread_place_documents.py` now has a comment line in its body with its spec id and the task's `AC <n>` (for example `# JUO-AC4; task AC 1`). No assertion changed. Rows 1.4 to 1.7, 2.1, 2.2, 3.1 and 3.2 name these files already, so no other file changed.
+- An earlier visit fixed the import order of `tests/test_unread_place_documents.py` after the first preview failed `ruff check`; it is not a deviation from a row.
 - No row left unmarked.
