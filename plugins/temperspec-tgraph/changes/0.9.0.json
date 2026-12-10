@@ -90,12 +90,44 @@
         "JRD-AC14"
       ],
       "note": "27 criteria that state what the package's prompts, previews and checks do (eight of them blockers) are no longer asked of a gate; each is a row of the package facts of its spec and is carried by a running test of the package. The judges' briefs and the outcome stance tell a judge to grade UNMET only where the finding names a place, to grade PARTIAL or UNVERIFIABLE for a place it did not open, and to mark such a place so the engine reads it again once (JRD-B10 to JRD-B12)."
+    },
+    {
+      "id": "E0.9.0-5",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the phase, code and outcome checks read a traceability matrix built from the repository's declared test collection",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a repository that declares no collect_commands, or whose collection cannot be read, is checked by id as before; no setting, declaration or stored document of a run changes"
+      },
+      "line": "The phase, code and outcome checks count a criterion as proved only by a collected test that is not skipped, where the repository's collection can be read.",
+      "group": "Plans",
+      "proof": [
+        "TRM-AC1",
+        "TRM-AC2",
+        "TRM-AC3",
+        "TRM-AC4",
+        "TRM-AC5",
+        "TRM-AC6",
+        "TRM-AC7",
+        "TRM-AC8",
+        "TRM-AC9",
+        "TRM-AC10",
+        "TRM-AC11",
+        "TRM-AC12",
+        "TRM-AC13"
+      ],
+      "note": "Where a repository declares `collect_commands` and they can be run, `ts-phs-proof`, `ts-code-proof` and `ts-traced` build a traceability matrix (criterion, behaviours, test, entry) written to `.tempergraph/traceability/<check>.md`, and an id only in a comment of a file the collection does not list proves nothing. With no declared collection, a failed one or on the quick lane, the checks read the test files by id as before and the evidence says that the matrix was not built and why. The seconds of each check's collection are recorded per run in `.tempergraph/traceability/time.json`, and the code judge answers each lead the evidence marks `around the entry` as a flag or no flag (TRM-B1 to TRM-B13)."
     }
   ],
   "release": {
     "summary": "The plan and expand checks now read a document in a plan's Docs to update only from a list item that begins with its path, so a sentence that says a file is not updated no longer fails the plan.",
     "highlights": [
-      "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none."
+      "A plan's Docs to update lists a document only by a list item that begins with its path; a sentence lists none.",
+      "The phase, code and outcome checks count a criterion as proved only by a collected test that is not skipped, where the repository's collection can be read."
     ]
   }
 }

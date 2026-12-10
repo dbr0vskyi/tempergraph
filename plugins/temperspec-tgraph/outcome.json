@@ -118,8 +118,8 @@
       "id": "ts-traced",
       "severity": "blocker",
       "verified_by": "check",
-      "text": "Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped, except an existing gap, which is reported as a warning (SBS-B7)",
-      "check_method": "Compare each edited spec with its version at the run's own base (the merge of the base branch is not counted): the criteria added or reworded, and those proving a behaviour block that changed; search the test folders for each id and read the lines above it for a skip mark; every criterion when there is no base; N/A when the run delivers documents only",
+      "text": "Every acceptance criterion the run added or reworded in a spec, and every criterion that proves a behaviour the run added or changed, is named by at least one test that is not skipped and, where the repository's test collection can be read, that the collection lists (TRM-B6), except an existing gap, which is reported as a warning (SBS-B7)",
+      "check_method": "Compare each edited spec with its version at the run's own base (the merge of the base branch is not counted): the criteria added or reworded, and those proving a behaviour block that changed; where the repository's declared collection can be read, build the traceability matrix and count only a collected test that is not skipped, otherwise search the test folders for each id and read the lines above it for a skip mark; every criterion when there is no base; N/A when the run delivers documents only",
       "source": "created",
       "verifier": {
         "check": "tgwf_temperspec.checks:outcome_check"
@@ -1418,8 +1418,8 @@
           "id": "ts-phs-proof",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped",
-          "check_method": "Open the file of every test row of the phase, find the criterion id of its Proves cell, and read the lines above it for a skip mark",
+          "text": "Each criterion a test row of the phase proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+          "check_method": "Open the file of every test row of the phase, find the criterion id of its Proves cell, and read the lines above it for a skip mark; where the repository's declared collection can be read, build the traceability matrix and count only a collected test of the row's file that is not skipped",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:phase_check"
@@ -1560,8 +1560,8 @@
           "id": "ts-code-proof",
           "severity": "blocker",
           "verified_by": "check",
-          "text": "Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped",
-          "check_method": "Open the file of every test row (in the quick lane, the note's test files), find the criterion id of its Proves cell, and read the lines above it for a skip mark",
+          "text": "Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped and, where the repository's test collection can be read, is one the collection lists (TRM-B6)",
+          "check_method": "Open the file of every test row (in the quick lane, the note's test files), find the criterion id of its Proves cell, and read the lines above it for a skip mark; where the repository's declared collection can be read (never in the quick lane), build the traceability matrix and count only a collected test of the row's file that is not skipped",
           "source": "created",
           "verifier": {
             "check": "tgwf_temperspec.checks:code_check"
