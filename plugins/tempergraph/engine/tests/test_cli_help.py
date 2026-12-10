@@ -75,11 +75,12 @@ def test_resume_help_describes_its_arguments_and_spelled_settings() -> None:
         assert f"{option} {words}" in flat, option
 
 
-def test_wait_help_shows_the_default_timeout_and_the_exit_codes() -> None:
-    # CLI-AC24 (CLI-B33), AC 3
-    wait = dict(_parsers(_parser()))[("wait",)]
-    default = wait.parse_args(["x/y"]).timeout
-    flat = " ".join(wait.format_help().split())
+def test_wait_help_shows_the_default_timeout_and_the_exit_codes(capsys: pytest.CaptureFixture[str]) -> None:
+    # CLI-AC24 (CLI-B33), AC 3: what `tempergraph wait --help` prints
+    default = dict(_parsers(_parser()))[("wait",)].parse_args(["x/y"]).timeout
+    assert main(["wait", "--help"]) == 0
+    printed = capsys.readouterr().out
+    flat = " ".join(printed.split())
     assert f"default {default:g}" in flat
     for code, words in (
         ("0", "finished"), ("2", "usage or preflight refusal"), ("3", "paused for a person"),
@@ -88,7 +89,7 @@ def test_wait_help_shows_the_default_timeout_and_the_exit_codes() -> None:
         assert f"{code} {words}" in flat, code
     assert "new gate verdict" in flat and "without --any" in flat
     assert "timeout passed with the run still alive" in flat
-    assert not SPEC_REF.search(wait.format_help())
+    assert not SPEC_REF.search(printed)
 
 
 def _tree_names(doc: dict) -> set[tuple[str, ...]]:
