@@ -1,5 +1,7 @@
 # Package neutrality
 
+Kind: architecture
+
 ## Purpose
 
 A workflow package is installed on repositories other than the one it was written in, so the text it gives a model and the checks it runs hold no name from any one of them. The package's own documents may name the package's own specs. What no prompt, judge brief, rule file, check or test fixture of the package names is a spec, a decision record, a behaviour id or a folder of a repository the workflow runs on. Whoever installs the package on a repository, and whoever builds it inside one, depend on it. Part of the [overview](overview.spec.md).
