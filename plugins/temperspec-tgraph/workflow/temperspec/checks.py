@@ -78,6 +78,11 @@ PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
                                         "no failing finding",
                                         "its limit for the attempt",
                                         "a `maybe` line is a lead and no failure")),
+    "ts-code-onetest": ("code.md,phase.md", ("one test for each behaviour and each class of input",
+                                             "never a private name, a call count or the wording of a prompt or document",
+                                             "write no test that only searches a document's text",
+                                             "extend that test's case and add the criterion's id to it instead of "
+                                             "writing its twin")),
     "ts-plan-reading": ("plan.md", ("start from the hand-off's reading list",
                                     "open another file only for what the list does not answer")),
     "ts-code-once": ("code.md", ("after each phase, run only the test files that the phase's rows name",
@@ -103,7 +108,7 @@ PROMPT_SAYS: dict[str, tuple[str, tuple[str, ...]]] = {
 def _prompt_says(criterion: str) -> list[CheckFinding]:
     """One finding per prompt file that lacks an instruction its criterion asks for, else one pass."""
     pattern, phrases = PROMPT_SAYS[criterion]
-    files = sorted(PROMPTS.glob(pattern))
+    files = sorted({f for one in pattern.split(",") for f in PROMPTS.glob(one)})
     if not files:
         return [_find("fail", criterion, f"prompts/{pattern}", "no prompt file of the package matches",
                       "restore the step's prompt")]
@@ -2556,7 +2561,7 @@ def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-reuse, ts-code-proof, ts-code-lane, ts-code-once,
     ts-code-commit, ts-code-base, ts-code-touch, ts-code-passes, ts-code-nobase, ts-code-mixed, ts-code-evidence,
     ts-code-spend, ts-code-preview, ts-code-previewed, ts-code-session, ts-code-rerun, ts-code-ran,
-    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads.
+    ts-code-left, ts-code-leftrun, ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads, ts-code-onetest.
 
     ts-code-leads: a `maybe` finding, which fails nothing, for each test the change adds or edits that replaces a
     function a changed source file defines or writes by hand a file that source writes and calls none of its
@@ -2631,7 +2636,7 @@ def code_check(ctx: Any) -> Any:
     if report is not None and not ctx.preview:
         found += _named(ctx, plan, report, "ts-code-named")[:12] or [_ok("ts-code-named", report_path)]
     found += proof + _lane(ctx, "ts-code-lane") + _prompt_says("ts-code-once") + _prompt_says("ts-code-preview")
-    found += _prompt_says("ts-code-left")
+    found += _prompt_says("ts-code-onetest") + _prompt_says("ts-code-left")
     found.append(_evidence(lines, "ts-code-ran"))
     found += [_find("n_a", cid, message="the session's own run is not visible to the gate; the package's tests "
                     "prove it") for cid in ("ts-code-previewed", "ts-code-session", "ts-code-rerun",

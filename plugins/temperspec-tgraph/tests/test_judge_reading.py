@@ -226,7 +226,8 @@ def test_every_judge_text_grades_search_lines_alone_partial(name: str) -> None: 
 
 def test_the_code_seeds_carry_the_new_evidence_and_the_outcome_record_says_so() -> None:  # AC 5
     seeds = sorted((ROOT / "evals" / "calibration" / "code").glob("*-ts-code-*"))
-    assert len(seeds) == 21  # the ten realpath cases of the five shapes, the flagged case and the earlier ten
+    # the ten realpath cases of the five shapes, the flagged case, the earlier ten and the eight lean-test cases
+    assert len(seeds) == 29
     for seed in seeds:
         evidence = json.loads((seed / "fixture" / "check.json").read_text())["evidence"]
         for prefix in ("Changed source lines:", "Reading budget:", SOURCE_LINE):

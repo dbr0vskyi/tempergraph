@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "case_id": "unmet-ts-code-lean-pinned-private",
+  "gate": "code",
+  "labels": [],
+  "provenance": "synthetic",
+  "state": "candidate",
+  "split": "holdout",
+  "seed": {
+    "criterion_id": "ts-code-lean",
+    "expected": "UNMET",
+    "reason": "test_words_is_called_once patches the private helper _words and asserts its call count, an implementation detail that a rewrite with the same output changes."
+  }
+}
