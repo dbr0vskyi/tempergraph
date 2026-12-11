@@ -24,9 +24,13 @@ def test_pause_prints_next_commands(repo: Path) -> None:
     code, doc, err = cli(repo, ex, "run", "demo", "notes", "--task-id", "P-1", "--json")
     assert code == ExitCode.PAUSED, err
     lines = err.splitlines()
+    # SDD-AC1: the stop document stands between the resume command and the `next` reads, so `next:` no longer follows
+    # the resume command at once
     resume_at = next(i for i, x in enumerate(lines) if "tempergraph resume demo P-1" in x)
-    assert lines[resume_at + 1].strip() == "next: tempergraph status demo/P-1 --detail --unit draft"
-    assert lines[resume_at + 2].strip() == "tempergraph attention"
+    next_at = next(i for i, x in enumerate(lines) if x.strip().startswith("next: "))
+    assert next_at > resume_at + 1
+    assert lines[next_at].strip() == "next: tempergraph status demo/P-1 --detail --unit draft"
+    assert lines[next_at + 1].strip() == "tempergraph attention"
     assert doc["next"] == ["tempergraph status demo/P-1 --detail --unit draft", "tempergraph attention"]
     for cmd in doc["next"]:  # each one is a read the CLI accepts
         code, _, err = cli(repo, None, *cmd.split()[1:])
