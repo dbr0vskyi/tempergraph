@@ -66,7 +66,7 @@ tempergraph attention                                     # everything waiting o
 tempergraph resume <workflow> <thread> --decision retry --feedback 'Keep the table, shorten the intro'
 ```
 
-`proceed` is not offered at a pause of a unit whose published list a map reads when that unit has published no list: the pause lists only the decisions that can go on, and `proceed` at such a pause (including `proceed` acting "as at any escalation" in the table below) is refused.
+`proceed` is not offered at a pause of a unit whose published list a map reads when that unit has published no list: the pause lists only the decisions that can go on, so the `proceed` that the escalation rows below say acts "as at any escalation" is not among them at such a pause. Do not send it anyway: the engine accepts the word, and the map then stops with reason `map` because it has no list to read.
 
 Add `--reason <word>` to say why you decided: one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other`. It is recorded on the decision's ledger row and counted in the findings of the improvement loop. A person may leave it out; an agent that decides at a pause (a gate, an ask or a wait) must give it, and the engine refuses its decision without one (exit 2, `reason_missing`, nothing changed). A breakpoint, a usage-limit resume and `--apply-deadline` need none.
 
