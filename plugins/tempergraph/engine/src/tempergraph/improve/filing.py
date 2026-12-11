@@ -600,8 +600,9 @@ def _six_lines(ctx: Mapping[str, Any], collector: Gate = None, section: str = "s
     got = ctx.get("answers") or {}
     if collector is not None:
         labels = {f"{key}_label": label for key, label in QUESTIONS}
-        for field in ANSWER_FIELDS:  # the fields of the six lines, in the order the lines hold them
-            _emit(collector, section, field, labels.get(field, "") if field.endswith("_label") else None)
+        for answer_field in ANSWER_FIELDS:  # the fields of the six lines, in the order the lines hold them
+            _emit(collector, section, answer_field,
+                  labels.get(answer_field, "") if answer_field.endswith("_label") else None)
         for key, _ in QUESTIONS:  # a line's typed parts are read for a credential shape
             collector.scan(section, f"{key}_label", str(got.get(key) or ""))
         for model in (ctx.get("environment") or {}).get("models") or []:  # LRF-B5: a model the run reported
