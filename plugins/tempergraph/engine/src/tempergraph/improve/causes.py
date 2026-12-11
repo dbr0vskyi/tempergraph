@@ -140,6 +140,34 @@ CAUSES: dict[str, Cause] = {
     "input": Cause(klass="designed", side="workflow", remedy="Recorded only: a designed pause for a person's input"),
     "person_stop": Cause(klass="designed", side="workflow", remedy="Recorded only: a person stopped the run"),
     "cost_cap": Cause(klass="designed", side="workflow", remedy="Recorded only: the run cost cap drained the run"),
+    # LCR-B5: the cost lens's rules, one cause each; the figures are on the finding
+    "cost_repeat_share": Cause(klass="fault", side="workflow",
+                               remedy="Retries are a large share of this unit's cost: tighten its prompt or check so "
+                                      "the first attempt passes more often"),
+    "cost_retry_after_check": Cause(klass="fault", side="workflow",
+                                    remedy="Retries after a failed check cost money: say in the prompt what the check "
+                                           "tests, so the step passes it the first time"),
+    "cost_judge_over_step": Cause(klass="fault", side="workflow",
+                                  remedy="The unit's judge costs more than its step: give the judge a smaller model "
+                                         "or a narrower brief, measured on its calibration cases"),
+    "cost_expensive_unblocked": Cause(klass="fault", side="workflow",
+                                      remedy="A large model runs a step whose judge never blocked it: measure the "
+                                             "step on a smaller model"),
+    "cost_recurring_blocker": Cause(klass="fault", side="workflow",
+                                    remedy="The same criterion blocks this unit in several runs: state it in the "
+                                           "prompt or add a check"),
+    "cost_unpriced_gate": Cause(klass="designed", side="workflow",
+                                remedy="Recorded only: sessions of this unit carry no cost"),
+    "cost_first_attempt_share": Cause(klass="fault", side="workflow",
+                                      remedy="This unit's first attempts are a large share of the runs' cost: measure "
+                                             "a cheaper model, a smaller context or a narrower step for it"),
+    "cost_quiet_judge": Cause(klass="fault", side="workflow",
+                              remedy="This judge passes nearly every verdict at a large share of its step's cost. It "
+                                     "may be right to pass: measure it on cases with known faults before any change, "
+                                     "and do not remove it on this count alone"),
+    "cost_first_try_check_fail": Cause(klass="fault", side="workflow",
+                                       remedy="The check fails on the first try in most visits of this unit: say in "
+                                              "the prompt what the check tests"),
 }
 
 
