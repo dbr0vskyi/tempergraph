@@ -11,7 +11,7 @@ from tempergraph.constants import ExitCode
 from tempergraph.executors.standins import answer, standin
 from tempergraph.run.runner import resume
 
-from .test_map import NO_SLEEP, THREE, item_ok, keys, mapped, no_phases, planner, recs, run
+from .test_map import NO_SLEEP, THREE, by_item, item_ok, keys, mapped, no_phases, planner, recs, run
 from .test_run import judge, registry, verdict_block
 
 
@@ -55,6 +55,17 @@ def test_a_concurrent_map_runs_its_items_after_an_unusable_list(repo: Path) -> N
     assert done.exit_code is ExitCode.FINISHED, done.message
     assert [k for k in keys(ex) if k.startswith("phase.p1.")]
     assert [g for g in recs(repo, "gate") if g["unit"] == "phase" and g.get("item") == "p1"]
+
+
+def test_an_item_that_ends_early_on_a_later_visit_keeps_no_fault_of_the_stopped_one(repo: Path) -> None:  # MAP-AC16
+    # the first item of the new visit fails before launch (its model is not declared): the record that says so
+    # must not carry the unreadable-list fault of the stopped visit, so the run asks about the item, not the map
+    spec = mapped(item_model=by_item, models=["small", "medium"], item_gate={"back_targets": ["plan"]})
+    _stopped(repo, spec, "M-1")
+    ex = standin("claude", steps=[planner([THREE[2]])], judges=[judge()])
+    out = resume(spec, "M-1", repo, registry(ex), decision="back:plan", settings=NO_SLEEP)
+    assert out.exit_code is ExitCode.PAUSED, (out.exit_code, out.reason, out.message)
+    assert out.payload["reason"] == "workflow_fault" and out.payload["item"] == "p3", out.payload
 
 
 def test_every_other_map_behaviour_is_as_before_ac4(repo: Path) -> None:  # AC 4
