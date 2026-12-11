@@ -1,5 +1,7 @@
 # A check runs a command at the run's base in a checkout the engine makes
 
+Widened by [`a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread`](a-result-at-the-base-commit-is-shared-by-the-units-of-a-thread.adr.md): with the same unit and visit, this record's reuse of the result holds unchanged; for another unit or visit of the thread at the same base commit, the result is returned too.
+
 ## Context
 
 A gate that retries a failure which was there before the change spends money that no code change can win back. One run retried its code gate four times, about 2 USD, on an environment fault, and another met 590 errors from its container's signing fault ([research `does-the-improvement-loop-find-what-a-reviewer-finds`](../research/does-the-improvement-loop-find-what-a-reviewer-finds.rsrch.md) F1 and H1; issue 54). A workflow's check could not tell a failure the change made from one already there: it ran each verification command once, on the workspace, and failed on any non-zero exit.

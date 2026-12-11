@@ -8,6 +8,7 @@ The stop document says why a thread is not running and what continues it: its st
 
 - `ask-unit.spec.md`: the questions of an ask pause (ASK-B8)
 - `check-contract-and-command-runs.spec.md`: the check record names the criteria that failed (CHK-B26)
+- `command-run-reuse.spec.md`: the commands a check record lists and their states (CRR-B5, CRR-B6)
 - `contracts.spec.md`: a fact that is missing is not recorded, never zero (CON-B1)
 - `decision-reasons.spec.md`: the six words of `--reason` (CLI-B24)
 - `durability-and-resume.spec.md`: what an observer creates (DUR-B4); the status document (DUR-B11); an unfinished thread's resume command (DUR-B15); a wait for the machine's turn on the row (DUR-B21)
@@ -223,6 +224,14 @@ WHEN the output folder of the newest attempt's check also holds the output of a 
 - GIVEN a pause inside a sub-workflow's child ([SWF-B2](subworkflow-unit.spec.md)) whose unit has the name of a unit of its parent, both having run a check WHEN built THEN `attempt.check.output` is null and the text says `output: not recorded`
 - GIVEN a pause inside a child whose unit no other unit of the thread bears the name of, whose check ran a command WHEN built THEN `attempt.check.output` is the logs command of that unit and attempt, and running it prints that check's output
 
+### STD-B28 The commands of that check
+
+WHEN the check that STD-B14 or STD-B23 gives has a record that lists its commands ([CRR-B6](command-run-reuse.spec.md)) THE stop document SHALL give in `attempt.check.commands` their number in `count` and the number in each state ([CRR-B5](command-run-reuse.spec.md)) in `run`, `reused`, `killed` and `not_started`, and in the text form one line that gives the count and, for each state whose number is not 0, the number and the state.
+
+- GIVEN a check that asked for three commands, two answered from earlier runs WHEN built THEN `attempt.check.commands` holds `count` 3, `reused` 2, `run` 1, `killed` 0 and `not_started` 0, and the text has a line that gives 3 and `2 reused`
+- GIVEN a gate that has no attempt (STD-B23) whose check asked for one command, answered from an earlier run WHEN built THEN `attempt.check.commands` holds `count` 1 and `reused` 1
+- GIVEN a check whose record lists no commands WHEN built THEN `attempt.check` has no `commands` and the text has no such line
+
 ## Acceptance criteria
 
 - STD-AC1 (STD-B1, STD-B2): `why` prints the text form of a fixture paused, stopped, unfinished and finished thread with exit 0 and, with `--json`, one JSON document whose first key is `schema_version` and which holds each key STD-B1 names; for a fixture running thread it prints one line that says so and, with `--json`, no key beyond `schema_version`, `thread_id`, `workflow` and `state`
@@ -241,3 +250,4 @@ WHEN the output folder of the newest attempt's check also holds the output of a 
 - STD-AC17 (STD-B25): The document of a fixture thread paused at a blocker graded UNVERIFIABLE by a scripted judge that set the gap flag with a statement holding a planted API key pattern gives, in both forms, `attempt.judge.gap_statement` with that statement scrubbed and clipped to 200 characters beside the criterion in `unmet`; a judgement that set the flag with no statement gives `not recorded`; and a judgement that did not set the flag, and an unparsed one, give no `gap_statement`
 - STD-AC18 (STD-B26): `why` on a thread whose checkpoint file holds no database prints one line that says the thread is unreadable and names the error, with exit 0 and no traceback; with `--json` it prints a document of `schema_version`, `thread_id`, `workflow`, `state` `unreadable` and `error` only; `status` on the same thread marks its row `unreadable` with the same error name; and no file of the state root changes
 - STD-AC19 (STD-B27, STD-B14): A thread a real run paused inside a sub-workflow's child whose check ran a command gives an `attempt.check.output` command that, run, prints that check's output; the same run with a unit of the parent that bears the child unit's name and also ran a check gives a null `output` and the text `output: not recorded`
+- STD-AC20 (STD-B28): A thread a real run paused at a gate whose check ran one command and answered another from an earlier run gives `attempt.check.commands` with `count` 2, `run` 1 and `reused` 1 and a text line that gives 2 and `1 reused`; a fixture record of a check that lists no commands gives no `commands` key and no such line, and a fixture gate with no attempt whose check record lists a reused command gives `reused` 1

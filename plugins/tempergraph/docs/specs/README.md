@@ -70,6 +70,7 @@ The component specs of the engine, each owning what follows its name: its path, 
 - [flow-extensions.spec.md](flow-extensions.spec.md) FLX: selective parallel, mapped sub-workflows, deadlines, fallback, breakpoints.
 - [check-contract-and-command-runs.spec.md](check-contract-and-command-runs.spec.md) CHK: the check contract, findings, facts, command runs, the check preview.
 - [command-run-environment.spec.md](command-run-environment.spec.md) CRE: the environment a command run starts with and the folders it puts first on the Python import path.
+- [command-run-reuse.spec.md](command-run-reuse.spec.md) CRR: the key of a stored command run in the workspace, the paths a call leaves out of it, and what the stored row and the check record say of a check's commands.
 - [engine-identity.spec.md](engine-identity.spec.md) EID: the build label and the source folder that the JSON reports of `author verify` and `upgrade-check` name for the running engine.
 - [visit-session-record.spec.md](visit-session-record.spec.md) VSR: the calls of every session of a unit's visit, given to a check beside its attempt's own record.
 - [step-values-and-template-keys.spec.md](step-values-and-template-keys.spec.md) VAL: the `value` artifact and the keys a template may name.

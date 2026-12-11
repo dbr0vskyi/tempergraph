@@ -1250,6 +1250,7 @@ class EngineNodes:
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),
                            **({"longer_limits": longer} if longer else {}),
+                           **checkmod.command_fields(cres.runs),  # CRR-B5: what each command did
                            **({"not_decided": undecided} if (undecided := checkmod.not_decided(cres)) else {}))
         if cres.facts:
             writes.setdefault("facts", {}).setdefault(unit, {}).update(cres.facts)
@@ -1745,6 +1746,7 @@ class EngineNodes:
                            evidence=check_evidence(cres.evidence), notes=notes,
                            **({"reason": "command_killed"} if killed else {"reason": "machine_busy"} if busy else {}),  # KIL-B5, TRN-B12
                            **({"longer_limits": longer} if longer else {}),
+                           **checkmod.command_fields(cres.runs),  # CRR-B5: what each command did
                            **({"not_decided": undecided} if (undecided := checkmod.not_decided(cres)) else {}))
         if killed:  # KIL-B4: before every other class; no retry, no infra try, no judge session
             att["escalate"] = "command_killed"

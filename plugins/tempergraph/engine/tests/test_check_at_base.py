@@ -137,7 +137,7 @@ def test_a_run_at_the_base_is_reused_in_the_visit(base_repo: tuple[Path, str], t
     assert second.base_checkout is None
     nxt = make(repo, tmp_path, base, store=store, visit=2, base_dir=tmp_path / "b3", tag="3")
     c = nxt.run("git show HEAD:README.md", reuse=True, at_base=True)
-    assert c.at_base and not c.reused  # the next visit starts it again
+    assert c.reused and c.at_base and nxt.base_checkout is None  # CHK-AC9: the key holds no visit, so the next visit reuses it
     other = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b4", tag="4")
     assert not other.run("git show HEAD:README.md", reuse=False, at_base=True).reused  # reuse is asked for
 
@@ -153,6 +153,77 @@ def test_a_run_killed_at_the_limit_is_recorded_and_never_reused(base_repo: tuple
         assert r.at_base and r.timed_out and not r.finished and not r.reused
     rows = [json.loads(ln) for ln in store.read_text().splitlines()]
     assert len(rows) == 2 and all(x["run"]["outcome"] == "killed" and x["at_base"] is True for x in rows)
+
+
+def test_a_run_at_the_base_is_shared_by_the_units_of_a_thread(base_repo: tuple[Path, str], tmp_path: Path) -> None:
+    # CHK-AC9, AC 3: the key holds argv, program, python path and base commit, and neither unit nor visit
+    repo, base = base_repo
+    store = tmp_path / "runs.jsonl"
+    cmd = "git show HEAD:README.md"
+    first = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b1", tag="1")
+    a = first.run(cmd, reuse=True, at_base=True)
+    assert a.at_base and not a.reused and a.exit_code == 0
+    second = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b2", tag="2")
+    second.unit = "review"
+    b = second.run(cmd, reuse=True, at_base=True)
+    assert b.reused and b.at_base and b.exit_code == 0
+    assert second.base_checkout is None
+    assert not (tmp_path / "b2").exists() or not list((tmp_path / "b2").iterdir())
+    # each of these starts again
+    later = commit(repo, "later.txt", "later\n")
+    other_base = make(repo, tmp_path, later, store=store, base_dir=tmp_path / "b3", tag="3")
+    other_base.unit = "review"
+    assert not other_base.run(cmd, reuse=True, at_base=True).reused  # another base commit
+    other_args = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b4", tag="4")
+    other_args.unit = "review"
+    assert not other_args.run("git show HEAD:where.txt", reuse=True, at_base=True).reused  # another argument list
+    a_dir = repo / "a"
+    a_dir.mkdir(exist_ok=True)
+    (a_dir / "keep.txt").write_text("a\n")
+    g(repo, "add", "a/keep.txt")
+    g(repo, "commit", "-q", "-m", "add a")
+    pbase = g(repo, "rev-parse", "HEAD").strip()
+    s2 = tmp_path / "runs2.jsonl"
+    p1 = make(repo, tmp_path, pbase, store=s2, base_dir=tmp_path / "b5", tag="5")
+    assert not p1.run(cmd, reuse=True, at_base=True, python_path=["a"]).reused
+    p2 = make(repo, tmp_path, pbase, store=s2, base_dir=tmp_path / "b6", tag="6")
+    p2.unit = "review"
+    assert not p2.run(cmd, reuse=True, at_base=True, python_path=[]).reused  # another python path
+    foreign = make(repo, tmp_path, base, store=tmp_path / "other-thread.jsonl", base_dir=tmp_path / "b7", tag="7")
+    foreign.unit = "review"
+    assert not foreign.run(cmd, reuse=True, at_base=True).reused  # a store of another thread
+    # a run killed at its limit is never returned
+    kstore = tmp_path / "killed.jsonl"
+    slow = "python -m timeit -n 1000000000 pass"
+    for n, unit in enumerate(("draft", "review")):
+        ctx = make(repo, tmp_path, base, store=kstore, base_dir=tmp_path / f"k{n}", tag=f"k{n}")
+        ctx.unit = unit
+        r = ctx.run(slow, timeout_s=1, reuse=True, at_base=True)
+        assert r.timed_out and not r.reused
+    rows = [json.loads(ln) for ln in kstore.read_text().splitlines()]
+    assert len(rows) == 2 and all(x["run"]["outcome"] == "killed" for x in rows)
+
+
+def test_a_base_result_reused_by_another_unit_takes_no_turn_and_no_seconds(base_repo: tuple[Path, str],
+                                                                           tmp_path: Path) -> None:
+    # CHK-AC9, AC 5 (R7): a hit leaves the limit and the machine's turn untouched
+    repo, base = base_repo
+    store = tmp_path / "runs.jsonl"
+    cmd = "git show HEAD:README.md"
+    assert not make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b1", tag="1").run(
+        cmd, reuse=True, at_base=True).reused
+    ctx = make(repo, tmp_path, base, store=store, base_dir=tmp_path / "b2", tag="2")
+    ctx.unit = "review"
+    records_: list[dict[str, Any]] = []
+    ctx.gate_limit_s = 60.0
+    ctx.turn_home, ctx.turn_lock, ctx.turn_thread = tmp_path / "turn", tmp_path / "lock", "wf/me"
+    ctx.turn_record = records_.append
+    deadline, moved = ctx.deadline_at, ctx.moved_s
+    got = ctx.run(cmd, reuse=True, at_base=True)
+    assert got.reused and ctx.runs == [got]
+    assert ctx.deadline_at == deadline and ctx.moved_s == moved
+    assert records_ == []
+    assert not (tmp_path / "turn").exists() or not any((tmp_path / "turn").iterdir())
 
 
 def test_a_workspace_key_never_matches_a_base_key(base_repo: tuple[Path, str], tmp_path: Path) -> None:
