@@ -34,8 +34,8 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     pc.add_argument("--relayed", action="store_true",
                     help="the decision is a person's, carried by an agent; checked against the person's last turn")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
-    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, harvest, draft, add, "
-                                     "reach, label")
+    ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, suite, "
+                                     "harvest, draft, add, reach, label")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -72,6 +72,12 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     verdict.add_argument("--fail", dest="failed", action="store_true", help="the trial failed")
     gr_.add_argument("--reason", required=True, help="why, in a sentence")
     gr_.add_argument("--json", action="store_true", help="print the recorded grade as JSON")
+    su = esub.add_parser("suite", help="check a bench suite: its cases and setups, with no model call")
+    susub = su.add_subparsers(dest="suite_action", parser_class=parser_class)
+    suc = susub.add_parser("check", help="name every fault of a suite file and list its cells (no model call)")
+    suc.add_argument("workflow", help="the workflow whose package holds the suite")
+    suc.add_argument("suite", help="the suite name, the file evals/suites/<suite>.json of the package")
+    suc.add_argument("--json", action="store_true", help="print the cells and faults as JSON")
     hv = esub.add_parser("harvest", help="turn recorded judge misses into local calibration case candidates")
     hv.add_argument("workflow", help="the workflow")
     hv.add_argument("gate", help="the gate whose judge misses are harvested")
@@ -234,12 +240,39 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def _bench(env: Any, a: argparse.Namespace) -> int:
+    """`evals suite check` (EVS-B20). No model call."""
+    from tempergraph import settings as rst
+    from tempergraph.cli.main import _emit, _root_or_none, _spec
+    from tempergraph.improve import bench
+    from tempergraph.store.layout import home_path
+
+    if getattr(a, "suite_action", None) != "check":
+        raise _usage("evals suite needs check")
+    spec = _spec(env, a.workflow)
+    try:
+        doc = bench.check(spec, a.suite, env.cwd, files=rst.load_files(_root_or_none(env), home_path()),
+                          executors=env.registry.available())
+    except bench.BenchRefused as exc:
+        raise _usage(str(exc)) from exc
+    if a.json:
+        _emit(env, doc)
+    elif doc["problems"]:
+        env.out.write("".join(f"{p['where']}: {p['message']} ({p['code']})\n" for p in doc["problems"]))
+    else:
+        env.out.write(f"suite {a.suite}: {len(doc['cases'])} cases under {len(doc['setups'])} setups "
+                      f"({', '.join(doc['setups'])}), k {doc['k']}: {len(doc['cells'])} cells\n")
+    return 2 if doc["problems"] else 0
+
+
 def cmd_evals(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli.main import _emit, _root_or_none, _spec
     from tempergraph.improve import calibration as cal
 
     if a.action in ("run", "report", "grade"):
         return _suites(env, a)
+    if a.action == "suite":
+        return _bench(env, a)
     if a.action in ("harvest", "replay"):
         from tempergraph.cli.main import _root
         from tempergraph.improve import harvest as hv
@@ -334,7 +367,7 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, harvest, draft, add, reach, replay or label")
+    raise _usage("evals needs score, bar, run, report, grade, suite, harvest, draft, add, reach, replay or label")
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:

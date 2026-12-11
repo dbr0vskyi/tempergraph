@@ -177,6 +177,29 @@ outside the thread's checkpoint history, `evidence/` and `answers/`, so the pers
 the control. `evals add` names a reach it left out, and `evals bar` names the reviewed holdout cases that still
 lack a reach.
 
+### Compare setups on the same cases
+
+A bench suite names workflow cases and the setups to run them under, so two models, two efforts or two
+profiles meet the same tasks. It is a file of the package, `evals/suites/<name>.json`:
+
+```json
+{"cases": ["case-a", "case-b"], "k": 1,
+ "setups": [{"name": "small", "model": "small"},
+            {"name": "deep", "profile": "thorough", "effort": "high"}]}
+```
+
+A setup takes a `profile`, a `settings` map of `--set` keys, and the shorthands `executor`, `model` and `effort`
+(`steps.executor`, `steps.model`, `steps.effort`). One setup alone is a baseline. Check it before any spend:
+
+```sh
+tempergraph evals suite check <workflow> <suite>     # no model; exit 2 names each fault
+```
+
+The check refuses a suite with no case, a case that is not a reviewed case of `evals/cases.json`, a case whose
+base commit the repository does not hold, a profile no settings file or the workflow holds, a setup name given
+twice, a key or value the settings catalog refuses, a setup that sets `run.workspace` or the worktree base, and an
+executor that is not registered.
+
 ## 7. Promote a workflow
 
 A workflow starts in the `local-dev` stage, where the engine offers a stronger model and you decide. When it has earned it, promote it:

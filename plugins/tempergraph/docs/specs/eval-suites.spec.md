@@ -11,6 +11,7 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
 - `lifecycle-and-evals.spec.md`: stamp only when clean (LIF-B2); executor conformance in the eval set (LIF-B4)
 - `observability-and-cost.spec.md`: observability and cost
+- `run-settings-and-overrides.spec.md`: setting keys, values and profiles of a bench setup (RST-B8, RST-B17)
 - `supervision-metrics.spec.md`: supervision metrics
 - `workspace-and-concurrency.spec.md`: workspace and concurrency
 
@@ -120,6 +121,20 @@ WHEN `evals run <workflow> --kind <kind> [--role <role>] [--trials k] [--executo
 
 - GIVEN `evals report` WHEN run THEN no model is called
 
+### EVS-B19 Bench suites
+
+WHEN a workflow package holds `evals/suites/<name>.json` THE engine SHALL read it as one bench suite: `cases` (ids of the workflow cases of EVS-B12), `setups` (each a `name` and any of a `profile`, a `settings` map of setting keys to values, an `executor`, a `model` and an `effort`, the last three being the settings `steps.executor`, `steps.model` and `steps.effort`, [RST-B8, RST-B17](run-settings-and-overrides.spec.md)) and `k` (repetitions of each case under each setup, 1 by default), one case under one setup once being a cell.
+
+- GIVEN a suite of two cases, setups `a` and `b` and `k` 2 WHEN read THEN it has eight cells
+- GIVEN a suite of one setup WHEN checked THEN it is valid: a baseline of its cases
+
+### EVS-B20 Suite check
+
+WHEN `evals suite check <workflow> <suite>` runs THE engine SHALL make no model call and exit 2 naming each cause for a suite with no case, a case id that is not a reviewed workflow case, a case whose base commit the repository does not hold, a profile that no settings file and not the workflow holds, a setup name given twice, a setup key or value the settings catalog refuses, a setup that sets the workspace or the worktree base, or an executor that is not registered; otherwise it exits 0 and prints the cells.
+
+- GIVEN a setup that sets `steps.colour` WHEN checked THEN it exits 2 naming the setup and the key
+- GIVEN two setups named `a` WHEN checked THEN it exits 2 naming `a`
+
 ### EVS-B7 Stamp needs green model-free regression suites
 
 WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite has one failing case THE engine SHALL write no stamp and print the failing case ([LIF-B2](lifecycle-and-evals.spec.md)).
@@ -135,6 +150,7 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC5 (EVS-B14): A live suite record contains no request, output or model text, by a canary test
 - EVS-AC6 (EVS-B18): `evals report` and `evals grade` make no model call
 - EVS-AC7 (EVS-B1, EVS-B2, EVS-B6, EVS-B7, EVS-B8, EVS-B9, EVS-B10, EVS-B11, EVS-B12): Fixtures cover a check without a fail case, both line endings, a fixture's git facts, step and workflow trials, each assertion form, graduation, the cap and the stamp refusal
+- EVS-AC8 (EVS-B19, EVS-B20): On an engine fixture workflow `evals suite check` exits 2 naming the cause for each fault of EVS-B20, exits 0 for a suite of one setup, and no executor is called
 
 ## Open questions
 
