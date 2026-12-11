@@ -771,7 +771,8 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
         blocked = [str(x) for x in r.get("blockers") or ()]
         if before is None:
             continue
-        for cid in (c for c in sorted(cids) if c in blocked):
+        # LRF-B3, LRF-B17: a criterion the `id` type does not admit (one the ticket does not declare) is left out, never refused
+        for cid in (c for c in sorted(cids) if c in blocked and report_fields.admit("id", c, names) is not None):
             _, prev, pvisit = before
             d_now, d_was = r.get("digests"), prev.get("digests")
             now = d_now.get(cid) if isinstance(d_now, Mapping) else None
