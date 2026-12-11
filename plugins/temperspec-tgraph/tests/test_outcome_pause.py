@@ -223,7 +223,8 @@ def test_a_failing_command_is_started_at_the_base_once_per_visit(tmp_path: Path)
     later = _ctx(root, base, head, store=store)
     later.visit = 2
     checks.outcome_check(later)
-    assert [(r.at_base, r.reused) for r in later.runs if r.argv == tuple(ABSENT.split())][1] == (True, False)
+    # CHK-B20: the base key holds no visit, so the next visit's base run is answered from the store too
+    assert [(r.at_base, r.reused) for r in later.runs if r.argv == tuple(ABSENT.split())][1] == (True, True)
 
 
 # -- a fact no step can change beside a failure a step could repair (OGT-AC25, OGT-AC27, AC 5) ----------------

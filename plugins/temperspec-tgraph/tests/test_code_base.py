@@ -240,7 +240,7 @@ def test_a_failing_command_is_run_at_the_base_once_per_visit(tmp_path: Path) -> 
     later = _ctx(root, base, store=store)
     later.visit = 2
     res, _ = run_check(GATE, later)
-    assert [(r["at_base"], r["reused"]) for r in _plan_runs(res)][1] == (True, False)  # the next visit asks again
+    assert [(r["at_base"], r["reused"]) for r in _plan_runs(res)][1] == (True, True)  # CHK-B20: no visit in the base key, so the next visit reuses it
 
 
 def test_the_outcome_gate_compares_a_failing_command_with_the_base(tmp_path: Path) -> None:
