@@ -29,7 +29,7 @@
     {
       "name": "setup",
       "kind": "step",
-      "summary": "Write the overview spec and one spec per component",
+      "summary": "Write the overview and a spec per component in scope",
       "approval": false
     },
     {

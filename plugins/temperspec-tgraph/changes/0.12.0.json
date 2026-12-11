@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "version": "0.12.0",
+  "entries": [
+    {
+      "id": "E0.12.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a first run specifies only the components the request names; a later run specifies a listed one",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the scripts prepare and list_components, the setup prompt and check, and the capability list of the package; a repository already set up is unchanged until its overview lists a component with no spec yet"
+      },
+      "proof": [
+        "ts-set-scope",
+        "ts-set-fallback",
+        "ts-set-later",
+        "ts-set-cover",
+        "CAPL-AC6"
+      ],
+      "note": "On a repository with no overview spec, setup reads and specifies only the component folders the request names, by their names or by paths inside them, and lists each other folder in the overview's Purpose in one line `- <name> (`<folder>/`): no spec yet`. A request that names no folder (or all of them) gets every component specified, and the setup note says the request named none. A later run whose request names a folder that the overview lists with no spec yet goes through setup again for that folder only: its spec is written, its line in the overview becomes the spec's path, and no other spec changes. The capability list ends with the components that have no spec yet. `list_components` hands the setup step a new value, `component_scope`. In the recorded comparison a first-run setup of the whole repository cost 11.00 USD, 41 percent of the two runs that started with no specs; the cost of each reading session is recorded per component item, and the saving is to be read from the next first runs."
+    }
+  ]
+}
