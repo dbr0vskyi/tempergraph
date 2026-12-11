@@ -165,7 +165,7 @@ WHEN the engine writes the `check` record ([EVT-B12](run-events.spec.md)) of a c
 
 ### TRN-B13 The answers of the pause
 
-WHEN a gate pauses with reason `machine_busy` THE gate SHALL offer `proceed`, `retry`, `back:<unit>` for each of its back targets and `stop`, with `proceed`, `back:<unit>` and `stop` acting as [HUM-B12](gate-and-human.spec.md) says.
+WHEN a gate pauses with reason `machine_busy` THE gate SHALL offer `proceed` (unless HUM-B27 omits it), `retry`, `back:<unit>` for each of its back targets and `stop`, with `proceed`, `back:<unit>` and `stop` acting as HUM-B12 says.
 
 - GIVEN a gate whose back target is `a` WHEN it pauses with reason `machine_busy` THEN `decisions` lists `proceed`, `retry`, `back:a` and `stop`
 - GIVEN that pause WHEN `stop` is answered THEN the run exits 4

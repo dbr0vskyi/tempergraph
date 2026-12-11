@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The gate only routes. The human node is the single place a run pauses, and only a person answers it. Escalations, spent budgets that ask, approval pauses after a pass, event waits and asks for a person's input all pause in that node, so a resume replays only it under the graph runtime's replay-from-top rule ([ADR `four-nodes-per-unit`](../adr/four-nodes-per-unit.adr.md)); the one other pause is an operator's breakpoint before a step node ([FLX-B10](flow-extensions.spec.md)). People answering pauses, skills and CI depend on the pause kinds, the payload, the decision words and exit 3, which means "a person is needed", never failure ([ADR `exit-codes-as-caller-contract`](../adr/exit-codes-as-caller-contract.adr.md)). Callers are classified from host and CI markers, and a relayed decision counts as a person's only with a person turn in the host ([ADR `classify-callers-by-the-strongest-signal`](../adr/classify-callers-by-the-strongest-signal.adr.md), [ADR `a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence`](../adr/a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence.adr.md)).
+The gate only routes. The human node is the single place a run pauses, and only a person answers it. Escalations, spent budgets that ask, approval pauses after a pass, event waits and asks for a person's input all pause in that node, so a resume replays only it under the graph runtime's replay-from-top rule ([ADR `four-nodes-per-unit`](../adr/four-nodes-per-unit.adr.md)); the one other pause is an operator's breakpoint before a step node ([FLX-B10](flow-extensions.spec.md)). People answering pauses, skills and CI depend on the pause kinds, the payload, the decision words and exit 3, which means "a person is needed", never failure ([ADR `exit-codes-as-caller-contract`](../adr/exit-codes-as-caller-contract.adr.md)). Callers are classified from host and CI markers, and a relayed decision counts as a person's only with a person turn in the host ([ADR `classify-callers-by-the-strongest-signal`](../adr/classify-callers-by-the-strongest-signal.adr.md), [ADR `a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence`](../adr/a-relayed-decision-counts-as-a-persons-only-with-host-turn-evidence.adr.md)). Why a pause leaves out `proceed` where a map has no list to read is in [ADR `a-pause-leaves-out-proceed-where-a-map-has-no-list-to-read`](../adr/a-pause-leaves-out-proceed-where-a-map-has-no-list-to-read.adr.md).
 
 ## Depends on
 
@@ -19,7 +19,7 @@ The gate only routes. The human node is the single place a run pauses, and only 
 - `judge-and-verdict.spec.md`: an upstream claim is judged on its own (JDG-B9); an unresolved gap (JDG-B13)
 - `judge-block-place.spec.md`: a block that names no place in the step's artifact (JBP-B5)
 - `judge-unopened-places.spec.md`: a block that rests only on places the judge did not open (JUO-B5)
-- `map-unit.spec.md`: what is refused (MAP-B11)
+- `map-unit.spec.md`: what is refused (MAP-B11); the unit a map reads its list from (MAP-B7)
 - `not-decided-check-results.spec.md`: a check result that is not decided (NDC-B2)
 - `reruns-and-feedback.spec.md`: feedback (RRN-B14); rulings (RRN-B15); rewind (RRN-B16); rerun (RRN-B17); rerun workspace (RRN-B18)
 - `run-outcome.spec.md`: verifier classes (OUT-B10); one class per criterion (OUT-B12)
@@ -96,6 +96,14 @@ WHEN a resume carries a decision THE human node SHALL apply `proceed` (accept an
 - GIVEN `resume --decision back:plan --feedback "wrong api"` WHEN applied THEN `plan` runs with "wrong api" as its visit reason
 - GIVEN `--feedback x --ruling` WHEN applied THEN the ruling is shown to every later attempt of the units it applies to and to their judges until revoked ([RRN-B14, RRN-B15](reruns-and-feedback.spec.md))
 - GIVEN a resume with `--set` WHEN applied THEN the run settings change for the rest of the run ([RST-B26](run-settings-and-overrides.spec.md))
+
+### HUM-B27 A pause leaves out the decision that goes on to a map with no list
+
+WHEN a gate pauses with kind `escalation`, `budget` or `approval` at a unit that a map names as the source of its list ([MAP-B7](map-unit.spec.md)) and the unit has published no value of the name that map reads THE engine SHALL leave `proceed` out of the decisions the pause offers, in its payload, in its resume command and in the stop document's `pause`.
+
+- GIVEN a unit `a` that a map names as the source of its list, with its retries spent and no value published WHEN its gate pauses with kind `budget` THEN the decisions are `retry`, the gate's back targets and `stop`, and the resume command and the stop document's `pause` hold no `proceed`
+- GIVEN the same unit with the value published WHEN its gate pauses at an approval THEN the decisions hold `proceed`
+- GIVEN a unit that no map names as a source, with its retries spent and nothing published WHEN its gate pauses with kind `budget` THEN the decisions hold `proceed`
 
 ### HUM-B3 Several pending gates
 
@@ -247,3 +255,4 @@ WHEN the gate writes a `tool_access` entry or a `guard` THE gate SHALL put in it
 - HUM-AC17 (HUM-B22): A fixture check that returns 25 failing findings leaves a payload whose `blockers` holds the first 20 and whose `blockers_left_out` is 5, one that returns 20 leaves `blockers_left_out` 0, and a fixture judge whose UNVERIFIABLE blocker has 1500 characters of evidence with a planted API key pattern leaves a `problem` of 1000 characters that ends in `…` and holds no part of the key
 - HUM-AC18 (HUM-B23): A fixture judge that calls a tool outside its view set leaves a payload whose reason begins `guard:` and whose `guard` holds `outside_call`, the tool's name and `subagent` false; one that runs a shell command no declared prefix starts has `prefix` `undeclared`; and one whose session id equals the step's has `same_session` and no tool
 - HUM-AC19 (HUM-B24, HUM-B25, HUM-B26): A fixture session with one read refused outside the workspace leaves a payload entry of class `outside_workspace` and `path_class` `outside`, one refused inside it `inside_workspace` and `inside`, a refused shell call `command` with the longest declared prefix its command line starts with or `undeclared`, and a refused name of which the session's record holds no failed call `unclassified`; neither the payload nor the `pause` record holds a path or a command text beyond the prefix
+- HUM-AC20 (HUM-B27): A fixture whose map reads the value `v` of the unit `a` and whose `a` has its retry budget spent with `v` not published pauses with kind `budget` and a payload whose decisions are `retry`, the gate's back targets and `stop`, whose resume command names no `proceed` and whose stop document holds the same decisions in `pause`; the same fixture paused at the approval of `a` with `v` published, and a fixture whose unit no map names, paused at its spent budget with nothing published, offer `proceed`
