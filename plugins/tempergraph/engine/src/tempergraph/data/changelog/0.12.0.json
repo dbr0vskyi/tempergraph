@@ -438,6 +438,35 @@
       "line": "`wait` now exits 124, not 5, when its time limit passes; `--timeout 0` waits with no limit; `--skip-stopped` is new.",
       "group": "Run state",
       "note": "A `wait` or `wait --any` that ends because its time limit passed now exits 124 (it exited 5), also when the thread's run lock is held; its document keeps `reason` `timeout`. Exit 5 of a wait is only a run's spent budget or infrastructure failure, read from the run's `exit.json`, and no recorded 124 is read as a thread's own code. `--timeout 0` waits with no time limit and a negative `--timeout` is refused with exit 2. `wait --any --skip-stopped` ends on the first of the named threads that were running at its first poll, or of all of them when none was. Callers that tested a wait for 5 at a timeout and what each does now: the `WAIT_EXIT_MEANING` help constant puts the timeout on 124 and leaves 5 for budget or infrastructure failure; the tests `test_wait_verb.py`, `test_wait_lock_release.py`, `test_wait_runner_frees_lock.py`, `test_operator_surface.py` and `test_command_turn_status.py` assert 124 at a timeout; `test_cli_help.py` pins the help words of 124 and 5; the exit tables of the running guide, the `run`, `operate` and `troubleshoot` skills and the site's CLI page and `wait` page list 124 as a wait's timeout and keep 5 for a run's failure. Hooks and scripts of this repository test no wait for 5."
+    },
+    {
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A stop is read where it happens: `run`, `resume`, `rerun` and `attention` print the stop document, and `status --detail` reads back answered pauses, check seconds and preview failures.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new output and new keys; a thread recorded before the change gives null for the facts its records lack"
+      },
+      "proof": [
+        "SDD-AC1",
+        "SDD-AC2",
+        "SDD-AC3",
+        "SDD-AC4",
+        "SDD-AC5",
+        "RDD-AC15",
+        "RDD-AC16",
+        "RDD-AC17",
+        "RDD-AC18",
+        "RDD-AC19",
+        "CLI-AC26",
+        "LTG-AC9"
+      ],
+      "line": "`run`, `resume` and `rerun` now print why they stopped, and `status --detail` reads back answered pauses, check seconds and preview failures.",
+      "group": "Run state",
+      "note": "At exit 3, 4 and 5 `run`, `resume` and `rerun` print the stop document after the resume command and before the `next` reads, and give it as `stop` with `--json`; `attention` prints each paused thread's stop document once, as `stop` on each item with `--json`. The `human` record holds `operator_reason`, the `check` record `duration_s` and the `self_check` record `failed`. `status <thread> --detail` gives each unit `answered_pauses` and each attempt `check.duration_s` and `self_checks`."
     }
   ],
   "release": {
