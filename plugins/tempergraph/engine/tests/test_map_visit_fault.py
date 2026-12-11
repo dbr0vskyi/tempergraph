@@ -22,7 +22,7 @@ def _stopped(repo: Path, spec: Any, task: str) -> None:
 
 
 @pytest.mark.parametrize("decision", ["back:plan", "rewind:plan"])
-def test_a_sequential_map_runs_its_items_after_an_unusable_list(repo: Path, decision: str) -> None:  # MAP-AC16
+def test_a_sequential_map_runs_its_items_after_an_unusable_list(repo: Path, decision: str) -> None:  # AC 1, MAP-AC16
     spec = mapped(item_gate={"back_targets": ["plan"]})
     _stopped(repo, spec, "M-1")
     ex = standin("claude", steps=[planner(THREE[:1]), item_ok(), answer("Joined.")],

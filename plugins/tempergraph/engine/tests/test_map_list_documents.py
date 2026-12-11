@@ -60,7 +60,7 @@ def _threads(repo: Path) -> dict[str, WorkflowSpec]:
     return {"M-missing": _missing(repo, "M-missing"), "M-unusable": _unusable(repo, "M-unusable")}
 
 
-def test_a_map_stop_keeps_its_error_word_and_names_the_list_ac17(repo: Path) -> None:  # MAP-AC17
+def test_a_map_stop_keeps_its_error_word_and_names_the_list_ac17(repo: Path) -> None:  # AC 2, MAP-AC17
     threads = _threads(repo)
     assert [r["error"] for r in recs(repo, "map_items", "M-missing")] == ["map_list_missing"]
     assert [r["error"] for r in recs(repo, "map_items", "M-unusable")] == ["map_list_unreadable"]
@@ -146,7 +146,7 @@ def _offered(repo: Path, spec: WorkflowSpec, task: str, payload: dict[str, Any])
     return [payload["decisions"], doc["pause"]["decisions"], shown["pause"]["decisions"]]
 
 
-def test_a_pause_at_an_unpublished_list_unit_leaves_out_proceed_hum_ac20(repo: Path) -> None:  # HUM-AC20
+def test_a_pause_at_an_unpublished_list_unit_leaves_out_proceed_hum_ac20(repo: Path) -> None:  # AC 3, HUM-AC20
     from tempergraph.executors.standins import answer
 
     spec = _two_maps(0)
