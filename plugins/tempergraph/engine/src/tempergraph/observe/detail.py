@@ -17,7 +17,7 @@ from typing import Any
 from tempergraph.constants import SCHEMA
 from tempergraph.contracts import WorkflowSpec
 from tempergraph.durability import engine_file
-from tempergraph.durability.checkpoint import Snapshot, observer_graph, open_readonly, snapshot
+from tempergraph.durability.checkpoint import Snapshot, observer_graph, open_readonly, pause_history, snapshot
 from tempergraph.durability.status import row as status_row
 from tempergraph.durability.status import split_thread
 from tempergraph.improve import loop_summary
@@ -125,6 +125,8 @@ class _Fold:
         self.budgets: dict[str, dict[str, Any]] = {}
         self.touches: list[dict[str, Any]] = []
         self.pause: dict[str, Any] | None = None
+        self.open_pauses: dict[str, list[dict[str, Any]]] = {}  # pause key -> its `pause` records not yet answered
+        self.answered: dict[str, list[dict[str, Any]]] = {}  # unit -> its answered pauses, in the order asked
         self.supervision: dict[str, Any] | None = None
         self.segment_start: dict[str, Any] | None = None
         self.segment_exit: dict[str, Any] | None = None
@@ -146,7 +148,7 @@ class _Fold:
 
     def _entry(self, unit: str, number: Any, item: Any, ts: Any) -> dict[str, Any]:
         att: dict[str, Any] = {"attempt": number, "item": item, "started_at": ts, "ended_at": None, "step": None,
-                               "check": None, "judge": None, "gate": None, "repeat_cause": None}
+                               "check": None, "self_checks": [], "judge": None, "gate": None, "repeat_cause": None}
         if self._contest(unit):  # RDD-B19, RDD-B20: a slot's verdict, keys, `skipped` and `winner` come with the pick
             att.update(verdict=None, keys=None, skipped=False, winner=None)
         return att
@@ -309,6 +311,14 @@ class _Fold:
                             "duration_s": r.get("duration_s"), "output_path": r.get("output_path"),
                             "evidence": _text(r.get("evidence"), EVIDENCE_CLIP)}
 
+    def _on_self_check(self, r: Mapping[str, Any], unit: str | None) -> None:
+        """RDD-B28: one entry for each preview call, in the order the records came."""
+        att = self._open(unit, r.get("item"), r.get("attempt")) if unit else None
+        if att is not None:
+            failed = r.get("failed")
+            att["self_checks"].append({"result": r.get("result"), "failed": list(failed) if isinstance(failed, list) else None,
+                                       "findings": r.get("findings"), "duration_s": r.get("duration_s")})
+
     def _on_judgement(self, r: Mapping[str, Any], unit: str | None) -> None:
         att = self._open(unit, r.get("item"), r.get("attempt")) if unit else None
         if att is None:
@@ -342,10 +352,42 @@ class _Fold:
             else:
                 att["repeat_cause"] = "retry"
 
+    @staticmethod
+    def _pause_key(r: Mapping[str, Any], unit: str | None) -> str | None:
+        if not unit:
+            return None
+        child = r.get("child")
+        return f"{child}/{unit}" if isinstance(child, str) and child else unit
+
     def _on_pause(self, r: Mapping[str, Any], unit: str | None) -> None:
         self.pause = dict(r)
+        key = self._pause_key(r, unit)
+        if key is not None:
+            self.open_pauses.setdefault(key, []).append(dict(r))
+
+    def _answer_pause(self, r: Mapping[str, Any], unit: str | None) -> None:
+        """RDD-B25, RDD-B26: the `human` record answers the oldest open `pause` record of its unit; one with no open pause
+        of its unit is ignored. The four texts stay null until the checkpoint history is read."""
+        key = self._pause_key(r, unit)
+        if key is None:
+            return
+        if not self.open_pauses.get(key):
+            key = next((k for k, v in self.open_pauses.items() if v and k.endswith(f"/{unit}")), key)
+        queue = self.open_pauses.get(key)
+        if not queue:
+            return
+        p = queue.pop(0)
+        name = key.split("/", 1)[0] if "/" in key else key
+        reason = r.get("operator_reason")
+        self.answered.setdefault(name, []).append({
+            "kind": p.get("pause_kind"), "reason": _text(p.get("reason")), "item": p.get("item"),
+            "decisions": [str(d) for d in p.get("decisions") or []], "blockers": None, "tool_access": None,
+            "guard": None, "questions": None,
+            "answer": {"decision": r.get("decision"), "operator_reason": _text(reason)},
+            "_key": key})
 
     def _on_human(self, r: Mapping[str, Any], unit: str | None) -> None:
+        self._answer_pause(r, unit)
         raw = r.get("caller")
         caller: Mapping[str, Any] = raw if isinstance(raw, Mapping) else {}
         waited = _secs((self.pause or {}).get("ts"), r.get("ts")) if self.pause else None
@@ -493,6 +535,7 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
     for r in recs:
         fold.feed(r)
 
+    _fill_answered(fold, root, spec, tid, task, unit)
     current = fold.last_unit
     alive = bool(row.get("alive"))
     open_keys = {k for k, s in fold.sessions.items() if s.get("ended_at") is None}
@@ -533,7 +576,8 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
                 attempts.append(out)
             visits.append({**v, "attempts": attempts})
         entry = {"name": name, "state": _state(name, u, row, current, contest), "visits": visits, "cost": cost,
-                 "duration_s": round(sum(durations), 3) if durations else None, "share": None}
+                 "duration_s": round(sum(durations), 3) if durations else None, "share": None,
+                 "answered_pauses": [{k: x for k, x in p.items() if k != "_key"} for p in fold.answered.get(name, [])]}
         per_unit.append((entry, cost))
         units_out.append(entry)
     for entry, cost in per_unit:
@@ -567,6 +611,44 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
         doc["plan"] = [p for p in doc["plan"] if p["name"] == unit]
         return doc
     return cut(doc)
+
+
+def _clipped(v: Any) -> Any:
+    """RDD-B25: a text of an answered pause, scrubbed and clipped to 200 characters wherever it stands in the value."""
+    if isinstance(v, str):
+        return clip(scrub(v), TEXT_CLIP)
+    if isinstance(v, Mapping):
+        return {str(k): _clipped(x) for k, x in v.items()}
+    if isinstance(v, list | tuple):
+        return [_clipped(x) for x in v]
+    return v
+
+
+def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: str, only: str | None) -> None:
+    """RDD-B25, RDD-B27: the blockers, refused tool access, guard and questions of each answered pause, from the checkpoint
+    history (read once, and only when the run log shows an answered pause of a unit that is returned). Each pause takes the
+    payload that came in the same order for its unit. Null when the history cannot be read or holds none for it."""
+    wanted = {name: held for name, held in fold.answered.items() if held and (only is None or name == only)}
+    if not wanted:
+        return
+    history = pause_history(engine_file.checkpoint_of(root, spec.name, task), spec, tid)
+    if history is None:
+        return
+    seen: dict[str, int] = {}
+    for held in wanted.values():
+        for p in held:
+            key = p["_key"]
+            mine = [e["payload"] for e in history if isinstance(e["payload"], Mapping) and (
+                e["payload"].get("unit") == key or e["unit"] == key or ("/" in key and e["unit"] == key.rpartition("/")[2]))]
+            n = seen.get(key, 0)
+            seen[key] = n + 1
+            if n >= len(mine):
+                continue
+            payload = mine[n]
+            p["blockers"] = [_clipped(b) for b in payload.get("blockers") or [] if isinstance(b, Mapping)]
+            p["tool_access"] = [_clipped(t) for t in payload.get("tool_access") or [] if isinstance(t, Mapping)]
+            p["guard"] = _clipped(payload["guard"]) if payload.get("guard") else None
+            p["questions"] = [_clipped(q) for q in payload.get("questions") or [] if isinstance(q, Mapping)]
 
 
 def _add_evidence(unit: dict[str, Any], judged: Mapping[str, Any], folder: Path | None = None) -> None:
