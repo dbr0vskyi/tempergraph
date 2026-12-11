@@ -7,10 +7,14 @@ One case under one setup once is a cell. The suite and its check are data and ru
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import re
-from collections.abc import Collection, Mapping
+import statistics
+import time
+import uuid
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -175,6 +179,11 @@ def profile_values(spec: WorkflowSpec, s: Setup, files: Any) -> Mapping[str, Any
 
 def check(spec: WorkflowSpec, name: str, repo: Path, *, files: Any = None,
           executors: Collection[str] | None = None) -> dict[str, Any]:
+    return _checked(spec, name, repo, files=files, executors=executors)[1]
+
+
+def _checked(spec: WorkflowSpec, name: str, repo: Path, *, files: Any = None,
+             executors: Collection[str] | None = None) -> tuple[Suite | None, dict[str, Any]]:
     """`evals suite check` (EVS-B20): every fault of the suite, named, and its cells; no model call.
 
     A case whose base commit the repository does not hold is a fault of the suite here and an invalid cell to a
@@ -200,6 +209,112 @@ def check(spec: WorkflowSpec, name: str, repo: Path, *, files: Any = None,
             problems += _setup_problems(spec, s, files, executors)
         cells = [{**cell, "valid": cell["case"] in known and cell["case"] not in missing_base}
                  for cell in suite.cells()]
-    return {"schema_version": 1, "workflow": spec.name, "suite": name,
-            "cases": list(suite.cases) if suite else [], "setups": [s.name for s in suite.setups] if suite else [],
-            "k": suite.k if suite else None, "cells": cells, "problems": problems, "valid": not problems}
+    return suite, {"schema_version": 1, "workflow": spec.name, "suite": name,
+                   "cases": list(suite.cases) if suite else [],
+                   "setups": [s.name for s in suite.setups] if suite else [],
+                   "k": suite.k if suite else None, "cells": cells, "problems": problems, "valid": not problems}
+
+
+# -- running (EVS-B21 to EVS-B26) ------------------------------------------------------------------------------
+
+UNCOUNTED = ("paused", "infra_failed", "not_run", "invalid", "needs_person")  # listed apart, in no rate
+
+
+def recorded_costs(root: Path, workflow: str) -> list[float]:
+    """The cost of each ended run of the workflow under the state root; a paused or live run is left out."""
+    from tempergraph.improve.trials import _records, run_cost
+    from tempergraph.store.logs import threads
+
+    out = []
+    for t in threads(root):
+        if t.workflow == workflow and t.finished:
+            out.append(run_cost(_records(root, workflow, t.task_id)))
+    return out
+
+
+def _median(xs: list[float]) -> float | None:
+    return round(float(statistics.median(xs)), 6) if xs else None
+
+
+def _cell_key(r: Mapping[str, Any]) -> tuple[str, str, str, int]:
+    return (str(r.get("setup")), str(r.get("setup_digest")), str(r.get("case")), int(r.get("trial") or 0))
+
+
+def _with_setup(s: Setup) -> Callable[[Any], Any]:
+    """The setup's settings as a person's `--set` and `--profile` give them (RST-B8)."""
+    def apply(rs: Any) -> Any:
+        return dataclasses.replace(rs, flags={**dict(rs.flags), **dict(s.flags)},
+                                   profiles=(s.profile,) if s.profile else rs.profiles)
+    return apply
+
+
+def run(spec: WorkflowSpec, name: str, root: Path, repo: Path, registry: Any, *, cap_usd: float | None = None,
+        again: bool = False, check_only: bool = False, files: Any = None,
+        judge_state: Callable[[str], str] | None = None) -> dict[str, Any]:
+    """`evals bench run` (EVS-B21 to EVS-B26). `check_only` starts nothing (EVS-B23)."""
+    from tempergraph import settings as rst
+    from tempergraph.docs import append_jsonl
+    from tempergraph.improve import calibration
+    from tempergraph.improve import suites as evs
+
+    files = files if files is not None else rst.ConfigFiles()
+    suite, doc = _checked(spec, name, repo, files=files, executors=registry.available())
+    blocking = [p for p in doc["problems"] if not p.get("cell")]
+    if suite is None or blocking:
+        raise BenchRefused("; ".join(f"{p['where']}: {p['message']}" for p in blocking or doc["problems"]))
+    for s in suite.setups:  # EVS-B13: no live session from the test suite
+        evs.refuse_live("workflow", registry.get(str(s.flags.get("steps.executor") or spec.default_executor)))
+    entries = {e["case"].case_id: e for e in evs.workflow_cases(spec)}
+    setups = {s.name: s for s in suite.setups}
+    digests = {s.name: s.digest(profile_values(spec, s, files)) for s in suite.setups}
+    done = {_cell_key(r) for r in evs.read_results(root) if r.get("kind") == "bench"
+            and r.get("workflow") == spec.name and r.get("suite") == name
+            and r.get("status") not in ("not_run", "invalid")}
+    cap = evs.DEFAULT_CAP_USD if cap_usd is None else float(cap_usd)
+    costs = recorded_costs(root, spec.name)
+    cells = []
+    for c in doc["cells"]:
+        key = (c["setup"], digests[c["setup"]], c["case"], c["repetition"])
+        state = "invalid" if not c["valid"] else "has_row" if key in done and not again else "to_run"
+        cells.append({"case": c["case"], "setup": c["setup"], "repetition": c["repetition"], "state": state})
+    per = _median(costs)
+    todo = sum(1 for c in cells if c["state"] == "to_run")
+    out: dict[str, Any] = {"schema_version": 1, "workflow": spec.name, "suite": name, "cap_usd": cap,
+                           "estimate": {"per_cell": per, "cells": todo, "from_runs": len(costs),
+                                        "total": round(per * todo, 6) if per is not None else None},
+                           "cells": cells}
+    if check_only:
+        return out
+    run_id = uuid.uuid4().hex[:12]
+    state_of = judge_state or calibration.state_name_for(spec, root)
+    spent, stopped = 0.0, False
+    rows: list[dict[str, Any]] = []
+    index = {s.name: i for i, s in enumerate(suite.setups)}
+    for c in cells:
+        if c["state"] == "has_row":
+            continue
+        s = setups[c["setup"]]
+        tag = {"suite": name, "setup": s.name, "setup_digest": digests[s.name], "cap_usd": cap,
+               "workflow": spec.name}
+        per = _median(costs)
+        if c["state"] == "to_run" and (stopped or spent >= cap or (per is not None and spent + per > cap)):
+            stopped = True  # EVS-B24: no further cell starts
+            row = evs._row(run_id, "bench", spec.name, c["case"], entries[c["case"]]["role"], c["repetition"],
+                           "not_run", "code", reason="cap", cost_usd=0.0, **tag)
+        else:
+            t0 = time.monotonic()
+            row = evs.run_workflow_trial(spec, entries[c["case"]], repo, registry, c["repetition"], run_id,
+                                         judge_state=state_of, settings=_with_setup(s),
+                                         arm=f"s{index[s.name]}r{c['repetition']}")
+            row.update(kind="bench", wall_s=round(time.monotonic() - t0, 3), **tag)
+            if "task" in row:
+                row["thread"] = f"{spec.name}/{row['task']}"
+            if row.get("exit_code") == 5 and row.get("exit_reason") == "infra":  # EVS-B26: not a verdict on the work
+                row.update(status="infra_failed", graded_by="code")
+            if row["status"] != "invalid":
+                spent += float(row.get("cost_usd") or 0.0)
+                costs.append(float(row.get("cost_usd") or 0.0))
+        append_jsonl(evs.results_path(root), row)
+        rows.append(row)
+    out.update(run_id=run_id, cost_usd=round(spent, 6), partial=stopped, results=rows)
+    return out

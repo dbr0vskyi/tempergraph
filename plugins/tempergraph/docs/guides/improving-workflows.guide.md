@@ -200,6 +200,22 @@ base commit the repository does not hold, a profile no settings file or the work
 twice, a key or value the settings catalog refuses, a setup that sets `run.workspace` or the worktree base, and an
 executor that is not registered.
 
+Then run it. Each cell (one case under one setup, once per repetition) is a dry-run workflow trial in a worktree of
+its own at the case's base, with the setup applied as `--profile` and `--set` would apply it:
+
+```sh
+tempergraph evals bench run <workflow> <suite> --check          # the cells and an estimate; starts nothing
+tempergraph evals bench run <workflow> <suite> --cap 60          # spends; exit 5 when the cap stopped it
+```
+
+The estimate is the median cost of the workflow's ended runs times the cells to run, or `unknown` with no run
+recorded. The cap binds the whole run: before each cell, the spend so far plus that median must stay within it, and
+each cell left is a row `not_run`. A rerun of the same suite runs only cells without a row (a `not_run` or
+`invalid` row does not count, and a changed setup is a new cell); `--again` runs them all. A cell that ends at a
+pause with no recorded answer left is `paused`, one that fails for infrastructure `infra_failed`: neither is
+counted as a failed case. Each cell is one row of kind `bench` in `evals/results.jsonl` with ids, the setup's
+name and digest, statuses, cost and wall time, never the case's text; `evals report` leaves these rows out.
+
 ## 7. Promote a workflow
 
 A workflow starts in the `local-dev` stage, where the engine offers a stronger model and you decide. When it has earned it, promote it:

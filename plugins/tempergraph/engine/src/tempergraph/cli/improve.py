@@ -35,7 +35,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                     help="the decision is a person's, carried by an agent; checked against the person's last turn")
     pc.add_argument("--json", action="store_true", help="print the criteria and figures as JSON")
     ev = sub.add_parser("evals", help="judge calibration and eval suites: score, bar, run, report, suite, "
-                                     "harvest, draft, add, reach, label")
+                                     "bench, harvest, draft, add, reach, label")
     esub = ev.add_subparsers(dest="action", parser_class=parser_class)
     sc = esub.add_parser("score", help="score the gate's judge on its reviewed cases (spends)")
     sc.add_argument("workflow", help="the workflow")
@@ -78,6 +78,17 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     suc.add_argument("workflow", help="the workflow whose package holds the suite")
     suc.add_argument("suite", help="the suite name, the file evals/suites/<suite>.json of the package")
     suc.add_argument("--json", action="store_true", help="print the cells and faults as JSON")
+    be = esub.add_parser("bench", help="run a bench suite's cases under each of its setups")
+    besub = be.add_subparsers(dest="bench_action", parser_class=parser_class)
+    ber = besub.add_parser("run", help="run every cell of a suite, each in its own worktree, within a cap (spends)")
+    ber.add_argument("workflow", help="the workflow whose package holds the suite")
+    ber.add_argument("suite", help="the suite name, the file evals/suites/<suite>.json of the package")
+    ber.add_argument("--cap", type=float, default=None, metavar="USD",
+                     help="the most the whole run may spend, in USD (default 20)")
+    ber.add_argument("--check", action="store_true",
+                     help="list the cells and an estimate from recorded runs; start nothing")
+    ber.add_argument("--again", action="store_true", help="run cells that already have a row again")
+    ber.add_argument("--json", action="store_true", help="print the cells and rows as JSON")
     hv = esub.add_parser("harvest", help="turn recorded judge misses into local calibration case candidates")
     hv.add_argument("workflow", help="the workflow")
     hv.add_argument("gate", help="the gate whose judge misses are harvested")
@@ -241,12 +252,14 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
 
 
 def _bench(env: Any, a: argparse.Namespace) -> int:
-    """`evals suite check` (EVS-B20). No model call."""
+    """`evals suite check` (EVS-B20, no model call) and `evals bench run` (EVS-B21 to EVS-B26)."""
     from tempergraph import settings as rst
     from tempergraph.cli.main import _emit, _root_or_none, _spec
     from tempergraph.improve import bench
     from tempergraph.store.layout import home_path
 
+    if a.action == "bench":
+        return _bench_verbs(env, a)
     if getattr(a, "suite_action", None) != "check":
         raise _usage("evals suite needs check")
     spec = _spec(env, a.workflow)
@@ -265,13 +278,51 @@ def _bench(env: Any, a: argparse.Namespace) -> int:
     return 2 if doc["problems"] else 0
 
 
+def _bench_verbs(env: Any, a: argparse.Namespace) -> int:
+    from tempergraph import settings as rst
+    from tempergraph.cli.main import _emit, _root, _spec
+    from tempergraph.improve import bench, suites
+    from tempergraph.store.layout import home_path
+
+    action = getattr(a, "bench_action", None)
+    if action != "run":
+        raise _usage("evals bench needs run")
+    spec = _spec(env, a.workflow)
+    root = _root(env)
+    try:
+        doc = bench.run(spec, a.suite, root, env.cwd, env.registry, cap_usd=a.cap, again=bool(a.again),
+                        check_only=bool(a.check), files=rst.load_files(root, home_path()))
+    except (bench.BenchRefused, suites.SuiteRefused) as exc:
+        raise _usage(str(exc)) from exc
+    est = doc["estimate"]
+    if a.json:
+        _emit(env, doc)
+    elif a.check:
+        lines = [f"{c['case']} #{c['repetition']} {c['setup']}: {c['state'].replace('_', ' ')}" for c in doc["cells"]]
+        lines.append(f"{est['cells']} cells would run; estimate "
+                     + (f"${est['total']:.2f} (${est['per_cell']:.2f} a cell, median of {est['from_runs']} "
+                        "recorded runs)" if est["total"] is not None else "unknown: the workflow has no ended run")
+                     + f"; cap ${doc['cap_usd']:.2f}")
+        env.out.write("\n".join(lines) + "\n")
+    else:
+        counts: dict[str, int] = {}
+        for r in doc["results"]:
+            counts[r["status"]] = counts.get(r["status"], 0) + 1
+        env.out.write(f"{a.workflow} bench {a.suite}: {len(doc['results'])} cells, "
+                      + ", ".join(f"{n} {k.replace('_', ' ')}" for k, n in sorted(counts.items()))
+                      + f"; ${doc['cost_usd']:.2f} of ${doc['cap_usd']:.2f}"
+                      + (" (the cap stopped the run; rerun with a higher --cap to run the cells left)"
+                         if doc["partial"] else "") + "\n")
+    return 5 if doc.get("partial") else 0
+
+
 def cmd_evals(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.cli.main import _emit, _root_or_none, _spec
     from tempergraph.improve import calibration as cal
 
     if a.action in ("run", "report", "grade"):
         return _suites(env, a)
-    if a.action == "suite":
+    if a.action in ("suite", "bench"):
         return _bench(env, a)
     if a.action in ("harvest", "replay"):
         from tempergraph.cli.main import _root
@@ -367,7 +418,7 @@ def cmd_evals(env: Any, a: argparse.Namespace) -> int:
         return 0
     if a.action in ("draft", "add", "reach"):
         return _case_verbs(env, a)
-    raise _usage("evals needs score, bar, run, report, grade, suite, harvest, draft, add, reach, replay or label")
+    raise _usage("evals needs score, bar, run, report, grade, suite, bench, harvest, draft, add, reach, replay or label")
 
 
 def _case_verbs(env: Any, a: argparse.Namespace) -> int:
