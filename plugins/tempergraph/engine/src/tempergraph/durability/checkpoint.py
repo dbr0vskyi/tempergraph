@@ -184,7 +184,7 @@ def pause_history(checkpoint: Path, spec: WorkflowSpec, thread_id: str) -> list[
             if saver is None:
                 return None
             cw = observer_graph(spec, saver)
-            tuples = list(saver.list(cw.config(thread_id)))  # newest first
+            tuples = list(saver.list(cw.config(thread_id)))  # type: ignore[arg-type]  # newest first
     except Exception:  # noqa: BLE001 - a store that cannot be read gives none (RDD-B27)
         return None
     out: list[dict[str, Any]] = []
