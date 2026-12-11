@@ -425,6 +425,22 @@ def profile_and_loops(ts: list[Thread]) -> tuple[dict[str, Any], list[dict[str, 
              "program_s": {k: round(v, 3) for k, v in sorted(word_s.items())}}, loops)
 
 
+def _thread_cost(t: Thread) -> float | None:
+    """A thread's sessions' cost, reported else estimated; None when no session is priced."""
+    got = [u.get("reported_cost_usd") if u.get("reported_cost_usd") is not None else u.get("estimated_cost_usd")
+           for u in (s.usage for s in t.sessions)]
+    priced = [float(c) for c in got if isinstance(c, int | float)]
+    return round(sum(priced), 6) if priced else None
+
+
+def route_shares(ts: list[Thread]) -> list[dict[str, Any]]:
+    """RAS-B1: per workflow version and route unit, how often each arm was taken and what its runs cost."""
+    from tempergraph.observe import route_share
+
+    return route_share.shares(route_share.RunRoutes(workflow=t.workflow, version=t.version, cost=_thread_cost(t),
+                                                    routes=t.routes) for t in ts)
+
+
 def report(root: Path, since: datetime | None = None, by: str = "unit") -> dict[str, Any]:
     ts = list(threads(root, since))
     sessions = [s for t in ts for s in t.sessions]
@@ -438,7 +454,7 @@ def report(root: Path, since: datetime | None = None, by: str = "unit") -> dict[
         "by_version": _group(sessions, lambda s: f"{s.workflow}@{s.version or '?'}"),
         "units": by_unit(ts), "criteria": criteria(ts), "arms": arms(ts), "timeouts": timeouts(ts), "prompts": prompts(ts),
         "time_profile": profile, "loops": loops, "ladder": ladder(ts),
-        "gap_flag": gap_flags(ts),
+        "gap_flag": gap_flags(ts), "route_share": route_shares(ts),
     }
     doc["by"] = by
     return doc

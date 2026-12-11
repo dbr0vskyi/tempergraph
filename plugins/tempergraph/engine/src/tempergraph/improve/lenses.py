@@ -209,7 +209,37 @@ def cost_findings(root: Path, workflow: str, version: str | None, now: datetime 
                       "filed": False, "basis": "unpriced"})
     recent = threads[-int(params.value("cost.recent_runs")):]
     shares, more = _recent_rules(root, workflow, recent, scale, floor)
-    return {**base, "status": "ok", "recent_runs": len(recent), "findings": found + more, "first_attempt": shares}
+    routes = _route_rules(root, workflow, threads[-int(params.value("route.recent_runs")):])
+    return {**base, "status": "ok", "recent_runs": len(recent), "findings": found + more + routes,
+            "first_attempt": shares}
+
+
+def _route_rules(root: Path, workflow: str, threads: Sequence[str]) -> list[dict[str, Any]]:
+    """RAS-B4: one finding per arm of a route taken in fewer than `route.rare_share` of at least `route.min_runs`
+    runs of the version, with every arm's share and cost per run."""
+    from tempergraph.observe import route_share
+
+    runs = []
+    for t in threads:
+        recs = _sessions(root, workflow, t)
+        costs = [c for c in (_usage_cost(r) for r in recs if r.get("kind") == "agent_run") if c is not None]
+        runs.append(route_share.RunRoutes(workflow=workflow, version=None, cost=sum(costs) if costs else None,
+                                          routes=[r for r in recs if r.get("kind") == "route"]))
+    found: list[dict[str, Any]] = []
+    for row in route_share.shares(runs):
+        if row["runs"] < params.value("route.min_runs"):
+            continue
+        figures: dict[str, float] = {}
+        for a in row["arms"]:
+            figures[f"share.{a['arm']}"] = a["share"]
+            if a["cost_per_run_usd"] is not None:
+                figures[f"cost_per_run_usd.{a['arm']}"] = a["cost_per_run_usd"]
+        for a in row["arms"]:
+            if a["share"] < params.value("route.rare_share"):
+                found.append({"rule": "rare_arm", "cause": f"route_rare_arm:{a['arm']}", "unit": row["unit"],
+                              "runs": row["runs"], "arm_runs": a["runs"], "share": a["share"],
+                              "arm_figures": figures, "filed": True, "basis": "route records"})
+    return found
 
 
 def _recent_rules(root: Path, workflow: str, threads: Sequence[str], scale: float,
@@ -282,7 +312,7 @@ def cause_class(code: str) -> str:
     return causemod.cause_of(code).klass
 
 
-FIGURE_KEYS = ("share", "usd_per_run", "runs", "verdicts", "pass_rate", "judge_usd", "judge_share", "monthly_usd",
+FIGURE_KEYS = ("share", "usd_per_run", "runs", "arm_runs", "verdicts", "pass_rate", "judge_usd", "judge_share", "monthly_usd",
                "visits", "monthly_saving_usd", "sessions")
 
 
@@ -299,10 +329,11 @@ def record_cost(root: Path, workflow: str, version: str | None, task_id: str, th
     at = (now or datetime.now(UTC)).isoformat(timespec="seconds")
     lines: list[dict[str, Any]] = []
     for f in doc["findings"]:
-        cause = f"cost_{f['rule']}" + (f":{f['criterion']}" if f.get("criterion") else "")
+        cause = str(f.get("cause") or f"cost_{f['rule']}" + (f":{f['criterion']}" if f.get("criterion") else ""))
         c = causemod.cause_of(cause)
         unit = str(f.get("unit") or "")
         figures = {k: f[k] for k in FIGURE_KEYS if isinstance(f.get(k), int | float) and not isinstance(f.get(k), bool)}
+        figures.update(f.get("arm_figures") or {})  # RAS-B4: every arm's share and cost per run
         lines.append({"kind": "finding", "thread": thread, "workflow": workflow, **carried,
                       "workflow_version": version, "segment_exit": None, "unit": unit, "cause": cause,
                       "class": c.klass, "side": c.side,

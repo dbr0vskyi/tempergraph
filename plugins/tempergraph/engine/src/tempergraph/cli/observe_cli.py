@@ -366,6 +366,9 @@ def report_text(doc: dict[str, Any]) -> str:
 
         out.append(f"gap flag: {_fig(flags['period'])}")
         out += [f"  {tid}: {_fig(f)}" for tid, f in flags["threads"].items()]
+    from tempergraph.observe import route_share
+
+    out += route_share.text(doc.get("route_share") or [])  # RAS-B1
     out += [f"  {t['class']}: {t['thread_id']} {t['unit']} attempt {t['attempt']}" for t in doc["timeouts"]]
     out += [f"  loop: {lp['thread_id']} {lp['session_key']} {lp['tool']} ×{lp['repeats']}" for lp in doc["loops"]]
     return "\n".join(out) + "\n"

@@ -165,6 +165,10 @@ CAUSES: dict[str, Cause] = {
                               remedy="This judge passes nearly every verdict at a large share of its step's cost. It "
                                      "may be right to pass: measure it on cases with known faults before any change, "
                                      "and do not remove it on this count alone"),
+    "route_rare_arm": Cause(klass="fault", side="workflow",
+                            remedy="An arm of this route is taken in few runs. The share may be right: measure whether "
+                                   "the runs of the other arms needed them (for example a sample of them on this arm) "
+                                   "before changing the route, and do not remove the arm on this count alone"),
     "cost_first_try_check_fail": Cause(klass="fault", side="workflow",
                                        remedy="The check fails on the first try in most visits of this unit: say in "
                                               "the prompt what the check tests"),
