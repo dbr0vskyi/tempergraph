@@ -6,7 +6,10 @@ One versioned JSON document that describes a single thread in full: the declared
 
 ## Depends on
 
+- `check-contract-and-command-runs.spec.md`: the check preview (CHK-B17)
+- `commands-left-to-the-gate.spec.md`: the criteria the record of a preview call names as failed (LTG-B9)
 - `contest-unit.spec.md`: pick by rule (CTS-B1)
+- `decision-reasons.spec.md`: the operator reason of a decision (CLI-B24)
 - `durability-and-resume.spec.md`: cut-off attempt (DUR-B2)
 - `gate-and-human.spec.md`: what pauses for a usage limit (HUM-B14); the lines of a visit's reason (HUM-B16); the pause's blockers, guard facts and refused tools (HUM-B21 to HUM-B25)
 - `local-observability-store.spec.md`: local observability store
@@ -143,6 +146,37 @@ WHEN the detail is built for a paused thread THE engine SHALL give the `pause` b
 - GIVEN a pause on a judgement the guard discarded because a judge called a tool outside its view set WHEN the detail is built THEN `pause.lines` holds one line with the reason, the tool's name and the subagent flag of `guard`
 - GIVEN a thread paused at the approval of a step WHEN the detail is built THEN `pause.lines` is empty
 
+### RDD-B25 A unit lists the pauses a decision answered
+
+WHEN the detail is built for a thread in which a decision answered a pause THE engine SHALL give the unit of that pause `answered_pauses[]`, one entry for each such pause in the order they were asked, holding `kind`, `reason`, `item`, `decisions` and, as RDD-B22 gives them for a paused thread, the `blockers`, `tool_access`, `guard` and `questions` that the pause held, each text scrubbed and clipped to 200 characters.
+
+- GIVEN a unit whose gate escalated with two blockers and whose pause a person answered `retry` WHEN the detail is built THEN `answered_pauses` holds one entry with the kind `escalation`, that gate's reason and decisions and the two blockers
+- GIVEN a unit whose ask held three questions that a person answered WHEN the detail is built THEN its entry holds the name and text of each of the three questions
+- GIVEN a unit that paused twice and whose two pauses were answered, and a unit that never paused WHEN the detail is built THEN the first holds two entries, the earlier pause first, and the second holds an empty list
+
+### RDD-B26 The answer of an answered pause
+
+WHEN an entry of `answered_pauses` is given THE engine SHALL give it `answer` holding `decision`, the word that answered the pause, and `operator_reason`, the word `--reason` gave that decision ([CLI-B24](decision-reasons.spec.md)), each null when the run did not record it.
+
+- GIVEN a pause answered by `resume --decision proceed --reason plan` WHEN the detail is built THEN its entry's `answer` holds `proceed` and `plan`
+- GIVEN a pause a person answered `retry` with no `--reason` WHEN the detail is built THEN `answer.decision` is `retry` and `answer.operator_reason` is null
+- GIVEN a pause a person answered `stop` WHEN the detail is built THEN `answer.decision` is `stop`
+
+### RDD-B27 A pause whose blockers or questions cannot be read
+
+WHEN the blockers or the questions that a pause held cannot be read THE engine SHALL give them as null in its entry, never as an empty list, and give the rest of the entry as the run log holds it.
+
+- GIVEN an answered pause whose blockers cannot be read WHEN the detail is built THEN its entry's `blockers` is null and its `kind`, `reason`, `decisions` and `answer` are those the run log holds
+- GIVEN an answered approval that held no blocker WHEN the detail is built THEN its entry's `blockers` is an empty list
+
+### RDD-B28 An attempt lists the previews its step ran
+
+WHEN the detail is built for an attempt THE engine SHALL give it `self_checks[]`, one entry for each call of the check preview ([CHK-B17](check-contract-and-command-runs.spec.md)) that its step made, in the order the calls ran, holding `result`, `failed` (the criterion ids that call's record names, [LTG-B9](commands-left-to-the-gate.spec.md)), `findings` (the count of its findings for each status) and `duration_s`.
+
+- GIVEN a step that previewed its gate twice, the first call failing the criteria `b` and `a` and the second passing WHEN the detail is built THEN `self_checks` holds two entries, the first with `failed` `b` and `a` and the second with `failed` empty
+- GIVEN an attempt whose step made no call of the preview WHEN the detail is built THEN its `self_checks` is empty
+- GIVEN a call whose record holds no `failed` WHEN the detail is built THEN its entry's `failed` is null
+
 ### RDD-B14 Health
 
 WHEN `health` is built THE engine SHALL set `alive` from the lock probe ([DUR](durability-and-resume.spec.md)), `silent_s` since the segment's newest run-log record or activity line, `suspect_stall` when alive and the open session's `last_event_age_s` is at least 80 % of its idle limit, `orphaned` when not alive with state `running` in the checkpoint's last view and no `run_exit` for the segment, `waiting_for_person_s` since the open `pause` record, `burn_usd_per_h` as the segment's estimated cost over its wall time, and `cap_eta_min` until the run cost cap at that burn (null without a cap).
@@ -187,3 +221,8 @@ WHEN the detail of a live run is built 100 times THE engine SHALL leave the stat
 - RDD-AC12 (RDD-B22): The detail of a fixture thread paused by a check FAIL marked environmental with two failing findings holds in `pause` the reason `environmental`, the two `blockers` and `blockers_left_out` 0, and the `pause` blocks of fixture threads paused for a refused read, on a discarded judgement, by a repeated check failure, at a contest unit, at an ask, at one item of a map and at an offered escalation each hold their own `tool_access`, `guard`, `repeated`, `winner`, `questions`, `item` and `escalation`
 - RDD-AC13 (RDD-B23): The detail of a fixture thread paused at any gate escalation that holds blockers, by any check FAIL marked environmental, at an approval, at an input pause, at one item of a concurrent map, inside a sub-workflow's child run and before a unit by an operator's breakpoint holds a `pause` that is not null with `unit`, `kind`, `reason` and `decisions` set, and the detail of a fixture thread whose checkpoint holds no pending payload gives them from the pause the checkpoint's state records for the unit, or when it records none from the thread's latest `pause` record
 - RDD-AC14 (RDD-B24): The detail of a fixture thread paused with two failing findings, the first with a criterion, a place, a problem and a fix and the second with a criterion and a problem only, holds in `pause.lines` two numbered lines, the first with all four parts and the second with its two; that of a thread paused on a judgement the guard discarded holds one line with the values of its `guard`; that of a thread paused for a refused read holds one line with the entry's name, class and `path_class`; and that of a thread paused at an approval holds `lines` empty
+- RDD-AC15 (RDD-B9): The detail of a thread a real run of a fixture workflow with a gated unit wrote, whose check ran, gives each attempt a `check.duration_s` that is a number of seconds equal to the `duration_s` of that attempt's `check` record, and gives null for an attempt whose check record holds none
+- RDD-AC16 (RDD-B25, RDD-B26): The detail of a thread a real run paused at a gate with two blockers, answered `retry` with `--reason plan` and then let run on, gives that unit one `answered_pauses` entry with the kind, reason, decisions and two blockers of the pause and the `answer` `retry` and `plan`; that of a thread a real run paused at an ask of three questions and answered gives their names and texts; a unit whose two pauses were answered gives two entries in the order asked; and a unit that never paused gives an empty list
+- RDD-AC17 (RDD-B25): A canary token planted in a blocker and in a question of an answered pause is in no part of the detail, and a text of 500 characters in either is cut to 200 characters ending in `…`
+- RDD-AC18 (RDD-B26, RDD-B27): The detail of a fixture thread whose answered pause's blockers and questions cannot be read gives them as null and the rest of the entry as the run log holds it, a fixture approval that held no blocker gives an empty `blockers`, and a pause answered with no `--reason` gives `answer.operator_reason` null
+- RDD-AC19 (RDD-B28): The detail of a thread a real run of a fixture step with `self_check: true` wrote, whose step called the preview twice with the first call failing the criteria `b` and `a`, gives the attempt two `self_checks` entries with those `failed` ids, the counts of findings and a `duration_s` each, an attempt with no call an empty list, and a fixture call whose record holds no `failed` a null `failed`
