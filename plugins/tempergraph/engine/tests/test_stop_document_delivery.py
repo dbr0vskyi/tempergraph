@@ -187,13 +187,39 @@ def test_attention_prints_one_document_for_a_thread_with_two_items(repo: Path) -
 
 
 def test_attention_bounds_each_thread_and_not_the_whole_output(repo: Path) -> None:
-    # SDD-AC4 (SDD-B4, STD-B22): twelve threads, every document whole
+    # SDD-AC4 (SDD-B4, STD-B22): twelve threads of about 3,500 characters each, every document whole
+    from tempergraph.api import Gate, Judge, Routing, Step, Workflow
+    from tempergraph.catalog import Catalog
+
+    from .conftest import hash_tree
+    from .fixtures.workflows import crit, draft_check, named
+
+    many = [crit(f"c-{k}", "The notes state, with a source, how release " + "x" * 60 + f" part {k} was verified")
+            for k in range(14)]
+    spec = named(Workflow(
+        order=["draft"], issue_repository="acme/notes", routing=Routing(description="Draft release notes"),
+        units={"draft": Step(prompt="Write the notes for {request} into notes.md", tools=["read", "write"],
+                             produces={"notes": "file"},
+                             gate=Gate(check=draft_check, judge=Judge(stance="Verify.", brief="Read notes.md"),
+                                       criteria=many))}))
+    catalog = Catalog(specs={"demo": spec})
+    import json
+
+    rows = [{"n": k, "status": "UNVERIFIABLE", "evidence": "notes.md has no source for this claim; " + "y" * 70,
+             "defect_in": None, "no_change": False} for k in range(1, 15)]
+    long_verdict = "Reviewed.\n```json\n" + json.dumps({"criteria": rows, "gap": False, "confidence": 0.8}) + "\n```"
+    for n in range(12):  # fourteen unverifiable criteria: each document takes about 3,500 characters
+        ex = standin("claude", steps=[DRAFT], judges=[judge(long_verdict)])
+        code, _, err = cli(repo, ex, "run", "demo", "notes", "--task-id", f"B-{n}", "--json", catalog=catalog)
+        assert code == ExitCode.PAUSED, err
+    before = hash_tree(repo)
+    code, text, err = cli(repo, None, "attention", catalog=catalog)
+    assert code == 0, err
+    text = str(text)
+    assert hash_tree(repo) == before  # reads only
     for n in range(12):
-        paused(repo, f"B-{n}")
-    text = attention_text(repo)
-    for n in range(12):
-        doc = why_text(repo, f"demo/B-{n}").strip("\n")
-        assert len(doc) <= 4000 and text.count(doc) == 1
+        doc = str(cli(repo, None, "why", f"demo/B-{n}", catalog=catalog)[1]).strip("\n")
+        assert 3000 <= len(doc) <= 4000 and text.count(doc) == 1, doc
     assert len(text) > 4000  # no bound on the whole output
 
 
