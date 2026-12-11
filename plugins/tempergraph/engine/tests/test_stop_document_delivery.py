@@ -137,3 +137,92 @@ def test_a_stop_document_that_cannot_be_built_changes_nothing_else(
         assert doc["next"] == [f"tempergraph status {tid} --detail", f"tempergraph logs {tid}"]
         assert f"next: tempergraph status {tid} --detail" in err
     assert "stop" not in doc and "Traceback" not in err and f"{tid}:" in err
+
+
+# --- attention (SDD-B4, SDD-B5) ---------------------------------------------------------------------------------
+
+def attention_text(repo: Path) -> str:
+    code, out, err = cli(repo, None, "attention")
+    assert code == 0, err
+    return str(out)
+
+
+def test_attention_prints_each_threads_stop_document_once_under_its_first_item(repo: Path) -> None:
+    # SDD-AC4 (SDD-B4)
+    from .conftest import hash_tree
+
+    paused(repo, "A-1")
+    paused(repo, "A-2")
+    before = hash_tree(repo)
+    text = attention_text(repo)
+    assert hash_tree(repo) == before  # reads only
+    for tid in ("demo/A-1", "demo/A-2"):
+        doc = why_text(repo, tid).strip("\n")
+        assert 0 < len(doc) <= 4000
+        assert text.count(doc) == 1
+        assert text.index(doc) > text.index(f"tempergraph resume demo {tid.split('/')[1]}")
+
+
+def test_attention_prints_one_document_for_a_thread_with_two_items(repo: Path) -> None:
+    # SDD-AC4 (SDD-B4): two gates of a concurrent map, two items, one document
+    from tempergraph.catalog import Catalog
+
+    from .test_map_concurrent import ByItem, concurrent, go
+    from .test_map_concurrent_pauses import BOTH_FAIL, FIVE
+
+    spec = concurrent(concurrency=3, retry_budget=1)
+    out = go(repo, spec, ByItem(FIVE, judges={k: list(v) for k, v in BOTH_FAIL.items()}))
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    catalog = Catalog(specs={"demo": spec})
+    code, doc, err = cli(repo, None, "attention", "--json", catalog=catalog)
+    assert code == 0, err
+    items = [i for i in doc["items"] if i.get("thread_id")]
+    assert len(items) == 2
+    code, text, err = cli(repo, None, "attention", catalog=catalog)
+    assert code == 0, err
+    why = cli(repo, None, "why", "demo/M-1", catalog=catalog)[1].strip("\n")
+    assert str(text).count(why) == 1 and len(why) <= 4000
+    for i in items:
+        assert i["stop"] == cli(repo, None, "why", "demo/M-1", "--json", catalog=catalog)[1]
+
+
+def test_attention_bounds_each_thread_and_not_the_whole_output(repo: Path) -> None:
+    # SDD-AC4 (SDD-B4, STD-B22): twelve threads, every document whole
+    for n in range(12):
+        paused(repo, f"B-{n}")
+    text = attention_text(repo)
+    for n in range(12):
+        doc = why_text(repo, f"demo/B-{n}").strip("\n")
+        assert len(doc) <= 4000 and text.count(doc) == 1
+    assert len(text) > 4000  # no bound on the whole output
+
+
+def test_attention_json_gives_each_pause_item_its_stop_and_a_schedule_item_none(repo: Path) -> None:
+    # SDD-AC5 (SDD-B5)
+    from tempergraph.observe import attention as attentionmod
+
+    paused(repo, "C-1")
+    code, doc, err = cli(repo, None, "attention", "--json")
+    assert code == 0, err
+    (item,) = [i for i in doc["items"] if i.get("thread_id") == "demo/C-1"]
+    assert item["stop"] == why_json(repo, "demo/C-1")
+    assert doc["schema_version"] == 1
+    sched = attentionmod._item("schedule_missed", "s1", "r", "c", None, 0.0)
+    assert "stop" not in sched
+    carry = [i for i in doc["items"] if i.get("kind") == "carry_delete_failed"]
+    assert all("stop" not in i for i in carry)
+
+
+def test_attention_leaves_out_a_stop_that_cannot_be_built(repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # SDD-AC5 (SDD-B4, SDD-B5): the item stays, with no document
+    paused(repo, "D-1")
+
+    def boom(*a: Any, **k: Any) -> Any:
+        raise RuntimeError("no document")
+
+    monkeypatch.setattr(stop_document, "build", boom)
+    code, doc, err = cli(repo, None, "attention", "--json")
+    assert code == 0, err
+    (item,) = [i for i in doc["items"] if i.get("thread_id") == "demo/D-1"]
+    assert "stop" not in item
+    assert "tempergraph resume demo D-1" in attention_text(repo)
