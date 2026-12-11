@@ -479,6 +479,7 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
     key = str(d.get("session_key"))
     tl, _ = digestmod.turns(run_dir(root, workflow, task) / "sessions" / key)
     end = _end_part(d, tl)  # SRV-B49: read over the whole session, whatever the slices
+    served = scrub(declared_outcome(decl or {}))
     if slices != "all":
         tl = [tn for tn in tl if any(a <= tn.n <= b for a, b in slices)]
     judge = d.get("kind") in digestmod.JUDGE_KINDS
@@ -510,6 +511,8 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
                  "## Turns" + (f" (the first {dropped} turns were cut for size)" if dropped else ""),
                  f"<<{token}>>", _mark(scrub("\n".join(lines[dropped:]))), f"<</{token}>>",
                  "## Digest", json.dumps(digestmod.public(d), default=str)]
+        if served:  # SRV-B52: what the unit is for, fenced and datamarked as declared text
+            parts += ["## Unit outcome", f"<<{token}>>", _mark(served), f"<</{token}>>"]
         if end:
             parts += ["## Session end", end]
         if retry_blockers:
@@ -547,6 +550,31 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
             intent = intent[:lo] + INTENT_MARK
     kept = [tn.n for tn in tl][cut:]
     return assemble(intent, cut), kept, intent_cut
+
+
+def declared_outcome(decl: Mapping[str, Any]) -> str:
+    """SRV-B52, SRV-B53: the unit's intermediate outcome as lines (statement, criteria with the final criteria they
+    serve, those final criteria), cut to `review.declaration_chars` whole lines with a line that says so; "" for a
+    unit with no intermediate outcome."""
+    o = decl.get("outcome")
+    if not isinstance(o, Mapping):
+        return ""
+    lines = [f"Statement: {o.get('statement') or ''}"]
+    for c in o.get("criteria") or []:
+        serves = f" (serves {', '.join(c.get('serves') or [])})" if c.get("serves") else ""
+        lines.append(f"Criterion {c.get('id')}{serves}: {c.get('text')}")
+    lines += [f"Final criterion {f.get('id')}: {f.get('text')}" for f in o.get("finals") or []]
+    limit = int(params.value("review.declaration_chars"))
+    text = "\n".join(lines)
+    if len(text) <= limit:
+        return text
+    kept: list[str] = []
+    note = f"[declaration cut here: {{}} of {len(lines)} lines shown]"
+    for ln in lines:
+        if len("\n".join([*kept, ln, note.format(len(kept) + 1)])) > limit:
+            break
+        kept.append(ln)
+    return "\n".join([*kept, note.format(len(kept))])
 
 
 def _claims(text: str) -> bool:

@@ -57,6 +57,7 @@ PARAMS = {p.name: p for p in (
     Param(name="digest.end_calls", value=5, source="SRV-B46"),
     Param(name="review.claim_words", value=len(CLAIM_WORDS), source="SRV-B49", words=CLAIM_WORDS),
     Param(name="review.max_input_tokens", value=60_000, source="SRV-B17"),
+    Param(name="review.declaration_chars", value=8_000, source="SRV-B53"),
     Param(name="review.max_sessions.signals", value=3, source="SRV-B21"),
     Param(name="review.run_share.dev", value=0.25, source="SRV-B21"),
     Param(name="review.run_share.stable", value=0.10, source="SRV-B21"),

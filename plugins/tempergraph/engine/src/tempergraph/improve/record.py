@@ -69,9 +69,29 @@ def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
             with contextlib.suppress(TextUnreadable):
                 brief = split_judge_file(load_text(spec, TextRef(path=j.file)))[1] or brief
         out[name] = {"tools": list(u.step.tools) if u.step else [],
-                     "criteria": [{"id": c.id, "text": c.text} for c in u.gate.criteria],
+                     "criteria": [{"id": c.id, "text": c.text, **({"serves": list(c.serves)} if c.serves else {})}
+                                  for c in u.gate.criteria],
                      "brief": scrub(brief)}  # whole: the session view cuts it only at its cap (SRV-B17)
+        served = _served(spec, name)
+        if served is not None:
+            out[name]["outcome"] = served
     return out
+
+
+def _served(spec: WorkflowSpec, unit: str) -> dict[str, Any] | None:
+    """SRV-B52: the unit's intermediate outcome, each criterion with the final criteria it serves, and those final
+    criteria; None for a unit with no intermediate outcome."""
+    o = spec.outcome
+    io = o.intermediate.get(unit) if o is not None else None
+    if o is None or io is None:
+        return None
+    ids = list(dict.fromkeys(s for c in io.criteria for s in c.serves))
+    finals = {c.id: c.text for c in o.final}
+    return {"statement": scrub(io.statement),
+            "criteria": [{"id": c.id, "text": scrub(c.text), "serves": list(c.serves)} for c in io.criteria],
+            "finals": [{"id": f, "text": scrub(finals[f])} for f in ids if f in finals]}
+
+
 def read_evidence(root: Path, workflow: str, task_id: str) -> dict[str, Any]:
     """A run's local evidence record, or {} when absent or unreadable (the proposer's reading set, PRP-B23)."""
     try:

@@ -189,7 +189,7 @@ def test_aln_ac1_a_final_exit_ticket_carries_the_artifact_block(tmp_path: Path) 
     assert a["step_files"] == []
     units = {c["unit"] for c in a["criteria"]}
     assert {"draft", "review", "outcome"} <= units
-    assert {"unit", "id", "text"} == set(a["criteria"][0])
+    assert {"unit", "id", "text"} <= set(a["criteria"][0]) <= {"unit", "id", "text", "serves"}  # ALN-B33
     assert "request" not in json.dumps(a).lower() or "request" not in set(a)
 
 

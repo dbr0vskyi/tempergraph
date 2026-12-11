@@ -158,8 +158,9 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
             prompt_text[unit] = None
         prompt_parts[unit] = part
     status = criterion_status(root, workflow, task, criteria)
-    lines = [f"{c.get('id')} [{status.get(str(c.get('id')), NOT_JUDGED)}] (gate {c.get('unit')}): {c.get('text')}"
-             for c in criteria]
+    lines = [f"{c.get('id')} [{status.get(str(c.get('id')), NOT_JUDGED)}]"  # ALN-B33: and the final criteria it serves
+             + (f" (serves {', '.join(str(x) for x in c.get('serves') or [])})" if c.get("serves") else "")
+             + f" (gate {c.get('unit')}): {c.get('text')}" for c in criteria]
     crit = ["## Criteria", *_fenced(token, "\n".join(lines))]
     cap_chars = int(params.value("review.max_input_tokens")) * 4
     share = cap_chars // PROMPT_SHARE
