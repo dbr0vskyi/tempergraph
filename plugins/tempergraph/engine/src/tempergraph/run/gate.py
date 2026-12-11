@@ -269,6 +269,8 @@ def pause_payload(spec: WorkflowSpec, unit: str, kind: str, reason: str, state: 
     words = ["proceed", "retry"] + [f"back:{t}" for t in u.gate.back_targets] + ["stop"]
     if kind == "approval":
         words = ["proceed", "retry", "stop"]
+    if kind in ("escalation", "budget", "approval") and mapping.unlisted_source(spec, unit, state):
+        words = [w for w in words if w != "proceed"]  # HUM-B27: it could only go on to a map with no list
     arts = sorted(((state.get("artifacts") or {}).get(unit) or {}).keys())
     rubric = [{"n": i, "id": c.id, "text": c.text, "severity": c.severity} for i, c in enumerate(u.gate.criteria, 1)]
     ws = state.get("workspace") or {}
