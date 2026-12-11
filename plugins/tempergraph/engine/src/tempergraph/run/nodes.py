@@ -803,7 +803,7 @@ class EngineNodes:
             "changed": before != after, "escalate": escalate, "cut_off": res.partial, "check": None,
             "duration_s": res.duration_s, "tool_wall_share": res.tool_wall_share,
             "slow_host": res.timed_out and res.tool_wall_share >= 0.6, "missing_fields": rendered.missing_fields,
-            **({"entry_head": entry_head} if u.map is not None else {}),
+            **({"entry_head": entry_head, "map_fault": None} if u.map is not None else {}),  # a fault belongs to one visit
         }
         if limited:
             record.update(usage_limit_resets_at=res.usage_limit_resets_at, usage_limit_stage="step", reuse=inputs)
@@ -1089,7 +1089,7 @@ class EngineNodes:
         run = {"path": {"units": path_units + [unit]}} if unit not in path_units else {}
         base = {"attempt": int(prev.get("attempt", 0)) + 1, "visit": visit, "ok": True, "text": "", "issues": [],
                 "tools": [], "session_id": None, "escalate": None, "infra_spent": False, "check": None,
-                "item": None, "timed_out": False}
+                "item": None, "timed_out": False, "map_fault": None}
         if m.get("visit") != visit:
             try:
                 items = mapping.read_items(self.ctx.spec, unit, state, workdir)
