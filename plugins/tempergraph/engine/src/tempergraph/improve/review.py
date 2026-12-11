@@ -54,6 +54,7 @@ CATALOG: dict[str, frozenset[str]] = {  # SRV-B19: category -> remedy classes al
     "judge_trusts_report": frozenset({"brief", "criterion", "judge_model"}),
     "judge_shallow": frozenset({"brief", "criterion", "judge_model"}),
     "request_ambiguous": frozenset(),
+    "false_completion": frozenset({"prompt", "lessons"}),  # SRV-B48
 }
 CONFORMANCE = frozenset({"followed", "not_followed", "not_applicable", "unclear"})
 BRIEF = """You review one recorded agent session for the author of a workflow. You have no tools: read the view
@@ -151,7 +152,9 @@ RANK = {"retry_burst": 0, "judge_blocked": 0,
         "timeout": 2, "step_timeout": 2, "stalled": 2,
         "tool_access": 3, "tool_repeat": 3,
         "idle_burn": 4, "context_bloat": 4, "retry_same_path": 4,
-        "agent_decided": 5, "pushback": 6, "outcome_unmet": 6, "judge_unread_pass": 7, "unknown_tool_name": 8}
+        "agent_decided": 5, "pushback": 6, "outcome_unmet": 6, "judge_unread_pass": 7, "unknown_tool_name": 8,
+        "unverified_end": 9}
+END_TURNS = 10  # SRV-B16: `unverified_end` reads the session's last 10 turns
 
 
 def _unit_of(d: Mapping[str, Any]) -> str:
@@ -264,6 +267,11 @@ def _reads(cause: str, unit: str, digests: Sequence[Mapping[str, Any]], turns: T
     elif base == "judge_unread_pass":
         for d in judges:
             put(d, "all")
+    elif base == "unverified_end":  # SRV-B16, SRV-B47: the last turns of each step session that ended unrepaired
+        for d in steps:
+            ended = d.get("ended_on_failure")
+            if isinstance(ended, Mapping) and not ended.get("recovered"):
+                put(d, _tail(d, END_TURNS))
     return out
 
 
@@ -470,6 +478,7 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
     `slices` is `all` or the turn ranges a `signals` plan reads (SRV-B16): no other turn is in the view."""
     key = str(d.get("session_key"))
     tl, _ = digestmod.turns(run_dir(root, workflow, task) / "sessions" / key)
+    end = _end_part(d, tl)  # SRV-B49: read over the whole session, whatever the slices
     if slices != "all":
         tl = [tn for tn in tl if any(a <= tn.n <= b for a, b in slices)]
     judge = d.get("kind") in digestmod.JUDGE_KINDS
@@ -501,6 +510,8 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
                  "## Turns" + (f" (the first {dropped} turns were cut for size)" if dropped else ""),
                  f"<<{token}>>", _mark(scrub("\n".join(lines[dropped:]))), f"<</{token}>>",
                  "## Digest", json.dumps(digestmod.public(d), default=str)]
+        if end:
+            parts += ["## Session end", end]
         if retry_blockers:
             parts += ["## Retry context", f"<<{token}>>", _mark(scrub("Blockers: " + ", ".join(retry_blockers))),
                       f"<</{token}>>"]
@@ -536,6 +547,27 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
             intent = intent[:lo] + INTENT_MARK
     kept = [tn.n for tn in tl][cut:]
     return assemble(intent, cut), kept, intent_cut
+
+
+def _claims(text: str) -> bool:
+    """SRV-B49: the text holds a word of `review.claim_words`; the match is used here and kept nowhere."""
+    low = (text or "").lower()
+    return any(re.search(rf"\b{re.escape(w)}\b", low) for w in params.words("review.claim_words"))
+
+
+def _end_part(d: Mapping[str, Any], tl: Sequence[Any]) -> str:
+    """SRV-B49: how the session ended, from its digest, and whether the text after the failure claims completion."""
+    ended = d.get("ended_on_failure")
+    if not isinstance(ended, Mapping):
+        return ""
+    turn = int(ended.get("turn") or 0)
+    after = " ".join(tn.text for tn in tl if tn.n >= turn)
+    yes = {True: "yes", False: "no"}
+    return (f"The last failed write, edit or shell call is at turn {turn}: {ended.get('capability')} "
+            f"{ended.get('tool')}, {ended.get('error_class') or 'error'}. A call of the same tool and target "
+            f"succeeded after it: {yes[bool(ended.get('recovered'))]}. A write, edit or shell call ran after it: "
+            f"{yes[bool(ended.get('acted_after'))]}. The text from that turn on claims completion: "
+            f"{yes[_claims(after)]}.")
 
 
 # -- the reviewer and the citation check ---------------------------------------------------------------------
@@ -591,6 +623,10 @@ def check(obs: Mapping[str, Any], d: Mapping[str, Any], view_turns: Sequence[int
     elif cat in ("judge_unread", "judge_trusts_report"):
         total, read = int(d.get("changed_total") or 0), int(d.get("changed_read") or 0)  # SRV-B19, SRV-B31
         fact = judge and total > 0 and read < float(params.value("digest.judge_read_share")) * total
+    elif cat == "false_completion":  # SRV-B48: an unrepaired failure, cited at or after its turn
+        ended = d.get("ended_on_failure")
+        fact = isinstance(ended, Mapping) and not ended.get("recovered") \
+            and any(n >= int(ended.get("turn") or 0) for n in turns)
     elif cat == "environment_fault":
         fact = True  # the error class is checked by the caller against the view's turns
     return "kept" if fact else "unsupported"
@@ -884,6 +920,8 @@ def summary(root: Path, workflow: str | None = None, version: str | None = None)
     """`improve review summary`: observations by unit, category and check result; corroboration rate."""
     rows: dict[tuple[str, str, str, str], int] = {}
     corroborated: dict[tuple[str, str, str, str], int] = {}
+    reviewed: dict[tuple[str, str], set[str]] = {}  # SRV-B50: (workflow, version) -> sessions reviewed
+    kept_in: dict[tuple[str, str, str], set[str]] = {}  # (workflow, version, category) -> sessions that kept it
     base = root / "runs"
     for wdir in sorted(base.iterdir()) if base.is_dir() else ():
         if workflow and wdir.name != workflow:
@@ -897,7 +935,12 @@ def summary(root: Path, workflow: str | None = None, version: str | None = None)
                 if r.get("kind") != "review_done":
                     continue
                 unit = digestmod.parse_key(str(r.get("session_key")))[0]
+                ver = str(started.get("workflow_version") or "")
+                session = f"{tdir.name}/{r.get('session_key')}"
+                reviewed.setdefault((wdir.name, ver), set()).add(session)
                 for o in r.get("observations") or []:
+                    if o.get("check") == "kept":
+                        kept_in.setdefault((wdir.name, ver, str(o.get("category"))), set()).add(session)
                     k = (wdir.name, unit, str(o.get("category")), str(o.get("check")))
                     rows[k] = rows.get(k, 0) + 1
                     if o.get("check") == "kept" and (unit, str(o.get("category"))) in pairs:
@@ -908,4 +951,18 @@ def summary(root: Path, workflow: str | None = None, version: str | None = None)
             "rows": [{"workflow": w, "unit": u, "category": c, "check": k, "count": n,
                       **({"corroborated": corroborated[(w, u, c, k)]} if (w, u, c, k) in corroborated else {})}
                      for (w, u, c, k), n in sorted(rows.items())],
-            "kept": total, "corroborated": done, "corroboration_rate": round(done / total, 4) if total else None}
+            "kept": total, "corroborated": done, "corroboration_rate": round(done / total, 4) if total else None,
+            "rates": _rates(reviewed, kept_in)}
+
+
+def _rates(reviewed: Mapping[tuple[str, str], set[str]], kept_in: Mapping[tuple[str, str, str], set[str]]
+           ) -> list[dict[str, Any]]:
+    """SRV-B50: per workflow, version and category kept in any version of the workflow, the sessions reviewed, the
+    sessions that kept the category and their share."""
+    out: list[dict[str, Any]] = []
+    for (wf, ver), sessions in sorted(reviewed.items()):
+        for cat in sorted({c for (w, _, c) in kept_in if w == wf}):
+            n = len(kept_in.get((wf, ver, cat), ()))
+            out.append({"workflow": wf, "version": ver, "category": cat, "sessions": len(sessions), "kept": n,
+                        "rate": round(n / len(sessions), 4)})
+    return out

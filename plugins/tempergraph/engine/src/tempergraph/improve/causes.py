@@ -86,6 +86,9 @@ CAUSES: dict[str, Cause] = {
                            remedy="The session's context grew past its usual size: split the step or trim inputs"),
     "declared_unused": Cause(klass="designed", side="workflow",
                              remedy="Recorded only: a declared skill or subagent type is never called"),
+    "unverified_end": Cause(klass="designed", side="workflow",
+                            remedy="Recorded only: the session ended after a failed write, edit or shell call that "
+                                   "nothing after it repaired; the session review reads its end"),
     "subagent_heavy": Cause(klass="designed", side="workflow",
                             remedy="Recorded only: subagents carry most of the session's tokens"),
     "timeout": Cause(klass="fault", side="workflow", remedy="The session timed out: see its shape and split the step"),
