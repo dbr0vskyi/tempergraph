@@ -1,5 +1,7 @@
 # Engine and workflow package boundary
 
+Kind: architecture
+
 ## Purpose
 
 The engine runs workflows it has never seen: it learns about a workflow package only from what the package declares, holds no identifier a package declares, and takes a workflow's need only as a mechanism any other workflow can use. The reasons are in [ADR `the-engine-names-no-workflow`](../adr/the-engine-names-no-workflow.adr.md). A package declares itself in its manifests, its workflow declaration and the files of its layout ([PKG](workflow-package.spec.md)); a found package is a folder under the repository's `plugins` folder that holds an engine manifest ([PKG-B13](workflow-package.spec.md)). An identifier is a name or word that those declarations introduce. This spec owns what the engine may know of a package, the identifiers it holds none of, the checks that prove it, and the approaches the engine follows when a workflow asks for a change (a mechanism that reads declarations and that a second workflow can use; a package's own check, script, prompt or rule file for what only that package needs) and avoids (a copy of a declared identifier, a list of packages typed in a check, a branch or hook behind a name check, an option, field or key named for a declared identifier).
