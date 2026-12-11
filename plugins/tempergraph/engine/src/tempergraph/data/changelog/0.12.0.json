@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.0",
+  "entries": [
+    {
+      "id": "E0.12.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "bench suites and `evals suite check`",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs and new files; no run, setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "EVS-AC8"
+      ],
+      "note": "A package may hold `evals/suites/<name>.json`: the ids of reviewed workflow cases, named setups (a `profile`, a `settings` map, `executor`, `model`, `effort`) and `k` repetitions. `evals suite check <workflow> <suite>` makes no model call and exits 2 naming each fault: no case, an unknown case, a missing base commit, an unknown profile, a repeated setup name, a key or value the settings catalog refuses, a setup that sets the workspace or worktree base, an executor that is not registered (EVS-B19, EVS-B20)."
+    },
+    {
+      "id": "E0.12.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`evals bench run` runs every case of a suite under every setup within one cap",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs and new files; no run, setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "EVS-AC9",
+        "EVS-AC10",
+        "EVS-AC11",
+        "EVS-AC12"
+      ],
+      "note": "Each cell (case, setup, repetition) is a dry-run workflow trial in its own worktree at the case's base, with the setup applied as `--profile` and `--set`; one `bench` row per cell goes to `evals/results.jsonl` with ids, statuses, cost, wall time and digests only. `--check` lists the cells with an estimate from recorded runs and starts nothing; the cap stops before a cell that would pass it, writes `not_run` rows and exits 5; a rerun skips cells that have a row unless `--again`; a paused or infrastructure-failed cell is `paused` or `infra_failed`, never `failed`. `evals report` leaves bench rows out (EVS-B21 to EVS-B26, EVS-B18)."
+    },
+    {
+      "id": "E0.12.0-3",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "`evals bench report` compares a suite's setups",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "new verbs and new files; no run, setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "EVS-AC13",
+        "EVS-AC14"
+      ],
+      "note": "With no model call it prints per setup the cases run, end-state pass rate, outcome-met share, pass rate, median and total wall time, cost, cost per pass and the spread across repetitions, listing paused, infrastructure-failed, unrun, invalid and waiting cells apart; `--pair <a> <b>` decides b against a on the cases both completed by the paired trial's rule, `not_shown` with the counts under 8 untied pairs; `--json` prints the same figures (EVS-B27 to EVS-B29)."
+    }
+  ]
+}

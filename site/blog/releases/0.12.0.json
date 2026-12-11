@@ -1,0 +1,28 @@
+{
+  "summary": "Compare setups on the same tasks: a bench suite names workflow cases and the setups to run them under, `evals bench run` runs every case under every setup within one cap, and `evals bench report` prints each setup's figures and a paired result. Nothing needs doing on upgrade.",
+  "highlights": [
+    "Write `evals/suites/<name>.json` and check it with `evals suite check`, with no model call.",
+    "Run every case under every setup, each in its own worktree, with `evals bench run --cap <usd>`; `--check` lists the cells and an estimate first.",
+    "Read pass rates, time, cost and the spread across repetitions per setup with `evals bench report`, and `--pair <a> <b>` for a paired result."
+  ],
+  "upgrade": [],
+  "groups": [
+    {
+      "title": "Evals",
+      "lines": [
+        {
+          "text": "Bench suites and a model-free suite check",
+          "id": "E0.12.0-1"
+        },
+        {
+          "text": "Run a suite's cases under each of its setups within one cap",
+          "id": "E0.12.0-2"
+        },
+        {
+          "text": "Report each setup's figures and a paired result of two setups",
+          "id": "E0.12.0-3"
+        }
+      ]
+    }
+  ]
+}

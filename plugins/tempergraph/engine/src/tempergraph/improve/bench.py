@@ -262,8 +262,14 @@ def run(spec: WorkflowSpec, name: str, root: Path, repo: Path, registry: Any, *,
     blocking = [p for p in doc["problems"] if not p.get("cell")]
     if suite is None or blocking:
         raise BenchRefused("; ".join(f"{p['where']}: {p['message']}" for p in blocking or doc["problems"]))
+    from tempergraph.executors.registry import UnknownExecutor
+
     for s in suite.setups:  # EVS-B13: no live session from the test suite
-        evs.refuse_live("workflow", registry.get(str(s.flags.get("steps.executor") or spec.default_executor)))
+        try:
+            ex = registry.get(str(s.flags.get("steps.executor") or spec.default_executor))
+        except UnknownExecutor as exc:
+            raise BenchRefused(f"setup {s.name}: {exc}") from exc
+        evs.refuse_live("workflow", ex)
     entries = {e["case"].case_id: e for e in evs.workflow_cases(spec)}
     setups = {s.name: s for s in suite.setups}
     digests = {s.name: s.digest(profile_values(spec, s, files)) for s in suite.setups}
@@ -318,3 +324,127 @@ def run(spec: WorkflowSpec, name: str, root: Path, repo: Path, registry: Any, *,
         rows.append(row)
     out.update(run_id=run_id, cost_usd=round(spent, 6), partial=stopped, results=rows)
     return out
+
+
+# -- reporting (EVS-B27 to EVS-B29) ----------------------------------------------------------------------------
+
+COMPLETED = ("passed", "failed", "needs_person")  # the run ended on its own: its end state can be read
+MET = ("met", "met_with_open")
+
+
+def _rate(n: int, d: int) -> float | None:
+    return round(n / d, 4) if d else None
+
+
+def latest_cells(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The latest row of each cell (setup, case, repetition); a `not_run` row only where the cell has no other."""
+    best: dict[tuple[str, str, int], dict[str, Any]] = {}
+    for r in rows:
+        key = (str(r.get("setup")), str(r.get("case")), int(r.get("trial") or 0))
+        if r.get("status") == "not_run" and key in best and best[key].get("status") != "not_run":
+            continue
+        best[key] = r
+    return list(best.values())
+
+
+def _setup_figures(cells: list[dict[str, Any]]) -> dict[str, Any]:
+    from tempergraph.improve.suites import figures
+
+    done = [r for r in cells if r.get("status") in COMPLETED]
+    held = [r for r in done if r.get("exit_code") == 0 and not r.get("failures")]
+    judged = [r for r in done if r.get("outcome")]
+    ran = [r for r in cells if r.get("status") not in ("not_run", "invalid")]
+    walls = [float(r.get("wall_s") or 0.0) for r in ran]
+    fig = figures(ran)
+    counted = [r for r in cells if r.get("status") in ("passed", "failed")]
+    by_rep: dict[int, list[dict[str, Any]]] = {}
+    by_case: dict[str, set[str]] = {}
+    for r in counted:
+        by_rep.setdefault(int(r.get("trial") or 0), []).append(r)
+        by_case.setdefault(str(r.get("case")), set()).add(str(r.get("status")))
+    return {
+        "cells": len(cells), "cases_run": len({str(r.get("case")) for r in done}),
+        "end_state_pass": _rate(len(held), len(done)),
+        "outcome_met": _rate(sum(1 for r in judged if r.get("outcome") in MET), len(judged)),
+        "pass_at_1": fig["pass_at_1"], "pass_hat_k": fig["pass_hat_k"],
+        "wall_s": {"median": round(float(statistics.median(walls)), 3) if walls else None,
+                   "total": round(sum(walls), 3)},
+        "cost_usd": round(sum(float(r.get("cost_usd") or 0.0) for r in ran), 6),
+        "cost_per_pass": fig["cost_per_pass"],
+        "spread": {"pass_by_repetition": [_rate(sum(1 for r in rs if r["status"] == "passed"), len(rs))
+                                          for _, rs in sorted(by_rep.items())],
+                   "cases_differ": sorted(c for c, st in by_case.items() if len(st) > 1)},
+        "not_counted": [{"case": r.get("case"), "repetition": r.get("trial"), "status": r.get("status"),
+                         **({"reason": r["reason"]} if r.get("reason") else {})}
+                        for r in cells if r.get("status") in UNCOUNTED],
+    }
+
+
+def pair(cells: list[dict[str, Any]], a: str, b: str) -> dict[str, Any]:
+    """EVS-B28: `b` against `a` on the cases both completed, by the paired trial's rule (PRP-B19)."""
+    from tempergraph.improve import params
+    from tempergraph.improve.trials import decide
+
+    def shares(setup: str) -> dict[str, float]:
+        got: dict[str, list[bool]] = {}
+        for r in cells:
+            if r.get("setup") == setup and r.get("status") in ("passed", "failed"):
+                got.setdefault(str(r.get("case")), []).append(r["status"] == "passed")
+        return {c: sum(v) / len(v) for c, v in got.items()}
+
+    sa, sb = shares(a), shares(b)
+    pairs = []
+    for c in sorted(set(sa) & set(sb)):
+        result = "tie" if abs(sa[c] - sb[c]) < 1e-9 else "win" if sb[c] > sa[c] else "loss"
+        pairs.append({"case": c, "a": round(sa[c], 4), "b": round(sb[c], 4), "result": result})
+    got = decide(pairs, [])
+    counts = got["counts"]
+    return {"a": a, "b": b, "pairs": pairs, "decision": got["decision"], "reason": got.get("reason"),
+            "counts": {k: counts[k] for k in ("wins", "losses", "ties")},
+            "non_tied": counts["wins"] + counts["losses"], "need": got.get("need"),
+            "min_pairs": params.value("trial.min_pairs")}
+
+
+def report(root: Path, workflow: str, suite: str, *, pair_with: tuple[str, str] | None = None) -> dict[str, Any]:
+    """`evals bench report` (EVS-B27 to EVS-B29): read rows only; no model call, nothing written."""
+    from tempergraph.improve.suites import read_results
+
+    rows = [r for r in read_results(root) if r.get("kind") == "bench" and r.get("workflow") == workflow
+            and r.get("suite") == suite]
+    cells = latest_cells(rows)
+    names = list(dict.fromkeys(str(r.get("setup")) for r in rows))
+    out: dict[str, Any] = {"schema_version": 1, "workflow": workflow, "suite": suite,
+                           "setups": [{"setup": n, **_setup_figures([r for r in cells if r.get("setup") == n])}
+                                      for n in names]}
+    if pair_with is not None:
+        missing = [n for n in pair_with if n not in names]
+        if missing:
+            raise BenchRefused(f"suite {suite} has no row of setup {missing[0]!r} ({', '.join(names) or 'none'})")
+        out["pair"] = pair(cells, *pair_with)
+    return out
+
+
+def report_text(doc: Mapping[str, Any]) -> str:
+    def num(v: Any, fmt: str = "{:.2f}") -> str:
+        return "-" if v is None else fmt.format(v)
+
+    lines = [f"{doc['workflow']} bench {doc['suite']}: {len(doc['setups'])} setups"]
+    if not doc["setups"]:
+        lines.append("no bench row recorded; run `tempergraph evals bench run` first")
+    for s in doc["setups"]:
+        sp = s["spread"]
+        lines.append(
+            f"{s['setup']}: {s['cases_run']} cases run, end state {num(s['end_state_pass'])}, outcome met "
+            f"{num(s['outcome_met'])}, pass {num(s['pass_at_1'])}, wall median {num(s['wall_s']['median'], '{:.1f}')} s "
+            f"total {s['wall_s']['total']:.1f} s, cost ${s['cost_usd']:.2f}, ${num(s['cost_per_pass'])} a pass, "
+            f"pass by repetition {', '.join(num(x) for x in sp['pass_by_repetition']) or '-'}, "
+            f"{len(sp['cases_differ'])} cases differ across repetitions"
+            + (f" ({', '.join(sp['cases_differ'])})" if sp["cases_differ"] else ""))
+        lines += [f"  not counted: {c['case']} #{c['repetition']} {c['status']}" for c in s["not_counted"]]
+    p = doc.get("pair")
+    if p:
+        c = p["counts"]
+        lines.append(f"pair {p['a']} -> {p['b']}: {p['decision']}" + (f" ({p['reason']})" if p["reason"] else "")
+                     + f"; {c['wins']} wins, {c['losses']} losses, {c['ties']} ties over {len(p['pairs'])} cases "
+                       f"both completed; {p['non_tied']} non-tied pairs, at least {p['min_pairs']} needed")
+    return "\n".join(lines) + "\n"

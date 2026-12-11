@@ -216,6 +216,22 @@ pause with no recorded answer left is `paused`, one that fails for infrastructur
 counted as a failed case. Each cell is one row of kind `bench` in `evals/results.jsonl` with ids, the setup's
 name and digest, statuses, cost and wall time, never the case's text; `evals report` leaves these rows out.
 
+Read the comparison with no model call:
+
+```sh
+tempergraph evals bench report <workflow> <suite>                    # one line per setup
+tempergraph evals bench report <workflow> <suite> --pair <a> <b>     # b against a, case by case
+```
+
+For each setup it reads the latest row of each cell and prints the cases run, the end-state pass rate (cells whose
+run finished with every `end_state` assertion holding), the share whose outcome was met, the pass rate, the
+median and total wall time, the cost and the cost per pass, and the spread across repetitions: the pass rate of
+each repetition and the cases whose repetitions disagree. A `paused`, `infra_failed`, `not_run`, `invalid` or
+`needs_person` cell is listed under its setup and counted in no rate. `--pair` scores each case both setups
+completed by its share of passing repetitions and decides `b` against `a` by the rule of `improve trial`: under 8
+cases that are not tied it says `not_shown` and prints the counts, never a verdict. `--json` prints the same
+figures.
+
 ## 7. Promote a workflow
 
 A workflow starts in the `local-dev` stage, where the engine offers a stronger model and you decide. When it has earned it, promote it:

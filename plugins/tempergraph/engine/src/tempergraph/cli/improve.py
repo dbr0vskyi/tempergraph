@@ -78,7 +78,7 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
     suc.add_argument("workflow", help="the workflow whose package holds the suite")
     suc.add_argument("suite", help="the suite name, the file evals/suites/<suite>.json of the package")
     suc.add_argument("--json", action="store_true", help="print the cells and faults as JSON")
-    be = esub.add_parser("bench", help="run a bench suite's cases under each of its setups")
+    be = esub.add_parser("bench", help="run a bench suite's cases under each of its setups and compare them")
     besub = be.add_subparsers(dest="bench_action", parser_class=parser_class)
     ber = besub.add_parser("run", help="run every cell of a suite, each in its own worktree, within a cap (spends)")
     ber.add_argument("workflow", help="the workflow whose package holds the suite")
@@ -89,6 +89,13 @@ def add_parsers(sub: Any, parser_class: type[argparse.ArgumentParser]) -> None:
                      help="list the cells and an estimate from recorded runs; start nothing")
     ber.add_argument("--again", action="store_true", help="run cells that already have a row again")
     ber.add_argument("--json", action="store_true", help="print the cells and rows as JSON")
+    bep = besub.add_parser("report", help="each setup's pass rates, time and cost, and a paired result of two "
+                                          "setups (no model call)")
+    bep.add_argument("workflow", help="the workflow whose package holds the suite")
+    bep.add_argument("suite", help="the suite name")
+    bep.add_argument("--pair", nargs=2, metavar=("A", "B"), help="decide setup B against setup A on the cases both "
+                                                                 "completed")
+    bep.add_argument("--json", action="store_true", help="print the figures as JSON")
     hv = esub.add_parser("harvest", help="turn recorded judge misses into local calibration case candidates")
     hv.add_argument("workflow", help="the workflow")
     hv.add_argument("gate", help="the gate whose judge misses are harvested")
@@ -252,7 +259,8 @@ def _suites(env: Any, a: argparse.Namespace) -> int:
 
 
 def _bench(env: Any, a: argparse.Namespace) -> int:
-    """`evals suite check` (EVS-B20, no model call) and `evals bench run` (EVS-B21 to EVS-B26)."""
+    """`evals suite check` (EVS-B20, no model call), `evals bench run` (EVS-B21 to EVS-B26) and
+    `evals bench report` (EVS-B27 to EVS-B29, no model call)."""
     from tempergraph import settings as rst
     from tempergraph.cli.main import _emit, _root_or_none, _spec
     from tempergraph.improve import bench
@@ -285,10 +293,20 @@ def _bench_verbs(env: Any, a: argparse.Namespace) -> int:
     from tempergraph.store.layout import home_path
 
     action = getattr(a, "bench_action", None)
-    if action != "run":
-        raise _usage("evals bench needs run")
+    if action not in ("run", "report"):
+        raise _usage("evals bench needs run or report")
     spec = _spec(env, a.workflow)
     root = _root(env)
+    if action == "report":
+        try:
+            rep = bench.report(root, spec.name, a.suite, pair_with=tuple(a.pair) if a.pair else None)
+        except bench.BenchRefused as exc:
+            raise _usage(str(exc)) from exc
+        if a.json:
+            _emit(env, rep)
+        else:
+            env.out.write(bench.report_text(rep))
+        return 0
     try:
         doc = bench.run(spec, a.suite, root, env.cwd, env.registry, cap_usd=a.cap, again=bool(a.again),
                         check_only=bool(a.check), files=rst.load_files(root, home_path()))

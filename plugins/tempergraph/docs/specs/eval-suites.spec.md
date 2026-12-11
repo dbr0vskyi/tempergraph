@@ -9,6 +9,7 @@ Judges are graded by [JCL](judge-calibration.spec.md). This spec covers everythi
 - `budgets-and-failures.spec.md`: an infrastructure failure ends a run with exit 5 reason `infra` (BUD-B8)
 - `caller-provenance.spec.md`: caller provenance
 - `executor-interface.spec.md`: executor interface
+- `improvement-proposals.spec.md`: the paired trial's decision rule (PRP-B19)
 - `judge-calibration.spec.md`: acceptance state (JCL-B17)
 - `lifecycle-and-evals.spec.md`: stamp only when clean (LIF-B2); executor conformance in the eval set (LIF-B4)
 - `observability-and-cost.spec.md`: observability and cost
@@ -174,6 +175,24 @@ WHEN a cell's run ends at a pause with no recorded answer left or with exit 5 re
 
 - GIVEN a cell whose sessions fail for infrastructure WHEN it ends THEN its row is `infra_failed`, not `failed`
 
+### EVS-B27 Bench report
+
+WHEN `evals bench report <workflow> <suite> [--json]` runs THE engine SHALL print with no model call, from the latest row of each cell (one `not_run` only where the cell has no other), for each setup the cases run, the end-state pass rate, the outcome-met share, the median and total wall time, the total cost, the cost per pass, the pass rate of each repetition and the cases whose repetitions differ, each cell `paused`, `infra_failed`, `not_run`, `invalid` or `needs_person` listed apart and counted in no rate.
+
+- GIVEN a setup whose cells passed once, failed once and failed for infrastructure once WHEN reported THEN its end-state pass rate is 0.50 and the third cell is listed apart
+
+### EVS-B28 Paired result of two setups
+
+WHEN `evals bench report` is given `--pair <a> <b>` THE engine SHALL score each case that both setups completed by its share of passing repetitions, count `b` above `a` a win, below a loss and level a tie, and decide `b` against `a` by the paired trial's rule with no guard ([PRP-B19](improvement-proposals.spec.md)): `not_shown` with the counts under 8 non-tied pairs.
+
+- GIVEN two cases that both setups completed, `b` ahead on both WHEN paired THEN the result is `not_shown`, reason `too_few_pairs`, with 2 wins
+
+### EVS-B29 The same rows give the same report
+
+WHEN `evals bench report` reads rows it has read before THE engine SHALL print the same output.
+
+- GIVEN no new row WHEN the report runs twice THEN both outputs are equal
+
 ### EVS-B7 Stamp needs green model-free regression suites
 
 WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite has one failing case THE engine SHALL write no stamp and print the failing case ([LIF-B2](lifecycle-and-evals.spec.md)).
@@ -194,6 +213,8 @@ WHEN `upgrade-check --stamp` runs for a workflow whose `check` regression suite 
 - EVS-AC10 (EVS-B24, EVS-B25): A bench run whose cap stops it exits 5 with `not_run` rows for the cells left, and its rerun runs those cells only, all cells with `--again`
 - EVS-AC11 (EVS-B26): A cell that pauses and a cell that fails for infrastructure are rows `paused` and `infra_failed`, neither `failed`
 - EVS-AC12 (EVS-B22, EVS-B18): No bench row holds the case's request, by a canary test, and `evals report` lists no bench row as a suite
+- EVS-AC13 (EVS-B27, EVS-B29): On an engine fixture suite of three setups run by `evals bench run`, `evals bench report` prints each figure of EVS-B27 per setup, lists the `infra_failed` cells apart from every rate, calls no executor and prints the same text and JSON when run twice
+- EVS-AC14 (EVS-B28): `--pair` on that suite prints `not_shown` with reason `too_few_pairs` and the counts of wins, losses and ties
 
 ## Open questions
 

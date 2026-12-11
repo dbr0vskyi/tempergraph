@@ -248,3 +248,82 @@ def test_a_live_bench_cannot_start_under_the_test_marker(tmp_path: Path, repo: P
 
 class LiveClaude:
     name = "claude"
+
+
+# -- reporting (EVS-B27 to EVS-B29) --------------------------------------------------------------------------
+
+def other_notes(req: SessionRequest) -> SessionResult:
+    (req.workdir / "notes.md").write_text("# Notes\n- plain\n")
+    return answer("Wrote notes.md\nARTIFACT notes: notes.md", session_id="s")
+
+
+def three_setups(tmp_path: Path, repo: Path) -> Any:
+    """Cases `one` and `two`, `k` 2, under `small`, `large` and `flaky`: the end state wants the word `large`, so
+    `small` never holds it, `large` holds it but once, and `flaky` fails for infrastructure every time."""
+    pkg = tmp_path / "pkg"
+    (pkg / "evals").mkdir(parents=True)
+    (pkg / "evals" / "cases.json").write_text(json.dumps({"cases": [
+        {"case_id": c, "base": "HEAD", "request": f"Notes {CANARY}", "covered": True,
+         "end_state": [{"path": "notes.md", "pattern": "large"}]} for c in ("one", "two")]}))
+    suite_file(pkg, cases=["one", "two"], k=2, setups=[
+        {"name": "small", "model": "small"}, {"name": "large", "model": "large"},
+        {"name": "flaky", "settings": {"run.infra_tries": 1}}])
+    broken = SessionResult(ok=False, infra_cause=InfraCause.BROKEN_PIPE, usage=Usage())
+    steps: list[Any] = []
+    judges: list[Any] = []
+    for case in ("one", "two"):
+        for rep in (1, 2):
+            for setup in ("small", "large", "flaky"):
+                if setup == "flaky":
+                    steps.append(broken)
+                    continue
+                steps += [other_notes if (case, rep, setup) == ("two", 2, "large") else writes_notes, reviews]
+                judges += [judge(MET), judge(MET)]
+    spec = demo(pkg)
+    code, _, err = bench_cli(repo, standin("claude", steps=steps, judges=judges), spec, "--json")
+    assert code == 0, err
+    return spec
+
+
+def report_cli(repo: Path, spec: Any, *argv: str) -> tuple[int, Any, str]:
+    idle = standin("claude")  # no scripted reply: a model call would fail the test
+    got = cli(repo, idle, "evals", "bench", "report", "demo", "compare", *argv, catalog=Catalog(specs={"demo": spec}))
+    assert idle.calls == []
+    return got
+
+
+def test_the_report_gives_each_setup_its_figures(tmp_path: Path, repo: Path) -> None:  # EVS-AC13, EVS-B27, EVS-B29
+    spec = three_setups(tmp_path, repo)
+    code, doc, _ = report_cli(repo, spec, "--json")
+    assert code == 0 and [s["setup"] for s in doc["setups"]] == ["small", "large", "flaky"]
+    small, large, flaky = doc["setups"]
+    assert (small["cases_run"], small["end_state_pass"], small["pass_at_1"], small["cost_per_pass"]) == (2, 0.0, 0.0, None)
+    assert (large["cases_run"], large["end_state_pass"], large["pass_at_1"]) == (2, 0.75, 0.75)
+    assert large["spread"] == {"pass_by_repetition": [1.0, 0.5], "cases_differ": ["two"]}
+    assert large["cost_per_pass"] == pytest.approx(large["cost_usd"] / 3, abs=1e-5)
+    assert large["wall_s"]["total"] > 0 and large["wall_s"]["median"] is not None and large["outcome_met"] is None
+    assert (flaky["cases_run"], flaky["end_state_pass"], flaky["pass_at_1"]) == (0, None, None)
+    assert [(c["case"], c["status"]) for c in flaky["not_counted"]] == [("one", "infra_failed"), ("one", "infra_failed"),
+                                                                     ("two", "infra_failed"), ("two", "infra_failed")]
+    assert small["not_counted"] == [] and large["not_counted"] == []
+    assert report_cli(repo, spec, "--json")[1] == doc  # EVS-B29
+    code, text, _ = report_cli(repo, spec)
+    assert code == 0 and text == report_cli(repo, spec)[1]
+    assert "large: 2 cases run, end state 0.75" in text and "not counted: two #2 infra_failed" in text
+    assert "1 cases differ across repetitions (two)" in text
+
+
+def test_a_pair_under_eight_cases_is_not_shown(tmp_path: Path, repo: Path) -> None:  # EVS-AC14, EVS-B28
+    spec = three_setups(tmp_path, repo)
+    code, doc, _ = report_cli(repo, spec, "--pair", "small", "large", "--json")
+    p = doc["pair"]
+    assert code == 0 and (p["decision"], p["reason"]) == ("not_shown", "too_few_pairs")
+    assert p["counts"] == {"wins": 2, "losses": 0, "ties": 0} and p["non_tied"] == 2 and p["min_pairs"] == 8
+    assert [(x["case"], x["a"], x["b"], x["result"]) for x in p["pairs"]] == [("one", 0.0, 1.0, "win"),
+                                                                             ("two", 0.0, 0.5, "win")]
+    code, doc, _ = report_cli(repo, spec, "--pair", "large", "flaky", "--json")  # flaky completed no case
+    assert doc["pair"]["pairs"] == [] and doc["pair"]["decision"] == "not_shown"
+    code, text, _ = report_cli(repo, spec, "--pair", "small", "large")
+    assert "pair small -> large: not_shown (too_few_pairs); 2 wins, 0 losses, 0 ties" in text
+    code, _, err = report_cli(repo, spec, "--pair", "small", "huge")
+    assert code == 2 and "huge" in err
