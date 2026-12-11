@@ -469,6 +469,20 @@ def _snapshot(root: Path, spec: WorkflowSpec, tid: str) -> Snapshot:
         return snapshot(observer_graph(spec, saver), tid)
 
 
+def map_list(spec: WorkflowSpec, unit: str | None, recs: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """RDD-B25, STD-B28: the unit that publishes the stopped map's list, the value the map reads and the problem from
+    the newest `map_items` record of the map (`map_list_missing` is `missing`, any other word `unusable`; None when the
+    log holds no such record). None when `unit` is no map."""
+    u = spec.units.get(unit) if unit else None
+    m = getattr(u, "map", None)
+    if m is None:
+        return None
+    error = next((r.get("error") for r in reversed(recs)
+                  if r.get("kind") == "map_items" and r.get("unit") == unit and not r.get("child")), None)
+    problem = None if not error else ("missing" if error == "map_list_missing" else "unusable")
+    return {"publisher": m.items_from[0], "value": m.items_from[1], "problem": problem}
+
+
 def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None, with_live: bool = True,
            now: datetime | None = None) -> dict[str, Any] | None:
     """`status --detail <selector> --json` (RDD-B7 to RDD-B15). None when `unit` names no unit of the workflow."""
@@ -562,6 +576,11 @@ def detail(root: Path, spec: WorkflowSpec, tid: str, *, unit: str | None = None,
         "events_tail": tail(recs),
         "truncated": truncated,
     }
+    if (fold.segment_exit or {}).get("reason") == "map":  # RDD-B25
+        stopped = ((values.get("run") or {}).get("stopped") or {}).get("unit") or fold.last_unit
+        listed = map_list(spec, str(stopped) if stopped else None, recs)
+        if listed is not None:
+            doc["run"]["map_list"] = listed
     if unit is not None:
         doc["units"] = [u for u in units_out if u["name"] == unit]
         doc["plan"] = [p for p in doc["plan"] if p["name"] == unit]
