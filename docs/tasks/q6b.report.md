@@ -5,7 +5,7 @@
 | Row | Status | Note |
 |---|---|---|
 | AC 1 | done | `plugins/temperspec-tgraph/tests/test_traceability_checks.py::test_trm_ac1_the_code_check_writes_a_row_for_each_collected_test_that_carries_a_criterion` |
-| AC 2 | done | No test through a public entry point exists, because the criterion is about the text of the code judge's brief (`judges/code.md`), which only a judge session reads; `tests/test_traceability_brief.py` pins that text by reading the file. |
+| AC 2 | done | `plugins/temperspec-tgraph/tests/test_traceability_checks.py::test_trm_ac4_the_code_check_evidence_lists_each_lead_as_around_the_entry` |
 | AC 3 | done | `plugins/temperspec-tgraph/tests/test_traceability_checks.py::test_trm_ac6_the_code_check_reads_the_collection` |
 | AC 4 | done | `plugins/temperspec-tgraph/tests/test_traceability_checks.py::test_trm_ac7_the_code_check_reads_as_today_where_the_collection_cannot_be_read` |
 | AC 5 | done | `plugins/temperspec-tgraph/tests/test_traceability_checks.py::test_trm_ac10_the_code_check_writes_the_document_and_a_step_cannot` |
@@ -31,8 +31,11 @@ Visit after the judge's findings (four gaps; tests added to `tests/test_traceabi
 
 This repository's `tempergraph.commands.json` declares no `collect_commands` (the open question of the hand-off was taken as `a`, so the file is not edited). The matrix is therefore not built on this repository's own runs until it declares one. Where no command is declared the three checks read ids as they do today, which the existing tests of the three criteria (`tests/test_criterion_tests.py`, `tests/test_phase_coding.py`, `tests/test_side_by_side_runs.py`, `tests/test_outcome_pause.py`, `tests/test_outcome_pause_run.py`, `tests/test_gate_criteria.py`, `tests/test_temperspec.py`) prove. None of them needed a change.
 
+Visit after the independent review's blocking finding (the brief named a marker the evidence did not carry): the new test `test_trm_ac4_the_code_check_evidence_lists_each_lead_as_around_the_entry` failed first (no `around the entry:` line in the evidence), then passed after `checks._matrix` began to write, after `matrix built: <path>`, one line `around the entry: <file>::<test> for <criterion> (<replaced name or file>)` for each lead row, and a test with no lead is not listed. `judges/code.md` now says the evidence lists each lead that way and that a test not listed (`no lead found` in the matrix document) is asked nothing. `tests/test_traceability_checks.py`, `test_traceability_brief.py`, `test_traceability_matrix.py`, `test_traceability_collection.py` and `test_judge_reading.py` passed together (140 tests) and `ruff check .` passed in `plugins/temperspec-tgraph`.
+
 ## Deviations
 
+- Review visit: `checks.py` (rows 3.x), `judges/code.md` (row 4.2) and `tests/test_traceability_checks.py` (row 3.1) changed; no other file. The evidence lines are a change of behaviour beyond the plan's row text, which asked only for the matrix line; TRM-B4 and CRT-AC17 ask that a lead be listed for the verdict.
 - `traceability.build_matrix` takes `_test_spans` only. The plan names `_test_ranges` too, but the phase 2 builder never used it.
 - The API is `traceability.read_collection(ctx, quick=False)`, which returns `Collection(tests, seconds, reason)`. The builder takes `asked` (criterion to behaviours), `read`, `spans`, `leads` (a (file, test) to (kind, what) map) and an optional `where` map of criterion to files. `time.json` holds `entries` (key `check` or `check:item`, adding up) and `total_s`.
 - A skip mark is found by asking the checks' span reader about the test's own name, so a test that carries the id only in its name is still marked skipped.

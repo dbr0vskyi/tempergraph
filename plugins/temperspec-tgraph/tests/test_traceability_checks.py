@@ -422,6 +422,19 @@ def test_trm_ac4_a_lead_found_by_the_code_check_enters_around_the_entry(tmp_path
                for f in res.findings), _statuses(res.findings)
 
 
+def test_trm_ac4_the_code_check_evidence_lists_each_lead_as_around_the_entry(tmp_path: Path) -> None:
+    """TRM-AC4, CRT-AC17, AC 2: the evidence the code judge reads lists the test that patches a function of the change
+    as `around the entry`, naming the test and the replaced function, and lists no test that has no lead."""
+    stand_in, clock = "test_missing_config_with_a_stand_in", "test_missing_config_with_a_clock"
+    listed = [FIRST, SECOND, f"tests/test_config.py::{stand_in}", f"tests/test_config.py::{clock}"]
+    _, res = _code(tmp_path, "evidence-leads", [LISTER], listed, setup=_with_lead_tests)
+    lines = str(res.evidence).splitlines()
+    around = [x for x in lines if x.startswith("around the entry:")]
+    assert len(around) == 1 and stand_in in around[0] and "parse_config" in around[0], around
+    assert not any(clock in x for x in around), around
+    assert not any("no lead found" in x for x in lines), lines
+
+
 STORE = ('def append(path, entry):\n    with open(path / "log.jsonl", "a") as fh:\n        fh.write(entry)\n')
 BY_HAND = '''
 

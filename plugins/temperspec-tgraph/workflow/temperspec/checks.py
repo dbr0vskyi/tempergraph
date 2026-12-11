@@ -2299,7 +2299,9 @@ def _matrix(ctx: Any, check: str, asked: dict[str, list[str]], where: dict[str, 
             item: str | None = None, leads: list[Lead] | None = None
             ) -> tuple[traceability.Matrix | None, str]:
     """TRM-B6 to TRM-B13: the traceability matrix of a check, or none, with the line of the evidence that says whether
-    one was built and where, or why not. Nothing is run on the quick lane or when no criterion asks a test."""
+    one was built and where, or why not, and after it one line `around the entry: <file>::<test> for <criterion>
+    (<what it replaces>)` for each row that is a lead (the list the code judge answers). Nothing is run on the quick
+    lane or when no criterion asks a test."""
     if _quick(ctx) is not None:
         return None, "matrix not built: the run is on the quick lane"
     if not asked:
@@ -2314,7 +2316,9 @@ def _matrix(ctx: Any, check: str, asked: dict[str, list[str]], where: dict[str, 
     matrix = traceability.build_matrix(asked, got.tests, lambda f: _read_path(ctx, f), _test_spans, marked, where)
     path = traceability.write_document(work, check, matrix)
     traceability.record_time(work, check, got.seconds, item)
-    return matrix, f"matrix built: {path}"
+    around = [f"around the entry: {r.file}::{r.test} for {r.criterion} {r.entry[len(traceability.ENTRY_AROUND):].strip()}"
+              for r in matrix.rows if r.entry.startswith(traceability.ENTRY_AROUND)]
+    return matrix, "\n".join([f"matrix built: {path}", *around[:40]])
 
 
 def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = None, *,
