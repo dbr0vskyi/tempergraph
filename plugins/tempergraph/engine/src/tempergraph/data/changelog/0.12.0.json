@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "engine_version": "0.12.0",
+  "entries": [
+    {
+      "id": "E0.12.0-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "session review flags a step that ends after a failed write, edit or shell call that nothing repaired",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new digest field, a recorded-only cause, a review category and a summary field; a digest or review written by an earlier engine is still read, and no setting or declaration changes"
+      },
+      "proof": ["SRV-AC51", "SRV-AC52", "SRV-AC53", "SRV-AC54", "SRV-AC55"],
+      "note": "Each session digest holds `ended_on_failure`: the last failed write, edit or shell call (turn, capability, tool, keyed target digest, error class), whether a write, edit or shell call ran after it, whether the same call later succeeded, and the ok flags of the last `digest.end_calls` (5) calls; no text. A step session whose failure was not repaired gets the cause `unverified_end` (designed, recorded only, never filed), a review signal whose slice is the session's last 10 turns. The review catalog gains `false_completion` (remedy classes `prompt` and `lessons`), kept only when the unrepaired failure is at or before a cited turn. The view says how the session ended and whether the text after the failure claims completion, matched against `review.claim_words` (English, `default_no_data`); the match is never stored. `improve review summary` adds `rates`: per workflow, version and category, the sessions reviewed, those that kept it and the share (SRV-B46 to SRV-B50)."
+    },
+    {
+      "id": "E0.12.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "document",
+      "subject": "the loop's reviewers see each unit's intermediate criteria and the final criteria they serve",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the reviewer views gain a part built from the declared `outcome.json`; a workflow with no outcome file gets the view it had"
+      },
+      "proof": ["SRV-AC56", "SRV-AC57", "SRV-AC58", "ALN-AC23"],
+      "note": "The session reviewer's view adds, for a unit with an intermediate outcome, a fenced and datamarked part with the outcome's statement, each criterion with the final criteria it serves, and those final criteria, cut to `review.declaration_chars` (8,000, `default_no_data`) whole lines with a line that says how many are shown. The artifact reviewer's view names beside each criterion the final criteria it serves (SRV-B51 to SRV-B53, ALN-B33)."
+    },
+    {
+      "id": "E0.12.0-3",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "`improvement.aims` in `tempergraph.json`: per-run targets, a purpose and cost share per unit, and invariant patterns",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "an optional manifest block; a package without it loads and runs as before, and one with an unknown key or a value out of range in it is refused with the field's path"
+      },
+      "proof": ["AIM-AC1", "AIM-AC2", "AIM-AC3", "AIM-AC4", "AIM-AC5"],
+      "note": "The block declares `targets` (`cost_usd`, `wall_minutes`, `touches`, `met_share`), `units.<unit>` (`purpose`, `cost_share`) and `invariants` (glob patterns of the target repository). The cost lens records `run_over_target`, `wall_over_target` and `unit_over_share` against them, and every finding of the lens carries a `provenance` (`declared` with the field and value, or `default_no_data` with the parameters). A unit's purpose and share reach the session reviewer's view; the patterns and the files they match reach the artifact reviewer's view. `run --check` warns `aims_invariant_unmatched` for a pattern that matches nothing and `aims_target_stale` for a target no run of the last 30 days came under (AIM-B1 to AIM-B9)."
+    }
+  ]
+}

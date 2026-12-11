@@ -553,13 +553,22 @@ def view(root: Path, workflow: str, task: str, d: Mapping[str, Any], decl: Mappi
 
 
 def declared_outcome(decl: Mapping[str, Any]) -> str:
-    """SRV-B52, SRV-B53: the unit's intermediate outcome as lines (statement, criteria with the final criteria they
-    serve, those final criteria), cut to `review.declaration_chars` whole lines with a line that says so; "" for a
-    unit with no intermediate outcome."""
+    """SRV-B52, SRV-B53, AIM-B6: the unit's declared purpose and cost share, then its intermediate outcome as lines
+    (statement, criteria with the final criteria they serve, those final criteria), cut to `review.declaration_chars`
+    whole lines with a line that says so; "" for a unit that declares neither."""
     o = decl.get("outcome")
-    if not isinstance(o, Mapping):
+    aim = decl.get("aim")
+    if not isinstance(o, Mapping) and not isinstance(aim, Mapping):
         return ""
-    lines = [f"Statement: {o.get('statement') or ''}"]
+    lines: list[str] = []
+    if isinstance(aim, Mapping):  # AIM-B6: the unit's declared purpose and cost share, first
+        if aim.get("purpose"):
+            lines.append(f"Purpose: {aim['purpose']}")
+        if aim.get("cost_share") is not None:
+            lines.append(f"Declared share of a run's cost: {aim['cost_share']}")
+    o = o if isinstance(o, Mapping) else {}
+    if o:
+        lines.append(f"Statement: {o.get('statement') or ''}")
     for c in o.get("criteria") or []:
         serves = f" (serves {', '.join(c.get('serves') or [])})" if c.get("serves") else ""
         lines.append(f"Criterion {c.get('id')}{serves}: {c.get('text')}")

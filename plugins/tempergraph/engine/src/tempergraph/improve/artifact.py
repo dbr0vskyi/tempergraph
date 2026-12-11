@@ -121,7 +121,7 @@ def _size(lines: Sequence[str]) -> int:
 def build_view(root: Path, workflow: str, task: str, *, request: str | None, statement: str,
                standards: Mapping[str, str | None], criteria: Sequence[Mapping[str, Any]],
                diff: Sequence[FileDiff], token: str, writers: Sequence[str] = (),
-               prompts: Mapping[str, Mapping[str, Any]] | None = None) -> View:
+               prompts: Mapping[str, Mapping[str, Any]] | None = None, boundaries: str = "") -> View:
     """ALN-B3, ALN-B4, ALN-B25, ALN-B26, ALN-B28, ALN-B29: the scrubbed, datamarked and fenced view and what it holds.
     A view over `review.max_input_tokens` gives way in the order of ALN-B28, the diff last: a prompt over its
     share of the cap is cut short, then whole parts are left out, the largest first (equal sizes: first in the view
@@ -162,6 +162,8 @@ def build_view(root: Path, workflow: str, task: str, *, request: str | None, sta
              + (f" (serves {', '.join(str(x) for x in c.get('serves') or [])})" if c.get("serves") else "")
              + f" (gate {c.get('unit')}): {c.get('text')}" for c in criteria]
     crit = ["## Criteria", *_fenced(token, "\n".join(lines))]
+    if boundaries:  # AIM-B7: where the target repository declares its boundaries
+        crit += ["## Declared boundaries", *_fenced(token, boundaries)]
     cap_chars = int(params.value("review.max_input_tokens")) * 4
     share = cap_chars // PROMPT_SHARE
     gone: dict[str, set[Any]] = {"diff": set(), "prompts": set(), "standards": set()}  # diff: indexes into `diff`
@@ -292,6 +294,14 @@ def _standards(t: Mapping[str, Any], patterns: Sequence[str]) -> dict[str, str |
     return {p: b.decode("utf-8", errors="replace") for p, b in found.items()}
 
 
+def _boundaries(t: Mapping[str, Any], repo: Path) -> str:
+    """AIM-B7: the invariant patterns the workflow declares and the files of the repository they match."""
+    from tempergraph.improve import aims
+
+    declared = aims.read(Path(str(t["package_root"])) if t.get("package_root") else None)
+    return aims.invariant_part(aims.invariant_matches(declared, repo))
+
+
 def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -> dict[str, Any]:
     """ALN-B1, ALN-B2, ALN-B15 to ALN-B19, ALN-B30 to ALN-B32: decide, pay for, run and record the artifact review of
     one final exit.
@@ -333,7 +343,7 @@ def run(t: Mapping[str, Any], registry: Any, *, room: float | None, log: Path) -
     prompts = a.get("prompts") if isinstance(a.get("prompts"), Mapping) else {}
     view = build_view(root, wf, task, request=_request(root, wf, task), statement=str(a.get("statement") or ""),
                       standards=standards, criteria=criteria, diff=diff, token=token, writers=writers,
-                      prompts=prompts)
+                      prompts=prompts, boundaries=_boundaries(t, root.parent))
     text = view.text
     digests = review._run_digests(root, wf, task)
     spent, mean = review._spend(log)

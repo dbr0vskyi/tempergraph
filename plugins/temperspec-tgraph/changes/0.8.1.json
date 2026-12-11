@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "version": "0.8.1",
+  "entries": [
+    {
+      "id": "E0.8.1-1",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the engine manifest declares the loop's aims: per-run targets and the cost share of the discovery and code units",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "one optional block of `tempergraph.json` read only by the improvement loop and `run --check`; no step, gate, prompt or stored document of a run changes; needs an engine that reads `improvement.aims` (AIM-B1)"
+      },
+      "proof": [],
+      "note": "`improvement.aims` sets `targets.cost_usd` 18.66, `targets.wall_minutes` 211.5 and `targets.met_share` 0.86, and `units.discovery.cost_share` 0.324 and `units.code.cost_share` 0.125. Each is the figure of the 48 threads of this workflow whose last segment was a final exit between 2026-12-04 and 2026-12-09 in the published run rows of the stats branch: the median cost per thread (reported, else estimated, summed over its segments), the median wall minutes per thread (summed segment `wall_s`), the share of the 43 threads that reached the outcome gate graded `met` or `met_with_open` (37), and each unit's share of the 1,014.25 USD those threads cost by unit. The cost lens measures against them in place of the engine's own ratios, and `run --check` warns when no run of the last 30 days came under a target. No judge cost share and no invariant pattern is declared: the published rows give no cost by session kind, and the boundary files are the target repository's."
+    }
+  ]
+}

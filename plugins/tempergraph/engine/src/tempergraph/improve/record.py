@@ -59,8 +59,10 @@ def read_prompt(root: Path, workflow: str, task_id: str, session_key: str) -> st
 def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
     """What each unit declares, for the digest and the review header: tools, criteria, the judge's brief."""
     from tempergraph.contracts import TextRef
+    from tempergraph.improve import aims
     from tempergraph.model.text import TextUnreadable, load_text, split_judge_file
 
+    declared = aims.of(spec)
     out: dict[str, dict[str, Any]] = {}
     for name, u in spec.units.items():
         j = u.gate.judge
@@ -75,6 +77,9 @@ def unit_decls(spec: WorkflowSpec) -> dict[str, dict[str, Any]]:
         served = _served(spec, name)
         if served is not None:
             out[name]["outcome"] = served
+        aim = aims.unit_block(declared, name)  # AIM-B6: the unit's declared purpose and cost share
+        if aim:
+            out[name]["aim"] = {k: scrub(v) if isinstance(v, str) else v for k, v in aim.items()}
     return out
 
 

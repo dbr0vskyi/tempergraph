@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from tempergraph.contracts import WorkflowSpec
+from tempergraph.improve import aims as aimsmod
 from tempergraph.improve import causes as causemod
 from tempergraph.improve import params
 from tempergraph.model import flow
@@ -177,7 +178,8 @@ def cost_rules(spec: WorkflowSpec, root: Path, version: str | None, now: datetim
     def add(rule: str, unit: str, usd: float, **extra: Any) -> None:
         saving = round(usd * lever * scale, 2)
         found.append({"rule": rule, "unit": unit, "monthly_saving_usd": saving, "filed": saving >= floor,
-                      "basis": "reported, else estimated", **extra})
+                      "basis": "reported, else estimated", **extra,
+                      "provenance": aimsmod.engine_default("cost.max_lever_share", "cost.min_monthly_usd")})  # AIM-B5
 
     for unit, p in per.items():
         total = p["step"] + p["retry"] + p["judge"]
@@ -196,8 +198,25 @@ def cost_rules(spec: WorkflowSpec, root: Path, version: str | None, now: datetim
             add("recurring_blocker", unit, float(p.get("retry", 0.0)), criterion=cid, runs=len(ts))
     for unit, n_unpriced in unpriced.items():
         found.append({"rule": "unpriced_gate", "unit": unit, "sessions": n_unpriced, "monthly_saving_usd": None,
-                      "filed": False, "basis": "unpriced"})
+                      "filed": False, "basis": "unpriced", "provenance": aimsmod.engine_default()})
+    found += _aimed(spec, root, rows, per, scale, floor)  # AIM-B3, AIM-B4: the workflow's declared aims
     return {**base, "status": "ok", "findings": found}
+
+
+def _aimed(spec: WorkflowSpec, root: Path, rows: Sequence[Mapping[str, Any]], per: Mapping[str, Mapping[str, float]],
+           scale: float, floor: float) -> list[dict[str, Any]]:
+    """The cost lens's findings that the workflow's `improvement.aims` decide (AIM-B3 to AIM-B5)."""
+    declared = aimsmod.of(spec)
+    if declared is None:
+        return []
+    runs: dict[str, float] = {}
+    for r in rows:
+        runs[str(r.get("thread_id"))] = runs.get(str(r.get("thread_id")), 0.0) + _cost(r)
+    walls = [w for t in runs if (w := aimsmod.wall_minutes(root, spec.name, t)) is not None] \
+        if aimsmod.target(declared, "wall_minutes") is not None else []
+    units = {u: p["step"] + p["retry"] + p["judge"] for u, p in per.items()}
+    return [{**f, "filed": f["monthly_saving_usd"] is not None and f["monthly_saving_usd"] >= floor}
+            for f in aimsmod.cost_findings(declared, list(runs.values()), walls, units, scale)]
 
 
 def cause_class(code: str) -> str:
