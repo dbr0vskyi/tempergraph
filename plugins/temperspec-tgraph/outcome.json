@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "revision": 38,
+  "revision": 39,
   "statement": "Every acceptance criterion in the task's triage_note is met on the run's own branch: by tested code that follows specs which agree with each other, or by those specs alone in a docs-only run.",
   "deliverables": [
     {
@@ -1879,7 +1879,7 @@
         {
           "id": "ts-code-base",
           "verified_by": "check",
-          "text": "A verification command that fails at the gate and fails with the same non-zero exit code at the run's base commit makes the code check return an environmental result, so the gate escalates with no retry and no judge (CHK-B18, CHK-B14)",
+          "text": "A verification command that fails at the gate and fails with the same non-zero exit code at the run's base commit makes the code check return an environmental result, so the gate escalates with no retry and no judge, unless the command verified nothing (ts-code-empty) (CHK-B18, CHK-B14)",
           "check_method": "Read the gate's own run of each failing command and its run at the base commit: the same non-zero exit code at both marks the check result environmental",
           "source": "created",
           "verifier": {
@@ -1908,6 +1908,50 @@
             "check": "tgwf_temperspec.checks:code_check"
           },
           "severity": "blocker"
+        },
+        {
+          "id": "ts-code-empty",
+          "severity": "blocker",
+          "verified_by": "check",
+          "text": "A verification command that fails at the gate with the same non-zero exit code as at the run's base commit, and whose last lines at the gate show that it ran no test (it ended at collection, at a usage error or with no test collected, with no count of passed or failed tests), is not environmental: it fails the check, so the code step retries with evidence saying that the command verified nothing",
+          "check_method": "Read the last lines of each command that fails with the same exit code at the gate and at the base: a line that says no test ran, collected none, ended at collection or at a usage error, with no count of passed or failed tests, is a failing finding that says the command verified nothing",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          }
+        },
+        {
+          "id": "ts-code-signature",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "A verification command that the code check judges environmental is recorded as a fact of the code gate with a digest of the command, its exit code at the gate and the signature of its failure, a digest of the failing test ids its last lines name or else of its first error line with its numbers left out, never the text itself, and its finding's fix says that a `proceed` answer stands for the later gates of the run",
+          "check_method": "Read the facts of the code gate: one per command judged environmental, with the digest of the command, the exit code and the signature",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          }
+        },
+        {
+          "id": "ts-code-answered",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "At a later gate of the run, a verification command that the comparison with the run's base commit judges environmental, with the command, exit code and signature the code gate recorded, passes that gate's verification criterion with evidence naming the code gate's record instead of pausing the run again, while a command with another exit code or signature pauses as at the code gate (CHK-B6)",
+          "check_method": "At a later gate (the outcome gate), compare each environmental command with the facts of the code gate: the same command, exit code and signature pass with evidence naming the fact",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          }
+        },
+        {
+          "id": "ts-code-eachgate",
+          "severity": "warning",
+          "verified_by": "check",
+          "text": "With the setting `base_failures` at `each_gate`, given when the run starts or with `--set` on a resume, a later gate pauses for a command the code gate recorded as the code gate did (RST-B26)",
+          "check_method": "Read the setting base_failures at a later gate (the outcome gate): at each_gate no fact of the code gate passes a command at a later gate",
+          "source": "created",
+          "verifier": {
+            "check": "tgwf_temperspec.checks:code_check"
+          }
         },
         {
           "id": "ts-code-nobase",
@@ -2526,6 +2570,12 @@
       "origin": "authored",
       "at": "2026-12-06T04:28:02.000Z",
       "note": "issue h1: the code gate asks where a test enters: ts-code-named and ts-code-leads (check), ts-code-realpath, ts-code-flagged and ts-code-entry (judge) (specs criterion-tests, code)"
+    },
+    {
+      "revision": 39,
+      "origin": "authored",
+      "at": "2026-12-11T12:00:00.000Z",
+      "note": "issues 416 and 576: a command that ran no test is not environmental (ts-code-empty); a command judged environmental at the code gate is recorded (ts-code-signature) and a later gate passes it on the same signature (ts-code-answered) unless the setting base_failures is each_gate (ts-code-eachgate); ts-code-base names ts-code-empty (spec code)"
     }
   ]
 }

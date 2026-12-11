@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "version": "0.11.0",
+  "entries": [
+    {
+      "id": "E0.11.0-1",
+      "audience": "operator",
+      "kind": "behaviour",
+      "breaking": false,
+      "surface": "document",
+      "subject": "a verification command that ran no test is not environmental",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the code and outcome checks of the package; no setting or stored document changes"
+      },
+      "proof": [
+        "ts-code-empty",
+        "ts-code-base"
+      ],
+      "note": "A verification command that fails at the gate with the exit code it has at the run's base commit, and whose last lines at the gate show that it ran no test (it ended at collection, at a usage error or collected none, with no count of passed or failed tests), fails the check with a finding that says it verified nothing, so the code step retries and corrects the command. It used to be environmental and paused the run with `proceed` among the decisions, so a run could go on with a command that tested nothing. A command whose test fails the same in both places stays environmental."
+    },
+    {
+      "id": "E0.11.0-2",
+      "audience": "operator",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "a proceed answer to a failure that is there at the base stands for the later gates; setting base_failures",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a new setting with a default that asks once; a thread that started before keeps asking at each gate only until its code gate records a fact"
+      },
+      "proof": [
+        "ts-code-signature",
+        "ts-code-answered",
+        "ts-code-eachgate"
+      ],
+      "note": "The code gate records each command it judges environmental as a fact `base-failure-<n>`: a digest of the command, its exit code and a digest of its failing test ids or of its first error line with its numbers left out, never the output's text. A person who answers that pause `proceed` is not asked again by a later gate of the run (the outcome gate) for the same command, exit code and signature: the gate passes it and names the fact in its evidence. Another exit code or signature pauses as before. The setting `base_failures` (`answer_once`, the default, or `each_gate`) given with `--set settings.base_failures=each_gate` on `run` or on a resume makes each later gate ask again. A trip back to the code step clears the fact with the code gate's other facts."
+    }
+  ]
+}
