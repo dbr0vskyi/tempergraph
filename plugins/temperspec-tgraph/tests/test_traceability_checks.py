@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import importlib
 import json
+import subprocess
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -58,6 +59,14 @@ def _fails(res: Any, criterion: str) -> list[Any]:
 
 def _statuses(found: list[Any]) -> list[tuple[str, str]]:
     return [(f.status, f.message) for f in found]
+
+
+DOCUMENT = (".tempergraph/traceability/code.md", ".tempergraph/traceability/time.json")
+
+
+def _names_the_document(finding: Any) -> bool:
+    return any(".tempergraph" in str(part) or "traceability" in str(part)
+               for part in (finding.place, finding.message, finding.fix))
 
 
 # -- ts-traced (the outcome check) -----------------------------------------------------------------------------------
@@ -245,14 +254,16 @@ CHANGED = ("src/tool/config.py", "tests/test_config.py", "README.md")
 
 def _code(tmp_path: Path, name: str, collect: list[str] | None, lines: list[str] | None = None, code: int = 0, *,
           setup: Callable[[Path], None] | None = None, changed: tuple[str, ...] = CHANGED,
-          clean: bool = True) -> tuple[Path, Any]:
+          clean: bool = True, base: Callable[[Path], str] | None = None) -> tuple[Path, Any]:
+    """`base` commits the workspace as it stands, may change files after that, and returns the base commit."""
     work = tmp_path / name
     _copy(CASES / "1-done", work)
     _declare(work, collect, lines, code)
     if setup is not None:
         setup(work)
+    sha = base(work) if base is not None else ""
     artifacts = {OWNER[p.stem]: {p.stem: p.name} for p in work.glob("*.md") if p.stem in OWNER}
-    ctx = _ctx("code", work, artifacts, {"triage": {"route": "plan"}}, changed)
+    ctx = _ctx("code", work, artifacts, {"triage": {"route": "plan"}}, changed, sha)
     if not clean:
         ctx.git = dataclasses.replace(ctx.git, clean=False)
     return work, checks.code_check(ctx)
@@ -270,7 +281,7 @@ def test_trm_ac6_the_code_check_reads_the_collection(tmp_path: Path) -> None:
 
 
 def test_trm_ac7_the_code_check_reads_as_today_where_the_collection_cannot_be_read(tmp_path: Path) -> None:
-    """TRM-AC7, TRM-AC9: no matrix, the findings of a repository declaring none, and the reason in the evidence."""
+    """TRM-AC7, TRM-AC9, AC 4: no matrix, the findings of a repository declaring none, and the reason in the evidence."""
     _, base = _code(tmp_path, "none", None)
     for name, lines, code in (("two", [FIRST], 2), ("empty", ["nothing"], 0)):
         _, res = _code(tmp_path, name, [LISTER], lines, code)
@@ -411,15 +422,70 @@ def test_trm_ac4_a_lead_found_by_the_code_check_enters_around_the_entry(tmp_path
                for f in res.findings), _statuses(res.findings)
 
 
+STORE = ('def append(path, entry):\n    with open(path / "log.jsonl", "a") as fh:\n        fh.write(entry)\n')
+BY_HAND = '''
+
+# AC 1
+def test_missing_config_with_a_log_written_by_hand(tmp_path):
+    (tmp_path / "log.jsonl").write_text("1\\n")
+    assert True
+'''
+
+
+def test_trm_ac4_a_file_lead_found_by_the_code_check_names_the_file(tmp_path: Path) -> None:
+    """TRM-AC4, TRM-AC5: a test that writes by hand a file a source file of the change writes enters `around the
+    entry` naming the file, in the document the code check writes, and the evidence leads name it."""
+    by_hand = "test_missing_config_with_a_log_written_by_hand"
+
+    def add(work: Path) -> None:
+        _put(work, "src/tool/store.py", STORE)
+        tests = work / "tests/test_config.py"
+        tests.write_text(tests.read_text(encoding="utf-8") + BY_HAND, encoding="utf-8")
+
+    listed = [FIRST, SECOND, f"tests/test_config.py::{by_hand}"]
+    work, res = _code(tmp_path, "file-lead", [LISTER], listed, setup=add, changed=(*CHANGED, "src/tool/store.py"))
+    entries = {t.split("::")[1]: e for _, t, e in _document_rows(work)}
+    assert entries[by_hand] == "around the entry (writes `log.jsonl` by hand)", entries
+    assert entries["test_missing_config_prints_one_line_naming_the_file"] == "no lead found", entries
+    assert not any("public entry point" in entry for entry in entries.values()), entries
+    assert any(f.criterion == "ts-code-leads" and f.status == "maybe" and by_hand in f.place and "log.jsonl" in f.message
+               for f in res.findings), _statuses(res.findings)
+
+
+def test_trm_ac5_a_collected_test_the_change_did_not_edit_has_no_lead_found(tmp_path: Path) -> None:
+    """TRM-AC5: with a base commit, a collected test that patches a function of the change but is not among the
+    lines the run added or edited is `no lead found`; the one the run edited is a lead."""
+    old, new = "test_missing_config_an_old_stand_in", "test_missing_config_a_new_stand_in"
+    both = ('\n\n# AC 1\ndef test_missing_config_an_old_stand_in():\n    with patch("tool.config.parse_config"):\n'
+            '        assert True\n\n\n# AC 2\ndef test_missing_config_a_new_stand_in():\n'
+            '    with patch("tool.config.parse_config"):\n        assert True\n')
+
+    def add(work: Path) -> None:
+        source = work / "src/tool/config.py"
+        source.write_text(source.read_text(encoding="utf-8") + "\n\ndef parse_config(text):\n    return text\n", encoding="utf-8")
+        tests = work / "tests/test_config.py"
+        tests.write_text(tests.read_text(encoding="utf-8") + both, encoding="utf-8")
+
+    def commit_then_edit(work: Path) -> str:
+        git = ("git", "-c", "user.name=t", "-c", "user.email=t@example.com")
+        for argv in (("init", "-q"), ("add", "-A"), ("commit", "-q", "-m", "base")):
+            subprocess.run([*git, *argv], cwd=work, check=True, capture_output=True)
+        sha = subprocess.run(["git", "rev-parse", "HEAD"], cwd=work, check=True, capture_output=True, text=True).stdout.strip()
+        tests = work / "tests/test_config.py"  # the run edits the second stand-in only
+        tests.write_text(tests.read_text(encoding="utf-8").replace(
+            f"def {new}():\n    with patch(\"tool.config.parse_config\"):\n        assert True",
+            f"def {new}():\n    with patch(\"tool.config.parse_config\"):\n        assert 1 == 1"), encoding="utf-8")
+        return sha
+
+    listed = [FIRST, SECOND, f"tests/test_config.py::{old}", f"tests/test_config.py::{new}"]
+    work, res = _code(tmp_path, "unedited", [LISTER], listed, setup=add, base=commit_then_edit)
+    entries = {t.split("::")[1]: e for _, t, e in _document_rows(work)}
+    assert entries[old] == "no lead found", entries
+    assert entries[new] == "around the entry (replaces `parse_config`)", entries
+    assert [f.place.split("::")[1] for f in res.findings if f.criterion == "ts-code-leads" and f.status == "maybe"] == [new]
+
+
 # -- the matrix document is no change of the run (TRM-AC11) -----------------------------------------------------------
-
-DOCUMENT = (".tempergraph/traceability/code.md", ".tempergraph/traceability/time.json")
-
-
-def _names_the_document(finding: Any) -> bool:
-    return any(".tempergraph" in str(part) or "traceability" in str(part)
-               for part in (finding.place, finding.message, finding.fix))
-
 
 def test_trm_ac11_the_code_check_names_no_path_of_the_matrix_document(tmp_path: Path) -> None:
     """TRM-AC11: the code check wrote the document; `ts-code-commit` (a failing one here, the workspace being
