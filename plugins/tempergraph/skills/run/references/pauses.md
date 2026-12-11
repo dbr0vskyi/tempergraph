@@ -45,6 +45,9 @@ Read the JSON the run printed (`payload`). Show, in this order:
    - `back:<unit>`: send the run back to an earlier unit;
    - `stop`: end the run.
 
+   At an escalation, budget or approval pause of a unit whose published list a map reads, when the unit has published
+   no list, `proceed` is absent from `payload.decisions`: offer only the words the payload lists.
+
 Then wait for the person's word. Do not recommend `proceed` for a pause that follows an infra failure: nothing
 was judged.
 

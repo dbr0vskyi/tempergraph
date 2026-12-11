@@ -66,6 +66,8 @@ tempergraph attention                                     # everything waiting o
 tempergraph resume <workflow> <thread> --decision retry --feedback 'Keep the table, shorten the intro'
 ```
 
+`proceed` is not offered at a pause of a unit whose published list a map reads when that unit has published no list: the pause lists only the decisions that can go on, and `proceed` at such a pause (including `proceed` acting "as at any escalation" in the table below) is refused.
+
 Add `--reason <word>` to say why you decided: one of `engine_defect`, `judge_error`, `environment`, `plan`, `request` or `other`. It is recorded on the decision's ledger row and counted in the findings of the improvement loop. A person may leave it out; an agent that decides at a pause (a gate, an ask or a wait) must give it, and the engine refuses its decision without one (exit 2, `reason_missing`, nothing changed). A breakpoint, a usage-limit resume and `--apply-deadline` need none.
 
 Use `--ruling` with your feedback when it should hold on every later attempt, not just the next one. Don't `proceed` after an infrastructure failure: nothing was judged. The same holds for `proceed` at a usage-limit pause (below). `retry` at a `command_killed` or `machine_busy` pause (below) starts no step session: it runs the killed or unstarted commands, then the check.

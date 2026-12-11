@@ -438,6 +438,29 @@
       "line": "`wait` now exits 124, not 5, when its time limit passes; `--timeout 0` waits with no limit; `--skip-stopped` is new.",
       "group": "Run state",
       "note": "A `wait` or `wait --any` that ends because its time limit passed now exits 124 (it exited 5), also when the thread's run lock is held; its document keeps `reason` `timeout`. Exit 5 of a wait is only a run's spent budget or infrastructure failure, read from the run's `exit.json`, and no recorded 124 is read as a thread's own code. `--timeout 0` waits with no time limit and a negative `--timeout` is refused with exit 2. `wait --any --skip-stopped` ends on the first of the named threads that were running at its first poll, or of all of them when none was. Callers that tested a wait for 5 at a timeout and what each does now: the `WAIT_EXIT_MEANING` help constant puts the timeout on 124 and leaves 5 for budget or infrastructure failure; the tests `test_wait_verb.py`, `test_wait_lock_release.py`, `test_wait_runner_frees_lock.py`, `test_operator_surface.py` and `test_command_turn_status.py` assert 124 at a timeout; `test_cli_help.py` pins the help words of 124 and 5; the exit tables of the running guide, the `run`, `operate` and `troubleshoot` skills and the site's CLI page and `wait` page list 124 as a wait's timeout and keep 5 for a run's failure. Hooks and scripts of this repository test no wait for 5."
+    },
+    {
+      "id": "E0.12.0-22",
+      "audience": "operator",
+      "kind": "fixed",
+      "breaking": false,
+      "surface": "cli",
+      "subject": "A stop on a map's list now names the unit, the value and the problem, and a pause of a unit that published no list no longer offers `proceed`.",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "the stop and detail documents gain fields and a pause of a unit with no published list drops `proceed` from its decisions; no setting, declaration or document of a workflow changes"
+      },
+      "proof": [
+        "MAP-AC16",
+        "MAP-AC17",
+        "STD-AC20",
+        "RDD-AC15",
+        "HUM-AC20"
+      ],
+      "line": "A stop on a map's list names the unit, value and problem; a pause of a unit with no published list no longer offers `proceed`.",
+      "group": "Run state",
+      "note": "A run that stops because the list a map reads is missing or malformed now says which unit published it, what value it held and what is wrong, in the stop and detail documents. At an escalation, budget or approval pause of a unit whose published list a map reads, when the unit has published none, `proceed` is absent from `payload.decisions`, because going on would stop the map. The run skill's pauses reference and the running guide say so. Proof: MAP-AC16, MAP-AC17, STD-AC20, RDD-AC15, HUM-AC20."
     }
   ],
   "release": {
