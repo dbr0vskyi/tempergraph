@@ -12,7 +12,7 @@ from tempergraph.executors.standins import answer, standin
 from tempergraph.run.runner import resume
 
 from .test_map import NO_SLEEP, THREE, item_ok, keys, mapped, no_phases, planner, recs, run
-from .test_run import judge, registry
+from .test_run import judge, registry, verdict_block
 
 
 def _stopped(repo: Path, spec: Any, task: str) -> None:
@@ -76,3 +76,16 @@ def test_every_other_map_behaviour_is_as_before_ac4(repo: Path) -> None:  # AC 4
     out, ex = run(repo, mapped(extract=no_phases, on_empty="skip"), [planner("x"), answer("Joined.")],
                   [judge(), judge()], task="A-4")
     assert out.exit_code is ExitCode.FINISHED and keys(ex) == ["plan.1.step", "join.1.step"]
+    # a map entered a second time after its items passed: the attempt counters go on, no retry is spent
+    steps = [planner(THREE[:2]), item_ok(), item_ok(), answer("Joined."),
+             planner([THREE[0], THREE[2]]), item_ok(), item_ok(), answer("Joined.")]
+    judges = [judge(), judge(), judge(), judge(verdict_block("UNMET", defect_in="phases")),
+              judge(), judge(), judge(), judge()]
+    out, ex = run(repo, mapped(), steps, judges, task="A-5")
+    assert out.exit_code is ExitCode.FINISHED, out.message
+    assert keys(ex) == ["plan.1.step", "phase.p1.1.step", "phase.p2.1.step", "join.1.step",
+                        "plan.2.step", "phase.p1.2.step", "phase.p3.1.step", "join.2.step"]
+    assert not [k for k in keys(ex) if k.endswith(".retry")]
+    assert [r["ids"] for r in recs(repo, "map_items", "A-5")] == [["p1", "p2"], ["p1", "p3"]]
+    assert all(r.get("error") is None for r in recs(repo, "map_items", "A-5"))
+    assert [g["token"] for g in recs(repo, "gate", "A-5") if g["unit"] == "phase"] == ["NEXT", "PROCEED"] * 2
