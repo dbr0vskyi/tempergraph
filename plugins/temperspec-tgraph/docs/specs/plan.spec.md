@@ -17,3 +17,6 @@ Part of the [overview](overview.spec.md).
 - [ ] ts-plan-commit Every file the plan step changed is committed
 - [ ] ts-plan-spec No plan requirement contradicts a behaviour of a spec the plan references
 - [ ] ts-plan-reading The plan prompt tells the session to start from the hand-off's reading list and to open another file only for what the list does not answer
+- [ ] ts-plan-pins The verification list of a simple plan runs every test file that pins what the plan edits, being a test that carries an id of a spec the plan edits, tests the form of such a spec or names an edited file by its path, where a test of the last kind may instead be named in the plan with why it is not run (VFL-B1 to VFL-B4, VFL-B7)
+- [ ] ts-plan-budget No spec the plan edits is over 400 lines or 30,720 bytes when the plan check runs (VFL-B5)
+- [ ] ts-plan-arch No plan row contradicts an architectural behaviour, a `Does not own` row or an accepted decision record of a spec that owns the file the row changes, as the plan check gives them from the file-to-spec index (ABH-B23 to ABH-B25)

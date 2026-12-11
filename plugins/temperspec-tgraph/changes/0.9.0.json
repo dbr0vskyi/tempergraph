@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "version": "0.9.0",
+  "entries": [
+    {
+      "id": "E0.9.0-1",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the file-to-spec index, computed at each check, and the code gate's lead for a changed file an untouched spec's test reads",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "computed by the checks from the repository's specs, the plan's rows and the ids its tests carry; nothing is stored and no spec file is written"
+      },
+      "proof": [
+        "FSI-AC1",
+        "FSI-AC2",
+        "FSI-AC3",
+        "FSI-AC4",
+        "FSI-AC5",
+        "FSI-AC6",
+        "FSI-AC7",
+        "FSI-AC8",
+        "FSI-AC9",
+        "FSI-AC10"
+      ],
+      "note": "A spec owns a file when a plan row names the file with an id the spec defines, or when a test below the spec's home folder that carries one of its ids names the file by path or imports its module (spec file-spec-index). The plan check hands its judge the index entries of the files the rows name, with the specs that depend on an owner marked read only; the related specs of a gate's evidence now include the specs whose `Depends on` names an edited spec. The code check reports `ts-code-covered`, a warning that fails nothing, for each changed file a test of a spec the run did not touch reads. The outcome check records the fact `collateral-edits`, the number of specs it reports under `ts-collateral`."
+    },
+    {
+      "id": "E0.9.0-2",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the plan and expand gates ask the verification list for the tests that pin what the plan edits, and fail a spec over the budget",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a plan that lists the tests the gate names, or names a test it leaves out with why, passes; no setting or stored document changes"
+      },
+      "proof": [
+        "VFL-AC1",
+        "VFL-AC2",
+        "VFL-AC3",
+        "VFL-AC4",
+        "VFL-AC5",
+        "VFL-AC6",
+        "VFL-AC7"
+      ],
+      "note": "New blockers `ts-plan-pins` and `ts-exp-pins`: the verification commands must run every test that carries an id of a spec the plan edits, every test that globs the spec files of that spec's component and every test that names a file the plan edits by its path, unless the plan names that test with why it is not run (spec verification-list). New blocker `ts-plan-budget`: a spec the plan edits over 400 lines or 30,720 bytes fails at the plan. The plan and expand prompts say so. The plan gate holds 10 blocker criteria and the expand gate 9, and the workflow audit reports `oversized-step` for both."
+    },
+    {
+      "id": "E0.9.0-3",
+      "audience": "workflow",
+      "kind": "added",
+      "breaking": false,
+      "surface": "declaration",
+      "subject": "the plan judge grades each row against the architecture of the specs that own its file",
+      "detect": [],
+      "migrate": {
+        "action": "none",
+        "reason": "a repository with no marked spec and no spec that owns a file of a plan row gets the criterion not applicable"
+      },
+      "proof": [
+        "ABH-AC14",
+        "ABH-AC15",
+        "ABH-AC16"
+      ],
+      "note": "New judged blocker `ts-plan-arch`: the plan check gives the plan judge, for each spec that owns a file a row changes, its architectural behaviours when it is marked, its `Does not own` rows and the decision records it names, and the judge grades a row that would make one false unmet, naming the row, the file and the behaviour or record (spec architectural-behaviours, ABH-B23 to ABH-B25). Its seeds are `met-ts-plan-arch` and `unmet-ts-plan-arch`. Measured on three recorded plans of this package checked against the current tree, the plan judge's prompt grew by 4,988 to 10,000 characters (about 1,250 to 2,500 tokens at four characters a token): 2,929 of them the three new criteria and the brief, about 1,600 the architecture evidence, the rest findings of `ts-plan-pins` for tests those plans did not run."
+    }
+  ]
+}

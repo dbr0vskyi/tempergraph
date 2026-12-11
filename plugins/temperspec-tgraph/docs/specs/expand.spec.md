@@ -17,3 +17,4 @@ Part of the [overview](overview.spec.md).
 - [ ] ts-exp-opened A task row that names a file that exists in the repository, unless its completed mark is kept (KMK-B1), has that file opened with the read tool in a session of the expand step's visit (SRC-B5, SRC-B12)
 - [ ] ts-exp-commit Every file the expand step changed is committed
 - [ ] ts-exp-design Every task row implements a requirement of the plan with no change to the plan's design
+- [ ] ts-exp-pins The verification list of the expanded plan runs every test file that pins what the plan edits, being a test that carries an id of a spec the plan edits, tests the form of such a spec or names an edited file by its path, where a test of the last kind may instead be named in the plan with why it is not run (VFL-B6)

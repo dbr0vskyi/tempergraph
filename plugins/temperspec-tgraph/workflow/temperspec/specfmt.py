@@ -807,6 +807,7 @@ class Plan:
     missing: list[str] = field(default_factory=list)
     status: str = ""
     requirements: dict[str, str] = field(default_factory=dict)  # requirement id -> its statement
+    requirement_ids: dict[str, set[str]] = field(default_factory=dict)  # requirement id -> ids of its Spec ids cell
     docs: list[str] = field(default_factory=list)  # paths under `## 4. Docs to update`
 
 
@@ -840,6 +841,7 @@ def parse_plan(text: str) -> Plan:
                 plan.requirement_criteria |= {int(n) for n in re.findall(r"\bAC\s*(\d+)\b", cells[1], re.I)}
                 if REQ_ID.fullmatch(cells[0].strip("*` ")):
                     plan.requirements[cells[0].strip("*` ")] = cells[2] if len(cells) > 2 else ""
+                    plan.requirement_ids[cells[0].strip("*` ")] = linked_ids(" ".join(cells[3:]))
         elif section.startswith("2."):
             if m and len(m.group(1)) == 3:
                 phase, header = m.group(2).strip(), None
@@ -1082,11 +1084,9 @@ def report_notes(text: str) -> dict[str, str]:
 INVENTORY_PURPOSE_MAX = 300
 
 
-def inventory(specs: Sequence[tuple[str, str]]) -> str:
-    """The capability list: for each spec (path, text), its path, its title, the first sentence of its Purpose (or
-    its earlier layout's Overview), the specs that name it under `## Depends on` (its "used by", never written by hand)
-    and its behaviour headings, without statements or scenarios. Generated from the
-    specs, never edited by hand (documents rule 3), so triage and discovery can find the spec that owns a rule."""
+def users(specs: Sequence[tuple[str, str]]) -> dict[str, set[str]]:
+    """Spec path -> the specs that name it under `## Depends on`, over (path, text) pairs: its "used by" (CAPL-B4),
+    which no spec writes by hand."""
     known = {path for path, _ in specs}
     used_by: dict[str, set[str]] = {}
     for path, text in specs:
@@ -1095,6 +1095,15 @@ def inventory(specs: Sequence[tuple[str, str]]) -> str:
                 hit = resolve_spec(path, target, known)
                 if hit and hit != path:
                     used_by.setdefault(hit, set()).add(path)
+    return used_by
+
+
+def inventory(specs: Sequence[tuple[str, str]]) -> str:
+    """The capability list: for each spec (path, text), its path, its title, the first sentence of its Purpose (or
+    its earlier layout's Overview), the specs that name it under `## Depends on` (its "used by", never written by hand)
+    and its behaviour headings, without statements or scenarios. Generated from the
+    specs, never edited by hand (documents rule 3), so triage and discovery can find the spec that owns a rule."""
+    used_by = users(specs)
     out = ["# Capabilities", "",
            "Generated from the repository's specs at the start of the run. Do not edit: change a spec instead.", ""]
     for path, text in specs:
