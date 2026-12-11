@@ -1,0 +1,8 @@
+# Review: q6b
+
+## Findings
+
+1. `plugins/temperspec-tgraph/judges/code.md:17` blocking: the brief tells the code judge that "the check evidence marks each lead as `around the entry`" and marks the others `no lead found`. The evidence holds neither string. `_proof` still writes `(lead: <name>)` on the criterion-test links (`workflow/temperspec/checks.py:2384`). The matrix line in the evidence is only `matrix built: <path>` (`checks.py:1392`). `around the entry` and `no lead found` are written only into the matrix document (`traceability.py:142`). Acceptance criterion 2 says an around-the-entry test is "listed for the code verdict". The judge is told to answer a marker that its evidence never carries. Put the around-entry tests into the evidence, or make the brief point at the matrix file. No test checks that the evidence holds the listing.
+2. `plugins/temperspec-tgraph/workflow/temperspec/checks.py:2913` not blocking: `matrix_lines` is filled only on the non-docs-only branch, so a docs-only outcome check says nothing about the matrix. TRM-B9 says the outcome check's evidence says whether a matrix was built.
+3. `plugins/temperspec-tgraph/workflow/temperspec/traceability.py:171` not blocking: the matrix tells tests apart by function name alone, so two tests of one file with the same name in different classes are merged. A skip mark on one of them marks both.
+4. `plugins/temperspec-tgraph/workflow/temperspec/checks.py:2357` not blocking: a row of the matrix is kept only when `r.file == row.file` as a plain string. A plan row written as `./tests/x.py` never matches the repository-relative path of the collection and fails as "no collected test in the file carries …", though the test is collected.
