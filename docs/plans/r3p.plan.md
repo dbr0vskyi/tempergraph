@@ -80,11 +80,11 @@ Weight: light
 
 | Row | Kind | Req | File | Proves | Change | Completed |
 |---|---|---|---|---|---|---|
-| 3.1 | test | R8 | `plugins/temperspec-tgraph/tests/test_temperspec.py` | PRD-AC11 | Add a test beside the one of the existing gaps (line 950): with the facts `verification-starts` and `verification-seconds` in the last outcome result the description has one line starting `Verification commands:` with both figures, and with no such facts it has none |  |
-| 3.2 | code | R8 | `plugins/temperspec-tgraph/workflow/temperspec/summary.py` | | `build` adds one line `Verification commands: <n> starts, <s> seconds.` after the report's Verification lines, read from the outcome facts, and none when the last outcome result holds no such facts |  |
-| 3.3 | docs | R4 | `plugins/temperspec-tgraph/prompts/code.md` | | Line 17: the regeneration commands run after the code step's session and before its gate, and the unit judges that pass |  |
-| 3.4 | docs | R4 | `plugins/temperspec-tgraph/README.md` | | Regeneration row (line 25): the commands run after the code step's session, before its gate, and the unit judges the pass |  |
-| 3.5 | docs | R2, R4, R6, R7 | `plugins/temperspec-tgraph/changes/0.9.0.json` | | Add one entry with a human `line` of at most 25 words and a `group` for the reuse at the last gate, the regenerations before the code gate, the list comparison and the starts and seconds |  |
+| 3.1 | test | R8 | `plugins/temperspec-tgraph/tests/test_temperspec.py` | PRD-AC11 | Add a test beside the one of the existing gaps (line 950): with the facts `verification-starts` and `verification-seconds` in the last outcome result the description has one line starting `Verification commands:` with both figures, and with no such facts it has none | ✓ 2026-12-12 |
+| 3.2 | code | R8 | `plugins/temperspec-tgraph/workflow/temperspec/summary.py` | | `build` adds one line `Verification commands: <n> starts, <s> seconds.` after the report's Verification lines, read from the outcome facts, and none when the last outcome result holds no such facts | ✓ 2026-12-12 |
+| 3.3 | docs | R4 | `plugins/temperspec-tgraph/prompts/code.md` | | Line 17: the regeneration commands run after the code step's session and before its gate, and the unit judges that pass | ✓ 2026-12-12 |
+| 3.4 | docs | R4 | `plugins/temperspec-tgraph/README.md` | | Regeneration row (line 25): the commands run after the code step's session, before its gate, and the unit judges the pass | ✓ 2026-12-12 |
+| 3.5 | docs | R2, R4, R6, R7 | `plugins/temperspec-tgraph/changes/0.9.0.json` | | Add one entry with a human `line` of at most 25 words and a `group` for the reuse at the last gate, the regenerations before the code gate, the list comparison and the starts and seconds | ✓ 2026-12-12 |
 
 ## 3. Verification
 
