@@ -154,7 +154,9 @@ def test_lff_ac15_the_judged_artifact_is_same_different_or_not_recorded(tmp_path
     head = _one(tmp_path / "b", [_judgement(1, visit=1), _judgement(2, visit=1, head="h2")])
     assert "artifact different" in head
     dirty = _one(tmp_path / "c", [_judgement(1, visit=1), _judgement(2, visit=1, dirty=True)])
-    assert "artifact different" in dirty
+    assert f"artifact {NR}" in dirty  # LFF-B17: one commit, a later dirty judgement
+    both_dirty = _one(tmp_path / "e", [_judgement(1, visit=1, dirty=True), _judgement(2, visit=1, dirty=True)])
+    assert f"artifact {NR}" in both_dirty
     missing = _one(tmp_path / "d", [_judgement(1, visit=1, head=None), _judgement(2, visit=1)])
     assert f"artifact {NR}" in missing
 

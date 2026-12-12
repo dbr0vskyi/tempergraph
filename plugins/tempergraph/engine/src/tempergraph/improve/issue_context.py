@@ -792,10 +792,10 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
                 artifact = None
             elif h1 != h2:
                 artifact = "different"
-            elif "dirty" not in prev or "dirty" not in r:
-                artifact = None
+            elif prev.get("dirty") is False and r.get("dirty") is False:
+                artifact = "same"  # LFF-B17: one head commit and neither names uncommitted changes
             else:
-                artifact = "same" if prev["dirty"] == r["dirty"] else "different"
+                artifact = None  # one head commit and a dirty or unrecorded judgement: not recorded
             out.append({
                 "unit": _unit_of(r), "criterion": cid, "from_attempt": _number_of(prev.get("attempt")),
                 "from_visit": _number_of(pvisit), "to_attempt": _number_of(r.get("attempt")),
