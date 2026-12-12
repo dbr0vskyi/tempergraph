@@ -24,6 +24,7 @@ WHEN the failing checks of a unit that are not environmental name two or more di
 
 - GIVEN a unit whose check failed `a` and `b` and then passed WHEN the segment exits THEN two `check_fail:<unit>` findings hold `failed` `a` and `failed` `b`, each of count 1 and with a fingerprint of its own
 - GIVEN a unit whose first check failed `a` and `b` and whose second failed `a` WHEN the segment exits THEN the finding of `a` holds count 2 and that of `b` count 1
+- GIVEN a unit whose checks failed `a` and `b` and repeated WHEN the segment exits THEN each of the two findings holds the unit's repeat class and signals ([RPC-B1](repeat-classes.spec.md)), as the unit's repeats are not those of one id
 - GIVEN a unit whose check failed `a` alone, or with no criterion id, WHEN the segment exits THEN one `check_fail:<unit>` finding holds `failed` `a` or none, as FRC-B17 says
 
 ## Acceptance criteria

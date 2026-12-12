@@ -47,7 +47,9 @@ def test_ffd_ac17_a_finding_of_an_undeclared_id_is_filed_and_the_id_is_in_no_tex
 def test_ffd_ac21_a_declared_and_an_undeclared_id_are_both_kept_in_the_record(tmp_path: Path) -> None:
     # FFD-AC21, AC 1
     found, _, _ = run_records_through_the_loop(tmp_path, _records("c-file", UNDECLARED))
-    assert found["check_fail:a"]["failed"] == sorted(["c-file", UNDECLARED])
+    both = [f for f in read_findings(tmp_path / ".tempergraph", found["check_fail:a"]["workflow"], "R-1")
+            if f["cause"] == "check_fail:a"]  # CFF-B1: a finding for each id, each kept in the record
+    assert sorted(i for f in both for i in f["failed"]) == sorted(["c-file", UNDECLARED])
 
 
 def test_ffd_ac21_a_blocker_no_declaration_names_is_kept_by_a_spent_retry_budget_and_is_in_no_text(
