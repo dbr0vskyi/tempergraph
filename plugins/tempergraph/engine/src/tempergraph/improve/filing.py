@@ -767,8 +767,8 @@ def _pair_line(p: Mapping[str, Any], collector: Gate = None) -> str:
     if p.get("digest"):
         _emit(collector, section, "finding_digest", p["digest"])
         finding += f", finding digest `{p['digest']}`"
-    elif p.get("digest_short"):
-        finding += f", finding digest {_fixed(collector, 'digest_word', 'too_short')}"
+    else:
+        finding += f", finding digest {_fixed(collector, 'digest_word', p.get('digest_word') or 'not_recorded')}"
     artifact = f"artifact {_fixed(collector, 'artifact_comparison', p.get('artifact') or 'not_recorded')}"
     changes = p.get("changes")
     if changes is None:

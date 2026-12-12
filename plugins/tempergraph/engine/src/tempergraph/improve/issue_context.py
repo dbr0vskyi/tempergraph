@@ -792,7 +792,11 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
             digest = now.get("digest") if isinstance(now, Mapping) and report_fields.admit(
                 "digest", now.get("digest")) is not None else None
             chars = now.get("chars") if isinstance(now, Mapping) else None
-            shown = digest if isinstance(chars, int) and not isinstance(chars, bool) and chars >= PATH_SHOWN_MIN else None
+            count = chars if isinstance(chars, int) and not isinstance(chars, bool) else None
+            shown = digest if count is not None and count >= PATH_SHOWN_MIN else None
+            # LFF-B16: the digest part is on every line, whatever the comparison; LFF-B7: `not recorded` for no digest
+            digest_word = None if shown is not None else (
+                "too_short" if digest is not None and count is not None else "not_recorded")
             h1, h2 = prev.get("head_commit"), r.get("head_commit")
             if not h1 or not h2:
                 artifact = None
@@ -806,8 +810,7 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
                 "unit": _unit_of(r), "criterion": cid, "from_attempt": _number_of(prev.get("attempt")),
                 "from_visit": _number_of(pvisit), "to_attempt": _number_of(r.get("attempt")),
                 "to_visit": _number_of(visit), "finding": finding,
-                "digest": shown if finding in ("same", "different") else None,
-                "digest_short": finding in ("same", "different") and digest is not None and shown is None,
+                "digest": shown, "digest_word": digest_word,
                 "artifact": artifact, "changes": _changes(prev, r, names),
                 "files": _judge_files(seg, n, r), "marks": _marks(r, cid, outputs, names),
                 "confidence": _number_of(r.get("confidence"))})

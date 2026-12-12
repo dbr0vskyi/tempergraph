@@ -136,6 +136,18 @@ def test_lff_ac14_a_digest_of_a_text_under_40_characters_reads_too_short(tmp_pat
     assert "finding same" in line and "too short" in line and D1 not in line
 
 
+def test_lff_ac14_a_line_shows_the_digest_part_whatever_the_comparison_is(tmp_path: Path) -> None:  # LFF-AC14, AC 3
+    earlier = _judgement(1, visit=1, blockers=("c2",), digest=D2)  # LFF-B16: `no earlier finding` shows it too
+    line = _one(tmp_path / "a", [earlier, _judgement(2, visit=1)])
+    assert "finding no earlier finding" in line and f"finding digest `{D1}`" in line
+    short = _one(tmp_path / "b", [earlier, _judgement(2, visit=1, chars=39)])
+    assert "finding no earlier finding" in short and "finding digest too short" in short and D1 not in short
+    bare = _one(tmp_path / "c", [earlier, _judgement(2, visit=1, digest=None)])
+    assert f"finding digest {NR}" in bare  # LFF-B7: the later record holds no digest
+    unknown = _one(tmp_path / "d", [_judgement(1, visit=1, digest=None), _judgement(2, visit=1)])
+    assert f"finding {NR}" in unknown and f"finding digest `{D1}`" in unknown  # the later record holds one
+
+
 def test_lff_ac14_only_a_pair_whose_later_judgement_blocked_on_the_cause_criterion_is_shown(tmp_path: Path) -> None:  # LFF-AC14, AC 3
     js = [_judgement(1, visit=1), _judgement(2, visit=1, blockers=("c2",), digest=D2), _judgement(3, visit=1)]
     got = _pairs(tmp_path, _cand(_records(js)))
@@ -202,7 +214,7 @@ def test_lff_ac16_the_confidence_of_the_later_judgement_is_a_number_or_not_recor
 def test_lff_ac17_a_record_without_the_new_keys_gives_not_recorded_and_the_report_is_still_filed(tmp_path: Path) -> None:  # LFF-AC17, AC 3
     bare = [{"kind": "judgement", "unit": "draft", "attempt": n, "visit": 1, "blockers": ["c1"]} for n in (1, 2)]
     (line,) = _pairs(tmp_path, _cand([{"kind": "run_started", "ts": "t"}, *bare]))
-    for part in ("finding", "artifact", "statuses changed", "files", "marks", "confidence"):
+    for part in ("finding", "finding digest", "artifact", "statuses changed", "files", "marks", "confidence"):
         assert f"{part} {NR}" in line, (part, line)
     assert "files 0" not in line and "confidence 0" not in line and "[]" not in line  # never zero, never empty
 

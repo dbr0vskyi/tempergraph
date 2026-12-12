@@ -89,10 +89,22 @@ def test_jbp_ac6_the_helper_refuses_a_place_it_cannot_read(tmp_path: Path) -> No
 
 def test_jdg_ac20_each_blocker_has_a_digest_of_its_scrubbed_collapsed_text(repo: Path) -> None:  # AC 5, JDG-AC20
     rec = first_judgement(repo, [row(1, "UNMET", evidence=LONG, place="x"), row(2, "UNMET", evidence="short")])
-    for cid, text in (("c-file", "UNMET: " + LONG), ("c-two", "UNMET: short")):
+    for cid, text in (("c-file", LONG), ("c-two", "short")):  # the evidence the judge gave, not its grade word
         digest, chars = expected(text)
         assert rec["digests"][cid] == {"digest": digest, "chars": chars}
     assert re.fullmatch(r"[0-9a-f]{16}", rec["digests"]["c-file"]["digest"])
+
+
+def test_jdg_ac20_one_evidence_under_two_grades_has_one_digest(repo: Path) -> None:  # AC 5, JDG-AC20
+    rec = first_judgement(repo, [row(1, "PARTIAL", evidence=LONG, place="x"), row(2, "UNMET", evidence=LONG, place="x")])
+    assert rec["digests"]["c-file"] == rec["digests"]["c-two"] == dict(zip(("digest", "chars"), expected(LONG), strict=True))
+
+
+def test_jdg_ac20_an_evidence_of_39_characters_counts_39_though_its_graded_text_reaches_40(repo: Path) -> None:  # AC 5, JDG-AC20
+    text = "x" * 39
+    rec = first_judgement(repo, [row(1, "UNMET", evidence=text, place="x"), row(2, "MET")])
+    assert rec["digests"]["c-file"]["chars"] == 39  # "UNMET: " plus the text is 46 characters
+    assert rec["digests"]["c-file"]["digest"] == expected(text)[0]
 
 
 def test_jdg_ac20_blanks_between_words_do_not_change_the_digest(repo: Path) -> None:  # AC 5, JDG-AC20

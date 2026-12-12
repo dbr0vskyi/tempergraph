@@ -101,6 +101,9 @@ def check_evidence(evidence: str | None) -> str:
     return f"{clip(first, 1000)}\n{whole}"
 
 
+_GRADE_LEAD = re.compile(r"^(?:UNMET|PARTIAL|UNVERIFIABLE):[ \t]*")
+
+
 def _blocker_digests(blockers: Sequence[Mapping[str, Any]], workdir: Path) -> dict[str, Any]:
     """JDG-B29, JBP-B6: `digests` (the finding text of each blocker) and `places` (each blocker whose place is a tracked
     file with a line), as digests and counts only; no text of the run is in the result."""
@@ -108,7 +111,9 @@ def _blocker_digests(blockers: Sequence[Mapping[str, Any]], workdir: Path) -> di
     places: dict[str, Any] = {}
     for b in blockers:
         cid = str(b["criterion"])
-        digest, chars = text_digest(str(b.get("evidence") or b.get("problem") or ""))
+        # the evidence the judge gave: a blocker of `derive` holds it as `problem`, led by its grade word (`UNMET: …`)
+        text = b.get("evidence") or _GRADE_LEAD.sub("", str(b.get("problem") or ""))
+        digest, chars = text_digest(str(text))
         digests[cid] = {"digest": digest, "chars": chars}
         found = gitmod.tracked_place(workdir, str(b.get("place") or ""))
         if found is not None:
