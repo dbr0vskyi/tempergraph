@@ -2579,7 +2579,8 @@ class EngineNodes:
         w = gatemod.apply_decision(self.ctx.spec, unit, state, payload)
         self.ctx.log.write("human", unit=unit, decision=payload.get("decision"), caller=payload.get("caller"),
                            feedback=bool(payload.get("feedback")) and not payload.get("ruling"),
-                           operator_reason=payload.get("operator_reason"))
+                           operator_reason=payload.get("operator_reason"),
+                           item=((state.get("attempts") or {}).get(unit) or {}).get("item"))  # which item's pause it answers
         if payload.get("council_decision") is not None:  # CNL-B13, EVT-B15: the person's answer is the council's outcome
             held = (state.get("attempts") or {}).get(unit) or {}
             tally = held.get("council", {}).get("tally") or {}

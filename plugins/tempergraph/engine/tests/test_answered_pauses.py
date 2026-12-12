@@ -239,3 +239,21 @@ def test_rdd_ac16_two_paused_items_of_one_map_unit_are_paired_by_order(repo: Pat
     assert len(pauses) >= 2 and all(p["kind"] == "budget" for p in pauses)
     assert {p["item"] for p in pauses} == {"p1", "p2"}
     assert all(p["blockers"] and p["blockers"][0]["problem"] == "branch_changed_the_workspace" for p in pauses)
+
+
+def test_rdd_ac16_two_paused_items_answered_out_of_order_each_keep_their_own_answer(repo: Path) -> None:  # RDD-AC16, RDD-B26, AC 2
+    """Two items of one concurrent map wait at once; the person answers the second first and gives each its own reason."""
+    ex = ByItem(THREE[:2], touch={"phase.p1": "leak1.txt", "phase.p2": "leak2.txt"})
+    spec = concurrent(concurrency=1, retry_budget=0)
+    out = map_go(repo, spec, ex)
+    assert out.exit_code is ExitCode.PAUSED, out.message
+    for slot, why in (("phase.p2", "plan"), ("phase.p1", "request")):
+        out = resume(spec, "M-1", repo, registry(ex), decision="proceed", settings=dataclasses.replace(
+            NO_SLEEP, caller=PERSON, unit=slot, operator_reason=why))
+        assert out.exit_code in (ExitCode.PAUSED, ExitCode.FINISHED), out.message
+    (pauses,) = _both(repo, spec, "phase", task="M-1")
+    answered = {p["item"]: p["answer"]["operator_reason"] for p in pauses}
+    assert answered["p1"] == "request" and answered["p2"] == "plan", pauses
+    human = [json.loads(x) for x in _log_path(repo, "M-1").read_text().splitlines() if '"kind": "human"' in x
+             or '"kind":"human"' in x]
+    assert {h["item"]: h["operator_reason"] for h in human if h.get("item")} == {"p1": "request", "p2": "plan"}

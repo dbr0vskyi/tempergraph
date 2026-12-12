@@ -366,8 +366,8 @@ class _Fold:
             self.open_pauses.setdefault(key, []).append(dict(r))
 
     def _answer_pause(self, r: Mapping[str, Any], unit: str | None) -> None:
-        """RDD-B25, RDD-B26: the `human` record answers the oldest open `pause` record of its unit; one with no open pause
-        of its unit is ignored. The four texts stay null until the checkpoint history is read."""
+        """RDD-B25, RDD-B26: the `human` record answers the open `pause` record of its unit and item (the oldest when it names
+        no item); one with no open pause of its unit is ignored. The four texts stay null until the checkpoint history is read."""
         key = self._pause_key(r, unit)
         if key is None:
             return
@@ -376,7 +376,11 @@ class _Fold:
         queue = self.open_pauses.get(key)
         if not queue:
             return
-        p = queue.pop(0)
+        item = r.get("item")  # the `human` record names the item it answered; an older record names none (oldest pause)
+        at = next((i for i, held in enumerate(queue) if held.get("item") == item), None) if item is not None else 0
+        if at is None:
+            return
+        p = queue.pop(at)
         name = key.split("/", 1)[0] if "/" in key else key
         reason = r.get("operator_reason")
         self.answered.setdefault(name, []).append({
@@ -634,14 +638,15 @@ def _fill_answered(fold: _Fold, root: Path, spec: WorkflowSpec, tid: str, task: 
     history = pause_history(engine_file.checkpoint_of(root, spec.name, task), spec, tid)
     if history is None:
         return
-    seen: dict[str, int] = {}
+    seen: dict[tuple[str, Any], int] = {}
     for held in wanted.values():
         for p in held:
             key = p["_key"]
             mine = [e["payload"] for e in history if isinstance(e["payload"], Mapping) and (
-                e["payload"].get("unit") == key or e["unit"] == key or ("/" in key and e["unit"] == key.rpartition("/")[2]))]
-            n = seen.get(key, 0)
-            seen[key] = n + 1
+                e["payload"].get("unit") == key or e["unit"] == key or ("/" in key and e["unit"] == key.rpartition("/")[2]))
+                and (p["item"] is None or e["payload"].get("item") in (None, p["item"]))]  # the pause of this item
+            n = seen.get((key, p["item"]), 0)
+            seen[(key, p["item"])] = n + 1
             if n >= len(mine):
                 continue
             payload = mine[n]
