@@ -17,7 +17,7 @@ from typing import Any
 
 from tempergraph.api import CheckFinding, checks
 
-from . import regeneration, removal, review, routing, summary
+from . import regeneration, removal, review, routing, summary, traceability
 from . import specfmt as fmt
 
 SKIP_DIRS = {".git", ".tempergraph", ".claude", "node_modules", ".venv", "venv", "__pycache__", "evals", "fixtures", "dist",
@@ -550,7 +550,8 @@ def _regenerated(ctx: Any) -> list[str]:
 def _reading_lines(ctx: Any) -> list[str]:
     """The evidence lines the code judge reads from: the changed source lines, the reading budget and the changed
     source files, the file with the most changed lines first (JRD-B1, JRD-B2)."""
-    sources = [p for p in ctx.git.changed_paths if not p.startswith(".claude/rules/") and not p.endswith(".md")]
+    sources = [p for p in ctx.git.changed_paths
+               if not p.startswith((".claude/rules/", traceability.DIRECTORY)) and not p.endswith(".md")]
     if _prepared_commands(ctx):
         sources = [p for p in sources if p != routing.COMMANDS_FILE]
     written = _regenerated(ctx)
@@ -574,7 +575,7 @@ SOURCE_FILES = "Changed source files"
 def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
             links: list[str] | None = None, reading: list[str] | None = None,
             facts: list[str] | None = None, *, commands: list[str] | None = None, step: str | None = None,
-            pause: bool = False) -> Any:
+            pause: bool = False, matrix: list[str] | None = None) -> Any:
     """The result, with the facts a read-only judge cannot get by itself as its evidence. A command judged
     environmental leads the evidence, and the result is marked environmental when no other finding fails, or with
     `pause` (the outcome check) when any environmental finding fails, beside others. `reading` is the lines a
@@ -593,7 +594,7 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
     head = [bad or f"{len(found)} checked"] + (facts or [])
     # an environmental command leads (it escalates to a person); otherwise the command lines lead for a preview
     lines = (head + [*(commands or [])] if lead else [*(commands or []), *head]) + (reading or [])
-    changed = [p for p in ctx.git.changed_paths if not p.startswith(".claude/rules/")]
+    changed = [p for p in ctx.git.changed_paths if not p.startswith((".claude/rules/", traceability.DIRECTORY))]
     prepared = [p for p in changed if p in CONTEXT_FILES and _block_only(ctx, p)]
     commands_file = [routing.COMMANDS_FILE] if _prepared_commands(ctx) else []
     regenerated = _regenerated(ctx)
@@ -621,6 +622,7 @@ def _result(ctx: Any, found: list[CheckFinding], plan: fmt.Plan | None = None,
         lines.append("Related specs: " + (", ".join(related[:40]) or "none"))
     elif plan is not None and plan.specs:
         lines.append("Related specs: " + ", ".join(plan.specs[:40]))
+    lines += matrix or []
     if links:
         lines.append("Criterion tests: " + "; ".join(links[:40]))
     res = checks.result(found, evidence="\n".join(lines))
@@ -2284,15 +2286,65 @@ def _lead_findings(leads: list[Lead], criterion: str) -> list[CheckFinding]:
     return out or [_ok(criterion)]
 
 
-def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = None
+def _behaviours(ctx: Any, specs: list[str], cid: str) -> list[str]:
+    """TRM-B3: the behaviours the first of the specs that states the criterion names; none for `AC <n>`."""
+    for path in specs:
+        found = traceability.behaviours_of(_read_path(ctx, path) or "", cid)
+        if found:
+            return found
+    return []
+
+
+def _matrix(ctx: Any, check: str, asked: dict[str, list[str]], where: dict[str, set[str]] | None = None,
+            item: str | None = None, leads: list[Lead] | None = None
+            ) -> tuple[traceability.Matrix | None, str]:
+    """TRM-B6 to TRM-B13: the traceability matrix of a check, or none, with the line of the evidence that says whether
+    one was built and where, or why not, and after it one line `around the entry: <file>::<test> for <criterion>
+    (<what it replaces>)` for each row that is a lead (the list the code judge answers). Nothing is run on the quick
+    lane or when no criterion asks a test."""
+    if _quick(ctx) is not None:
+        return None, "matrix not built: the run is on the quick lane"
+    if not asked:
+        return None, "matrix not built: no criterion asks a test"
+    got = traceability.read_collection(ctx)
+    work = Path(ctx.workdir)
+    if got.reason:
+        if got.seconds:  # TRM-B13: a collection that ran, read or not; none ran when no command is declared
+            traceability.record_time(work, check, got.seconds, item)
+        return None, f"matrix not built: {got.reason}"
+    marked = {(lead.file, lead.test): (lead.kind, lead.what) for lead in (_leads(ctx) if leads is None else leads)}
+    matrix = traceability.build_matrix(asked, got.tests, lambda f: _read_path(ctx, f), _test_spans, marked, where)
+    path = traceability.write_document(work, check, matrix)
+    traceability.record_time(work, check, got.seconds, item)
+    around = [f"around the entry: {r.file}::{r.test} for {r.criterion} {r.entry[len(traceability.ENTRY_AROUND):].strip()}"
+              for r in matrix.rows if r.entry.startswith(traceability.ENTRY_AROUND)]
+    return matrix, "\n".join([f"matrix built: {path}", *around[:40]])
+
+
+def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = None, *,
+           check: str | None = None, specs: list[str] | None = None, lines: list[str] | None = None
            ) -> tuple[list[CheckFinding], list[str]]:
     """Each criterion a test row proves is carried by a test in the row's file, and that test is not skipped.
-    In the quick lane any of the note's test files may carry it. Returns the findings and the lines of the evidence:
+    In the quick lane any of the note's test files may carry it. Where the repository's collection can be read
+    (`check` names the check; TRM-B6) a criterion is proved only by a collected test of the row's file that is not
+    skipped; otherwise the files are read by id. Returns the findings and the lines of the evidence:
     `<id> -> <file>::<test>` for each test that proves a criterion, `(only proof)` on the one test of its criterion,
-    `(lead: <name or file>)` on a test that is a lead."""
+    `(lead: <name or file>)` on a test that is a lead; `lines` takes the line that says whether a matrix was built."""
     note = _quick(ctx)
     found: list[CheckFinding] = []
     proving: dict[str, list[tuple[str, str]]] = {}
+    matrix: traceability.Matrix | None = None
+    if check is not None:
+        asked: dict[str, list[str]] = {}
+        where: dict[str, set[str]] = {}
+        for row in plan.rows:
+            if row.kind == "test" and row.file:
+                for cid in fmt.ANY_ID.findall(row.proves) or [f"AC {n}" for n in sorted(fmt.task_criteria(row.proves))]:
+                    asked.setdefault(cid, _behaviours(ctx, plan.specs if specs is None else specs, cid))
+                    where.setdefault(cid, set()).add(row.file)
+        matrix, line = _matrix(ctx, check, asked, where, getattr(ctx, "item", None), leads)
+        if lines is not None:
+            lines.append(line)
     for row in plan.rows:
         if row.kind != "test":
             continue
@@ -2305,6 +2357,19 @@ def _proof(ctx: Any, plan: fmt.Plan, criterion: str, leads: list[Lead] | None = 
             continue
         ids = fmt.ANY_ID.findall(row.proves) or [f"AC {n}" for n in sorted(fmt.task_criteria(row.proves))]
         for cid in ids:
+            if matrix is not None:
+                mine_rows = [r for r in matrix.rows if r.criterion == cid and r.file == row.file]
+                live_rows = [r for r in mine_rows if not r.skipped]
+                if live_rows:
+                    mine = proving.setdefault(cid, [])
+                    mine += [(r.file, r.test) for r in live_rows if (r.file, r.test) not in mine]
+                elif mine_rows:
+                    found.append(_find("fail", criterion, row.file, f"the collected test that carries {cid} is skipped",
+                                       "remove the skip; a criterion is proved by a test that runs"))
+                else:
+                    found.append(_find("fail", criterion, row.file, f"no collected test in the file carries {cid}",
+                                       f"name {cid} in the name of a test the collection lists, or in a comment on it"))
+                continue
             got = {f: fmt.carried(text or "", cid) for f, text in texts.items()}
             live = [f for f, (named, skipped) in got.items() if named and not skipped]
             if live:
@@ -2533,6 +2598,10 @@ def code_check(ctx: Any) -> Any:
     """ts-code-rows, ts-code-changed, ts-code-verify, ts-code-proof, ts-code-lane, ts-code-commit,
     ts-code-ruleread, ts-code-order, ts-code-named, ts-code-leads.
 
+    ts-code-proof: where the repository's declared collection can be read, a criterion a test row proves is proved
+    only by a collected test of the row's file that is not skipped (TRM-B6); otherwise the file is read by id. The
+    evidence says whether a matrix was built.
+
     ts-code-leads: a `maybe` finding, which fails nothing, for each test the change adds or edits that replaces a
     function a changed source file defines or writes by hand a file that source writes and calls none of its
     writers; read from the test files and the code alone, never from the report. The evidence's `Criterion tests:`
@@ -2599,7 +2668,8 @@ def code_check(ctx: Any) -> Any:
     found += verified
     reading = _reading_lines(ctx)  # its git run is reused on an unchanged tree
     leads = _leads(ctx)  # its git runs are asked for with reuse
-    proof, links = _proof(ctx, plan, "ts-code-proof", leads)
+    matrix_lines: list[str] = []
+    proof, links = _proof(ctx, plan, "ts-code-proof", leads, check="code", lines=matrix_lines)
     found += _lead_findings(leads, "ts-code-leads")
     found += _test_first(ctx, plan, "ts-code-order")
     if report is not None and not ctx.preview:
@@ -2612,7 +2682,7 @@ def code_check(ctx: Any) -> Any:
         # ts-code-mixed: the step retries, so the retry lists only what it can fix; the environmental command stays
         # in the evidence
         found = [replace(f, status="maybe") if isinstance(f, _Environmental) else f for f in found]
-    return _result(ctx, found, plan, links, reading=reading, commands=lines, step="code")
+    return _result(ctx, found, plan, links, reading=reading, commands=lines, step="code", matrix=matrix_lines)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2660,10 +2730,11 @@ def phase_check(ctx: Any) -> Any:
                               "not in the run's own change","make the row's change, or clear its mark and say why")
                         for r in marked if r.file and r.file not in changed and r.id not in skip
                         and not _removed(ctx, r)] or [_ok("ts-phs-changed", label)]
-    found += _proof(ctx, phase, "ts-phs-proof")[0]
+    matrix_lines: list[str] = []
+    found += _proof(ctx, phase, "ts-phs-proof", check="phase", specs=whole.specs, lines=matrix_lines)[0]
     found += _test_first(ctx, phase, "ts-phs-order")
     found.append(_committed(ctx, "ts-phs-commit"))
-    return _result(ctx, found, phase, step="phase")
+    return _result(ctx, found, phase, step="phase", matrix=matrix_lines)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -2734,10 +2805,13 @@ def _fresh(ctx: Any, specs: list[str]) -> list[CheckFinding]:
     return found or [_ok("ts-spec-fresh")]
 
 
-def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
+def _traced(ctx: Any, specs: list[str], files: list[str], lines: list[str] | None = None) -> list[CheckFinding]:
     """ts-traced: each criterion the run added or reworded in an edited spec, and each old one that proves a
     behaviour the run added or changed, is named by a test that runs. A spec edited only to add a link or a line
-    elsewhere asks nothing of its old criteria (B22); with no base to compare, every criterion counts."""
+    elsewhere asks nothing of its old criteria (B22); with no base to compare, every criterion counts. Where the
+    repository's test collection can be read, a criterion is named only by a collected test that is not skipped
+    (TRM-B6); otherwise, and on the quick lane, the test files are read by id. `lines` takes the line that says
+    whether a matrix was built."""
     wanted: dict[str, str] = {}
     alone: set[str] = set()  # asked only for a behaviour the run changed: the line itself is the run's no more
     described = set(_setup_specs(ctx))  # specs of existing behaviour: their tests get ids as tasks touch them
@@ -2757,12 +2831,19 @@ def _traced(ctx: Any, specs: list[str], files: list[str]) -> list[CheckFinding]:
     tests = [f for f in files if _is_test(f) and not f.endswith(".md")]
     seen: set[str] = set()
     skipped: set[str] = set()
-    for f in tests:
-        text = _read_path(ctx, f) or ""
-        for cid in fmt.linked_ids(text) & set(wanted):
-            (skipped if fmt.carried(text, cid)[1] else seen).add(cid)
-        if len(seen) == len(wanted):
-            break
+    matrix, line = _matrix(ctx, "outcome", {c: _behaviours(ctx, [p], c) for c, p in wanted.items()})
+    if lines is not None:
+        lines.append(line)
+    if matrix is not None:
+        seen = {c for c in wanted if matrix.proved(c)}
+        skipped = {c for c in wanted if not matrix.proved(c) and matrix.has_row(c)}
+    else:
+        for f in tests:
+            text = _read_path(ctx, f) or ""
+            for cid in fmt.linked_ids(text) & set(wanted):
+                (skipped if fmt.carried(text, cid)[1] else seen).add(cid)
+            if len(seen) == len(wanted):
+                break
     unnamed = set(wanted) - seen
     # SBS-B7: a criterion on a line the run left alone that no test that runs names at the own base or at the head is
     # an existing gap; one a test named at the own base fails, the run having taken its test away.
@@ -2820,6 +2901,7 @@ def _collateral(ctx: Any, specs: list[str]) -> list[CheckFinding]:
 def outcome_check(ctx: Any) -> Any:
     """ts-committed, ts-spec-form, ts-spec-cap, ts-spec-links, ts-spec-fresh, ts-traced, ts-verify, ts-collateral."""
     found = [_committed(ctx, "ts-committed")]
+    matrix_lines: list[str] = []
     found += _spec_form(ctx, "ts-spec-form", "ts-spec-cap")
     specs, _ = _edited_specs(ctx)
     # Only the edited specs: a task note or a plan names ids the task retired on purpose, and is history.
@@ -2830,7 +2912,7 @@ def outcome_check(ctx: Any) -> Any:
     if _docs_only(ctx):
         found += [_find("n_a", c, message="the run delivers documents only") for c in ("ts-traced", "ts-verify")]
     else:
-        found += _traced(ctx, specs, _walk(ctx))
+        found += _traced(ctx, specs, _walk(ctx), matrix_lines)
         plan, path = _plan(ctx)
         found += _verify(ctx, plan, "ts-verify", compare=True) if plan is not None else [
             _find("fail", "ts-verify", path, "the plan cannot be read")]
@@ -2842,7 +2924,7 @@ def outcome_check(ctx: Any) -> Any:
     gaps = [f.message.split()[0] for f in found if f.criterion == "ts-traced" and f.status == "maybe"]
     found = [f for f in found if not (f.criterion == "ts-traced" and f.status == "maybe")] + [
         f for f in found if f.criterion == "ts-traced" and f.status == "maybe"][:12]
-    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True)
+    res = _result(ctx, found, _plan(ctx)[0], facts=[*action, push], pause=True, matrix=matrix_lines)
     res.facts = _gap_facts(gaps)
     return res
 
