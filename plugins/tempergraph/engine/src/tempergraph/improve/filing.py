@@ -612,8 +612,8 @@ def _six_lines(ctx: Mapping[str, Any], collector: Gate = None, section: str = "s
                   labels.get(answer_field, "") if answer_field.endswith("_label") else None)
         for key, _ in QUESTIONS:  # a line's typed parts are read for a credential shape
             collector.scan(section, f"{key}_label", str(got.get(key) or ""))
-        for field, value, allowed in ctx.get("answer_emits") or ():  # LRRP-B1 to B5: a declared text, a place, a fixed word
-            _emit(collector, section, field, value, allowed=allowed)
+        for emitted, value, allowed in ctx.get("answer_emits") or ():  # LRRP-B1 to B5: a declared text, a place, a fixed word
+            _emit(collector, section, emitted, value, allowed=allowed)
         for model in (ctx.get("environment") or {}).get("models") or []:  # LRF-B5: a model the run reported
             _emit(collector, section, "model", model, allowed=(ctx.get("closed") or {}).get("models", frozenset()))
         for pair in str((ctx.get("run") or {}).get("facts") or "").split():  # LRF-B4: a decision and its reason
