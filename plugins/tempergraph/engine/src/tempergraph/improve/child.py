@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import hashlib
 import json
 import os
 import re
@@ -273,23 +274,26 @@ def declared_names(spec: WorkflowSpec) -> dict[str, Any]:
             texts.update({str(c["id"]): str(c["text"]) for c in d["criteria"] if str(c.get("text") or "").strip()})
         if s.outcome is not None:
             texts.update({str(c.id): str(c.text) for c in s.outcome.final if str(c.text or "").strip()})
-    settings, defaults, choices = _declared_settings(spec)
+    settings, defaults, choices, digests = _declared_settings(spec)
     prefixes = [c for u in spec.units.values() if u.step for c in u.step.commands] + list(spec.allow_commands)
     return {"workflow": spec.name, "units": units, "criteria": list(dict.fromkeys(criteria)),
             "checks": list(dict.fromkeys(checks)), "aliases": list(dict.fromkeys(aliases)),
             "tools": list(dict.fromkeys(tools)), "texts": texts, "outputs": list(dict.fromkeys(outputs)),
             "settings": settings, "setting_defaults": defaults, "setting_choices": choices,  # LRC-B1: keys are ids
+            "setting_digests": digests,
             "prefixes": list(dict.fromkeys(str(p) for p in prefixes if str(p)))}  # LRC-B5: never ids (LRF-B22)
 
 
-def _declared_settings(spec: WorkflowSpec) -> tuple[list[str], dict[str, Any], dict[str, list[str]]]:
+def _declared_settings(spec: WorkflowSpec) -> tuple[list[str], dict[str, Any], dict[str, list[str]], dict[str, str]]:
     """LRC-B1: the concrete keys a run's `settings_resolved` rows use (`run.<name>`, `<unit>.<name>`,
     `judge:<unit>.<name>`, `settings.<name>`; `settings.targets`), the value each takes when no operator layer sets it
     (what the workflow declares, else the catalog's; RST-B22) where that is a number, a boolean or a word of a closed
-    list (a text, a list or a path is never carried), and the closed list of each key that takes one."""
+    list, the closed list of each key that takes one, and, for a key whose declared value is text, a list or a path,
+    a digest of it (`issue_context.value_digest`): the value itself is never carried, so that the reader decides
+    whether a set value equals the declared one and nothing a workflow or an operator typed is published."""
     from tempergraph import settings as st
     from tempergraph.contracts import RunOptions
-    from tempergraph.improve import report_sets
+    from tempergraph.improve import issue_context, report_sets
 
     try:
         base: Any = st.resolve(spec, RunOptions()).values  # no operator layer: the declared value of every key
@@ -298,6 +302,8 @@ def _declared_settings(spec: WorkflowSpec) -> tuple[list[str], dict[str, Any], d
     keys: list[str] = []
     defaults: dict[str, Any] = {}
     choices: dict[str, list[str]] = {}
+    digests: dict[str, str] = {}
+    text_keys = {f"settings.{n}" for n, decl in spec.settings.items() if decl.kind == "text"}  # a row holds their digest
     for target, name, _ in st.targets(spec):
         keys.append(target)
         words: list[str] = list(report_sets.SETTING_CHOICES.get(name, ()))
@@ -309,7 +315,11 @@ def _declared_settings(spec: WorkflowSpec) -> tuple[list[str], dict[str, Any], d
         d = base.get(target)
         if isinstance(d, bool | int | float) or (isinstance(d, str) and d in words):
             defaults[target] = d
-    return list(dict.fromkeys(keys)), defaults, choices
+        elif isinstance(d, str | list | tuple):  # a text, a path or a list: only a digest of the row's form is carried
+            shown: Any = hashlib.sha256(d.encode()).hexdigest()[:16] \
+                if isinstance(d, str) and target in text_keys else d  # as `resolve` shows it
+            digests[target] = issue_context.value_digest(shown)
+    return list(dict.fromkeys(keys)), defaults, choices, digests
 
 
 def started_for(root: Path, workflow: str, task_id: str, thread: str, trigger: str, home: Path | None = None) -> bool:

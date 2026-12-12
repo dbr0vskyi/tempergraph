@@ -9,6 +9,8 @@ note or check output can reach an issue.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import platform
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
@@ -90,17 +92,30 @@ def declared_prefixes(declared: Any) -> frozenset[str]:
     return frozenset(s for s in _strings(got) if s)
 
 
+def value_digest(value: Any) -> str:
+    """LRC-B1: a short digest of a setting's value as a run log row shows it, so that a text, a list or a path is
+    compared with the declared one where both are at hand and only the result of the comparison is carried: the ticket
+    holds this digest, never the value, and no report shows either."""
+    shown = list(value) if isinstance(value, tuple) else value
+    return hashlib.sha256(json.dumps(shown, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 def declared_settings(declared: Any) -> dict[str, Any]:
-    """LRC-B1: the setting `keys` the run's workflow knows, the `defaults` it declares (numbers, booleans and words)
-    and the `choices` of each key that takes one of a list, as the ticket holds them; all empty for a ticket of an
-    earlier engine."""
+    """LRC-B1: the setting `keys` the run's workflow knows, the `defaults` it declares (numbers, booleans and words),
+    the `digests` of the declared value of each key whose value is text, a list or a path (`value_digest`, never the
+    value) and the `choices` of each key that takes one of a list, as the ticket holds them; all empty for a ticket of
+    an earlier engine."""
     d = declared if isinstance(declared, Mapping) else {}
     raw_defaults, raw_choices = d.get("setting_defaults"), d.get("setting_choices")
+    raw_digests = d.get("setting_digests")
+    digests = {k: v for k, v in raw_digests.items() if isinstance(k, str) and isinstance(v, str)} \
+        if isinstance(raw_digests, Mapping) else {}
     defaults = {k: v for k, v in raw_defaults.items() if isinstance(k, str) and isinstance(v, bool | int | float | str)} \
         if isinstance(raw_defaults, Mapping) else {}
     choices = {k: [str(c) for c in v if isinstance(c, str)] for k, v in raw_choices.items()
                if isinstance(k, str) and isinstance(v, list | tuple)} if isinstance(raw_choices, Mapping) else {}
-    return {"keys": [s for s in _strings(d.get("settings")) if s], "defaults": defaults, "choices": choices}
+    return {"keys": [s for s in _strings(d.get("settings")) if s], "defaults": defaults, "choices": choices,
+            "digests": digests}
 
 
 def reported_models(records: Sequence[Mapping[str, Any]], declared: Any = None) -> frozenset[str]:
@@ -462,6 +477,8 @@ def _differing_settings(seg: Sequence[Mapping[str, Any]], declared: Any, names: 
         if isinstance(key, str) and key in known["defaults"] and value == known["defaults"][key] \
                 and isinstance(value, bool) == isinstance(known["defaults"][key], bool):
             continue
+        if isinstance(key, str) and key in known["digests"] and value_digest(value) == known["digests"][key]:
+            continue  # a text, a list or a path equal to its declared value: decided here, the value itself is not read
         entry: dict[str, Any] = {"key": key, "kind": "", "value": None}
         if isinstance(value, bool):
             entry.update(kind="flag", value=value)

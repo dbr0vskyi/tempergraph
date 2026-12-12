@@ -5,12 +5,13 @@ workflows that name no workflow (EWB)."""
 from __future__ import annotations
 
 import dataclasses
+import json
 from pathlib import Path
 from typing import Any
 
 from tempergraph import settings
 from tempergraph.api import Setting
-from tempergraph.contracts import RunOptions, WorkflowSpec
+from tempergraph.contracts import RunOptions, WorkflowSpec, WorktreeDecl
 from tempergraph.improve import child, filing
 from tempergraph.improve.codehost import MemoryCodeHost
 from tempergraph.improve.filing import Candidate, Outbox
@@ -152,6 +153,61 @@ def test_lrc_ac6_a_mode_the_closed_list_refuses_reads_not_recorded_and_the_repor
     for body in _both(tmp_path, _cand(_records([], "zq9canaryMODE"))):
         assert _line(body, "Workspace mode") == f"- Workspace mode: {NR}"
         assert "zq9canary" not in body
+
+
+def _ticket(spec: WorkflowSpec) -> dict[str, Any]:
+    """What the loop child's ticket holds of `spec`, as `child.declared_names` writes it."""
+    return {k: v for k, v in child.declared_names(spec).items()
+            if k in ("settings", "setting_defaults", "setting_choices", "setting_digests", "prefixes")}
+
+
+def _text_like_cases() -> list[tuple[str, str, WorkflowSpec, dict[str, Any], dict[str, Any]]]:
+    """A text, a path and a list setting, each declared by its workflow with a value that holds a canary: the key, its
+    kind, the workflow, the row an operator layer writes when it sets the declared value, and the row when it sets another.
+    The rows are the ones the engine's own resolution writes (`settings.resolve`)."""
+    text = _spec({"title_text": Setting(kind="text", default="zq9canaryDECLTEXT")})
+    path = dataclasses.replace(SPEC, worktree=WorktreeDecl(base="ref:zq9canaryDECLPATH"))
+    units = dict(SPEC.units)
+    units["draft"] = dataclasses.replace(units["draft"], step=dataclasses.replace(
+        units["draft"].step, model=("zq9canaryDECLLISTa", "zq9canaryDECLLISTb")))
+    listed = dataclasses.replace(SPEC, units=units)
+    (declared_list,) = [r for r in settings.rows_json(settings.resolve(listed, RunOptions())) if r["key"] == "draft.model"]
+    assert declared_list["value"] == ["zq9canaryDECLLISTa", "zq9canaryDECLLISTb"]  # a list the workflow declares
+    return [
+        ("text", "settings.title_text", text, _row_in(text, "settings.title_text", "zq9canaryDECLTEXT"),
+         _row_in(text, "settings.title_text", "zq9canarySETTEXT")),
+        ("path", "run.worktree.base", path, _row_in(path, "run.worktree.base", "ref:zq9canaryDECLPATH"),
+         _row_in(path, "run.worktree.base", "ref:zq9canarySETPATH")),
+        ("list", "draft.model", listed, {**declared_list, "layer": "flag"},
+         {**declared_list, "layer": "flag", "value": ["zq9canarySETLIST"]}),
+    ]
+
+
+def _row_in(spec: WorkflowSpec, key: str, value: Any) -> dict[str, Any]:
+    (got,) = [r for r in _rows({key: value}, spec) if r["key"] == key]
+    return got
+
+
+def test_lrc_ac1_a_text_a_path_and_a_list_setting_set_to_its_declared_value_is_not_listed(tmp_path: Path) -> None:  # LRC-AC1, AC 1
+    for kind, _key, spec, same, _other in _text_like_cases():
+        for body in _both(tmp_path / kind, _cand(_records([same], "in_place"), _ticket(spec))):
+            assert _line(body, "Settings that differ from the default") == "- Settings that differ from the default: none", kind
+            assert "zq9canary" not in body, kind  # neither the declared nor the set text is in any part of a report
+
+
+def test_lrc_ac1_a_text_a_path_and_a_list_setting_set_to_another_value_is_listed_by_its_key_alone(tmp_path: Path) -> None:  # LRC-AC1, AC 1
+    for kind, key, spec, _same, other in _text_like_cases():
+        for body in _both(tmp_path / kind, _cand(_records([other], "in_place"), _ticket(spec))):
+            line = _line(body, "Settings that differ from the default")
+            assert line == f"- Settings that differ from the default: `{key}`", kind  # the key, and no value
+            assert "zq9canary" not in body, kind
+
+
+def test_lrc_ac7_the_ticket_holds_no_text_of_a_text_a_path_or_a_list_setting() -> None:  # LRC-AC7, AC 5
+    for kind, _key, spec, _same, _other in _text_like_cases():
+        ticket = _ticket(spec)
+        assert ticket["setting_digests"], kind  # the equality is carried as a result, not as the value
+        assert "zq9canaryDECL" not in json.dumps(ticket), kind
 
 
 def test_lrc_ac1_a_ticket_of_an_earlier_engine_declares_no_key_and_every_key_is_left_out(tmp_path: Path) -> None:  # LRC-AC1

@@ -65,9 +65,9 @@ def test_lrc_ac1_a_setting_key_is_an_id_the_ticket_declares() -> None:
 def test_lrc_ac1_a_ticket_of_an_earlier_engine_declares_no_setting_and_no_prefix() -> None:
     old = {"workflow": "demo", "units": ["draft"], "criteria": [], "checks": [], "aliases": []}
     got = issue_context.declared_settings(old)
-    assert got == {"keys": [], "defaults": {}, "choices": {}}
+    assert got == {"keys": [], "defaults": {}, "choices": {}, "digests": {}}
     assert issue_context.declared_prefixes(old) == frozenset()
-    assert issue_context.declared_settings(None) == {"keys": [], "defaults": {}, "choices": {}}
+    assert issue_context.declared_settings(None) == {"keys": [], "defaults": {}, "choices": {}, "digests": {}}
     assert issue_context.declared_prefixes(None) == frozenset()
 
 
