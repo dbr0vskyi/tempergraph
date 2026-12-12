@@ -13,6 +13,7 @@ A report of the loop is made of fields: the parts of an issue's title, its label
 - `loop-filing-state.spec.md`: a report that is neither sent nor kept waiting is withheld with its reason (LFS-B17)
 - `loop-issue-text.spec.md`: the fixed word shown for a cause detail that is no id (LIT-B3)
 - `loop-issues.spec.md`: the sections of a body (ISS-B2)
+- `loop-remedy-rules.spec.md`: the fixed words of the remedy line (LRR-B1)
 - `loop-summary-and-review-retries.spec.md`: the record the loop child writes when it ends, and its count of withheld reports (SIL-B22, SIL-B56)
 - `runs-without-a-final-exit.spec.md`: what answered the pause of a finding (SIL-B37)
 - `security.spec.md`: a string planted in a run's free text stays out of a report (SEC-B2)
@@ -83,7 +84,7 @@ WHEN the loop writes a value of type `number`, `flag`, `time`, `version` or `dig
 
 WHEN the loop writes a value of type `engine text` or `package text` THE loop SHALL write it only as fixed words, the engine's own for `engine text` and the ones that the workflow's package declares for `package text`, and put no value of a run inside it.
 
-- GIVEN the first line of an issue, its headings and the drafted remedy of its cause WHEN the body is built THEN each is the engine's fixed text
+- GIVEN the first line of an issue, its headings and the fixed words of the rule of its remedy line ([LRR-B1](loop-remedy-rules.spec.md)) WHEN the body is built THEN each is the engine's fixed text
 - GIVEN a package that declares the labels `triage` and `bot` WHEN its issue is built THEN the labels are written as the package declares them
 
 ### LRF-B8 A field with no declared type builds no report
