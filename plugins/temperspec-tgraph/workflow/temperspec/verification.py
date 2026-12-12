@@ -106,6 +106,7 @@ def record_start(workdir: Path, command: str, seconds: float, at_base: bool = Fa
     rows.append({"command": command[:200], "seconds": round(float(seconds), 3), "at_base": bool(at_base)})
     target = workdir / DIRECTORY / "tally.json"
     target.parent.mkdir(parents=True, exist_ok=True)
+    (target.parent / ".gitignore").write_text("*\n", encoding="utf-8")  # the tally is state: no git status lists it
     target.write_text(json.dumps({"rows": rows}, indent=2) + "\n", encoding="utf-8")
 
 
