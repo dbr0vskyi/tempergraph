@@ -80,6 +80,13 @@ CASES: dict[str, Case] = {
                "fields": ["run log.status"]},
     "model_of_an_agent_run": {"rec": [_at(kind="agent_run", model=C)], "fields": ["run log.model", "summary.model"]},
     "model_of_an_attempt": {"rec": [_at(kind="attempt_start", model=C)], "fields": ["environment.models"]},
+    # the conditions of LRC-B1 to LRC-B5: a canary in the position of a closed word of a setting, the mode, a prefix
+    "setting_word": {"rec": [{"kind": "settings_resolved", "rows": [{"key": "run.executor", "value": C}]}],
+                     "fields": ["environment.setting_word"]},
+    "workspace_mode": {"rec": [{"kind": "workspace", "mode": C}], "fields": ["environment.workspace_mode"]},
+    "command_prefix": {"rec": [_at(kind="pause", pause_kind="escalation", reason="command_killed",
+                                   command_killed=[{"prefix": C, "limit_s": 5, "elapsed_s": 5.0}])],
+                       "fields": ["environment.command_prefix"]},
 }
 
 
@@ -126,6 +133,8 @@ def test_lrf_ac9_every_enum_model_name_and_tool_name_field_of_the_table_is_put_t
              "evidence.confidence_word"}
     fixed |= {"evidence.digest_word"}
     own_words |= fixed
+    # the word of what a rate's denominator counts is written by `improve/rates.py`; no record reaches it
+    own_words |= {"evidence.rate_counted"}
     for field in fixed:
         assert report_sets.closed(field.split(".")[1]) is report_sets.FIXED_WORDS, field
     # the statuses and marks of a pair line: the engine's own status words and mark words
