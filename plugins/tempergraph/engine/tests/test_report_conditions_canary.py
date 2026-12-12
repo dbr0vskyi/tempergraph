@@ -39,6 +39,43 @@ def _everything(tmp_path: Path) -> str:
     return "\n".join(parts)
 
 
+def _filed(tmp_path: Path, cand: Any) -> str:
+    d = filing.decide(cand, [], REPO, now=NOW)
+    host = MemoryCodeHost(clock=lambda: NOW)
+    box = Outbox.at(tmp_path)
+    assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["filed"]
+    assert [r["op"] for r in filing.file([d], host, box, now=NOW)] == ["commented"]
+    parts: list[str] = []
+    for issue in host.issues:
+        parts += [issue["title"], issue["body"], *map(str, issue.get("labels", []))]
+    return "\n".join(parts + [c["body"] for c in host.comments])
+
+
+def test_lrc_ac7_a_canary_in_a_values_content_is_in_no_report_while_its_key_and_characters_are(tmp_path: Path) -> None:  # LRC-AC7, AC 5
+    content = "zq9canaryCONTENT"
+    records = [{"kind": "run_started", "ts": "2026-11-24T10:00:00+00:00"},
+               {"kind": "attempt_start", "unit": "draft", "attempt": 1, "session_kind": "step", "input_chars": {"a": 16},
+                "prompt": content, "content": {"a": content}, "session_key": "draft.1.step"},
+               {"kind": "value_overflow", "unit": "draft", "attempt": 1, "key": "a", "chars": 16, "max_chars": 8,
+                "outcome": "failed", "text": content, "value": content},
+               {"kind": "gate", "unit": "draft", "verdict": "ESCALATE"}]
+    got = _filed(tmp_path, _cand(records, {**DECLARED, "outputs": ["a"]}))
+    assert "zq9canary" not in got
+    assert "step `a` 16" in got  # the key and the characters of the value are written
+    assert "`a` size 8, went over 1, refused 1, kept whole 0" in got
+
+
+def test_lrc_ac7_the_size_and_rate_rows_hold_no_thread_name(tmp_path: Path) -> None:  # LRC-AC7, AC 5
+    from .test_loop_report_rates import WF, _runs
+    from .test_loop_report_rates import _cand as rate_cand
+
+    root = tmp_path / "state"
+    _runs(root, "1.0.0", 12, 2, "0.10.0", "03-01")
+    got = _filed(tmp_path / "out", rate_cand(root, "1.0.0"))
+    rows = [ln for ln in got.splitlines() if ln.startswith(("- `a` rate", "- `a` input", "- `a` values over"))]
+    assert rows and not any(f"{WF}/" in ln for ln in rows)
+
+
 def test_lrc_ac7_a_canary_in_a_text_setting_and_in_a_commands_arguments_is_in_no_report(tmp_path: Path) -> None:  # LRC-AC7, AC 5
     got = _everything(tmp_path)
     assert "zq9canary" not in got

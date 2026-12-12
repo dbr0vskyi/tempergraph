@@ -459,7 +459,7 @@ def _differing_settings(seg: Sequence[Mapping[str, Any]], declared: Any, names: 
         key, value = row.get("key"), row.get("value")
         if report_fields.admit("id", key, names) is None:
             continue
-        if key in known["defaults"] and value == known["defaults"][key] \
+        if isinstance(key, str) and key in known["defaults"] and value == known["defaults"][key] \
                 and isinstance(value, bool) == isinstance(known["defaults"][key], bool):
             continue
         entry: dict[str, Any] = {"key": key, "kind": "", "value": None}
@@ -468,7 +468,7 @@ def _differing_settings(seg: Sequence[Mapping[str, Any]], declared: Any, names: 
         elif isinstance(value, int | float) and report_fields.admit("number", value) is not None:
             entry.update(kind="number", value=value)
         elif isinstance(value, str):
-            words = frozenset(known["choices"].get(key, ())) | frozenset(report_sets.SETTING_CHOICES.get(key, ()))
+            words = frozenset(known["choices"].get(str(key), ())) | frozenset(report_sets.SETTING_CHOICES.get(str(key), ()))
             if report_fields.admit("enum", value, allowed=words) is not None:
                 entry.update(kind="word", value=value, allowed=words)
         if all(e["key"] != key for e in found):
@@ -914,6 +914,57 @@ def pairs(seg: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]
     return out[-PAIRS_SHOWN:]
 
 
+MAX_KEYS = 20  # LRC-B6, LRC-B7: the most keys one session or one unit shows
+
+
+def _input_keys(chars: Any, names: frozenset[str]) -> list[tuple[str, int | float]] | None:
+    """The (key, characters) pairs of an `input_chars` map, keys the `id` type admits and numbers only, at most
+    `MAX_KEYS`; None when the record holds no map."""
+    if not isinstance(chars, Mapping):
+        return None
+    return [(k, n) for k, n in chars.items()
+            if isinstance(k, str) and report_fields.admit("id", k, names) is not None
+            and _number_of(n) is not None][:MAX_KEYS]
+
+
+def _overflows(seg: Sequence[Mapping[str, Any]], unit: str, names: frozenset[str]) -> list[dict[str, Any]]:
+    """LRC-B7: for each key of a value of the unit that went over its declared size in the segment, that size (the
+    latest record's), how many values went over, were refused (`failed`) and were kept whole (`kept`)."""
+    got: dict[str, dict[str, Any]] = {}
+    for r in seg:
+        key = r.get("key")
+        if r.get("kind") != "value_overflow" or _unit_of(r) != unit or not isinstance(key, str) \
+                or report_fields.admit("id", key, names) is None:
+            continue
+        e = got.setdefault(key, {"key": key, "limit": None, "count": 0, "refused": 0, "kept": 0})
+        e["limit"] = _number_of(r.get("max_chars"))
+        e["count"] += 1
+        e["refused"] += r.get("outcome") == "failed"
+        e["kept"] += r.get("outcome") == "kept"
+    return list(got.values())[:MAX_KEYS]
+
+
+def sizes(seg: Sequence[Mapping[str, Any]], units: Sequence[str], names: frozenset[str]) -> dict[str, dict[str, Any]]:
+    """LRC-B6, LRC-B7, LRC-B11: for each unit, the characters of each value the prompts of the step's and the judge's
+    session of the unit's latest `attempt_start` (and its item) named, and the values over their declared size. A unit
+    whose latest attempt holds no `input_chars` reads `not recorded` for both; an empty map reads `none`. Numbers and
+    declared keys only: no text of a value is read."""
+    out: dict[str, dict[str, Any]] = {}
+    for u in units:
+        starts = [r for r in seg if r.get("kind") == "attempt_start" and _unit_of(r) == u]
+        latest = [r for r in starts if r.get("attempt") == starts[-1].get("attempt")
+                  and r.get("item") == starts[-1].get("item")] if starts else []
+        sessions: list[dict[str, Any]] = []
+        for role in ("step", "judge"):
+            mine = [r for r in latest if (r.get("session_kind") == "judge") == (role == "judge")]
+            if mine:
+                sessions.append({"session": role, "keys": _input_keys(mine[-1].get("input_chars"), names)})
+        known = any(s["keys"] is not None for s in sessions)
+        out[u] = {"inputs": sessions if known else NOT_RECORDED,
+                  "over": (_overflows(seg, u, names) or "none") if known else NOT_RECORDED}
+    return out
+
+
 def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, Any]], *, mode: str | None = None,
           judge_executor: str | None = None, segment_started: str | None = None,
           facts: Mapping[str, str] | None = None, declared: Any = None, repo: str | None = None,
@@ -930,7 +981,9 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
                             declared=declared)
     got_answers = answers(records, findings, units, segment_started=segment_started, facts=facts, declared=declared,
                           repo=repo, own_repository=own_repository, emits=emits)
-    return {"environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
+    all_names = names_of(records, declared, findings=findings, units=units)
+    return {"sizes": sizes(segment(records, segment_started), units, all_names),
+            "environment": environment(records, units, mode, judge_executor, segment_started=segment_started,
                                        facts=facts, declared=declared),
             "run": run_facts(records, first, units, segment_started=segment_started, facts=facts, declared=declared),
             "log": lines, "log_left_out": left,
@@ -938,5 +991,4 @@ def build(records: Sequence[Mapping[str, Any]], findings: Sequence[Mapping[str, 
                        "tools": report_sets.tool_catalog() | declared_tools(declared),
                        "aliases": declared_aliases(declared)},  # the lists the writers hand the gate (LRF-B5, LRF-B22)
             "answers": got_answers, "answer_emits": emits,
-            "pairs": pairs(segment(records, segment_started), findings, units,
-                           names_of(records, declared, findings=findings, units=units), declared)}
+            "pairs": pairs(segment(records, segment_started), findings, units, all_names, declared)}
