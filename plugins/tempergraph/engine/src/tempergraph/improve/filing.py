@@ -486,6 +486,76 @@ def _env_rows(ctx: Mapping[str, Any], f: Mapping[str, Any], collector: Gate = No
             allowed = (ctx.get("closed") or {}).get("models", frozenset())
         for v in env[k] if isinstance(env[k], list) else [env[k]]:
             _emit(collector, "environment", k, v, allowed=allowed)
+    return rows + _condition_rows(ctx, collector)
+
+
+def _setting_part(e: Mapping[str, Any], collector: Gate) -> str:
+    """LRC-B2: a differing setting's key, and its value when it is a number, a flag or a word of a closed list."""
+    _emit(collector, "environment", "setting_key", e["key"])
+    kind, value = e.get("kind"), e.get("value")
+    if kind == "flag":
+        _emit(collector, "environment", "setting_flag", value)
+        return f"`{e['key']}` {'true' if value else 'false'}"
+    if kind == "number":
+        _emit(collector, "environment", "setting_number", value)
+        return f"`{e['key']}` {value}"
+    if kind == "word":
+        _emit(collector, "environment", "setting_word", value, allowed=e.get("allowed"))
+        return f"`{e['key']}` `{value}`"
+    return f"`{e['key']}`"
+
+
+def _condition_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+    """LRC-B1 to LRC-B3, LRC-B11: the settings that differ from their default and the workspace mode, each
+    `not recorded` where the run log lacks the record and `none` where it holds no differing setting."""
+    env = ctx.get("environment") or {}
+    got = env.get("settings")
+    label = "Settings that differ from the default"
+    if isinstance(got, list) and got:
+        rows = [f"- {label}: " + ", ".join(_setting_part(e, collector) for e in got)]
+        if env.get("settings_left_out"):
+            _emit(collector, "environment", "setting_left_out", env["settings_left_out"])
+            rows.append(f"- Settings left out: `{env['settings_left_out']}`")
+    else:
+        rows = [f"- {label}: {got if got == 'none' else 'not recorded'}"]
+    mode = env.get("workspace_mode")
+    if mode in report_sets.closed("workspace_mode") or ():
+        _emit(collector, "environment", "workspace_mode", mode, allowed=report_sets.closed("workspace_mode"))
+        rows.append(f"- Workspace mode: `{mode}`")
+    else:
+        rows.append("- Workspace mode: not recorded")
+    return rows
+
+
+def _secs(name: str, field: str, v: Any, collector: Gate) -> str:
+    if v is None:
+        return f"{name} not recorded"
+    _emit(collector, "run", field, v)
+    return f"{name} `{v}` s"
+
+
+def _killed_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
+    """LRC-B4, LRC-B5, LRC-B11: one row for each killed command of the segment's pause: the seconds given, run, of
+    the last finished run and waited, whether another run held the turn, and the declared prefix."""
+    rows = []
+    for n, e in enumerate((ctx.get("run") or {}).get("killed") or [], 1):
+        turn = e.get("overlapped")
+        if turn is None:
+            held = "not recorded"
+        else:
+            _emit(collector, "run", "command_turn_held", turn)
+            held = f"`{'true' if turn else 'false'}`"
+        prefix = e.get("prefix")
+        if prefix:
+            _emit(collector, "environment", "command_prefix", prefix,
+                  allowed=(ctx.get("closed") or {}).get("tools") or frozenset())  # LRF-B22: a declared prefix is granted
+        parts = [_secs("given", "command_limit_s", e.get("limit_s"), collector),
+                 _secs("ran", "command_ran_s", e.get("elapsed_s"), collector),
+                 _secs("last finished run", "command_last_finished_s", e.get("last_finished_s"), collector),
+                 _secs("waited", "command_waited_s", e.get("waited_s"), collector),
+                 f"another run held the turn {held}",
+                 f"prefix `{prefix}`" if prefix else "prefix not recorded"]
+        rows.append(f"- Killed command {n}: " + ", ".join(parts))
     return rows
 
 
@@ -541,7 +611,7 @@ def _run_rows(ctx: Mapping[str, Any], collector: Gate = None) -> list[str]:
             _emit(collector, "run", k, v, allowed=report_sets.closed(k) if k == "exit_reason" else None)
     if not rows:
         _emit(collector, "run", "no_run_record", NO_RUN_RECORD)
-    return rows
+    return rows + _killed_rows(ctx, collector)
 
 
 def _steps(ds: Sequence[Decision], collector: Gate = None) -> list[str]:
